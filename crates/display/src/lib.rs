@@ -36,9 +36,10 @@
 //!
 //! On macOS a dialog's window can be a sheet on the main window (decision 41):
 //! [`begin_sheet`] and [`end_sheet`] present it and take it away from the run loop, and
-//! [`keep_out_of_tabs`] keeps a dialog's own window from opening as a tab. A confirmation is
-//! the system's alert, on the Mac an `NSAlert` as a sheet ([`begin_alert`]); Linux's is
-//! drawn by the app's dialog host instead.
+//! [`keep_out_of_tabs`] keeps a dialog's own window from opening as a tab, and
+//! [`full_screen_auxiliary`] opens a modal one in the main window's full-screen Space. A
+//! confirmation is the system's alert, on the Mac an `NSAlert` as a sheet ([`begin_alert`]);
+//! Linux's is drawn by the app's dialog host instead.
 //!
 //! On Wayland a modal dialog's window takes the window it rises from as its parent,
 //! `xdg_toplevel.set_parent`, which winit 0.30 does not offer: `set_parent` sends it
@@ -92,7 +93,9 @@ pub use alert::{AlertButton, ButtonRole, begin_alert};
 pub use console::attach_to_terminal;
 #[cfg(target_os = "linux")]
 pub use dialog::set_parent;
-pub use dialog::{begin_sheet, end_sheet, keep_out_of_tabs, show_without_focus};
+pub use dialog::{
+    begin_sheet, end_sheet, full_screen_auxiliary, keep_out_of_tabs, show_without_focus,
+};
 pub use menu_bar::{handling_key_repeat, no_system_full_screen_item};
 pub use motion::reduce_motion;
 pub use opened::{

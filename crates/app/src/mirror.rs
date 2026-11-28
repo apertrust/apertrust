@@ -3833,7 +3833,7 @@ pub(crate) mod tests {
                     let settings = crate::settings::Settings::default();
                     let words = apertrust_ui::translator(ui.ctx());
                     let mut cx = crate::utility::Context {
-                        mirror: &scene.live.mirror,
+                        mirror: Some(&scene.live.mirror),
                         settings: &settings,
                         words: &words,
                         commands: &mut scene.commands,

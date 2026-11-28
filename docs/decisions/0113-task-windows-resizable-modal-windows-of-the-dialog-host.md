@@ -8,13 +8,13 @@ What a dialog cannot do today is what a task does: send the session commands and
 
 ## Decision
 
-**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)); Print takes it when Print is designed. Planned. Import may open inside the main window instead, the same `task::Content` drawn over the dimmed view below the Toolbar, chosen on Settings › Import, and does in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
+**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)), built but for its size kept; Print takes it when Print is designed. Import may open inside the main window instead, the same `task::Content` drawn over the dimmed view below the Toolbar, chosen on Settings › Import, and does in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 
 ### The window
 
 | Platform | Form |
 | --- | --- |
-| macOS | A window of its own, as Settings' is: AppKit's title bar with its title and close button, minimise and zoom dimmed, resized from its edges, opening centred on the main window and moved freely, to another monitor too; the main window's child (`addChildWindow:ordered:`, `keep_above` in `apertrust-display`, planned), so it stays in front of it and shares its Space in full screen; the app keeping the main window's input |
+| macOS | A window of its own, as Settings' is: AppKit's title bar with its title and close button, minimise and zoom dimmed, resized from its edges, opening centred on the main window and moved freely, to another monitor too; a full-screen auxiliary window (`NSWindowCollectionBehaviorFullScreenAuxiliary`, `full_screen_auxiliary` in `apertrust-display`, set as it is made, before it shows), so it opens in the main window's Space in full screen; brought back in front of the main window by a press on it or its taking the focus (`Dialogs::raise`); the app keeping the main window's input |
 | Windows | A window owned by the main window, the owner disabled while it is open, undecorated with the system's shadow and the host's strip ([0069](0069-dialogs-on-windows-and-linux-framed-by-the-host.md)), resized from the bands inside its edges |
 | X11 | The dialog window type, the app keeping the main window's input, the host's strip, resized from the bands; `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL` as every modal dialog's, planned |
 | Wayland | `xdg_toplevel.set_parent`, the app keeping the main window's input, the host's strip, border and shadow, resized from the bands; placed by the compositor |
@@ -71,7 +71,7 @@ Each addition has a default, so every other dialog is unchanged.
 
 **The app** opens one with `App::open_task(content)`: a `TaskWindow` with `session.sender()`, the settings, the place (the column's kept width and the Tools panel's side) and the size at opening, through `AppDialogs::open`. It routes `Reaction::Import` to `Dialogs::hand` and takes `Output::Task` in `take_dialogs`.
 
-**Tests:** `opening_size` table-driven over main windows, work areas, kept sizes, least sizes and the host's strip, among them a 1280 by 720 work area, where the cap wins over the 1024 by 720, and one smaller than the least, where the least wins; `TaskWindow` drawn through `dialog_host::draw` in a harness, with a sender that records; `closing` called once for each way a window goes, through the app's `FakeHost`; the hand checks of [0041](0041-dialogs-as-native-modal-windows.md): on the Mac the window kept in front of the main window, with the main window full screen and on a second monitor, a click on the main window, and the folder chooser and an alert as sheets on it; Windows' owned window; GNOME and KDE on Wayland, and X11.
+**Tests:** `opening_size` table-driven over main windows, work areas, kept sizes, least sizes and the host's strip, among them a 1280 by 720 work area, where the cap wins over the 1024 by 720, and one smaller than the least, where the least wins; `TaskWindow` drawn through `dialog_host::draw` in a harness, with a sender that records; `closing` called once for each way a window goes, through the app's `FakeHost`; the hand checks of [0041](0041-dialogs-as-native-modal-windows.md): on the Mac the window in front of the main window, opening in its Space with the main window full screen, and on a second monitor, a click on the main window bringing it forward, a drag of it smooth, and the folder chooser and an alert as sheets on it; Windows' owned window; GNOME and KDE on Wayland, and X11.
 
 ## Options considered
 
@@ -80,7 +80,8 @@ Each addition has a default, so every other dialog is unchanged.
 - **The task's state kept in the app,** shared with the window through `Rc<RefCell<…>>` and drawn with the app's mirror: the window draws in the host's callbacks while the app may hold either, each borrow a check at run time.
 - **One `Dialog` type per task** with its own `Output` variants and host methods, as Settings' Storage and Hardware: Print would repeat Import's plumbing.
 - **AppKit's sheet on the Mac** (`Form::Sheet`), resizable, as Save as Preset… is: AppKit would keep the modality, but a sheet is held to its window, moves with it, never goes to another monitor and hangs over the window's edges once larger than it; a task to work in is a window of its own, as Settings is.
-- **A plain window on the Mac,** not the main window's child: a click on the main window brings that in front of the task, which only `Dialogs::raise` would bring back, and with the main window full screen the task opens on another Space.
+- **The main window's child on the Mac** (`addChildWindow:ordered:`): AppKit would keep it in front of the main window and in its Space, but dragging a child window is slow and steppy on the Mac, AppKit moving it against its parent at each step.
+- **A plain window on the Mac,** not full-screen auxiliary: with the main window full screen the task would open on another Space.
 - **Modeless:** a task acts for the main window, whose photos and folder would change under it.
 - **A share of the main window with no floor:** a small main window would give a task smaller than Settings.
 - **A fixed size, as Settings':** too small for a card's grid on a large display, too large on a laptop.
@@ -90,7 +91,7 @@ Each addition has a default, so every other dialog is unchanged.
 ## Consequences
 
 - `apertrust-engine` gains `session::Sender` ([session-protocol.md](../session-protocol.md)).
-- `apertrust-display` gains `keep_above`, the Mac's child window.
+- `apertrust-display` gains `full_screen_auxiliary`, the Mac's full-screen auxiliary window.
 - `crates/app` gains `task.rs`: `Content`, `TaskWindow`, `Asked`, `Handed`, `Given`, `Place` and `opening_size`; `dialog_host` gains `Dialog::hand`, `Dialog::closing`, `Dialogs::hand`, `AppDialogs::parent` and `Output::Task`, and a modal dialog asked under the Mac's modeless Settings closes it first. Once Import has moved, the shell's sheet state goes: `Shell::sheet`, `open_sheet`, `show_sheet`, `close_sheet`, `close_sheet_first` and `sheet.rs`'s `Area`; Import's form inside the main window holds its content in `Shell::inside` instead ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 - The settings schema gains `import.window_size`; each later task gains its own.
 - Print's page preview, an engine render, would be drawn in its window by a paint callback on the engine's one device, as the Viewer draws in the main window; that is settled when Print is designed.

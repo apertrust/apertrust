@@ -930,7 +930,7 @@ impl UtilityTool for HistoryTool {
         if widget != Widget::History {
             return Vec::new();
         }
-        let mirror = cx.mirror;
+        let mirror = cx.mirror();
         let takes = mirror.takes_edits();
         let hidden: Vec<&str> = (mirror.values.tools.iter())
             .filter(|state| state.hidden)

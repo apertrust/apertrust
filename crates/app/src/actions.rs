@@ -413,7 +413,7 @@ pub enum Intent {
     ClearRecent,
     /// File › Close: what is open closed, its edit saved, and nothing open after it.
     Close,
-    /// Import…: opens the Import sheet (decision 86; `import`).
+    /// Import…: opens the Import window (decisions 86 and 113; `import`).
     Import,
     /// Export…: reveals the Export tool in the Photos tab (`export`).
     Export,
@@ -691,9 +691,10 @@ pub struct State {
     /// dialog or About rests, so one dialog is open at a time, and so does Close Window, but
     /// in a dialog's own window with the focus (decision 41).
     pub modal: bool,
-    /// A modeless dialog's own window has the focus, Settings' on the Mac: the items that act
-    /// on the main window or its photo rest, as AppKit rests an item whose target is not in
-    /// the key window's responder chain, and Close Window closes that window.
+    /// A dialog's own window has the focus, a sheet's never: Settings' on the Mac, or a task
+    /// window, modal (decision 113): the items that act on the main window or its photo
+    /// rest, as AppKit rests an item whose target is not in the key window's responder
+    /// chain, and Close Window closes that window.
     pub dialog_window: bool,
     /// Whether the window is full screen, which Full Screen's item shows checked.
     pub full_screen: bool,
@@ -1364,7 +1365,7 @@ pub static ACTIONS: [Action; 176] = [
         keys: &[command(Key::I)],
         scope: Scope::App,
         trigger: Trigger::Press,
-        // Never over a dialog or a sheet, Import's own included (decision 86).
+        // Never over a dialog, Import's own window included (decisions 86 and 113).
         available: no_modal_dialog,
         emits: Emit::Intent(Intent::Import),
     },
@@ -2006,10 +2007,10 @@ pub static ACTIONS: [Action; 176] = [
         available: |s| s.opened && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::Close),
     },
-    // The key window: a dialog's own, as Settings' on the Mac, or the main window, which
-    // ends the app as Quit does while it is the one window, and rests under a modal dialog
-    // there, as AppKit's does under a sheet. The Mac's: Windows and Linux close a window
-    // with its caption's close button (`docs/gui.md`, The menu bar).
+    // The key window: a dialog's own, as Settings' on the Mac or a task window, or the main
+    // window, which ends the app as Quit does while it is the one window, and rests under a
+    // modal dialog there, as AppKit's does under a sheet. The Mac's: Windows and Linux
+    // close a window with its caption's close button (`docs/gui.md`, The menu bar).
     Action {
         id: ActionId::CLOSE_WINDOW,
         message: "action-close-window",

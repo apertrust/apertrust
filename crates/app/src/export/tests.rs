@@ -176,7 +176,7 @@ fn tool_on(
                 let mirror = crate::mirror::tests::mirror();
                 let (words, mut commands) = (apertrust_ui::translator(ui.ctx()), Vec::new());
                 let mut cx = crate::utility::Context {
-                    mirror: &mirror,
+                    mirror: Some(&mirror),
                     settings: &bench.settings,
                     words: &words,
                     commands: &mut commands,

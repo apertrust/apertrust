@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Import sheet (decisions 85 and 86; `docs/gui.md`, The Import sheet): its content on
-//! the design system's sheet frame, in Import's first slice, 20a1, with the Import tool in
-//! its column ([`tool`]).
+//! The Import sheet (decisions 85, 86 and 113; `docs/gui.md`, The Import sheet): its content
+//! on the design system's sheet frame, a task window's content ([`crate::task`]), in
+//! Import's first slice, 20a1, with the Import tool in its column ([`tool`]).
 //!
 //! **The listing's mirror** ([`Listing`]), plain data a test feeds events and reads back:
 //! the sheet sends `ListSource` for its source with Folder's and the default folder's
@@ -65,7 +65,7 @@ use eframe::egui;
 
 use crate::SendCommand;
 use crate::metadata::format::{naive, size};
-use crate::sheet::{self, Place, Shown};
+use crate::task::{self, Place, Shown};
 use crate::tools::Head;
 use crate::utility;
 
@@ -1110,12 +1110,35 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
     words.text_with("import-problem", Some(&named))
 }
 
-impl sheet::Content for ImportSheet {
+impl task::Content for ImportSheet {
+    fn id(&self) -> &'static str {
+        apertrust_tools::utility::import::ID
+    }
+
+    /// "Import · EOS_DIGITAL", or the sheet's name alone with no source yet.
+    fn title(&self, ctx: &egui::Context) -> String {
+        let words = translator(ctx);
+        match &self.source {
+            Some(source) => {
+                let mut args = Args::new();
+                args.set("source", source.name.clone());
+                words.text_with("import-heading", Some(&args))
+            }
+            None => words.text("import-heading-none"),
+        }
+    }
+
+    /// The room its sheet had below the Toolbar in the least main window, so the sheet's
+    /// narrow-window rules hold unchanged (`docs/gui.md`, Sizes and small windows).
+    fn least(&self) -> egui::Vec2 {
+        egui::vec2(500.0, 560.0)
+    }
+
     fn show(
         &mut self,
         ui: &mut egui::Ui,
         place: Place,
-        given: &sheet::Given<'_>,
+        given: &task::Given<'_>,
         send: &mut SendCommand<'_>,
     ) -> Shown {
         self.sync(send);
@@ -1134,13 +1157,11 @@ impl sheet::Content for ImportSheet {
         };
         let count = self.listing.len();
         let checked = self.listing.checks().checked_count();
-        // With no source yet, the sheet's name alone.
-        let (heading, name) = match &self.source {
-            Some(_) => (with("import-heading", &[]), with("import-sheet-name", &[])),
-            None => (
-                words.text("import-heading-none"),
-                words.text("import-heading-none"),
-            ),
+        // With no source yet, the sheet's name alone; the heading is its window's title.
+        let heading = task::Content::title(self, &ctx);
+        let name = match &self.source {
+            Some(_) => with("import-sheet-name", &[]),
+            None => words.text("import-heading-none"),
         };
         let counts = [("count", count as f64), ("checked", checked as f64)];
         let grid_name = with("import-grid-name", &counts);
@@ -1224,10 +1245,11 @@ impl sheet::Content for ImportSheet {
         .primary(&primary, why_not.as_deref())
         // A card's import is the name typed and Return: Import name has the focus.
         .focus_given(name_first)
+        .in_window(true)
         .show(ui, |ui, returned| {
             let mut commands = Vec::new();
             let mut cx = utility::Context {
-                mirror: given.mirror,
+                mirror: None,
                 settings: given.settings,
                 words: &words,
                 commands: &mut commands,

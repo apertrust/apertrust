@@ -335,7 +335,7 @@ impl UtilityTool for Info {
 
     fn body(&mut self, widget: Widget, ui: &mut Ui, cx: &mut Context<'_>) -> Vec<()> {
         if widget == Widget::Info {
-            let card = metadata::active_photo(cx.mirror).map(|photo| Card::of(photo, cx.words));
+            let card = metadata::active_photo(cx.mirror()).map(|photo| Card::of(photo, cx.words));
             show(ui, card.as_ref(), cx.words);
         }
         Vec::new()

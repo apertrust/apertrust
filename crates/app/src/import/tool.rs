@@ -113,7 +113,7 @@ pub struct Tool {
     /// Source: the places, the place and the folder chosen, and the tree.
     pub places: Places,
     /// Whether Import name takes the focus, its text selected, as it is next drawn: a card
-    /// is the source as the sheet opens.
+    /// is the source as its window opens.
     focus_name: bool,
 }
 

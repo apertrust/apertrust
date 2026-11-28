@@ -16,7 +16,8 @@
 
 //! A dialog's window where winit cannot make it what it is (`docs/gui.md`, Dialogs and
 //! alerts; decision 41): on macOS, presented as a sheet on the window it rises from, where
-//! macOS 27 centres it, the window dimmed behind it, and kept out of other windows' tabs.
+//! macOS 27 centres it, the window dimmed behind it, kept out of other windows' tabs, and
+//! a task window opened in the main window's full-screen Space.
 //! On Linux, `set_parent` sets a Wayland dialog's parent while the app keeps its modality.
 //! Windows' owner disabling and X11's native modality are planned (`docs/gui.md`, Still to
 //! build).
@@ -108,6 +109,20 @@ pub fn show_without_focus(window: &impl HasWindowHandle) -> Result<bool, Error> 
     Ok(false)
 }
 
+/// Makes `window` a full-screen auxiliary window (macOS), before it first shows, so that it
+/// opens in the full-screen Space of the window in front rather than on a desktop Space of
+/// its own: `NSWindowCollectionBehaviorFullScreenAuxiliary` added to its collection
+/// behaviour, which AppKit reads as it orders the window in. Does nothing elsewhere.
+pub fn full_screen_auxiliary(window: &impl HasWindowHandle) -> Result<(), Error> {
+    let handle = window.window_handle()?;
+    #[cfg(target_os = "macos")]
+    if let raw_window_handle::RawWindowHandle::AppKit(handle) = handle.as_raw() {
+        return macos::auxiliary(handle);
+    }
+    let _ = handle;
+    Ok(())
+}
+
 /// Parents `dialog` to `parent` on Wayland, while the app keeps the dialog modal and both
 /// windows independently movable. Returns false on X11.
 #[cfg(target_os = "linux")]
@@ -186,7 +201,7 @@ pub(crate) mod macos {
     use block2::RcBlock;
     use objc2::MainThreadMarker;
     use objc2::rc::Retained;
-    use objc2_app_kit::{NSView, NSWindow, NSWindowTabbingMode};
+    use objc2_app_kit::{NSView, NSWindow, NSWindowCollectionBehavior, NSWindowTabbingMode};
     use objc2_foundation::{NSArray, NSDefaultRunLoopMode, NSRunLoop};
     use raw_window_handle::AppKitWindowHandle;
 
@@ -255,6 +270,18 @@ pub(crate) mod macos {
             parent.endSheet(&sheet);
             ended();
         })
+    }
+
+    pub(super) fn auxiliary(handle: AppKitWindowHandle) -> Result<(), Error> {
+        let window = window(handle)?;
+        let mut behaviour = window.collectionBehavior();
+        // At most one of the three full-screen behaviours, AppKit asks.
+        behaviour.remove(
+            NSWindowCollectionBehavior::FullScreenPrimary
+                | NSWindowCollectionBehavior::FullScreenNone,
+        );
+        window.setCollectionBehavior(behaviour | NSWindowCollectionBehavior::FullScreenAuxiliary);
+        Ok(())
     }
 
     pub(super) fn untabbed(handle: AppKitWindowHandle) -> Result<(), Error> {

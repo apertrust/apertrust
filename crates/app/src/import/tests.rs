@@ -23,7 +23,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-use crate::sheet::Content as _;
+use crate::task::Content as _;
 
 /// The listing's number in these tests: the first command the bench sends.
 const LISTING: u64 = 1;
@@ -519,9 +519,7 @@ fn bench_of(
                     order: apertrust_ui::components::ButtonOrder::platform(),
                 };
                 let sent = &mut bench.sent;
-                let mirror = crate::mirror::tests::mirror();
-                let given = sheet::Given {
-                    mirror: &mirror,
+                let given = task::Given {
                     settings: &bench.settings,
                 };
                 let shown = bench.sheet.show(ui, place, &given, &mut sender(sent));
@@ -543,6 +541,11 @@ fn bench_of(
         );
     harness.run();
     harness
+}
+
+/// The sheet's heading, its window's title.
+fn heading(harness: &Harness<'static, Bench>) -> String {
+    harness.state().sheet.title(&harness.ctx)
 }
 
 /// `event` told to the bench's sheet, then a frame.
@@ -1089,7 +1092,7 @@ fn the_preview_is_asked_for_as_the_checks_change_its_latest_answer_alone_shown()
 fn the_bar_counts_the_listing_the_check_and_what_was_imported_before() {
     let mut harness = bench(Some(card()));
     harness.get_by_role_and_label(Role::Toolbar, "Import grid bar");
-    harness.get_by_label("Import · EOS_DIGITAL");
+    assert_eq!(heading(&harness), "Import · EOS_DIGITAL");
     tell(&mut harness, listed(LISTING, vec![file("A.CR3", 1)], false));
     harness.get_by_label("Listing EOS_DIGITAL… 1 so far");
     tell(&mut harness, listed(LISTING, vec![file("B.CR3", 1)], true));
@@ -1614,7 +1617,7 @@ fn the_folder_button_asks_for_a_folder_which_becomes_folder() {
     let start = harness.state().folder_start.clone();
     assert_eq!(start, Some(PathBuf::from("/Users/anna/Pictures/Apertrust")));
     let sheet = &mut harness.state_mut().sheet;
-    sheet::Content::folder_chosen(sheet, Path::new("/Volumes/Photos NAS/2026"));
+    task::Content::folder_chosen(sheet, Path::new("/Volumes/Photos NAS/2026"));
     harness.run();
     assert_eq!(held(&mut harness).base_folder, "/Volumes/Photos NAS/2026");
     let last = harness.state().written.last().cloned();
@@ -1675,7 +1678,7 @@ fn places_list_the_card_first_and_the_card_is_chosen_at_opening() {
     let written = &harness.state().written;
     assert!(written.contains(&("import.place", "/Volumes/EOS_DIGITAL".to_owned())));
     assert!(written.contains(&("import.folder", "/Volumes/EOS_DIGITAL/DCIM".to_owned())));
-    harness.get_by_label("Import · EOS_DIGITAL");
+    assert_eq!(heading(&harness), "Import · EOS_DIGITAL");
     // A card is listed whole: Include subfolders on and disabled, saying why.
     let include = harness.get_by_role_and_label(Role::Switch, "Include subfolders");
     assert_eq!(
@@ -1725,7 +1728,7 @@ fn choosing_home_then_a_folder_lists_that_folder_in_place_of_the_first() {
         ]
     );
     assert!(harness.state().sent.len() > first);
-    harness.get_by_label("Import · Trips");
+    assert_eq!(heading(&harness), "Import · Trips");
     let include = harness.get_by_role_and_label(Role::Switch, "Include subfolders");
     assert_eq!(
         include.accesskit_node().toggled(),
@@ -1822,7 +1825,7 @@ fn the_card_last_used_is_a_card_once_the_volumes_come() {
     );
     tell(&mut harness, volumes());
     harness.run();
-    harness.get_by_label("Import · EOS_DIGITAL");
+    assert_eq!(heading(&harness), "Import · EOS_DIGITAL");
     let include = harness.get_by_role_and_label(Role::Switch, "Include subfolders");
     assert_eq!(
         include.accesskit_node().toggled(),

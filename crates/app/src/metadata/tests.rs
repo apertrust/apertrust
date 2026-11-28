@@ -463,7 +463,7 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
             ..Head::default()
         };
         let mut cx = Context {
-            mirror: &scene.mirror,
+            mirror: Some(&scene.mirror),
             settings: &settings,
             words: &words,
             commands: &mut commands,
