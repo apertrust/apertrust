@@ -371,6 +371,9 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
   - [x] the `Sheet` frame drawn for a window: its heading left to the window's title, no dialog node of its own, no focus taken from behind it;
   - [ ] Import moved into its window: `task::Content`, `task::TaskWindow`, `App::open_task`, the size at opening, the library's events handed to it, `Started` taken before the frame's events, the window's title following the heading, the Mac's window kept in front of the main window as its child (`keep_above` in `apertrust-display`), and the shell's sheet state removed; hand checks on the Mac (the main window full screen and on a second monitor, a click on it, the folder chooser and an alert as sheets on the Import window), Windows, GNOME and KDE on Wayland, and X11;
   - [ ] its size kept, `import.window_size`.
+- [ ] Import inside the main window or in a window of its own, for 0.1 (#802; decision 114; [gui.md](gui.md#import-inside-the-main-window)), after Import's window, one pull request each:
+  - [ ] Import drawn inside the main window, chosen by `import.window` (`--conf` until its row): `task::presentation`, `task::Inside`, `task::inset` with its margin of 24 points giving way first, `App::open_task` taking the form, the shell's state with the Toolbar at rest and the jobs live, its closing, the library's events, the folder chooser and its job's start; both forms tested, with snapshots inside the main window; hand checks on the Mac, Windows and Linux, screen readers among them;
+  - [ ] Open Import on Settings › Import, group Window, after the page's first rows (#795), in each language.
 - [ ] Alerts on Windows, for Overwrite and the quit question; Linux's are built.
 - [ ] Several presets in one go, Multi-preset export ([gui.md](gui.md#the-export-tool), step 17).
 - [ ] Metadata in exported files, and styles applied on export.
@@ -447,7 +450,7 @@ Goal: controls people find and predict, the first step on Apertrust's own way: u
 
 ## Mobile, after Phase 3
 
-- [ ] Touch mode for tablets: the one interface with Touch's sizes, spacing and gestures, Settings › General's Interface (Automatic, Standard, Touch) and View › Touch Mode, Touch the default on Android (decision 94; [gui.md](gui.md#touch-mode)). Its scope is set when the phase is planned.
+- [ ] Touch mode for tablets: the one interface with Touch's sizes, spacing and gestures, every dialog inside the main window, Settings › General's Interface (Automatic, Standard, Touch) and View › Touch Mode, Touch the default on Android (decisions 94 and 114; [gui.md](gui.md#touch-mode)). Its scope is set when the phase is planned.
 - [ ] A phone's layout, a separate design over the same session protocol (decisions 1 and 94; [session-protocol.md](session-protocol.md#web-tablets-and-remote-access)).
 
 ## Phase 4: layers and masks

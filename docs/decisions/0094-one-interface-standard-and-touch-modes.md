@@ -13,7 +13,7 @@ What constrains it:
 
 ## Decision
 
-**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both. Touch mode changes sizes, spacing and gestures, and makes two named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, and the Photos tab's Select mode with its batch bar. The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built; Touch mode is planned, its design on the wireframe's Tablet page.
+**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both. Touch mode changes sizes, spacing and gestures, and makes three named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, the Photos tab's Select mode with its batch bar, and every dialog inside the main window ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)). The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built; Touch mode is planned, its design on the wireframe's Tablet page.
 
 ### The setting
 
@@ -35,6 +35,7 @@ Planned, as the wireframe's Tablet page draws them:
 - **A swipe on the photo at Fit** does nothing; it never moves to another photo.
 - **In portrait** the Tools panel becomes a bottom sheet.
 - **The Photos tab** has a Select mode: a tap or a slide selects photos, with a batch bar for what acts on them.
+- **Every dialog opens inside the main window,** over the dimmed view below the Toolbar, with no setting: Import as it opens there on the desktop when Settings › Import's Open Import says Inside the main window, that row drawn disabled in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)); Settings, the name dialogs and the rest the same way. What the system's alerts and choosers and the jobs and log windows become is designed with the mobile phase.
 
 ### Rules for interface code, from now on
 
@@ -59,8 +60,9 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Decision 1:** the mobile phase builds Touch mode for tablets and designs the phone's layout.
 - **Decision 36:** the design system's sizes and spacing gain a second set of values for Touch mode (planned), and its record lists the four rules above.
 - **Decision 91:** a long press opens the same context menus in Touch mode, and its rule that every item is reachable elsewhere extends to double-clicks and modifier keys.
+- **Decision 114:** in Touch mode every dialog opens inside the main window, `task::presentation` giving Import's `Inside` whatever `import.window` says; Settings and the name dialogs drawn there are designed with the phase.
 - **Where the engine runs** on a tablet stays [0058](0058-a-native-engine-every-client-through-the-session-protocol.md)'s, a client over the session protocol, until the mobile phase is planned.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Planned:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, Touch's token values, its gestures in the components, the bottom sheet and Photos' Select mode, all in the mobile phase.
+- **Planned:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, Touch's token values, its gestures in the components, the bottom sheet, Photos' Select mode and the dialogs inside the main window, all in the mobile phase.
 - **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.
 - **The agent kit:** the `ui-conventions` skill needs the same four rules, a pull request to the kit once this lands.

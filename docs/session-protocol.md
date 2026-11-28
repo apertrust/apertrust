@@ -183,7 +183,7 @@ Planned (decision 58). The web browser and tablets are remote clients of a nativ
 - Bandwidth-aware frame streaming: compressed frames at reduced resolution while dragging sliders, full quality when idle. Wide-gamut and HDR frames need a codec that keeps them.
 - The photo library lives on the server; the client only browses and edits it.
 
-**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94): on tablets, Touch mode of the one interface, its tabs, tools, actions and session commands the same as Standard's, Touch changing sizes, spacing and gestures, with two named layout adaptations ([gui.md](gui.md#touch-mode)); a phone's layout is a later, separate design. A tablet reaches the engine through the session protocol as any client does.
+**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94): on tablets, Touch mode of the one interface, its tabs, tools, actions and session commands the same as Standard's, Touch changing sizes, spacing and gestures, with three named layout adaptations ([gui.md](gui.md#touch-mode)); a phone's layout is a later, separate design. A tablet reaches the engine through the session protocol as any client does.
 
 ## Remote clients
 
