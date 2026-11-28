@@ -18,7 +18,7 @@ Apertrust runs on Windows, macOS and Linux ([0006](0006-two-programs-on-three-de
 
 **One check is required of CI:** `ci-passed`, the last job of `ci.yml`, passes when every other job passed or was skipped and fails naming those that failed or were cancelled. The ruleset on main requires it and the DCO workflow's `signoff` alone, since a skipped matrix job or reusable workflow reports under another name than its runs.
 
-**Every job has a timeout**: tests 40 minutes on Linux and macOS, the rest what they need. CI, CodeQL and the DCO check cancel a pull request's run in progress when a new push arrives; main's runs all finish. The tests are one reusable workflow, `.github/workflows/tests.yml`, which CI and the nightly call with their runners, so both test the same way.
+**Every job has a timeout**: tests 90 minutes on Linux and macOS, the rest what they need. CI, CodeQL and the DCO check cancel a pull request's run in progress when a new push arrives; main's runs all finish. The tests are one reusable workflow, `.github/workflows/tests.yml`, which CI and the nightly call with their runners, so both test the same way.
 
 ## Options considered
 
