@@ -121,6 +121,12 @@ With Use the system's title bar on, GNOME on Wayland, which draws no decorations
 
 - **Not used:** `wayland-csd-adwaita`, the frame with its title, whose ab_glyph brings ttf-parser, which `cargo deny` refuses as unmaintained; the window's title is drawn nowhere in it, kept for the taskbar, the overview and screen readers.
 
+### The main window's shadow on Wayland: rustix
+
+Planned (decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland)). `apertrust-display` draws the main window's shadow on Wayland into shared-memory buffers, a memfd made through rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), the workspace's version with its `fs` feature, which `apertrust-base` uses already, so it becomes a direct dependency of `apertrust-display` on Linux alone and adds nothing to the tree. The surfaces go through wayland-client, which the crate has already, over the platform's libwayland loaded at run time.
+
+- **Not used:** smithay-client-toolkit's shared-memory pool, which would make it a direct dependency pinned to winit's exact version; a patched winit from a fork, a git dependency `deny.toml`'s `unknown-git` refuses and off crates.io.
+
 ### The session protocol on the wire: serde and serde_json
 
 The session protocol's types derive serde's `Serialize` and `Deserialize` (decision 108; [session-protocol.md](session-protocol.md#where-it-lives)), so serde, with its `derive` and `rc` features, is a plain dependency, behind no feature, of the seven crates whose types the protocol carries: the engine, base, plugin, raw, tools, library and export; the design system had it already. `rc` serializes the `Arc` fields, a thumbnail's pixels, the vectorscope's colours and the history's steps, each read back as an `Arc` of its own. serde_json (MIT OR Apache-2.0) is a dev-dependency of the engine and base alone, for the round-trip tests, shipped in no build; the MCP adapter is to make it a dependency of its own (decision 108).

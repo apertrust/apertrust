@@ -2,7 +2,7 @@
 
 ## Context
 
-Where do the window's title bar and the app's menus live on each platform, and who owns a shortcut that a native menu also shows? The photo should get as much height as possible, the Mac's users expect its native menu bar, and Windows and Linux have no menu bar a frameless window can keep.
+Where do the window's title bar and the app's menus live on each platform, and who owns a shortcut that a native menu also shows? The photo should get as much height as possible, the Mac's users expect its native menu bar, and Windows and Linux have no menu bar a frameless window can keep. On Wayland a compositor draws no shadow round a window that decorates itself, and winit 0.30, eframe's, sets the window geometry to the whole surface, with no way to change it and no tiled state reported.
 
 ## Decision
 
@@ -11,6 +11,12 @@ Where do the window's title bar and the app's menus live on each platform, and w
 - **macOS:** a full-size content view with a transparent title bar and a hidden title. The traffic lights stay AppKit's buttons, placed in the Toolbar by `apertrust-display` after every layout AppKit makes, which reports the room they take; the Toolbar's first item after them is Import…. A double-click follows the system's setting; the title stays set for Mission Control, the Window menu and VoiceOver.
 - **Windows:** decorations off, so Win+arrows, Alt+Space and Alt+F4 stay the system's; minimise, maximise and close drawn by the app at the bar's end, each an AccessKit button. A drag on empty areas starts the system's move with Aero Snap, a double-click maximises, bands inside the edges resize; the system menu is on Alt+Space and a right-click on the menu button, a right-click elsewhere on the bar opening the toolbar menu ([0092](0092-the-toolbar.md)). Native hit testing from `apertrust-display` (`WM_NCHITTEST`) brings back Windows 11's snap layouts flyout (planned).
 - **Linux, X11 and Wayland:** decorations off, caption buttons at the end, the move and resize handed to the window manager or compositor, a double-click maximising, the compositor's window menu on its own key (Alt+Space on GNOME) and a right-click on the menu button, none on X11, a right-click elsewhere on the bar opening the toolbar menu ([0092](0092-the-toolbar.md)), 6-point bands inside the edges resizing.
+- **The main window's shadow on Wayland** (planned), while the app draws the frame, Use the system's title bar off: `apertrust-display` draws the hosted dialogs' shadow ([0041](0041-dialogs-as-native-modal-windows.md)), a 12-point margin, offset (0, 2), blur 12, spread 1, `scrim` at 60%, in four subsurfaces of the main window's `wl_surface`, placed below it and outside it, as winit's own Adwaita frame and libdecor draw theirs.
+  - **Outside the window geometry,** which winit already sets to that surface while its frame is hidden, so the geometry never changes: maximise, tiling, snapping and placement go by the visible window, and the resize bands stay inside its edge.
+  - **No input:** each strip has an empty input region, so a press on the shadow goes to what is below.
+  - **None while maximised or in full screen;** none on X11, where the margin could show black without a compositing manager; none with Use the system's title bar on, where sctk-adwaita draws its own, or the desktop its frame.
+  - **The hairline,** the theme's `border` at its hairline width, is drawn by egui inside the window's edge, as a dialog's card's is, and shows only with the shadow.
+  - **While tiled it stays on:** winit 0.30 reports no tiled state, so a half-tiled window's shadow falls over its neighbour, and COSMIC, which reports a floating window as tiled where it draws a shadow of its own, shows two (winit#4847). Both are cosmetic, with no effect on input. The shadow goes off while tiled once a winit release eframe uses reports the tiled state (winit#4838 on master, or the tiled half of #4824); no patched winit meanwhile.
 - **Use the system's title bar,** a setting on Windows and Linux, off by default, turns decorations back on.
 - **The minimum window size** is 960 by 600 pixels, wider where what the Toolbar never folds needs more ([0092](0092-the-toolbar.md)); the shell gives way below 960 points. Planned: 500 by 600 once the shell gives way, so Windows 11's half and third snap zones take the window.
 
@@ -32,10 +38,17 @@ Where do the window's title bar and the app's menus live on each platform, and w
 - ☰ with the app's mark beside it as a button of its own that opened About: two items at the bar's start, the mark doing only what Help › About already does, and on the Mac what the app menu's About does.
 - ☰ at the bar's end, far from the actions it lists.
 - Menus that own their keys: two meanings for one key.
+- For the shadow on Wayland, a transparent margin inside the main surface, with `apertrust-display` setting the window geometry to the content over winit's, through smithay-client-toolkit's view of winit's toplevel: winit takes every size the compositor asks for as the surface's, so each configure would leave the window 24 points smaller than asked, a resize jumping as it starts and a restore shrinking it; the main surface transparent, blended whole by the compositor at every frame, with the Viewer's alpha a new way for the photo to differ; every point of the layout inset by the margin; smithay-client-toolkit a direct dependency pinned to winit's exact version.
+- winit exposing the geometry or content margins (winit#4824's `set_content_margin`): in no release, and 0.30's branch, eframe's, has had none since 0.30.13; the subsurfaces need none of it.
+- A patched winit through `[patch.crates-io]`, carrying the tiled state or the margins: a git dependency `deny.toml`'s `unknown-git` refuses, off crates.io, and a fork to rebase on every update; the release is waited for, as rawler's fixes are ([0023](0023-rawler-its-camera-data-fixed-upstream.md)).
+- KDE's shadow protocol, `org_kde_kwin_shadow`, KWin drawing a shadow from the client's buffers: KDE alone.
+- No shadow on Wayland with the app's frame: the window flat beside every other app on GNOME, its edge lost over a window of the same colour.
 
 ## Consequences
 
 - `apertrust-display` holds the Mac's traffic-light placement, the full-screen item's removal and Windows' hit testing; muda is a macOS-only dependency.
 - Every menu item is a registry action, so the menu button, the Mac's bar and the shortcuts cannot disagree.
 - `apertrust-ui` draws the menu button in either style (`Toolbar::menu_button_style`, `MenuButtonStyle`), the app's icon from its own SVG, `app-icon.svg`, tinted like the other icons; the app passes the setting each frame.
+- Planned, the shadow on Wayland in `apertrust-display`: a guest connection on winit's display, as `activate_with_token`'s, binding `wl_compositor`, `wl_subcompositor` and `wl_shm`; the four strips in sync mode, drawn on the CPU into shared memory as sctk-adwaita's are, decoration and not image processing, so decision 7's rule does not reach them; redrawn only when the size, scale or look changes, moved in the same commit as the content of a new size, hidden by a null buffer, and let go of as the loop ends. The app asks for it each frame beside `frame_shadow`, passing the dialogs' look, so the two come from one source. rustix's memfd makes the buffers, a direct dependency of `apertrust-display` on Linux ([dependencies.md](../dependencies.md#the-main-windows-shadow-on-wayland-rustix)). Tests of the strips' rectangles, all outside the content, and of the app's predicate, in `main.rs`; GNOME and KDE on Wayland by hand.
+- Planned: the shadow off while tiled, once winit reports it.
 - Planned: Windows' Alt pressed and released alone and native hit testing; Linux's button layout from the settings portal; X11's window menu. Built: the window's minimum width raised to what the Toolbar never folds ([0092](0092-the-toolbar.md)).
