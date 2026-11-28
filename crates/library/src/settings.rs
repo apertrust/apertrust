@@ -75,7 +75,7 @@ impl ImportSettings {
 
 #[cfg(test)]
 mod tests {
-    use apertrust_base::settings::{Applies, Owner};
+    use apertrust_base::settings::{Applies, Owner, Page};
 
     use super::*;
 
@@ -108,9 +108,13 @@ mod tests {
             assert_eq!(setting.owner, Owner::Import, "{}", setting.id);
         }
         assert_eq!(IMPORT_DEFAULT_FOLDER.owner, Owner::Import);
+        // Settings › Import's Folders group holds the default folder and Subfolder; Folder
+        // and Import name are the Import tool's alone.
         for setting in registry::ALL {
             assert_eq!(setting.applies(), Applies::AtOnce, "{}", setting.id());
-            assert_eq!(setting.page(), None, "{}: no row before 20a2", setting.id());
+            let shown = [IMPORT_DEFAULT_FOLDER.id, IMPORT_SUBFOLDER.id].contains(&setting.id());
+            let page = shown.then_some((Page::Import, "folders"));
+            assert_eq!(setting.page(), page, "{}", setting.id());
         }
     }
 

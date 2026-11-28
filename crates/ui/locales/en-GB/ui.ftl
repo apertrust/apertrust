@@ -1188,6 +1188,13 @@ setting-library-reopen-last-label = Reopen what was open last
 setting-library-reopen-last-help = Opens the folder you were working in when { app-name } closed, with its photo. A file or folder opened from the file manager or a terminal opens instead.
 setting-export-ask-before-overwrite-label = Ask before overwriting an exported file
 setting-history-ask-before-discard-label = Ask before discarding a photo’s history
+# Import's Folders group (decision 85): darktable's import preferences, its "base directory
+# naming pattern" as Default folder and its "sub directory naming pattern" as Subfolder, the
+# Import tool's Subfolder; Folder in Subfolder's help is the Import tool's row.
+setting-import-default-folder-label = Default folder
+setting-import-default-folder-help = Where an import goes when no folder is open; its folders are also searched for photos imported before.
+setting-import-subfolder-label = Subfolder
+setting-import-subfolder-help = The folder each import makes inside Folder; empty puts the photos straight in.
 setting-browser-square-thumbnails-label = Square thumbnails
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an

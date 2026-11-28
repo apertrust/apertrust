@@ -74,12 +74,14 @@ const PAGES: [(&str, &str); 9] = [
 const PLATFORMS: [(&str, &str); 3] = [("windows", "Windows"), ("macos", "Mac"), ("linux", "Linux")];
 
 /// The controls a `control` may name, each with its `Control` variant and the kind it is
-/// for: a choice's segmented well, a number's box with − and +, a text's area or folder.
-const CONTROLS: [(&str, &str, &str); 4] = [
+/// for: a choice's segmented well, a number's box with − and +, a text's area, folder or
+/// pattern.
+const CONTROLS: [(&str, &str, &str); 5] = [
     ("segmented", "Segmented", "choice"),
     ("number", "Number", "number"),
     ("area", "Area", "text"),
     ("folder", "Folder", "text"),
+    ("pattern", "Pattern", "text"),
 ];
 
 /// For an owner's build script: writes the settings `owner` reads (`app`, `engine`,
@@ -1256,15 +1258,16 @@ mod tests {
             (number, "number", "Number"),
             (text, "area", "Area"),
             (text, "folder", "Folder"),
+            (text, "pattern", "Pattern"),
         ] {
             let code = accepted(&shown(kind, control)).generate("app");
             let named = format!("platforms: None,\n    control: Some({s}::Control::{variant}),\n");
             assert!(code.contains(&named), "{code}");
         }
         use super::super::Control;
-        let ids = [Control::Segmented, Control::Number, Control::Area, Control::Folder].map(Control::id);
+        let ids = [Control::Segmented, Control::Number, Control::Area, Control::Folder, Control::Pattern].map(Control::id);
         assert_eq!(CONTROLS.map(|(id, ..)| id), ids);
-        let why = "[sliders.marker]: control is segmented for a choice, number for a number, area for a text, folder for a text";
+        let why = "[sliders.marker]: control is segmented for a choice, number for a number, area for a text, folder for a text, pattern for a text";
         for (kind, control) in [(choice, "number"), (number, "segmented"), (text, "slider"), ("kind = \"boolean\"\ndefault = true", "segmented")] {
             // The header, owner, the kind's lines, applies, page and group come before it.
             let line = 6 + kind.lines().count();

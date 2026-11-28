@@ -25,7 +25,9 @@
 //! - a boolean a [`Switch`], the whole row its target;
 //! - a number a [`Slider`] where it has both ends, else a [`Number`] box, as it is where
 //!   the schema asks one;
-//! - a text a [`Text`] field, or a [`TextArea`] or a [`Folder`] where the schema says so;
+//! - a text a [`Text`] field, or a [`TextArea`] or a [`Folder`] where the schema says so,
+//!   and a path pattern a [`Text`] in the mono face offering darktable's variables after
+//!   `$(` ([`Text::variables`]);
 //! - a list of a choice [`Chips`], in its type's order.
 //!
 //! - A row's help, where its words have one (`setting-<id>-help`), is its tooltip.
@@ -61,11 +63,12 @@
 use apertrust_base::settings::{
     Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform,
 };
+use apertrust_export::variables;
 use apertrust_ui::components::settings::{
     Chips, Combo, Folder, Note, Number, RowGlyph, Search, Segmented, SettingRow, Slider, Switch,
     Text, TextArea,
 };
-use apertrust_ui::components::{ColourLabel, group_label_text};
+use apertrust_ui::components::{ColourLabel, Variable, group_label_text};
 use apertrust_ui::popup;
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator, fonts, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
@@ -1191,6 +1194,17 @@ fn control(
                     let choose = tr(&ctx, "export-choose-folder");
                     Folder::new(row.id, label, text, &choose).show(ui).text
                 }
+                // A path pattern, Import's default folder and Subfolder: darktable's variables
+                // after `$(`, as the Import tool's and Export's paths offer them.
+                Some(Control::Pattern) => {
+                    let listed: Vec<Variable> = (variables::list().iter())
+                        .map(|v| Variable {
+                            insert: v.insert(),
+                            description: v.description(),
+                        })
+                        .collect();
+                    Text::new(row.id, label, text).variables(&listed).show(ui)
+                }
                 _ => {
                     // What it shows while empty, where its words say: `setting-<id>-hint`.
                     let words = translator(&ctx);
@@ -1535,6 +1549,71 @@ mod tests {
         assert_eq!(harness.state().changes.last(), Some(&set));
     }
 
+    /// Import's Folders group: Default folder and Subfolder, each a pattern field with its
+    /// help as its label's tooltip, and none of the rows that come later; a pattern typed is
+    /// set at once.
+    #[test]
+    fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
+        let mut harness = dialog();
+        harness.get_by_label("Import").click();
+        harness.run();
+        assert_eq!(harness.state().content.page, Page::Import);
+        let words = [
+            "Folders",
+            "Default folder",
+            "Subfolder",
+            "Naming",
+            "File name pattern",
+            "Keep original file name",
+            "Window",
+            "Card",
+        ];
+        let labels: Vec<String> = (harness.get_all_by_role(Role::Label))
+            .filter_map(|node| node.accesskit_node().value())
+            .filter(|name| words.contains(&name.as_str()))
+            .collect();
+        assert_eq!(labels, ["Folders", "Default folder", "Subfolder"]);
+        let fields: Vec<(String, String)> = (harness.get_all_by_role(Role::TextInput))
+            .filter_map(|node| {
+                let node = node.accesskit_node();
+                Some((node.label()?, node.value().unwrap_or_default()))
+            })
+            .filter(|(name, _)| name != "Find a setting")
+            .collect();
+        let defaults = [
+            ("Default folder", "$(PICTURES_FOLDER)/Apertrust"),
+            ("Subfolder", ""),
+        ];
+        assert_eq!(fields, defaults.map(|(n, v)| (n.to_owned(), v.to_owned())));
+        for (label, help) in [
+            (
+                "Default folder",
+                "Where an import goes when no folder is open; its folders are also searched \
+                 for photos imported before.",
+            ),
+            (
+                "Subfolder",
+                "The folder each import makes inside Folder; empty puts the photos straight in.",
+            ),
+        ] {
+            // The tooltip shows once the pointer has rested on the label.
+            harness.get_by_role_and_label(Role::Label, label).hover();
+            harness.run_steps(30);
+            harness.get_by_label(help);
+        }
+        harness.state_mut().changes.clear();
+        harness
+            .get_by_role_and_label(Role::TextInput, "Subfolder")
+            .click();
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::TextInput, "Subfolder")
+            .type_text("Day");
+        harness.run();
+        let set = Change::Set("import.subfolder", "Day".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+    }
+
     fn press(harness: &mut Harness<'_, Bench>, pos: egui::Pos2, button: PointerButton) {
         for pressed in [true, false] {
             harness.event(Event::PointerButton {
@@ -1582,7 +1661,7 @@ mod tests {
             .collect();
         let expected = [
             ("General", false, true),
-            ("Import", true, false),
+            ("Import", false, false),
             ("Photos", false, false),
             ("Editing", false, false),
             ("Processing", false, false),
@@ -1594,10 +1673,10 @@ mod tests {
         .map(|(name, dimmed, shown)| (name.to_owned(), dimmed, shown));
         assert_eq!(pages, expected);
         // A dimmed page says it comes later, and cannot be chosen.
-        harness.get_by_label("Import").hover();
+        harness.get_by_label("Shortcuts").hover();
         harness.run();
         harness.get_by_label("Coming in a later version");
-        harness.get_by_label("Import").click();
+        harness.get_by_label("Shortcuts").click();
         harness.run();
         assert_eq!(harness.state().content.page, Page::General);
         assert!(harness.state().changes.is_empty());
@@ -3325,6 +3404,26 @@ mod tests {
         ] {
             let mut harness = dialog_of(&noted(), which);
             harness.get_by_label("Photos").click();
+            harness.event(Event::PointerGone);
+            harness.run();
+            harness.snapshot(name);
+            results.extend_harness(&mut harness);
+        }
+        results.unwrap();
+    }
+
+    /// Import's Folders group, its two pattern fields at their defaults, in both themes and
+    /// the pseudo-locale, whose longer words show what a label leaves.
+    #[test]
+    fn the_import_page_in_both_themes_and_the_pseudo_locale() {
+        let mut results = egui_kittest::SnapshotResults::new();
+        for (which, locale, name) in [
+            (Builtin::Dark, Locale::EnGb, "settings-import-dark"),
+            (Builtin::Light, Locale::EnGb, "settings-import-light"),
+            (Builtin::Dark, Locale::Pseudo, "settings-import-pseudo"),
+        ] {
+            let mut harness = dialog_in(&Keeper::nowhere().0, which, locale);
+            harness.state_mut().content.page = Page::Import;
             harness.event(Event::PointerGone);
             harness.run();
             harness.snapshot(name);
