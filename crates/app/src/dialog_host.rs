@@ -63,6 +63,12 @@
 //! animates, and Quit, which waits for the dialog to go, must not close the main window
 //! with the sheet still on it. The app reaches the host through [`Dialogs`], with
 //! [`AppDialogs`] over it.
+//!
+//! A task window (decision 113; `docs/gui.md`, Task windows) is a dialog with three more
+//! hooks, each doing nothing for any other: what the app hands it ([`Dialog::hand`],
+//! through [`Dialogs::hand`]), its being told once that its window goes
+//! ([`Dialog::closing`]), and what it asks of the app ([`Output::Task`]). The system's
+//! choosers rise from the modal dialog's window while one is open ([`AppDialogs::parent`]).
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
@@ -83,6 +89,7 @@ use eframe::egui_wgpu::{self, RenderState, WgpuSetup, WgpuSetupExisting};
 use egui_winit::winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use egui_winit::winit::event::WindowEvent;
 use egui_winit::winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
+use egui_winit::winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use egui_winit::winit::window::{Window, WindowButtons, WindowId};
 
 use crate::actions::Focus;
@@ -90,6 +97,7 @@ use crate::jobs;
 use crate::log_window;
 use crate::settings::Position;
 use crate::settings_dialog;
+use crate::task;
 
 mod alert_dialog;
 pub mod platform;
@@ -294,6 +302,15 @@ pub trait Dialog: Any + std::fmt::Debug {
         let _ = size;
         None
     }
+    /// Takes what the app hands the dialog open ([`Dialogs::hand`]): a task window's
+    /// library events and the folder chooser's answer; nothing for any other.
+    fn hand(&mut self, handed: task::Handed) {
+        let _ = handed;
+    }
+    /// Called once by the host as its window goes, however it goes: its own Close, Escape,
+    /// the host's strip's close, Close Window or Quit. For a task window to send what it
+    /// must as it closes; nothing for any other.
+    fn closing(&mut self) {}
 }
 
 /// What a dialog asked of the app, which takes it before its next frame.
@@ -334,6 +351,15 @@ pub enum Output {
         to: String,
         copy: bool,
     },
+    /// What a task window asked of the app, with the task's id (decision 113).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "Import's task window, decision 113, is the first to ask"
+        )
+    )]
+    Task(&'static str, task::Asked),
 }
 
 /// The key presses a dialog's window left alone in a frame: none of Escape, Cmd+W and
@@ -749,6 +775,12 @@ pub struct Closed {
     pub opener: Option<egui::Id>,
 }
 
+/// A window the system's file and folder choosers rise from ([`AppDialogs::parent`]): a
+/// modal dialog's, the main window's, or a test's.
+pub trait Parent: HasWindowHandle + HasDisplayHandle {}
+
+impl<T: HasWindowHandle + HasDisplayHandle + ?Sized> Parent for T {}
+
 /// The dialog host as the app sees it: the host itself, or a test's.
 pub trait Dialogs {
     /// Opens `dialog` over the main window, whose context is `main`, in the form its
@@ -756,7 +788,8 @@ pub trait Dialogs {
     /// last left, if that is on a screen still, else centred on the main window, as a modal
     /// one always is. Where the same dialog is open as a modeless window already, its
     /// window comes to the front; while any other is open, nothing opens, one dialog at a
-    /// time.
+    /// time, unless it was asked to close ([`Dialogs::close`]), when this one opens once it
+    /// has gone.
     fn open(&mut self, dialog: Box<dyn Dialog>, place: Option<Position>, main: &egui::Context);
     /// The dialog open, if one is: a sheet until AppKit has animated it away. An alert the
     /// host draws ([`platform::draws_alerts`]) comes first while it is open, a modal window
@@ -777,6 +810,11 @@ pub trait Dialogs {
     /// sheet once AppKit has animated it away. While an alert the host draws is open or
     /// asked, that alert closes instead, answering dismissed, and the dialog under it stays.
     fn close(&mut self);
+    /// Hands `handed` to the dialog open ([`Dialog::hand`]) and asks its window for a frame;
+    /// nothing while none is open.
+    fn hand(&mut self, handed: task::Handed);
+    /// The modal dialog's window, a sheet or a modal window shown, if one is open.
+    fn parent(&self) -> Option<Arc<dyn Parent>>;
     /// Hands Settings open what its Storage page shows; any other dialog, or none, takes
     /// nothing.
     fn storage(&mut self, view: crate::storage::View);
@@ -833,6 +871,13 @@ pub trait Dialogs {
     fn answer(&mut self) -> Option<Answer>;
 }
 
+/// Whether a dialog given the form `asked` is to close the dialog `open` first: a modal one
+/// over a modeless window, as Settings' is on the Mac, which holds the host's one dialog
+/// slot. Elsewhere Settings is modal, and the actions that open a dialog rest under it.
+fn closes_first(open: Option<Shown>, asked: Form) -> bool {
+    asked.modal() && open.is_some_and(|open| !open.modal())
+}
+
 /// The app's side of its dialogs, over the host behind [`Dialogs`]: the focus given back as
 /// a dialog closes, and Quit held while one is open.
 pub struct AppDialogs {
@@ -850,9 +895,34 @@ impl AppDialogs {
     }
 
     /// Opens `dialog` over the main window, `main`'s, a modeless window at `place` where it
-    /// is on a screen ([`Dialogs::open`]).
+    /// is on a screen ([`Dialogs::open`]). The host has one dialog at a time: a modal one
+    /// asked while a modeless window holds its place, Settings' on the Mac, closes that
+    /// first, every change it made kept as it was made, and opens once it has gone
+    /// ([`closes_first`]); no modal dialog asked is dropped.
     pub fn open(&mut self, dialog: impl Dialog, place: Option<Position>, main: &egui::Context) {
+        let os = main.os();
+        if closes_first(self.host.shown(), platform::form(dialog.form(os), os)) {
+            self.host.close();
+        }
         self.host.open(Box::new(dialog), place, main);
+    }
+
+    /// Hands `handed` to the dialog open, a task window's ([`Dialogs::hand`]).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "Import's task window, decision 113, is the first handed"
+        )
+    )]
+    pub fn hand(&mut self, handed: task::Handed) {
+        self.host.hand(handed);
+    }
+
+    /// The window the system's file and folder choosers rise from where it is not the main
+    /// window: the open modal dialog's, if one is open ([`Dialogs::parent`]).
+    pub fn parent(&self) -> Option<Arc<dyn Parent>> {
+        self.host.parent()
     }
 
     /// Brings a modal dialog's window forward, as a click on the main window under it asks
@@ -1264,8 +1334,12 @@ impl Host {
         for slot in Slot::ALL {
             inner.advance(slot, close[slot.index()]);
         }
+        // A dialog asked while its slot's window closes waits for it to have gone: a sheet
+        // until AppKit has animated it away.
         for slot in Slot::ALL {
-            if let Some(asked) = inner.asked[slot.index()].take() {
+            if inner.open[slot.index()].is_none()
+                && let Some(asked) = inner.asked[slot.index()].take()
+            {
                 inner.make(event_loop, slot, asked);
             }
         }
@@ -1297,9 +1371,12 @@ impl Host {
     }
 
     /// As the loop ends: lets the windows open go with it, with no animation, since the run
-    /// loop runs no more.
+    /// loop runs no more, each dialog told it closes ([`Dialog::closing`]).
     pub fn exiting(&self) {
-        self.0.borrow_mut().open = Default::default();
+        let open = std::mem::take(&mut self.0.borrow_mut().open);
+        for mut open in open.into_iter().flatten() {
+            open.dialog.closing();
+        }
     }
 }
 
@@ -1307,20 +1384,24 @@ impl Dialogs for Host {
     fn open(&mut self, dialog: Box<dyn Dialog>, place: Option<Position>, main: &egui::Context) {
         let mut inner = self.0.borrow_mut();
         let slot = Slot::Dialog.index();
-        match &inner.open[slot] {
+        let ask = match &inner.open[slot] {
             Some(open) if open.form == Form::Modeless && open.dialog.id() == dialog.id() => {
                 platform::activate(&open.window);
+                false
             }
-            Some(_) => {}
-            None => {
-                inner.asked[slot] = Some(Asked {
-                    dialog,
-                    focus: true,
-                    place,
-                    main: main.clone(),
-                    at: Instant::now(),
-                });
-            }
+            // Asked to close, as a modal dialog asked over a modeless window closes it
+            // (`AppDialogs::open`): made once it has gone ([`Host::run`]).
+            Some(_) => inner.close[slot],
+            None => true,
+        };
+        if ask {
+            inner.asked[slot] = Some(Asked {
+                dialog,
+                focus: true,
+                place,
+                main: main.clone(),
+                at: Instant::now(),
+            });
         }
     }
 
@@ -1371,6 +1452,19 @@ impl Dialogs for Host {
         } else {
             inner.close[Slot::Dialog.index()] = true;
         }
+    }
+
+    fn hand(&mut self, handed: task::Handed) {
+        let mut inner = self.0.borrow_mut();
+        if let Some(open) = inner.open[Slot::Dialog.index()].as_mut() {
+            open.dialog.hand(handed);
+            open.window.request_redraw();
+        }
+    }
+
+    fn parent(&self) -> Option<Arc<dyn Parent>> {
+        let parent = self.0.borrow().alert_parent()?;
+        Some(parent)
     }
 
     fn storage(&mut self, view: crate::storage::View) {
@@ -1595,8 +1689,8 @@ impl Inner {
         })
     }
 
-    /// The window of the host's an alert rises from, the modal dialog's while it is shown;
-    /// none, for the main window.
+    /// The window of the host's an alert or a chooser rises from, the modal dialog's while
+    /// it is shown; none, for the main window.
     fn alert_parent(&self) -> Option<Arc<Window>> {
         self.open[Slot::Dialog.index()]
             .as_ref()
@@ -1842,7 +1936,7 @@ impl Inner {
             return;
         };
         let Open {
-            dialog,
+            mut dialog,
             form,
             painter,
             state,
@@ -1854,6 +1948,9 @@ impl Inner {
             resizable,
             ..
         } = open;
+        // The one place a window goes, however it was closed, but for the loop's end
+        // ([`Host::exiting`]).
+        dialog.closing();
         if form == Form::Modeless
             && let Ok(at) = window.outer_position()
         {
@@ -3186,6 +3283,26 @@ mod tests {
         assert_eq!(given_back(Form::Modeless, Some(opener), Some(other)), None);
         assert_eq!(given_back(Form::Modeless, Some(opener), None), None);
         assert_eq!(given_back(Form::Modeless, None, Some(other)), None);
+    }
+
+    #[test]
+    fn only_a_modal_dialog_asked_over_a_modeless_window_closes_it_first() {
+        let open = |form| {
+            Some(Shown {
+                form,
+                focused: true,
+            })
+        };
+        // Settings' modeless window on the Mac gives way to a sheet or a modal window.
+        assert!(closes_first(open(Form::Modeless), Form::Modal));
+        assert!(closes_first(open(Form::Modeless), Form::Sheet));
+        // Another modeless one only brings it forward, and a modal one open stays.
+        assert!(!closes_first(open(Form::Modeless), Form::Modeless));
+        for form in [Form::Modal, Form::Sheet, Form::Modeless] {
+            assert!(!closes_first(open(Form::Modal), form), "{form:?}");
+            assert!(!closes_first(open(Form::Sheet), form), "{form:?}");
+            assert!(!closes_first(None, form), "{form:?}");
+        }
     }
 
     #[test]

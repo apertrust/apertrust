@@ -1396,7 +1396,7 @@ One helper builds every dialog and modal window, on every platform, without dupl
 - `keys(os)`, what Escape, Cmd+W and Cmd+. do in its window (each closes it as its Cancel), the host applying them after the content, so a field typed in or a list of its own keeps Escape;
 - `show(&mut Ui)`, its content, returning what it asks of the app (`Output`), whether it closes, and whether a list of its own holds Escape;
 - `placed`, what the app keeps of where its modeless window was left, for the dialogs whose place is kept;
-- planned for task windows (decision 113), each with a default that does nothing: `hand`, what the app hands the dialog open (the library's events, the folder chooser's answer), and `closing`, called once as its window goes, however it goes.
+- for task windows (decision 113), each with a default that does nothing: `hand`, what the app hands the dialog open (`task::Handed`: the library's events, the folder chooser's answer), through `Dialogs::hand`, which asks its window for a frame; and `closing`, called once as its window goes, however it goes.
 
 The host draws any dialog the same way (`dialog_host::draw`, which the tests run in a harness of their own). Each platform's part of each form is in one place, `dialog_host::platform`: `platform::form` decides the form a dialog gets on each platform, a pure function tested for macOS, Windows and Linux on any host, and `platform::attributes` what its window is made with.
 
@@ -1422,6 +1422,9 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
 - **Not built yet** ([below](#still-to-build)): X11's `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL` (winit 0.30's parent window is a child confined to the parent, not a transient), for `apertrust-display`. Export shows as that modal window on Windows and Linux, as Settings does; Wayland's parent relationship is built, with modality kept by the app.
 - **The app's keys in a dialog's own window.** A dialog's window has no keymap, so `dialog_host::draw` hands up the presses it left alone (`Output::Keys`, never Escape, Cmd+W or Cmd+. where its keys take them). `take_dialogs` reads them with the app's keymap (`actions::read_from_dialog`), the dialog's focused widget keeping its own keys and `State` with the dialog open deciding what rests; what is left runs as from the main window. Ctrl+Q in Settings' window on Windows and Linux closes it, then quits.
 - **Focus after a modal window.** A modal window that goes gives its parent the focus back (`focus_window`) where the system may not: the main window, or the dialog a Linux alert rose from. Windows gives it to the owner.
+- **One dialog at a time.** A modal dialog asked while Settings' modeless window is open on the Mac closes Settings first, every change kept as it was made, and opens once it has gone (`AppDialogs::open`); elsewhere Settings is modal, and the actions that open a dialog rest under it.
+- **The choosers' parent.** The system's file and folder choosers rise from the open modal dialog's window (`AppDialogs::parent`), else the main window.
+- **What a task asks** comes back as `Output::Task(id, task::Asked)`, which `take_dialogs` hands the app as `Taken::tasks`; nothing acts on it until Import moves into its window.
 - **Adding a dialog:** a type implementing `Dialog` beside its content's tool, its outputs a variant of `dialog_host::Output`, handled in `take_dialogs`; opened with `AppDialogs::open` from an action in `run_action`; tested through `dialog_host::draw` and, for the app, the `FakeHost` of `main.rs`'s tests. Never an `egui::Modal`.
 
 ### The alerts

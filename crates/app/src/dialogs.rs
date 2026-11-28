@@ -23,10 +23,11 @@
 //!
 //! They are rfd's asynchronous dialogs, so the window keeps drawing and the engine keeps
 //! rendering while one is open: a blocking dialog would run its modal loop inside an
-//! eframe callback, holding the engine's submit gate until it closed (decision 18). On
-//! macOS it is AppKit's open panel, as a sheet on the window; on Windows the system's
-//! dialog, through COM on a thread of rfd's; on Linux the desktop's file chooser, through
-//! the XDG desktop portal on a thread of rfd's, never GTK (decision 5). Where no portal
+//! eframe callback, holding the engine's submit gate until it closed (decision 18). It rises
+//! from the open modal dialog's window where one is open, else the main window's. On macOS
+//! it is AppKit's open panel, as a sheet on that window; on Windows the system's dialog,
+//! through COM on a thread of rfd's; on Linux the desktop's file chooser, through the XDG
+//! desktop portal on a thread of rfd's, never GTK (decision 5). Where no portal
 //! answers, rfd runs zenity, a program of its own, instead; with neither, the dialog cannot
 //! be shown, and that reads as a cancel. The app polls the answer each frame, and a repaint
 //! brings that frame when the answer comes.
@@ -42,6 +43,8 @@ use std::task::{Context, Poll, Wake, Waker};
 use apertrust_engine::session;
 use apertrust_ui::tr;
 use eframe::egui;
+
+use crate::dialog_host::Parent;
 
 /// What a dialog asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -134,7 +137,9 @@ pub struct Asking(
 
 /// The platform's open dialog over the app's window, for one frame.
 pub struct Native<'a> {
-    pub window: &'a eframe::Frame,
+    /// The window it rises from: the open modal dialog's where one is open
+    /// (`AppDialogs::parent`), else the main window.
+    pub window: &'a dyn Parent,
     pub ctx: &'a egui::Context,
     /// The answer on its way, while the dialog asks.
     pub asking: &'a mut Option<Asking>,

@@ -93,6 +93,7 @@ mod sheet;
 mod start;
 mod storage;
 mod styles;
+mod task;
 #[cfg(test)]
 mod testing;
 mod thumbnails;
@@ -8734,8 +8735,10 @@ impl App {
             .or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
         let (photo, pictures) = (&self.mirror.photo, self.pictures.as_deref());
         let shown = self.mirror.folder.shown();
+        // Over the modal dialog open, a task window's, where one is, else the main window.
+        let parent = self.dialogs.parent();
         let mut dialog = dialogs::Native {
-            window: frame,
+            window: parent.as_deref().unwrap_or(&*frame),
             ctx,
             asking: &mut self.asking,
         };
@@ -10792,8 +10795,8 @@ fn run_action(
 /// the shell to show (`Taken::settings`), and where Settings' window was left, kept for
 /// next time; the app's keys pressed in a dialog's own window, the actions
 /// they ask for that can run in `state`, the app's with the dialog open (`Taken::actions`);
-/// the main window's close, from its close button, held for the dialog open
-/// ([`hold_close`]); and the focus back from a dialog gone.
+/// what a task window asked (`Taken::tasks`); the main window's close, from its close
+/// button, held for the dialog open ([`hold_close`]); and the focus back from a dialog gone.
 fn take_dialogs(
     shell: &mut Shell,
     dialogs: &mut dialog_host::AppDialogs,
@@ -10808,6 +10811,7 @@ fn take_dialogs(
     let mut presets = Vec::new();
     let mut styles = Vec::new();
     let mut renamed = Vec::new();
+    let mut tasks = Vec::new();
     for output in dialogs.outputs() {
         match output {
             dialog_host::Output::Keys(keys) => actions.extend(actions::read_from_dialog(
@@ -10838,6 +10842,7 @@ fn take_dialogs(
                 to,
                 copy,
             } => renamed.push((from, file, to, copy)),
+            dialog_host::Output::Task(task, asked) => tasks.push((task, asked)),
         }
     }
     let held = hold_close(ctx, dialogs);
@@ -10851,6 +10856,7 @@ fn take_dialogs(
         presets,
         styles,
         renamed,
+        tasks,
         actions,
     }
 }
@@ -10888,6 +10894,12 @@ struct Taken {
     /// What Rename Style… and Copy to Custom Styles… asked, each style's name, its file, its
     /// new name and whether it was copied, in order.
     renamed: Vec<(String, String, String, bool)>,
+    /// What each task window asked, by the task's id, in order (decision 113).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "acted on once Import moves into its task window")
+    )]
+    tasks: Vec<(&'static str, task::Asked)>,
     /// The actions the app's keys asked for in a dialog's own window, in order.
     actions: Vec<ActionId>,
 }
@@ -12147,6 +12159,7 @@ mod tests {
     use egui::{Key, Modifiers};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    use egui_winit::winit::raw_window_handle as rwh;
     use std::path::Path;
 
     /// The Default workspace's tabs by place, as the tests choose them: Photos first, which
@@ -26332,6 +26345,55 @@ mod tests {
         drawn_alerts: bool,
         alert: Option<dialog_host::Shown>,
         alert_fronted: usize,
+        /// The dialog open, as the host holds it: handed what the app hands it, told it
+        /// closes as it goes ([`FakeHost::gone`]); and the frames `hand` asked of its window.
+        dialog: Option<Box<dyn dialog_host::Dialog>>,
+        frames: usize,
+        /// A dialog asked while the one open was asked to close, as a modal one over a
+        /// modeless window: opened once that has gone.
+        queued: Option<(Box<dyn dialog_host::Dialog>, Option<settings::Position>)>,
+        /// The window a modal dialog open stands in for, the choosers' parent.
+        window: Option<std::sync::Arc<dyn dialog_host::Parent>>,
+    }
+
+    /// A window that is no window, for the choosers' parent: it has no handles.
+    struct NoWindow;
+
+    impl rwh::HasWindowHandle for NoWindow {
+        fn window_handle(&self) -> Result<rwh::WindowHandle<'_>, rwh::HandleError> {
+            Err(rwh::HandleError::Unavailable)
+        }
+    }
+
+    impl rwh::HasDisplayHandle for NoWindow {
+        fn display_handle(&self) -> Result<rwh::DisplayHandle<'_>, rwh::HandleError> {
+            Err(rwh::HandleError::Unavailable)
+        }
+    }
+
+    impl Hosted {
+        /// Shows `dialog`, asked at `place`, as the host makes it.
+        fn show(
+            &mut self,
+            dialog: Box<dyn dialog_host::Dialog>,
+            place: Option<settings::Position>,
+        ) {
+            // As the platform gives it, where the test names the platform.
+            let given = self
+                .os
+                .map(|os| dialog_host::platform::form(dialog.form(os), os));
+            let any = dialog.as_ref() as &dyn std::any::Any;
+            if let Some(settings) = any.downcast_ref::<settings_dialog::Settings>() {
+                self.settings.push((settings.clone(), place));
+            }
+            let form = given.or(self.form).unwrap_or(dialog_host::Form::Modeless);
+            let focused = true;
+            self.shown = Some(dialog_host::Shown { form, focused });
+            self.dialog = Some(dialog);
+            self.window = form
+                .modal()
+                .then(|| std::sync::Arc::new(NoWindow) as std::sync::Arc<dyn dialog_host::Parent>);
+        }
     }
 
     #[derive(Clone, Default)]
@@ -26347,6 +26409,11 @@ mod tests {
             // As the main window draws again when a window of the host's takes its focus.
             main.request_repaint();
             let mut hosted = self.0.borrow_mut();
+            // As the host: asked while the one open closes, it opens once that has gone.
+            if hosted.shown.is_some() && hosted.closing {
+                hosted.queued = Some((dialog, place));
+                return;
+            }
             match &mut hosted.shown {
                 // As the host: a modeless window comes to the front, with the focus.
                 Some(shown) if shown.form == dialog_host::Form::Modeless => {
@@ -26354,19 +26421,7 @@ mod tests {
                     hosted.fronted += 1;
                 }
                 Some(_) => {}
-                None => {
-                    // As the platform gives it, where the test names the platform.
-                    let given = hosted
-                        .os
-                        .map(|os| dialog_host::platform::form(dialog.form(os), os));
-                    let dialog = dialog as Box<dyn std::any::Any>;
-                    if let Some(settings) = dialog.downcast_ref::<settings_dialog::Settings>() {
-                        hosted.settings.push((settings.clone(), place));
-                    }
-                    let form = given.or(hosted.form).unwrap_or(dialog_host::Form::Modeless);
-                    let focused = true;
-                    hosted.shown = Some(dialog_host::Shown { form, focused });
-                }
+                None => hosted.show(dialog, place),
             }
         }
 
@@ -26407,6 +26462,18 @@ mod tests {
             } else {
                 hosted.closing = true;
             }
+        }
+
+        fn hand(&mut self, handed: task::Handed) {
+            let mut hosted = self.0.borrow_mut();
+            if let Some(dialog) = &mut hosted.dialog {
+                dialog.hand(handed);
+                hosted.frames += 1;
+            }
+        }
+
+        fn parent(&self) -> Option<std::sync::Arc<dyn dialog_host::Parent>> {
+            self.0.borrow().window.clone()
         }
 
         fn storage(&mut self, _view: storage::View) {}
@@ -26527,12 +26594,20 @@ mod tests {
         }
 
         /// The dialog goes, as the host closes it after a callback, a sheet once AppKit has
-        /// animated it away, the focus going back to `opener`.
+        /// animated it away, telling it so, the focus going back to `opener`; a dialog asked
+        /// meanwhile then opens.
         fn gone(&self, opener: Option<egui::Id>) {
             let mut hosted = self.0.borrow_mut();
+            if let Some(mut dialog) = hosted.dialog.take() {
+                dialog.closing();
+            }
             hosted.shown = None;
+            hosted.window = None;
             hosted.closing = false;
             hosted.closed = Some(dialog_host::Closed { opener });
+            if let Some((dialog, place)) = hosted.queued.take() {
+                hosted.show(dialog, place);
+            }
         }
 
         /// The dialog's window takes the focus, or gives it to the main window.
@@ -27223,6 +27298,256 @@ mod tests {
         host.0.borrow_mut().jobs = None;
         harness.step();
         assert!(closing(&harness));
+    }
+
+    /// A task window's stand-in (decision 113): a modal dialog that keeps what it is
+    /// handed, counts the times it is told it closes and asks what a test gives it as it is
+    /// drawn.
+    #[derive(Debug, Default)]
+    struct Task {
+        handed: std::rc::Rc<std::cell::RefCell<Vec<task::Handed>>>,
+        closings: std::rc::Rc<std::cell::Cell<usize>>,
+        asks: Vec<task::Asked>,
+    }
+
+    impl dialog_host::Dialog for Task {
+        fn id(&self) -> &'static str {
+            "import"
+        }
+        fn title(&self, _: &egui::Context) -> String {
+            "Import".to_owned()
+        }
+        fn form(&self, _: OperatingSystem) -> dialog_host::Form {
+            dialog_host::Form::Modal
+        }
+        fn look(&self, t: &Theme) -> dialog_host::Look {
+            dialog_host::Look::spaced(t)
+        }
+        fn keys(&self, _: OperatingSystem) -> dialog_host::Keys {
+            dialog_host::Keys::ALL
+        }
+        fn show(&mut self, ui: &mut egui::Ui) -> dialog_host::Asks {
+            ui.label("Import");
+            let id = self.id();
+            let outputs = (self.asks.drain(..))
+                .map(|asked| dialog_host::Output::Task(id, asked))
+                .collect();
+            dialog_host::Asks {
+                outputs,
+                ..Default::default()
+            }
+        }
+        fn hand(&mut self, handed: task::Handed) {
+            self.handed.borrow_mut().push(handed);
+        }
+        fn closing(&mut self) {
+            self.closings.set(self.closings.get() + 1);
+        }
+    }
+
+    /// `task` drawn as the host draws it each frame on `os`, with what each frame asked.
+    fn task_window(
+        os: OperatingSystem,
+        task: Task,
+    ) -> Harness<'static, (Task, Vec<dialog_host::Drawn>)> {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(480.0, 240.0))
+            .with_os(os)
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, (task, drawn): &mut (Task, Vec<dialog_host::Drawn>)| {
+                    drawn.push(dialog_host::draw(ui, task));
+                },
+                (task, Vec::new()),
+            );
+        harness.run();
+        harness
+    }
+
+    #[test]
+    fn what_the_app_hands_reaches_the_task_window_open_and_nothing_without_one() {
+        let host = FakeHost::on(OperatingSystem::Nix);
+        let mut dialogs = dialog_host::AppDialogs::new(host.clone());
+        let ctx = egui::Context::default();
+        let folder = PathBuf::from("/Volumes/CARD/DCIM");
+        // None open: it goes nowhere, and no window is asked for a frame.
+        dialogs.hand(task::Handed::Folder(folder.clone()));
+        assert_eq!(host.0.borrow().frames, 0);
+        let window = Task::default();
+        let handed = std::rc::Rc::clone(&window.handed);
+        dialogs.open(window, None, &ctx);
+        let closed = LibraryEvent::Closed { open: 4 };
+        dialogs.hand(task::Handed::Library(closed.clone()));
+        dialogs.hand(task::Handed::Folder(folder.clone()));
+        assert_eq!(
+            *handed.borrow(),
+            [
+                task::Handed::Library(closed),
+                task::Handed::Folder(folder.clone())
+            ]
+        );
+        assert_eq!(host.0.borrow().frames, 2, "a frame asked for each");
+        // Gone, it takes nothing more.
+        dialogs.close();
+        host.gone(None);
+        dialogs.hand(task::Handed::Folder(folder));
+        assert_eq!(handed.borrow().len(), 2);
+        assert_eq!(host.0.borrow().frames, 2);
+    }
+
+    /// Its own Close, Escape, Close Window's Cmd+W, Cmd+. and the host's strip's close each
+    /// close it in its window, as the host draws it; the host then makes it go
+    /// ([`FakeHost::gone`]), as it does for the main window's close button and Quit, and
+    /// tells it so once.
+    #[test]
+    fn a_task_window_is_told_once_that_it_closes_however_it_goes() {
+        // The ways its window asks to go, as the host draws it.
+        let keys = [
+            (Modifiers::NONE, Key::Escape),
+            (Modifiers::COMMAND, Key::W),
+            (Modifiers::COMMAND, Key::Period),
+        ];
+        for (modifiers, key) in keys {
+            let mut harness = task_window(OperatingSystem::Nix, Task::default());
+            harness.key_press_modifiers(modifiers, key);
+            harness.run();
+            assert!(harness.state().1.iter().any(|d| d.close), "{key:?}");
+        }
+        let mut harness = task_window(OperatingSystem::Nix, Task::default());
+        harness.get_by_role_and_label(Role::Button, "Close").click();
+        harness.run();
+        assert!(
+            harness.state().1.iter().any(|d| d.close),
+            "the strip's close"
+        );
+        // Each way the app sees it go: the host's, once its window asked; the main window's
+        // close button; and Quit, pressed again while it waits.
+        for way in ["its window", "the main window's close", "quit"] {
+            let host = FakeHost::on(OperatingSystem::Mac);
+            let mut harness = dialogged(host.clone());
+            harness.run();
+            let window = Task::default();
+            let closings = std::rc::Rc::clone(&window.closings);
+            let ctx = harness.ctx.clone();
+            harness.state_mut().dialogs.open(window, None, &ctx);
+            harness.step();
+            match way {
+                "its window" => {}
+                "the main window's close" => {
+                    let input = harness.input_mut();
+                    let root = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+                    root.events.push(egui::ViewportEvent::Close);
+                    harness.step();
+                }
+                _ => {
+                    press_action(&mut harness, ActionId::QUIT);
+                    press_action(&mut harness, ActionId::QUIT);
+                }
+            }
+            if way != "its window" {
+                assert!(host.0.borrow().closing, "{way}");
+            }
+            assert_eq!(closings.get(), 0, "not before it goes: {way}");
+            host.gone(None);
+            harness.step();
+            press_action(&mut harness, ActionId::QUIT);
+            assert_eq!(closings.get(), 1, "{way}");
+        }
+    }
+
+    #[test]
+    fn what_a_task_window_asks_reaches_the_app_with_the_task_s_id() {
+        // Each thing a task asks, in the order asked.
+        let asks = vec![
+            task::Asked::Settings(vec![("import.folder", "/Pictures".to_owned())]),
+            task::Asked::Groups(vec![("files", false)]),
+            task::Asked::Column(320.0),
+            task::Asked::Started(7),
+            task::Asked::ChooseFolder(Some(PathBuf::from("/Pictures"))),
+            task::Asked::Sized(egui::vec2(1224.0, 765.0)),
+        ];
+        let window = Task {
+            asks: asks.clone(),
+            ..Task::default()
+        };
+        let harness = task_window(OperatingSystem::Mac, window);
+        let asked: Vec<dialog_host::Output> = (harness.state().1.iter())
+            .flat_map(|d| d.outputs.clone())
+            .collect();
+        let host = FakeHost::default();
+        host.0.borrow_mut().outputs = asked;
+        let mut dialogs = dialog_host::AppDialogs::new(host);
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
+        let ctx = egui::Context::default();
+        let state = shell.state(&ctx, true, true);
+        let taken = take_dialogs(&mut shell, &mut dialogs, &state, &ctx);
+        let expected: Vec<_> = asks.into_iter().map(|asked| ("import", asked)).collect();
+        assert_eq!(taken.tasks, expected);
+    }
+
+    #[test]
+    fn the_choosers_rise_from_the_modal_dialog_open_else_the_main_window() {
+        let host = FakeHost::on(OperatingSystem::Mac);
+        let mut dialogs = dialog_host::AppDialogs::new(host.clone());
+        let ctx = egui::Context::default();
+        ctx.set_os(OperatingSystem::Mac);
+        assert!(dialogs.parent().is_none(), "the main window");
+        // Settings' modeless window on the Mac is none of theirs.
+        let keeper = Keeper::nowhere().0;
+        dialogs.open(settings_dialog::Settings::new(&keeper, false), None, &ctx);
+        assert!(dialogs.parent().is_none());
+        dialogs.close();
+        host.gone(None);
+        dialogs.open(Task::default(), None, &ctx);
+        let parent = dialogs.parent().expect("the task's window");
+        let window = host.0.borrow().window.clone().expect("a modal window");
+        assert!(std::sync::Arc::ptr_eq(&parent, &window));
+        dialogs.close();
+        host.gone(None);
+        assert!(dialogs.parent().is_none());
+    }
+
+    #[test]
+    fn on_the_mac_a_modal_dialog_asked_over_settings_closes_it_first_and_elsewhere_rests() {
+        for os in [
+            OperatingSystem::Mac,
+            OperatingSystem::Windows,
+            OperatingSystem::Nix,
+        ] {
+            let host = FakeHost::on(os);
+            let mut dialogs = dialog_host::AppDialogs::new(host.clone());
+            let ctx = egui::Context::default();
+            ctx.set_os(os);
+            let keeper = Keeper::nowhere().0;
+            let settings = settings_dialog::Settings::new(&keeper, os != OperatingSystem::Mac);
+            dialogs.open(settings, None, &ctx);
+            let id = |host: &FakeHost| host.0.borrow().dialog.as_ref().map(|d| d.id());
+            dialogs.open(Task::default(), None, &ctx);
+            let hosted = host.0.borrow();
+            if os != OperatingSystem::Mac {
+                // Settings is modal there, and stays; nothing is asked to wait.
+                assert!(!hosted.closing && hosted.queued.is_none(), "{os:?}");
+                drop(hosted);
+                assert_eq!(id(&host), Some("settings"), "{os:?}");
+                continue;
+            }
+            // Asked to close, Settings is still up until the host's callback, Import waiting.
+            assert!(hosted.closing);
+            assert!(hosted.shown.is_some_and(|shown| !shown.modal()));
+            assert!(hosted.queued.is_some());
+            drop(hosted);
+            host.gone(None);
+            assert_eq!(id(&host), Some("import"));
+            assert!(host.0.borrow().shown.is_some_and(|shown| shown.modal()));
+            // Settings asked again over its own window only brings it forward.
+            let (host, ctx) = (FakeHost::on(os), egui::Context::default());
+            ctx.set_os(os);
+            let mut dialogs = dialog_host::AppDialogs::new(host.clone());
+            dialogs.open(settings_dialog::Settings::new(&keeper, false), None, &ctx);
+            dialogs.open(settings_dialog::Settings::new(&keeper, false), None, &ctx);
+            assert!(!host.0.borrow().closing);
+            assert_eq!(host.0.borrow().fronted, 1);
+        }
     }
 
     #[test]
