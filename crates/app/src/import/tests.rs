@@ -515,6 +515,7 @@ fn bench_of(
                 let place = Place {
                     column: bench.column,
                     at_start: false,
+                    order: apertrust_ui::components::ButtonOrder::platform(),
                 };
                 let sent = &mut bench.sent;
                 let mirror = crate::mirror::tests::mirror();

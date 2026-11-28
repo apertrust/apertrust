@@ -1220,6 +1220,7 @@ impl sheet::Content for ImportSheet {
         })
         .size(ThumbnailSize::Medium)
         .column(place.column, place.at_start)
+        .order(place.order)
         .primary(&primary, why_not.as_deref())
         // A card's import is the name typed and Return: Import name has the focus.
         .focus_given(name_first)
