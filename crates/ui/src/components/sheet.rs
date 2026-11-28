@@ -712,7 +712,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         let (lines, _) = row.allocate_exact_size(vec2(room, inner.height()), Sense::hover());
         self.summary_lines(&mut row, t, lines);
         let mut pressed = Pressed::default();
-        for i in self.order.arrange(2, 0) {
+        for i in self.order.arrange(2, 0, Some(1)) {
             if i == 0 {
                 let mut button = Button::new(self.primary)
                     .access_key(true)

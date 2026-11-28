@@ -340,7 +340,7 @@ fn f6_moves_among_three_regions_landing_on_the_active_cell() {
     // The column's first stop, the footer's first, then the grid's active cell again. The
     // footer's first is the platform's: the primary button first on Windows, Close first
     // elsewhere.
-    let first = match ButtonOrder::platform().arrange(2, 0)[0] {
+    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
         0 => "Import 32 photos",
         _ => "Close",
     };
@@ -755,7 +755,7 @@ fn one_photo(size: egui::Vec2, zoom: ThumbnailSize) -> Harness<'static, Vec<f32>
 fn f6_passes_over_a_column_with_nothing_to_focus() {
     let mut harness = one_photo(vec2(1280.0, 720.0), ThumbnailSize::Medium);
     assert_eq!(focused(&harness).as_deref(), Some("DSCF1001.RAF"));
-    let first = match ButtonOrder::platform().arrange(2, 0)[0] {
+    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
         0 => "Import",
         _ => "Close",
     };

@@ -937,7 +937,7 @@ fn buttons(ui: &mut egui::Ui, buttons: [(&str, bool); 2]) -> Option<usize> {
     let row = ui.horizontal(|ui| {
         ui.add_space((ui.available_width() - width.unwrap_or(0.0)).max(0.0));
         let start = ui.cursor().min.x;
-        for i in ButtonOrder::platform().arrange(buttons.len(), 0) {
+        for i in ButtonOrder::platform().arrange(buttons.len(), 0, Some(1)) {
             let (words, enabled) = buttons[i];
             if Button::new(words)
                 .primary(i == 0)
