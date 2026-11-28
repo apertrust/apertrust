@@ -32588,6 +32588,44 @@ mod tests {
         assert!(!harness.state().shell.leaving);
     }
 
+    /// Decision 86: the sheet's panel is inset over the scrim, and a press on the scrim, over
+    /// a control of the window behind, reaches nothing: the control takes neither the press
+    /// nor the focus, nothing is sent, and the sheet stays open.
+    #[test]
+    fn a_press_on_the_scrim_beside_the_sheet_reaches_nothing() {
+        let mut harness = bench(OperatingSystem::Nix);
+        harness.state_mut().photo = true;
+        harness.run();
+        let window = harness.ctx.content_rect();
+        let slider = (Role::Slider, "Brightness");
+        let line = harness.get_by_role_and_label(slider.0, slider.1).rect();
+        // In the 24-point margin at the window's start, on the slider.
+        let at = egui::pos2(window.left() + 22.0, line.center().y);
+        assert!(line.contains(at), "{line:?}");
+        let stub = StubSheet {
+            count: 3,
+            checks: apertrust_ui::components::Checks::new(3),
+            pressed: std::rc::Rc::default(),
+        };
+        assert!(harness.state_mut().shell.open_sheet(Box::new(stub)));
+        harness.run();
+        harness.run();
+        let panel = harness.get_by_role(Role::Region).rect();
+        assert_eq!(panel.left(), window.left() + 24.0);
+        assert_eq!(panel.right(), window.right() - 24.0);
+        assert!(!panel.contains(at));
+        let (commands, pressed) = (
+            harness.state().commands.len(),
+            harness.state().pressed.len(),
+        );
+        click_at(&mut harness, at);
+        let node = harness.get_by_role_and_label(slider.0, slider.1);
+        assert!(!node.is_focused());
+        assert_eq!(harness.state().commands.len(), commands);
+        assert_eq!(harness.state().pressed.len(), pressed);
+        assert!(harness.state().shell.sheet.is_some());
+    }
+
     /// Decision 86: under a sheet, Close Window with an alert the host draws up, Quit's
     /// here, leaves both, as it leaves the alert with no sheet, whether the alert has the
     /// focus or the main window has.

@@ -92,8 +92,9 @@ fn sheet(
     harness
 }
 
+/// The sheet in a window whose panel is 1280 points wide and 676 high, the margin round it.
 fn wide() -> Harness<'static, State> {
-    sheet(vec2(1280.0, 720.0), Builtin::Dark, Locale::EnGb, false)
+    sheet(vec2(1328.0, 768.0), Builtin::Dark, Locale::EnGb, false)
 }
 
 fn checks(harness: &Harness<'_, State>) -> Checks {
@@ -586,6 +587,25 @@ fn at_the_least_window_the_column_is_296_and_the_buttons_are_whole() {
     assert_eq!(active.width(), 84.0);
     assert_eq!(active.top(), beside.top());
     assert!(beside.right() <= 500.0 - COLUMN_LEAST);
+}
+
+#[test]
+fn the_panel_is_inset_24_points_below_the_toolbar_and_fills_the_least_windows() {
+    let harness = sheet(vec2(1280.0, 720.0), Builtin::Dark, Locale::EnGb, false);
+    let panel = harness.get_by_role_and_label(Role::Region, "Import, EOS_DIGITAL");
+    assert_eq!(
+        panel.rect(),
+        egui::Rect::from_min_max(egui::pos2(24.0, TOOLBAR + 24.0), egui::pos2(1256.0, 696.0))
+    );
+    // Today's least window, 960 by 600, and the planned one, 500 by 600 (decision 39).
+    for size in [vec2(960.0, 600.0), vec2(500.0, 600.0)] {
+        let harness = sheet(size, Builtin::Dark, Locale::EnGb, false);
+        let panel = harness.get_by_role_and_label(Role::Region, "Import, EOS_DIGITAL");
+        assert_eq!(
+            panel.rect(),
+            egui::Rect::from_min_max(egui::pos2(0.0, TOOLBAR), size.to_pos2())
+        );
+    }
 }
 
 #[test]

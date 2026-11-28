@@ -14,9 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The sheet (`docs/gui.md`, Sheets; decision 86): a full-window sheet inside the main
-//! window, below the Toolbar, drawn on `panel` the same on every platform. Import is its
-//! one user now; the frame is general, so Print may take it later. Four regions:
+//! The sheet (`docs/gui.md`, Sheets; decision 86): a modal panel inside the main window,
+//! drawn the same on every platform on `panel` with the popups' radius and shadow, inset 24
+//! points below the Toolbar and from the window's sides and bottom over About's scrim. The
+//! margin gives way first as the window shrinks: across, half of the width beyond what the
+//! sheet takes before anything in it gives way (its column at the kept width, two cells at
+//! the kept Zoom, the Select buttons whole: 960 points at first); down, half of the height
+//! beyond the least window's 600; at most 24 each. At the least window the panel fills the
+//! window below the Toolbar. Import is its one user now; the frame is general, so Print may
+//! take it later. Four regions:
 //!
 //! - **The sheet bar,** across the sheet, as tall as the viewer bar with its 2-point
 //!   separator under it: the heading in 16-point Medium, its counts in `text_secondary`,
@@ -66,7 +72,7 @@ use egui::os::OperatingSystem;
 use egui::scroll_area::ScrollBarVisibility;
 use egui::{
     Align, FocusDirection, FontFamily, FontId, Id, Key, Label, Layout, Modifiers, Rect, RichText,
-    Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Role, ScrollArea, Sense, Shadow, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::browser::{Cells, SCROLL_BAR, TOP, keyed};
@@ -87,6 +93,14 @@ pub const COLUMN_MOST: f32 = 600.0;
 
 /// The footer's height, in points.
 pub const FOOTER: f32 = 52.0;
+
+/// The margin round the sheet's panel, below the Toolbar and at the window's sides and
+/// bottom, in a window with room to spare, in points.
+const MARGIN: f32 = 24.0;
+
+/// The least window's height (decision 39), in points: the margin is gone there, the panel
+/// as tall as the room below the Toolbar.
+const LEAST_HEIGHT: f32 = 600.0;
 
 /// The grid's width below which the Select buttons fold into Select ▾, in points.
 const SELECT_FOLD: f32 = 520.0;
@@ -304,7 +318,8 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         self
     }
 
-    /// Draws the sheet over the whole of `ui`'s room, the column's tool drawn by `column`.
+    /// Draws the sheet as a panel inset in `ui`'s room, the window below the Toolbar, over the
+    /// scrim, the column's tool drawn by `column`.
     pub fn show<R>(
         self,
         ui: &mut Ui,
@@ -316,8 +331,13 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         let pass = ctx.cumulative_pass_nr();
         // What the last frame drew, while the sheet stayed open; none as it opens.
         let last = (ctx.data(|d| d.get_temp::<Last>(id))).filter(|last| last.pass + 1 >= pass);
-        let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-        ui.painter().rect_filled(rect, 0.0, t.colors.panel);
+        let (room, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        // Across, the room the sheet takes before anything in it gives way: its column at the
+        // kept width, two cells at the kept Zoom and the Select buttons whole.
+        let whole = self.column_width.clamp(COLUMN_LEAST, COLUMN_MOST)
+            + grid_least(self.size.side()).max(SELECT_FOLD);
+        let margin = margin(room.width(), whole, ctx.content_rect().height());
+        let rect = panel(ui, &t, room, margin);
         // As it opens, whatever had the focus behind it lets go of it, before anything in
         // it is drawn: a slider or a field under the sheet never keeps the keys, with no
         // photo in the grid to take them either. The caller may put it in the column.
@@ -1056,6 +1076,34 @@ struct Pressed {
     close: bool,
 }
 
+/// The panel's margin, on each axis half of what there is beyond what the sheet needs, at
+/// most [`MARGIN`]: across, of the room's `width` beyond `whole`, the width the sheet takes
+/// before anything in it gives way; down, of the window's `height` beyond the least
+/// window's. So the margin gives way first, and wherever a sheet filling the room fitted
+/// without giving way the inset one does.
+fn margin(width: f32, whole: f32, height: f32) -> Vec2 {
+    (vec2(width - whole, height - LEAST_HEIGHT) / 2.0).clamp(Vec2::ZERO, Vec2::splat(MARGIN))
+}
+
+/// Paints the scrim over `room` and the sheet's panel inset in it by `margin`, on `panel`
+/// with the popups' radius and shadow, as About's; returns the panel's rect. The radius is
+/// never more than the margin, so where the margin is gone the panel's corners are square.
+fn panel(ui: &Ui, t: &Theme, room: Rect, margin: Vec2) -> Rect {
+    let rect = Rect::from_min_max(room.min + margin, room.max - margin);
+    let radius = t.shape.popup_radius.min(margin.min_elem());
+    let painter = ui.painter_at(room);
+    painter.rect_filled(room, 0.0, t.colors.scrim);
+    let shadow = Shadow {
+        offset: t.elevation.shadow_offset,
+        blur: t.elevation.shadow_blur,
+        spread: t.elevation.shadow_spread,
+        color: t.colors.menu_shadow,
+    };
+    painter.add(shadow.as_shape(rect, radius));
+    painter.rect_filled(rect, radius, t.colors.panel);
+    rect
+}
+
 /// The grid's least width for two cells of `side` points with their gaps, the room round
 /// them and the scroll bar's lane.
 fn grid_least(side: f32) -> f32 {
@@ -1163,6 +1211,21 @@ fn select_menu(ui: &mut Ui, t: &Theme, words: &str) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_margin_is_24_points_with_room_to_spare_and_gives_way_first() {
+        // The default sheet takes 960 across before anything gives way: the 440-point
+        // column and the 520 points of grid that keep the Select buttons whole.
+        let whole = COLUMN_WIDTH + grid_least(ThumbnailSize::Medium.side()).max(SELECT_FOLD);
+        assert_eq!(whole, 960.0);
+        assert_eq!(margin(1280.0, whole, 720.0), Vec2::splat(MARGIN));
+        // Half of what there is beyond it, on each axis on its own.
+        assert_eq!(margin(980.0, whole, 900.0), vec2(10.0, MARGIN));
+        assert_eq!(margin(1440.0, whole, 610.0), vec2(MARGIN, 5.0));
+        // Gone at the least windows, today's 960 by 600 and the planned 500 by 600.
+        assert_eq!(margin(960.0, whole, 600.0), Vec2::ZERO);
+        assert_eq!(margin(500.0, whole, 600.0), Vec2::ZERO);
+    }
 
     #[test]
     fn the_cells_shrink_to_the_largest_size_two_of_which_fit_never_past_the_zoom() {

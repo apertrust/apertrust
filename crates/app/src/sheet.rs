@@ -16,8 +16,9 @@
 
 //! A sheet in the main window (decision 86; `docs/gui.md`, Sheets, Modality): the host of
 //! the design system's `Sheet`, whose content, Import's, the caller opens. One at a time,
-//! drawn over the window below the Toolbar in an area of its own, as the customise mode's
-//! scrim is, so the panels under it take no pointer.
+//! its panel inset over the scrim on the window below the Toolbar, in an area of its own
+//! as the customise mode's scrim is, so the panels under it take no pointer and a press on
+//! the scrim does nothing.
 //!
 //! While one is open the shell's state says so ([`Shell::state`](crate::Shell)): the view's
 //! keys and the Toolbar's actions rest, the Toolbar drawn at rest rather than greyed, the
