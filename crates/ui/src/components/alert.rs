@@ -37,13 +37,16 @@ use crate::theme;
 /// The body's width, in points, inside its margin.
 pub const WIDTH: f32 = 360.0;
 
-/// Where the default button sits among the others.
+/// The order of an alert's buttons, or a dialog's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonOrder {
-    /// Last, so the others come before it: the Mac's and the GNOME and KDE alerts'.
+    /// The default last, so the others come before it: the Mac's and GNOME's.
     DefaultLast,
-    /// First, the others after it as the request lists them: Windows'.
+    /// The default first, the others after it as the request lists them: Windows'.
     DefaultFirst,
+    /// By role, as Qt's KDE layout places them: the buttons as listed, the cancel last,
+    /// wherever the default is: KDE's.
+    CancelLast,
 }
 
 impl ButtonOrder {
@@ -57,8 +60,12 @@ impl ButtonOrder {
     }
 
     /// The request's buttons by index in the order they are seen, from the row's start,
-    /// `default` being the request's default button.
-    pub fn arrange(self, count: usize, default: usize) -> Vec<usize> {
+    /// `default` being the request's default button and `cancel` its cancel, if it has one.
+    pub fn arrange(self, count: usize, default: usize, cancel: Option<usize>) -> Vec<usize> {
+        if self == ButtonOrder::CancelLast {
+            let others = (0..count).filter(|i| Some(*i) != cancel);
+            return others.chain(cancel.filter(|c| *c < count)).collect();
+        }
         let others = (0..count).filter(|i| *i != default);
         let mut order: Vec<usize> = (0..count).filter(|i| *i == default).chain(others).collect();
         if self == ButtonOrder::DefaultLast {
@@ -170,7 +177,11 @@ impl<'a> AlertBody<'a> {
             ui.add_space((ui.available_width() - width.unwrap_or(0.0)).max(0.0));
             let start = ui.cursor().min.x;
             let request = self.request;
-            for i in self.order.arrange(request.buttons.len(), request.default) {
+            let cancel = (request.buttons.iter()).position(|button| button.role == Role::Cancel);
+            for i in self
+                .order
+                .arrange(request.buttons.len(), request.default, cancel)
+            {
                 let button = &request.buttons[i];
                 let primary = i == request.default && button.role != Role::Destructive;
                 if Button::new(&button.label)
@@ -197,13 +208,22 @@ mod tests {
 
     #[test]
     fn the_default_is_last_on_the_mac_and_first_on_windows() {
-        assert_eq!(ButtonOrder::DefaultLast.arrange(3, 0), [2, 1, 0]);
-        assert_eq!(ButtonOrder::DefaultFirst.arrange(3, 0), [0, 1, 2]);
-        assert_eq!(ButtonOrder::DefaultLast.arrange(0, 0), Vec::<usize>::new());
+        assert_eq!(ButtonOrder::DefaultLast.arrange(3, 0, None), [2, 1, 0]);
+        assert_eq!(ButtonOrder::DefaultFirst.arrange(3, 0, None), [0, 1, 2]);
+        assert_eq!(
+            ButtonOrder::DefaultLast.arrange(0, 0, None),
+            Vec::<usize>::new()
+        );
         // A default that is not the first goes where the default goes, the others keeping
         // the order they were listed in.
-        assert_eq!(ButtonOrder::DefaultLast.arrange(3, 1), [2, 0, 1]);
-        assert_eq!(ButtonOrder::DefaultFirst.arrange(3, 1), [1, 0, 2]);
-        assert_eq!(ButtonOrder::DefaultLast.arrange(2, 1), [0, 1]);
+        assert_eq!(ButtonOrder::DefaultLast.arrange(3, 1, None), [2, 0, 1]);
+        assert_eq!(ButtonOrder::DefaultFirst.arrange(3, 1, None), [1, 0, 2]);
+        assert_eq!(ButtonOrder::DefaultLast.arrange(2, 1, None), [0, 1]);
+        // KDE's by role: Quit's Quit then Cancel though Cancel is the default; Try Again,
+        // the default, then Cancel; a cancel listed between others last.
+        assert_eq!(ButtonOrder::CancelLast.arrange(2, 1, Some(1)), [0, 1]);
+        assert_eq!(ButtonOrder::CancelLast.arrange(2, 0, Some(1)), [0, 1]);
+        assert_eq!(ButtonOrder::CancelLast.arrange(3, 0, Some(1)), [0, 2, 1]);
+        assert_eq!(ButtonOrder::CancelLast.arrange(2, 1, None), [0, 1]);
     }
 }

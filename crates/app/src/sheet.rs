@@ -128,13 +128,13 @@ pub fn show(
         .inner
 }
 
-/// The order of a sheet's footer buttons where Linux's desktop is `desktop`, as
-/// `XDG_CURRENT_DESKTOP` names it, none elsewhere: on KDE the primary first, as on Windows
-/// (`docs/gui.md`, The footer); on every other desktop the platform's, GNOME's on Linux,
-/// the primary last.
+/// The order of a sheet's footer buttons, and of an alert's the app draws, where Linux's
+/// desktop is `desktop`, as `XDG_CURRENT_DESKTOP` names it, none elsewhere: on KDE by role,
+/// as Qt's KDE layout, the cancel or Close last (`docs/gui.md`, The footer); on every other
+/// desktop the platform's, GNOME's on Linux, the default last.
 pub fn order(desktop: Option<&str>) -> ButtonOrder {
     if desktop.is_some_and(|desktop| desktop.contains("KDE")) {
-        ButtonOrder::DefaultFirst
+        ButtonOrder::CancelLast
     } else {
         ButtonOrder::platform()
     }
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn kde_puts_the_primary_button_first_and_every_other_desktop_the_platform_s_way() {
         for desktop in ["KDE", "KDE:plasma"] {
-            assert_eq!(order(Some(desktop)), ButtonOrder::DefaultFirst, "{desktop}");
+            assert_eq!(order(Some(desktop)), ButtonOrder::CancelLast, "{desktop}");
         }
         for desktop in ["GNOME", "ubuntu:GNOME", "X-Cinnamon", "XFCE", "kde", ""] {
             assert_eq!(order(Some(desktop)), ButtonOrder::platform(), "{desktop}");
