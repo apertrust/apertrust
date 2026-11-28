@@ -945,6 +945,22 @@ fn window_min(least: Option<f32>, zoom: f32) -> [f32; 2] {
     [WINDOW_MIN[0].max(width), WINDOW_MIN[1]]
 }
 
+/// The PCI vendor id of NVIDIA's adapters, as wgpu's `AdapterInfo::vendor` gives it.
+const NVIDIA: u32 = 0x10de;
+
+/// The present mode the main window takes in place of egui-wgpu's FIFO, where it needs
+/// one: on Wayland, drawn by an adapter of `vendor` NVIDIA's, Mailbox where the surface has
+/// it (wgpu's `AutoNoVsync` falls back to FIFO where it has neither it nor Immediate).
+/// NVIDIA's Vulkan driver gives each FIFO frame a commit-timing target and a FIFO barrier,
+/// and after the window has gone undrawn for a while, covered or with the screen blanked,
+/// it sets that target minutes ahead: the compositor holds the frame, and with it the frame
+/// callback winit waits for before its next `RedrawRequested`, so the window stops drawing
+/// until killed (#774). Mailbox frames carry neither, and winit still paces the window's
+/// frames by the frame callback.
+fn present_mode(wayland: bool, vendor: u32) -> Option<egui_wgpu::wgpu::PresentMode> {
+    (wayland && vendor == NVIDIA).then_some(egui_wgpu::wgpu::PresentMode::AutoNoVsync)
+}
+
 /// The inner size, in logical pixels, a main window `inner` large is given as its least
 /// size becomes `least`: as wide as that where it is narrower, its height kept; None where
 /// it is wide enough, so it is never made smaller.
@@ -1483,6 +1499,8 @@ struct App {
     panels: Panels,
     /// Whether tagging the window's colour space failed, reported once.
     tag_failed: bool,
+    /// The present mode the window is still to take ([`present_mode`]), at its first frame.
+    present_mode: Option<egui_wgpu::wgpu::PresentMode>,
     /// The window's frame times under `-d perf` ([`App::time_frame`]).
     frame_times: frame_times::FrameTimes,
     /// Whether placing the window's buttons in the Toolbar failed, reported once.
@@ -5467,6 +5485,13 @@ impl App {
         // What a start that did not finish has the window say, by what opened: where the
         // CPU was asked for and the API has none, wgpu's choice opened again.
         let notice = run.notice(info.device_type == egui_wgpu::wgpu::DeviceType::Cpu);
+        let wayland = cc
+            .winit_window()
+            .is_some_and(|w| dialog_host::platform::wayland(w));
+        let present_mode = present_mode(wayland, info.vendor);
+        if let Some(mode) = present_mode {
+            tracing::debug!(target: "gpu", "present mode: {mode:?}, NVIDIA's FIFO on Wayland left");
+        }
         let places = export::places();
         let ctx = cc.egui_ctx.clone();
         let tools = apertrust_tools::TOOLS;
@@ -5499,6 +5524,7 @@ impl App {
             shell,
             panels: Panels::default(),
             tag_failed: false,
+            present_mode,
             frame_times: frame_times::FrameTimes::default(),
             buttons_failed: false,
             handed_off: false,
@@ -9622,6 +9648,15 @@ impl eframe::App for App {
         {
             tracing::warn!(target: "gpu", "window colour space untagged: {e}");
             self.tag_failed = true;
+        }
+        // eframe reconfigures the surface with it before this frame is drawn.
+        if let Some(present_mode) = self.present_mode.take()
+            && let Some(config) = frame.wgpu_surface_config()
+        {
+            frame.set_wgpu_surface_config(egui_wgpu::SurfaceConfig {
+                present_mode,
+                ..config
+            });
         }
         let ctx = ui.ctx().clone();
         self.time_frame(frame);
@@ -15697,6 +15732,17 @@ mod tests {
         assert_eq!(window_min(Some(269.0), largest), WINDOW_MIN);
         // Whole pixels, rounded up.
         assert_eq!(window_min(Some(433.0), 2.25), [975.0, 600.0]);
+    }
+
+    /// Only an NVIDIA adapter's window on Wayland leaves FIFO; X11, AMD's, Intel's and
+    /// every other platform's keep egui-wgpu's own (#774).
+    #[test]
+    fn only_nvidia_on_wayland_leaves_fifo() {
+        use egui_wgpu::wgpu::PresentMode;
+        assert_eq!(present_mode(true, NVIDIA), Some(PresentMode::AutoNoVsync));
+        assert_eq!(present_mode(false, NVIDIA), None);
+        assert_eq!(present_mode(true, 0x1002), None);
+        assert_eq!(present_mode(true, 0x8086), None);
     }
 
     /// A window narrower than its new least width is widened to it, its height kept; one

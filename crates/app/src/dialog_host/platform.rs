@@ -209,7 +209,7 @@ pub(super) fn activate(window: &Window) {
 /// Whether `window` is on Wayland rather than X11, known only once a window is up: where
 /// winit's `focus_window` does nothing ([`activate`]) and dialogs are shadowed
 /// ([`shadowed`]). Never off Linux.
-pub(super) fn wayland(window: &Window) -> bool {
+pub(crate) fn wayland(window: &Window) -> bool {
     #[cfg(target_os = "linux")]
     {
         use egui_winit::winit::raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
