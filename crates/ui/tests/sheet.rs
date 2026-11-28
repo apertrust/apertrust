@@ -18,8 +18,11 @@
 //! the Import tool's rows in its column: its keys (Return in each place, Ctrl+Return, Esc's
 //! order, F6's three stops, Tab kept inside), choosing by check boxes with the pointer and
 //! the keys, the footer's access keys, the Help button, what screen readers hear, the
-//! column's width and the least window; and the sheet photographed at 1280 points and at the least window, its column at
-//! either side, in the dark and light themes, Ukrainian, Polish and the pseudo-locale.
+//! column's width and the least window; the sheet as a task window's content (decision 113):
+//! no heading in its bar, no dialog of its own, no focus taken from behind it; and the sheet
+//! photographed at 1280 points and at the least window, its column at either side, in the
+//! dark and light themes, Ukrainian, Polish and the pseudo-locale, and in a window at 1280
+//! and at its least in the dark and light themes.
 //! Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test sheet`, reviewed like
 //! a golden image.
 
@@ -64,6 +67,25 @@ fn sheet_on(
     locale: Locale,
     at_start: bool,
 ) -> Harness<'static, State> {
+    drawn(os, size, which, locale, at_start, false)
+}
+
+/// The gallery's sheet as a task window's whole content, `size` points large, on Linux.
+fn window(size: egui::Vec2, which: Builtin, at_start: bool) -> Harness<'static, State> {
+    let os = OperatingSystem::Nix;
+    drawn(os, size, which, Locale::EnGb, at_start, true)
+}
+
+/// The gallery's sheet below a stand-in for the Toolbar, or, `in_window`, over the whole
+/// window.
+fn drawn(
+    os: OperatingSystem,
+    size: egui::Vec2,
+    which: Builtin,
+    locale: Locale,
+    at_start: bool,
+    in_window: bool,
+) -> Harness<'static, State> {
     let state = State {
         gallery: Gallery::new(which),
         at_start,
@@ -79,19 +101,25 @@ fn sheet_on(
             apertrust_ui::set_locale(ctx, locale);
         })
         .build_ui_state(
-            |ui, state: &mut State| {
+            move |ui, state: &mut State| {
                 // The window from edge to edge: a stand-in for the Toolbar, the sheet under it.
                 let whole = ui.ctx().content_rect();
                 let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(whole));
                 let ui = &mut ui;
                 ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-                let surface = apertrust_ui::theme(ui.ctx()).colors.surface;
-                let (bar, _) = ui
-                    .allocate_exact_size(vec2(ui.available_width(), TOOLBAR), egui::Sense::hover());
-                ui.painter().rect_filled(bar, 0.0, surface);
-                let mut toolbar = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-                let _ = toolbar.button("Outside");
-                let out = state.gallery.show_sheet(ui, state.at_start);
+                let out = if in_window {
+                    state.gallery.show_sheet_in_window(ui, state.at_start)
+                } else {
+                    let surface = apertrust_ui::theme(ui.ctx()).colors.surface;
+                    let (bar, _) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), TOOLBAR),
+                        egui::Sense::hover(),
+                    );
+                    ui.painter().rect_filled(bar, 0.0, surface);
+                    let mut toolbar = ui.new_child(egui::UiBuilder::new().max_rect(bar));
+                    let _ = toolbar.button("Outside");
+                    state.gallery.show_sheet(ui, state.at_start)
+                };
                 state.primary += usize::from(out.primary);
                 state.close += usize::from(out.close);
                 if let Some(apertrust_ui::components::PanelEdgeAction::Resize(width)) = out.column {
@@ -789,6 +817,158 @@ fn a_column_giving_way_reports_the_width_drawn_and_steps_from_it() {
     harness.key_press(Key::ArrowRight);
     harness.run();
     assert_eq!(harness.state().as_slice(), [302.0]);
+}
+
+/// A task window's least, Import's (decision 113).
+const WINDOW_LEAST: egui::Vec2 = vec2(500.0, 560.0);
+
+#[test]
+fn in_a_window_the_bar_starts_with_its_counts_and_draws_no_heading() {
+    let harness = window(vec2(1280.0, 720.0), Builtin::Dark, false);
+    assert!(harness.query_by_label("Import · EOS_DIGITAL").is_none());
+    let bar = harness.get_by_role_and_label(Role::Toolbar, "Import grid bar");
+    let counts = bar.get_by_label("40 photos, 8 imported before").rect();
+    assert_eq!(counts.left(), bar.rect().left());
+    // Over the main window the heading comes first.
+    let harness = wide();
+    let bar = harness.get_by_role_and_label(Role::Toolbar, "Import grid bar");
+    let heading = bar.get_by_label("Import · EOS_DIGITAL").rect();
+    let counts = bar.get_by_label("40 photos, 8 imported before").rect();
+    assert_eq!(heading.left(), bar.rect().left());
+    assert!(counts.left() > heading.right());
+}
+
+#[test]
+fn in_a_window_the_frame_makes_no_dialog_and_its_region_is_named() {
+    let harness = window(vec2(1280.0, 720.0), Builtin::Dark, false);
+    assert!(harness.query_by_role(Role::Dialog).is_none());
+    let region = harness.get_by_role_and_label(Role::Region, "Import, EOS_DIGITAL");
+    region.get_by_role_and_label(Role::Toolbar, "Import grid bar");
+    region.get_by_role_and_label(Role::List, "EOS_DIGITAL, 40 photos, 32 checked");
+}
+
+#[test]
+fn in_a_window_the_active_cell_takes_the_focus_and_the_keys_are_the_same() {
+    let mut harness = window(vec2(1280.0, 720.0), Builtin::Dark, false);
+    assert_eq!(focused(&harness).as_deref(), Some("DSCF1009.RAF"));
+    // F6's three stops, as over the main window.
+    let mut stops = Vec::new();
+    for _ in 0..3 {
+        harness.key_press(Key::F6);
+        harness.run();
+        harness.run();
+        stops.push(focused(&harness).unwrap_or_default());
+    }
+    let first = match ButtonOrder::platform().arrange(2, 0)[0] {
+        0 => "Import 32 photos",
+        _ => "Close",
+    };
+    assert_eq!(stops, ["Import", first, "DSCF1009.RAF"]);
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::F6);
+    harness.run();
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some(first));
+    harness.key_press(Key::F6);
+    harness.run();
+    harness.run();
+    // Space on the active cell, Return, Ctrl+Return from a field, then Esc.
+    assert_eq!(focused(&harness).as_deref(), Some("DSCF1009.RAF"));
+    harness.key_press(Key::Space);
+    harness.run();
+    assert!(!checks(&harness).is_checked(8));
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().primary, 1);
+    harness
+        .get_by_role_and_label(Role::TextInput, "Folder")
+        .focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().primary, 2);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().close, 0);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().close, 1);
+}
+
+/// A sheet whose caller gives the focus, drawn under a button that had it: over the main
+/// window the button lets go of it as the sheet opens; in a window, with nothing behind
+/// it, nothing does.
+#[test]
+fn in_a_window_nothing_lets_go_of_the_focus_as_the_sheet_opens() {
+    for in_window in [false, true] {
+        let mut harness = Harness::builder()
+            .with_size(vec2(1280.0, 720.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+            .build_ui_state(
+                move |ui, open: &mut bool| {
+                    let _ = ui.button("Before");
+                    if *open {
+                        Sheet::new("Import · CARD", "Import, CARD", 0, None, |_| {
+                            unreachable!("no photos")
+                        })
+                        .primary("Import", None)
+                        .focus_given(true)
+                        .in_window(in_window)
+                        .show(ui, |_, _| {});
+                    }
+                },
+                false,
+            );
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "Before")
+            .focus();
+        harness.run();
+        assert_eq!(focused(&harness).as_deref(), Some("Before"));
+        *harness.state_mut() = true;
+        harness.run();
+        harness.run();
+        let kept = focused(&harness).as_deref() == Some("Before");
+        assert_eq!(kept, in_window, "in a window: {in_window}");
+    }
+}
+
+/// The sheet as a task window's whole content, `size` points large, in `which`, its column
+/// at the start where `at_start` says.
+fn photograph_window(
+    name: &str,
+    size: egui::Vec2,
+    which: Builtin,
+    at_start: bool,
+) -> SnapshotResults {
+    let mut harness = window(size, which, at_start);
+    harness.snapshot(name);
+    harness.take_snapshot_results()
+}
+
+#[test]
+fn the_sheet_in_a_window_at_1280_and_at_its_least() {
+    let mut results = SnapshotResults::new();
+    let wide = vec2(1280.0, 720.0);
+    let cases = [
+        ("sheet-window-1280-right-dark", wide, Builtin::Dark, false),
+        ("sheet-window-1280-left-light", wide, Builtin::Light, true),
+        (
+            "sheet-window-least-dark",
+            WINDOW_LEAST,
+            Builtin::Dark,
+            false,
+        ),
+        (
+            "sheet-window-least-left-light",
+            WINDOW_LEAST,
+            Builtin::Light,
+            true,
+        ),
+    ];
+    for (name, size, which, at_start) in cases {
+        results.extend(photograph_window(name, size, which, at_start));
+    }
+    results.unwrap();
 }
 
 /// The sheet in a window `size` points large, less the Toolbar, in `which` and `locale`, its
