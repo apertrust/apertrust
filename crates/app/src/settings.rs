@@ -279,6 +279,9 @@ pub struct Settings {
     pub rating_notes: RatingNotes,
     /// The Import window's tool column's width, `import.column_width` (decision 86).
     pub sheet_column: f32,
+    /// The size the Import window was last left at, in points without the host's frame,
+    /// `import.window_size` (decision 113); None opens it at its share of the main window.
+    pub import_window: Option<[f32; 2]>,
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,
 }
@@ -425,6 +428,7 @@ impl Default for Settings {
             style_mode: STYLES_MODE.default(),
             rating_notes: RatingNotes::default(),
             sheet_column: IMPORT_COLUMN_WIDTH.default(),
+            import_window: None,
             import: Import::default(),
         }
     }
@@ -530,6 +534,7 @@ impl Settings {
                 labels: LABELS_NOTES.map(|setting| store.get(setting)),
             },
             sheet_column: store.get(&IMPORT_COLUMN_WIDTH),
+            import_window: store.get(&IMPORT_WINDOW_SIZE),
             import: Import::read(store),
         }
     }
@@ -625,6 +630,9 @@ impl Settings {
         }
         if s.sheet_column != was.sheet_column {
             store.set(&IMPORT_COLUMN_WIDTH, s.sheet_column);
+        }
+        if s.import_window != was.import_window {
+            store.set(&IMPORT_WINDOW_SIZE, s.import_window);
         }
         if s.import != was.import {
             s.import.write(store, &was.import);
@@ -1720,6 +1728,7 @@ mod tests {
                 labels: ["Urgent", "Waiting", "Done", "Sky", "Sent to client"].map(str::to_owned),
             },
             sheet_column: 512.0,
+            import_window: Some([1100.0, 700.0]),
             import: Import {
                 base_folder: "/Volumes/Photos NAS".to_owned(),
                 default_folder: "$(PICTURES_FOLDER)/Studio".to_owned(),
@@ -1890,6 +1899,7 @@ mod tests {
                 // No notes until the person gives them.
                 rating_notes: RatingNotes::default(),
                 sheet_column: 440.0,
+                import_window: None,
                 import: Import::default(),
             }
         );
@@ -2040,6 +2050,7 @@ folder = \"/Volumes/EOS_DIGITAL/DCIM\"
 job_code = \"Wedding\"
 place = \"/Volumes/EOS_DIGITAL\"
 subfolder = \"$(IMPORT_NAME)\"
+window_size = [1100, 700]
 
 [jobs_window]
 position = [1200, 160]

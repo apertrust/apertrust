@@ -665,6 +665,19 @@ decimals = 0
 default = 440
 applies = "at-once"
 
+# The Import window's size as the person last left it, in points, without the frame the
+# dialog host draws on Windows and Linux, kept in whole points; each part more than 0
+# (decision 113; docs/gui.md, Task windows). None until it has closed once, so that it
+# opens at its share of the main window; it opens next at this size, held so the whole
+# window fits 90% of its monitor's work area and never smaller than 500 by 560.
+[import.window_size]
+owner = "app"
+kind = "list"
+of = { kind = "number", decimals = 0, above = 0 }
+length = 2
+optional = true
+applies = "at-once"
+
 # The Import tool's Source as last used (decision 85; docs/gui.md, The Import tool): the
 # place, a volume's mount point or Pictures or Home, and the folder in its tree, each a
 # path, empty for none. The sheet opens on a card where one is in, else on these.

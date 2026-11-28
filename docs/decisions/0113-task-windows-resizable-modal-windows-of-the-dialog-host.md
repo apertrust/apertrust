@@ -8,7 +8,7 @@ What a dialog cannot do today is what a task does: send the session commands and
 
 ## Decision
 
-**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)), built but for its size kept; Print takes it when Print is designed. Import may open inside the main window instead, the same `task::Content` drawn over the dimmed view below the Toolbar, chosen on Settings › Import, and does in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
+**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)), built; Print takes it when Print is designed. Import may open inside the main window instead, the same `task::Content` drawn over the dimmed view below the Toolbar, chosen on Settings › Import, and does in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 
 ### The window
 
