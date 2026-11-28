@@ -859,7 +859,7 @@ fn in_a_window_the_active_cell_takes_the_focus_and_the_keys_are_the_same() {
         harness.run();
         stops.push(focused(&harness).unwrap_or_default());
     }
-    let first = match ButtonOrder::platform().arrange(2, 0)[0] {
+    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
         0 => "Import 32 photos",
         _ => "Close",
     };
