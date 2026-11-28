@@ -808,6 +808,8 @@ File › Open… (`open`, Ctrl+O, first in File, and Collections' ＋; `src/dial
 - It is sized to its content as it is drawn, but for one the person resizes (`Dialog::resize`, the log window alone), whose content takes the window's size; its title is translated.
 - A sheet on the Mac is begun and ended from the run loop, its window kept until `endSheet:` returns, the main window's input taken meanwhile. The sheet's phases are one pure function, `step`.
 - A dialog's buttons sit at the row's end in the order given, the platform's, for readers and Tab too (`dialog_host::buttons`).
+- A task window's hooks (decision 113), each doing nothing for any other dialog: `Dialog::hand` (`task::Handed`, through `Dialogs::hand`), `Dialog::closing`, called once as its window goes (`Inner::gone`, or the loop's end), and `Output::Task(id, task::Asked)`, taken as `Taken::tasks`. `src/task.rs` holds `Handed` and `Asked` alone so far.
+- A modal dialog asked while a modeless window holds the dialog's slot, Settings' on the Mac, closes it first and opens once it has gone (`closes_first`). The file and folder choosers rise from the open modal dialog's window (`AppDialogs::parent`), else the main window.
 
 **Settings on the Mac** is a modeless window:
 
