@@ -27,45 +27,63 @@ use egui::{Color32, FontId, Key, Modifiers, Stroke};
 
 use crate::Theme;
 
-/// Takes out of the frame's input the first press of Alt with a letter, and the text it
-/// typed, if `find` finds what it is the access key of, and returns what it found. The
-/// letter is the one the press typed on the current layout, as ф on a Ukrainian keyboard,
-/// which egui reports as its physical key, A; where `find` finds nothing for it, or nothing
-/// was typed, the key's own Latin letter, so an English interface's Alt+F opens File on a
-/// Cyrillic layout too. Only Alt counts, so AltGr, which egui never sees as Alt, finds
-/// nothing. A key's repeat that `find` finds is taken out too, with its text, so a held key
-/// types nothing into a field, but returns nothing, acting once. A press `find` finds
-/// nothing for is left alone. `find` runs outside egui's lock, so it may read the context.
+/// Takes out of the frame's input every press of Alt with a letter that `find` finds what
+/// it is the access key of, and the text each typed, and returns what it found for the
+/// first. The letter is the one the press typed on the current layout, as ф on a Ukrainian
+/// keyboard, which egui reports as its physical key, A; where `find` finds nothing for it,
+/// or nothing was typed, the key's own Latin letter, so an English interface's Alt+F opens
+/// File on a Cyrillic layout too. Only Alt counts, so AltGr, which egui never sees as Alt,
+/// finds nothing. A key's repeat that `find` finds is taken out too, with its text, so a
+/// held key types nothing into a field, but returns nothing, acting once. A press `find`
+/// finds nothing for is left alone, and the search goes on past it. `find` runs outside
+/// egui's lock, so it may read the context.
 pub fn pressed<T>(ctx: &egui::Context, mut find: impl FnMut(char) -> Option<T>) -> Option<T> {
-    let (at, typed, own, repeat) = ctx.input(|input| {
-        input.events.iter().enumerate().find_map(|(i, event)| {
-            let egui::Event::Key {
-                key,
-                pressed: true,
-                repeat,
-                modifiers,
-                ..
-            } = *event
-            else {
-                return None;
-            };
-            if !(alt_only(modifiers) && is_letter(key)) {
-                return None;
-            }
-            let typed = match input.events.get(i + 1) {
-                Some(egui::Event::Text(text)) => text.chars().next(),
-                _ => None,
-            };
-            let own = key.name().chars().next()?;
-            Some((i, typed, own, repeat))
-        })
-    })?;
-    let found = typed.and_then(&mut find).or_else(|| find(own))?;
-    ctx.input_mut(|input| {
-        let end = (at + 1 + usize::from(typed.is_some())).min(input.events.len());
-        input.events.drain(at..end);
+    let presses: Vec<_> = ctx.input(|input| {
+        (input.events.iter().enumerate())
+            .filter_map(|(i, event)| {
+                let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat,
+                    modifiers,
+                    ..
+                } = *event
+                else {
+                    return None;
+                };
+                if !(alt_only(modifiers) && is_letter(key)) {
+                    return None;
+                }
+                let typed = match input.events.get(i + 1) {
+                    Some(egui::Event::Text(text)) => text.chars().next(),
+                    _ => None,
+                };
+                let own = key.name().chars().next()?;
+                Some((i, typed, own, repeat))
+            })
+            .collect()
     });
-    (!repeat).then_some(found)
+    let mut first = None;
+    let mut taken = Vec::new();
+    for (at, typed, own, repeat) in presses {
+        let Some(found) = typed.and_then(&mut find).or_else(|| find(own)) else {
+            continue;
+        };
+        taken.push(at..at + 1 + usize::from(typed.is_some()));
+        if !repeat && first.is_none() {
+            first = Some(found);
+        }
+    }
+    if !taken.is_empty() {
+        ctx.input_mut(|input| {
+            // From the last, so the earlier ones stay where they were found.
+            for range in taken.into_iter().rev() {
+                let end = range.end.min(input.events.len());
+                input.events.drain(range.start..end);
+            }
+        });
+    }
+    first
 }
 
 /// Whether `a` and `b` are the same letter, whatever their case.
@@ -215,5 +233,30 @@ mod tests {
             access(vec![key_event(Key::F4, Modifiers::ALT)], "f").0,
             None
         );
+    }
+
+    #[test]
+    fn every_access_key_press_in_a_frame_is_taken_and_the_first_found() {
+        let text = |t: &str| egui::Event::Text(t.to_owned());
+        let alt = |key| key_event(key, Modifiers::ALT);
+        let held = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: true,
+            modifiers: Modifiers::ALT,
+        };
+        // Two presses, both taken with their text, the first found.
+        let (found, left) = access(vec![alt(Key::F), text("f"), alt(Key::E), text("e")], "fe");
+        assert_eq!(found, Some('f'));
+        assert!(left.is_empty(), "{left:?}");
+        // A press and its repeat in a slow frame: both taken, found once.
+        let (found, left) = access(vec![alt(Key::F), text("f"), held(Key::F), text("f")], "f");
+        assert_eq!(found, Some('f'));
+        assert!(left.is_empty(), "{left:?}");
+        // Past a letter nothing has, which is left alone.
+        let (found, left) = access(vec![alt(Key::X), text("x"), alt(Key::C), text("c")], "c");
+        assert_eq!(found, Some('c'));
+        assert_eq!(left, vec![alt(Key::X), text("x")]);
     }
 }

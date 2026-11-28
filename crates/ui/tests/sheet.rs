@@ -652,6 +652,40 @@ fn alt_with_an_access_key_presses_close_or_the_primary_button_off_the_mac() {
     }
 }
 
+/// Two presses of Alt with an access key in one frame, as a held key gives in a slow frame,
+/// press once and type nothing into a focused field; one past a letter that is no access
+/// key presses its button.
+#[test]
+fn every_access_key_press_in_a_frame_is_taken_past_one_that_is_none() {
+    let mut harness = wide();
+    let field = || harness.get_by_role_and_label(Role::TextInput, "Import name");
+    let before = field().value();
+    field().focus();
+    harness.run();
+    alt_typing(&mut harness, Key::C, "c");
+    harness.input_mut().events.extend([
+        egui::Event::Key {
+            key: Key::C,
+            physical_key: Some(Key::C),
+            pressed: true,
+            repeat: true,
+            modifiers: Modifiers::ALT,
+        },
+        egui::Event::Text("c".to_owned()),
+    ]);
+    harness.run();
+    assert_eq!(harness.state().close, 1);
+    let field = harness.get_by_role_and_label(Role::TextInput, "Import name");
+    assert!(field.is_focused());
+    assert_eq!(field.value(), before);
+    // Alt+X, no access key, then Alt+C.
+    let mut harness = wide();
+    alt_typing(&mut harness, Key::X, "x");
+    alt_typing(&mut harness, Key::C, "c");
+    harness.run();
+    assert_eq!(harness.state().close, 1);
+}
+
 /// A Ukrainian layout's к, on the key egui reports as R, presses За&крити.
 #[test]
 fn alt_with_the_letter_the_layout_typed_presses_close_in_ukrainian() {
