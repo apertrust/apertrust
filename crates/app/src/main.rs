@@ -1172,6 +1172,20 @@ fn frame_shadow(window: &egui_winit::winit::window::Window) {
     let _ = window;
 }
 
+/// The main window's shadow on Wayland as `apertrust-display` draws it (decision 39): the
+/// hosted dialogs' card's ([`dialog_host::card_shadow`]) in theme `t`, in its margin, in the
+/// window's logical pixels at the interface's `zoom`.
+fn window_shadow(t: &Theme, zoom: f32) -> apertrust_display::Shadow {
+    let shadow = dialog_host::card_shadow(t);
+    apertrust_display::Shadow {
+        margin: dialog_host::MARGIN * zoom,
+        offset: shadow.offset.map(|offset| f32::from(offset) * zoom),
+        blur: f32::from(shadow.blur) * zoom,
+        spread: f32::from(shadow.spread) * zoom,
+        color: shadow.color.to_array(),
+    }
+}
+
 /// Moves the new window, not yet shown, where `placement` says, on a monitor that is still
 /// there ([`on_screen`]), then maximises it if it was, on macOS and Windows: there winit
 /// would place it on the monitor it is created on, with that monitor's scale factor. On
@@ -1505,6 +1519,8 @@ struct App {
     frame_times: frame_times::FrameTimes,
     /// Whether placing the window's buttons in the Toolbar failed, reported once.
     buttons_failed: bool,
+    /// Whether drawing the window's shadow on Wayland failed, reported once.
+    shadow_failed: bool,
     /// Whether the last frame handed a window move to the system, whose release egui
     /// may then never see ([`release_after_drag`]).
     handed_off: bool,
@@ -4165,6 +4181,14 @@ impl Shell {
         self.draws_frame().then_some(RESIZE_BAND)
     }
 
+    /// Whether the window, as `viewport` describes it, is to have the dialogs' shadow round
+    /// it and their hairline inside its edge, which `apertrust-display` draws on Wayland
+    /// alone (decision 39): where the app draws the frame ([`Shell::draws_frame`]), neither
+    /// maximised nor in full screen. It stays while tiled, which winit 0.30 does not report.
+    fn shadowed(&self, viewport: &egui::ViewportInfo) -> bool {
+        self.draws_frame() && resizable(viewport)
+    }
+
     /// Puts the main window into the Toolbar's customise mode (decision 92), `item` the one
     /// the toolbar menu opened on selected, and says so.
     fn start_customising(&mut self, item: Option<&str>, ctx: &egui::Context) {
@@ -5527,6 +5551,7 @@ impl App {
             present_mode,
             frame_times: frame_times::FrameTimes::default(),
             buttons_failed: false,
+            shadow_failed: false,
             handed_off: false,
             resize: None,
             keeper,
@@ -8759,6 +8784,7 @@ impl App {
         if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
             resize_hover(ctx, band);
         }
+        self.follow_shadow(ctx, frame);
         // The menus follow what ran: the keys, what can run now, the focus, the language;
         // Open Recent the recents as they are, kept for its choices, which `logic` runs
         // after the next drain.
@@ -8781,6 +8807,41 @@ impl App {
         // never a frame of the main window with nothing open.
         if self.shows_start(ctx) != self.start.shown {
             ctx.request_discard("the start window shows or goes");
+        }
+    }
+
+    /// Draws or hides the window's shadow on Wayland ([`Shell::shadowed`]), before the frame
+    /// is presented, so it changes with the window's next commit, and with it the hairline
+    /// inside the window's edge, as a dialog's card has: drawn by egui, so it stays sharp at
+    /// a fractional scale.
+    fn follow_shadow(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        let Some(window) = frame.winit_window() else {
+            return;
+        };
+        let t = theme(ctx);
+        let viewport = ctx.input(|i| i.viewport().clone());
+        let look = (self.shell.shadowed(&viewport)).then(|| window_shadow(&t, ctx.zoom_factor()));
+        let size = window.inner_size();
+        let size = [size.width, size.height];
+        let shown =
+            match apertrust_display::window_shadow(&**window, size, window.scale_factor(), look) {
+                Ok(shown) => shown,
+                Err(e) => {
+                    if !self.shadow_failed {
+                        tracing::warn!(target: "gpu", "window shadow not drawn: {e}");
+                        self.shadow_failed = true;
+                    }
+                    false
+                }
+            };
+        if shown {
+            let edge = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("window edge"));
+            ctx.layer_painter(edge).rect_stroke(
+                ctx.viewport_rect(),
+                0.0,
+                egui::Stroke::new(t.shape.hairline, t.colors.border),
+                egui::StrokeKind::Inside,
+            );
         }
     }
 
@@ -10054,8 +10115,10 @@ impl eframe::App for App {
                 }
             }
         }
-        // What Wayland's activation keeps over winit's display, while it is connected.
+        // What Wayland's activation and the window's shadow keep over winit's display,
+        // while it is connected.
         apertrust_display::instance::end_activation();
+        apertrust_display::end_window_shadow();
         self.keeper.flush();
         // The moves made since the workspace's file was last written (decision 96).
         self.shell.workspace_files.flush();
@@ -25433,6 +25496,38 @@ mod tests {
         shell.caption_buttons = false;
         shell.system_title_bar = false;
         assert_eq!(press(&shell), (None, 2));
+    }
+
+    /// The window has the dialogs' shadow and hairline where the app draws its frame, but
+    /// not maximised or in full screen, nor with the system's title bar, whose frame brings
+    /// its own, nor where the platform keeps a frame of its own; and it is their look, at the
+    /// interface's zoom.
+    #[test]
+    fn the_window_is_shadowed_only_with_the_app_s_frame_unmaximised() {
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+        shell.caption_buttons = true;
+        let viewport = |maximized, fullscreen| egui::ViewportInfo {
+            maximized: Some(maximized),
+            fullscreen: Some(fullscreen),
+            ..Default::default()
+        };
+        assert!(shell.shadowed(&viewport(false, false)));
+        assert!(shell.shadowed(&egui::ViewportInfo::default()));
+        assert!(!shell.shadowed(&viewport(true, false)));
+        assert!(!shell.shadowed(&viewport(false, true)));
+        shell.system_title_bar = true;
+        assert!(!shell.shadowed(&viewport(false, false)));
+        shell.caption_buttons = false;
+        shell.system_title_bar = false;
+        assert!(!shell.shadowed(&viewport(false, false)));
+
+        let t = Theme::default();
+        let shadow = dialog_host::card_shadow(&t);
+        let look = window_shadow(&t, 1.5);
+        assert_eq!(look.margin, dialog_host::MARGIN * 1.5);
+        assert_eq!(look.offset, [0.0, 3.0]);
+        assert_eq!((look.blur, look.spread), (18.0, 1.5));
+        assert_eq!(look.color, shadow.color.to_array());
     }
 
     /// A right-click at `at` on the bench, its press and its release in one frame.
