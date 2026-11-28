@@ -77,7 +77,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - anstyle-parse 1.0.0: MIT OR Apache-2.0
 - anstyle-query 1.1.5: MIT OR Apache-2.0
 - anstyle-wincon 3.0.11: MIT OR Apache-2.0
-- anyhow 1.0.104: MIT OR Apache-2.0
+- anyhow 1.0.105: MIT OR Apache-2.0
 - arboard 3.7.0: MIT OR Apache-2.0
 - arrayref 0.3.9: BSD-2-Clause
 - arrayvec 0.7.8: MIT OR Apache-2.0
@@ -121,8 +121,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - calloop-wayland-source 0.4.1: MIT
 - cfg-if 1.0.5: MIT OR Apache-2.0
 - chrono 0.4.45: MIT OR Apache-2.0
-- clap 4.6.9: MIT OR Apache-2.0
-- clap_builder 4.6.7: MIT OR Apache-2.0
+- clap 4.6.10: MIT OR Apache-2.0
+- clap_builder 4.6.10: MIT OR Apache-2.0
 - clap_derive 4.6.9: MIT OR Apache-2.0
 - clap_lex 1.1.1: MIT OR Apache-2.0
 - clipboard-win 5.4.3: BSL-1.0
@@ -452,12 +452,12 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - tinystr 0.8.5: Unicode-3.0
 - tokio 1.54.1: MIT
 - toml 0.8.23: MIT OR Apache-2.0
-- toml 1.2.1+spec-1.1.0: MIT OR Apache-2.0
+- toml 1.2.3+spec-1.1.0: MIT OR Apache-2.0
 - toml_datetime 0.6.11: MIT OR Apache-2.0
 - toml_datetime 1.1.3+spec-1.1.0: MIT OR Apache-2.0
 - toml_edit 0.22.27: MIT OR Apache-2.0
-- toml_edit 0.25.19+spec-1.1.0: MIT OR Apache-2.0
-- toml_parser 1.1.5+spec-1.1.0: MIT OR Apache-2.0
+- toml_edit 0.25.21+spec-1.1.0: MIT OR Apache-2.0
+- toml_parser 1.1.7+spec-1.1.0: MIT OR Apache-2.0
 - toml_write 0.1.2: MIT OR Apache-2.0
 - toml_writer 1.2.0+spec-1.1.0: MIT OR Apache-2.0
 - tracing 0.1.44: MIT
