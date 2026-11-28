@@ -173,7 +173,13 @@ impl Gallery {
     /// `at_start` says, as the Tools panel's side, as the snapshot tests photograph it at a
     /// window's sizes. Returns what it reported, which the gallery applies too.
     pub fn show_sheet(&mut self, ui: &mut Ui, at_start: bool) -> SheetOutput<()> {
-        sheet(ui, &mut self.demo.sheet, at_start)
+        sheet(ui, &mut self.demo.sheet, at_start, false)
+    }
+
+    /// [`Gallery::show_sheet`] as a task window's whole content ([`Sheet::in_window`]), its
+    /// heading left to the window's title.
+    pub fn show_sheet_in_window(&mut self, ui: &mut Ui, at_start: bool) -> SheetOutput<()> {
+        sheet(ui, &mut self.demo.sheet, at_start, true)
     }
 
     /// The sample sheet's checks, as its gestures left them.
@@ -330,15 +336,16 @@ impl Gallery {
         let size = vec2(560.0, 480.0);
         ui.allocate_ui(size, |ui| {
             ui.set_min_size(size);
-            sheet(ui, &mut self.demo.sheet, false);
+            sheet(ui, &mut self.demo.sheet, false, false);
         });
     }
 }
 
 /// The sample sheet, Import's: forty photos of a card, the first eight imported before,
-/// dimmed while unchecked and marked, its column holding the Import tool's setting rows. It
-/// applies what the sheet reports, as its caller does.
-fn sheet(ui: &mut Ui, demo: &mut SheetDemo, at_start: bool) -> SheetOutput<()> {
+/// dimmed while unchecked and marked, its column holding the Import tool's setting rows,
+/// drawn as a window's content where `in_window` says. It applies what the sheet reports, as
+/// its caller does.
+fn sheet(ui: &mut Ui, demo: &mut SheetDemo, at_start: bool, in_window: bool) -> SheetOutput<()> {
     const SELECT: [SelectButton; 3] = [
         SelectButton {
             id: "new",
@@ -402,6 +409,7 @@ fn sheet(ui: &mut Ui, demo: &mut SheetDemo, at_start: bool) -> SheetOutput<()> {
         warning: false,
     })
     .primary(&primary, (checked == 0).then_some("No photos checked"))
+    .in_window(in_window)
     .show(ui, |ui, returned| {
         let rows = &mut demo.rows;
         Section::new("Import", true)

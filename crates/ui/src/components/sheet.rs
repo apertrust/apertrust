@@ -15,14 +15,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The sheet (`docs/gui.md`, Sheets; decision 86): a full-window sheet inside the main
-//! window, below the Toolbar, drawn on `panel` the same on every platform. Import is its
-//! one user now; the frame is general, so Print may take it later. Four regions:
+//! window, below the Toolbar, or a task window's whole content ([`Sheet::in_window`],
+//! decision 113), drawn on `panel` the same on every platform. Import is its one user now;
+//! the frame is general, so Print may take it later. Four regions:
 //!
 //! - **The sheet bar,** across the sheet, as tall as the viewer bar with its 2-point
-//!   separator under it: the heading in 16-point Medium, its counts in `text_secondary`,
-//!   then the caller's Select buttons, quiet text buttons that fold into one Select ▾
-//!   pull-down below about 520 points of grid width. To screen readers a toolbar named as
-//!   the caller says.
+//!   separator under it: the heading in 16-point Medium, but in a window, whose title holds
+//!   it; its counts in `text_secondary`; then the caller's Select buttons, quiet text
+//!   buttons that fold into one Select ▾ pull-down below about 520 points of grid width. To
+//!   screen readers a toolbar named as the caller says.
 //! - **The grid,** the rest of the width between the bar and the footer: the Browser's
 //!   cells ([`GridCell`]), choosing by check boxes ([`Checks`](super::Checks)), only those
 //!   in sight drawn. Its keys are the Browser's ← → ↑ ↓ Home End, moving the focus and the
@@ -51,13 +52,14 @@
 //! the column and the footer; Tab and Shift+Tab stay inside the sheet. On Windows and
 //! Linux, Alt with the access key of the primary button or Close, which their words mark
 //! with `&` and underline while Alt is held, presses it from anywhere but an open list, a
-//! field being typed in included; the Mac has none. As it opens,
-//! whatever had the focus behind it lets go of it, and the grid's active cell takes it, or,
+//! field being typed in included; the Mac has none. As it opens over the main window,
+//! whatever had the focus behind it lets go of it; then the grid's active cell takes it, or,
 //! with the grid still empty, the first active cell it has, unless something in the sheet
 //! took the focus meanwhile.
 //!
 //! **To screen readers** a region named as the caller says ("Import, EOS_DIGITAL") inside a
-//! modal dialog of the same name.
+//! modal dialog of the same name; in a window the region alone, the window's dialog being
+//! the host's.
 //!
 //! **Nothing here acts:** the sheet reports gestures and presses ([`SheetOutput`]), and its
 //! caller applies them.
@@ -191,6 +193,7 @@ pub struct Sheet<'a, F: Fn(usize) -> SheetCell<'a>> {
     order: ButtonOrder,
     focus_given: bool,
     message: Option<GridMessage<'a>>,
+    in_window: bool,
 }
 
 /// What the grid says where it has nothing to show, or over its cells, translated: "No
@@ -203,9 +206,9 @@ pub struct GridMessage<'a> {
 }
 
 impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
-    /// `heading` is the bar's ("Import · EOS_DIGITAL") and `name` what screen readers call
-    /// the sheet ("Import, EOS_DIGITAL"), both translated; `active` is the sheet's own active
-    /// photo, never the window's.
+    /// `heading` is the bar's ("Import · EOS_DIGITAL"), drawn but in a window, and `name`
+    /// what screen readers call the sheet ("Import, EOS_DIGITAL"), both translated; `active`
+    /// is the sheet's own active photo, never the window's.
     pub fn new(
         heading: &'a str,
         name: &'a str,
@@ -233,6 +236,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
             order: ButtonOrder::platform(),
             focus_given: false,
             message: None,
+            in_window: false,
         }
     }
 
@@ -309,6 +313,16 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         self
     }
 
+    /// The sheet as a window's whole content, a task window's (decision 113), not over the
+    /// main window: the bar draws no heading, which the caller gives the window's title, and
+    /// starts with its counts; the frame makes no modal dialog of its own, the window's
+    /// being the host's; and as it opens nothing behind it lets go of the focus, there being
+    /// nothing behind it.
+    pub fn in_window(mut self, in_window: bool) -> Self {
+        self.in_window = in_window;
+        self
+    }
+
     /// Draws the sheet over the whole of `ui`'s room, the column's tool drawn by `column`.
     pub fn show<R>(
         self,
@@ -323,10 +337,12 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         let last = (ctx.data(|d| d.get_temp::<Last>(id))).filter(|last| last.pass + 1 >= pass);
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         ui.painter().rect_filled(rect, 0.0, t.colors.panel);
-        // As it opens, whatever had the focus behind it lets go of it, before anything in
-        // it is drawn: a slider or a field under the sheet never keeps the keys, with no
-        // photo in the grid to take them either. The caller may put it in the column.
-        if last.is_none()
+        // As it opens over the main window, whatever had the focus behind it lets go of it,
+        // before anything in it is drawn: a slider or a field under the sheet never keeps the
+        // keys, with no photo in the grid to take them either. The caller may put it in the
+        // column. A window has nothing behind it.
+        if !self.in_window
+            && last.is_none()
             && let Some(focused) = ctx.memory(|m| m.focused())
         {
             ctx.memory_mut(|m| m.surrender_focus(focused));
@@ -374,15 +390,16 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
 
         let name = self.name;
         // A modal dialog, and inside it a region, both named as the caller says, the sheet's
-        // parts inside the region.
-        let dialog = ui.interact(rect, id.with("dialog"), Sense::hover());
-        dialog.widget_info(|| WidgetInfo::labeled(Role::Dialog, true, name));
-        ctx.accesskit_node_builder(dialog.id, |node| node.set_modal());
-        let mut within = ui.new_child(
-            UiBuilder::new()
-                .max_rect(rect)
-                .accessibility_parent(dialog.id),
-        );
+        // parts inside the region; in a window the region alone, the window's dialog the
+        // host's.
+        let mut within = UiBuilder::new().max_rect(rect);
+        if !self.in_window {
+            let dialog = ui.interact(rect, id.with("dialog"), Sense::hover());
+            dialog.widget_info(|| WidgetInfo::labeled(Role::Dialog, true, name));
+            ctx.accesskit_node_builder(dialog.id, |node| node.set_modal());
+            within = within.accessibility_parent(dialog.id);
+        }
+        let mut within = ui.new_child(within);
         let region = within.interact(rect, id.with("region"), Sense::hover());
         region.widget_info(|| WidgetInfo::labeled(Role::Region, true, name));
         let ui = &mut within.new_child(
@@ -442,9 +459,9 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         }
     }
 
-    /// The sheet bar in `bar`, its separator under it: the heading, the counts, then the
-    /// Select buttons, folded into Select ▾ while the grid is `grid` wide and under
-    /// [`SELECT_FOLD`]. Returns the Select button pressed.
+    /// The sheet bar in `bar`, its separator under it: the heading but in a window, the
+    /// counts, then the Select buttons, folded into Select ▾ while the grid is `grid` wide
+    /// and under [`SELECT_FOLD`]. Returns the Select button pressed.
     fn bar(&self, ui: &mut Ui, t: &Theme, bar: Rect, grid: f32) -> Option<String> {
         let line = Stroke::new(t.shape.separator_width, t.colors.separator);
         ui.painter().hline(
@@ -480,21 +497,25 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
                 .map(|b| ToolButton::new(b.text).width(&row) + t.spacing.xxs)
                 .sum::<f32>()
         };
-        let heading = FontId::new(t.text.heading, FontFamily::Name(fonts::MEDIUM.into()));
         let room = (inner.width() - controls - 2.0 * t.spacing.xl).max(0.0);
-        let heading_width = row
-            .painter()
-            .layout_no_wrap(self.heading.to_owned(), heading.clone(), t.colors.text)
-            .size()
-            .x
-            .min(room);
-        row.allocate_ui(vec2(heading_width, inner.height()), |ui| {
-            let text = RichText::new(self.heading)
-                .font(heading)
-                .color(t.colors.text);
-            ui.add(Label::new(text).selectable(false).truncate());
-        });
-        let counts_room = (room - heading_width - t.spacing.m).max(0.0);
+        // The heading, with the gap after it; a window's title holds it instead.
+        let mut counts_room = room;
+        if !self.in_window {
+            let heading = FontId::new(t.text.heading, FontFamily::Name(fonts::MEDIUM.into()));
+            let heading_width = row
+                .painter()
+                .layout_no_wrap(self.heading.to_owned(), heading.clone(), t.colors.text)
+                .size()
+                .x
+                .min(room);
+            row.allocate_ui(vec2(heading_width, inner.height()), |ui| {
+                let text = RichText::new(self.heading)
+                    .font(heading)
+                    .color(t.colors.text);
+                ui.add(Label::new(text).selectable(false).truncate());
+            });
+            counts_room = (room - heading_width - t.spacing.m).max(0.0);
+        }
         if !self.counts.is_empty() && counts_room > 0.0 {
             row.allocate_ui(vec2(counts_room, inner.height()), |ui| {
                 let text = RichText::new(self.counts)
