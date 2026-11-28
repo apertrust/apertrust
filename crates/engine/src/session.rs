@@ -1963,9 +1963,8 @@ impl Default for ViewOptions {
 
 /// A client's handle on the session; dropping it ends the thread, once the edit is saved.
 pub struct Session {
-    commands: Option<mpsc::Sender<Inbox>>,
-    /// How many commands have been sent.
-    sent: AtomicU64,
+    /// The commands' one counter and the thread's inbox, shared with every [`Sender`].
+    counter: Arc<Mutex<Counter>>,
     events: Drain,
     /// Set when the handle drops, so the thread renders nothing more.
     stop: Arc<AtomicBool>,
@@ -2203,8 +2202,10 @@ impl Session {
             })
             .expect("the engine thread starts");
         Session {
-            commands: Some(commands),
-            sent: AtomicU64::new(0),
+            counter: Arc::new(Mutex::new(Counter {
+                sent: 0,
+                commands: Some(commands),
+            })),
             events,
             stop,
             thread: Some(thread),
@@ -2212,14 +2213,18 @@ impl Session {
         }
     }
 
-    /// Sends `command` and returns its number: 1 for the first, then up by one each.
+    /// Sends `command` and returns its number: 1 for the first, then up by one each,
+    /// counted with every [`Sender`]'s.
     pub fn send(&self, command: Command) -> u64 {
-        if let Some(commands) = &self.commands {
-            // The thread outlives the handle, so this only fails after it panicked,
-            // which its join reports.
-            let _ = commands.send(Inbox::Command(Instant::now(), Box::new(command)));
-        }
-        self.sent.fetch_add(1, Ordering::Relaxed) + 1
+        Counter::lock(&self.counter).send(command)
+    }
+
+    /// Another handle that sends to this session, for a client that sends from where it
+    /// cannot reach this one, as a window drawn outside the app's frame (decision 113). It
+    /// numbers on the same counter as [`Session::send`], so the engine thread takes the
+    /// commands in the order of their numbers, whichever handle sent them.
+    pub fn sender(&self) -> Sender {
+        Sender(Arc::clone(&self.counter))
     }
 
     /// The events that have arrived, oldest first; never waits. Every event comes once, in
@@ -2241,7 +2246,8 @@ impl Drop for Session {
         // No one will look: the session's threads send nothing more, nor wake.
         self.events.close();
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(commands) = self.commands.take() {
+        // Under the counter's lock, so no sender's command is queued after the last word.
+        if let Some(commands) = Counter::lock(&self.counter).commands.take() {
             // The jobs' bodies keep the inbox open, so the thread is told.
             let _ = commands.send(Inbox::Stop);
         }
@@ -2250,6 +2256,44 @@ impl Drop for Session {
         {
             tracing::error!(target: "pipe", "engine thread panicked");
         }
+    }
+}
+
+/// A handle that sends commands to a session, from [`Session::sender`]: cloned as often as
+/// needed and sent to any thread, each numbering on the session's one counter.
+#[derive(Clone)]
+pub struct Sender(Arc<Mutex<Counter>>);
+
+impl Sender {
+    /// Sends `command` and returns its number, as [`Session::send`] does. Once the
+    /// session's handle has dropped, the command goes nowhere and still takes its number.
+    pub fn send(&self, command: Command) -> u64 {
+        Counter::lock(&self.0).send(command)
+    }
+}
+
+/// How many commands have been sent and where they go: the number taken and the command
+/// queued under one lock, so the inbox holds them in the order of their numbers.
+struct Counter {
+    sent: u64,
+    /// The engine thread's inbox, taken as the session's handle drops.
+    commands: Option<mpsc::Sender<Inbox>>,
+}
+
+impl Counter {
+    fn lock(counter: &Mutex<Counter>) -> std::sync::MutexGuard<'_, Counter> {
+        // Nothing under the lock panics; a poisoned one holds a whole count all the same.
+        counter.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn send(&mut self, command: Command) -> u64 {
+        if let Some(commands) = &self.commands {
+            // The thread outlives the handle, so this only fails after it panicked,
+            // which its join reports.
+            let _ = commands.send(Inbox::Command(Instant::now(), Box::new(command)));
+        }
+        self.sent += 1;
+        self.sent
     }
 }
 
@@ -8764,6 +8808,101 @@ mod tests {
             .collect();
         let expected = [(first, "first.ARW"), (second, "second.ARW")];
         assert_eq!(opened, expected.map(|(n, p)| (n, Path::new(p))));
+    }
+
+    /// A command the session refuses at once, with no photo open, naming `field`: a
+    /// field set on a photo not open, refused before any batch.
+    fn unknown_field(field: String) -> Command {
+        Command::SetMetadata {
+            photos: vec![PathBuf::from("/nowhere/photo.ARW")],
+            fields: vec![(field, None)],
+            values: Vec::new(),
+        }
+    }
+
+    /// The fields the refusals among `events` name, by the number the engine counted.
+    fn refused_fields(events: &[Event]) -> Vec<(u64, String)> {
+        (events.iter())
+            .filter_map(|e| match e {
+                Event::Failed(SessionError::Refused { command, error }) => match &**error {
+                    SessionError::UnknownField { field } => Some((*command, field.clone())),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A sender and its clones number on the session's counter with `Session::send`, and
+    /// the engine thread takes the commands in the order of their numbers, whichever handle
+    /// sent them and from whichever thread.
+    #[test]
+    fn senders_number_on_the_session_s_counter_in_the_engine_s_order() {
+        let gpu = gpu();
+        let (session, wakes) = start_with(&gpu, &[], synthetic);
+        let sender = session.sender();
+        let clone = sender.clone();
+        let mut sent = vec![
+            (
+                session.send(unknown_field("session 1".to_owned())),
+                "session 1".to_owned(),
+            ),
+            (
+                sender.send(unknown_field("sender 1".to_owned())),
+                "sender 1".to_owned(),
+            ),
+            (
+                clone.send(unknown_field("clone 1".to_owned())),
+                "clone 1".to_owned(),
+            ),
+            (
+                session.send(unknown_field("session 2".to_owned())),
+                "session 2".to_owned(),
+            ),
+        ];
+        assert_eq!(
+            sent.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
+            [1, 2, 3, 4]
+        );
+        // Two threads at once, each its own clone, with the session's handle between them.
+        let threads = std::thread::scope(|scope| {
+            let threads = [sender.clone(), clone.clone()].map(|sender| {
+                scope.spawn(move || {
+                    let name = format!("{:?}", std::thread::current().id());
+                    (0..200)
+                        .map(|i| {
+                            let field = format!("{name} {i}");
+                            (sender.send(unknown_field(field.clone())), field)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            });
+            for i in 0..200 {
+                let field = format!("between {i}");
+                sent.push((session.send(unknown_field(field.clone())), field));
+            }
+            threads.map(|thread| thread.join().expect("the sending thread ends"))
+        });
+        sent.extend(threads.into_iter().flatten());
+        sent.sort();
+        let numbers: Vec<u64> = sent.iter().map(|(n, _)| *n).collect();
+        assert_eq!(numbers, (1..=604).collect::<Vec<_>>(), "no gap, no repeat");
+        let events = until(&session, &wakes, |e| {
+            matches!(e, Event::Failed(SessionError::Refused { command: 604, .. }))
+        });
+        assert_eq!(refused_fields(&events), sent);
+    }
+
+    /// A sender outlives the session's handle: its commands go nowhere, still numbered.
+    #[test]
+    fn a_sender_after_the_session_has_dropped_sends_nowhere() {
+        let gpu = gpu();
+        let (session, _wakes) = start_with(&gpu, &[], synthetic);
+        let sender = session.sender();
+        assert_eq!(session.send(unknown_field("before".to_owned())), 1);
+        drop(session);
+        assert_eq!(sender.send(unknown_field("after".to_owned())), 2);
+        assert_eq!(sender.clone().send(unknown_field("again".to_owned())), 3);
     }
 
     /// What an open's events say, in order, its picture left out: `Opened`, the values
