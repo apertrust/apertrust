@@ -18,10 +18,12 @@
 //! (decision 85; `docs/library.md`, Import in folder mode): no record is kept, and nothing
 //! is written anywhere.
 //!
-//! - **The trees** ([`trees`]): Folder's pattern, `import.base_folder`, expanded up to its
-//!   first variable that is not the person's own folder or name ([`tree_root`]), and the
-//!   default folder's, `import.default_folder`, wherever Folder's tree does not already
-//!   hold it; a tree inside the other is walked once, as the outer one.
+//! - **The trees** ([`trees`]): Folder's pattern, `import.base_folder`, or the default
+//!   folder's where it needs the folder open and none is
+//!   ([`crate::destination::folder_pattern`]), expanded up to its first variable that is not
+//!   the person's own folder or name or the folder open ([`tree_root`]), and the default
+//!   folder's, `import.default_folder`, wherever Folder's tree does not already hold it; a
+//!   tree inside the other is walked once, as the outer one.
 //! - **Candidates** ([`candidates`]): each tree walked for its raws' names and sizes, as
 //!   the tree's walk reads entries ([`crate::walk`]), with a size added; a raw of a source
 //!   photo's size whose name is the photo's own, or whose `.apxmp` keeps the photo's name in
@@ -51,12 +53,13 @@ use crate::sidecar::{Edits, SUFFIX};
 const CANCEL_POLL: Duration = Duration::from_millis(20);
 
 /// The folder a folder pattern's tree starts at: `pattern` expanded from `places` up to
-/// its first variable that is not the person's own folder or name, cut back to the last
-/// whole folder before it, a leading `~` the home folder. `None` where that is no absolute
-/// folder, where the pattern cannot be read, and where it is the file system's root, which
-/// would walk the whole system: `/` on macOS and Linux, the system drive on Windows, the
-/// drive that holds Windows (`%SystemDrive%`, `C:` where it is not set). Any other drive's
-/// root or volume, a card's or a backup disk's, is a tree as any folder is.
+/// its first variable that is not the person's own folder or name or the folder open in the
+/// app, cut back to the last whole folder before it, a leading `~` the home folder. `None`
+/// where that is no absolute folder, where the pattern cannot be read, and where it is the
+/// file system's root, which would walk the whole system: `/` on macOS and Linux, the system
+/// drive on Windows, the drive that holds Windows (`%SystemDrive%`, `C:` where it is not
+/// set). Any other drive's root or volume, a card's or a backup disk's, is a tree as any
+/// folder is.
 pub fn tree_root(pattern: &str, places: &Places) -> Option<PathBuf> {
     let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
     tree_root_as(pattern, places, cfg!(windows), &system_drive)
@@ -81,6 +84,7 @@ fn tree_root_as(
         home: lossy(&places.home).unwrap_or_default(),
         pictures: lossy(&pictures).unwrap_or_default(),
         desktop: lossy(&places.desktop),
+        open_folder: lossy(&places.open_folder),
         user_name: places.user_name.clone(),
         ..Values::default()
     };
@@ -126,11 +130,13 @@ fn tree_root_as(
     (absolute && !system_root).then(|| PathBuf::from(text))
 }
 
-/// The trees the check walks, Folder's first: the trees of `base_folder` and
+/// The trees the check walks, Folder's first: the trees of Folder's pattern, `base_folder`
+/// or `default_folder` as [`crate::destination::folder_pattern`] chooses it, and of
 /// `default_folder` ([`tree_root`]), the default folder's left out where Folder's holds it,
 /// and Folder's where it lies inside the default folder's.
 pub fn trees(base_folder: &str, default_folder: &str, places: &Places) -> Vec<PathBuf> {
-    let base = tree_root(base_folder, places);
+    let folder = crate::destination::folder_pattern(base_folder, default_folder, places);
+    let base = tree_root(folder, places);
     let default = tree_root(default_folder, places);
     match (base, default) {
         (Some(base), Some(default)) if default.starts_with(&base) => vec![base],

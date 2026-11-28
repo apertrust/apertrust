@@ -45,7 +45,9 @@ use apertrust_engine::session::library::{
 use apertrust_engine::session::{ControlValue, LibraryEvent};
 use apertrust_export::variables::{self, PatternError};
 use apertrust_library::destination::{self, Patterns, Shot};
-use apertrust_library::settings::registry::{IMPORT_JOB_CODE, IMPORT_SUBFOLDER};
+use apertrust_library::settings::registry::{
+    IMPORT_BASE_FOLDER, IMPORT_JOB_CODE, IMPORT_SUBFOLDER,
+};
 use apertrust_tools::utility::UtilityDefinition;
 use apertrust_tools::utility::import::IMPORT;
 use apertrust_tools::{Row, SettingRow, Widget};
@@ -235,11 +237,14 @@ impl Tool {
         self.written.push((key, value));
     }
 
-    /// The settings ↺ puts back, darktable's defaults, Folder the default folder; Source's
-    /// place and folder, kept apart, stay.
+    /// The settings ↺ puts back, their defaults, Folder the folder open (`$(FOLDER.OPEN)`);
+    /// Source's place and folder, kept apart, stay.
     fn defaults(&self) -> [(&'static str, String); 3] {
         [
-            ("import.base_folder", self.settings.default_folder.clone()),
+            (
+                "import.base_folder",
+                IMPORT_BASE_FOLDER.default().to_owned(),
+            ),
             ("import.subfolder", IMPORT_SUBFOLDER.default().to_owned()),
             ("import.job_code", IMPORT_JOB_CODE.default().to_owned()),
         ]

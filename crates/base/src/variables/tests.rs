@@ -44,6 +44,7 @@ fn photo() -> Values {
         home: "/home/ana".to_owned(),
         pictures: "/home/ana/Pictures".to_owned(),
         desktop: Some("/home/ana/Desktop".to_owned()),
+        open_folder: Some("/home/ana/Photos/2017".to_owned()),
         path: "/home/ana/Photos/2017/Garden/DSC_0042.NEF".to_owned(),
         maker: "Nikon".to_owned(),
         model: "D5100".to_owned(),
@@ -281,6 +282,8 @@ const EXPECTED: &[(&str, &str)] = &[
     ("APERTRUST.VERSION", "0.4.0+12~gabcdef0"),
     ("APERTRUST.NAME", "Apertrust"),
     ("IMPORT_NAME", "export"),
+    ("FOLDER.OPEN", "/home/ana/Photos/2017"),
+    ("OPEN_FOLDER", "/home/ana/Photos/2017"),
 ];
 
 #[test]
@@ -343,6 +346,7 @@ fn a_photo_without_its_data_expands_as_darktables_image_without_them() {
         ("$(EXIF.FOCUS.DISTANCE)", "0.00"),
         ("$(WIDTH.EXPORT)x$(HEIGHT.EXPORT)", "0x0"),
         ("$(FOLDER.DESKTOP)", ""),
+        ("$(FOLDER.OPEN)", ""),
         ("$(IMAGE.EXIF)", "1/inf f/0.0 0mm ISO 0"),
     ] {
         let expanded = Pattern::parse(pattern).unwrap().expand(&photo);
@@ -478,6 +482,7 @@ fn a_pattern_s_fixed_part_ends_at_its_first_other_variable() {
         pictures: "/home/ana/Pictures".to_owned(),
         desktop: Some("/home/ana/Desktop".to_owned()),
         user_name: "ana".to_owned(),
+        open_folder: Some("/home/ana/Photos/Trips".to_owned()),
         ..Values::default()
     };
     let fixed = |text: &str| Pattern::parse(text).unwrap().expand_fixed(&values);
@@ -493,6 +498,11 @@ fn a_pattern_s_fixed_part_ends_at_its_first_other_variable() {
         whole("/home/ana/ana/Photos")
     );
     assert_eq!(fixed("$(DESKTOP)/in"), whole("/home/ana/Desktop/in"));
+    assert_eq!(fixed("$(FOLDER.OPEN)"), whole("/home/ana/Photos/Trips"));
+    assert_eq!(
+        fixed("$(OPEN_FOLDER)/$(YEAR)"),
+        cut("/home/ana/Photos/Trips/")
+    );
     assert_eq!(fixed("/Volumes/NAS/Photos"), whole("/Volumes/NAS/Photos"));
     assert_eq!(
         fixed("$(HOME)/Photos/$(YEAR)/$(MONTH)"),
@@ -556,4 +566,23 @@ fn a_pattern_reads_the_file_name_apart_from_the_camera() {
     for (text, expected) in cases {
         assert_eq!(Pattern::parse(text).unwrap().reads(), expected, "{text}");
     }
+}
+
+/// The folder open in the app is read under either name, nested ones included, which is how
+/// Import tells that Folder needs one (decision 85).
+#[test]
+fn a_pattern_reads_the_folder_open_under_either_name() {
+    let open = Reads {
+        open_folder: true,
+        ..Reads::default()
+    };
+    for text in [
+        "$(FOLDER.OPEN)",
+        "$(OPEN_FOLDER)/Selects",
+        "$(HOME-$(OPEN_FOLDER))",
+    ] {
+        assert_eq!(Pattern::parse(text).unwrap().reads(), open, "{text}");
+    }
+    let home = Pattern::parse("$(HOME)/Photos").unwrap().reads();
+    assert!(!home.open_folder);
 }

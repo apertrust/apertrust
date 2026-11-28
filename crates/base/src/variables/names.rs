@@ -16,7 +16,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Every name darktable's `_get_base_value` knows, in its order, with what each
-//! expands to ([`Key`]), Apertrust's two of D7, and darktable's list of them with its
+//! expands to ([`Key`]), Apertrust's two of D7, its own folder open and Import name
+//! (decision 85), and darktable's list of them with its
 //! descriptions (`_default_path_compl_list` in `src/gui/gtkentry.c`).
 
 use std::fmt;
@@ -98,6 +99,8 @@ pub(crate) enum Key {
     Home,
     Pictures,
     Desktop,
+    // Apertrust's own, the client's: the folder open in the app (decision 85).
+    OpenFolder,
     // The library's.
     Stars,
     RatingIcons,
@@ -400,6 +403,10 @@ pub(crate) const NAMES: &[(&str, Key)] = &[
     // Import's name for darktable's job code, which Import's patterns use; `JOBCODE` stays,
     // so darktable's patterns work unchanged (decision 85).
     ("IMPORT_NAME", Key::Jobcode),
+    // The folder open in the app, which Import's Folder defaults to; darktable has none
+    // (decision 85).
+    ("FOLDER.OPEN", Key::OpenFolder),
+    ("OPEN_FOLDER", Key::OpenFolder),
 ];
 
 /// The name `text` starts with, the longest, with what it expands to.
@@ -494,7 +501,8 @@ impl Listed {
 /// fields it adds, those not internal, in their display order (`_init_completion_model`),
 /// for the Export dialog's list of variables. `APERTRUST.NAME` and `APERTRUST.VERSION`
 /// stand where darktable lists `DARKTABLE.NAME` and `DARKTABLE.VERSION`, which still read
-/// as Apertrust's (D7).
+/// as Apertrust's (D7), and Apertrust's `FOLDER.OPEN` follows the person's folders
+/// (decision 85).
 pub fn list() -> &'static [Listed] {
     LIST
 }
@@ -796,6 +804,11 @@ const LIST: &[Listed] = &[
         Key::Desktop,
     ),
     listed(
+        "FOLDER.OPEN",
+        "$(FOLDER.OPEN) - folder open in the app",
+        Key::OpenFolder,
+    ),
+    listed(
         "OPENCL.ACTIVATED",
         "$(OPENCL.ACTIVATED) - whether OpenCL is activated",
         Key::OpenCl,
@@ -911,7 +924,9 @@ mod tests {
 
     #[test]
     fn lists_darktables_variables_with_d7s_two_in_place_of_its_own() {
-        assert_eq!(LIST.len(), 86 + 8);
+        // darktable's 86, its 8 metadata fields, and Apertrust's folder open (decision 85).
+        assert_eq!(LIST.len(), 86 + 8 + 1);
+        assert!(LIST.iter().any(|l| l.name() == "FOLDER.OPEN"));
         assert_eq!(LIST[0].insert(), "ROLL.NAME[]");
         assert!(LIST.iter().all(|l| !l.name().starts_with("DARKTABLE")));
         assert!(LIST.iter().any(|l| l.name() == "APERTRUST.NAME"));

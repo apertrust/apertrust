@@ -28,8 +28,10 @@
 //! import's time where the file has none either, as darktable's variables fall back to it;
 //! `$(MAKER)` and `$(MODEL)` the camera's as its EXIF writes them; `$(FILE_NAME)` and its
 //! kin the photo's file name; `$(HOME)`, `$(PICTURES_FOLDER)` and the person's other folders
-//! the client's [`Places`]. A leading `~` in Folder is the home folder, as the export's
-//! path takes it; an empty Subfolder puts the photos straight into the folder.
+//! the client's [`Places`], and `$(FOLDER.OPEN)` the folder open in the app, Apertrust's own,
+//! Folder's default: where none is open, Folder is the default folder instead
+//! ([`folder_pattern`]). A leading `~` in Folder is the home folder, as the export's path
+//! takes it; an empty Subfolder puts the photos straight into the folder.
 
 use std::path::{Component, Path, PathBuf, is_separator};
 use std::time::SystemTime;
@@ -84,10 +86,15 @@ pub struct Patterns {
 }
 
 impl Patterns {
-    /// Folder's and Subfolder's patterns of `settings`, or what stops each, Folder's first:
-    /// an unknown variable with the nearest name, one not closed (D8).
+    /// Folder's and Subfolder's patterns of `settings`, Folder's as [`folder_pattern`] chooses
+    /// it, or what stops each, Folder's first: an unknown variable with the nearest name, one
+    /// not closed (D8).
     pub fn parse(settings: &ImportSettings) -> Result<Self, Vec<(Row, PatternError)>> {
-        let folder = Pattern::parse(&settings.base_folder);
+        let folder = Pattern::parse(folder_pattern(
+            &settings.base_folder,
+            &settings.default_folder,
+            &settings.places,
+        ));
         let subfolder = match settings.subfolder.trim() {
             "" => Ok(None),
             _ => Pattern::parse(&settings.subfolder).map(Some),
@@ -195,9 +202,29 @@ impl Patterns {
             home: lossy(&self.places.home).unwrap_or_default(),
             pictures: lossy(&pictures(&self.places)).unwrap_or_default(),
             desktop: lossy(&self.places.desktop),
+            open_folder: lossy(&self.places.open_folder),
             user_name: self.places.user_name.clone(),
             ..Values::default()
         }
+    }
+}
+
+/// Folder's pattern for an import with `places`: `base_folder`, `import.base_folder`, or the
+/// default folder's, `default_folder`, where `base_folder` reads the folder open in the app
+/// (`$(FOLDER.OPEN)`) and `places` hold none: photos opened alone, nothing open, the CLI. The
+/// preview, the copy and the check's trees ([`crate::imported::trees`]) all take it, so they
+/// agree on where the photos go. A pattern that cannot be read is kept, for its problem.
+pub fn folder_pattern<'a>(
+    base_folder: &'a str,
+    default_folder: &'a str,
+    places: &Places,
+) -> &'a str {
+    let needs_open =
+        || Pattern::parse(base_folder).is_ok_and(|pattern| pattern.reads().open_folder);
+    if places.open_folder.is_none() && needs_open() {
+        default_folder
+    } else {
+        base_folder
     }
 }
 

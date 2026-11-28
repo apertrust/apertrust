@@ -454,7 +454,8 @@ pub fn asks_before(on_conflict: OnConflict) -> bool {
 }
 
 /// The person's folders and name on this machine, for darktable's variables, which the
-/// engine reads from no platform folder itself (decision 43).
+/// engine reads from no platform folder itself (decision 43); no folder open, which the app
+/// adds for Import and Export (decision 85).
 pub fn places() -> Places {
     let dirs = directories::UserDirs::new();
     let folder = |pick: fn(&directories::UserDirs) -> Option<&Path>| {
@@ -468,6 +469,7 @@ pub fn places() -> Places {
             .iter()
             .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
             .unwrap_or_default(),
+        open_folder: None,
     }
 }
 

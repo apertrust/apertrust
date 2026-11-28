@@ -135,6 +135,7 @@ fn places() -> Places {
         pictures: Some(PathBuf::from("/home/me/Pictures")),
         desktop: None,
         user_name: "Me".to_owned(),
+        open_folder: Some(PathBuf::from("/home/me/Photos")),
     }
 }
 

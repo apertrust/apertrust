@@ -240,6 +240,8 @@ impl Export {
                 .desktop
                 .as_ref()
                 .map(|p| p.to_string_lossy().into_owned()),
+            open_folder: (self.places.open_folder.as_ref())
+                .map(|p| p.to_string_lossy().into_owned()),
             path: path.to_string_lossy().into_owned(),
             maker: shot.maker.clone(),
             model: shot.model.clone(),
