@@ -142,9 +142,9 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     found
 }
 
-/// The defaults: a card's new photos copied into a folder of today's under
-/// `$(PICTURES_FOLDER)/Apertrust`, one already there from an earlier import left out and
-/// said so, the source unchanged.
+/// The defaults: a card's new photos copied straight into `$(PICTURES_FOLDER)/Apertrust`,
+/// no folder being open, one already there from an earlier import left out and said so,
+/// the source unchanged.
 #[cfg(unix)]
 #[test]
 fn a_card_s_new_photos_are_copied_and_those_imported_before_left_out() {
@@ -157,18 +157,15 @@ fn a_card_s_new_photos_are_copied_and_those_imported_before_left_out() {
     )
     .unwrap();
     let card = files(&folder.card());
-    let (stdout, stderr, status) = folder.import(&[], &["--name", "Wedding"]);
+    let (stdout, stderr, status) = folder.import(&[], &[]);
     assert_eq!(status, Some(0), "{stderr}");
     assert!(stdout.contains("; 1 imported before left out"), "{stdout}");
     let landed = files(&folder.apertrust());
-    let today: Vec<&PathBuf> = (landed.keys())
+    let today: Vec<String> = (landed.keys())
         .filter(|path| !path.starts_with("20261101_Studio"))
+        .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    assert_eq!(today.len(), 2, "{landed:?}");
-    let shoot = today[0].parent().unwrap().to_string_lossy().into_owned();
-    assert!(shoot.ends_with("_Wedding") && shoot.len() == 16, "{shoot}");
-    let names: Vec<_> = today.iter().map(|path| path.file_name().unwrap()).collect();
-    assert_eq!(names, ["IMG_0001.CR3", "IMG_0003.CR3"]);
+    assert_eq!(today, ["IMG_0001.CR3", "IMG_0003.CR3"], "{landed:?}");
     assert_eq!(files(&folder.card()), card, "the source as it was");
 }
 

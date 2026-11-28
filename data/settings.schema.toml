@@ -998,18 +998,22 @@ group = "confirmations"
 # import reads them, as its export reads the export settings, and each comes with the slice
 # that first uses it. Patterns of darktable's variables, a leading ~ the home folder.
 
-# Folder, darktable's session/base_directory_pattern, this import's base folder, its
-# folder Apertrust where darktable's says Darktable: the tree a check for photos imported
-# before walks, expanded up to its first variable that is not the person's own folder.
+# Folder, darktable's session/base_directory_pattern, this import's base folder: by
+# default the folder open in the app, $(FOLDER.OPEN), Apertrust's own variable, where
+# darktable's is $(PICTURES_FOLDER)/Darktable, and the default folder below with none open.
+# The tree a check for photos imported before walks, expanded up to its first variable that
+# is not the person's own folder or the folder open.
 [import.base_folder]
 owner = "import"
 kind = "text"
-default = "$(PICTURES_FOLDER)/Apertrust"
+default = "$(FOLDER.OPEN)"
 applies = "at-once"
 
-# The person's usual base folder, Settings › Import's Base folder, which picking an
-# existing folder for one import never loses; its tree is checked too wherever Folder's
-# does not hold it. darktable keeps one key for both, session/base_directory_pattern.
+# The person's usual base folder, Settings › Import's Base folder, its folder Apertrust
+# where darktable's says Darktable, which picking an existing folder for one import never
+# loses, and Folder wherever Folder's pattern reads the folder open and none is; its tree is
+# checked too wherever Folder's does not hold it. darktable keeps one key for both,
+# session/base_directory_pattern.
 [import.default_folder]
 owner = "import"
 kind = "text"
@@ -1017,12 +1021,13 @@ default = "$(PICTURES_FOLDER)/Apertrust"
 applies = "at-once"
 
 # Subfolder, darktable's session/sub_directory_pattern, worked out for each photo once its
-# capture date is read; empty puts the photos straight into the folder.
+# capture date is read; empty, the default, puts the photos straight into the folder, where
+# darktable's default is $(YEAR)$(MONTH)$(DAY)_$(JOBCODE) (decision 85).
 # $(IMPORT_NAME) is Apertrust's name for darktable's $(JOBCODE), which stays its alias.
 [import.subfolder]
 owner = "import"
 kind = "text"
-default = "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)"
+default = ""
 applies = "at-once"
 
 # Import name, darktable's ui_last/import_jobcode, which fills $(IMPORT_NAME) and

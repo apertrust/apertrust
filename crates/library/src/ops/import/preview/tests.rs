@@ -110,6 +110,7 @@ impl Setup {
                 pictures: Some(self.root.path().join("Pictures")),
                 desktop: None,
                 user_name: "ana".to_owned(),
+                open_folder: None,
             },
         }
     }

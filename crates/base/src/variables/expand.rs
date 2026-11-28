@@ -275,6 +275,7 @@ fn base_value(variable: &Variable, values: &Values) -> String {
         Key::Home => values.home.clone(),
         Key::Pictures => values.pictures.clone(),
         Key::Desktop => values.desktop.clone().unwrap_or_default(),
+        Key::OpenFolder => values.open_folder.clone().unwrap_or_default(),
         Key::MaxWidth => size(values.max, false),
         Key::MaxHeight => size(values.max, true),
         Key::SensorWidth => size(values.sensor, false),

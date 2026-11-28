@@ -37,6 +37,7 @@ fn places(home: &str) -> Places {
         pictures: Some(PathBuf::from(format!("{home}/Pictures"))),
         desktop: Some(PathBuf::from(format!("{home}/Desktop"))),
         user_name: "ana".to_owned(),
+        open_folder: None,
     }
 }
 
@@ -146,6 +147,29 @@ fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
     assert_eq!(trees("$(PICTURES_FOLDER)"), [path("/home/ana/Pictures")]);
     assert_eq!(trees(default), [path("/home/ana/Pictures/Apertrust")]);
     assert_eq!(trees("$(YEAR)"), [path("/home/ana/Pictures/Apertrust")]);
+}
+
+/// Folder at the folder open walks that folder's tree, the default folder's beside it; with
+/// none open, Folder is the default folder, whose tree alone is walked (decision 85).
+#[cfg(unix)]
+#[test]
+fn the_folder_open_s_tree_is_walked_else_the_default_folder_s() {
+    let default = "$(PICTURES_FOLDER)/Apertrust";
+    let path = PathBuf::from;
+    let mut ana = places("/home/ana");
+    ana.open_folder = Some(path("/Volumes/Albums/Lisbon"));
+    assert_eq!(
+        trees("$(FOLDER.OPEN)", default, &ana),
+        [
+            path("/Volumes/Albums/Lisbon"),
+            path("/home/ana/Pictures/Apertrust")
+        ]
+    );
+    ana.open_folder = None;
+    assert_eq!(
+        trees("$(FOLDER.OPEN)", default, &ana),
+        [path("/home/ana/Pictures/Apertrust")]
+    );
 }
 
 /// Candidates by size and name, or by the name a sidecar keeps, read only for a raw of a

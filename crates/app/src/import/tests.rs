@@ -40,6 +40,7 @@ fn settings() -> ImportSettings {
             pictures: Some(PathBuf::from("/Users/anna/Pictures")),
             desktop: None,
             user_name: "anna".to_owned(),
+            open_folder: None,
         },
     }
 }
@@ -1421,10 +1422,9 @@ fn subfolder_s_choices_set_each_pattern() {
     assert_eq!(held(&mut harness).base_folder, settings().base_folder);
 }
 
-/// ↺ puts back darktable's defaults, Folder the default folder, written at once, then
-/// rests.
+/// ↺ puts back the defaults, Folder the folder open, written at once, then rests.
 #[test]
-fn reset_puts_back_the_defaults_and_folder_the_default_folder() {
+fn reset_puts_back_the_defaults_and_folder_the_folder_open() {
     let mut settings = settings();
     settings.base_folder = "/Volumes/Photos NAS".to_owned();
     settings.default_folder = "$(PICTURES_FOLDER)/Studio".to_owned();
@@ -1436,8 +1436,8 @@ fn reset_puts_back_the_defaults_and_folder_the_default_folder() {
         .click();
     harness.run();
     let held = held(&mut harness);
-    assert_eq!(held.base_folder, "$(PICTURES_FOLDER)/Studio");
-    assert_eq!(held.subfolder, "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)");
+    assert_eq!(held.base_folder, "$(FOLDER.OPEN)");
+    assert_eq!(held.subfolder, "");
     assert_eq!(held.job_code, "no_name");
     let written: Vec<&str> = harness.state().written.iter().map(|(k, _)| *k).collect();
     assert_eq!(

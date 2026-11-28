@@ -109,6 +109,7 @@ pub(crate) mod tests {
             pictures: None,
             desktop: None,
             user_name: "anna".to_owned(),
+            open_folder: None,
         }
     }
 

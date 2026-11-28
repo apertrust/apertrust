@@ -2021,6 +2021,9 @@ struct Shell {
     import: settings::Import,
     /// Those `--conf` gives for this run, by key in full, drawn disabled.
     import_given: Vec<String>,
+    /// The folder the Browser shows as the latest action ran, none for photos opened alone
+    /// or nothing open: what Import's `$(FOLDER.OPEN)` expands to (decision 85).
+    folder_open: Option<PathBuf>,
     /// The photos each import this app started has landed so far, by its command's
     /// number, its own or Try again's, the copies' paths: where it ends with one, its
     /// destination opens (decision 85).
@@ -2304,6 +2307,7 @@ impl Shell {
             sheet_column: settings.sheet_column,
             import: settings.import.clone(),
             import_given: Vec::new(),
+            folder_open: None,
             landed: HashMap::new(),
             sheet_left: Vec::new(),
             sheet_order: sheet::order(linux_desktop().as_deref()),
@@ -4332,9 +4336,14 @@ impl Shell {
     /// Opens the Import sheet (decisions 85 and 86) with the import settings kept, its
     /// tool's groups as the person left them, the keys `--conf` gives and Source's place
     /// and folder last used, where no sheet, About or the customise mode is up. It never
-    /// acts on what is open: one photo and folder mode alike.
+    /// acts on what is open, one photo and folder mode alike, but `$(FOLDER.OPEN)` is the
+    /// folder the Browser shows.
     fn open_import(&mut self) {
-        let settings = self.import.settings(export::places());
+        let places = Places {
+            open_folder: self.folder_open.clone(),
+            ..export::places()
+        };
+        let settings = self.import.settings(places);
         let groups = (self
             .groups
             .get(apertrust_tools::utility::import::ID)
@@ -5738,6 +5747,14 @@ impl App {
     /// for it and holding the export through it: File › Export Again's, or the Export
     /// tool's (`tool`), which then says it started once the export is sent. A photo open
     /// for viewing only is left out, as the tool leaves it out; with none left, nothing.
+    /// The places an export's variables read, `$(FOLDER.OPEN)` the folder the Browser shows.
+    fn export_places(&self) -> Places {
+        Places {
+            open_folder: self.mirror.folder.shown().map(Path::to_owned),
+            ..self.places.clone()
+        }
+    }
+
     fn ask_export(&mut self, ctx: &egui::Context, tool: bool) {
         let photos = selection::exported(&self.mirror).photos;
         if photos.is_empty() {
@@ -5747,7 +5764,7 @@ impl App {
             tracing::warn!(target: "gpu", "export again dropped: the app is quitting");
             return;
         }
-        let command = export_again::export(photos, &self.shell.export, &self.places);
+        let command = export_again::export(photos, &self.shell.export, &self.export_places());
         if !export::asks_before(self.shell.export.on_conflict) {
             self.send_job(command);
             return;
@@ -5777,7 +5794,7 @@ impl App {
         if photos.is_empty() {
             return;
         }
-        let command = export_again::export(photos, &self.shell.export, &self.places);
+        let command = export_again::export(photos, &self.shell.export, &self.export_places());
         self.send_job(command);
     }
 
@@ -5802,9 +5819,9 @@ impl App {
         let (export::Ask::Changed(path, values) | export::Ask::Fresh(path, values)) = &ask else {
             return;
         };
-        let number = self
-            .session
-            .send(export::preview_command(path, values, &self.places));
+        let number =
+            self.session
+                .send(export::preview_command(path, values, &self.export_places()));
         self.export.sent(number);
         if matches!(ask, export::Ask::Fresh(..)) {
             self.mirror.previews_from(number);
@@ -7188,6 +7205,8 @@ impl App {
             let running = self.mirror.jobs.running();
             let edit = quit_edit(&self.mirror.saving);
             let mut leave = alerts::Leave::new(&mut self.quit, running, edit);
+            // The folder Import's `$(FOLDER.OPEN)` expands to, should this open its sheet.
+            self.shell.folder_open = self.mirror.folder.shown().map(Path::to_owned);
             let (shell, dialogs, keeper) = (&mut self.shell, &mut self.dialogs, &self.keeper);
             let command = run_action(
                 shell,

@@ -1443,6 +1443,8 @@ fn places() -> Places {
             .iter()
             .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
             .unwrap_or_default(),
+        // The CLI has no folder open: Import's Folder at it is the default folder.
+        open_folder: None,
     }
 }
 

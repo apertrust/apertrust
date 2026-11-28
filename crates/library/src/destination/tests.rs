@@ -50,6 +50,7 @@ fn places() -> Places {
         pictures: Some(PathBuf::from("/home/ana/Pictures")),
         desktop: None,
         user_name: "ana".to_owned(),
+        open_folder: None,
     }
 }
 
@@ -144,6 +145,42 @@ fn the_pictures_folder_falls_back_to_the_home_s() {
     assert_eq!(patterns.destination(NOW, &shot), Ok(expected));
     settings.places.home = None;
     assert_eq!(pictures(&settings.places), None);
+}
+
+/// Folder's default, the folder open in the app under either name: with a folder open, the
+/// photos go into Subfolder under it; with none, photos opened alone or the CLI, Folder is
+/// the default folder, for the preview and the copy alike (decision 85).
+#[test]
+fn folder_is_the_folder_open_else_the_default_folder() {
+    let shot = shot("IMG_0001.CR3", day(2026, 11, 14));
+    for folder in ["$(FOLDER.OPEN)", "$(OPEN_FOLDER)"] {
+        let mut settings = settings(folder, "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)");
+        settings.places.open_folder = Some(PathBuf::from("/home/ana/Photos/Lisbon"));
+        let patterns = Patterns::parse(&settings).unwrap();
+        let open = Path::new("/home/ana/Photos/Lisbon");
+        assert_eq!(patterns.folder(NOW, &shot), open, "{folder}");
+        let wedding = open.join("20261115_Wedding");
+        assert_eq!(patterns.destination(NOW, &shot), Ok(wedding), "{folder}");
+        settings.places.open_folder = None;
+        let patterns = Patterns::parse(&settings).unwrap();
+        let default = Path::new("/home/ana/Pictures/Apertrust");
+        assert_eq!(patterns.folder(NOW, &shot), default, "{folder}");
+        let wedding = default.join("20261115_Wedding");
+        assert_eq!(patterns.destination(NOW, &shot), Ok(wedding), "{folder}");
+    }
+    // Only a Folder that reads the folder open falls back; one that cannot be read keeps
+    // its problem.
+    let none = places();
+    let default = "$(PICTURES_FOLDER)/Apertrust";
+    assert_eq!(folder_pattern("$(FOLDER.OPEN)/x", default, &none), default);
+    assert_eq!(
+        folder_pattern("$(HOME)/Photos", default, &none),
+        "$(HOME)/Photos"
+    );
+    assert_eq!(
+        folder_pattern("$(FOLDER.OPN)", default, &none),
+        "$(FOLDER.OPN)"
+    );
 }
 
 /// A Subfolder that expands to anything but folder names, a `..`, a root or, on Windows,

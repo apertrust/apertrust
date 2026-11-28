@@ -31,8 +31,9 @@
 //! D7: `$(DARKTABLE.NAME)` and `$(DARKTABLE.VERSION)` read as Apertrust's, beside
 //! `$(APERTRUST.NAME)` and `$(APERTRUST.VERSION)`; a variable Apertrust has no value for
 //! expands to nothing, and [`Pattern::not_here`] says which and why, for the dialog's
-//! line. [`list`] is darktable's list of variables with its descriptions, for the dialog's
-//! `$(` list.
+//! line. `$(FOLDER.OPEN)`, alias `$(OPEN_FOLDER)`, is Apertrust's own, which darktable has
+//! not: the folder open in the app, Import's Folder by default (decision 85). [`list`] is
+//! darktable's list of variables with its descriptions, for the dialog's `$(` list.
 
 use std::ops::Range;
 use std::path::PathBuf;
@@ -204,10 +205,10 @@ impl Pattern {
     }
 
     /// The pattern expanded from `values` as far as its first variable that is not the
-    /// person's own, their home, Pictures and desktop folders or login name, and whether
-    /// it went to the end: the part of a folder's pattern that stays the same from photo to
-    /// photo and import to import, which Import looks under for photos imported before
-    /// (decision 85).
+    /// person's own, their home, Pictures and desktop folders or login name, or the folder
+    /// open in the app, and whether it went to the end: the part of a folder's pattern that
+    /// stays the same from photo to photo, which Import looks under for photos imported
+    /// before (decision 85).
     pub fn expand_fixed(&self, values: &Values) -> (String, bool) {
         let mut text = String::new();
         for part in &self.parts {
@@ -216,7 +217,7 @@ impl Pattern {
                 Part::Variable(variable)
                     if matches!(
                         variable.key,
-                        Key::Home | Key::Pictures | Key::Desktop | Key::Username
+                        Key::Home | Key::Pictures | Key::Desktop | Key::Username | Key::OpenFolder
                     ) =>
                 {
                     text.push_str(&expand::parts(std::slice::from_ref(part), values));
@@ -249,6 +250,8 @@ pub struct Reads {
     /// [`Values::maker`] or [`Values::model`], what a photo's EXIF gives of its camera:
     /// `$(MAKER)`, `$(MODEL)`.
     pub camera: bool,
+    /// [`Values::open_folder`]: `$(FOLDER.OPEN)`, `$(OPEN_FOLDER)`.
+    pub open_folder: bool,
 }
 
 fn reads_of(parts: &[Part], reads: &mut Reads) {
@@ -284,6 +287,7 @@ fn reads_of(parts: &[Part], reads: &mut Reads) {
             | Key::ExifMsec
             | Key::ExifDate => reads.taken = true,
             Key::Maker | Key::Model => reads.camera = true,
+            Key::OpenFolder => reads.open_folder = true,
             Key::RollName
             | Key::FileFolder
             | Key::ImageFilename
@@ -408,6 +412,9 @@ pub struct Values {
     pub home: String,
     pub pictures: String,
     pub desktop: Option<String>,
+    /// The folder open in the app, Apertrust's own (`$(FOLDER.OPEN)`, `$(OPEN_FOLDER)`);
+    /// `None` with none open.
+    pub open_folder: Option<String>,
     /// The raw's path, darktable's `filename` (`$(FILE.FOLDER)`, `$(FILE.NAME)`,
     /// `$(FILE.EXTENSION)`, `$(ROLL.NAME)`).
     pub path: String,
@@ -476,6 +483,7 @@ impl Default for Values {
             home: String::new(),
             pictures: String::new(),
             desktop: None,
+            open_folder: None,
             path: String::new(),
             maker: String::new(),
             model: String::new(),
@@ -559,13 +567,18 @@ impl Field {
 }
 
 /// The person's folders and name that darktable's variables give (`$(HOME)`,
-/// `$(PICTURES.FOLDER)`, `$(DESKTOP.FOLDER)`, `$(USERNAME)`), sent beside an export's
-/// settings by the client, which finds them on its own machine: the engine reads no
-/// platform folder (decision 43). `None` for a folder the platform has not.
+/// `$(PICTURES.FOLDER)`, `$(DESKTOP.FOLDER)`, `$(USERNAME)`), and the folder open in the
+/// app (`$(FOLDER.OPEN)`), sent beside an export's or an import's settings by the client,
+/// which finds them on its own machine: the engine reads no platform folder (decision 43).
+/// `None` for a folder the platform has not.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Places {
     pub home: Option<PathBuf>,
     pub pictures: Option<PathBuf>,
     pub desktop: Option<PathBuf>,
     pub user_name: String,
+    /// The folder the Browser shows as the import starts; `None` for photos opened alone,
+    /// with nothing open, and from the CLI, which has none (decision 85).
+    #[serde(default)]
+    pub open_folder: Option<PathBuf>,
 }
