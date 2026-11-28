@@ -116,6 +116,7 @@
 
 mod batch;
 mod cache;
+mod cards;
 mod fields;
 mod history;
 mod import;
@@ -816,6 +817,8 @@ impl Command {
                 | LibraryCommand::CheckSource { .. }
                 | LibraryCommand::SourceThumbnails { .. }
                 | LibraryCommand::ListVolumes
+                | LibraryCommand::WatchCards { .. }
+                | LibraryCommand::StopWatchingCards
                 | LibraryCommand::SourceSubfolders { .. }
                 | LibraryCommand::PreviewImport { .. } => Access::Photos,
                 LibraryCommand::Thumbnails { .. }
@@ -1013,6 +1016,12 @@ pub(crate) enum Inbox {
     Fields {
         photo: PathBuf,
         fields: Arc<apertrust_library::fields::Fields>,
+    },
+    /// The cards come in or gone since the read before, as the reading thread of the watch
+    /// numbered `watch` found them ([`cards`]).
+    Cards {
+        watch: u64,
+        changes: library::CardChanges,
     },
     Stop,
 }
@@ -2150,6 +2159,9 @@ impl Session {
                             Inbox::Fields { photo, fields } => {
                                 engine.selection.set_fields(&photo, fields);
                             }
+                            Inbox::Cards { watch, changes } => {
+                                engine.cards_changed(watch, changes);
+                            }
                             // Sent after the batch's commands, it is applied after them, as
                             // the next turn's first: the selection follows the listing and
                             // the commands in the order they were sent.
@@ -3153,6 +3165,11 @@ struct Engine {
     source: Option<import::SourceListing>,
     /// The job listing the volumes mounted, which the next `ListVolumes` cancels.
     volumes: Option<JobId>,
+    /// The watch of the cards coming in, which the next `WatchCards` or a
+    /// `StopWatchingCards` ends.
+    cards: Option<cards::Watch>,
+    /// How a watch reads the volumes: the system's, or a test's.
+    card_reader: cards::Reader,
     /// The job previewing an import, which the next `PreviewImport` cancels.
     import_preview: Option<JobId>,
     /// The jobs listing a place's subfolders for the Import tool's Folders tree, each with
@@ -3792,6 +3809,8 @@ impl Engine {
             alone: None,
             source: None,
             volumes: None,
+            cards: None,
+            card_reader: cards::Reader::default(),
             import_preview: None,
             source_subfolders: Vec::new(),
             selection: selection::State::default(),
@@ -6193,6 +6212,23 @@ impl Engine {
                 self.list_volumes();
                 return;
             }
+            LibraryCommand::WatchCards {
+                base_folder,
+                default_folder,
+                places,
+            } => {
+                let trees = library::Trees {
+                    base_folder,
+                    default_folder,
+                    places,
+                };
+                self.watch_cards(trees);
+                return;
+            }
+            LibraryCommand::StopWatchingCards => {
+                self.stop_watching_cards();
+                return;
+            }
             LibraryCommand::SourceSubfolders { folder } => {
                 self.source_subfolders(folder);
                 return;
@@ -6551,6 +6587,31 @@ impl Engine {
             })
         });
         self.volumes = Some(job);
+    }
+
+    /// [`LibraryCommand::WatchCards`], the command numbered [`Self::applied`] (decision 85,
+    /// A card coming in): the watch before it ended, the volumes read every few seconds on
+    /// a thread of the watch's own and each card in counted against `trees`
+    /// ([`cards::Watch`]), whatever folder is open, or none.
+    fn watch_cards(&mut self, trees: library::Trees) {
+        self.stop_watching_cards();
+        let inbox = self.jobs.inbox.clone();
+        self.cards = cards::Watch::start(self.applied, trees, &self.card_reader, inbox);
+    }
+
+    /// [`LibraryCommand::StopWatchingCards`]: the watch ended, its counts cancelled.
+    fn stop_watching_cards(&mut self) {
+        if let Some(watch) = self.cards.take() {
+            watch.end(&self.jobs);
+        }
+    }
+
+    /// [`Inbox::Cards`]: the cards the watch numbered `watch` found come in or gone, for
+    /// the watch now alone ([`cards::Watch::changed`]).
+    fn cards_changed(&mut self, watch: u64, changes: library::CardChanges) {
+        if let Some(cards) = self.cards.as_mut() {
+            cards.changed(watch, changes, &mut self.jobs, &self.fingerprints);
+        }
     }
 
     /// [`LibraryCommand::PreviewImport`], the command numbered [`Self::applied`] (decision
@@ -9717,6 +9778,9 @@ mod tests {
                     | Inbox::Stop => {}
                     Inbox::Fields { photo, fields } => {
                         self.engine.selection.set_fields(&photo, fields);
+                    }
+                    Inbox::Cards { watch, changes } => {
+                        self.engine.cards_changed(watch, changes);
                     }
                 }
             }
@@ -15063,6 +15127,8 @@ mod tests {
                 | LibraryEvent::SourceFailed { .. }
                 | LibraryEvent::SourceChecked { .. }
                 | LibraryEvent::Volumes { .. }
+                | LibraryEvent::CardIn { .. }
+                | LibraryEvent::CardOut { .. }
                 | LibraryEvent::ImportPreview { .. }
                 | LibraryEvent::Imported { .. } => Topic::Notice,
             },

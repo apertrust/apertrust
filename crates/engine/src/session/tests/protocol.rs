@@ -361,6 +361,12 @@ pub(super) fn every_command() -> Vec<Command> {
             size: 256,
         }),
         Command::Library(LibraryCommand::ListVolumes),
+        Command::Library(LibraryCommand::WatchCards {
+            base_folder: "$(FOLDER.OPEN)".to_owned(),
+            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            places: places(),
+        }),
+        Command::Library(LibraryCommand::StopWatchingCards),
         Command::Library(LibraryCommand::SourceSubfolders {
             folder: PathBuf::from("/Users/ana/Pictures"),
         }),
@@ -468,7 +474,7 @@ fn picker_variant(command: &PickerCommand) -> usize {
     }
 }
 
-const LIBRARY_COMMAND_VARIANTS: usize = 14;
+const LIBRARY_COMMAND_VARIANTS: usize = 16;
 
 /// Each library command's variant; a new one takes the next index and raises the count.
 fn library_command_variant(command: &LibraryCommand) -> usize {
@@ -487,6 +493,8 @@ fn library_command_variant(command: &LibraryCommand) -> usize {
         LibraryCommand::SourceSubfolders { .. } => 11,
         LibraryCommand::PreviewImport { .. } => 12,
         LibraryCommand::Import { .. } => 13,
+        LibraryCommand::WatchCards { .. } => 14,
+        LibraryCommand::StopWatchingCards => 15,
     }
 }
 
@@ -1193,6 +1201,14 @@ fn every_event() -> Vec<Event> {
                 total: 63_900_000_000,
             }],
         }),
+        Event::Library(LibraryEvent::CardIn {
+            mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
+            name: "EOS_DIGITAL".to_owned(),
+            new: 214,
+        }),
+        Event::Library(LibraryEvent::CardOut {
+            mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
+        }),
         Event::Library(LibraryEvent::ImportPreview {
             open: 12,
             preview: Box::new(import_preview()),
@@ -1614,7 +1630,7 @@ fn imported() -> Vec<ImportedPhoto> {
         .collect()
 }
 
-const LIBRARY_EVENT_VARIANTS: usize = 17;
+const LIBRARY_EVENT_VARIANTS: usize = 19;
 
 /// Each library event's variant; a new one takes the next index and raises the count.
 fn library_event_variant(event: &LibraryEvent) -> usize {
@@ -1636,6 +1652,8 @@ fn library_event_variant(event: &LibraryEvent) -> usize {
         LibraryEvent::Volumes { .. } => 14,
         LibraryEvent::ImportPreview { .. } => 15,
         LibraryEvent::Imported { .. } => 16,
+        LibraryEvent::CardIn { .. } => 17,
+        LibraryEvent::CardOut { .. } => 18,
     }
 }
 
@@ -2121,6 +2139,18 @@ fn every_command_states_its_access() {
             Access::Photos,
         ),
         (
+            Command::Library(LibraryCommand::WatchCards {
+                base_folder: "$(FOLDER.OPEN)".to_owned(),
+                default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+                places: Places::default(),
+            }),
+            Access::Photos,
+        ),
+        (
+            Command::Library(LibraryCommand::StopWatchingCards),
+            Access::Photos,
+        ),
+        (
             Command::Library(LibraryCommand::SourceSubfolders {
                 folder: PathBuf::from("/Users/ana/Pictures"),
             }),
@@ -2368,6 +2398,21 @@ fn the_json_is_tagged_by_type() {
             done: true,
         }),
         r#"{"type":"SetControl","data":{"tool":"exposure","control":"exposure","value":{"type":"Number","data":0.5},"done":true}}"#
+    );
+    // A card's new photos, and the card gone, answering no command.
+    let card = LibraryEvent::CardIn {
+        mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
+        name: "EOS_DIGITAL".to_owned(),
+        new: 214,
+    };
+    assert_eq!(
+        serde_json::to_string(&card).unwrap(),
+        r#"{"type":"CardIn","data":{"mount_point":"/Volumes/EOS_DIGITAL","name":"EOS_DIGITAL","new":214}}"#
+    );
+    assert_eq!(card.open(), 0);
+    assert_eq!(
+        json(&Command::Library(LibraryCommand::StopWatchingCards)),
+        r#"{"type":"Library","data":{"type":"StopWatchingCards"}}"#
     );
     // A unit-only enum is its variant's name.
     assert_eq!(serde_json::to_string(&StepSource::You).unwrap(), r#""You""#);

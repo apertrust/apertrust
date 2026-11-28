@@ -507,6 +507,73 @@ fn a_check_comes_in_chunks_and_a_cancel_ends_it() {
     assert_eq!(heard.into_inner().unwrap().len(), 1);
 }
 
+/// The card of [`imported`], at the top of its folder, as the volumes tell it.
+fn card(at: &Imported) -> crate::volumes::Volume {
+    crate::volumes::Volume {
+        name: "EOS_DIGITAL".to_owned(),
+        mount_point: at.card.parent().unwrap().parent().unwrap().to_owned(),
+        card: true,
+        removable: true,
+        available: 0,
+        total: 0,
+    }
+}
+
+/// A card come in is counted once, its `DCIM` listed whole and checked against the trees:
+/// of its six photos three were imported before, so three are new; a count cancelled, or of
+/// a card gone, tells nothing.
+#[test]
+fn a_card_s_new_photos_are_counted_against_the_trees() {
+    let at = imported();
+    let trees = trees(&at.destination, &at.destination);
+    let fingerprints = Arc::new(Fingerprints::default());
+    let heard = Mutex::new(Vec::new());
+    let tell = |event| heard.lock().unwrap().push(event);
+    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
+    assert_eq!(ended, Ended::Listed);
+    assert_eq!(
+        heard.lock().unwrap().as_slice(),
+        [LibraryEvent::CardIn {
+            mount_point: card(&at).mount_point,
+            name: "EOS_DIGITAL".to_owned(),
+            new: 3,
+        }]
+    );
+    heard.lock().unwrap().clear();
+
+    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| true);
+    assert_eq!(ended, Ended::Cancelled);
+    let gone = crate::volumes::Volume {
+        mount_point: card(&at).mount_point.join("gone"),
+        ..card(&at)
+    };
+    let ended = count_card(&gone, &trees, &fingerprints, &tell, &|| false);
+    assert_eq!(ended, Ended::Failed);
+    assert!(heard.into_inner().unwrap().is_empty());
+}
+
+/// A card with a folder that cannot be read tells nothing, its count not whole.
+#[cfg(unix)]
+#[test]
+fn a_card_with_a_folder_that_cannot_be_read_tells_nothing() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let at = imported();
+    let trees = trees(&at.destination, &at.destination);
+    fs::set_permissions(&at.card, fs::Permissions::from_mode(0o000)).unwrap();
+    // As root, nothing is refused: there is nothing to test.
+    if fs::read_dir(&at.card).is_ok() {
+        fs::set_permissions(&at.card, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let fingerprints = Arc::new(Fingerprints::default());
+    let heard = Mutex::new(Vec::new());
+    let tell = |event| heard.lock().unwrap().push(event);
+    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
+    fs::set_permissions(&at.card, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(ended, Ended::Failed);
+    assert!(heard.into_inner().unwrap().is_empty());
+}
+
 /// Everything under `root`, each file with its bytes and its modified time.
 fn snapshot(root: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
     let mut found = Vec::new();

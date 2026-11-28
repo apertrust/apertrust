@@ -185,3 +185,58 @@ fn a_volume_with_dcim_at_its_top_is_a_card() {
         ]
     );
 }
+
+/// A volume at `point`, named `name`, a card where `card`, of `total` bytes.
+fn volume(name: &str, point: &str, card: bool, total: u64) -> Volume {
+    Volume {
+        name: name.to_owned(),
+        mount_point: PathBuf::from(point),
+        card,
+        removable: true,
+        available: 0,
+        total,
+    }
+}
+
+/// Between two reads, a card put in comes in and one taken out is gone, by its mount
+/// point; a drive that is no card is neither, put in or taken out; a card whose free space
+/// changed is the same card, and another put in at the same mount point is one gone and one
+/// come in.
+#[test]
+fn the_cards_come_in_and_go_between_two_reads() {
+    let canon = volume("EOS_DIGITAL", "/Volumes/EOS_DIGITAL", true, 64);
+    let lumix = volume("LUMIX", "/Volumes/LUMIX", true, 128);
+    let backup = volume("Backup", "/Volumes/Backup", false, 2000);
+    let before = [canon.clone(), backup.clone()];
+    let now = [
+        Volume {
+            available: 12,
+            ..canon.clone()
+        },
+        lumix.clone(),
+    ];
+    assert_eq!(
+        card_changes(&before, &now),
+        CardChanges {
+            came: vec![lumix.clone()],
+            gone: Vec::new(),
+        }
+    );
+    let changes = card_changes(&now, std::slice::from_ref(&backup));
+    assert_eq!(
+        changes.gone,
+        [canon.mount_point.clone(), lumix.mount_point.clone()]
+    );
+    assert!(changes.came.is_empty());
+    assert!(card_changes(std::slice::from_ref(&backup), &[]).is_empty());
+    assert!(card_changes(&before, &before).is_empty());
+
+    let another = volume("EOS_DIGITAL", "/Volumes/EOS_DIGITAL", true, 32);
+    assert_eq!(
+        card_changes(std::slice::from_ref(&canon), std::slice::from_ref(&another)),
+        CardChanges {
+            came: vec![another],
+            gone: vec![canon.mount_point],
+        }
+    );
+}

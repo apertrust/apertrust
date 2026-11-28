@@ -22,7 +22,8 @@
 //! and tested on every system against the mounts each system reports ([`shown`], [`name`],
 //! [`volume_for`]): the system's own volumes, the boot volume's system parts, recovery,
 //! snapshots and virtual file systems, are left out. A card is the card rule's
-//! ([`crate::source::card_at`]). Nothing is written on any volume.
+//! ([`crate::source::card_at`]); which cards came in or went between two reads is
+//! [`card_changes`]'s, pure too. Nothing is written on any volume.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -228,6 +229,46 @@ pub fn volumes(mounts: &[Mount], system: System) -> Vec<Volume> {
             total: mount.total,
         })
         .collect()
+}
+
+/// What changed among the cards between two reads of the volumes (decision 85, A card
+/// coming in): the cards come in, and the mount points of those gone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CardChanges {
+    pub came: Vec<Volume>,
+    pub gone: Vec<PathBuf>,
+}
+
+impl CardChanges {
+    /// Whether no card came or went.
+    pub fn is_empty(&self) -> bool {
+        self.came.is_empty() && self.gone.is_empty()
+    }
+}
+
+/// The cards of `now` not among `before`, and the mount points of those of `before` no
+/// longer among `now`, each in its list's order; a volume that is no card
+/// ([`Volume::card`]) is left out of both. A card is the same one while its mount point,
+/// its name and its size are: another card put in at the same mount point between two
+/// reads is one gone and one come in.
+pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
+    let same = |a: &Volume, b: &Volume| {
+        a.mount_point == b.mount_point && a.name == b.name && a.total == b.total
+    };
+    let (before, now) = (
+        before.iter().filter(|volume| volume.card),
+        now.iter().filter(|volume| volume.card),
+    );
+    CardChanges {
+        came: (now.clone())
+            .filter(|card| !before.clone().any(|was| same(was, card)))
+            .cloned()
+            .collect(),
+        gone: before
+            .filter(|was| !now.clone().any(|card| same(was, card)))
+            .map(|was| was.mount_point.clone())
+            .collect(),
+    }
 }
 
 /// The free space of the volume `path` lies on ([`volume_for`]) among the system's mounts,

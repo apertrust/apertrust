@@ -1,0 +1,232 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A card coming in, in the session (decision 85; `docs/library.md`, Import in folder
+//! mode): while a client watches, the volumes mounted are read every [`PERIOD`] on a
+//! thread of the watch's own, and the cards come in or gone since the read before
+//! ([`library::card_changes`]) go to the engine thread as [`Inbox::Cards`]. There each card
+//! come in is counted for its new photos by a job on darktable's `SystemBackground` queue
+//! with no progress, so the jobs window never shows it, and each card gone has its count
+//! cancelled and is told out. The first read finds the cards in already, so each is counted
+//! as the watch starts.
+//!
+//! A count tells its card in under a lock the engine thread takes to mark the card out
+//! before telling it so, so a count ending as its card goes never tells the card in after
+//! it is told out.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use apertrust_library::ops::{self as library, CardChanges, Fingerprints, Trees, Volume};
+use apertrust_library::volumes::{self, System};
+
+use super::{Event, Inbox, Jobs, LibraryEvent, Outbox};
+use crate::jobs::{self, JobId, Queue};
+
+/// How often the volumes are read while a client watches: a card shows within a few
+/// seconds of its mount, which itself takes the system a second or two, and a read, a
+/// system call for each mount and a look at each volume's top, costs about 12 ms on the
+/// M4 with a share mounted, under half a percent of one core.
+pub(super) const PERIOD: Duration = Duration::from_secs(3);
+
+/// How a watch reads the volumes mounted, and how often: the system's, every [`PERIOD`],
+/// or a test's.
+#[derive(Clone)]
+pub(super) struct Reader {
+    pub read: Arc<dyn Fn() -> Vec<Volume> + Send + Sync>,
+    pub period: Duration,
+    /// Holds each count before it begins, for a test.
+    #[cfg(test)]
+    pub hold: Option<crate::export_job::testing::Hold>,
+}
+
+impl Default for Reader {
+    fn default() -> Self {
+        Reader {
+            read: Arc::new(|| volumes::volumes(&volumes::mounts(), System::THIS)),
+            period: PERIOD,
+            #[cfg(test)]
+            hold: None,
+        }
+    }
+}
+
+/// A watch of the cards, as a `WatchCards` started it, which the next one or a
+/// `StopWatchingCards` ends.
+pub(super) struct Watch {
+    /// Its command's number, which its reads name, so one of a watch ended is dropped.
+    number: u64,
+    trees: Trees,
+    #[cfg(test)]
+    hold: Option<crate::export_job::testing::Hold>,
+    /// Dropped with the watch, it ends the reading thread as it next wakes.
+    _stop: mpsc::Sender<()>,
+    /// Each card in, by its mount point, and its count.
+    cards: HashMap<PathBuf, Count>,
+}
+
+/// A card's count: its job, and whether the card is out, which ends what it tells.
+struct Count {
+    job: JobId,
+    out: Arc<Mutex<bool>>,
+}
+
+impl Count {
+    /// The card out: nothing more is told of it, and its count is cancelled.
+    fn end(&self, jobs: &Jobs) {
+        *self.out.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        jobs.control.cancel(self.job);
+    }
+}
+
+impl Watch {
+    /// Watches the cards for the command numbered `number`, counting against `trees`: the
+    /// volumes read by `reader` on a thread of its own, their changes sent to `inbox`. None
+    /// where the thread cannot start, which is logged.
+    pub fn start(
+        number: u64,
+        trees: Trees,
+        reader: &Reader,
+        inbox: mpsc::Sender<Inbox>,
+    ) -> Option<Watch> {
+        let (stop, stopped) = mpsc::channel();
+        let reading = {
+            let reader = reader.clone();
+            thread::Builder::new()
+                .name("cards".to_owned())
+                .spawn(move || read(number, &reader, &inbox, &stopped))
+        };
+        if let Err(error) = reading {
+            tracing::warn!("the cards cannot be watched: {error}");
+            return None;
+        }
+        Some(Watch {
+            number,
+            trees,
+            #[cfg(test)]
+            hold: reader.hold.clone(),
+            _stop: stop,
+            cards: HashMap::new(),
+        })
+    }
+
+    /// Ends the watch: every count cancelled, nothing more told of the cards.
+    pub fn end(self, jobs: &Jobs) {
+        for count in self.cards.values() {
+            count.end(jobs);
+        }
+    }
+
+    /// [`Inbox::Cards`] from the watch numbered `watch`, this one alone: each card gone has
+    /// its count cancelled and is told out, `CardOut`; then each card come in is counted
+    /// by a job of kind `card` on darktable's `SystemBackground` queue with no progress, its
+    /// fingerprints through the session's memo, and told in with its new photos, `CardIn`.
+    pub fn changed(
+        &mut self,
+        watch: u64,
+        changes: CardChanges,
+        jobs: &mut Jobs,
+        fingerprints: &Arc<Fingerprints>,
+    ) {
+        if watch != self.number {
+            return;
+        }
+        for mount_point in changes.gone {
+            let Some(count) = self.cards.remove(&mount_point) else {
+                continue;
+            };
+            // Any `CardIn` of its count has gone out by now, and none goes after.
+            count.end(jobs);
+            jobs.outbox
+                .send(Event::Library(LibraryEvent::CardOut { mount_point }));
+        }
+        for card in changes.came {
+            let mount_point = card.mount_point.clone();
+            let count = self.count(card, jobs, fingerprints);
+            if let Some(older) = self.cards.insert(mount_point, count) {
+                older.end(jobs);
+            }
+        }
+    }
+
+    /// `card` counted by a job against the watch's trees.
+    fn count(&self, card: Volume, jobs: &mut Jobs, fingerprints: &Arc<Fingerprints>) -> Count {
+        let out = Arc::new(Mutex::new(false));
+        let (trees, fingerprints) = (self.trees.clone(), Arc::clone(fingerprints));
+        let (told, outbox) = (Arc::clone(&out), jobs.outbox.clone());
+        let description = format!("counting the new photos on {}", card.name);
+        #[cfg(test)]
+        let hold = self.hold.clone();
+        let job = jobs.add(self.number, Queue::SystemBackground, |_| {
+            jobs::Job::new("card", description, move |context| {
+                #[cfg(test)]
+                if let Some(hold) = &hold
+                    && !hold.wait_unless(|| context.cancelled())
+                {
+                    return Ok(());
+                }
+                let tell = |event| tell(&told, &outbox, event);
+                let cancel = || context.cancelled();
+                library::count_card(&card, &trees, &fingerprints, &tell, &cancel);
+                Ok(())
+            })
+        });
+        Count { job, out }
+    }
+}
+
+/// Tells `event` of a card through `outbox` unless the card is `out`.
+fn tell(out: &Mutex<bool>, outbox: &Outbox, event: LibraryEvent) {
+    let out = out.lock().unwrap_or_else(PoisonError::into_inner);
+    if !*out {
+        outbox.send(Event::Library(event));
+    }
+}
+
+/// The reading thread of the watch numbered `number`: the volumes read by `reader` at once
+/// and then every period, each read's changes from the one before sent to `inbox`, until
+/// `stopped`'s sender is dropped or the engine thread has gone.
+fn read(number: u64, reader: &Reader, inbox: &mpsc::Sender<Inbox>, stopped: &mpsc::Receiver<()>) {
+    let mut before = Vec::new();
+    loop {
+        let now = (reader.read)();
+        let changes = library::card_changes(&before, &now);
+        if !changes.is_empty()
+            && inbox
+                .send(Inbox::Cards {
+                    watch: number,
+                    changes,
+                })
+                .is_err()
+        {
+            return;
+        }
+        before = now;
+        if !matches!(
+            stopped.recv_timeout(reader.period),
+            Err(RecvTimeoutError::Timeout)
+        ) {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
