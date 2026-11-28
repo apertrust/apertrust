@@ -2062,6 +2062,9 @@ struct Shell {
     task: Option<Box<dyn task::Content>>,
     /// The Import window's tool column's width, `import.column_width`.
     sheet_column: f32,
+    /// The size the Import window was last left at, in whole points without the host's
+    /// frame, `import.window_size`; none until it has closed once.
+    import_window: Option<[f32; 2]>,
     /// The Import tool's settings, `import.*`, kept as its window leaves them (decision 85).
     import: settings::Import,
     /// Those `--conf` gives for this run, by key in full, drawn disabled.
@@ -2348,6 +2351,7 @@ impl Shell {
             customising: None,
             task: None,
             sheet_column: settings.sheet_column,
+            import_window: settings.import_window,
             import: settings.import.clone(),
             import_given: Vec::new(),
             folder_open: None,
@@ -3012,6 +3016,7 @@ impl Shell {
             style_mode: self.style_mode,
             rating_notes: self.rating_notes.clone(),
             sheet_column: self.sheet_column,
+            import_window: self.import_window,
             import: self.import.clone(),
         }
     }
@@ -4396,8 +4401,9 @@ impl Shell {
 
     /// The task window for `content` (decision 113), sending through `send`: drawn with the
     /// settings as it opens, its column on the Tools panel's side at its kept width, opening
-    /// at its share of the main window, `ctx`'s, held to the monitor ([`task::opening_size`]).
-    /// winit gives no work area, so the monitor's size stands in for it.
+    /// at the size it was left at, else at its share of the main window, `ctx`'s, held to
+    /// the monitor and its least ([`task::opening_size`]). winit gives no work area, so the
+    /// monitor's size stands in for it.
     fn task_window(
         &self,
         content: Box<dyn task::Content>,
@@ -4416,7 +4422,8 @@ impl Shell {
         } else {
             0.0
         };
-        let size = task::opening_size(main, monitor, None, content.least(), strip);
+        let kept = self.import_window.map(egui::Vec2::from);
+        let size = task::opening_size(main, monitor, kept, content.least(), strip);
         task::TaskWindow::new(content, send, self.to_settings(ctx), place, size)
     }
 
@@ -4431,8 +4438,8 @@ impl Shell {
     /// Does what a task window asked (decision 113), `task` its id: writes its settings at
     /// once with no history step, keeps its tool's groups open or closed and its column's
     /// width, notes a job it started, and asks for the folder chooser on its window, which
-    /// opens a later frame, once the disk has said what of its start is there. Its size
-    /// is kept with its own setting, still to come.
+    /// opens a later frame, once the disk has said what of its start is there; keeps the
+    /// size its window was left at in whole points, as the schema has it.
     fn task_asked(&mut self, task: &'static str, asked: task::Asked, jobs: &mut jobs::Mirror) {
         match asked {
             task::Asked::Settings(settings) => {
@@ -4452,7 +4459,9 @@ impl Shell {
                 let start = start.as_deref().map(Path::display);
                 self.import_folder = Some(start.map(|s| s.to_string()).unwrap_or_default());
             }
-            task::Asked::Sized(_) => {}
+            task::Asked::Sized(size) => {
+                self.import_window = Some([size.x.round(), size.y.round()]);
+            }
         }
     }
 
@@ -33314,6 +33323,37 @@ mod tests {
             .shell
             .task_window(Box::new(next), send, &ctx);
         assert!(format!("{next:?}").contains("column: 450.0"), "{next:?}");
+    }
+
+    /// Decision 113: none kept, the Import window opens at 85% of a 1440 by 900 main
+    /// window; the size it is left at is kept in whole points, in `import.window_size`, and
+    /// a window opened next opens at it, never below the content's least.
+    #[test]
+    fn the_import_window_s_size_is_kept() {
+        use dialog_host::Dialog;
+        let host = FakeHost::on(OperatingSystem::Mac);
+        let mut harness = dialogged(host.clone());
+        harness.set_size(egui::vec2(1440.0, 900.0));
+        harness.run();
+        let opening = |harness: &Harness<'static, Dialogged>| {
+            let stub = StubSheet::new(3, &std::rc::Rc::default());
+            let send = recording(&std::rc::Rc::default());
+            let shell = &harness.state().shell;
+            let window = shell.task_window(Box::new(stub), send, &harness.ctx);
+            window.resize().map(|resize| resize.size)
+        };
+        assert_eq!(opening(&harness), Some(egui::vec2(1224.0, 765.0)));
+        let left = egui::vec2(1100.4, 699.6);
+        let sized = dialog_host::Output::Task("import", task::Asked::Sized(left));
+        host.0.borrow_mut().outputs.push(sized);
+        harness.step();
+        assert_eq!(harness.state().shell.import_window, Some([1100.0, 700.0]));
+        let kept = harness.state().shell.to_settings(&harness.ctx);
+        assert_eq!(kept.import_window, Some([1100.0, 700.0]));
+        assert_eq!(opening(&harness), Some(egui::vec2(1100.0, 700.0)));
+        // A size kept below the least, as a file edited by hand may hold, opens at the least.
+        harness.state_mut().shell.import_window = Some([300.0, 200.0]);
+        assert_eq!(opening(&harness), Some(egui::vec2(500.0, 560.0)));
     }
 
     /// Decision 113: the job a task window started is noted before the frame's events are
