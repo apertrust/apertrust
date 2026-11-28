@@ -1925,7 +1925,7 @@ impl NativeMenus {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::str::FromStr;
-    use std::sync::mpsc;
+    use std::sync::{Arc, mpsc};
 
     use apertrust_ui::{Locale, Translator, translator};
     use eframe::egui::{self, Key, os::OperatingSystem};
@@ -2113,12 +2113,12 @@ mod mac {
             }
             // A choice wakes egui as an engine event does, and runs after the next frame.
             let ctx = ctx.clone();
-            MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+            MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
                 // Now, while AppKit handles the key event the item answers, if any.
                 let repeat = apertrust_display::handling_key_repeat();
                 let _ = sender.send((event.id, repeat));
                 ctx.request_repaint();
-            }));
+            })));
             Ok(built)
         }
 
@@ -2292,8 +2292,8 @@ mod mac {
             Ok(())
         }
 
-        /// Gives the item `key` as its key equivalent, or none. Given none, muda 0.21 keeps
-        /// the key equivalent it had (muda 0.21 leaves it in place), so the item is then put
+        /// Gives the item `key` as its key equivalent, or none. Given none, muda 0.22 keeps
+        /// the key equivalent it had (muda 0.22 leaves it in place), so the item is then put
         /// back in its place, which builds it afresh without one. That relies on AppKit
         /// only appending its own items to a menu (Edit's dictation, Window's tiling), so
         /// muda's index of the item among its children is still its index in the NSMenu.
