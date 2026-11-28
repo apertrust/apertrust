@@ -8,7 +8,7 @@ What a dialog cannot do today is what a task does: send the session commands and
 
 ## Decision
 
-**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)); Print takes it when Print is designed. Planned.
+**A task window is a dialog of the host, `task::TaskWindow`, holding one `task::Content`:** modal to the main window, resizable, sized from the main window and kept at the size the person leaves it, sending the session commands through a sender of its own, taking in what the app hands it, and answering through `Output::Task`. Import is the first ([0086](0086-import-in-a-window-of-the-dialog-host.md)); Print takes it when Print is designed. Planned. Import may open inside the main window instead, the same `task::Content` drawn over the dimmed view below the Toolbar, chosen on Settings › Import, and does in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 
 ### The window
 
@@ -91,7 +91,7 @@ Each addition has a default, so every other dialog is unchanged.
 
 - `apertrust-engine` gains `session::Sender` ([session-protocol.md](../session-protocol.md)).
 - `apertrust-display` gains `keep_above`, the Mac's child window.
-- `crates/app` gains `task.rs`: `Content`, `TaskWindow`, `Asked`, `Handed`, `Given`, `Place` and `opening_size`; `dialog_host` gains `Dialog::hand`, `Dialog::closing`, `Dialogs::hand`, `AppDialogs::parent` and `Output::Task`, and a modal dialog asked under the Mac's modeless Settings closes it first. Once Import has moved, the shell's sheet state goes: `Shell::sheet`, `open_sheet`, `show_sheet`, `close_sheet`, `close_sheet_first` and `sheet.rs`'s `Area`.
+- `crates/app` gains `task.rs`: `Content`, `TaskWindow`, `Asked`, `Handed`, `Given`, `Place` and `opening_size`; `dialog_host` gains `Dialog::hand`, `Dialog::closing`, `Dialogs::hand`, `AppDialogs::parent` and `Output::Task`, and a modal dialog asked under the Mac's modeless Settings closes it first. Once Import has moved, the shell's sheet state goes: `Shell::sheet`, `open_sheet`, `show_sheet`, `close_sheet`, `close_sheet_first` and `sheet.rs`'s `Area`; Import's form inside the main window holds its content in `Shell::inside` instead ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 - The settings schema gains `import.window_size`; each later task gains its own.
 - Print's page preview, an engine render, would be drawn in its window by a paint callback on the engine's one device, as the Viewer draws in the main window; that is settled when Print is designed.
 - [0041](0041-dialogs-as-native-modal-windows.md) and [0037](0037-one-view-the-photos-tab.md) list Import and Print as task windows.
