@@ -15,7 +15,7 @@
 - darktable's fields are the nine of its metadata table (`src/common/database.c:3236-3244`), Dublin Core's and its own, a notes property in another editor's namespace among them. Its metadata is undone by its global undo, never its history stack (`DT_UNDO_METADATA`, `src/common/metadata.c:771-781`).
 - Two computers combine metadata field by field ([0052](0052-comparing-two-copies-of-a-sidecar.md)).
 - A utility holds the photo's metadata, never controls in the edit ([0093](0093-one-tool-model-processing-tools-and-utility-tools.md)).
-- A tool takes no right-click (AGENTS.md), and a panel holds no free text, its notes in tooltips and its problems as warning buttons ([0086](0086-import-as-a-full-window-sheet.md)'s rule for the Import tool).
+- A tool takes no right-click (AGENTS.md), and a panel holds no free text, its notes in tooltips and its problems as warning buttons ([0086](0086-import-in-a-window-of-the-dialog-host.md)'s rule for the Import tool).
 
 The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#artboard-MetadataTool)'s board "Metadata tool · clean · proposal". [gui.md](../gui.md#the-metadata-tool) holds every row.
 

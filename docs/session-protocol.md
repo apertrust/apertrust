@@ -44,6 +44,7 @@ Built. A client starts a session and talks to it through its handle:
 
 - `Session::start(gpu, operations, tools, build, budget, cache, wake)` starts the engine thread on `gpu` with the binaries' `OPERATIONS` and `TOOLS`, the build that every edit written records (decision 44), the engine's memory budget (decision 12), the disk cache the binary opened with its limit, or none (decision 76; [cache.md](cache.md#through-the-session)), and `wake`, which the session calls when events arrive ([events.md](events.md#one-outbox-per-session)).
 - `Session::send(command) -> u64` sends a command and returns its number. It never waits.
+- `Session::sender() -> Sender`, planned (decision 113): a handle of the same session that can be cloned, `Sender::send(command) -> u64`, numbering on the session's one counter, the number taken and the command queued under one lock, so the engine thread's order is the numbers' whichever handle sent. A task window of the app's sends through one, being drawn outside the app's frame ([gui.md](gui.md#task-windows)); once the session has dropped, its commands go nowhere.
 - `Session::events() -> Vec<Event>` drains the events that have arrived, oldest first. It never waits.
 - Dropping the handle ends the session: the edit commands still queued apply, rendering nothing, up to one that opens another photo or closes this one, `Close`, a `Selection` command that leaves it out or a `Previous` that opens another; the edit is saved; then the jobs end, as the control's shutdown ends them.
 
