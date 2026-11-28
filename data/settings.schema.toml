@@ -45,10 +45,11 @@
 # - control: on a setting with a page, the control the dialog draws its row with where its
 #   kind has a choice of them: "segmented" for a choice of two to four short options, in
 #   place of a combo; "number" for a number with both min and max, a box with - and +
-#   in place of a slider; "area" for a text of several lines and "folder" for a text that
-#   names a folder, in place of a field of one line. Without it, a choice is a combo, a
-#   number a slider where it has both min and max and a box otherwise, a text one line,
-#   and a list of a choice always chips.
+#   in place of a slider; "area" for a text of several lines, "folder" for a text that
+#   names a folder and "pattern" for a path pattern of darktable's variables, in the mono
+#   face with the variables offered after $(, in place of a plain field of one line.
+#   Without it, a choice is a combo, a number a slider where it has both min and max and a
+#   box otherwise, a text one line, and a list of a choice always chips.
 #
 # Decision 43's other kinds, whole numbers and folders, come with the first setting that
 # needs one.
@@ -1009,26 +1010,34 @@ kind = "text"
 default = "$(FOLDER.OPEN)"
 applies = "at-once"
 
-# The person's usual base folder, Settings › Import's Base folder, its folder Apertrust
-# where darktable's says Darktable, which picking an existing folder for one import never
-# loses, and Folder wherever Folder's pattern reads the folder open and none is; its tree is
-# checked too wherever Folder's does not hold it. darktable keeps one key for both,
-# session/base_directory_pattern.
+# The person's usual base folder, Settings › Import's Default folder, darktable's "base
+# directory naming pattern", its folder Apertrust where darktable's says Darktable, which
+# picking an existing folder for one import never loses, and Folder wherever Folder's
+# pattern reads the folder open and none is; its tree is checked too wherever Folder's does
+# not hold it. darktable keeps one key for both, session/base_directory_pattern.
 [import.default_folder]
 owner = "import"
 kind = "text"
 default = "$(PICTURES_FOLDER)/Apertrust"
 applies = "at-once"
+page = "import"
+group = "folders"
+control = "pattern"
 
-# Subfolder, darktable's session/sub_directory_pattern, worked out for each photo once its
-# capture date is read; empty, the default, puts the photos straight into the folder, where
-# darktable's default is $(YEAR)$(MONTH)$(DAY)_$(JOBCODE) (decision 85).
-# $(IMPORT_NAME) is Apertrust's name for darktable's $(JOBCODE), which stays its alias.
+# Subfolder, darktable's session/sub_directory_pattern, its "sub directory naming pattern",
+# worked out for each photo once its capture date is read; empty, the default, puts the
+# photos straight into the folder, where darktable's default is
+# $(YEAR)$(MONTH)$(DAY)_$(JOBCODE) (decision 85). $(IMPORT_NAME) is Apertrust's name for
+# darktable's $(JOBCODE), which stays its alias. The Import tool's Subfolder and Settings ›
+# Import's are this one setting.
 [import.subfolder]
 owner = "import"
 kind = "text"
 default = ""
 applies = "at-once"
+page = "import"
+group = "folders"
+control = "pattern"
 
 # Import name, darktable's ui_last/import_jobcode, which fills $(IMPORT_NAME) and
 # $(JOBCODE).

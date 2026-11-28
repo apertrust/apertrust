@@ -1332,7 +1332,7 @@ What every program sets up as it starts, nothing that decodes or processes image
 - a number's `above`, an exclusive minimum; a number on a page declares its `decimals`, and its `min`, `max`, `step`, `above` and default each lie on 10^-decimals, which the generator checks;
 - `requires`, the boolean setting whose row must be on for its own to be enabled;
 - `platforms`, the `Platform`s (`windows`, `macos`, `linux` in the schema) the Settings dialog draws its row on, None for every one; the value is read everywhere alike;
-- `control`, the `Control` the Settings dialog draws its row with where its kind has a choice of them (`segmented`, `number`, `area` or `folder` in the schema), None for its kind's own, checked against the kind by the generator, which refuses it on a setting with no `page` and `group`, since it says how a row is drawn.
+- `control`, the `Control` the Settings dialog draws its row with where its kind has a choice of them (`segmented`, `number`, `area`, `folder` or `pattern` in the schema), None for its kind's own, checked against the kind by the generator, which refuses it on a setting with no `page` and `group`, since it says how a row is drawn.
 
 `Choice` is a type's options, each with its stable id.
 

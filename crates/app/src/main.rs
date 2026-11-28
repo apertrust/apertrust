@@ -5194,6 +5194,9 @@ impl Shell {
         self.style_mode = settings.style_mode;
         self.rating_notes.clone_from(&settings.rating_notes);
         apertrust_ui::components::set_rating_notes(ctx, self.rating_notes.clone());
+        // Settings › Import's default folder and Subfolder, which the Import tool opens with
+        // next.
+        self.import.clone_from(&settings.import);
         ctx.request_repaint();
     }
 }
@@ -16363,6 +16366,60 @@ mod tests {
         assert_eq!(
             tr(&ctx, "settings-close"),
             Translator::new(Locale::Uk).text("settings-close")
+        );
+    }
+
+    /// Settings › Import's Default folder and Subfolder are written to `settings.toml` and
+    /// kept by the shell, so the frames after the change keep them, and the next Import
+    /// opens with them, as the next start does.
+    #[test]
+    fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
+        let folder = settings::testing::Folder::new("import-folders");
+        let (keeper, settings) = Keeper::open(folder.storage());
+        let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(800.0, 600.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, kept: &mut Kept| {
+                    let ctx = ui.ctx().clone();
+                    let changes = std::mem::take(&mut kept.changes);
+                    apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                    keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                },
+                Kept {
+                    shell,
+                    keeper,
+                    changes: Vec::new(),
+                },
+            );
+        harness.run();
+        let (inbox, by_year) = ("~/Photos/Inbox", "$(YEAR)");
+        harness.state_mut().changes = vec![
+            settings_dialog::Change::Set("import.default_folder", inbox.into()),
+            settings_dialog::Change::Set("import.subfolder", by_year.into()),
+        ];
+        harness.run();
+        harness.run();
+        harness.state_mut().keeper.flush();
+        let text = folder.text();
+        assert!(
+            text.contains(r#"default_folder = "~/Photos/Inbox""#),
+            "{text}"
+        );
+        assert!(text.contains(r#"subfolder = "$(YEAR)""#), "{text}");
+        // What the next Import opens with (`Shell::open_import`).
+        let opened = (harness.state().shell.import).settings(export::places());
+        assert_eq!(
+            (opened.default_folder.as_str(), opened.subfolder.as_str()),
+            (inbox, by_year)
+        );
+        drop(harness);
+        let (_, settings) = Keeper::open(folder.storage());
+        let import = settings.import;
+        assert_eq!(
+            (import.default_folder.as_str(), import.subfolder.as_str()),
+            (inbox, by_year)
         );
     }
 

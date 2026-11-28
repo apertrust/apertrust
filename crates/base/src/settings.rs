@@ -368,7 +368,7 @@ impl Platform {
 /// The control the Settings dialog draws a row with in place of its kind's own, as a
 /// setting's `control` in the schema names it (`docs/gui.md`, The Settings dialog): a choice
 /// is a combo but `Segmented`, a number with both ends a slider but `Number`, a text one
-/// line but `Area` or `Folder`. The generator refuses one its kind does not have.
+/// line but `Area`, `Folder` or `Pattern`. The generator refuses one its kind does not have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Control {
     /// A choice's options side by side in a well, for two to four short ones.
@@ -379,6 +379,8 @@ pub enum Control {
     Area,
     /// A text that names a folder, with a button that chooses one.
     Folder,
+    /// A path pattern of darktable's variables, in the mono face, offering them after `$(`.
+    Pattern,
 }
 
 impl Control {
@@ -389,6 +391,7 @@ impl Control {
             Control::Number => "number",
             Control::Area => "area",
             Control::Folder => "folder",
+            Control::Pattern => "pattern",
         }
     }
 }
