@@ -38,9 +38,10 @@
 //! engine's submit gate, so every configure of the dialog's surface runs while the engine
 //! cannot submit (decision 18), waiting, as every configure does, for what the engine has
 //! submitted. The window takes its content's size at the interface's scale, measured as it
-//! is drawn, but for one the person resizes, the log window's ([`Dialog::resize`]), whose
-//! content takes the window's size; a modeless window opens where it was last left, which the app keeps in
-//! settings, or centred on the main window, and a modal one centred on it.
+//! is drawn, but for one the person resizes, the log window's and a task window's
+//! ([`Dialog::resize`]), whose content takes the window's size; a modeless window opens
+//! where it was last left, which the app keeps in settings, or centred on the main window,
+//! and a modal one centred on it.
 //!
 //! The jobs window (`docs/gui.md`, The jobs window) is a second, modeless window beside the
 //! dialog's: it has a slot of its own ([`Slot`]), so it stays open while Settings
@@ -51,7 +52,8 @@
 //!
 //! A modeless window ([`Form::Modeless`]: Settings on the Mac, and the jobs window) leaves
 //! both windows taking input, and a second request brings it to the front. A modal one
-//! ([`Form::Modal`]: Settings on Windows and Linux, and a sheet there) keeps the main
+//! ([`Form::Modal`]: Settings on Windows and Linux, a sheet there, and a task window
+//! everywhere, on the Mac opening in the main window's full-screen Space) keeps the main
 //! window's input from it until it goes, as the app's `raw_input_hook` does, a click on the
 //! main window bringing it forward ([`Dialogs::raise`]). A sheet ([`Form::Sheet`]; no
 //! dialog uses it yet, the host keeps it) is the Mac's, through `apertrust-display`, where
@@ -64,11 +66,12 @@
 //! with the sheet still on it. The app reaches the host through [`Dialogs`], with
 //! [`AppDialogs`] over it.
 //!
-//! A task window (decision 113; `docs/gui.md`, Task windows) is a dialog with three more
-//! hooks, each doing nothing for any other: what the app hands it ([`Dialog::hand`],
-//! through [`Dialogs::hand`]), its being told once that its window goes
-//! ([`Dialog::closing`]), and what it asks of the app ([`Output::Task`]). The system's
-//! choosers rise from the modal dialog's window while one is open ([`AppDialogs::parent`]).
+//! A task window (decision 113; `docs/gui.md`, Task windows; `task::TaskWindow`) is a
+//! dialog with three more hooks, each doing nothing for any other: what the app hands it
+//! ([`Dialog::hand`], through [`Dialogs::hand`]), its being told once that its window goes
+//! ([`Dialog::closing`]), and what it asks of the app ([`Output::Task`]), the jobs it
+//! started taken before the rest ([`AppDialogs::started`]). The system's choosers rise
+//! from the modal dialog's window while one is open ([`AppDialogs::parent`]).
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
@@ -169,7 +172,7 @@ pub enum Form {
     /// and Create a Style…'s.
     Sheet,
     /// A window of its own, centred on the main window, which takes no input until it
-    /// goes: Settings' on Windows and Linux.
+    /// goes: Settings' on Windows and Linux, a task window's everywhere.
     Modal,
     /// A window of its own beside the main window, both taking input, opening where it was
     /// last left: Settings' on the Mac, the jobs window's.
@@ -291,8 +294,9 @@ pub trait Dialog: Any + std::fmt::Debug {
     fn wake_with(&mut self, waker: Waker) {
         let _ = waker;
     }
-    /// How the person resizes its window, if they do: the log window's. None for a window
-    /// that takes its content's size, as every other dialog's does (decision 41).
+    /// How the person resizes its window, if they do: the log window's and a task
+    /// window's. None for a window that takes its content's size, as every other dialog's
+    /// does (decision 41).
     fn resize(&self) -> Option<Resize> {
         None
     }
@@ -352,13 +356,6 @@ pub enum Output {
         copy: bool,
     },
     /// What a task window asked of the app, with the task's id (decision 113).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "Import's task window, decision 113, is the first to ask"
-        )
-    )]
     Task(&'static str, task::Asked),
 }
 
@@ -890,6 +887,8 @@ pub struct AppDialogs {
     host: Box<dyn Dialogs>,
     /// Whether Quit waits for the dialog it closed to go.
     quitting: bool,
+    /// What the windows asked that [`AppDialogs::started`] left for [`AppDialogs::outputs`].
+    held: Vec<Output>,
 }
 
 impl AppDialogs {
@@ -897,6 +896,7 @@ impl AppDialogs {
         AppDialogs {
             host: Box::new(host),
             quitting: false,
+            held: Vec::new(),
         }
     }
 
@@ -914,13 +914,6 @@ impl AppDialogs {
     }
 
     /// Hands `handed` to the dialog open, a task window's ([`Dialogs::hand`]).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "Import's task window, decision 113, is the first handed"
-        )
-    )]
     pub fn hand(&mut self, handed: task::Handed) {
         self.host.hand(handed);
     }
@@ -952,7 +945,24 @@ impl AppDialogs {
 
     /// What the windows open asked of the app since the last call.
     pub fn outputs(&mut self) -> Vec<Output> {
-        self.host.outputs()
+        let mut outputs = std::mem::take(&mut self.held);
+        outputs.extend(self.host.outputs());
+        outputs
+    }
+
+    /// The jobs the task windows started since the last call, by their commands' numbers
+    /// (`task::Asked::Started`), taken before the frame's events are drained, so a job's
+    /// `Added` is never read before the app knows it for its own (decision 113). What else
+    /// they asked waits for [`AppDialogs::outputs`], in order.
+    pub fn started(&mut self) -> Vec<u64> {
+        let mut started = Vec::new();
+        for output in self.host.outputs() {
+            match output {
+                Output::Task(_, task::Asked::Started(number)) => started.push(number),
+                output => self.held.push(output),
+            }
+        }
+        started
     }
 
     /// Opens the jobs window, or brings it forward ([`Dialogs::open_jobs`]).

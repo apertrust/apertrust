@@ -89,7 +89,6 @@ mod scopes;
 mod selection;
 mod settings;
 mod settings_dialog;
-mod sheet;
 mod start;
 mod storage;
 mod styles;
@@ -1574,8 +1573,12 @@ struct App {
     /// An import's destination opening and the subfolder to choose once it has, over
     /// several subfolders ([`destination_opened`]).
     choose_after: Option<(PathBuf, PathBuf)>,
-    /// Where the Import tool's folder chooser starts, as the disk says ([`Shell::show_sheet`]).
+    /// Where the Import tool's folder chooser starts, as the disk says (`task::Asked::ChooseFolder`).
     import_folder: export::folder::Looking,
+    /// The open flag of the task window open now ([`task::TaskWindow::open`]).
+    task_open: std::rc::Rc<std::cell::Cell<bool>>,
+    /// The open flag of the Import window whose folder chooser is being looked for or asks.
+    import_asker: Option<std::rc::Rc<std::cell::Cell<bool>>>,
     /// The photo Discard History was asked for, until its question is answered.
     discarding: Option<alerts::Discarding>,
     /// The tool and preset Update or Delete asked about, until its alert is answered.
@@ -1834,6 +1837,12 @@ fn under_modal(input: &mut egui::RawInput) {
     input.dropped_files.clear();
 }
 
+/// Whether the task window that asked for something, by its open flag, is still open: none
+/// asked counts as open.
+fn asker_open(asker: Option<&std::rc::Rc<std::cell::Cell<bool>>>) -> bool {
+    asker.is_none_or(|open| open.get())
+}
+
 /// Whether a press on the main window, or its taking the focus, brings the window over it
 /// forward on `os` ([`dialog_host::Dialogs::raise`]): under a modal window (`modal`), but
 /// not while the system's alert asks (`alert`), which would lose the front to the dialog;
@@ -2048,11 +2057,12 @@ struct Shell {
     newer_shown: bool,
     /// The Toolbar's customise mode's draft, while the mode is on (decision 92).
     customising: Option<customise::CustomiseToolbar>,
-    /// The sheet open in the main window, one at a time (decision 86; [`sheet`]).
-    sheet: Option<Box<dyn sheet::Content>>,
-    /// Its tool column's width, `import.column_width`.
+    /// The task asked for, Import's, which the app opens in a task window of its own
+    /// (decision 113; [`App::open_task`]).
+    task: Option<Box<dyn task::Content>>,
+    /// The Import window's tool column's width, `import.column_width`.
     sheet_column: f32,
-    /// The Import tool's settings, `import.*`, kept as the sheet leaves them (decision 85).
+    /// The Import tool's settings, `import.*`, kept as its window leaves them (decision 85).
     import: settings::Import,
     /// Those `--conf` gives for this run, by key in full, drawn disabled.
     import_given: Vec<String>,
@@ -2063,9 +2073,7 @@ struct Shell {
     /// number, its own or Try again's, the copies' paths: where it ends with one, its
     /// destination opens (decision 85).
     landed: HashMap<u64, Vec<PathBuf>>,
-    /// What a sheet closed since the last frame sends as it goes, sent with the next.
-    sheet_left: Vec<Command>,
-    /// The order of its footer's buttons on this desktop, read once at start.
+    /// The order of a task's footer buttons on this desktop, read once at start.
     sheet_order: ButtonOrder,
     /// Where the customise menu open adds an item, by its place in the draft.
     adding_at: usize,
@@ -2338,14 +2346,13 @@ impl Shell {
             newer_found: BTreeSet::new(),
             newer_shown: false,
             customising: None,
-            sheet: None,
+            task: None,
             sheet_column: settings.sheet_column,
             import: settings.import.clone(),
             import_given: Vec::new(),
             folder_open: None,
             landed: HashMap::new(),
-            sheet_left: Vec::new(),
-            sheet_order: sheet::order(linux_desktop().as_deref()),
+            sheet_order: task::order(linux_desktop().as_deref()),
             adding_at: 0,
             focus_tab: None,
             focus_section: None,
@@ -3728,13 +3735,12 @@ impl Shell {
             fitted: self.zoom.scale == zoom::Scale::Fit,
             at_100: self.zoom.scale == zoom::Scale::Factor(1.0),
             zoomed: (self.room).is_some_and(|room| zoom::overflows(&room.place(&self.zoom))),
-            dialog: self.about.is_open() || self.customising.is_some() || self.sheet.is_some(),
-            // About is modal over the window, and so are the Toolbar's customise mode and a
-            // sheet; the open dialog and the host's dialogs are the app's ([`with_dialogs`]).
-            modal: self.about.is_open() || self.customising.is_some() || self.sheet.is_some(),
-            // A sheet holds the main window as a dialog's own window would: what acts on
-            // the window or its photo rests, and Close Window closes the sheet.
-            dialog_window: self.sheet.is_some(),
+            dialog: self.about.is_open() || self.customising.is_some(),
+            // About is modal over the window, and so is the Toolbar's customise mode; the
+            // open dialog and the host's dialogs are the app's ([`with_dialogs`]).
+            modal: self.about.is_open() || self.customising.is_some(),
+            // The host's, with the focus ([`with_dialogs`]).
+            dialog_window: false,
             full_screen: ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
             toolbar_labels: self.labels_shown(),
             toolbar_kept: match &self.customising {
@@ -3891,17 +3897,6 @@ impl Shell {
         if let Some(draft) = &self.customising {
             return self.customising_toolbar(ui, draft, saved, title_bar, caption, jobs);
         }
-        // Under a sheet the actions rest, drawn as they are without it, never greyed, and at
-        // rest under the pointer (decision 86): what the sheet alone holds them from is left
-        // out of their look.
-        let resting = self.sheet.is_some();
-        let at_rest = State {
-            dialog: false,
-            modal: false,
-            dialog_window: false,
-            ..*state
-        };
-        let state = if resting { &at_rest } else { state };
         // The photo's history alone for Undo and Redo: a click takes the focus from a text
         // field first.
         let can = |action: &actions::Action| match action.id {
@@ -3933,7 +3928,6 @@ impl Shell {
                     let mut button = ToolbarButton::new(action.id.0, placed.icon?, name)
                         .label(word)
                         .enabled(can(action))
-                        .at_rest(resting)
                         .folds_first(placed.folds_first())
                         .folds_last(TOOLBAR_LAST.contains(&action.id));
                     // On while what it turns on is, as its menu item's check mark says.
@@ -3983,17 +3977,6 @@ impl Shell {
         let well = self.well(&ctx, state.photo);
         let shown = well.with(|cursors| bar.cursors(cursors).show(ui));
         let window = |gesture| Some(FromToolbar::Window(gesture));
-        // Under a sheet only the jobs spinner, the save state, the menu button and the
-        // window's own controls act; its drawn close closes the sheet first.
-        let shown = shown.filter(|shown| {
-            !resting
-                || !matches!(
-                    shown,
-                    ToolbarAction::Cursors(_)
-                        | ToolbarAction::ContextMenu(_)
-                        | ToolbarAction::Button(_)
-                )
-        });
         match shown? {
             ToolbarAction::Cursors(action) => match well.answer(action)? {
                 cursors::Answer::Choose(cursor) => Some(FromToolbar::Cursor(cursor)),
@@ -4009,9 +3992,7 @@ impl Shell {
             })),
             ToolbarAction::Minimise => window(TitleBar::Minimise),
             ToolbarAction::MaximiseOrRestore => window(TitleBar::MaximiseOrRestore),
-            // Closing the window quits, through the app's way out; with a sheet open it
-            // closes the sheet first.
-            ToolbarAction::Close if resting => Some(FromToolbar::Action(ActionId::CLOSE_WINDOW)),
+            // Closing the window quits, through the app's way out.
             ToolbarAction::Close => Some(FromToolbar::Action(ActionId::QUIT)),
             ToolbarAction::Jobs => Some(FromToolbar::Jobs),
             ToolbarAction::NotSaved => Some(FromToolbar::NotSaved),
@@ -4390,22 +4371,11 @@ impl Shell {
         self.say(placed_words(ctx, "toolbar-customise-added", &list, at));
     }
 
-    /// Opens `content` as the main window's sheet (decision 86), where none is open and
-    /// neither About nor the Toolbar's customise mode is up: one at a time. Returns whether
-    /// it opened.
-    fn open_sheet(&mut self, content: Box<dyn sheet::Content>) -> bool {
-        let busy = self.sheet.is_some() || self.about.is_open() || self.customising.is_some();
-        if !busy {
-            self.sheet = Some(content);
-        }
-        !busy
-    }
-
-    /// Opens the Import sheet (decisions 85 and 86) with the import settings kept, its
-    /// tool's groups as the person left them, the keys `--conf` gives and Source's place
-    /// and folder last used, where no sheet, About or the customise mode is up. It never
-    /// acts on what is open, one photo and folder mode alike, but `$(FOLDER.OPEN)` is the
-    /// folder the Browser shows.
+    /// Asks for the Import window (decisions 85, 86 and 113) with the import settings kept,
+    /// its tool's groups as the person left them, the keys `--conf` gives and Source's place
+    /// and folder last used, which the app opens ([`App::open_task`]). It never acts on what
+    /// is open, one photo and folder mode alike, but `$(FOLDER.OPEN)` is the folder the
+    /// Browser shows.
     fn open_import(&mut self) {
         let places = Places {
             open_folder: self.folder_open.clone(),
@@ -4421,75 +4391,69 @@ impl Shell {
             .groups(groups)
             .given(self.import_given.iter().cloned())
             .source(&self.import.place, &self.import.folder);
-        self.open_sheet(Box::new(import::ImportSheet::with(None, tool)));
+        self.task = Some(Box::new(import::ImportSheet::with(None, tool)));
     }
 
-    /// Closes the sheet open, if one is, keeping what it sends as it goes for the next
-    /// frame's [`Shell::show_sheet`]. Returns whether one was open.
-    fn close_sheet(&mut self) -> bool {
-        let Some(mut content) = self.sheet.take() else {
-            return false;
-        };
-        self.sheet_left.extend(content.closing());
-        true
-    }
-
-    /// Draws the sheet open, if one is, over the window below the Toolbar, `toolbar`, its
-    /// column on the Tools panel's side, its tool's page drawn with the settings kept and
-    /// `mirror`, keeping its column's width, the settings its tool writes and its groups'
-    /// open state, and where it asks for the system's folder chooser, and closing it as it
-    /// asks; what it, or a sheet closed since the last frame, asks of the session goes
-    /// through `send`. Returns the job it started, by its command's number.
-    fn show_sheet(
-        &mut self,
+    /// The task window for `content` (decision 113), sending through `send`: drawn with the
+    /// settings as it opens, its column on the Tools panel's side at its kept width, opening
+    /// at its share of the main window, `ctx`'s, held to the monitor ([`task::opening_size`]).
+    /// winit gives no work area, so the monitor's size stands in for it.
+    fn task_window(
+        &self,
+        content: Box<dyn task::Content>,
+        send: task::Sender,
         ctx: &egui::Context,
-        toolbar: egui::Rect,
-        mirror: &Mirror,
-        send: &mut SendCommand<'_>,
-    ) -> Option<u64> {
-        let place = sheet::Place {
+    ) -> task::TaskWindow {
+        let place = task::Place {
             column: self.sheet_column,
             at_start: self.panel_position.at_start(),
             order: self.sheet_order,
         };
-        let mut started = None;
-        if self.sheet.is_some() {
-            let settings = self.to_settings(ctx);
-            let given = sheet::Given {
-                mirror,
-                settings: &settings,
-            };
-            let content = self.sheet.as_deref_mut().expect("a sheet is open");
-            let shown = sheet::show(ctx, toolbar, content, place, &given, send);
-            if let Some(action) = shown.column {
-                self.sheet_column = sheet::resized(action);
+        let main = ctx.content_rect().size();
+        let monitor = ctx.input(|i| i.viewport().monitor_size);
+        let strip = if dialog_host::platform::draws_frame(ctx.os()) {
+            dialog_host::FRAME
+        } else {
+            0.0
+        };
+        let size = task::opening_size(main, monitor, None, content.least(), strip);
+        task::TaskWindow::new(content, send, self.to_settings(ctx), place, size)
+    }
+
+    /// Notes the job a task window started, by its command's number (decision 85): quitting
+    /// waits for it, its jobs window opens as it is added, and the photos it lands are kept
+    /// for its destination to open as it ends.
+    fn note_started(&mut self, number: u64, jobs: &mut jobs::Mirror) {
+        self.landed.insert(number, Vec::new());
+        jobs.starting(number);
+    }
+
+    /// Does what a task window asked (decision 113), `task` its id: writes its settings at
+    /// once with no history step, keeps its tool's groups open or closed and its column's
+    /// width, notes a job it started, and asks for the folder chooser on its window, which
+    /// opens a later frame, once the disk has said what of its start is there. Its size
+    /// is kept with its own setting, still to come.
+    fn task_asked(&mut self, task: &'static str, asked: task::Asked, jobs: &mut jobs::Mirror) {
+        match asked {
+            task::Asked::Settings(settings) => {
+                for (key, value) in &settings {
+                    self.import.set(key, value);
+                }
             }
-            for (key, value) in &shown.settings {
-                self.import.set(key, value);
+            task::Asked::Groups(groups) => {
+                let kept = self.groups.entry(task.to_owned()).or_default();
+                for (group, open) in groups {
+                    kept.insert(group.to_owned(), open);
+                }
             }
-            for (group, open) in shown.groups {
-                let groups = self
-                    .groups
-                    .entry(apertrust_tools::utility::import::ID.to_owned())
-                    .or_default();
-                groups.insert(group.to_owned(), open);
-            }
-            if shown.choose_folder {
-                let start = shown.folder_start.as_deref().map(Path::display);
+            task::Asked::Column(width) => self.sheet_column = width,
+            task::Asked::Started(number) => self.note_started(number, jobs),
+            task::Asked::ChooseFolder(start) => {
+                let start = start.as_deref().map(Path::display);
                 self.import_folder = Some(start.map(|s| s.to_string()).unwrap_or_default());
             }
-            started = shown.started;
-            if let Some(number) = started {
-                self.landed.insert(number, Vec::new());
-            }
-            if shown.closed {
-                self.close_sheet();
-            }
+            task::Asked::Sized(_) => {}
         }
-        for command in self.sheet_left.drain(..) {
-            send(command);
-        }
-        started
     }
 
     /// The scrim over the window below the Toolbar, `toolbar`, while customising (decision
@@ -4999,10 +4963,6 @@ impl Shell {
             // The main window, the app's one: a dialog's own is the app's to close. A close
             // the app leaves by, never the start window's own. Restart is Quit by now
             // (`App::run_actions`).
-            // Closing the window with a sheet open closes the sheet first (decision 86).
-            Intent::CloseWindow if self.sheet.is_some() => {
-                self.close_sheet();
-            }
             Intent::CloseWindow | Intent::Quit | Intent::Restart => {
                 // The customise mode cancelled first: its draft is never written.
                 self.finish_customising(false, ctx);
@@ -5609,6 +5569,8 @@ impl App {
             export_folder: export::folder::Looking::default(),
             choose_after: None,
             import_folder: export::folder::Looking::default(),
+            task_open: std::rc::Rc::default(),
+            import_asker: None,
             discarding: None,
             preset_asked: None,
             quit_held: false,
@@ -6224,7 +6186,7 @@ impl App {
                         self.metadata.receive(through, summary);
                     }
                     Reaction::FolderOpened(path) => self.shell.remember_folder(path),
-                    // Import's, for the sheet open, which keeps its own commands'.
+                    // Import's, for its window open, which keeps its own commands'.
                     // What an import this app started landed, kept until it ends.
                     Reaction::Import(event) => match *event {
                         apertrust_engine::session::LibraryEvent::Imported { open, photos } => {
@@ -6239,11 +6201,7 @@ impl App {
                                 }));
                             }
                         }
-                        event => {
-                            if let Some(sheet) = self.shell.sheet.as_deref_mut() {
-                                sheet.receive(&event);
-                            }
-                        }
+                        event => self.dialogs.hand(task::Handed::Library(event)),
                     },
                     // Settings a pick measured, kept as the user's own.
                     // A reference's L comes with the photo it was measured on (decision 88).
@@ -7234,6 +7192,17 @@ impl App {
         }
     }
 
+    /// Opens `content` in a task window of its own (decision 113), modal to the main window,
+    /// sending the session its commands through a sender of the session's own, numbered
+    /// with the app's ([`Shell::task_window`]).
+    fn open_task(&mut self, content: Box<dyn task::Content>, ctx: &egui::Context) {
+        let sender = self.session.sender();
+        let send: task::Sender = Box::new(move |command| sender.send(command));
+        let window = self.shell.task_window(content, send, ctx);
+        self.task_open = window.open();
+        self.dialogs.open(window, None, ctx);
+    }
+
     fn run_actions(
         &mut self,
         ids: impl IntoIterator<Item = ActionId>,
@@ -7310,6 +7279,9 @@ impl App {
             }
             if std::mem::take(&mut self.shell.export_again) {
                 self.export_again(ctx);
+            }
+            if let Some(content) = self.shell.task.take() {
+                self.open_task(content, ctx);
             }
             if let Some(next) = self.shell.step.take() {
                 let session = &self.session;
@@ -8120,12 +8092,11 @@ impl App {
         // frame of its input, in the photo area it gives.
         self.shell.pointed = None;
         let mut placed = placed;
-        // Nothing under the customise mode's scrim or a sheet, a touch screen's pinch
-        // included, which their hit tests never see.
+        // Nothing under the customise mode's scrim, a touch screen's pinch included, which
+        // the scrim's hit test never sees.
         if let (Some(room), Some(area)) = (&room, placed.as_ref().map(|p| p.photo))
             && open
             && self.shell.customising.is_none()
-            && self.shell.sheet.is_none()
         {
             let before = self.shell.zoom;
             let gesture = &mut self.shell.gesture;
@@ -8719,10 +8690,11 @@ impl App {
     }
 
     /// The end of each frame, the main window's or the start window's: the menu button's
-    /// menu, the open dialog and what it chose, drops and what the system opened, over
-    /// `target`, the title bar's `gesture`, the bands that resize the window, the menus,
-    /// the Mac's popup menus and the settings kept. Where what ran changed whether the
-    /// start window shows, the frame is drawn again before it is shown.
+    /// menu, the Import window's Folder lookup, the open dialog and what it chose, drops and
+    /// what the system opened, over `target`, the title bar's `gesture`, the bands that
+    /// resize the window, the menus, the Mac's popup menus and the settings kept. Where what
+    /// ran changed whether the start window shows, the frame is drawn again before it is
+    /// shown.
     fn finish_frame(
         &mut self,
         ctx: &egui::Context,
@@ -8748,7 +8720,20 @@ impl App {
         let destination = (open.is_none() && !state.modal)
             .then(|| self.export_folder.looked())
             .flatten();
-        // The Import tool's, over its sheet, at Folder where it is there.
+        // The Import window's Folder button, asked under the main window or the start
+        // window: its chooser opens a later frame, once the disk has said what of Folder is
+        // there.
+        if let Some(start) = self.shell.import_folder.take() {
+            self.import_folder
+                .start(start, self.places.home.clone(), ctx);
+            self.import_asker = Some(std::rc::Rc::clone(&self.task_open));
+        }
+        // The Import tool's, over its window, at Folder where it is there; none where the
+        // window that asked has gone meanwhile.
+        if !asker_open(self.import_asker.as_ref()) {
+            self.import_folder = export::folder::Looking::default();
+            self.import_asker = None;
+        }
         let import_folder = (open.is_none() && destination.is_none())
             .then(|| self.import_folder.looked())
             .flatten();
@@ -8777,13 +8762,15 @@ impl App {
             None => dialogs::folder(shown, photo.path(), pictures),
         });
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
-        // The Import tool's Folder, handed to its sheet, which opens nothing.
+        // The Import tool's Folder, handed to its window, which opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
             dialogs::Pick::ImportFolder => {
                 let folder = chosen.paths.first();
-                if let (Some(folder), Some(sheet)) = (folder, self.shell.sheet.as_deref_mut()) {
-                    sheet.folder_chosen(folder);
+                // To the window that asked, if it is still open.
+                if let Some(folder) = folder.filter(|_| asker_open(self.import_asker.as_ref())) {
+                    self.dialogs.hand(task::Handed::Folder(folder.clone()));
                 }
+                self.import_asker = None;
                 None
             }
             _ => Some(chosen),
@@ -9899,22 +9886,8 @@ impl eframe::App for App {
         if let Some(action) = browser_edge.show(ui, browser) {
             self.shell.resize_browser(action);
         }
-        // While customising, the window below the Toolbar dims and takes no input; a sheet
-        // covers it.
+        // While customising, the window below the Toolbar dims and takes no input.
         self.shell.scrim(&ctx, toolbar.response.rect);
-        let (session, mirror) = (&self.session, &self.mirror);
-        let started =
-            (self.shell).show_sheet(&ctx, toolbar.response.rect, mirror, &mut |command| {
-                session.send(command)
-            });
-        // The chooser opens a later frame, once the disk has said what of Folder is there.
-        if let Some(start) = self.shell.import_folder.take() {
-            self.import_folder
-                .start(start, self.places.home.clone(), &ctx);
-        }
-        if let Some(number) = started {
-            self.mirror.jobs.starting(number);
-        }
         self.shell.about.show(&ctx);
         run.extend(self.shell.popups(&ctx));
 
@@ -9977,6 +9950,11 @@ impl eframe::App for App {
         // one it refuses before its first reading is seen to turn on and off, and its
         // turn-off, the text the frame then draws, is said (decision 104).
         self.shell.follow_picker(&self.mirror, &translator(ctx));
+        // The jobs a task window started, before what the engine reported, so a job's
+        // `Added` never comes first and the jobs window and Quit's wait follow it.
+        for number in self.dialogs.started() {
+            self.shell.note_started(number, &mut self.mirror.jobs);
+        }
         // What the engine reported first, so the actions and the frame see it.
         self.drain(ctx);
         // The photo left's values, held while the next opens, drawn disabled once the open
@@ -10045,6 +10023,9 @@ impl eframe::App for App {
         }
         for asked in taken.storage {
             self.storage_asked(asked);
+        }
+        for (task, asked) in taken.tasks {
+            self.shell.task_asked(task, asked, &mut self.mirror.jobs);
         }
         self.show_storage();
         for action in taken.jobs {
@@ -10121,9 +10102,6 @@ impl eframe::App for App {
         if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
             self.resize = resize_press(ctx, raw_input, band);
         }
-        // Closing the window with a sheet open closes the sheet first, unless a modal dialog
-        // or an alert is up, which holds the close (decision 86).
-        close_sheet_first(&mut self.shell, raw_input, modal || alert);
         // On the Mac the close button closes the start window, the app running on, and on
         // the main window with something open does what Close does, so eframe never sees
         // that close; the close Quit asks for still ends the app.
@@ -10811,20 +10789,16 @@ fn run_action(
 ) -> Option<Command> {
     let enabled = actions::action(id).is_some_and(|a| a.enabled(state));
     // Under an alert the host draws, Close Window does nothing, as Quit does
-    // (`AppDialogs::quit`): the alert is the person's to answer, and a sheet under it stays.
+    // (`AppDialogs::quit`): the alert is the person's to answer, and a dialog under it stays.
     if id == ActionId::CLOSE_WINDOW && dialogs.alert_shown() {
         return None;
     }
-    // A dialog's own window with the focus closes; else the main window's sheet does, as
-    // the shell runs it.
-    let sheet = shell.sheet.is_some();
-    let dialog_focused = dialogs.shown().is_some_and(|shown| shown.focused);
-    if id == ActionId::CLOSE_WINDOW && enabled && state.dialog_window && (dialog_focused || !sheet)
-    {
+    // A dialog's own window with the focus closes, a task window's among them.
+    if id == ActionId::CLOSE_WINDOW && enabled && state.dialog_window {
         dialogs.close();
         return None;
     }
-    let leaves = id == ActionId::QUIT || (id == ActionId::CLOSE_WINDOW && !sheet);
+    let leaves = id == ActionId::QUIT || id == ActionId::CLOSE_WINDOW;
     // The customise mode cancelled before anything may hold the leaving, so a refused Quit
     // leaves no draft for Done to write.
     if leaves && enabled {
@@ -10958,10 +10932,6 @@ struct Taken {
     /// new name and whether it was copied, in order.
     renamed: Vec<(String, String, String, bool)>,
     /// What each task window asked, by the task's id, in order (decision 113).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "acted on once Import moves into its task window")
-    )]
     tasks: Vec<(&'static str, task::Asked)>,
     /// The actions the app's keys asked for in a dialog's own window, in order.
     actions: Vec<ActionId>,
@@ -10996,14 +10966,15 @@ fn hold_for_panel(id: ActionId, asking: bool, held: &mut bool) -> bool {
 /// The actions' availability in `state`, the shell's, with the dialogs beside it: the open
 /// dialog while it asks (`asking`), modal to the main window as AppKit's open panel is, a
 /// sheet on it; and the host's dialog, `shown`. A modal one rests every action that opens
-/// a dialog and the view's keys; a modeless one's window with the focus rests the view's
-/// keys and the items that act on the main window.
+/// a dialog and the view's keys; a window of its own with the focus, modeless or modal but
+/// no sheet, rests the view's keys and the items that act on the main window, and Close
+/// Window closes it: Settings' on the Mac, a task window's (decision 113).
 fn with_dialogs(mut state: State, asking: bool, shown: Option<dialog_host::Shown>) -> State {
     state.modal |= asking;
     if let Some(shown) = shown {
         state.modal |= shown.modal();
         state.dialog |= shown.modal() || shown.focused;
-        state.dialog_window |= shown.focused && !shown.modal();
+        state.dialog_window |= shown.focused && shown.form != dialog_host::Form::Sheet;
     }
     state
 }
@@ -11019,20 +10990,6 @@ fn close_window_runs(os: OperatingSystem, state: &State) -> ActionId {
         ActionId::CLOSE
     } else {
         ActionId::CLOSE_WINDOW
-    }
-}
-
-/// Closes the sheet open for a close asked of the window in `input`, taking the close from
-/// it (decision 86), but not the close Quit asks for, which still ends the app, nor under a
-/// modal dialog or an alert (`held`), which hold the close for Quit to close them first.
-fn close_sheet_first(shell: &mut Shell, input: &mut egui::RawInput, held: bool) {
-    if input.viewport().close_requested()
-        && !shell.leaving
-        && !held
-        && shell.close_sheet()
-        && let Some(viewport) = input.viewports.get_mut(&input.viewport_id)
-    {
-        viewport.events.retain(|e| *e != egui::ViewportEvent::Close);
     }
 }
 
@@ -11250,7 +11207,7 @@ fn edit_tab(
     let words = translator(ui.ctx());
     let mut tab = EditTab::default();
     let mut cx = utility::Context {
-        mirror,
+        mirror: Some(mirror),
         settings,
         words: &words,
         commands: &mut tab.commands,
@@ -11582,7 +11539,7 @@ fn photos_tool(
         // dropped, never run on the new photo's folder.
         let layout = std::mem::take(&mut shown.collections);
         let head = tools::Head {
-            photo: cx.mirror.photo.open(),
+            photo: cx.mirror().photo.open(),
             found: out.found.clone(),
             ..library::head(ui, collections)
         }
@@ -11657,7 +11614,7 @@ fn info_section(
             tools::Pressed::Run(id) => out.run.push(*id),
             tools::Pressed::Toggle => out.info_toggle = true,
             tools::Pressed::Own(id) if id == info::COPY_INFORMATION => {
-                let photo = metadata::active_photo(cx.mirror);
+                let photo = metadata::active_photo(cx.mirror());
                 out.copied = photo.map(|photo| info::Card::of(photo, cx.words).copied);
             }
             tools::Pressed::Own(id) if id == info::SHOW_IN_METADATA => out.show_metadata = true,
@@ -11714,7 +11671,7 @@ fn panel_body(
     let Some(tab) = shell.shown_tab() else {
         return Body::default();
     };
-    let mirror = cx.mirror;
+    let mirror = cx.mirror();
     let (tools, values) = (mirror.tools(), &mirror.values);
     let ctx = ui.ctx().clone();
     // What each section asked for, in the order they are drawn, the pinned first.
@@ -16587,7 +16544,7 @@ mod tests {
                     let (settings, words) = (shell.to_settings(&ctx), translator(&ctx));
                     let mut commands = Vec::new();
                     let mut cx = utility::Context {
-                        mirror: &side.mirror,
+                        mirror: Some(&side.mirror),
                         settings: &settings,
                         words: &words,
                         commands: &mut commands,
@@ -24413,7 +24370,7 @@ mod tests {
                     let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = utility::Context {
-                        mirror: &mirror,
+                        mirror: Some(&mirror),
                         settings: &settings,
                         words: &words,
                         commands: &mut commands,
@@ -24872,6 +24829,18 @@ mod tests {
         /// The Export tool, which the Photos tab draws after Collections, as the app's
         /// does.
         export: export::Export,
+        /// The commands a task window sent the session, through its own sender.
+        task_sent: std::rc::Rc<std::cell::RefCell<Vec<Command>>>,
+    }
+
+    /// A task window's sender that records what it sends in `sent`, numbering from 1.
+    fn recording(sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>) -> task::Sender {
+        let sent = std::rc::Rc::clone(sent);
+        Box::new(move |command| {
+            let mut sent = sent.borrow_mut();
+            sent.push(command);
+            sent.len() as u64
+        })
     }
 
     /// A stand-in for the open dialog and the person answering it: `answer` is what they
@@ -25019,14 +24988,6 @@ mod tests {
                     run.extend(bench.shell.toolbar_menu(&ctx, asked, &state));
                     run.extend(bench.shell.customise(&ctx, edited, &state));
                     bench.shell.scrim(&ctx, top.response.rect);
-                    let commands = &mut bench.commands;
-                    let mirror = crate::mirror::tests::mirror();
-                    bench
-                        .shell
-                        .show_sheet(&ctx, top.response.rect, &mirror, &mut |command| {
-                            commands.push(command);
-                            commands.len() as u64
-                        });
                     let name = tr(&ctx, "tools-panel-width");
                     let edge = bench.shell.panel_edge(&ctx, ui.available_width(), &name);
                     let width = edge.width(&ctx);
@@ -25068,13 +25029,13 @@ mod tests {
                                 inside: &HashMap::new(),
                                 keys: &collections_keys,
                                 home: None,
-                                import: bench.shell.sheet.is_none(),
+                                import: true,
                             };
                             let (mirror, settings) =
                                 (crate::mirror::tests::mirror(), Settings::default());
                             let (words, mut commands) = (translator(&ctx), Vec::new());
                             let mut cx = utility::Context {
-                                mirror: &mirror,
+                                mirror: Some(&mirror),
                                 settings: &settings,
                                 words: &words,
                                 commands: &mut commands,
@@ -25166,6 +25127,13 @@ mod tests {
                         let close = ctx.os() != OperatingSystem::Mac;
                         let settings = settings_dialog::Settings::new(&keeper, close);
                         bench.dialogs.open(settings, None, &ctx);
+                    }
+                    // A task asked for opens in its window, as `App::open_task` opens it, its
+                    // commands recorded.
+                    if let Some(content) = bench.shell.task.take() {
+                        let send = recording(&bench.task_sent);
+                        let window = bench.shell.task_window(content, send, &ctx);
+                        bench.dialogs.open(window, None, &ctx);
                     }
                     let state = bench.state(&ctx);
                     bench.shell.open_menu(&ctx, &state);
@@ -25262,6 +25230,7 @@ mod tests {
                     alerts: alerts::Alerts::default(),
                     asked: Vec::new(),
                     export: export::Export::new(export::Values::default()),
+                    task_sent: std::rc::Rc::default(),
                 },
             )
     }
@@ -26984,6 +26953,9 @@ mod tests {
                         with_dialogs(d.shell.state(&ctx, true, true), asking, d.dialogs.shown());
                     let taken = take_dialogs(&mut d.shell, &mut d.dialogs, &state, &ctx);
                     apply_settings(&taken.settings, &mut d.shell, &mut d.keeper, &ctx);
+                    for (task, asked) in taken.tasks {
+                        d.shell.task_asked(task, asked, &mut d.jobs);
+                    }
                     for id in taken.actions {
                         run(d, id);
                     }
@@ -29252,7 +29224,10 @@ mod tests {
             }
         }
         // A sheet takes the keys from the main window too; the open dialog takes its own.
-        assert!(with_dialogs(state, false, Some(sheet)).dialog);
+        // Close Window rests under a sheet, as AppKit's does.
+        let sheeted = with_dialogs(state, false, Some(sheet));
+        assert!(sheeted.dialog && !sheeted.dialog_window);
+        assert!(rests(sheeted, ActionId::CLOSE_WINDOW));
         assert!(!with_dialogs(state, true, None).dialog);
         // Settings' window, focused: the view's keys and the main window's items rest, and
         // Settings comes to the front; unfocused, the main window has everything back.
@@ -29271,10 +29246,14 @@ mod tests {
             focused: true,
         };
         let state = with_dialogs(state, false, Some(modal));
-        assert!(state.modal && state.dialog && !state.dialog_window);
+        assert!(state.modal && state.dialog);
         for id in [ActionId::SETTINGS, ActionId::OPEN, ActionId::ABOUT] {
             assert!(rests(state, id), "{id:?}");
         }
+        // A modal window of its own with the focus, a task window's, is a dialog's own
+        // window, which Close Window closes; a sheet's never is, as AppKit rests it.
+        assert!(state.dialog_window);
+        assert!(!rests(state, ActionId::CLOSE_WINDOW));
     }
 
     #[test]
@@ -32824,22 +32803,47 @@ mod tests {
         assert!(!menu_open(&harness, "Menu"));
     }
 
-    /// A stub sheet (decision 86): three photos of a card and, in its column, a text field
-    /// row, drawn by the design system's frame; how often its primary button was pressed.
+    /// A stub task (decisions 86 and 113): three photos of a card and, in its column, a
+    /// text field row, drawn by the design system's frame as a window's content; how often
+    /// its primary button was pressed.
     struct StubSheet {
         count: usize,
         checks: apertrust_ui::components::Checks,
         pressed: std::rc::Rc<std::cell::Cell<usize>>,
     }
 
-    impl sheet::Content for StubSheet {
+    impl StubSheet {
+        fn new(count: usize, pressed: &std::rc::Rc<std::cell::Cell<usize>>) -> StubSheet {
+            let mut checks = apertrust_ui::components::Checks::new(count);
+            checks.set_active((count > 0).then_some(0));
+            StubSheet {
+                count,
+                checks,
+                pressed: std::rc::Rc::clone(pressed),
+            }
+        }
+    }
+
+    impl task::Content for StubSheet {
+        fn id(&self) -> &'static str {
+            "import"
+        }
+
+        fn title(&self, _ctx: &egui::Context) -> String {
+            "Import · CARD".to_owned()
+        }
+
+        fn least(&self) -> egui::Vec2 {
+            egui::vec2(500.0, 560.0)
+        }
+
         fn show(
             &mut self,
             ui: &mut egui::Ui,
-            place: sheet::Place,
-            _given: &sheet::Given<'_>,
+            place: task::Place,
+            _given: &task::Given<'_>,
             _send: &mut SendCommand<'_>,
-        ) -> sheet::Shown {
+        ) -> task::Shown {
             use apertrust_ui::components::{Sheet, SheetCell, TextFieldRow};
             let names: Vec<String> = (0..self.count)
                 .map(|i| format!("DSCF{}.RAF", 1001 + i))
@@ -32867,6 +32871,7 @@ mod tests {
             .column(place.column, place.at_start)
             .order(place.order)
             .primary("Import 3 photos", None)
+            .in_window(true)
             .show(ui, |ui, returned| {
                 let name =
                     TextFieldRow::new(egui::Id::unique("stub name"), "Import name", "").show(ui);
@@ -32877,117 +32882,146 @@ mod tests {
             }
             self.pressed
                 .set(self.pressed.get() + usize::from(out.primary));
-            sheet::Shown {
+            task::Shown {
                 closed: out.close,
                 column: out.column,
-                ..sheet::Shown::default()
+                ..task::Shown::default()
             }
         }
     }
 
-    /// The bench on `os` with a photo open and the stub sheet open over it; how often its
-    /// primary button was pressed.
-    fn sheet_bench(
+    /// The dialog `host` holds open, drawn on `os` in a window of `size` points as the host
+    /// draws it each frame: what it asks goes to the host's outputs, the keys it leaves
+    /// alone among them, and its close asks the host to close it.
+    fn hosted_window(
+        host: &FakeHost,
         os: OperatingSystem,
-    ) -> (Harness<'static, Bench>, std::rc::Rc<std::cell::Cell<usize>>) {
-        let mut harness = bench(os);
-        harness.state_mut().photo = true;
+        size: egui::Vec2,
+    ) -> Harness<'static, FakeHost> {
+        let mut harness = Harness::builder()
+            .with_size(size)
+            .with_os(os)
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, host: &mut FakeHost| {
+                    let mut hosted = host.0.borrow_mut();
+                    let Some(dialog) = hosted.dialog.as_mut() else {
+                        return;
+                    };
+                    let drawn = dialog_host::draw(ui, dialog.as_mut());
+                    hosted.outputs.extend(drawn.outputs);
+                    hosted
+                        .outputs
+                        .extend(drawn.unread.map(dialog_host::Output::Keys));
+                    hosted.closing |= drawn.close;
+                },
+                host.clone(),
+            );
         harness.run();
-        let pressed = std::rc::Rc::new(std::cell::Cell::new(0));
-        let mut checks = apertrust_ui::components::Checks::new(3);
-        checks.set_active(Some(0));
-        let stub = StubSheet {
-            count: 3,
-            checks,
-            pressed: pressed.clone(),
-        };
-        assert!(harness.state_mut().shell.open_sheet(Box::new(stub)));
-        harness.run();
-        harness.run();
-        (harness, pressed)
+        harness
     }
 
-    /// Decision 86: a grid taller than the sheet scrolls with the wheel over it: the sheet's
-    /// area is as large as the room below the Toolbar, so the wheel reaches its grid.
+    /// The task window for `content` the shell of `harness` makes, as `App::open_task`
+    /// makes it, its commands recorded in `sent`, opened in its host.
+    fn open_task(
+        harness: &mut Harness<'static, Dialogged>,
+        content: Box<dyn task::Content>,
+        sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>,
+    ) {
+        let ctx = harness.ctx.clone();
+        let window = (harness.state().shell).task_window(content, recording(sent), &ctx);
+        harness.state_mut().dialogs.open(window, None, &ctx);
+        harness.step();
+    }
+
+    /// Decision 86: a grid taller than its window scrolls with the wheel over it: the sheet
+    /// takes the window's whole content, so the wheel reaches its grid.
     #[test]
-    fn a_sheet_s_grid_taller_than_it_scrolls_with_the_wheel() {
-        let mut harness = bench(OperatingSystem::Nix);
+    fn a_task_window_s_grid_taller_than_it_scrolls_with_the_wheel() {
+        let host = FakeHost::on(OperatingSystem::Nix);
+        let mut harness = dialogged(host.clone());
         harness.run();
-        let stub = StubSheet {
-            count: 200,
-            checks: apertrust_ui::components::Checks::new(200),
-            pressed: std::rc::Rc::default(),
-        };
-        assert!(harness.state_mut().shell.open_sheet(Box::new(stub)));
-        harness.run();
-        harness.run();
-        let first = harness.get_by_role_and_label(Role::ListItem, "DSCF1001.RAF");
+        let stub = StubSheet::new(200, &std::rc::Rc::default());
+        open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+        let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
+        window.run();
+        let first = window.get_by_role_and_label(Role::ListItem, "DSCF1001.RAF");
         let top = first.rect().top();
-        harness.hover_at(first.rect().center());
-        harness.event(egui::Event::MouseWheel {
+        window.hover_at(first.rect().center());
+        window.event(egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, -400.0),
             modifiers: Modifiers::NONE,
             phase: egui::TouchPhase::Move,
             source: egui::MouseWheelSource::Wheel,
         });
-        harness.run_steps(30);
-        let moved = (harness.query_by_role_and_label(Role::ListItem, "DSCF1001.RAF"))
+        window.run_steps(30);
+        let moved = (window.query_by_role_and_label(Role::ListItem, "DSCF1001.RAF"))
             .is_none_or(|first| first.rect().top() < top - 100.0);
         assert!(moved, "the grid scrolled");
     }
 
-    /// Decision 85: the Import sheet lists its source as it opens, and closing it, by its
-    /// Close or by closing the window, sends `CancelListing` for that listing.
+    /// Decisions 85 and 113: the Import window lists its source as it opens, and closing
+    /// it, however it goes, sends `CancelListing` for that listing through its sender,
+    /// once: Esc and Cmd+W in its window, Close Window with it focused and Quit.
     #[test]
-    fn closing_the_import_sheet_cancels_its_listing() {
+    fn closing_the_import_window_cancels_its_listing_once_however_it_goes() {
         use apertrust_engine::session::LibraryCommand;
         let source = import::Source {
             folder: PathBuf::from("/Volumes/EOS_DIGITAL"),
             name: "EOS_DIGITAL".to_owned(),
             card: true,
         };
-        for close in [Key::Escape, Key::W] {
-            let mut harness = bench(OperatingSystem::Mac);
+        for way in ["escape", "cmd-w", "close window", "quit"] {
+            let host = FakeHost::on(OperatingSystem::Mac);
+            let mut harness = dialogged(host.clone());
             harness.run();
+            let sent = std::rc::Rc::default();
             let sheet = import::ImportSheet::new(Some(source.clone()), Default::default());
-            assert!(harness.state_mut().shell.open_sheet(Box::new(sheet)));
-            harness.run();
-            let commands = &harness.state().commands;
-            let listing = (commands.iter()).position(|command| {
+            open_task(&mut harness, Box::new(sheet), &sent);
+            let mut window = hosted_window(&host, OperatingSystem::Mac, egui::vec2(1024.0, 720.0));
+            let listing = (sent.borrow().iter()).position(|command| {
                 matches!(command, Command::Library(LibraryCommand::ListSource { .. }))
             });
             let listing = listing.expect("listed") as u64 + 1;
-            let modifiers = if close == Key::W {
-                Modifiers::MAC_CMD
-            } else {
-                Modifiers::NONE
-            };
-            harness.key_press_modifiers(modifiers, close);
-            harness.run();
-            harness.run();
-            assert!(harness.state().shell.sheet.is_none(), "{close:?}");
+            match way {
+                "escape" => window.key_press(Key::Escape),
+                "cmd-w" => window.key_press_modifiers(Modifiers::COMMAND, Key::W),
+                "close window" => press_action(&mut harness, ActionId::CLOSE_WINDOW),
+                _ => press_action(&mut harness, ActionId::QUIT),
+            }
+            window.run();
+            assert!(host.0.borrow().closing, "{way}");
+            assert!(!closing(&harness), "the main window stays: {way}");
+            host.gone(None);
+            harness.step();
+            window.run();
             let cancel = Command::Library(LibraryCommand::CancelListing { listing });
-            assert!(harness.state().commands.contains(&cancel), "{close:?}");
+            let cancels = sent.borrow().iter().filter(|c| **c == cancel).count();
+            assert_eq!(cancels, 1, "{way}");
         }
     }
 
-    /// Decision 86: under a sheet the Toolbar's actions rest, drawn at rest and never
-    /// greyed, and so do the view's keys and what opens a dialog; the jobs stay live, and a
-    /// second sheet does not open over the first.
+    /// Decisions 86 and 113: under the Import window the main window rests as under any
+    /// modal dialog: the Toolbar's actions, the view's keys and what opens a dialog, Import…
+    /// itself among them, do nothing, while the jobs stay live.
     #[test]
-    fn under_a_sheet_the_toolbar_s_actions_and_the_view_s_keys_rest() {
-        let (mut harness, _) = sheet_bench(OperatingSystem::Nix);
-        let guides = harness.get_by_role_and_label(Role::Button, "Guides");
-        assert!(!guides.accesskit_node().is_disabled());
-        guides.click();
+    fn under_the_import_window_the_main_window_rests_as_under_any_modal_dialog() {
+        let mut harness = bench(OperatingSystem::Nix);
+        harness.state_mut().photo = true;
         harness.run();
-        assert!(!harness.state().shell.guides);
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
+        harness.run();
+        harness.run();
+        assert!(harness.state().host.0.borrow().dialog.is_some(), "open");
+        let guides = harness.get_by_role_and_label(Role::Button, "Guides");
+        assert!(guides.accesskit_node().is_disabled());
         let tab = harness.state().shell.panel_tab;
         for (modifiers, key) in [
             (Modifiers::NONE, Key::G),
             (Modifiers::COMMAND, Key::Num1),
             (Modifiers::COMMAND, Key::E),
+            (Modifiers::COMMAND, Key::I),
         ] {
             harness.key_press_modifiers(modifiers, key);
             harness.run();
@@ -32996,18 +33030,16 @@ mod tests {
         assert_eq!(harness.state().shell.panel_tab, tab);
         let pressed = &harness.state().pressed;
         assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
+        assert_eq!(
+            pressed.iter().filter(|id| **id == ActionId::IMPORT).count(),
+            1,
+            "Import… once"
+        );
         harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::J);
         harness.run();
         assert!(harness.state().pressed.contains(&ActionId::SHOW_JOBS));
-        assert!(harness.state().shell.sheet.is_some());
         let state = harness.state().state(&harness.ctx);
         assert!(state.dialog && state.modal && state.dialog_window);
-        let second = StubSheet {
-            count: 0,
-            checks: apertrust_ui::components::Checks::new(0),
-            pressed: std::rc::Rc::default(),
-        };
-        assert!(!harness.state_mut().shell.open_sheet(Box::new(second)));
     }
 
     /// Decision 85: an import's destination opens as a way in: the photo open closed first,
@@ -33152,11 +33184,12 @@ mod tests {
             .expect("File › Import…")
     }
 
-    /// Decision 86: Ctrl+I, File › Import… and the Toolbar's Import… open the Import sheet,
-    /// in one photo and folder mode alike, acting on nothing open; under a dialog or the
-    /// sheet itself the action, its menu item and its button are disabled, saying why.
+    /// Decisions 86 and 113: Ctrl+I, File › Import… and the Toolbar's Import… open the
+    /// Import window, a modal task window of the host's, in one photo and folder mode alike,
+    /// acting on nothing open; under it the action, its menu item and its button are
+    /// disabled, saying why.
     #[test]
-    fn ctrl_i_file_import_and_the_toolbar_open_the_import_sheet() {
+    fn ctrl_i_file_import_and_the_toolbar_open_the_import_window() {
         for way in ["keys", "menu", "toolbar"] {
             let mut harness = bench(OperatingSystem::Nix);
             harness.state_mut().photo = true;
@@ -33178,7 +33211,13 @@ mod tests {
             }
             harness.run();
             harness.run();
-            assert!(harness.state().shell.sheet.is_some(), "{way}");
+            {
+                let hosted = harness.state().host.0.borrow();
+                let dialog = hosted.dialog.as_ref().expect(way);
+                assert_eq!(dialog.id(), "import", "{way}");
+                let form = hosted.shown.map(|shown| shown.form);
+                assert_eq!(form, Some(dialog_host::Form::Modal), "{way}");
+            }
             let state = harness.state().state(&harness.ctx);
             let action = actions::action(ActionId::IMPORT).expect("declared");
             assert!(!action.enabled(&state), "{way}");
@@ -33190,88 +33229,45 @@ mod tests {
         }
     }
 
-    /// Decision 86: the sheet's own keys reach it: Return on its grid presses its primary
-    /// button, Return in its text field row too, and Esc closes it.
+    /// Decision 86: the sheet's own keys reach it in its window: Return on its grid presses
+    /// its primary button, Return in its text field row too, and Esc closes the window.
     #[test]
-    fn the_sheet_s_keys_reach_it_and_esc_closes_it() {
-        let (mut harness, pressed) = sheet_bench(OperatingSystem::Nix);
-        harness.key_press(Key::Enter);
+    fn the_import_window_s_keys_reach_its_sheet_and_esc_closes_it() {
+        let host = FakeHost::on(OperatingSystem::Nix);
+        let mut harness = dialogged(host.clone());
         harness.run();
+        let pressed = std::rc::Rc::new(std::cell::Cell::new(0));
+        let stub = StubSheet::new(3, &pressed);
+        open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+        let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
+        window.run();
+        window.key_press(Key::Enter);
+        window.run();
         assert_eq!(pressed.get(), 1);
-        harness
+        window
             .get_by_role_and_label(Role::TextInput, "Import name")
             .focus();
-        harness.run();
-        harness.key_press(Key::Enter);
-        harness.run();
+        window.run();
+        window.key_press(Key::Enter);
+        window.run();
         assert_eq!(pressed.get(), 2);
-        harness.key_press(Key::Escape);
-        harness.run();
-        assert!(harness.state().shell.sheet.is_none());
-        // At rest again, the Toolbar acts.
-        harness
-            .get_by_role_and_label(Role::Button, "Guides")
-            .click();
-        harness.run();
-        assert!(harness.state().shell.guides);
+        assert!(!host.0.borrow().closing);
+        window.key_press(Key::Escape);
+        window.run();
+        assert!(host.0.borrow().closing);
     }
 
-    /// Decision 86: a sheet opening takes the focus from what had it behind it, a slider in
-    /// the Tools panel here, though its grid has no photo to take it: → then changes nothing
-    /// behind it, and the sheet's own Esc still closes it.
+    /// Decision 113: with a task window focused, as the host reports it, exactly these
+    /// actions stay available: the jobs and the log windows, leaving, Close Window, which
+    /// closes the task window, and the interface's size.
     #[test]
-    fn a_sheet_with_no_photos_takes_the_focus_from_a_slider_behind_it() {
-        let mut harness = bench(OperatingSystem::Nix);
-        harness.state_mut().photo = true;
-        harness.run();
-        let slider = || (Role::Slider, "Brightness");
-        harness
-            .get_by_role_and_label(slider().0, slider().1)
-            .focus();
-        harness.run();
-        assert!(
-            harness
-                .get_by_role_and_label(slider().0, slider().1)
-                .is_focused()
-        );
-        let stub = StubSheet {
-            count: 0,
-            checks: apertrust_ui::components::Checks::new(0),
-            pressed: std::rc::Rc::default(),
+    fn under_a_focused_task_window_exactly_the_allowed_actions_stay_available() {
+        let shown = dialog_host::Shown {
+            form: dialog_host::Form::Modal,
+            focused: true,
         };
-        assert!(harness.state_mut().shell.open_sheet(Box::new(stub)));
-        harness.run();
-        harness.run();
-        assert!(
-            !harness
-                .get_by_role_and_label(slider().0, slider().1)
-                .is_focused()
-        );
-        let (commands, pressed) = (
-            harness.state().commands.len(),
-            harness.state().pressed.len(),
-        );
-        harness.key_press(Key::ArrowRight);
-        harness.run();
-        assert_eq!(harness.state().commands.len(), commands);
-        assert_eq!(harness.state().pressed.len(), pressed);
-        harness.key_press(Key::Escape);
-        harness.run();
-        assert!(harness.state().shell.sheet.is_none());
-    }
-
-    /// Decision 86: under a sheet, with everything else able to run, the state the shell
-    /// gives it (`dialog`, `modal` and `dialog_window`) leaves exactly these actions
-    /// available: the jobs and the log windows, leaving, Close Window, which closes the
-    /// sheet, and the interface's size.
-    #[test]
-    fn under_a_sheet_exactly_the_allowed_actions_stay_available() {
-        let state = State {
-            dialog: true,
-            modal: true,
-            dialog_window: true,
-            ..actions::tests::everything()
-        };
+        let state = with_dialogs(actions::tests::everything(), false, Some(shown));
+        assert!(state.dialog && state.modal && state.dialog_window);
         let available: BTreeSet<&str> = (actions::all())
             .filter(|action| action.enabled(&state))
             .map(|action| action.id.0)
@@ -33291,82 +33287,79 @@ mod tests {
         assert_eq!(available, allowed);
     }
 
-    /// A close asked of the window, by the system's close button with Use the system's title
-    /// bar or by the window manager, closes the sheet first, but not under an alert the host
-    /// draws: the close stays for the alert to hold it, the sheet open under it.
+    /// Decision 86: the Import window's column width is kept as its edge moves, in
+    /// `import.column_width`, and a window opened next draws its column at it.
     #[test]
-    fn a_close_under_the_sheet_s_alert_leaves_the_sheet_and_the_close() {
-        let closing = || {
-            let mut input = egui::RawInput::default();
-            let viewport = input.viewports.entry(input.viewport_id).or_default();
-            viewport.events.push(egui::ViewportEvent::Close);
-            input
-        };
-        let (mut harness, _) = sheet_bench(OperatingSystem::Nix);
-        let host = with_drawn_alerts();
-        let mut dialogs = dialog_host::AppDialogs::new(host);
-        let ctx = egui::Context::default();
-        let request = alerts::save_request(&ctx, "photo.raw", "disk full");
-        assert_eq!(dialogs.ask(&request, &ctx), dialog_host::Ask::Shown);
-        // As `raw_input_hook` reads it, an alert asking.
-        let held = dialogs.shown().is_some_and(|shown| shown.modal());
-        assert!(held);
-        let shell = &mut harness.state_mut().shell;
-        let mut input = closing();
-        close_sheet_first(shell, &mut input, held);
-        assert!(shell.sheet.is_some());
-        assert!(input.viewport().close_requested());
-        // With nothing over it, the sheet closes and takes the close.
-        let mut input = closing();
-        close_sheet_first(shell, &mut input, false);
-        assert!(shell.sheet.is_none());
-        assert!(!input.viewport().close_requested());
-    }
-
-    /// Decision 86: Close Window, Cmd+W on the Mac, closes the sheet first, the window
-    /// staying; the column's width is kept as its edge moves.
-    #[test]
-    fn close_window_closes_the_sheet_first_and_its_column_width_is_kept() {
-        let (mut harness, _) = sheet_bench(OperatingSystem::Mac);
-        let edge = harness.get_by_role_and_label(Role::Splitter, "Tool column width");
+    fn the_import_window_s_column_width_is_kept() {
+        let host = FakeHost::on(OperatingSystem::Mac);
+        let mut harness = dialogged(host.clone());
+        harness.run();
+        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+        let mut window = hosted_window(&host, OperatingSystem::Mac, egui::vec2(1024.0, 720.0));
+        let edge = window.get_by_role_and_label(Role::Splitter, "Tool column width");
         edge.focus();
-        harness.run();
-        harness.key_press(Key::ArrowLeft);
-        harness.run();
+        window.run();
+        window.key_press(Key::ArrowLeft);
+        window.run();
+        harness.step();
         assert_eq!(harness.state().shell.sheet_column, 450.0);
         let kept = harness.state().shell.to_settings(&harness.ctx);
         assert_eq!(kept.sheet_column, 450.0);
-        harness.key_press_modifiers(Modifiers::MAC_CMD, Key::W);
-        harness.run();
-        assert!(harness.state().shell.sheet.is_none());
-        assert!(!harness.state().shell.leaving);
+        let ctx = harness.ctx.clone();
+        let next = StubSheet::new(3, &std::rc::Rc::default());
+        let send = recording(&std::rc::Rc::default());
+        let next = harness
+            .state()
+            .shell
+            .task_window(Box::new(next), send, &ctx);
+        assert!(format!("{next:?}").contains("column: 450.0"), "{next:?}");
     }
 
-    /// Decision 86: under a sheet, Close Window with an alert the host draws up, Quit's
-    /// here, leaves both, as it leaves the alert with no sheet, whether the alert has the
-    /// focus or the main window has.
+    /// Decision 113: the job a task window started is noted before the frame's events are
+    /// drained, so its `Added` finds it the app's own: the jobs window opens for it and
+    /// Quit's wait ends with it. What else the window asked waits for `take_dialogs`, in
+    /// order. Read after its `Added`, the job would hold Quit for ever.
+    /// The Import window's folder chooser answers the window that asked alone: none asked
+    /// counts as open, and a window gone or replaced by a later one no longer is.
     #[test]
-    fn close_window_under_a_sheet_leaves_a_drawn_alert_and_the_sheet() {
-        let host = with_drawn_alerts();
-        let mut harness = dialogged(host.clone());
-        harness.run();
-        let stub = StubSheet {
-            count: 3,
-            checks: apertrust_ui::components::Checks::new(3),
-            pressed: std::rc::Rc::default(),
-        };
-        assert!(harness.state_mut().shell.open_sheet(Box::new(stub)));
-        start_export(&mut harness);
-        press_action(&mut harness, ActionId::QUIT);
-        assert_eq!(asked_alerts(&host), 1);
-        for focused in [true, false] {
-            host.0.borrow_mut().alert.as_mut().expect("up").focused = focused;
-            press_action(&mut harness, ActionId::CLOSE_WINDOW);
-            harness.step();
-            assert!(host.0.borrow().alert.is_some(), "still up");
-            assert!(host.0.borrow().answer.is_none(), "not dismissed");
-            assert!(harness.state().shell.sheet.is_some(), "the sheet stays");
-            assert!(!closing(&harness));
+    fn the_folder_chooser_answers_only_the_window_that_asked() {
+        assert!(asker_open(None));
+        let asker = std::rc::Rc::new(std::cell::Cell::new(true));
+        assert!(asker_open(Some(&asker)));
+        asker.set(false);
+        assert!(!asker_open(Some(&asker)));
+    }
+
+    #[test]
+    fn a_job_a_task_window_started_is_taken_before_the_frame_s_events() {
+        let asked = vec![
+            dialog_host::Output::Task("import", task::Asked::Column(320.0)),
+            dialog_host::Output::Task("import", task::Asked::Started(7)),
+        ];
+        let host = FakeHost::default();
+        host.0.borrow_mut().outputs = asked;
+        let mut dialogs = dialog_host::AppDialogs::new(host);
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
+        let mut jobs = jobs::Mirror::new(None);
+        // As `App::logic` takes them, before the drain.
+        for number in dialogs.started() {
+            shell.note_started(number, &mut jobs);
         }
+        assert_eq!(jobs.running().waiting, 1, "Quit waits for it");
+        assert!(shell.landed.contains_key(&7), "its copies kept");
+        let ids = jobs::tests::ids(1);
+        let added = jobs::tests::import_added(ids[0], 3, 7, None);
+        assert_eq!(jobs.apply(&added), jobs::Show::Open);
+        assert_eq!(jobs.running().waiting, 0);
+        let ctx = egui::Context::default();
+        let state = shell.state(&ctx, true, true);
+        let taken = take_dialogs(&mut shell, &mut dialogs, &state, &ctx);
+        assert_eq!(taken.tasks, [("import", task::Asked::Column(320.0))]);
+        // Its `Added` read first, as a drain before the windows' outputs would read it.
+        let mut late = jobs::Mirror::new(None);
+        late.apply(&added);
+        late.starting(7);
+        assert_eq!(late.running().waiting, 1);
     }
 }

@@ -533,7 +533,7 @@ impl Metadata {
     pub fn copied(&self, id: &str, cx: &Context<'_>) -> Option<String> {
         match id {
             COPY_INFORMATION => Some(self.information(cx)),
-            COPY_COORDINATES => match self.coordinates(cx.mirror) {
+            COPY_COORDINATES => match self.coordinates(cx.mirror()) {
                 Located::Here(here) => Some(here),
                 _ => None,
             },
@@ -620,7 +620,7 @@ impl Metadata {
     fn source<'a>(&'a self, photo: &'a Photo, cx: &'a Context<'_>) -> format::Source<'a> {
         format::Source {
             of: format::Of::photo(photo),
-            history: cx.mirror.history.as_ref(),
+            history: cx.mirror().history.as_ref(),
             home: self.home.as_deref(),
             words: cx.words,
         }
@@ -715,7 +715,7 @@ struct MarksRow {
 
 impl Rated {
     fn of(cx: &Context<'_>) -> Rated {
-        let mirror = cx.mirror;
+        let mirror = cx.mirror();
         let open = mirror.rateable();
         let shown = mirror.rating.as_ref().map(|state| state.rating);
         let mut ratings: Vec<(Rating, usize)> = Vec::new();
@@ -733,7 +733,7 @@ impl Rated {
             }
         } else if let Some(rating) = (open.or(shown))
             // While a selection command is untold, no photo, as the other rows.
-            .filter(|_| active_photo(cx.mirror).is_some() && mirror.selection_settled())
+            .filter(|_| active_photo(cx.mirror()).is_some() && mirror.selection_settled())
         {
             photos = 1;
             count(rating);
@@ -1007,8 +1007,8 @@ impl Metadata {
     /// differ in it; none where it is empty.
     fn field_text(&self, id: &str, cx: &Context<'_>) -> Option<String> {
         let row = field_row(id)?;
-        let held = self.held(cx.mirror);
-        match (self.fields).value(row.field, cx.mirror, held) {
+        let held = self.held(cx.mirror());
+        match (self.fields).value(row.field, cx.mirror(), held) {
             (_, Some(_)) => Some(cx.words.text("metadata-different")),
             (text, None) => (!text.is_empty()).then_some(text),
         }
@@ -1044,13 +1044,13 @@ impl Metadata {
                 }
             }
             Subject::Several { .. } => {
-                let active = active_photo(cx.mirror).map(format::Of::photo);
+                let active = active_photo(cx.mirror()).map(format::Of::photo);
                 let several = several::Words {
                     words,
                     home: self.home.as_deref(),
                     active,
                 };
-                let held = self.held(cx.mirror);
+                let held = self.held(cx.mirror());
                 let row = several::row(id, held, &none, &several);
                 let row = several::waiting(row, held.is_some(), &self.asking);
                 Worded {
@@ -1061,7 +1061,7 @@ impl Metadata {
             }
             // The sidecar's, as the session's `Metadata` tells it.
             Subject::One(_) if id == "preserved_file_name" => {
-                let value = fields::state(cx.mirror).and_then(|s| s.preserved_file_name.clone());
+                let value = fields::state(cx.mirror()).and_then(|s| s.preserved_file_name.clone());
                 Worded {
                     tip: value.clone().unwrap_or(none),
                     value,
@@ -1090,12 +1090,12 @@ impl Metadata {
                 why: String::new(),
                 action: Some(library::Action::ShowInFolder(photo.path.clone())),
             },
-            Subject::Several { .. } if !cx.mirror.selection_settled() => End {
+            Subject::Several { .. } if !cx.mirror().selection_settled() => End {
                 why: String::new(),
                 action: None,
             },
             Subject::Several { .. } => {
-                let photos = &cx.mirror.selection.photos;
+                let photos = &cx.mirror().selection.photos;
                 let first = photos.first().and_then(|photo| photo.parent());
                 let shared = first
                     .filter(|&folder| (photos.iter()).all(|photo| photo.parent() == Some(folder)));
@@ -1189,11 +1189,11 @@ enum Subject<'a> {
 
 impl<'a> Subject<'a> {
     fn of(cx: &'a Context<'_>) -> Subject<'a> {
-        let count = cx.mirror.selected_count();
+        let count = cx.mirror().selected_count();
         if count > 1 {
             // The session's names, once its selection is the one shown.
-            let settled = cx.mirror.selection_settled();
-            let names = (cx.mirror.selection.photos.iter())
+            let settled = cx.mirror().selection_settled();
+            let names = (cx.mirror().selection.photos.iter())
                 .filter(|_| settled)
                 .take(5)
                 .filter_map(|path| path.file_name())
@@ -1202,7 +1202,7 @@ impl<'a> Subject<'a> {
             return Subject::Several { count, names };
         }
         // The selection on its way may leave the active photo out: nothing until it is told.
-        match active_photo(cx.mirror).filter(|_| cx.mirror.selection_settled()) {
+        match active_photo(cx.mirror()).filter(|_| cx.mirror().selection_settled()) {
             Some(photo) => Subject::One(photo),
             None => Subject::None,
         }
@@ -1350,11 +1350,11 @@ impl UtilityTool for Metadata {
         field: &FieldRow,
         cx: &mut Context<'_>,
     ) -> Vec<library::Action> {
-        let several = cx.mirror.selected_count() > 1;
-        let held = self.held(cx.mirror);
+        let several = cx.mirror().selected_count() > 1;
+        let held = self.held(cx.mirror());
         // Copy where the photo has several copies, or where several photos' copies have a
         // name.
-        let copies = fields::state(cx.mirror).map_or(1, |state| state.copy.count);
+        let copies = fields::state(cx.mirror()).map_or(1, |state| state.copy.count);
         let named = held.and_then(|summary| summary.field(COPY_NAME));
         let shown = match several {
             true => named.is_some_and(|named| *named != FieldSummary::Empty),
@@ -1365,12 +1365,12 @@ impl UtilityTool for Metadata {
         }
         let column = self.column(ui, cx.words);
         let asked = self.asking.asked();
-        (self.fields).follow_summary(cx.mirror, asked, self.asking.held_number());
+        (self.fields).follow_summary(cx.mirror(), asked, self.asking.held_number());
         // The summary held, borrowed apart from the fields it draws.
-        let settled = cx.mirror.selection_settled();
-        let through = cx.mirror.selection.through;
+        let settled = cx.mirror().selection_settled();
+        let through = cx.mirror().selection.through;
         let held = (self.asking.held(through)).filter(|_| settled);
-        (self.fields).draw(ui, field, column, cx.mirror, held, cx.words, cx.commands);
+        (self.fields).draw(ui, field, column, cx.mirror(), held, cx.words, cx.commands);
         Vec::new()
     }
 
@@ -1383,7 +1383,7 @@ impl UtilityTool for Metadata {
     /// and keep their fields" on the first editable group shown, Content unless hidden, its
     /// menu saying so and Select Only Editable Photos.
     fn group_warning(&self, group: &str, cx: &Context<'_>) -> Option<(String, Vec<Entry>)> {
-        let mirror = cx.mirror;
+        let mirror = cx.mirror();
         let photos = fields::described(mirror);
         let first = EDITABLE.iter().find(|id| {
             let listed = ROWS.iter().find(|listed| listed.group == **id);
@@ -1417,8 +1417,8 @@ impl UtilityTool for Metadata {
         if chosen != SELECT_EDITABLE {
             return;
         }
-        let photos = fields::described(cx.mirror);
-        let view_only = view_only(cx.mirror, &photos);
+        let photos = fields::described(cx.mirror());
+        let view_only = view_only(cx.mirror(), &photos);
         let editable = (photos.into_iter())
             .filter(|photo| !view_only.contains(photo))
             .collect();

@@ -53,12 +53,22 @@ use crate::tools::{self, Change, Head, Note, Pressed, Rows};
 
 /// What every utility is given each frame (decision 93): what the session reported, the
 /// settings, the words, and the commands the frame sends the session once the Tools panel
-/// is drawn.
+/// is drawn. A task window's tool is drawn with no mirror (decision 113): it reads nothing
+/// of the open photo.
 pub struct Context<'a> {
-    pub mirror: &'a Mirror,
+    pub mirror: Option<&'a Mirror>,
     pub settings: &'a Settings,
     pub words: &'a Translator,
     pub commands: &'a mut Vec<Command>,
+}
+
+impl<'a> Context<'a> {
+    /// What the session reported, for a utility of the Tools panel, which is always drawn
+    /// with it; never asked by a task window's tool, drawn with none.
+    pub fn mirror(&self) -> &'a Mirror {
+        self.mirror
+            .expect("a utility of the Tools panel is drawn with the mirror")
+    }
 }
 
 /// A utility tool's behaviour (decision 93), darktable's `lib_api.h`: its declaration, its
@@ -367,7 +377,7 @@ impl<T: UtilityTool> Page<'_, '_, T> {
                 Row::Custom { widget, .. } => set += self.drawn.borrow().0.set_in(*widget),
                 Row::Field(field) => {
                     let (tool, cx, _) = &*self.drawn.borrow();
-                    set += usize::from(tool.holds(field, cx.mirror));
+                    set += usize::from(cx.mirror.is_some_and(|mirror| tool.holds(field, mirror)));
                 }
                 row => set += self.count(row.rows()),
             }
@@ -665,7 +675,7 @@ mod tests {
                     let mirror = crate::mirror::tests::mirror();
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
-                        mirror: &mirror,
+                        mirror: Some(&mirror),
                         settings: &scene.settings,
                         words: &words,
                         commands: &mut commands,
@@ -870,7 +880,7 @@ mod tests {
                     let mirror = crate::mirror::tests::mirror();
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
-                        mirror: &mirror,
+                        mirror: Some(&mirror),
                         settings: &scene.settings,
                         words: &words,
                         commands: &mut commands,
@@ -1099,7 +1109,7 @@ mod tests {
                         let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                         let settings = Settings::default();
                         let mut cx = Context {
-                            mirror: &mirror,
+                            mirror: Some(&mirror),
                             settings: &settings,
                             words: &words,
                             commands: &mut commands,

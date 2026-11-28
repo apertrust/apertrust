@@ -277,7 +277,7 @@ pub struct Settings {
     /// The person's notes for the ratings and colour labels, `ratings.note.*` and
     /// `labels.note.*`: app-wide, never written to a photo.
     pub rating_notes: RatingNotes,
-    /// A sheet's tool column's width, `import.column_width` (decision 86).
+    /// The Import window's tool column's width, `import.column_width` (decision 86).
     pub sheet_column: f32,
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,

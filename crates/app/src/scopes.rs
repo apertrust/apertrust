@@ -174,8 +174,8 @@ impl UtilityTool for ScopesTool {
         if widget != Widget::Scopes {
             return Vec::new();
         }
-        let photo = matches!(cx.mirror.shown(), Shown::Photo { .. });
-        let measured = photo.then(|| cx.mirror.scopes.measured()).flatten();
+        let photo = matches!(cx.mirror().shown(), Shown::Photo { .. });
+        let measured = photo.then(|| cx.mirror().scopes.measured()).flatten();
         let action = graph(ui, cx.settings.scopes, measured, photo);
         action.into_iter().map(Change::View).collect()
     }

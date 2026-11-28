@@ -24,7 +24,7 @@
 //! | Sheet | AppKit's sheet | As Modal | As Modal | As Modal |
 //! | Modal | A window centred on the main window | The same, owned by the main window: above it, minimised with it, no taskbar button of its own | The same, of the dialog window type | The same, placed by the compositor |
 //! | Modeless | A window where it was last left | The same | The same | Placed by the compositor |
-//! | A modal window's parent | Its sheet's window | Its owner | None set yet: no `WM_TRANSIENT_FOR` | `xdg_toplevel.set_parent` ([`made`]) |
+//! | A modal window's parent | Its sheet's window; none for a modal window, made full-screen auxiliary so it opens in the main window's Space ([`made`]) | Its owner | None set yet: no `WM_TRANSIENT_FOR` | `xdg_toplevel.set_parent` ([`made`]) |
 //! | Its parent while it is open | Enabled, its input kept by the app | Disabled ([`owner_enabled`]), as Windows' own modal dialogs' owners are | As macOS | As macOS |
 //! | An alert | AppKit's `NSAlert`, a sheet | None yet: no task dialog | Drawn by the host in a modal window ([`draws_alerts`]) | As X11 |
 //! | Frame | AppKit's | Drawn by the host ([`draws_frame`]) | Drawn by the host | Drawn by the host |
@@ -146,15 +146,24 @@ pub(super) fn attributes(
 }
 
 /// What the platform gives the window of a dialog shown as `form` over `parent` once it is
-/// made, where winit cannot: on Wayland a modal one's parent, `xdg_toplevel.set_parent`
-/// (`apertrust_display::set_parent`), its modality kept by the app. Nothing elsewhere, nor
-/// for a modeless window.
+/// made, where winit cannot, before it first shows: on Wayland a modal one's parent,
+/// `xdg_toplevel.set_parent` (`apertrust_display::set_parent`), its modality kept by the
+/// app; on the Mac a modal window, a task's, made a full-screen auxiliary window
+/// (`apertrust_display::full_screen_auxiliary`), so it opens in the main window's Space in
+/// full screen, which AppKit decides as it orders the window in. Nothing elsewhere, nor for
+/// a modeless window or the Mac's sheet.
 pub(super) fn made(window: &Window, form: Form, parent: &Window) {
     #[cfg(target_os = "linux")]
     if form.modal()
         && let Err(e) = apertrust_display::set_parent(parent, window)
     {
         tracing::warn!(target: "gpu", "Wayland dialog parent not set: {e}");
+    }
+    #[cfg(target_os = "macos")]
+    if form == Form::Modal
+        && let Err(e) = apertrust_display::full_screen_auxiliary(window)
+    {
+        tracing::warn!(target: "gpu", "dialog may open on another Space: {e}");
     }
     let _ = (window, form, parent);
 }

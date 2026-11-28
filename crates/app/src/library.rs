@@ -1050,7 +1050,7 @@ mod tests {
         let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
         let (words, mut commands) = (translator(ui.ctx()), Vec::new());
         let mut cx = Context {
-            mirror: &mirror,
+            mirror: Some(&mirror),
             settings: &settings,
             words: &words,
             commands: &mut commands,
