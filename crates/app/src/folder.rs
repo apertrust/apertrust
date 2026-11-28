@@ -730,6 +730,8 @@ impl FolderState {
             | LibraryEvent::Volumes { .. }
             | LibraryEvent::ImportPreview { .. }
             | LibraryEvent::Imported { .. } => None,
+            // The cards coming in, which the app does not watch yet.
+            LibraryEvent::CardIn { .. } | LibraryEvent::CardOut { .. } => None,
         }
     }
 

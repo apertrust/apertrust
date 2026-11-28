@@ -26,7 +26,8 @@
 //! ([`subfolders`]), and its photos' thumbnails, or those of photos opened alone
 //! ([`thumbnail`]), the camera's embedded pictures until Apertrust renders its own; and
 //! for Import, its source listed, a card's `DCIM` or a folder ([`list_source`]), and
-//! checked against the destination ([`check_source`]). The
+//! checked against the destination ([`check_source`]), and a card come in counted for its
+//! new photos ([`count_card`]). The
 //! session runs [`open`] and [`thumbnail`] as jobs' bodies and hands each an observer,
 //! which turns each [`LibraryEvent`] into its own event, and a cancel closure, the job's;
 //! the library knows nothing of the engine or its events (`docs/events.md`, Lower crates
@@ -56,13 +57,13 @@ pub use crate::listing::browser_order;
 pub use crate::settings::ImportSettings;
 use crate::sidecar::Newer;
 pub use crate::source::{LeftOut, SourceFile, Unreadable};
-pub use crate::volumes::{FreeSpace, Volume, free_space};
+pub use crate::volumes::{CardChanges, FreeSpace, Volume, card_changes, free_space};
 pub use crate::walk::WalkedFolder;
 pub use import::{
     FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
     ImportPhotos, ImportPreview, ImportProblem, ImportResult, ImportStep, ImportedPhoto, OnSource,
-    PhotoPreview, Problem, SourceShot, SourceState, Trees, Unwritable, check_source, list_source,
-    preview_import, relative_inside, run_import, volumes,
+    PhotoPreview, Problem, SourceShot, SourceState, Trees, Unwritable, check_source, count_card,
+    list_source, preview_import, relative_inside, run_import, volumes,
 };
 
 mod import;
@@ -162,6 +163,22 @@ pub enum LibraryCommand {
     /// Lists the cards and drives mounted, for Import's Source as its sheet opens; answered
     /// by [`LibraryEvent::Volumes`].
     ListVolumes,
+    /// Watches for a card coming in (decision 85): the volumes read again every few
+    /// seconds, and each card come in, those in already among them, counted for its photos
+    /// not imported before, checked against the trees of `base_folder` and
+    /// `default_folder` expanded from `places`, as [`LibraryCommand::ListSource`] checks a
+    /// listing; answered by [`LibraryEvent::CardIn`] as each count ends and
+    /// [`LibraryEvent::CardOut`] as a card goes, with no number. The next `WatchCards`
+    /// replaces it, every card in told again, and
+    /// [`StopWatchingCards`](LibraryCommand::StopWatchingCards) ends it.
+    WatchCards {
+        base_folder: String,
+        default_folder: String,
+        places: Places,
+    },
+    /// Stops watching for a card coming in, its counts still running cancelled: nothing
+    /// more is told of the cards.
+    StopWatchingCards,
     /// Lists the subfolders of `folder`, any place's, for the Import tool's Folders tree, as
     /// [`LibraryCommand::Subfolders`] lists the open folder's, but whatever folder is open,
     /// or none: answered by [`LibraryEvent::SubfoldersOf`] in this command's own number. A
@@ -305,6 +322,18 @@ pub enum LibraryEvent {
     /// [`LibraryCommand::ListVolumes`] and, as volumes come and go (planned), no command, so
     /// it carries no number: [`LibraryEvent::open`] gives it 0.
     Volumes { volumes: Vec<Volume> },
+    /// A card in, as [`LibraryCommand::WatchCards`] watches, with its photos not imported
+    /// before counted, `new`, none where every photo on it was: the card at `mount_point`,
+    /// by its `name` as [`Volume::name`]. It answers no command, so it carries no number:
+    /// [`LibraryEvent::open`] gives it 0.
+    CardIn {
+        mount_point: PathBuf,
+        name: String,
+        new: usize,
+    },
+    /// The card at `mount_point` is gone, as [`LibraryCommand::WatchCards`] watches; told
+    /// whether or not its count had ended. With no number, as [`LibraryEvent::CardIn`].
+    CardOut { mount_point: PathBuf },
     /// Where each checked photo would go and what stands in the way, as
     /// [`LibraryCommand::PreviewImport`] numbered `open` asked ([`ImportPreview`]). A client
     /// keeps only the latest preview's.
@@ -323,7 +352,7 @@ pub enum LibraryEvent {
 
 impl LibraryEvent {
     /// The number of the command it answers: the open or close it is about, or Import's
-    /// listing.
+    /// listing; 0 for the volumes and the cards, which may answer none.
     pub fn open(&self) -> u64 {
         match *self {
             LibraryEvent::Opened { open, .. }
@@ -342,7 +371,9 @@ impl LibraryEvent {
             | LibraryEvent::SourceChecked { open, .. }
             | LibraryEvent::ImportPreview { open, .. }
             | LibraryEvent::Imported { open, .. } => open,
-            LibraryEvent::Volumes { .. } => 0,
+            LibraryEvent::Volumes { .. }
+            | LibraryEvent::CardIn { .. }
+            | LibraryEvent::CardOut { .. } => 0,
         }
     }
 }

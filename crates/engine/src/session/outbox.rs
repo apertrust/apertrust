@@ -229,6 +229,8 @@ fn kind(event: &Event) -> &'static str {
             LibraryEvent::SourceFailed { .. } => "Library SourceFailed",
             LibraryEvent::SourceChecked { .. } => "Library SourceChecked",
             LibraryEvent::Volumes { .. } => "Library Volumes",
+            LibraryEvent::CardIn { .. } => "Library CardIn",
+            LibraryEvent::CardOut { .. } => "Library CardOut",
             LibraryEvent::ImportPreview { .. } => "Library ImportPreview",
             LibraryEvent::Imported { .. } => "Library Imported",
         },

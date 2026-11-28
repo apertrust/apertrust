@@ -819,3 +819,83 @@ fn try_again_copies_the_photo_that_failed_once() {
     remove(&path);
     let _ = std::fs::remove_dir_all(&destination);
 }
+
+/// `WatchCards` reads the volumes on a thread of its own and counts each card in already,
+/// its `CardIn` in no number; a card taken out is told out; after `StopWatchingCards` a
+/// card put in is told nothing.
+#[test]
+fn a_watch_counts_each_card_in_until_it_stops() {
+    let path = scratch("cards-watched");
+    let card = path.with_file_name("card");
+    std::fs::create_dir_all(card.join("DCIM/100CANON")).unwrap();
+    std::fs::write(card.join("DCIM/100CANON/IMG_0001.CR2"), [0u8; 4]).unwrap();
+    let volume = library::Volume {
+        name: "EOS_DIGITAL".to_owned(),
+        mount_point: card.clone(),
+        card: true,
+        removable: true,
+        available: 0,
+        total: 64,
+    };
+    let mounted = Arc::new(Mutex::new(vec![volume.clone()]));
+    let mut driven = Driven::new(&[]);
+    let reading = Arc::clone(&mounted);
+    driven.engine.card_reader = cards::Reader {
+        read: Arc::new(move || reading.lock().unwrap().clone()),
+        period: Duration::from_millis(5),
+        hold: None,
+    };
+    let watch = Command::Library(LibraryCommand::WatchCards {
+        base_folder: pattern(&card.with_file_name("not there")),
+        default_folder: pattern(&card.with_file_name("not there")),
+        places: Places::default(),
+    });
+    driven.run([watch]);
+    // What the watch's thread and its counts send, taken in as the engine thread does.
+    let heard = |driven: &mut Driven, last: &dyn Fn(&LibraryEvent) -> bool| {
+        let mut heard = Vec::new();
+        let deadline = Instant::now() + TEST_WAIT;
+        while !heard.iter().any(last) {
+            assert!(Instant::now() < deadline, "{heard:?}");
+            if let Ok(Inbox::Cards { watch, changes }) =
+                driven.inbox.recv_timeout(Duration::from_millis(5))
+            {
+                driven.engine.cards_changed(watch, changes);
+            }
+            heard.extend(driven.saved.events().into_iter().filter_map(|e| match e {
+                Event::Library(event) => Some(event),
+                _ => None,
+            }));
+        }
+        heard
+    };
+    let events = heard(&mut driven, &|e| matches!(e, LibraryEvent::CardIn { .. }));
+    let told = LibraryEvent::CardIn {
+        mount_point: card.clone(),
+        name: "EOS_DIGITAL".to_owned(),
+        new: 1,
+    };
+    assert_eq!(told.open(), 0);
+    assert_eq!(events, [told]);
+
+    mounted.lock().unwrap().clear();
+    let events = heard(&mut driven, &|e| matches!(e, LibraryEvent::CardOut { .. }));
+    assert_eq!(
+        events,
+        [LibraryEvent::CardOut {
+            mount_point: card.clone()
+        }]
+    );
+
+    driven.run([Command::Library(LibraryCommand::StopWatchingCards)]);
+    assert!(driven.engine.cards.is_none());
+    mounted.lock().unwrap().push(volume);
+    std::thread::sleep(Duration::from_millis(100));
+    for item in driven.inbox.try_iter() {
+        if let Inbox::Cards { watch, changes } = item {
+            driven.engine.cards_changed(watch, changes);
+        }
+    }
+    assert!(driven.saved.events().is_empty());
+    remove(&path);
+}

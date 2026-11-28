@@ -17,8 +17,9 @@
 //! What the Import sheet and `apertrust-cli import` read before a photo is copied
 //! (decision 85; `docs/library.md`, Import in folder mode): the source listed, a card's
 //! `DCIM` whole or a folder, raws only, with their capture times; and each of its photos
-//! told new or imported before, by the destination alone. Nothing is written on the
-//! source, nor anywhere else.
+//! told new or imported before, by the destination alone; and a card come in counted for
+//! its new photos the same way ([`count_card`]). Nothing is written on the source, nor
+//! anywhere else.
 //!
 //! The session runs [`list_source`] and [`check_source`] as the bodies of jobs of kind
 //! `import-source`, handing each an observer and the job's cancel, as it runs
@@ -299,6 +300,68 @@ pub fn volumes(
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Ended::Failed,
         }
     }
+}
+
+/// Counts the photos not imported before on `card`, a card come in (decision 85, A card
+/// coming in), telling `observer` once, with [`LibraryEvent::CardIn`]: its `DCIM` listed
+/// whole as [`list_source`] lists a card, by the card's own mount point, with no capture
+/// time read; then checked against `trees` as [`check_source`] checks a listing, the photos
+/// told [`SourceState::New`] counted. A card that cannot be listed, pulled out as it is
+/// read, or with a folder that cannot be read, is logged and tells nothing. A blocking call, made by a job's body; once `cancel`
+/// answers true it returns and sends nothing.
+pub fn count_card(
+    card: &crate::volumes::Volume,
+    trees: &Trees,
+    fingerprints: &Arc<Fingerprints>,
+    observer: &(dyn Fn(LibraryEvent) + Send + Sync),
+    cancel: &(dyn Fn() -> bool + Sync),
+) -> Ended {
+    let mount = card.mount_point.clone();
+    let listed = match source::list(
+        &card.mount_point,
+        false,
+        move |_| Some(mount.clone()),
+        cancel,
+    ) {
+        Ok(Some(listed)) => listed,
+        Ok(None) => return Ended::Cancelled,
+        Err(error) => {
+            tracing::debug!("{}: its new photos cannot be counted: {error}", card.name);
+            return Ended::Failed;
+        }
+    };
+    if let Some(folder) = listed.left_out.unreadable.first() {
+        let (path, reason) = (folder.folder.display(), &folder.reason);
+        tracing::debug!(
+            "{}: its new photos cannot be counted: {path}: {reason}",
+            card.name
+        );
+        return Ended::Failed;
+    }
+    let new = std::sync::atomic::AtomicUsize::new(0);
+    let count = |event| {
+        if let LibraryEvent::SourceChecked { states, .. } = event {
+            let found = states.iter().filter(|state| **state == SourceState::New);
+            new.fetch_add(found.count(), std::sync::atomic::Ordering::Relaxed);
+        }
+    };
+    let ended = check_in_chunks(
+        (0, 0),
+        &listed,
+        trees,
+        (fingerprints, CHUNK),
+        &count,
+        cancel,
+    );
+    if ended != Ended::Listed || cancel() {
+        return Ended::Cancelled;
+    }
+    observer(LibraryEvent::CardIn {
+        mount_point: card.mount_point.clone(),
+        name: card.name.clone(),
+        new: new.into_inner(),
+    });
+    Ended::Listed
 }
 
 /// Whether `path` names a file inside the folder it is relative to: not empty, and each of
