@@ -413,7 +413,18 @@ pub(crate) const FRAME: f32 = 32.0;
 
 /// The transparent margin round a shadowed dialog's card ([`platform::shadowed`]), in
 /// points, on each side, where its shadow is drawn.
-const MARGIN: f32 = 12.0;
+pub(crate) const MARGIN: f32 = 12.0;
+
+/// The drop shadow of a shadowed dialog's card in theme `t`, drawn in its [`MARGIN`], and of
+/// the main window on Wayland where the app draws its frame (decision 39).
+pub(crate) fn card_shadow(t: &theme::Theme) -> egui::Shadow {
+    egui::Shadow {
+        offset: [0, 2],
+        blur: 12,
+        spread: 1,
+        color: t.colors.scrim.gamma_multiply(0.6),
+    }
+}
 
 /// Where a dialog's context keeps whether its window is shadowed.
 fn shadow_id() -> egui::Id {
@@ -519,12 +530,7 @@ pub fn draw(ui: &mut egui::Ui, dialog: &mut dyn Dialog) -> Drawn {
         card = card
             .fill(look.background)
             .stroke(egui::Stroke::new(t.shape.hairline, t.colors.border))
-            .shadow(egui::Shadow {
-                offset: [0, 2],
-                blur: 12,
-                spread: 1,
-                color: t.colors.scrim.gamma_multiply(0.6),
-            });
+            .shadow(card_shadow(&t));
     }
     let (mut gesture, mut closed) = (None, false);
     let max_rect = ui.available_rect_before_wrap().shrink(margin);
