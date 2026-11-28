@@ -729,7 +729,7 @@ macOS only: the app menu, which macOS titles with the app's name.
 - **Import…** opens a sheet ([The Import sheet](#the-import-sheet), decisions 37 and 85). In Phase 3 it is darktable's copy & import: photos copied from a card or a folder into a destination folder named by darktable's patterns and variables, under `$(PICTURES_FOLDER)/Apertrust`, then opened. A folder already on the disk is opened, or added to a Library, as it is. Until Phase 3 photos open through Open…, Open Folder… and Collections' Folders.
 - **Add Folder…** (Phase 5) adds a folder to the open Library as it is, writing nothing into it (decision 101).
 - **Move to… and Copy to…** (Phase 3, the library's step 19) move or copy the selected photos, with their edits, to any folder: a rename on one volume, a checked copy across volumes, verified before the original is removed ([library.md](library.md#move-to-and-copy-to)); their places in the menus are drawn with the step.
-- **Export…** reveals the Export tool, last in the Photos tab, and focuses its button, which exports every selected photo (decision 90); **Print…** opens a full-window sheet on them ([Dialogs, sheets and the slideshow](#dialogs-sheets-and-the-slideshow)). With more than one selected, Export's words say how many. Ctrl+E reveals it and Return then exports, where darktable's Ctrl+E exports at once with the current settings; **Export Again** does that, on Ctrl+Shift+E.
+- **Export…** reveals the Export tool, last in the Photos tab, and focuses its button, which exports every selected photo (decision 90); **Print…** opens Print's task window on them ([Dialogs, sheets and the slideshow](#dialogs-sheets-and-the-slideshow)). With more than one selected, Export's words say how many. Ctrl+E reveals it and Return then exports, where darktable's Ctrl+E exports at once with the current settings; **Export Again** does that, on Ctrl+Shift+E.
 
 #### Edit
 
@@ -1303,12 +1303,15 @@ Every dialog is a proper system modal window, and every confirmation the system'
 - Windows' owner disabled while a modal window of the host is open (`platform::owner_enabled`).
 - X11's native modality is [still to build](#still-to-build).
 
+**Planned:** task windows, the host's resizable modal windows that send the session commands, Import's first and Print's later ([Task windows](#task-windows), decision 113).
+
 ### The dialog windows
 
 | | macOS | Windows | Linux, X11 | Linux, Wayland |
 | --- | --- | --- | --- | --- |
 | Customise tabs, the prompts for a name | A sheet on the window, the Mac's own form for a task on it | An owned window, its owner disabled while it is open | A dialog window transient for the main window, its modal state set | A toplevel whose parent is the main window, its modality kept by the app |
 | Settings | A window of its own, modeless, leaving the main window taking input, as Apple's Settings windows are | As above | As above | As above |
+| Import, later Print: the task windows (planned) | A window of its own, as Settings', but modal: the main window's child, kept in front of it, resized from its edges | An owned window, its owner disabled, resized from the bands inside its edges | A dialog window, its modal state set when X11's hints are built, resized from the bands | A toplevel whose parent is the main window, its modality kept by the app, resized from the bands |
 | The frame | A sheet has none; a window AppKit's title bar, minimise and zoom dimmed, as Apple asks of Settings | Decorations off, the system's undecorated shadow and Windows 11's rounded corners, and the host's strip, with the window's title and its close, no icon (decision 69) | Decorations off and the host's strip (decision 69) | As X11 |
 | Who keeps the main window's input from it | AppKit | Windows, the owner being disabled | The app, as X11 leaves it to the client | The app, as the protocol leaves it to the client |
 | Where it opens | A sheet where AppKit puts it, centred over the window with the whole window dimmed behind it, AppKit's own look (macOS 27 hangs no sheet under the Toolbar); Settings' window where the user last left it, kept in settings, and centred on the main window the first time or where that place is on no screen now | Centred on the main window, inside its monitor's work area | The same, unless the window manager places it | Where the compositor places it: Mutter and KWin centre a modal dialog on its parent |
@@ -1366,7 +1369,7 @@ Where winit cannot:
   - Tab and F6 stay inside it. The view's keys rest (`State::dialog`).
 - **Scale.** Each window takes its own monitor's scale, times the interface's, the main window's zoom factor, which is set on every dialog's context. A dialog moved to another monitor follows that monitor's scale, through `WM_DPICHANGED` on Windows.
 - **Accessibility.** Each dialog window has its own AccessKit adapter and tree, its content under a node of role Dialog named by its title, since egui's root node has no name (egui issue #8785). The window's title is the dialog's, translated.
-- **Size and place** come from the dialog's design and are never kept between runs, but for Settings' window on the Mac and the jobs window. Those open where the user last left them, kept in settings (`settings_window.position` and `jobs_window.position`, each with its scale factor) and restored on its monitor as the main window's place is; centred over the main window the first time or where that place is on no screen now.
+- **Size and place** come from the dialog's design and are never kept between runs, but for Settings' window on the Mac and the jobs window, and the size alone of the log window and, planned, of a task window (`import.window_size`; [Task windows](#task-windows)). Those open where the user last left them, kept in settings (`settings_window.position` and `jobs_window.position`, each with its scale factor) and restored on its monitor as the main window's place is; centred over the main window the first time or where that place is on no screen now.
 
 #### The menus while a dialog is open
 
@@ -1392,7 +1395,8 @@ One helper builds every dialog and modal window, on every platform, without dupl
 - `look`, the colour its window is cleared to and the margin round its content; every dialog's window takes its content's size, measured as it is drawn, but the log window's, which says how it is resized (`resize`, `sized`);
 - `keys(os)`, what Escape, Cmd+W and Cmd+. do in its window (each closes it as its Cancel), the host applying them after the content, so a field typed in or a list of its own keeps Escape;
 - `show(&mut Ui)`, its content, returning what it asks of the app (`Output`), whether it closes, and whether a list of its own holds Escape;
-- `placed`, what the app keeps of where its modeless window was left, for the dialogs whose place is kept.
+- `placed`, what the app keeps of where its modeless window was left, for the dialogs whose place is kept;
+- planned for task windows (decision 113), each with a default that does nothing: `hand`, what the app hands the dialog open (the library's events, the folder chooser's answer), and `closing`, called once as its window goes, however it goes.
 
 The host draws any dialog the same way (`dialog_host::draw`, which the tests run in a harness of their own). Each platform's part of each form is in one place, `dialog_host::platform`: `platform::form` decides the form a dialog gets on each platform, a pure function tested for macOS, Windows and Linux on any host, and `platform::attributes` what its window is made with.
 
@@ -1402,6 +1406,7 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
 | Save as Preset…, Rename Preset | Sheet | AppKit's sheet | Modal | Modal | All three close it, Escape from the name field too |
 | Settings | Modeless on the Mac, Modal elsewhere | Modeless, where it was last left | Modal, with Close | Modal, with Close | Escape alone, but on the Mac, where none (Cmd+W is Close Window's) |
 | The jobs window | Modeless | Modeless, where it was last left | The same | The same | None (Cmd+W is Close Window's on the Mac) |
+| Import, planned: `task::TaskWindow` | Modal | Modal, resizable, the main window's child | Modal, resizable | Modal, resizable | All three close it, the innermost first |
 
 | Form | macOS | Windows | Linux, X11 | Linux, Wayland |
 | --- | --- | --- | --- | --- |
@@ -1503,6 +1508,38 @@ flowchart LR
 
 **Built** (`crates/app/src/log_window.rs`, `apertrust_base::log::Kept`): all of the above, tested in kittest (the empty state and its button, the filters, Copy's text, following the end and the pill, the layout at the least size and at a large one, snapshots in the dark theme). Not built: Cmd/Ctrl+F to find in the lines, Cmd/Ctrl+C on selected lines, the newest line announced politely to screen readers while followed.
 
+### Task windows
+
+A task window is a dialog of the host for a place to work: Import's, holding [the Import sheet](#sheets), first, and Print's when Print is designed (decision 113, planned). It is modal to the main window, resizable, sized from the main window and kept at the size the person leaves it; it sends the session commands through a sender of its own and takes in what the app hands it.
+
+```mermaid
+flowchart LR
+    App["the app's frame"] -->|"Dialogs::hand: the library's events, the folder chosen"| Window["TaskWindow: a Dialog holding a task::Content"]
+    Window -->|"Session::sender: commands, numbered"| Engine[("the engine's session")]
+    Engine -->|"events"| App
+    Window -->|"Output::Task: settings, groups, column, job started, folder chooser, size"| App
+```
+
+- **The form** is decision 41's modal window, asked as `Form::Modal`: on the Mac a window of its own, as Settings' is, AppKit's title bar with its title and close button, minimise and zoom dimmed, moved freely and to another monitor, the main window's child window (`keep_above` in `apertrust-display`, planned), so it stays in front of it and shares its Space in full screen; an owned window on Windows, its owner disabled; a dialog window on X11 and a toplevel with the main window as its parent on Wayland; on Windows and Linux framed by the host (decision 69) and resized from the bands inside its edges, as the log window is. The app keeps the main window's input on the Mac and Linux, a press on it bringing the task window forward.
+- **The main window under it** is as under any modal dialog: its input taken, the view's keys, the Toolbar's actions and every action that opens a dialog resting; it keeps drawing, the jobs spinner moving, and View › Jobs stays, from the Mac's menu bar and from Ctrl+Shift+J in the task window. Close Window closes the task window while it has the focus; Quit closes it as its Close does, then leaves as always.
+- **One dialog at a time:** a task window takes the host's dialog slot, which Settings' modeless window on the Mac takes too; where that is open as a modal dialog is asked, Settings closes first, every change kept as made, then the dialog opens. On Windows and Linux Settings is modal, and Import… rests under it.
+- **What rises from it:** the alerts it asks, and the system's file and folder choosers, parented to it (`AppDialogs::parent`), never to the main window behind it.
+- **Its title** is its window's: AppKit's title bar on the Mac, the host's strip on Windows and Linux, which shows `Dialog::title` each frame, the window's own title following it; the content draws none.
+
+| Size | Rule |
+| --- | --- |
+| At first | 85% of the main window's content area on each axis, at least 1024 by 720 points; the whole window, the host's strip on Windows and Linux included, held within 90% of its monitor's work area, which wins over the 1024 by 720; never below the least, which wins over the cap. A 1440 by 900 main window opens Import's at 1224 by 765; Settings' is 960 wide |
+| Least | The content's (`Content::least`): Import's 500 by 560, the room its sheet had below the Toolbar in the least main window, so [its narrow-window rules](#sizes-and-small-windows) hold unchanged |
+| Kept | The size it is left at, in whole points without the host's frame, `<task>.window_size` (owner `app`; `import.window_size`), held to the least and the work area as it opens next, as darktable keeps its import dialog's |
+| Place | Not kept: centred on the main window at every opening, Wayland's where the compositor puts it |
+
+**The API,** each addition with a default so the other dialogs are unchanged:
+
+- `apertrust_engine::session::Sender`, from `Session::sender()`: a handle that can be cloned, numbering with `Session::send` on one counter, the number and the queueing under one lock ([session-protocol.md](session-protocol.md#the-in-process-session)).
+- `Dialog::hand(task::Handed)`, the library's events for its commands (`Handed::Library`, `Reaction::Import` today) and the folder chooser's answer (`Handed::Folder`), handed by `Dialogs::hand`, which asks its window for a frame; `Dialog::closing`, called once as its window goes, however it goes.
+- `Output::Task(id, task::Asked)`: `Settings` written at once by their keys, `Groups` opened or closed, `Column`, the column's width, `Started`, the job it started, taken before the frame's events so the jobs window and Quit's wait follow it, `ChooseFolder`, and `Sized`.
+- `task::Content`, the app's sheet content moved to `task.rs` (`id`, `title`, `least`, `show`, `receive`, `closing`, `folder_chosen`), drawn with the settings as the window opened and no mirror; `task::TaskWindow` implements `Dialog` once for every task; `App::open_task` opens one; `task::opening_size` is the size at opening, one pure function.
+
 ### Still to build
 
 Spike D1 tried one native modal test dialog through the host, on every platform. The host, the Mac's sheets and alerts, Windows' and Wayland's modality and Linux's drawn alerts are built on its result. What is left, in order:
@@ -1512,18 +1549,21 @@ Spike D1 tried one native modal test dialog through the host, on every platform.
 
 X11 keeps the dialog window type and the app's input blocking. Its `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL` are later work, when a concrete compatibility problem calls for them.
 
-Import and Print are full-window sheets inside the main window, drawn by the design system rather than the dialog host (decisions 37, 41 and 86; [Sheets](#sheets)): they take the window's size for their thumbnails or the page preview, and are places to work rather than dialogs. Export is a tool of the Photos tab ([The Export tool](#the-export-tool), decision 90), and a dialog of the host until the tool replaces it.
+Import and Print are task windows of the dialog host (decisions 37, 41, 86 and 113; [Task windows](#task-windows)), planned: each needs more room than a dialog for its thumbnails or its page preview and is a place to work. Until Import's window is built, its sheet is drawn over the main window below the Toolbar ([Sheets](#sheets)). Export is a tool of the Photos tab ([The Export tool](#the-export-tool), decision 90).
 
 ## Sheets
 
-Import… opens a sheet, full-window inside the main window (decision 86, planned): a sheet bar, the Browser's grid with check boxes, a column holding one tool, Import, and a footer. Its content is [the Import sheet](#the-import-sheet)'s; the frame is general, so Print may take it when it is designed. Export is not a sheet but a tool of the Photos tab ([The Export tool](#the-export-tool), decision 90). The wireframe's Import sheet board draws it.
+Import… opens the Import sheet in a window of its own, a [task window](#task-windows) of the dialog host, modal to the main window (decisions 86 and 113): a sheet bar, the Browser's grid with check boxes, a column holding one tool, Import, and a footer. Its content is [the Import sheet](#the-import-sheet)'s; the frame is general, so Print may take it when it is designed. Export is not a sheet but a tool of the Photos tab ([The Export tool](#the-export-tool), decision 90). The wireframe's Import sheet board draws it.
 
-- **Drawn by the design system** on `panel`, the same on every platform: never one of AppKit's sheets, nor a window of the dialog host. It covers the window below the Toolbar.
-- **Built in this order** ([roadmap.md](roadmap.md#export)): the setting rows, shared with the Export tool; then the sheet frame with Import's first slice, 20a1 ([The Import sheet](#the-import-sheet)), its footer's Help drawn disabled, its tooltip "Comes in a later version", until Help (decision 97) is built; then the rest, day headings, Checked only, Sort, Zoom and Keep open with 20a2, none of the four drawn until then, the larger look with 20b and presets with 20c.
+- **Drawn by the design system** on `panel`, the same on every platform, over the window's whole content, below the host's strip on Windows and Linux.
+- **Its window,** planned: modal and resizable, on the Mac a window of its own as Settings' is, kept in front of the main window, and on Windows and Linux a window framed by the host. It opens at 85% of the main window, at least 1024 by 720 points and at most 90% of the screen's work area, resizes from 500 by 560, and opens next at the size it was left at (`import.window_size`) ([Task windows](#task-windows)).
+- **Its heading** is the window's title ("Import · EOS_DIGITAL"), in AppKit's title bar on the Mac and the host's strip on Windows and Linux; the bar starts with its counts.
+- **Built for now** over the main window below the Toolbar, in an area of the main window's own, the shell's state resting the view, until the window is built ([Modality](#modality)).
+- **Built in this order** ([roadmap.md](roadmap.md#export)): the setting rows, shared with the Export tool; then the sheet frame with Import's first slice, 20a1 ([The Import sheet](#the-import-sheet)), its footer's Help drawn disabled, its tooltip "Comes in a later version", until Help (decision 97) is built; then its task window (decision 113; [roadmap.md](roadmap.md#export)): the engine's sender, the host's hooks, the frame drawn for a window, Import moved into its window and its size kept; then the rest, day headings, Checked only, Sort, Zoom and Keep open with 20a2, none of the four drawn until then, the larger look with 20b and presets with 20c.
 - **Built in the design system** (`components::Sheet`, `Checks`, `GridCell::check`; [crates.md](crates.md)): the frame's four regions, the grid's choosing by check boxes with its gestures and keys, the cell's mark slot and half-strength picture, the column's width and its giving way, the footer with Help drawn disabled, the frame's keys and what screen readers hear. Not drawn yet, coming with 20a2: the bar's Checked only, Sort and Zoom, the footer's Keep open and the grid's day headings, with no room kept for them; the Select buttons are the caller's, Select new among them.
 
 ```text
-┌ Toolbar: its actions at rest; the jobs spinner and the window's controls live ─────────────────────┐
+┌ the window: on the Mac a sheet, the heading in the bar; elsewhere the host's strip holds it ───────┐
 ├ sheet bar ─────────────────────────────────────────────────────────────────────────────────────────┤
 │ Import · EOS_DIGITAL  412 photos, 198 imported before  Select new  Select all  Select none         │
 │                                          Checked only   Sort: Capture time ⌄  Zoom ⌄  Hold W …     │
@@ -1553,7 +1593,7 @@ Import… opens a sheet, full-window inside the main window (decision 86, planne
 | **The footer** | 52 points across the sheet, a hairline above | A Help button at its start, as Settings' footer has ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)); the summary on two lines; Keep open, Close and the primary button at its end |
 
 - **The column sits on the Tools panel's side,** the right or the left as the Tools panel is ([Its position](#its-position)), the grid taking the rest of the window beside it: opening a sheet, a tool appears where tools were, and reading down the column ends above the primary button. With the Browser at the right or the bottom, the column still follows the Tools panel.
-- **Why 440:** the export rows were measured at 415 points (the path row, Polish's print size row at 407), and Import's path rows, their labels above their fields, are as wide; at 320 the default patterns are cut, Subfolder's `$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)` losing the part that varies. A 1280-point window still leaves the grid about 840 points, seven Medium cells across.
+- **Why 440:** the export rows were measured at 415 points (the path row, Polish's print size row at 407), and Import's path rows, their labels above their fields, are as wide; at 320 the default patterns are cut, Subfolder's `$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)` losing the part that varies. A 1280-point Import window still leaves the grid about 840 points, seven Medium cells across.
 - **The interface scale** multiplies all of it.
 
 ### Choosing photos
@@ -1682,7 +1722,7 @@ The Import tool's presets hold the settings the tool owns, as darktable's import
 | Return | Import name being typed in | Commits it, then presses the primary button, when enabled |
 | Return | A path field being typed in: Folder, Subfolder, File name | Commits it, or takes the variable chosen in its open list; presses nothing |
 | Ctrl+Return (Cmd+Return) | Anywhere in the sheet but an open list, whose keys are its own | The primary button, when enabled |
-| Esc, Cmd+., Cmd+W | The sheet | The innermost first (a list, a menu, the variable list, a field being typed in), then the sheet, keeping its settings and dropping its checks |
+| Esc, Cmd+., Cmd+W | The sheet | The innermost first (a list, a menu, the variable list, a field being typed in), then the sheet and its window, keeping its settings and dropping its checks, as Close and the close of the host's strip do |
 | Alt+↓ | A path field focused | Opens its ⌄ |
 | F6, Shift+F6 | The sheet | Three regions: the bar and the grid, landing on the active cell; the column; the footer |
 
@@ -1692,15 +1732,18 @@ The Import tool's presets hold the settings the tool owns, as darktable's import
 
 ### Modality
 
-- **While a sheet is open,** the view's keys and the Toolbar's actions rest, drawn at rest, not greyed, and the menus that act on the view are disabled; the window can still be moved, resized, minimised and closed.
-- **The jobs spinner stays live,** and View › Jobs still opens the jobs window, so a running import or export is watched while the next import is set up.
-- **One sheet at a time;** Export… and Export Again rest under it, as the view's actions do. An alert the sheet asks is the main window's: an `NSAlert` sheet on the Mac, a task dialog owned by it on Windows, Apertrust's alert on Linux; its Cancel returns to the sheet as it was.
-- **Closing the window** with a sheet open closes the sheet first; Quit asks only when a job runs, as always.
-- **Built in the app** (`sheet.rs`; [crates.md](crates.md)): a sheet over the window below the Toolbar, the shell's state resting the view's keys, the items that act on the main window or its photo and what opens a dialog, the Toolbar's actions drawn as they are, at rest under the pointer and held down (`ToolbarButton::at_rest`), and taking no press, the jobs live, and Close Window, the window's close button and the drawn close closing the sheet first; its column's width kept in `import.column_width`; and the footer's buttons in the platform's order, KDE's the primary first, told apart by `XDG_CURRENT_DESKTOP` naming KDE, read once at start (`sheet::order`).
+In its window (decision 113, planned), the Import sheet is modal as any modal dialog of the host is ([Task windows](#task-windows)):
+
+- **While its window is open,** the main window takes no input: the owner is disabled on Windows, and the app takes it on the Mac and Linux, a press on the main window bringing the Import window forward, which on the Mac stays in front of it as its child; the main window's close button rests on the Mac. The view's keys, the Toolbar's actions and every action that opens a dialog rest, Export… and Export Again among them; the main window keeps drawing.
+- **The jobs spinner keeps moving,** and View › Jobs still opens the jobs window beside it, from the Mac's menu bar and from Ctrl+Shift+J pressed in the Import window, so a running import or export is watched while the next import is set up.
+- **One dialog at a time:** none opens over it but the alerts and the folder chooser it asks, which rise from its window: an `NSAlert` as a sheet on it on the Mac, a task dialog owned by it on Windows, Apertrust's alert over it on Linux; Cancel returns to the sheet as it was. Where Settings' modeless window is open on the Mac as Import… is chosen, Settings closes first, every change kept, since both take the host's one dialog slot; on Windows and Linux Settings is modal, and Import… rests under it.
+- **Close Window** closes it while it has the focus, as Close does; **Quit** closes it as Close does, then leaves, asking only where a job runs, as always.
+
+**Built for now,** over the main window (`sheet.rs`; [crates.md](crates.md)): the sheet drawn over the window below the Toolbar, the shell's state resting the view's keys, the items that act on the main window or its photo and what opens a dialog, the Toolbar's actions drawn as they are, at rest under the pointer and held down (`ToolbarButton::at_rest`), and taking no press, the jobs live, and Close Window, the window's close button and the drawn close closing the sheet first; its column's width kept in `import.column_width`.; the access keys of Close and the primary button; and the footer's buttons in the platform's order, KDE's the primary first, told apart by `XDG_CURRENT_DESKTOP` naming KDE, read once at start (`sheet::order`).
 
 ### Screen readers
 
-- The sheet is a region named by its heading, "Import, EOS_DIGITAL", under a dialog-role node.
+- The sheet is a region named by its heading, "Import, EOS_DIGITAL", under its window's dialog node, which the host names by the window's title.
 - The grid is a list named by its source, count and checks ("EOS_DIGITAL, 412 photos, 209 checked"); each day heading a group named by its day, its check box "Check every photo of Saturday 15 November" with its mixed state; each cell a list item named by its file, its check box a CheckBox "Import DSCF1033.RAF", described by the destination mark's words.
 - The larger look is announced politely as each photo shows: its name, its capture time and whether it is checked.
 - The bar is a toolbar ("Import grid bar"), Checked only a toggle button; the Import tool is a section, as in the Tools panel.
@@ -1708,13 +1751,15 @@ The Import tool's presets hold the settings the tool owns, as darktable's import
 
 ### Sizes and small windows
 
-| Window | The sheet's room, less the Toolbar, the bar and the 52-point footer | Column | Grid |
+The sheet takes its window's content, the host's strip aside on Windows and Linux; every rule below is the Import window's size (decision 113). Built for now, the same rules run on the main window's room below the Toolbar.
+
+| Import window | The grid's height, less the bar and the 52-point footer | Column | Grid |
 | --- | --- | --- | --- |
-| 1440 × 900, a 13-inch Mac | About 768 high | 440 | About 1000 wide: eight Medium cells |
-| 1280 × 720, Windows at 150 % | About 540 high | 440; the column scrolls | About 840: seven Medium cells |
+| 1224 × 765, the first opening over a 1440 × 900 main window | About 673 | 440 | About 784 wide: six Medium cells |
+| 1088 × 605, over a 1280 × 720 main window on a 1920 × 1080 screen at 150 %, held to 90% of its 1280 × 672 work area | About 513 | 440 | About 648: five Medium cells |
 | 960 wide | — | 440 | About 520: four Medium cells; the Select buttons fold into Select ▾ |
 | 800 wide | — | Narrows from 440 towards 296 once the grid is down to two cells | Two cells or more |
-| 500 × 600, the planned least window (decision 39) | About 468 high | 296 | The 204 left: two Small cells, shown at Small without changing the kept Zoom; Checked only, Sort and Zoom as icons, the W hint an icon button (Lucide's `scan-eye`) held as the hint is |
+| 500 × 560, the window's least | About 468 | 296 | The 204 left: two Small cells, shown at Small without changing the kept Zoom; Checked only, Sort and Zoom as icons, the W hint an icon button (Lucide's `scan-eye`) held as the hint is |
 
 - **The column and the grid scroll on their own;** the bar and the footer always stay in view.
 - **The footer narrows** by cutting the summary's path, keeping its count and size; Keep open, Close and the primary button are never cut, and Keep open keeps its words.
@@ -2249,7 +2294,7 @@ No test can make these:
 
 ## The Import sheet
 
-Planned, Phase 3's step 20 in slices 20a1 to 20d (decision 85; [roadmap.md](roadmap.md#the-librarys-steps)): 20a1 the library's side, `apertrust-cli import` and a simple sheet together, after step 19's checked copy; 20a2 the rest of the sheet, with steps 10 and 12; 20b metadata, filters, non-raws, the larger look and Verify the copies; 20c presets, the recents, the card noticed and Eject; 20d Backup. darktable's copy & import (`src/libs/import.c` at the reference release), row for row under Apertrust's words, on the sheets' frame ([Sheets](#sheets), decision 86): the source's photos in the Browser's grid, checked to import, beside one tool, Import. Its library side, the listing, the check against the destination and the copy job, is [library.md](library.md#import-in-folder-mode)'s. The wireframe's Import sheet board draws it.
+Planned, Phase 3's step 20 in slices 20a1 to 20d (decision 85; [roadmap.md](roadmap.md#the-librarys-steps)): 20a1 the library's side, `apertrust-cli import` and a simple sheet together, after step 19's checked copy; 20a2 the rest of the sheet, with steps 10 and 12; 20b metadata, filters, non-raws, the larger look and Verify the copies; 20c presets, the recents, the card noticed and Eject; 20d Backup. darktable's copy & import (`src/libs/import.c` at the reference release), row for row under Apertrust's words, on the sheets' frame in a task window of its own ([Sheets](#sheets), [Task windows](#task-windows), decisions 86 and 113): the source's photos in the Browser's grid, checked to import, beside one tool, Import. Its library side, the listing, the check against the destination and the copy job, is [library.md](library.md#import-in-folder-mode)'s. The wireframe's Import sheet board draws it.
 
 - **Opened by** Ctrl+I (Cmd+I), File › Import…, the Toolbar's Import…, Collections' Import… (decision 90) and a camera card's banner ([A card opened as a folder](#a-card-opened-as-a-folder)) from 20a1, and [the start window](#the-start-window)'s Import… from 20a2, while no dialog or sheet is up. The Import tool lives in the sheet alone; the Tools panel has none (a Tools panel tool holding import's defaults is an [open question](#open-questions)). One photo and folder mode alike: Import never acts on what is open, and opens the destination as After import says, by default as the first photo lands; in 20a1 it opens when the copy ends, where at least one photo landed, whether the job finished, stopped or was cancelled, and not where nothing was copied.
 
@@ -2597,7 +2642,7 @@ The model's words:
 | Browser | The current folder's or album's thumbnails along the bottom, except under the Tools panel, or in a column at the window's left or right, with the browser bar at its left end at the bottom and along its top at a side ([below](#the-browser-bar)). Shown in every layout, Map too, and never hidden; one line of thumbnails or several ([below](#the-browser)) |
 
 - **A layout** (Photo; Map later) implements one trait: what the Viewer shows and the viewer bar's contents after the Map toggle. Everything else is the shell's and stays as it is when the layout changes: the photo's toggles and the Map toggle, the Browser, the Tools panel and its tabs, the keys and what they act on, the caption, the Toolbar and the menus. A new layout adds what the Viewer shows and the end of the viewer bar, and nothing more.
-- **Over the view** ([below](#dialogs-sheets-and-the-slideshow)): Settings and Customise tabs are dialogs, each a native window of its own (decision 41, [Dialogs and alerts](#dialogs-and-alerts)). About is Apertrust's own modal over the window. Import and Print are full-window sheets ([Sheets](#sheets)), and the slideshow plays full screen. Each is modal, and the view's keys rest under it ([Keyboard and actions](#keyboard-and-actions)). Export is not over the view but a tool of the Photos tab ([The Export tool](#the-export-tool)), modal to nothing.
+- **Over the view** ([below](#dialogs-sheets-and-the-slideshow)): Settings and Customise tabs are dialogs, each a native window of its own (decision 41, [Dialogs and alerts](#dialogs-and-alerts)). About is Apertrust's own modal over the window. Import and Print are task windows of the dialog host, Import's holding its sheet ([Task windows](#task-windows), [Sheets](#sheets)), and the slideshow plays full screen. Each is modal, and the view's keys rest under it ([Keyboard and actions](#keyboard-and-actions)). Export is not over the view but a tool of the Photos tab ([The Export tool](#the-export-tool)), modal to nothing.
 - **Everything in the Tools panel is a tool** (decisions 4 and 93): a processing tool, such as Exposure, or a utility tool, "utility" for short, such as the Photos tab's Collections, Scopes or History. A **section** is the Tools panel's block a tool is shown in, its header with its body.
   - Every section has its tool's id, a title message, header actions and a body.
   - The Tools panel lays out two lists of section ids per tab, its pinned sections and the rest, and a workspace is its tabs with those lists, the tools it hides and the sections that float over the Viewer, kept in its own file (decisions 83 and 96). Dragging a section's header, its ⋯ menu, keys, the workspace's file and Phase 3's visual editor all edit the current workspace's, so any section can sit in any tab, pinned or not, be hidden, or float ([Moving, pinning and floating sections](#moving-pinning-and-floating-sections)). The order is display order only, never the processing order.
@@ -2783,14 +2828,14 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
 
 ### Dialogs, sheets and the slideshow
 
-Import and Print are full-window sheets and the slideshow an action (decisions 37 and 86); Export is a tool of the Photos tab (decision 90). None is a layout: each of the others opens over the view and gives it back as it was. Every dialog is a proper system modal window, and every confirmation the system's own dialog (decision 41). About, and a future splash screen while the app loads, are the only exceptions, with the Toolbar's customise mode, a modal state within the main window ([The customise mode](#the-customise-mode)).
+Import and Print are task windows and the slideshow an action (decisions 37, 86 and 113); Export is a tool of the Photos tab (decision 90). None is a layout: each of the others opens over the view and gives it back as it was. Every dialog is a proper system modal window, and every confirmation the system's own dialog (decision 41). About, and a future splash screen while the app loads, are the only exceptions, with the Toolbar's customise mode, a modal state within the main window ([The customise mode](#the-customise-mode)).
 
 - **A dialog** (Settings, Customise tabs, and the prompts that ask for a name: Save as Workspace…, Rename Workspace…) is a native window of its own, modal to the window it rises from and of ordinary size, its content drawn by Apertrust's components in the theme. How each platform makes it modal is in [Dialogs and alerts](#dialogs-and-alerts).
-- **A confirmation** (Export's overwrite question, the quit alert, Delete Workspace… in Phase 3) is the system's alert: on the Mac an `NSAlert`, on Windows the task dialog. Linux has none for an app outside GTK and Qt, so there it is Apertrust's own alert in a dialog window ([Dialogs and alerts](#dialogs-and-alerts)). An alert a sheet asks is the main window's.
+- **A confirmation** (Export's overwrite question, the quit alert, Delete Workspace… in Phase 3) is the system's alert: on the Mac an `NSAlert`, on Windows the task dialog. Linux has none for an app outside GTK and Qt, so there it is Apertrust's own alert in a dialog window ([Dialogs and alerts](#dialogs-and-alerts)). An alert a task window asks rises from it.
 - **About** stays Apertrust's own modal over the window ([Help](#help)), and so will a splash screen while the app loads, once one is designed.
-- **A sheet** covers the window below the Toolbar, whose actions rest while it is open ([Sheets](#sheets)). Esc or Close closes it and keeps its settings for next time; F6 moves between its regions. It is drawn inside the main window, the same on every platform, not one of AppKit's sheets, which [Dialogs and alerts](#dialogs-and-alerts) calls the Mac's sheets. Import and Print are such sheets, since each takes the window's whole size for its thumbnails or its preview and is a place to work rather than a dialog.
+- **A task window** is a modal window of the dialog host the person resizes, opened at 85% of the main window and kept at the size left, the main window's Toolbar and view resting while it is open ([Task windows](#task-windows)): on the Mac a window of its own, as Settings' is, kept in front of the main window; a window framed by the host elsewhere. Esc or Close closes it and keeps its settings for next time; F6 moves between its regions. Import and Print are task windows, since each needs more room than a dialog for its thumbnails or its preview and is a place to work rather than a dialog; Import's holds the Import sheet ([Sheets](#sheets)), built for now over the main window below the Toolbar.
   - **Import** (by copy into a folder in Phase 3, decision 85): the card's or folder's photos, each with a check box that chooses whether it is imported, beside the Import tool. It runs in the background, in the Toolbar's jobs.
-  - **Print** (File › Print…, Ctrl+P; after Phase 5, no phase yet): the page preview at its start, with page navigation; at its end a settings column as wide as the Tools panel (printer, paper, layout, margins, size, sharpening, colour, copies, presets); Cancel and Print… at the bottom. Below about 800 points wide, the settings move under the preview.
+  - **Print** (File › Print…, Ctrl+P; after Phase 5, no phase yet): the page preview at its start, with page navigation; at its end a settings column as wide as the Tools panel (printer, paper, layout, margins, size, sharpening, colour, copies, presets); Cancel and Print… at the bottom. Below about 800 points wide, the settings move under the preview. A task window, as Import's (decision 113).
     - As decision 37 plans it, Print… first writes a print-ready file on every platform (a PDF or TIFF at size, through the printer's profile), and the system's print path follows platform by platform.
     - The preview is the engine's render through the printer profile, its out-of-gamut warning in patterns as well as colour.
     - Editing for the paper stays in the view, through a soft proof, so the sheet holds no editing controls.
@@ -5466,8 +5511,8 @@ The decisions this design rests on, by area; each decision record has the option
 | Toolbar | One a person customises, everything but the menu button, fixed at its start on Windows and Linux, the caption buttons and the traffic lights; one list of item ids per workspace, tools' actions offered in `ToolDefinition::toolbar` (decision 93); labels under the icons by default, Toolbar Labels app-wide; a right-click anywhere on it but the caption buttons opening the toolbar menu, but on the menu button where the Toolbar is the title bar, which opens the window's menu; arranged in the customise mode within the Toolbar, the rest of the window dimmed, or in the workspace's file (decisions 92 and 96; the list, the overflow, the labels, the toolbar menu and the minimum width built, the customise mode built; [The Toolbar](#the-toolbar)) |
 | Touch | One interface in two modes, Standard and Touch, Touch changing sizes, spacing and gestures, with two layout adaptations presenting the same parts (the portrait bottom sheet, Photos' Select mode); Interface in Settings › General and View › Touch Mode, Standard on the desktop, Touch on Android; no literal sizes, nothing only on hover, right-click, double-click or a modifier, sliders and pickers only through their components (decision 94) |
 | Popups | Native `NSMenu`s on the Mac for plain lists and context menus, from `apertrust-display`; drawn for what previews or holds controls, and on Windows and Linux; one popup service; the drawn ones on egui `Area`s, owning their plain keys while open through an egui plugin, drawn by `popup::show` once a frame (decision 40) |
-| Dialogs and alerts | Every dialog a native window of its own, modal to the window it rises from, hosted by the app beside eframe's window with its own egui context, AccessKit adapter and surface on the engine's device; made modal as each platform does it (on the Mac a sheet, and Settings alone modeless, a native window of its own; an owned window with its owner disabled on Windows; transient-for and the modal state on X11; a parent on Wayland, with modality kept by the app); confirmations the system's alerts through one alert service, `NSAlert` and the task dialog, Linux's Apertrust's own in a dialog window; About and a future splash screen Apertrust's own over the window (decision 41) |
-| Sheets | Import as a full-window sheet inside the main window, drawn the same on every platform: the sheet bar across it, the Browser's grid with check boxes as its choosing and day headings, W held for a larger look, a column on the Tools panel's side, 440 points by default, holding one tool, Import, its header with ↺, presets and ⋯ and its parts collapsible groups, every row a setting row, no free text, a problem a warning button with its fix; a footer with Help, a two-line summary, Keep open, Close and the primary button, which Return presses, in Import name too; a problem's field in `error` text, never outlined; a tool in one place (decision 86, planned; [Sheets](#sheets)) |
+| Dialogs and alerts | Every dialog a native window of its own, modal to the window it rises from, hosted by the app beside eframe's window with its own egui context, AccessKit adapter and surface on the engine's device; made modal as each platform does it (on the Mac a sheet, and Settings alone modeless, a native window of its own; an owned window with its owner disabled on Windows; transient-for and the modal state on X11; a parent on Wayland, with modality kept by the app); confirmations the system's alerts through one alert service, `NSAlert` and the task dialog, Linux's Apertrust's own in a dialog window; About and a future splash screen Apertrust's own over the window (decision 41); Import and Print task windows, modal and resizable, at 85% of the main window, at least 1024 by 720 points, their size kept, sending the session commands through a sender of their own (decision 113, planned; [Task windows](#task-windows)) |
+| Sheets | Import's sheet in a task window of the dialog host, its heading the window's title, drawn the same on every platform (built for now over the main window below the Toolbar): the sheet bar across it, the Browser's grid with check boxes as its choosing and day headings, W held for a larger look, a column on the Tools panel's side, 440 points by default, holding one tool, Import, its header with ↺, presets and ⋯ and its parts collapsible groups, every row a setting row, no free text, a problem a warning button with its fix; a footer with Help, a two-line summary, Keep open, Close and the primary button, which Return presses, in Import name too; a problem's field in `error` text, never outlined; a tool in one place (decisions 86 and 113, the window planned; [Sheets](#sheets)) |
 | Export | darktable's export module row for row as one utility, last in the Photos tab: Storage and Format options always open, Global options collapsible and open at first, Metadata and Multi-preset export closed; presets in its header, the preset in use starting the summary; the selection, else the active photo; Ctrl+E revealing it, Export Again on Ctrl+Shift+E; D1 to D18, For sharing and Full size JPEG built in (decision 90), built so far as the Photos tab's last section for the active photo, with no presets; its feedback lines, the jobs window (decision 57); built on the session's export job, a `UserExport` job of darktable's control jobs (decision 57), darktable's size and resample, JPEG and PNG in Rust, each file written beside its name and renamed into place, its settings `export.*` settings and its presets `.appreset` files in `presets/export/` (decisions 56 and 106; [The Export tool](#the-export-tool)) |
 | The engine and the window | eframe on the app's own event loop, the engine's submit gate held round each of its callbacks (`Gated`), so the window's surface is never reconfigured while the engine submits; during a resize the last frame scaled, the photo's new size sent once the window has kept it for 150 ms (decision 18) |
 | Menus | One model from the registry: the Mac's native menu bar through muda; on Windows and Linux one menu button at the Toolbar's very start, the app's icon or ☰ as a setting chooses, opening the menus drawn by egui through the popup service; the registry owns every key (decision 39) |
