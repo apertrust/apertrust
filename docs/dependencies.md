@@ -123,7 +123,7 @@ With Use the system's title bar on, GNOME on Wayland, which draws no decorations
 
 ### The main window's shadow on Wayland: rustix
 
-Planned (decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland)). `apertrust-display` draws the main window's shadow on Wayland into shared-memory buffers, a memfd made through rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), the workspace's version with its `fs` feature, which `apertrust-base` uses already, so it becomes a direct dependency of `apertrust-display` on Linux alone and adds nothing to the tree. The surfaces go through wayland-client, which the crate has already, over the platform's libwayland loaded at run time.
+Decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland). `apertrust-display` draws the main window's shadow on Wayland into shared-memory buffers, a memfd made through rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), the workspace's version with its `fs` feature, which `apertrust-base` uses already, so it is a direct dependency of `apertrust-display` on Linux alone and adds nothing to the tree. The surfaces go through wayland-client, which the crate has already, over the platform's libwayland loaded at run time.
 
 - **Not used:** smithay-client-toolkit's shared-memory pool, which would make it a direct dependency pinned to winit's exact version; a patched winit from a fork, a git dependency `deny.toml`'s `unknown-git` refuses and off crates.io.
 
