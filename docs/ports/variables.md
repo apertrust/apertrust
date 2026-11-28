@@ -139,6 +139,7 @@ Formats are C's, in the C locale ([Deliberate differences](#deliberate-differenc
 | `SEQUENCE` | `%.*u` of the photo's number plus the start less 1, 4 digits and a start of 1 by default | the same |
 | `USERNAME` | `g_get_user_name()` | the person's login name |
 | `FOLDER.HOME`, `HOME_FOLDER`, `HOME`; `FOLDER.PICTURES`, `PICTURES_FOLDER`; `FOLDER.DESKTOP`, `DESKTOP_FOLDER`, `DESKTOP` | the home folder; Pictures, or home's `Pictures`; the desktop, nothing where the system has none | the same, which the export fills |
+| `FOLDER.OPEN`, `OPEN_FOLDER` | none | Apertrust's own: the folder open in the app, which the client sends in `Places`, nothing where none is; Import's Folder by default, the default folder where none is open (decision 85) |
 | `STARS`, `RATING.ICONS`, `RATING_ICONS`, `Xmp.xmp.Rating` | the star rating, -1 rejected, and as ★ | nothing here: no ratings yet (D7) |
 | `LABELS.ICONS`, `LABELS_ICONS`, `LABELS.COLORICONS`, `LABELS_COLORICONS` | colour labels as coloured dots, in the image information only | nothing here, as in darktable's export |
 | `LABELS` | colour labels as text | nothing here: no labels yet (D7) |
@@ -233,14 +234,15 @@ An empty path is File on disk's to refuse (`disk::Error::Empty`).
 - darktable's description in English as its list shows it ("$(SEQUENCE[n,m]) - sequence number, n: number of digits, m: start number");
 - why it has no value here, where it has none.
 
-darktable's own "darktable name" and "current darktable version" are listed as `APERTRUST.NAME`, "Apertrust name", and `APERTRUST.VERSION`, "current Apertrust version".
+darktable's own "darktable name" and "current darktable version" are listed as `APERTRUST.NAME`, "Apertrust name", and `APERTRUST.VERSION`, "current Apertrust version". Apertrust's own `FOLDER.OPEN`, "folder open in the app", follows `FOLDER.DESKTOP`.
 
-Then come the default metadata fields that are not internal, in their display order, each "from metadata" (`dt_gtkentry_variables_add_metadata()`): eight, darktable's image id being internal. 94 in all. The descriptions' translations for the dialog are planned.
+Then come the default metadata fields that are not internal, in their display order, each "from metadata" (`dt_gtkentry_variables_add_metadata()`): eight, darktable's image id being internal. 95 in all. The descriptions' translations for the dialog are planned.
 
 ## Deliberate differences
 
 - **D8's refusals**, above, where darktable expands an unknown variable to nothing, leaves a variable it cannot close as text, or drops a character it does not know. darktable's own tests expand some such patterns; restated, they are refused ([Test plan](#test-plan)). Two of them are planned to become warnings ([D8](#d8-what-stops-a-pattern)).
 - **The legacy names are names of their own:** `TITLE`, `DESCRIPTION`, `PUBLISHER`, `CREATOR` and `RIGHTS` take operations, so `$(TITLE-untitled)` reads the title, where darktable replaces only `$(TITLE)` whole and takes `$(TITLE-untitled)` as an unknown name, always "untitled". With no title yet, both give "untitled", as darktable's own recursive tests expect. An escaped `\$(TITLE)` gives `$(TITLE)`, where darktable's gives `$(Xmp.dc.title)`.
+- **`FOLDER.OPEN` and `OPEN_FOLDER`,** names darktable has not: the folder open in the app, Import's Folder by default where darktable's base folder is `$(PICTURES_FOLDER)/Darktable`, listed after the person's folders (decision 85). In darktable they are unknown names.
 - **Only darktable's nine metadata fields:** a field the person added in darktable is an unknown variable.
 - **The C locale:** month names, AM and PM, and `%x` and `%X` as the C locale writes them ("Jul", "07/20/17"), where darktable takes the system's locale. darktable also translates "yes", "no" and "no info". Planned: the names follow the interface language, through CLDR's data with ICU4X, as the interface's numbers do.
 - **No milliseconds in `$(DATE)`:** darktable adds them under its `lighttable/ui/milliseconds`, off by default; Apertrust has no such setting.
