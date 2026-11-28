@@ -45,6 +45,11 @@
 //! through wayland-client over winit's own display and toplevels, the app keeping the
 //! dialog modal.
 //!
+//! On Wayland, where the app draws the window's frame, [`window_shadow`] draws the main
+//! window's shadow in subsurfaces outside it, which no compositor draws round a window that
+//! decorates itself (decision 39), let go of as the event loop ends
+//! ([`end_window_shadow`]).
+//!
 //! On macOS the popup service's plain lists are AppKit's menus (decision 40):
 //! [`pop_up_menu`] shows one from the run loop and answers with the item chosen.
 //!
@@ -69,7 +74,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the instance's named pipe, its server's user and the foreground right; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent and activate a window with a token"
+    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the instance's named pipe, its server's user and the foreground right; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface"
 )]
 
 mod alert;
@@ -80,6 +85,7 @@ mod menu_bar;
 mod motion;
 mod opened;
 mod popup_menu;
+mod shadow;
 mod title_bar;
 
 pub use alert::{AlertButton, ButtonRole, begin_alert};
@@ -94,6 +100,7 @@ pub use opened::{
     take_reopened,
 };
 pub use popup_menu::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu, pop_up_menu};
+pub use shadow::{Shadow, end_window_shadow, window_shadow};
 pub use title_bar::{
     DoubleClick, DragEvent, DragStart, WindowButtons, content_never_moves_window,
     place_window_buttons, start_window_drag, title_bar_double_click, zoom_window,
@@ -121,6 +128,12 @@ pub enum Error {
     #[cfg(target_os = "linux")]
     #[error("Wayland globals: {0}")]
     WaylandGlobals(#[from] wayland_client::globals::GlobalError),
+    #[cfg(target_os = "linux")]
+    #[error("Wayland events: {0}")]
+    WaylandDispatch(#[from] wayland_client::DispatchError),
+    #[cfg(target_os = "linux")]
+    #[error("the window's shadow's memory: {0}")]
+    ShadowMemory(#[from] std::io::Error),
     #[error("no Metal layer")]
     NoMetalLayer,
     #[error("the view is in no window")]
