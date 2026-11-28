@@ -32,7 +32,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Windows is not called for now (decision 70): on WARP the suite ran past two hours even
     # in release and one test at a time. What it needs is kept here for when it runs again.
-    timeout-minutes: ${{ startsWith(matrix.os, 'windows') && 360 || 40 }}
+    timeout-minutes: ${{ startsWith(matrix.os, 'windows') && 360 || 90 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free disk space
