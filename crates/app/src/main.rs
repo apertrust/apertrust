@@ -3188,7 +3188,7 @@ impl Shell {
                 let words = recent.kind.label(&tr, &name);
                 let path = recent.path.display().to_string();
                 let tip = match recent.missing {
-                    Some(missing) => format!("{}\n{path}", library::missing_words(ctx, missing)),
+                    Some(missing) => format!("{}\n{path}", library::missing_words(&tr, missing)),
                     None => path,
                 };
                 let path = recent.path.to_owned();
@@ -4427,10 +4427,11 @@ impl Shell {
     }
 
     /// Asks for the Import window (decisions 85, 86 and 113) with the import settings kept,
-    /// its tool's groups as the person left them, the keys `--conf` gives and Source's place
-    /// and folder last used, which the app opens ([`App::open_task`]), choosing the card
-    /// Open Import opens it for, else the card marked. It never acts on what is open, one
-    /// photo and folder mode alike, but `$(FOLDER.OPEN)` is the folder the Browser shows.
+    /// its tool's groups as the person left them, the keys `--conf` gives, Source's place
+    /// and folder last used and the recent folders for Folder's ⌄, which the app opens
+    /// ([`App::open_task`]), choosing the card Open Import opens it for, else the card
+    /// marked. It never acts on what is open, one photo and folder mode alike, but
+    /// `$(FOLDER.OPEN)` is the folder the Browser shows.
     fn open_import(&mut self) {
         let places = Places {
             open_folder: self.folder_open.clone(),
@@ -4442,13 +4443,24 @@ impl Shell {
             .get(apertrust_tools::utility::import::ID)
             .cloned())
         .unwrap_or_default();
+        let recents = (self.recent_folders().into_iter())
+            .map(|recent| import::tool::Recent {
+                path: recent.path.to_owned(),
+                failed: match recent.missing {
+                    Some(library::Missing::Failed(why)) => Some(why.to_owned()),
+                    _ => None,
+                },
+                gone: recent.missing == Some(library::Missing::Gone),
+            })
+            .collect();
         let marked = self.card.as_ref().map(|card| card.mount_point.as_path());
         let card = self.card_come.as_deref().or(marked);
         let tool = import::tool::Tool::new(settings)
             .groups(groups)
             .given(self.import_given.iter().cloned())
             .source(&self.import.place, &self.import.folder)
-            .card(card);
+            .card(card)
+            .recents(recents);
         self.task = Some(Box::new(import::ImportSheet::with(None, tool)));
     }
 
@@ -34121,6 +34133,39 @@ mod tests {
         assert!(harness.state().shell.inside.is_none());
         let hosted = harness.state().host.0.borrow();
         assert_eq!(hosted.dialog.as_ref().map(|d| d.id()), Some("import"));
+    }
+
+    /// Import opens with the recent folders, Open Recent's list, for its Folder's ⌄: newest
+    /// first, one a check found gone disabled.
+    #[test]
+    fn import_opens_with_the_recent_folders_in_folder_s_menu() {
+        let settings = Settings {
+            import_opens: components::ImportWindow::Inside,
+            ..Settings::default()
+        };
+        let mut harness = bench_with(OperatingSystem::Nix, &settings);
+        let (porto, faro) = ("/Volumes/NAS/2026-09 Porto", "/Volumes/NAS/2026-07 Faro");
+        let recents = &mut harness.state_mut().shell.recents;
+        recents.opened_at(recents::OpenKind::Folder, PathBuf::from(faro), 1);
+        recents.opened_at(recents::OpenKind::Folder, PathBuf::from(porto), 2);
+        recents.mark(recents::OpenKind::Folder, Path::new(faro), false);
+        harness.run();
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
+        harness.run();
+        harness.run();
+        assert!(harness.state().shell.inside.is_some(), "opened inside");
+        harness
+            .get_by_role_and_label(Role::Button, "Folder’s choices")
+            .click();
+        harness.run();
+        let [porto, faro] = ["2026-09 Porto", "2026-07 Faro"].map(|folder| {
+            format!("{folder}, /Volumes/NAS, into an existing folder, empties Subfolder")
+        });
+        let porto = harness.get_by_role_and_label(Role::MenuItemRadio, &porto);
+        let faro = harness.get_by_role_and_label(Role::MenuItemRadio, &faro);
+        assert!(!porto.accesskit_node().is_disabled());
+        assert!(faro.accesskit_node().is_disabled());
+        assert!(porto.rect().top() < faro.rect().top());
     }
 
     /// Decision 114: Close's keys close Import inside the main window as Close Window does,

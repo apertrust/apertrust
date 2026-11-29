@@ -109,18 +109,16 @@ fn split(path: &str, windows: bool) -> (Option<&str>, &str) {
     (Some(folder), &path[at + 1..])
 }
 
-/// The path once `folder` is chosen, with `file` the file part kept ([`look`]): under
-/// `home` written `~/`, as the Summary shows it; on Windows (`windows`) its backslashes
-/// `/`, elsewhere each backslash escaped as `\\`.
 /// `text`, a folder part of a path pattern, as the pattern reads it off Windows: a
 /// backslash takes the character after it as it is, as `apertrust_export::variables`
-/// parses it. On Windows, where the backslash is a separator, `text` as it is. The
-/// filesystem is asked about this, never the escaped text.
+/// parses it. On Windows, where the backslash is a separator, only a `\$`, which
+/// [`as_pattern`] writes for a `$`, is read so. The filesystem is asked about this, never
+/// the escaped text.
 fn literal(text: &str, windows: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        let escaped = !windows && c == '\\' && chars.peek().is_some();
+        let escaped = c == '\\' && chars.peek().is_some_and(|&next| !windows || next == '$');
         if escaped {
             out.extend(chars.next());
         } else {
@@ -130,22 +128,24 @@ fn literal(text: &str, windows: bool) -> String {
     out
 }
 
-pub fn destination(folder: &Path, file: &str, home: Option<&Path>, windows: bool) -> String {
-    let under = home.and_then(|home| folder.strip_prefix(home).ok());
-    let text = under.unwrap_or(folder).to_string_lossy();
+/// `folder` written as a path pattern reads it back, Export's path and the Import tool's
+/// Folder alike: on Windows (`windows`) its backslashes `/`, elsewhere each escaped, `\\`;
+/// and each `$` escaped, `\$`, so `$(` in a folder's name is never read as a variable.
+pub fn as_pattern(folder: &Path, windows: bool) -> String {
+    let text = folder.to_string_lossy();
     let text = if windows {
         text.replace('\\', "/")
     } else {
         text.replace('\\', "\\\\")
     };
-    // Off Windows, a `$` the folder's name holds is escaped too, so `$(` there is never
-    // read as a variable. On Windows the backslash is a separator, so there is no escape,
-    // as darktable has none.
-    let text = if windows {
-        text
-    } else {
-        text.replace('$', "\\$")
-    };
+    text.replace('$', "\\$")
+}
+
+/// The path once `folder` is chosen, with `file` the file part kept ([`look`]): under
+/// `home` written `~/`, as the Summary shows it, and written as a pattern ([`as_pattern`]).
+pub fn destination(folder: &Path, file: &str, home: Option<&Path>, windows: bool) -> String {
+    let under = home.and_then(|home| folder.strip_prefix(home).ok());
+    let text = as_pattern(under.unwrap_or(folder), windows);
     let folder = match under {
         Some(_) if text.is_empty() => "~".to_owned(),
         Some(_) => format!("~/{text}"),
@@ -231,10 +231,35 @@ mod tests {
             destination(Path::new("/srv/$(YEAR)"), FILE_NAME, home, false),
             "/srv/\\$(YEAR)/$(FILE_NAME)"
         );
-        // On Windows the backslash is a separator, so a `$` is written as it is.
+        // On Windows the separators are written `/` and a `$` escaped all the same.
         assert_eq!(
             destination(Path::new("D:\\$(x)"), FILE_NAME, None, true),
-            "D:/$(x)/$(FILE_NAME)"
+            "D:/\\$(x)/$(FILE_NAME)"
+        );
+        assert_eq!(literal("D:/\\$(x)", true), "D:/$(x)");
+    }
+
+    /// A folder as a pattern: off Windows its backslashes and `$` escaped, on Windows its
+    /// backslashes `/` and a `$` as it is.
+    #[test]
+    fn a_folder_as_a_pattern_escapes_off_windows_and_turns_separators_on_it() {
+        let folder = Path::new("/srv/Jo\\ana $(2026)");
+        assert_eq!(as_pattern(folder, false), "/srv/Jo\\\\ana \\$(2026)");
+        let windows = Path::new("C:\\Users\\anna\\Pictures\\$(2026)");
+        assert_eq!(
+            as_pattern(windows, true),
+            "C:/Users/anna/Pictures/\\$(2026)"
+        );
+        // Read back and expanded, each is the folder itself, its separators `/` on Windows.
+        let values = apertrust_base::variables::Values::default();
+        let back = |pattern: &str| {
+            let pattern = apertrust_base::variables::Pattern::parse(pattern).unwrap();
+            pattern.expand(&values)
+        };
+        assert_eq!(back(&as_pattern(folder, false)), "/srv/Jo\\ana $(2026)");
+        assert_eq!(
+            back(&as_pattern(windows, true)),
+            "C:/Users/anna/Pictures/$(2026)"
         );
     }
 

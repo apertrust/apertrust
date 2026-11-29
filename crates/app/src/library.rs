@@ -29,7 +29,7 @@ use apertrust_ui::components::{
     Button, ChoiceBox, CollapsibleGroup, IconButton, context_menu, focus_ring_centred, middle_cut,
     pull_down, section_list,
 };
-use apertrust_ui::i18n::Args;
+use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::popup::{self, Entry, Item, Submenu};
 use apertrust_ui::{Icon, theme, tr, translator};
 use eframe::egui::{self, Align, Layout, Rect, Sense, UiBuilder, pos2, vec2};
@@ -595,7 +595,7 @@ fn recents_menu(ctx: &egui::Context, collections: &Collections<'_>) -> (Vec<Entr
             let mut args = Args::new();
             args.set("label", label.as_str());
             let text = words.text_with("collections-recent-missing", Some(&args));
-            let reason = Item::new(format!("why:{i}"), missing_words(ctx, why))
+            let reason = Item::new(format!("why:{i}"), missing_words(&words, why))
                 .enabled(false)
                 .tip(tip);
             let mut entries = vec![Entry::Item(reason), Entry::Separator];
@@ -643,8 +643,7 @@ fn recent_action(id: &str, listed: &[PathBuf]) -> Option<Action> {
 }
 
 /// Why a recent folder cannot be opened, in words.
-pub fn missing_words(ctx: &egui::Context, why: Missing<'_>) -> String {
-    let words = translator(ctx);
+pub fn missing_words(words: &Translator, why: Missing<'_>) -> String {
     match why {
         Missing::Failed(reason) => {
             let mut args = Args::new();

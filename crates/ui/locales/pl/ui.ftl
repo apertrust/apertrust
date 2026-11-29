@@ -2268,6 +2268,14 @@ import-folder-default = { $parent ->
 import-folder-existing = Do istniejącego folderu, bez podfolderu
 import-folder-open = { $folder } · otwarty
 import-folder-open-name = { $folder }, otwarty, do istniejącego folderu, czyści Podfolder
+import-folder-recent = { $parent ->
+    [none] { $folder }
+   *[other] { $folder } · { $parent }
+}
+import-folder-recent-name = { $parent ->
+    [none] { $folder }, do istniejącego folderu, czyści Podfolder
+   *[other] { $folder }, { $parent }, do istniejącego folderu, czyści Podfolder
+}
 import-choose-folder = Wybierz folder
 import-choose-folder-title = Wybierz folder, do którego importować
 import-subfolder-hint = Brak: wprost do folderu

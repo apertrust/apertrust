@@ -33,8 +33,8 @@
 //! - **Its ↺** puts back darktable's defaults, Folder the default folder, leaving Source.
 //! - **Folder's ⌄** (20a2): under New subfolders in, the default folder, which puts back
 //!   One for each import while Subfolder is empty; under Into an existing folder, no
-//!   subfolder, the folder open now, where one is, which empties Subfolder; then Choose a
-//!   folder…, the folder button's chooser.
+//!   subfolder, the folder open now, where one is, then the recent folders, Open Recent's
+//!   list as the sheet opened, each emptying Subfolder. The folder button is the chooser.
 //! - **20a1:** Import name disabled where neither Folder nor Subfolder uses the import
 //!   name; the presets button drawn disabled; Keep original file name on
 //!   and disabled, so File name is disabled; Metadata and Filters disabled and closed;
@@ -64,6 +64,7 @@ use eframe::egui;
 
 use super::source::Places;
 use super::{Source, common, problem_words};
+use crate::library::{Missing, missing_words};
 use crate::utility::{Context, UtilityTool};
 
 /// What the tool asks the sheet for, beyond its settings.
@@ -75,6 +76,17 @@ pub enum Asked {
     Returned,
     /// Source chose where to import from: the sheet lists it.
     Source(Source),
+}
+
+/// A recent folder Folder's ⌄ lists, of Open Recent's list (`crate::recents`), with why it
+/// cannot be opened where it cannot, as Open Recent draws it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recent {
+    pub path: PathBuf,
+    /// Why its opening failed this run, where it did: it stays enabled, saying why.
+    pub failed: Option<String>,
+    /// Whether a check of the recents found it gone: it is disabled, saying so.
+    pub gone: bool,
 }
 
 /// Subfolder's fixed choices in its ⌄, each by its id, its words and its pattern.
@@ -120,6 +132,8 @@ pub struct Tool {
     reveal: Option<ProblemRow>,
     /// Source: the places, the place and the folder chosen, and the tree.
     pub places: Places,
+    /// The recent folders as the sheet opened, newest first, which Folder's ⌄ lists.
+    recents: Vec<Recent>,
     /// Whether Import name takes the focus, its text selected, as it is next drawn: a card
     /// is the source as its window opens.
     focus_name: bool,
@@ -140,7 +154,15 @@ impl Tool {
             opened_for: Vec::new(),
             reveal: None,
             focus_name: false,
+            recents: Vec::new(),
         }
+    }
+
+    /// The recent folders, newest first, which Folder's ⌄ lists under Into an existing
+    /// folder, no subfolder.
+    pub fn recents(mut self, recents: Vec<Recent>) -> Self {
+        self.recents = recents;
+        self
     }
 
     /// Import name takes the focus as it is next drawn, its text selected, unless it is
@@ -335,9 +357,9 @@ impl Tool {
     }
 
     /// An item of Folder's ⌄ chosen, by its id: the default folder, putting back One for
-    /// each import while Subfolder is empty; the folder open now, emptying Subfolder; or
-    /// the system's folder chooser asked for.
-    fn folder_menu_chosen(&mut self, chosen: &str, asked: &mut Vec<Asked>) {
+    /// each import while Subfolder is empty; or the folder open now or a recent folder,
+    /// emptying Subfolder.
+    fn folder_menu_chosen(&mut self, chosen: &str) {
         match chosen {
             "default" => {
                 self.write("import.base_folder", self.settings.default_folder.clone());
@@ -350,15 +372,28 @@ impl Tool {
                 self.write("import.base_folder", FOLDER_OPEN.to_owned());
                 self.write("import.subfolder", String::new());
             }
-            "choose" => asked.push(Asked::ChooseFolder),
-            _ => {}
+            _ => {
+                let recent = (chosen.strip_prefix("recent:"))
+                    .and_then(|i| self.recents.get(i.parse::<usize>().ok()?));
+                if let Some(pattern) = recent.map(|recent| as_pattern(&recent.path)) {
+                    self.write("import.base_folder", pattern);
+                    self.write("import.subfolder", String::new());
+                }
+            }
         }
     }
 
-    /// Folder chosen with the system's folder chooser, as its text.
+    /// Folder chosen with the system's folder chooser, written as a pattern.
     pub fn folder_chosen(&mut self, folder: &Path) {
-        self.write("import.base_folder", folder.display().to_string());
+        self.write("import.base_folder", as_pattern(folder));
     }
+}
+
+/// `folder` as Folder's pattern, which reads it back: Export's rule
+/// ([`crate::export::folder::as_pattern`]), its backslashes `/` on Windows, elsewhere its
+/// backslashes and `$` escaped.
+fn as_pattern(folder: &Path) -> String {
+    crate::export::folder::as_pattern(folder, crate::export::folder::WINDOWS)
 }
 
 /// The tool as one frame draws it: its state, and what the sheet shows it, the latest
@@ -497,21 +532,14 @@ impl Drawn<'_> {
 
     /// Folder's ⌄ (20a2): under New subfolders in, the default folder, "Apertrust ·
     /// ~/Pictures · default"; under Into an existing folder, no subfolder, the folder open
-    /// now, "2026-10 Lisbon · open", where one is, its accessible name saying it empties
-    /// Subfolder; then Choose a folder…. A folder is checked while Folder's pattern is its own.
-    fn folder_menu(&self, words: &Translator) -> Vec<Entry> {
+    /// now, "2026-10 Lisbon · open", where one is, then the recent folders but it, newest
+    /// first, "2026-09 Porto · ~/Pictures", each one's accessible name saying it empties
+    /// Subfolder, one found gone disabled, one whose opening failed saying why. A folder is
+    /// checked while Folder's pattern is its own.
+    pub(super) fn folder_menu(&self, words: &Translator) -> Vec<Entry> {
         let settings = &self.tool.settings;
         let default = self.tool.default_folder();
-        let mut args = Args::new();
-        args.set("folder", folder_name(&default));
-        let parent = default.parent().filter(|p| !p.as_os_str().is_empty());
-        args.set(
-            "parent",
-            parent.map_or_else(
-                || "none".to_owned(),
-                |p| crate::export::shown(p, self.home()),
-            ),
-        );
+        let args = self.named(&default);
         // A Subfolder `--conf` gives cannot be put back or emptied: the item that would
         // change it is disabled, saying why.
         let subfolder_given = self.tool.is_given("import.subfolder");
@@ -537,20 +565,60 @@ impl Drawn<'_> {
             Entry::Heading(words.text("import-folder-new-in")),
             held(default, subfolder_empty).into(),
         ];
-        if let Some(open) = &settings.places.open_folder {
+        let open = settings.places.open_folder.as_deref();
+        let recents: Vec<(usize, &Recent)> = (self.tool.recents.iter().enumerate())
+            .filter(|(_, recent)| Some(recent.path.as_path()) != open)
+            .collect();
+        if open.is_some() || !recents.is_empty() {
+            entries.push(Entry::Heading(words.text("import-folder-existing")));
+        }
+        if let Some(open) = open {
             let mut args = Args::new();
             args.set("folder", folder_name(open));
-            let chosen =
-                settings.base_folder == FOLDER_OPEN && settings.subfolder.trim().is_empty();
-            entries.push(Entry::Heading(words.text("import-folder-existing")));
+            // Folder at the folder open, by `$(FOLDER.OPEN)` or by its path as a recent
+            // left it.
+            let there =
+                settings.base_folder == FOLDER_OPEN || settings.base_folder == as_pattern(open);
+            let chosen = there && subfolder_empty;
             let item = Item::new("open", words.text_with("import-folder-open", Some(&args)))
                 .accessible_name(words.text_with("import-folder-open-name", Some(&args)))
                 .radio(chosen);
             entries.push(held(item, !subfolder_empty).into());
         }
-        entries.push(Entry::Separator);
-        entries.push(Item::new("choose", words.text("import-fix-choose-folder")).into());
+        for (i, recent) in recents {
+            let args = self.named(&recent.path);
+            let chosen = settings.base_folder == as_pattern(&recent.path) && subfolder_empty;
+            let mut item = Item::new(
+                format!("recent:{i}"),
+                words.text_with("import-folder-recent", Some(&args)),
+            )
+            .accessible_name(words.text_with("import-folder-recent-name", Some(&args)))
+            .radio(chosen);
+            // As Open Recent draws a missing one: gone, disabled; failed, saying why.
+            let missing = (recent.failed.as_deref().map(Missing::Failed))
+                .or(recent.gone.then_some(Missing::Gone));
+            if let Some(why) = missing {
+                item = item.enabled(!recent.gone).tip(missing_words(words, why));
+            }
+            entries.push(held(item, !subfolder_empty).into());
+        }
         entries
+    }
+
+    /// `folder`'s name and its place, the folder it is in as a path shows it, "none" for a
+    /// root, which its name gives whole: the words of an item of Folder's ⌄.
+    fn named(&self, folder: &Path) -> Args<'static> {
+        let mut args = Args::new();
+        args.set("folder", folder_name(folder));
+        let parent = folder.parent().filter(|p| !p.as_os_str().is_empty());
+        args.set(
+            "parent",
+            parent.map_or_else(
+                || "none".to_owned(),
+                |p| crate::export::shown(p, self.home()),
+            ),
+        );
+        args
     }
 
     /// Subfolder's tooltip: which date it uses, today's, the day taken, or none.
@@ -705,7 +773,7 @@ impl Drawn<'_> {
         }
         if let Some(chosen) = out.choice {
             if folder {
-                self.tool.folder_menu_chosen(&chosen, asked);
+                self.tool.folder_menu_chosen(&chosen);
             } else if let Some((_, _, pattern)) = SUBFOLDERS.iter().find(|(id, ..)| *id == chosen) {
                 self.tool.write(key, (*pattern).to_owned());
             }
