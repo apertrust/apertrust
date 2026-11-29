@@ -55,6 +55,7 @@ pub struct ProcessingDefinition {
 pub struct UtilityDefinition {
     pub tool: ToolDefinition,
     pub measures: Option<WorksOn>,
+    pub icon: &'static str,               // the header's slot, by icon name (decision 115, planned)
 }
 
 /// A processing tool's contract with the session: iop_api.h's non-GUI half.
@@ -73,7 +74,7 @@ pub trait UtilityTool {
 }
 ```
 
-- **The parent is data both kinds embed,** as darktable's `dt_action_t` is; behaviour is an API for each kind. The fields every tool shares move into `ToolDefinition`; what editing needs stays in `ProcessingDefinition`; a utility adds only `measures`.
+- **The parent is data both kinds embed,** as darktable's `dt_action_t` is; behaviour is an API for each kind. The fields every tool shares move into `ToolDefinition`; what editing needs stays in `ProcessingDefinition`; a utility adds only `measures` and, planned, `icon`, the icon its header's slot shows ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)).
 - **`reset`** says what the header's ↺ does: a processing tool's own reset (`ResetTool`); a registry action, as History's `reset`, which Edit › Reset runs too; the utility's own `UtilityTool::reset`, as Export's Default settings; or none, as Scopes and Collections.
 - **`open_at_first`** says whether its section is open before the person opens or closes it: every processing tool is closed at first, as darktable's processing modules start collapsed; of the utilities, Collections, the way to the photos, Scopes and History are open, and Export closed, Export… and Ctrl+E opening it. A state the person chose, kept app-wide by the tool's id in `settings.toml`'s `[edit.sections]`, always wins over it. Every header reads it through the shell, so no module of the app holds a default of its own.
 - **`presets`** is the header's presets button. A processing tool's preset rows ([0031](0031-views-and-curves-of-the-same-stored-values.md)) are `ProcessingDefinition::preset_rows`, so the two never share a name.
@@ -86,6 +87,7 @@ pub trait UtilityTool {
 
 - **The app draws every tool's header, page, ⋯ menu, open state and layout from `&ToolDefinition`,** so ↺, presets and ⋯ behave alike in every tool. This departs from darktable, which builds the header twice (`dt_iop_gui_set_expander`, `dt_lib_gui_get_expander`).
 - **`apertrust-ui` keeps no tool types** ([0036](0036-the-design-system.md)): the app turns a `ToolDefinition` into the design system's `Section` and rows.
+- **The header's slot** (planned, [0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)), its first thing, in place of the chevron: a processing tool's rocker, on, off or fixed, which turns the tool on and off keeping its values, or a utility's own icon (`UtilityDefinition::icon`), no button; a click on the rest of the header, but its buttons, opens and closes the tool.
 - **The header's buttons follow the declaration:** ↺ where `reset` is not none, presets where `presets` is true, ⋯ always, holding the tool's declared `MenuItem`s at `Place::Options` before the layout's items (decision 91). History's Compress History, Truncate History, Create a Style… and Discard History… are such declared items, four, ⋯'s most, Truncate History an item of its own, so a declared item stays one action and `MenuEntry` needs no alternate.
 
 ### A utility's page

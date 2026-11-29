@@ -157,7 +157,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 **Actions and shortcuts after darktable** (decision 98; [gui.md](gui.md#actions-after-darktable)): darktable's action and shortcut framework ported whole, by stable ids, `[keys]` keeping the differences. Phase 2's four steps, each one pull request usable on its own; steps 5 to 9 are [Phase 3's](#shortcuts):
 
 - [ ] 1. The model: the shortcut with darktable's trigger, element, effect, speed, instance and device, the kinds with darktable's elements and effects, the owned registry shown as a tree, `[keys]`' inline form, always compared with the built-in defaults, `default = true` keeping a shortcut assigned while defaults are not loaded, and a person's key winning over a clashing default.
-- [ ] 2. The tools' actions: every tool's node, tabs, controls (one action per control, acting on the row the current mode shows), preset rows, toggles, buttons, pickers and setting rows generated from its definition, a processing tool's effects sent as the session's commands and a utility's setting rows set through the app's settings store (decision 93); no `enable`, a tool never turned on or off explicitly (decision 32).
+- [ ] 2. The tools' actions: every tool's node, tabs, controls (one action per control, acting on the row the current mode shows), preset rows, toggles, buttons, pickers and setting rows generated from its definition, a processing tool's effects sent as the session's commands and a utility's setting rows set through the app's settings store (decision 93); each processing tool's `tool-<tool>-enable` once `Enable` is built (decision 115).
 - [ ] 3. Settings › Shortcuts, darktable's page: the actions tree, the grouped shortcuts list, both searches, recording a key with its modifiers, editing element, effect, speed and instance, the clash questions, Restore… and Load default shortcuts at startup; Help › Keyboard Shortcuts.
 - [ ] 4. Every shortcut in a control's tooltip, and darktable's toasts over the photo and to screen readers.
 
@@ -186,6 +186,11 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 5. Last pick and the two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
+- [ ] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
+  - [ ] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
+  - [ ] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
+  - [ ] 3. The app: processing tools' rockers, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable` and the screen readers' words.
+  - [ ] 4. `apertrust-cli edit --enable` and `--disable`, and the docs of what is built.
 - [ ] Undo, redo and the History tab, with the history saved in the sidecar as its log of steps (decisions 47 and 78; [history.md](history.md), [the library's step 9](#the-librarys-steps)).
 - [ ] Tools, not modules (decision 4):
   - [x] 4.1 A tool's settings named settings in the code.
