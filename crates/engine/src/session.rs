@@ -7537,13 +7537,12 @@ impl Engine {
                 self.compiled += built.kernels() - had;
             }
             let mut detail = built;
-            // In chunks as the fitted frame is (decision 112); a round's tiles, details too,
-            // stay a submission each.
-            detail.set_chunking(pipeline::Chunking::Bounded(pipeline::CHUNK_BOUND));
+            // In chunks as the fitted frame is, and so is each tile of its rounds (decision
+            // 112).
+            let chunking = pipeline::Chunking::Bounded(pipeline::CHUNK_BOUND);
             #[cfg(test)]
-            if let Some(chunking) = self.chunking {
-                detail.set_chunking(chunking);
-            }
+            let chunking = self.chunking.unwrap_or(chunking);
+            detail.set_chunking(chunking);
             // Both pipelines' buffers as made, the detail's but the source it reads in place and
             // with its display pair, and the largest round tile's while it runs.
             let display_pair = 2 * detail.output().desc().buffer_size();
@@ -7597,13 +7596,13 @@ impl Engine {
                 Ok(None)
             };
             // The rounds that must run, after the fitted pipeline's chunks, which may write
-            // the source they read: each tile a submission of its own, waited for,
-            // as an export's (decision 99). Their buffers are made under a scope of their
+            // the source they read: each tile in its own chunks, waited for before the next
+            // (decisions 99 and 112). Their buffers are made under a scope of their
             // own: a round the GPU cannot build or hold leaves the frame at Fit, as a detail
             // it cannot hold does, the fitted frame rendered there, and the next render that
             // wants the detail builds it afresh.
-            // Every fitted chunk done first, so a tile, a submission outside the two in
-            // flight, never makes a third.
+            // Every fitted chunk done first, so a tile's chunks, outside the two in flight,
+            // never make a third.
             let fitted = match fitted {
                 Ok(fitted) if !rounds.is_empty() => flight.drain(&self.gpu).map(|()| fitted),
                 fitted => fitted,
@@ -7615,7 +7614,7 @@ impl Engine {
                 self.in_flight_at_rounds.push(flight.len());
                 let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
-                let ran = pollster::block_on(results.run(&self.gpu, rounds, &source));
+                let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));
                 let validation = pollster::block_on(validation.pop());
                 (ran, pollster::block_on(memory.pop()).or(validation))
             };

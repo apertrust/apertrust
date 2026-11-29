@@ -4114,18 +4114,19 @@ pub const CHUNK_BOUND: f64 = 12.0;
 /// How [`Pipeline::render`] submits a render's passes (decision 112).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Chunking {
-    /// In one submission: every pipe's but the fitted viewport's, a round's tiles and an
-    /// export's among them.
+    /// In one submission: every pipe's but the fitted viewport's, an export's tiles among
+    /// them.
     Whole,
     /// In chunks of at most this many milliseconds of GPU time each, by the last render's
     /// timestamps ([`chunks`]), at most two in flight: the fitted viewport's, at
-    /// [`CHUNK_BOUND`], and the zoomed view's detail, which the session sets so.
+    /// [`CHUNK_BOUND`], and the zoomed view's detail and its rounds' tiles, which the
+    /// session sets so.
     Bounded(f64),
 }
 
 impl Chunking {
     /// How a render of a plan for `pipe` is submitted unless told otherwise: a detail's
-    /// plan as a whole, as a round's tile is one too.
+    /// plan and a round's tile as a whole, until the session bounds them.
     fn of(pipe: &Pipe) -> Self {
         match pipe {
             Pipe::Viewport { .. } => Chunking::Bounded(CHUNK_BOUND),

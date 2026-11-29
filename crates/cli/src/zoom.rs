@@ -20,7 +20,7 @@
 //! of the zoom (`--pinch`), each rendering the detail at its scale, and an exposure drag
 //! there, the detail's frame first and the fitted frame after it, each timed apart, or
 //! where a change would rerun a whole-image round the fitted frame alone, the detail
-//! pending until the drag's end, whose round's tiles, in submissions of their own, and
+//! pending until the drag's end, whose round's tiles, each in chunks of its own, and
 //! detail are timed; and writes the zoomed frame with `--png`. The photo is opened
 //! through a link in a folder of its own, so its edit is never written beside it.
 
