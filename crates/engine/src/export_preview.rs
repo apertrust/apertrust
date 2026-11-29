@@ -1023,6 +1023,25 @@ mod tests {
         assert_eq!(files(&preview, &out), ["___a.png"]);
     }
 
+    /// With no Pictures folder from the platform, `$(PICTURES_FOLDER)` is the home's
+    /// `Pictures`, as darktable's `_init_expansion` takes it and Import's patterns do.
+    #[test]
+    fn the_pictures_folder_falls_back_to_the_home_s() {
+        let home = scratch("pictures");
+        let path = "$(PICTURES_FOLDER)/Exports/$(FILE_NAME)";
+        let mut run = run(
+            photos(&home, &["a.ARW"]),
+            settings(path, OnConflict::Skip),
+            None,
+        );
+        run.places = Places {
+            home: Some(home.clone()),
+            pictures: None,
+            ..Places::default()
+        };
+        assert_eq!(files(&preview(&run), &home), ["Pictures/Exports/a.png"]);
+    }
+
     /// A title names each photo's file, exactly: the open photo's as the session holds it,
     /// whatever its sidecar says; another's from its `.apxmp`, or with none from
     /// darktable's `.xmp`; and nothing said of it under the path.

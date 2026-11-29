@@ -234,7 +234,9 @@ impl Export {
             version: self.version.clone(),
             user_name: self.places.user_name.clone(),
             home: lossy(&self.places.home),
-            pictures: lossy(&self.places.pictures),
+            // The home's `Pictures` where the platform has none, as darktable's
+            // `_init_expansion` takes it and Import's patterns do.
+            pictures: lossy(&apertrust_library::destination::pictures(&self.places)),
             desktop: self
                 .places
                 .desktop
