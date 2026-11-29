@@ -161,6 +161,13 @@ impl Tool {
         self
     }
 
+    /// Source choosing the card at `root` as it opens, where it is in: the card Import… is
+    /// marked for (decision 85). After [`Tool::source`], which starts Source anew.
+    pub fn card(mut self, root: Option<&Path>) -> Self {
+        self.places.prefer(root);
+        self
+    }
+
     /// Takes in one of the library's events, Source's: the volumes, and the subfolders it
     /// asked for. Returns the source chosen as the first volumes come, a card among them,
     /// kept as the place and folder last used.

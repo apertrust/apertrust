@@ -27,8 +27,9 @@
 //! - **Choosing** a place or a folder makes it the source, which the sheet lists again
 //!   with a new `ListSource`, cancelling the one before, and keeps as `import.place` and
 //!   `import.folder`, written at once.
-//! - **At opening** the first card among the volumes is chosen, where one is in; else the
-//!   place and folder last used stay.
+//! - **At opening** the card Import… is marked for is chosen, where it is among the
+//!   volumes ([`Places::prefer`]), else the first card among them, where one is in; else
+//!   the place and folder last used stay.
 //! - ↑ and ↓ move along a list, Return or Space chooses.
 
 use std::collections::{BTreeSet, HashMap};
@@ -115,6 +116,8 @@ pub struct Places {
     expanded: BTreeSet<PathBuf>,
     /// Whether the first volumes have come: the card among them is chosen then.
     opened: bool,
+    /// The card to choose among the first volumes, by its mount point, before the first.
+    preferred: Option<PathBuf>,
     /// What to send the session, sent as the sheet draws.
     commands: Vec<Command>,
 }
@@ -151,6 +154,12 @@ impl Places {
             }
         }
         places
+    }
+
+    /// Chooses the card at `root` as the first volumes come, where it is among them, in
+    /// place of the first card: the card Import… is marked for (decision 85).
+    pub fn prefer(&mut self, root: Option<&Path>) {
+        self.preferred = root.map(Path::to_owned);
     }
 
     /// What to send the session now.
@@ -230,9 +239,13 @@ impl Places {
                 if std::mem::replace(&mut self.opened, true) {
                     return None;
                 }
-                // The first card is chosen, unless it is the place kept; then, as every
-                // place kept, it is told now for what it is, a card by its name.
-                let card = volumes.iter().find(|volume| volume.card);
+                // The card preferred, else the first card, is chosen, unless it is the
+                // place kept; then, as every place kept, it is told now for what it is, a
+                // card by its name.
+                let preferred = (self.preferred.as_ref()).and_then(|root| {
+                    (volumes.iter()).find(|volume| volume.card && volume.mount_point == *root)
+                });
+                let card = preferred.or_else(|| volumes.iter().find(|volume| volume.card));
                 match card.map(|card| card.mount_point.clone()) {
                     Some(root) if self.place.as_ref() != Some(&root) => self.choose(&root),
                     _ => self.source(),

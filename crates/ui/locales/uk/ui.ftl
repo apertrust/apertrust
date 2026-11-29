@@ -2304,3 +2304,10 @@ import-place-home = Домівка
 import-folders = Теки
 import-folders-local = Ці знімки вже на цьому комп’ютері
 import-source-card = Картка: { $name }
+import-card-new =
+    { $count ->
+        [one] { $name }: { $count } новий знімок
+        [few] { $name }: { $count } нові знімки
+        [many] { $name }: { $count } нових знімків
+       *[other] { $name }: { $count } нового знімка
+    }

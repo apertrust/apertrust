@@ -2761,3 +2761,10 @@ import-place-home = Home
 import-folders = Folders
 import-folders-local = These photos are already on this computer
 import-source-card = Card: { $name }
+# Import…'s tooltip and what screen readers hear while a card with photos not imported
+# before is in (decision 85): the card's volume name and how many.
+import-card-new =
+    { $count ->
+        [one] { $name }: { $count } new photo
+       *[other] { $name }: { $count } new photos
+    }

@@ -29,9 +29,13 @@
 //!
 //! A button may carry a dot, `accent` and 6 points across at its icon's top end, saying
 //! something wants a look behind it: the Tools panel's ⋮ while a hidden tool changes the
-//! photo (decision 96), as the Toolbar's Import… will while a card is in (decision 85).
+//! photo (decision 96), and the Toolbar's Import… while a card with new photos is in
+//! (decision 85).
 
-use egui::{Color32, Popup, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2};
+use egui::{
+    Color32, Painter, Popup, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
+    vec2,
+};
 
 use super::plate::{ButtonState, Plate, Touch, paint_focus, paint_plate, undimmed_painter};
 use super::{icon_colour, report_shortcut};
@@ -55,6 +59,12 @@ pub struct IconButton<'a> {
 
 /// The dot's diameter, in points (decisions 85 and 96).
 const DOT: f32 = 6.0;
+
+/// The dot, `accent` and [`DOT`] across, centred on `at`: an icon's top end corner, or a
+/// text button's.
+pub(super) fn paint_dot(painter: &Painter, at: Pos2, t: &Theme) {
+    painter.circle_filled(at, DOT / 2.0, t.colors.accent);
+}
 
 /// The colour of an icon-only button's icon (decision 81): `text_secondary` at rest and
 /// focused, `text_strong` under the pointer and while on, `accent_text` while held down,
@@ -214,8 +224,7 @@ impl<'a> IconButton<'a> {
             icon.paint_stroked(painter, icon_rect, colour(&t, touch, on), stroke);
             if self.dot {
                 // On the icon's box's top end corner, clear of a narrow glyph as ⋮'s.
-                let centre = icon_rect.right_top();
-                painter.circle_filled(centre, DOT / 2.0, t.colors.accent);
+                paint_dot(painter, icon_rect.right_top(), &t);
             }
             paint_focus(painter, rect, t.shape.radius, touch, &t);
         }

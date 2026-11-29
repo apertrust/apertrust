@@ -1864,6 +1864,61 @@ fn places_list_the_card_first_and_the_card_is_chosen_at_opening() {
     );
 }
 
+/// The card Import… is marked for is chosen as the volumes come, in place of the first
+/// card and of the place last used (decision 85); one no longer in by then falls back as
+/// before, to the first card, else the place last used, and is never kept as the place.
+#[test]
+fn the_card_import_is_marked_for_is_chosen_at_opening() {
+    let two_cards = || {
+        let mut event = volumes();
+        if let LibraryEvent::Volumes { volumes } = &mut event {
+            let mut nikon = volumes[1].clone();
+            nikon.name = "NIKON".to_owned();
+            nikon.mount_point = PathBuf::from("/Volumes/NIKON");
+            volumes.push(nikon);
+        }
+        event
+    };
+    let nikon = Path::new("/Volumes/NIKON");
+    let eos = PathBuf::from("/Volumes/EOS_DIGITAL/DCIM");
+    // With no place last used, and with the card EOS_DIGITAL the place last used, listed
+    // as the sheet opens.
+    for (tool, before) in [
+        (anna_s_tool().card(Some(nikon)), vec![]),
+        (on_the_card().card(Some(nikon)), vec![eos.clone()]),
+    ] {
+        let mut harness = bench_of(None, tool, Builtin::Dark, Locale::EnGb);
+        tell(&mut harness, two_cards());
+        harness.run();
+        let listed: Vec<PathBuf> = before.into_iter().chain([nikon.join("DCIM")]).collect();
+        assert_eq!(listed_sources(&harness), listed);
+        assert_eq!(heading(&harness), "Import · NIKON");
+    }
+    // The card marked gone by the time the volumes come: the first card.
+    let canon = Path::new("/Volumes/CANON");
+    let tool = anna_s_tool().card(Some(canon));
+    let mut harness = bench_of(None, tool, Builtin::Dark, Locale::EnGb);
+    tell(&mut harness, two_cards());
+    harness.run();
+    assert_eq!(listed_sources(&harness), [eos]);
+    // With no card in either, the place last used stays.
+    let trips = "/Users/anna/Trips";
+    let tool = anna_s_tool().source("/Users/anna", trips).card(Some(canon));
+    let mut harness = bench_of(None, tool, Builtin::Dark, Locale::EnGb);
+    let mut no_card = volumes();
+    if let LibraryEvent::Volumes { volumes } = &mut no_card {
+        volumes.retain(|volume| !volume.card);
+    }
+    tell(&mut harness, no_card);
+    harness.run();
+    assert_eq!(listed_sources(&harness), [PathBuf::from(trips)]);
+    let written = &harness.state().written;
+    assert!(
+        !written.iter().any(|(_, value)| value.contains("CANON")),
+        "{written:?}"
+    );
+}
+
 /// Choosing Home, then a folder of its tree, lists each in turn, the later listing's
 /// events alone kept, so the first is dropped; Home's folders are on this computer.
 #[test]

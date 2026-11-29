@@ -6592,11 +6592,13 @@ impl Engine {
     /// [`LibraryCommand::WatchCards`], the command numbered [`Self::applied`] (decision 85,
     /// A card coming in): the watch before it ended, the volumes read every few seconds on
     /// a thread of the watch's own and each card in counted against `trees`
-    /// ([`cards::Watch`]), whatever folder is open, or none.
+    /// ([`cards::Watch`]), whatever folder is open, or none; a card the watch before knew
+    /// that is gone by the new one's first read told out.
     fn watch_cards(&mut self, trees: library::Trees) {
+        let was_in = (self.cards.as_ref()).map_or_else(Vec::new, cards::Watch::cards_in);
         self.stop_watching_cards();
-        let inbox = self.jobs.inbox.clone();
-        self.cards = cards::Watch::start(self.applied, trees, &self.card_reader, inbox);
+        let (inbox, reader) = (self.jobs.inbox.clone(), &self.card_reader);
+        self.cards = cards::Watch::start(self.applied, trees, reader, inbox, was_in);
     }
 
     /// [`LibraryCommand::StopWatchingCards`]: the watch ended, its counts cancelled.

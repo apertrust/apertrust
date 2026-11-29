@@ -169,7 +169,8 @@ pub enum LibraryCommand {
     /// `default_folder` expanded from `places`, as [`LibraryCommand::ListSource`] checks a
     /// listing; answered by [`LibraryEvent::CardIn`] as each count ends and
     /// [`LibraryEvent::CardOut`] as a card goes, with no number. The next `WatchCards`
-    /// replaces it, every card in told again, and
+    /// replaces it, every card in told again and one the watch before knew that is gone by
+    /// its first read told out, and
     /// [`StopWatchingCards`](LibraryCommand::StopWatchingCards) ends it.
     WatchCards {
         base_folder: String,

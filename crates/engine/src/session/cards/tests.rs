@@ -72,7 +72,7 @@ fn the_watch_tells_the_cards_as_they_come_and_go_until_it_ends() {
         volume("Backup", drive, false),
     ]));
     let (sent, inbox) = mpsc::channel();
-    let watch = Watch::start(7, Trees::default(), &reader(&mounted), sent).unwrap();
+    let watch = Watch::start(7, Trees::default(), &reader(&mounted), sent, Vec::new()).unwrap();
     let (number, changes) = next(&inbox);
     assert_eq!(number, 7);
     assert_eq!(changes.came, [volume("EOS_DIGITAL", card, true)]);
@@ -153,6 +153,7 @@ fn watching(card: &Card, hold: Option<Hold>) -> (Watch, Jobs, outbox::Drain, mps
         hold,
         _stop: mpsc::channel().0,
         cards: HashMap::new(),
+        inherited: Vec::new(),
     };
     (watch, jobs, drain, wakes)
 }
@@ -244,4 +245,59 @@ fn a_card_gone_while_it_is_counted_is_never_told_in() {
     assert_eq!(events, [LibraryEvent::CardOut { mount_point }]);
     assert!(drain.events().is_empty());
     assert!(watch.cards.is_empty());
+}
+
+/// A watch replacing another tells out the cards the one before knew that are gone by its
+/// first read, though it never counted them, and counts every card still in again.
+#[test]
+fn a_card_gone_between_two_watches_is_told_out() {
+    let card = Card::new("between");
+    let pulled = PathBuf::from("/Volumes/NIKON");
+    let mounted = Arc::new(Mutex::new(vec![card.volume()]));
+    let (sent, inbox) = mpsc::channel();
+    let was_in = vec![pulled.clone(), card.volume().mount_point];
+    let reading = Watch::start(7, card.trees(), &reader(&mounted), sent, was_in).unwrap();
+    let (number, changes) = next(&inbox);
+    assert_eq!(number, 7);
+    assert_eq!(changes.came, [card.volume()]);
+    assert_eq!(changes.gone, std::slice::from_ref(&pulled));
+    drop(reading);
+    let (mut watch, mut jobs, drain, wakes) = watching(&card, None);
+    watch.changed(7, changes, &mut jobs, &Arc::default());
+    let events = until(&drain, &wakes, |e| matches!(e, LibraryEvent::CardIn { .. }));
+    assert_eq!(
+        events,
+        [
+            LibraryEvent::CardOut {
+                mount_point: pulled
+            },
+            LibraryEvent::CardIn {
+                mount_point: card.volume().mount_point,
+                name: "EOS_DIGITAL".to_owned(),
+                new: 1,
+            },
+        ]
+    );
+    watch.end(&jobs);
+}
+
+/// A watch replaced before its first read reaches the engine thread hands on the cards it
+/// inherited, so the next still tells out one gone; once its read has, the cards it knows.
+#[test]
+fn the_cards_inherited_are_handed_on_until_a_read_settles_them() {
+    let card = Card::new("handed");
+    let pulled = PathBuf::from("/Volumes/NIKON");
+    let mounted = Arc::new(Mutex::new(vec![card.volume()]));
+    let (sent, inbox) = mpsc::channel();
+    let was_in = vec![pulled.clone(), card.volume().mount_point];
+    let unread = Watch::start(7, card.trees(), &reader(&mounted), sent, was_in.clone()).unwrap();
+    assert_eq!(unread.cards_in(), was_in, "no read has reached it");
+    let (_, changes) = next(&inbox);
+    drop(unread);
+    let (mut watch, mut jobs, drain, wakes) = watching(&card, None);
+    watch.inherited.clone_from(&was_in);
+    watch.changed(7, changes, &mut jobs, &Arc::default());
+    until(&drain, &wakes, |e| matches!(e, LibraryEvent::CardIn { .. }));
+    assert_eq!(watch.cards_in(), [card.volume().mount_point]);
+    watch.end(&jobs);
 }

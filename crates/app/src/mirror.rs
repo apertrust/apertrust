@@ -263,6 +263,8 @@ pub struct Mirror {
     selected_shown: HashSet<PathBuf>,
     /// The disk cache's latest sizes and the Clears under way, Settings › Storage's.
     pub cache: crate::storage::Mirror,
+    /// The cards in, as the session's watch tells them: Import…'s mark (decision 85).
+    pub cards: crate::import::cards::Cards,
     /// The number of the first preview the Export tool asked for as it was shown, then of
     /// the newest answer shown: an answer to an earlier command is from an earlier showing
     /// or another photo, or is outdated, and shows nothing.
@@ -321,6 +323,7 @@ impl Mirror {
             previous: None,
             selected_shown: HashSet::new(),
             cache: crate::storage::Mirror::default(),
+            cards: crate::import::cards::Cards::default(),
             export_floor: 0,
             edit_changes: 0,
         }
@@ -881,9 +884,14 @@ impl Mirror {
                 reactions.push(Reaction::Summary { through, summary });
             }
             // The folder took its own in above; Import's go to its sheet, with a thumbnail of
-            // another number than the folder's latest, which may be its source's.
+            // another number than the folder's latest, which may be its source's; the cards
+            // coming in are Import…'s mark.
             Event::Library(event) => {
                 let import = match &event {
+                    LibraryEvent::CardIn { .. } | LibraryEvent::CardOut { .. } => {
+                        self.cards.apply(&event);
+                        false
+                    }
                     LibraryEvent::Thumbnail { open, .. } => *open != self.folder.latest(),
                     LibraryEvent::SourceListed { .. }
                     | LibraryEvent::SourceTaken { .. }

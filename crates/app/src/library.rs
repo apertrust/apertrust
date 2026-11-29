@@ -220,6 +220,9 @@ pub struct Collections<'a> {
     pub home: Option<&'a Path>,
     /// Whether Import… can run now: no dialog or sheet is up.
     pub import: bool,
+    /// What Import…'s dot says while a card with new photos is in, translated:
+    /// "EOS_DIGITAL: 214 new photos" (decision 85).
+    pub card: Option<&'a str>,
 }
 
 use crate::tree_row::{LEVEL_INDENT, ROW_ICON};
@@ -436,11 +439,15 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
         // IMPORT_FOLDS_UNDER: then it is ＋'s first item.
         let import_words = words.text("action-import");
         let why_not = words.text("action-import-modal");
+        // The Toolbar's dot and words while a card with new photos is in (decision 85).
         let mut import = Button::new(&import_words)
             .height(t.sizes.control)
-            .enabled(collections.import);
+            .enabled(collections.import)
+            .dot(collections.card.is_some());
         if !collections.import {
             import = import.tip(&why_not);
+        } else if let Some(card) = collections.card {
+            import = import.tip(card);
         }
         let import_width = import.natural_width(ui) + t.spacing.xs;
         let room = ui.available_width() - plus_side - t.spacing.xs;
@@ -487,7 +494,7 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
         let plus = plus.show(ui);
         let folded = (!import_shown).then_some(collections.import);
         let chosen = pull_down(ui, &plus, &plus_name, || {
-            plus_menu(&ctx, collections.keys, folded)
+            plus_menu(&ctx, collections.keys, folded, collections.card)
         });
         match chosen.as_deref() {
             Some("open-folder") => actions.push(Action::OpenFolder),
@@ -495,8 +502,14 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
             Some("import") => actions.push(Action::Import),
             _ => {}
         }
-        if import_shown && import.show(ui).clicked() && collections.import {
-            actions.push(Action::Import);
+        if import_shown {
+            let response = import.show(ui);
+            if let Some(card) = collections.card {
+                ctx.accesskit_node_builder(response.id, |node| node.set_description(card));
+            }
+            if response.clicked() && collections.import {
+                actions.push(Action::Import);
+            }
         }
     });
 }
@@ -506,9 +519,15 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
 pub const IMPORT_FOLDS_UNDER: f32 = 140.0;
 
 /// ＋'s menu, in the wireframe's order: Import… first where it is folded into it, `folded`
-/// saying whether it can run; New Library…, which comes later, drawn disabled, then the
-/// ways to open, with their keys.
-fn plus_menu(ctx: &egui::Context, keys: &Keys, folded: Option<bool>) -> Vec<Entry> {
+/// saying whether it can run, its tip a card's words, `card`, while one with new photos is
+/// in; New Library…, which comes later, drawn disabled, then the ways to open, with their
+/// keys.
+fn plus_menu(
+    ctx: &egui::Context,
+    keys: &Keys,
+    folded: Option<bool>,
+    card: Option<&str>,
+) -> Vec<Entry> {
     let words = translator(ctx);
     let later = words.text("section-tab-later");
     let with_keys = |item: Item, keys: &Option<String>| match keys {
@@ -517,10 +536,10 @@ fn plus_menu(ctx: &egui::Context, keys: &Keys, folded: Option<bool>) -> Vec<Entr
     };
     let import = folded.map(|enabled| {
         let item = Item::new("import", words.text("action-import")).enabled(enabled);
-        let item = if enabled {
-            item
-        } else {
-            item.tip(words.text("action-import-modal"))
+        let item = match card {
+            _ if !enabled => item.tip(words.text("action-import-modal")),
+            Some(card) => item.tip(card),
+            None => item,
         };
         [Entry::Item(with_keys(item, &keys.import)), Entry::Separator]
     });
@@ -1215,6 +1234,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         })
@@ -1286,6 +1306,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
@@ -1338,6 +1359,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
@@ -1397,6 +1419,7 @@ mod tests {
                     keys: &keys,
                     home: None,
                     import: true,
+                    card: None,
                 };
                 PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
             });
@@ -1431,6 +1454,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
@@ -1503,6 +1527,7 @@ mod tests {
                     keys: &keys,
                     home: None,
                     import: true,
+                    card: None,
                 };
                 PanelBody::new().show(ui, |ui| {
                     actions.extend(drawn(ui, &mut collections));
@@ -1614,6 +1639,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
@@ -1749,6 +1775,7 @@ mod tests {
                 keys: &keys,
                 home: None,
                 import: true,
+                card: None,
             };
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
@@ -1965,6 +1992,7 @@ mod tests {
             keys: &keys,
             home: None,
             import: true,
+            card: None,
         };
         let (entries, _) = recents_menu(&ctx, &collections);
         assert!(matches!(
@@ -2478,6 +2506,7 @@ mod tests {
                         keys: &keys,
                         home: None,
                         import: true,
+                        card: None,
                     };
                     PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
                 },
@@ -2519,6 +2548,7 @@ mod tests {
                     keys: &keys,
                     home: None,
                     import: true,
+                    card: None,
                 };
                 PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
             },
@@ -2546,6 +2576,7 @@ mod tests {
                     keys: &keys,
                     home: None,
                     import: true,
+                    card: None,
                 };
                 PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
             },

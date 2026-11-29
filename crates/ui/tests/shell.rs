@@ -1418,6 +1418,64 @@ fn a_widening_toolbar_unfolds_only_with_room_to_spare() {
     assert!(all(&harness));
 }
 
+/// A button's dot (decision 85): the accent dot at its icon's top end, labels on or off, its
+/// words a line of its tooltip after its words and keys and its description.
+#[test]
+fn a_dotted_button_says_why_in_its_tooltip_and_description() {
+    let says = "EOS_DIGITAL: 214 new photos";
+    for labels in [true, false] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1200.0, 120.0))
+            .with_context_setup(|ctx| {
+                install(ctx);
+                ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+            })
+            .build_ui_state(
+                move |ui, dot: &mut bool| {
+                    let mut entries = toolbar_entries(ui.ctx(), &[]);
+                    if let Some(ToolbarEntry::Button(import)) = entries.first_mut() {
+                        *import = import.clone().dot(dot.then(|| says.to_owned()));
+                    }
+                    Toolbar::new()
+                        .entries(entries)
+                        .labels(labels)
+                        .shortcut(ToolbarAction::Button("import"), "Ctrl+I")
+                        .show(ui);
+                },
+                true,
+            );
+        harness.run();
+        let accent = Theme::default().colors.accent;
+        let dots = |harness: &Harness<'_, bool>| {
+            (harness.output().shapes.iter())
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::Shape::Circle(c) if c.fill == accent && c.radius == 3.0 => Some(c.center),
+                    _ => None,
+                })
+                .collect::<Vec<Pos2>>()
+        };
+        let button = harness.get_by_role_and_label(Role::Button, "Import…");
+        let rect = button.rect();
+        assert_eq!(button.accesskit_node().description().as_deref(), Some(says));
+        let [dot] = dots(&harness)[..] else {
+            panic!("one dot: {:?}", dots(&harness));
+        };
+        assert!(
+            dot.x > rect.center().x && dot.y < rect.center().y,
+            "{labels}"
+        );
+        button.hover();
+        harness.run();
+        let tip = format!("Import… (Ctrl+I)\n{says}");
+        assert!(harness.query_by_label(&tip).is_some(), "{labels}");
+        *harness.state_mut() = false;
+        harness.run();
+        assert!(dots(&harness).is_empty(), "{labels}");
+        let button = harness.get_by_role_and_label(Role::Button, "Import…");
+        assert_ne!(button.accesskit_node().description().as_deref(), Some(says));
+    }
+}
+
 #[test]
 fn tooltips_carry_the_keys_and_screen_readers_hear_them() {
     let mut harness = Harness::builder()

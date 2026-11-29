@@ -1618,6 +1618,9 @@ struct App {
     /// From which size a photo with no edit shows a render of its raw, as the session was
     /// last given it.
     raw_thumbnails: RawThumbnails,
+    /// The folders the trees the session last watched the cards against resolve to, sent
+    /// again as they change (decision 85).
+    cards_watched: Option<Vec<PathBuf>>,
     /// Whether the main window had the focus at the last frame.
     focused: bool,
     /// The folders the app started with, which Settings › Storage shows.
@@ -2072,6 +2075,9 @@ struct Shell {
     /// The folder the Browser shows as the latest action ran, none for photos opened alone
     /// or nothing open: what Import's `$(FOLDER.OPEN)` expands to (decision 85).
     folder_open: Option<PathBuf>,
+    /// The card in with new photos, as the mirror last told it: the dot on Import…, and the
+    /// card Import chooses as it opens (decision 85).
+    card: Option<import::cards::Card>,
     /// The photos each import this app started has landed so far, by its command's
     /// number, its own or Try again's, the copies' paths: where it ends with one, its
     /// destination opens (decision 85).
@@ -2355,6 +2361,7 @@ impl Shell {
             import: settings.import.clone(),
             import_given: Vec::new(),
             folder_open: None,
+            card: None,
             landed: HashMap::new(),
             sheet_order: task::order(linux_desktop().as_deref()),
             adding_at: 0,
@@ -3939,6 +3946,10 @@ impl Shell {
                     if let Some(on) = action.checked(state) {
                         button = button.toggled(on);
                     }
+                    // Import…'s dot while a card with new photos is in (decision 85).
+                    if action.id == ActionId::IMPORT {
+                        button = button.dot(self.card.as_ref().map(|card| card.words(&words)));
+                    }
                     // A menu of its own (decision 92): a submenu under », named in its
                     // tooltip.
                     if let Some(menu) = menus::action_menu(action.id.0) {
@@ -4392,10 +4403,12 @@ impl Shell {
             .get(apertrust_tools::utility::import::ID)
             .cloned())
         .unwrap_or_default();
+        let card = self.card.as_ref().map(|card| card.mount_point.as_path());
         let tool = import::tool::Tool::new(settings)
             .groups(groups)
             .given(self.import_given.iter().cloned())
-            .source(&self.import.place, &self.import.folder);
+            .source(&self.import.place, &self.import.folder)
+            .card(card);
         self.task = Some(Box::new(import::ImportSheet::with(None, tool)));
     }
 
@@ -5600,6 +5613,7 @@ impl App {
             downloads: paths::downloads(),
             cache_limit,
             raw_thumbnails,
+            cards_watched: None,
             focused: true,
             storage_folders,
             storage_shown: storage::View::default(),
@@ -5621,6 +5635,8 @@ impl App {
         // it finishes launching, before the window, and the paths second starts handed over
         // meanwhile win over what was open last, looked at as a drop's are once the window
         // shows, together; any that come later open over them (decision 89).
+        // The cards coming in watched from the start, Import…'s mark (decision 85).
+        app.follow_cards(false);
         let mut paths = paths;
         paths.extend(apertrust_display::take_opened_files().unwrap_or_default());
         app.join = instance::Join::new(paths, began, instance::Join::platform());
@@ -5677,6 +5693,21 @@ impl App {
         if let Some(raw) = changed(&mut self.raw_thumbnails, self.keeper.raw_thumbnails()) {
             let command = LibraryCommand::RawThumbnails(raw);
             self.session.send(Command::Library(command));
+        }
+    }
+
+    /// Watches the cards coming in against the trees Import's check walks, as its sheet
+    /// would send them now, where the folders they resolve to changed since last sent, as
+    /// at the start, or where `again`, an import having ended, so each card's count follows
+    /// (decision 85). The cards mirrored stay, the new watch's counts replacing theirs.
+    fn follow_cards(&mut self, again: bool) {
+        let places = Places {
+            open_folder: self.mirror.folder.shown().map(Path::to_owned),
+            ..self.places.clone()
+        };
+        let trees = import::trees(&self.shell.import.settings(places));
+        if let Some(command) = import::cards::watch(&mut self.cards_watched, trees, again) {
+            self.session.send(command);
         }
     }
 
@@ -6298,11 +6329,17 @@ impl App {
             );
             self.shell.fitted_from(before);
         }
+        let mut ended = false;
         for number in self.mirror.jobs.imports_ended() {
+            ended = true;
             if let Some(landed) = self.shell.landed.remove(&number) {
                 self.open_destination(&landed, ctx);
             }
         }
+        // The card in with new photos, Import…'s mark, counted again as an import ends or
+        // the trees change.
+        self.follow_cards(ended);
+        self.shell.card = self.mirror.cards.marked().cloned();
         // The spinner and the window show the jobs as they stand, in the language now.
         self.jobs_view = self.mirror.jobs.view(&translator(ctx));
         let place = self.shell.jobs_window;
@@ -7450,6 +7487,7 @@ impl App {
             Vec::new()
         };
         let keys = self.shell.open_keys(ui.ctx());
+        let card = (self.shell.card.as_ref()).map(|card| card.words(&translator(ui.ctx())));
         let mut library = library::Collections {
             folder: &self.mirror.folder.folder,
             root: self.mirror.folder.root(),
@@ -7461,6 +7499,7 @@ impl App {
             keys: &keys,
             home: self.places.home.as_deref(),
             import: actions::action(ActionId::IMPORT).is_some_and(|a| a.enabled(&state)),
+            card: card.as_deref(),
         };
         // Where Collections lives while Find Tool… lists it; Export's header says so as
         // every header the shell gives does.
@@ -9830,6 +9869,10 @@ impl eframe::App for App {
         // A picker turning on and off, said politely (decision 104).
         let said_at = toolbar.response.rect.left_bottom();
         cursors::turned_region(ui, said_at, self.shell.cursors.turned());
+        // A card with new photos coming in, said once, politely, as Import…'s dot appears
+        // (decision 85).
+        let card = (self.shell.card.as_ref()).map(|card| card.words(&translator(&ctx)));
+        import::cards::said_region(ui, said_at, card.as_deref().unwrap_or_default());
         self.follow_window_min(&ctx, frame);
         let mut window = None;
         let mut toolbar_asked = None;
@@ -24431,6 +24474,7 @@ mod tests {
                         keys: &keys,
                         home: None,
                         import: true,
+                        card: None,
                     };
                     // As the Photos tab draws it ([`photos_tool`]).
                     let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
@@ -25054,6 +25098,10 @@ mod tests {
                     run.extend(bench.shell.toolbar_menu(&ctx, asked, &state));
                     run.extend(bench.shell.customise(&ctx, edited, &state));
                     bench.shell.scrim(&ctx, top.response.rect);
+                    // The card's live region, as `App::ui` draws it after the Toolbar.
+                    let card = (bench.shell.card.as_ref()).map(|card| card.words(&words));
+                    let said = card.as_deref().unwrap_or_default();
+                    import::cards::said_region(ui, top.response.rect.left_bottom(), said);
                     let name = tr(&ctx, "tools-panel-width");
                     let edge = bench.shell.panel_edge(&ctx, ui.available_width(), &name);
                     let width = edge.width(&ctx);
@@ -25085,6 +25133,8 @@ mod tests {
                                 reveal: revealed && bench.shell.reveal == Some(export::ID),
                             };
                             let collections_keys = library::Keys::default();
+                            let card = (bench.shell.card.as_ref())
+                                .map(|card| card.words(&translator(&ctx)));
                             let mut collections = library::Collections {
                                 folder: &folder::Folder::None,
                                 root: None,
@@ -25096,6 +25146,7 @@ mod tests {
                                 keys: &collections_keys,
                                 home: None,
                                 import: true,
+                                card: card.as_deref(),
                             };
                             let (mirror, settings) =
                                 (crate::mirror::tests::mirror(), Settings::default());
@@ -30944,6 +30995,7 @@ mod tests {
                         keys: &keys,
                         home: None,
                         import: true,
+                        card: None,
                     };
                     let no_titles = |id: &str| id.to_owned();
                     let kept = styles::tool::Kept::default();
@@ -33227,6 +33279,82 @@ mod tests {
             Some((base.to_owned(), Some(base.join("20261115_Trip"))))
         );
         assert_eq!(destination(&[]), None);
+    }
+
+    /// Decision 85: while a card with new photos is in, the Toolbar's Import…, labels on or
+    /// off, and Collections' carry the accent dot at their top end, the card's words their
+    /// description, which screen readers hear once from a polite live region;
+    /// the card out, or every photo on it imported, takes the dot away.
+    #[test]
+    fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
+        let says = "EOS_DIGITAL: 214 new photos";
+        let card_in = |new| LibraryEvent::CardIn {
+            mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
+            name: "EOS_DIGITAL".to_owned(),
+            new,
+        };
+        // The mirror's cards into the shell, as `App::drain` takes them.
+        let tell =
+            |harness: &mut Harness<'static, Bench>, cards: &mut import::cards::Cards, event| {
+                cards.apply(&event);
+                harness.state_mut().shell.card = cards.marked().cloned();
+                harness.run_steps(2);
+            };
+        // The accent dots drawn in the last frame, by their centres.
+        let dots = |harness: &Harness<'static, Bench>| -> Vec<egui::Pos2> {
+            let accent = theme(&harness.ctx).colors.accent;
+            (harness.output().shapes.iter())
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::Shape::Circle(c) if c.fill == accent && c.radius == 3.0 => Some(c.center),
+                    _ => None,
+                })
+                .collect()
+        };
+        let described = |node: &egui_kittest::Node<'_>| node.accesskit_node().description();
+        for labels in [true, false] {
+            let mut harness = bench(OperatingSystem::Mac);
+            harness.state_mut().shell.toolbar_labels = labels;
+            harness.state_mut().shell.panel_tab = PHOTOS;
+            harness.run_steps(2);
+            assert!(dots(&harness).is_empty(), "{labels}");
+            let mut cards = import::cards::Cards::default();
+            tell(&mut harness, &mut cards, card_in(214));
+            let toolbar = on_toolbar(&harness, "Import…").expect("drawn");
+            assert_eq!(described(&toolbar).as_deref(), Some(says), "{labels}");
+            let (bar, top) = (toolbar.rect(), toolbar.rect().top());
+            let bar_dot = dots(&harness).into_iter().find(|dot| bar.contains(*dot));
+            // At the icon's top end: in the button's upper half, past its middle.
+            let bar_dot = bar_dot.expect("the Toolbar's dot");
+            assert!(
+                bar_dot.y < bar.center().y && bar_dot.x > bar.center().x,
+                "{labels}"
+            );
+            let buttons = harness.query_all_by_role_and_label(Role::Button, "Import…");
+            let collections = buttons.into_iter().find(|b| b.rect().top() > top + 1.0);
+            let collections = collections.expect("Collections' Import…");
+            assert_eq!(described(&collections).as_deref(), Some(says));
+            let rect = collections.rect();
+            assert!(dots(&harness).contains(&rect.right_top()), "{labels}");
+            // Said once, politely, from the live region.
+            let live = |harness: &Harness<'static, Bench>| {
+                (harness.query_all_by_role_and_label(Role::Status, says)).count()
+            };
+            assert_eq!(live(&harness), 1);
+            // Every photo on it imported: no dot, nothing said.
+            tell(&mut harness, &mut cards, card_in(0));
+            assert!(dots(&harness).is_empty(), "{labels}");
+            let toolbar = on_toolbar(&harness, "Import…").expect("drawn");
+            assert_ne!(described(&toolbar).as_deref(), Some(says));
+            assert_eq!(live(&harness), 0);
+            // New photos again, then the card out.
+            tell(&mut harness, &mut cards, card_in(3));
+            assert_eq!(dots(&harness).len(), 2, "{labels}");
+            let out = LibraryEvent::CardOut {
+                mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
+            };
+            tell(&mut harness, &mut cards, out);
+            assert!(dots(&harness).is_empty(), "{labels}");
+        }
     }
 
     /// File › Import…'s item in the menu `shell` builds in `state`.
