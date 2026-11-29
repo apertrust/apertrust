@@ -71,6 +71,10 @@
 //! tools never merges, nor is a step of a batch merged into. It adds no undo record, so
 //! one Undo takes the merged step back whole. The times are the commands' own, as the
 //! client sent them, and the frames' publications, both handed in, so a test sets them.
+//! A tool turned on or off (`Enable`, decision 115) merges into the step before it where
+//! that is an `Enable`'s of the same tool, by the same rule but for the times, never into
+//! one whose change dropped steps after the end; a merged one that ends where it began is
+//! dropped, with its undo record.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -208,6 +212,9 @@ pub(super) enum Target {
     Control { tool: String, control: String },
     /// A preset row an option was applied from.
     Preset { tool: String, preset: String },
+    /// A tool's on state, turned on or off by `Enable` (decision 115): it merges whatever
+    /// the times, and a merged step that ends where it began is dropped.
+    Enable { tool: String },
 }
 
 /// The changes not yet a step.
@@ -759,11 +766,20 @@ impl PhotoHistory {
             let merges = matches!(source, StepSource::You | StepSource::Auto) && note.is_none();
             (written.target.clone()).filter(|_| merges)
         });
+        // An on/off step merges whatever the times, but never one whose change dropped
+        // steps after the end, so Undo can still bring them back (decision 115).
+        let dropped_none =
+            matches!(self.done.last(), Some(Record::Added { held, .. }) if held.is_empty());
         let merges = |merge: &Merge, written: &Written| {
-            Some(&merge.target) == target.as_ref()
-                && merge.source == source
-                && written.began < merge.began + MERGE_WITHIN
-                && (merge.published).is_none_or(|published| written.began < published + REVIEW)
+            let timely = match merge.target {
+                Target::Enable { .. } => dropped_none,
+                _ => {
+                    written.began < merge.began + MERGE_WITHIN
+                        && (merge.published)
+                            .is_none_or(|published| written.began < published + REVIEW)
+                }
+            };
+            Some(&merge.target) == target.as_ref() && merge.source == source && timely
         };
         if let (Some(merge), Some(written), [Change::Entry(entry)]) =
             (&mut self.merge, &written, &changes[..])
@@ -771,6 +787,15 @@ impl PhotoHistory {
             && self.log.merge(entry, clock)
         {
             merge.published = written.published;
+            // Toggles that end where they began leave no step, nor its undo record, so
+            // Undo takes back the change before them (decision 115).
+            let toggled = matches!(merge.target, Target::Enable { .. });
+            if toggled && self.began_as(entry) {
+                if let Some(Record::Added { at, held, .. }) = self.done.pop() {
+                    self.log.replace_after(at, held, at);
+                }
+                self.merge = None;
+            }
         } else {
             let one = changes.len() == 1 && !list_only;
             let count = changes.len();
@@ -816,6 +841,17 @@ impl PhotoHistory {
         self.set_stepped(stepped);
         self.changed = true;
         true
+    }
+
+    /// Whether the last step applied, merged to hold `entry`, holds what its tool held
+    /// before it: an on/off step back where it began.
+    fn began_as(&self, entry: &Entry) -> bool {
+        let Entry::Tool { tool, values } = entry else {
+            return false;
+        };
+        let before = self.log.fold_to(self.log.end().saturating_sub(1));
+        let held = before.tools.get(tool).filter(|values| !values.is_empty());
+        held == Some(values).filter(|values| !values.is_empty())
     }
 
     /// [`Self::complete`] of a change not yet a step, of source You with no note, as a move
@@ -1363,6 +1399,7 @@ fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
         Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
+        | Command::Enable { .. }
         | Command::Keep { .. }
         | Command::ApplyPreset { .. } => Some((StepSource::You, None)),
         // Its step is noted `history-reset` as it is made.
@@ -1443,7 +1480,9 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
     }
 }
 
-/// Whether `command` writes `tool`: names it, or, as `Reset`, writes every tool.
+/// Whether `command` writes `tool`: names it, or, as `Reset`, writes every tool. An
+/// `Enable` is left out, so a `Step` turning a tool on or off never takes in a gesture on
+/// it: it never merges with a control's change (decision 115).
 fn writes(command: &Command, tool: &str) -> bool {
     match command {
         Command::SetControl { tool: named, .. }
@@ -1466,6 +1505,7 @@ fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
+        | Command::Enable { tool, .. }
         | Command::Keep { tool, .. }
         | Command::ApplyPreset { tool, .. } => vec![Wrote::Tool(tool.clone())],
         Command::Set { operation, .. } => vec![Wrote::Operation(operation.clone())],
@@ -1475,9 +1515,10 @@ fn wrote(command: &Command) -> Vec<Wrote> {
 }
 
 /// The target `command` writes, which a change merges by: a control a `SetControl` or
-/// `ResetControl` names, a preset row an `ApplyPreset` names, or a `Step`'s one command's;
-/// `None` for a change of several, as a `Step` of several commands, or of none, as a tool
-/// reset, a tool's values set whole, a keep, a `Set` or `Reset`.
+/// `ResetControl` names, a preset row an `ApplyPreset` names, the on state an `Enable`
+/// names, or a `Step`'s one command's; `None` for a change of several, as a `Step` of
+/// several commands, or of none, as a tool reset, a tool's values set whole, a keep, a
+/// `Set` or `Reset`.
 fn target(command: &Command) -> Option<Target> {
     match command {
         Command::SetControl { tool, control, .. } | Command::ResetControl { tool, control } => {
@@ -1490,6 +1531,7 @@ fn target(command: &Command) -> Option<Target> {
             tool: tool.clone(),
             preset: preset.clone(),
         }),
+        Command::Enable { tool, .. } => Some(Target::Enable { tool: tool.clone() }),
         Command::Step { commands, .. } => match &commands[..] {
             [command] => target(command),
             _ => None,
@@ -1506,6 +1548,7 @@ fn in_step(command: &Command) -> bool {
             | Command::ResetControl { .. }
             | Command::ResetTool { .. }
             | Command::SetTool { .. }
+            | Command::Enable { .. }
             | Command::Keep { .. }
             | Command::ApplyPreset { .. }
             | Command::Set { .. }

@@ -3665,3 +3665,173 @@ fn a_tool_the_end_leaves_not_applied_stays_out_when_hidden() {
     assert!(frame(&driven.gpu, &hidden) == before);
     remove(&path);
 }
+
+// -- Turned on and off (decision 115) -----------------------------------------------------
+
+fn enable(tool: &str, on: bool) -> Command {
+    Command::Enable {
+        tool: tool.to_owned(),
+        on,
+    }
+}
+
+/// The ids of the open photo's steps, every one, after the end too.
+fn step_ids(driven: &Driven) -> Vec<StepId> {
+    let open = driven.engine.open.as_ref().unwrap();
+    (open.history.log().steps().iter())
+        .map(|step| step.id)
+        .collect()
+}
+
+/// An `Enable` is one step of its tool, its entry the tool's whole state, described on to
+/// off. Toggles of one tool in a row merge into it whatever the times, and one ending where
+/// it began is dropped with its undo record, so Undo then takes back the change before
+/// them; a tool already so makes no step.
+#[test]
+fn toggles_in_a_row_are_one_step_and_none_where_they_end_where_they_began() {
+    let path = scratch("history-enable");
+    let mut driven = Driven::new(&[&Sample, &Soften]);
+    driven.open(&path);
+    let mut times = Times::new();
+    let moved = driven.run_at(times.apart(), [amount(40.0, true)]);
+    let first = history(&moved).steps[0].id;
+
+    let off = driven.run_at(times.apart(), [enable("soften", false)]);
+    let toggled = history(&off);
+    assert_eq!(toggled.steps.len(), 2);
+    let change = &toggled.steps[1].changes[0];
+    assert_eq!(
+        (&*change.tool, change.enabled, change.controls.len()),
+        ("soften", Some([true, false]), 0)
+    );
+    let step = toggled.steps[1].id;
+    assert_eq!(toggled.undo, Some(single(step)));
+
+    // Off again: no step.
+    driven.run_at(times.apart(), [enable("soften", false)]);
+    assert_eq!(step_ids(&driven), [first, step]);
+    // On, then off, each a merge window apart: one step, still off.
+    driven.run_at(times.apart(), [enable("soften", true)]);
+    assert_eq!(step_ids(&driven), [first]);
+    let off = driven.run_at(times.apart(), [enable("soften", false)]);
+    assert_eq!(history(&off).steps.len(), 2);
+    let again = driven.run_at(times.apart(), [enable("soften", true)]);
+    let back = history(&again);
+    assert_eq!(back.steps.len(), 1);
+    assert_eq!(back.undo, Some(single(first)));
+    assert_eq!(fold(&driven), edit(&driven));
+    assert!(edit(&driven).tool("soften").unwrap().enabled());
+
+    // Undo takes back the change before them.
+    driven.run([Command::Undo]);
+    assert_eq!(edit(&driven).tool("soften"), None);
+    remove(&path);
+}
+
+/// No toggle merges with a control's change, either way, nor across a rating, a refused
+/// command, a note or an Assistant's step.
+#[test]
+fn toggles_never_merge_with_a_control_s_change_nor_across_a_command_between() {
+    let path = scratch("history-enable-no-merge");
+    let mut driven = Driven::new(&[&Sample, &Soften]);
+    driven.open(&path);
+    let step = |source, note, commands| Command::Step {
+        source,
+        note,
+        commands,
+    };
+    let note = || Some(Note::Text("Compare".to_owned()));
+    let rate = Command::Rate {
+        photos: Vec::new(),
+        change: RatingChange::Stars(3),
+    };
+    // Each command, and how many steps the log holds after it.
+    let sequence = [
+        (amount(40.0, true), 1),
+        (enable("soften", false), 2),
+        (amount(50.0, true), 3),
+        (enable("soften", false), 4),
+        (rate, 4),
+        (enable("soften", true), 5),
+        (enable("soften", false), 4),
+        // Refused: a command between.
+        (enable("sample", true), 4),
+        (enable("soften", true), 5),
+        (
+            step(StepSource::You, note(), vec![enable("soften", false)]),
+            6,
+        ),
+        (enable("soften", true), 7),
+        (
+            step(StepSource::Assistant, None, vec![enable("soften", false)]),
+            8,
+        ),
+        (
+            step(StepSource::Assistant, None, vec![enable("soften", true)]),
+            9,
+        ),
+    ];
+    let mut times = Times::new();
+    for (index, (command, steps)) in sequence.into_iter().enumerate() {
+        driven.run_at(times.after(Duration::from_millis(250)), [command]);
+        assert_eq!(step_ids(&driven).len(), steps, "command {index}");
+    }
+    assert_eq!(fold(&driven), edit(&driven));
+    remove(&path);
+}
+
+/// Off and on after a click on an earlier step stay two steps, the first having dropped
+/// the steps after the end, which Undo brings back.
+#[test]
+fn toggles_after_a_click_on_an_earlier_step_stay_two_steps() {
+    let path = scratch("history-enable-go-to");
+    let mut driven = Driven::new(&[&Sample, &Soften]);
+    driven.open(&path);
+    let mut times = Times::new();
+    driven.run_at(times.apart(), [amount(40.0, true)]);
+    let brighter = set("brightness", ControlValue::Number(0.5), true);
+    driven.run_at(times.apart(), [brighter]);
+    let [softened, brightened] = step_ids(&driven)[..] else {
+        panic!("two steps");
+    };
+    driven.run_at(
+        times.apart(),
+        [Command::GoTo {
+            step: Some(softened),
+        }],
+    );
+    driven.run_at(times.apart(), [enable("soften", false)]);
+    let ids = step_ids(&driven);
+    assert_eq!((ids.len(), ids[0]), (2, softened));
+    driven.run_at(times.apart(), [enable("soften", true)]);
+    assert_eq!(step_ids(&driven).len(), 3);
+    driven.run([Command::Undo]);
+    let undone = driven.run([Command::Undo]);
+    assert_eq!(step_ids(&driven), [softened, brightened]);
+    assert_eq!(history(&undone).end, 1);
+    remove(&path);
+}
+
+/// A tool turned off is saved off with its values, `enabled="false"`, and reopens so.
+#[test]
+fn a_tool_turned_off_is_saved_off_with_its_values() {
+    let path = scratch("history-enable-saved");
+    let mut driven = Driven::new(SAVING);
+    driven.open(&path);
+    driven.run([amount(40.0, true)]);
+    driven.run([enable("soften", false)]);
+    driven.writes();
+    let file = std::fs::read_to_string(sidecar::path_for(&path)).unwrap();
+    assert!(file.contains(r#"apertrust:enabled="false""#), "{file}");
+    let loaded = saved(&path);
+    assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+    assert_eq!(loaded.edit, edit(&driven));
+    let reopened = driven.open(&path);
+    let soften = state(&reopened, "soften");
+    assert!(soften.switched && !soften.enabled && soften.edited);
+    assert_eq!(
+        control(values(&reopened), "soften", "amount").value,
+        ControlValue::Number(40.0)
+    );
+    remove(&path);
+}

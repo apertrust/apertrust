@@ -334,10 +334,10 @@ impl Mirror {
         self.shown
     }
 
-    /// The tools that change the photo, in the tools' order: each the session reports
-    /// edited, with the changes pending shown (decision 96's rule, `ToolState::edited`):
-    /// a switched tool while it is on, any other while a control is off the photo's
-    /// default. None with no photo.
+    /// The tools that change the photo, in the tools' order, with the changes pending shown
+    /// (decision 96's rule): a switched tool while it is on (`ToolState::enabled`), whatever
+    /// values it keeps while off (decision 115), any other while a control is off the
+    /// photo's default (`ToolState::edited`). None with no photo.
     pub fn edited(&self) -> &[&'static str] {
         &self.edited
     }
@@ -345,7 +345,8 @@ impl Mirror {
     /// Works out [`Mirror::edited`] again, after `values` changed.
     fn values_changed(&mut self) {
         let tools = self.values.tools.iter();
-        self.edited = tools.filter(|t| t.edited).map(|t| t.tool).collect();
+        let changes = |t: &&ToolState| if t.switched { t.enabled } else { t.edited };
+        self.edited = tools.filter(changes).map(|t| t.tool).collect();
     }
 
     /// Whether a change of the edit the Tools panel's controls make is to be sent: only the
@@ -1238,6 +1239,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             .collect();
         ToolState {
             tool: definition.tool.id,
+            switched: definition.switched,
             enabled: !definition.switched,
             edited: false,
             hidden: false,
@@ -1615,7 +1617,7 @@ pub fn show(
         return;
     };
     change.show(*tool, state, image);
-    values.edited |= state.edited;
+    values.edited |= state.edited || (state.switched && state.enabled);
 }
 
 #[cfg(test)]
@@ -1858,6 +1860,7 @@ pub(crate) mod tests {
         };
         let exposure = |black, black_mark, exposure, exposure_mark| ToolState {
             tool: "exposure",
+            switched: false,
             enabled: true,
             edited: black != 0.0 || exposure != 0.0,
             hidden: false,
@@ -1956,6 +1959,7 @@ pub(crate) mod tests {
         Values {
             tools: vec![ToolState {
                 tool: "exposure",
+                switched: false,
                 enabled: true,
                 edited: exposure != 0.0,
                 hidden: false,

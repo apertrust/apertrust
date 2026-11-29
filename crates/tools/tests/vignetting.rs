@@ -156,8 +156,8 @@ fn v0_off_renders_as_no_edit() {
     }
 }
 
-/// V0 on every corpus raw: the tool off, untouched or kept, plans the very instances
-/// and cache keys no edit does, so the same frame.
+/// V0 on every corpus raw: the tool off, untouched, kept or holding values, plans the
+/// very instances and cache keys no edit does, so the same frame.
 #[test]
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
 fn v0_on_the_corpus() {

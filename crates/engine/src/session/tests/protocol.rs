@@ -158,6 +158,10 @@ pub(super) fn every_command() -> Vec<Command> {
         tool: tool(),
         values: values(),
     };
+    let enable = Command::Enable {
+        tool: "grain".to_owned(),
+        on: false,
+    };
     let keep = Command::Keep {
         tool: tool(),
         control: "black".to_owned(),
@@ -197,6 +201,7 @@ pub(super) fn every_command() -> Vec<Command> {
         reset_control.clone(),
         reset_tool.clone(),
         set_tool.clone(),
+        enable.clone(),
         Command::CancelGesture { tool: tool() },
         keep.clone(),
         apply_preset.clone(),
@@ -233,6 +238,7 @@ pub(super) fn every_command() -> Vec<Command> {
                 reset_control,
                 reset_tool,
                 set_tool,
+                enable,
                 keep,
                 apply_preset,
                 set_param,
@@ -405,7 +411,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-const COMMAND_VARIANTS: usize = 39;
+const COMMAND_VARIANTS: usize = 40;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -450,6 +456,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::SetMetadata { .. } => 36,
         Command::RenameCopy { .. } => 37,
         Command::ApplyEdit { .. } => 38,
+        Command::Enable { .. } => 39,
         Command::Synthetic(_)
         | Command::HoldExport(_)
         | Command::HoldPreview(_)
@@ -647,6 +654,7 @@ fn every_event() -> Vec<Event> {
         Event::Values(Values {
             tools: vec![ToolState {
                 tool: "exposure",
+                switched: false,
                 enabled: true,
                 edited: true,
                 hidden: false,
@@ -1932,6 +1940,13 @@ fn every_command_states_its_access() {
             Command::SetTool {
                 tool: tool(),
                 values: values(),
+            },
+            Access::EditOpenPhoto,
+        ),
+        (
+            Command::Enable {
+                tool: "grain".to_owned(),
+                on: true,
             },
             Access::EditOpenPhoto,
         ),

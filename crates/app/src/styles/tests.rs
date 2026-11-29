@@ -173,7 +173,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
         assert_eq!(read, id);
         assert_eq!(values, current(definition, state), "{id}");
     }
-    // A switched tool off: no `enabled`, no value; never `false`.
+    // A switched tool off holding no value: no `enabled`, no value, never `false`.
     let Entry::Tool {
         enabled, controls, ..
     } = &stored.entries[2]
@@ -184,6 +184,48 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains("apertrust:style=\"1\""), "{text}");
     assert!(!text.contains("enabled=\"false\""), "{text}");
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// A switched tool turned off holding values (decision 115) is written `enabled="false"`
+/// with them, and the entry applied gives that state back: off, with its values.
+#[test]
+fn create_writes_a_tool_turned_off_with_its_values() {
+    let folder = scratch("create-off");
+    let mut held = moved("vignette", "scale", 50.0);
+    held.enabled = false;
+    let states = edit(vec![held.clone()]);
+    let asked = Asked {
+        name: "Faded".to_owned(),
+        description: None,
+        tools: vec!["vignette"],
+    };
+    let path = create(&folder, TOOLS, &states, &asked, "0.1.0").unwrap();
+    let listed = files::list(&folder, Kind::Style);
+    let [stored] = listed.files.as_slice() else {
+        panic!("one style: {:?}", listed.files);
+    };
+    let Entry::Tool {
+        enabled, controls, ..
+    } = &stored.entries[0]
+    else {
+        unreachable!()
+    };
+    assert_eq!(enabled.as_deref(), Some("false"));
+    assert_eq!(controls, &[("scale".to_owned(), "50".to_owned())]);
+    let (_, values) = tool_values(&stored.entries[0], TOOLS, RETIRED).unwrap();
+    assert!(!values.enabled());
+    assert_eq!(values.number("scale"), Some(50.0));
+    assert!(crate::presets::matches(
+        tool("vignette").definition(),
+        &held,
+        &values
+    ));
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("enabled=\"false\"")
+    );
     let _ = fs::remove_dir_all(&folder);
 }
 

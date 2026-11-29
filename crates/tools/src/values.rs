@@ -52,9 +52,9 @@ pub enum Mark {
 /// the tool no longer has, until [`crate::ProcessingTool::migrate`] maps them.
 ///
 /// A switched tool (decision 32, [`crate::ProcessingDefinition::switched`]) is on while
-/// [`Self::enabled`] holds: off, it holds no value, only marks, and renders nothing; on,
-/// it renders with darktable's defaults for the controls it holds no value for. A tool
-/// that is not switched never sets it.
+/// [`Self::enabled`] holds: off, it renders nothing, whatever values it holds, kept for
+/// when it is turned on again (decision 115); on, it renders with darktable's defaults
+/// for the controls it holds no value for. A tool that is not switched never sets it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ToolValues {
     values: BTreeMap<String, ControlValue>,

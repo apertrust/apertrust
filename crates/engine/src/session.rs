@@ -271,6 +271,16 @@ pub enum Command {
     /// redrawn, as darktable's `gui_update` runs after a preset. It completes a change,
     /// one step of the tool, which saves the edit.
     SetTool { tool: String, values: ToolValues },
+    /// Turn a switched tool on, with the values it kept and darktable's defaults for every
+    /// control it holds none for, or off, keeping its values and marks, so it renders
+    /// nothing (decisions 32 and 115). One step of the tool, which saves the edit; toggles of
+    /// one tool in a row merge into one, dropped where it ends where it began
+    /// (`docs/history.md`, Merging consecutive changes). A tool already so changes nothing
+    /// and makes no step. A tool the session lacks is refused ([`EditError::UnknownTool`]),
+    /// and so is one the photo does not switch, one every photo runs
+    /// ([`EditError::NotSwitched`]). It turns its tool's colour picker off, as every
+    /// command on the tool does.
+    Enable { tool: String, on: bool },
     /// Cancel the gesture under way on a tool, as a slider popup's cancel does
     /// (decision 42). A gesture is a run of `SetControl { done: false }` on one tool;
     /// any other command on the edit, refused or not, ends it as completed, while a
@@ -417,7 +427,7 @@ pub enum Command {
     /// history step of each tool they write, in the order written, sharing a batch where
     /// there are several, as the app sends its changes of several commands and an assistant
     /// one request. A `Reset` inside is one step noted `history-reset`, not with `note`.
-    /// It holds only `SetControl`, `ResetControl`, `ResetTool`, `SetTool`, `Keep`,
+    /// It holds only `SetControl`, `ResetControl`, `ResetTool`, `SetTool`, `Enable`, `Keep`,
     /// `ApplyPreset`, `Set` and `Reset`, applied in order, all or none: one refused refuses
     /// the whole, which changes nothing, naming its index ([`SessionError::InStep`]), and any
     /// other command inside is refused so ([`SessionError::NotInStep`]). [`StepSource::Default`]
@@ -780,6 +790,7 @@ impl Command {
             | Command::ResetControl { .. }
             | Command::ResetTool { .. }
             | Command::SetTool { .. }
+            | Command::Enable { .. }
             | Command::CancelGesture { .. }
             | Command::Keep { .. }
             | Command::ApplyPreset { .. }
@@ -971,6 +982,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
+        | Command::Enable { tool, .. }
         | Command::CancelGesture { tool }
         | Command::Keep { tool, .. }
         | Command::ApplyPreset { tool, .. } => Some(Some(tool.clone())),
@@ -1342,7 +1354,7 @@ pub struct Values {
     /// edit's values over the photo's defaults.
     pub settings: Vec<Setting>,
     /// Whether anything differs from its default for the photo, a switched tool that is
-    /// on included (decision 32).
+    /// on included, and one off holding a control off its default (decisions 32 and 115).
     pub edited: bool,
     /// How many commands had been applied: every one [`Session::send`] numbered up to
     /// this, so a client knows which of its changes the values include.
@@ -1387,15 +1399,19 @@ impl Values {
 pub struct ToolState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub tool: Id,
+    /// Whether the photo switches the tool (decisions 32 and 115): its definition's
+    /// [`apertrust_tools::ProcessingDefinition::switched`], a tool [`Command::Enable`]
+    /// turns on and off; false for one every photo runs.
+    pub switched: bool,
     /// Whether the tool renders (decision 32): true for a tool that is not switched,
     /// but while the history's end lies before its default step and darktable leaves it off
     /// until its workflow applies it (decision 78), and for a switched one while it is on;
-    /// a switched tool off renders nothing, its controls at darktable's defaults. A panel
-    /// shows nothing more for it than its reset unavailable, and screen readers hear "Not
-    /// applied".
+    /// a switched tool off renders nothing, its controls at darktable's defaults or at the
+    /// values it kept (decision 115).
     pub enabled: bool,
-    /// Whether its reset would change the render: a control differs from its default for
-    /// the photo, or a switched tool is on.
+    /// Whether a control differs from its default for the photo, the tool on or off
+    /// (decision 115): a switched tool turned off holding the person's changes is
+    /// `switched`, not `enabled`, and `edited`; one on at its defaults is not `edited`.
     pub edited: bool,
     /// Whether the History tab's eye hides it from the view ([`Command::Hide`]): the live
     /// frame shows it as if it were reset, while its controls, `enabled` and `edited` stay
@@ -5021,6 +5037,11 @@ impl Engine {
                 self.remember_redrawn(Some(&tool), changed);
                 (changed, true)
             }
+            Command::Enable { tool, on } => {
+                let changed =
+                    self.change(|edit, tools, _, _| edit.enable(edit::tool(tools, &tool)?, on))?;
+                (changed, true)
+            }
             Command::Keep {
                 tool,
                 control,
@@ -7963,9 +7984,10 @@ impl Open {
                     })
                     .collect();
                 let enabled = self.edit.is_on(*tool);
-                let tool_edited = (definition.switched && enabled)
-                    || controls.iter().any(|c| c.value != c.default);
-                edited |= tool_edited;
+                // A control off its default, on or off; a switched tool on, at its defaults
+                // too (decision 115).
+                let tool_edited = controls.iter().any(|c| c.value != c.default);
+                edited |= tool_edited || (definition.switched && enabled);
                 let presets = self.presets(*tool, &controls);
                 let readouts = self.readouts(*tool, &values);
                 let actions = self.actions(*tool, &values);
@@ -7979,6 +8001,7 @@ impl Open {
                 }
                 ToolState {
                     tool: definition.tool.id,
+                    switched: definition.switched,
                     enabled,
                     edited: tool_edited,
                     hidden: self.hidden.contains(definition.tool.id),
@@ -10905,9 +10928,9 @@ mod tests {
     }
 
     /// A switched tool (decision 32): off and unedited on a new photo; a write at its
-    /// default turns it on and edited, rendering darktable's new instance; a cancelled
-    /// gesture and its reset each put it back off, the second rendering the untouched
-    /// frame.
+    /// default turns it on, rendering darktable's new instance, the edit edited but the tool
+    /// not, no control off its default (decision 115); a cancelled gesture and its reset each
+    /// put it back off, the second rendering the untouched frame.
     #[test]
     fn a_switched_tool_reports_on_from_a_write_until_its_reset() {
         use apertrust_tools::grain::Grain;
@@ -10926,7 +10949,7 @@ mod tests {
         };
         let events = driven.run([strength(false)]);
         let grain = state(&events);
-        assert!(grain.enabled && grain.edited && values(&events).edited);
+        assert!(grain.switched && grain.enabled && !grain.edited && values(&events).edited);
         assert!(grain.controls.iter().all(|c| c.value == c.default));
         assert!(frame(&driven.gpu, &events) != untouched);
         let events = driven.run([Command::CancelGesture {
@@ -10946,6 +10969,122 @@ mod tests {
         let grain = state(&events);
         assert!(!grain.enabled && !grain.edited && !values(&events).edited);
         assert!(frame(&driven.gpu, &events) == untouched);
+        remove(&path);
+    }
+
+    /// `Enable` (decision 115): a switched tool turned off keeps its values and marks,
+    /// rendering the untouched frame, `switched`, not `enabled`, and `edited`; turned on
+    /// again, it renders what it rendered before. A tool already so is left as it is, and
+    /// one every photo runs is refused, as is a tool the session lacks.
+    #[test]
+    fn enable_turns_a_switched_tool_off_keeping_its_values_and_on_again() {
+        use apertrust_tools::soften::Soften;
+        let path = scratch("enable");
+        let mut driven = Driven::new(&[&Sample, &Soften]);
+        let edit = |driven: &Driven| driven.engine.open.as_ref().unwrap().edit.clone();
+        let opened = driven.open(&path);
+        let untouched = frame(&driven.gpu, &opened);
+        let state = |events: &[Event]| values(events).tools[1].clone();
+        let enable = |tool: &str, on| Command::Enable {
+            tool: tool.to_owned(),
+            on,
+        };
+        let amount = Command::SetControl {
+            tool: "soften".to_owned(),
+            control: "amount".to_owned(),
+            value: ControlValue::Number(40.0),
+            done: true,
+        };
+        let on = driven.run([amount]);
+        let softened = frame(&driven.gpu, &on);
+        assert!(softened != untouched);
+        let kept = edit(&driven).tool("soften").cloned().unwrap();
+
+        let events = driven.run([enable("soften", false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let soften = state(&events);
+        assert!(soften.switched && !soften.enabled && soften.edited);
+        assert!(values(&events).edited);
+        assert_eq!(
+            control(values(&events), "soften", "amount").value,
+            ControlValue::Number(40.0)
+        );
+        assert!(frame(&driven.gpu, &events) == untouched);
+        let mut off = kept.clone();
+        off.set_enabled(false);
+        assert_eq!(edit(&driven).tool("soften"), Some(&off));
+        // Off already: nothing changes.
+        let again = driven.run([enable("soften", false)]);
+        assert!(failures(&again).is_empty(), "{again:?}");
+        assert_eq!(edit(&driven).tool("soften"), Some(&off));
+
+        let events = driven.run([enable("soften", true)]);
+        let soften = state(&events);
+        assert!(soften.enabled && soften.edited);
+        assert_eq!(edit(&driven).tool("soften"), Some(&kept));
+        assert!(frame(&driven.gpu, &events) == softened);
+
+        // Sample is not switched, and there is no tool `nothing`: both refused.
+        let events = driven.run([enable("sample", false), enable("nothing", true)]);
+        assert!(
+            matches!(
+                failures(&events)[..],
+                [
+                    SessionError::Edit(EditError::NotSwitched("sample")),
+                    SessionError::Edit(EditError::UnknownTool(_)),
+                ]
+            ),
+            "{events:?}"
+        );
+        assert!(state(&events).enabled);
+        remove(&path);
+    }
+
+    /// `Enable` in a `Step`, applied with the step's other commands; one on a tool every
+    /// photo runs refuses the whole step.
+    #[test]
+    fn enable_in_a_step() {
+        use apertrust_tools::soften::Soften;
+        let path = scratch("enable-step");
+        let mut driven = Driven::new(&[&Sample, &Soften]);
+        let edit = |driven: &Driven| driven.engine.open.as_ref().unwrap().edit.clone();
+        let opened = driven.open(&path);
+        let untouched = frame(&driven.gpu, &opened);
+        let step = |commands| Command::Step {
+            source: StepSource::Assistant,
+            note: None,
+            commands,
+        };
+        let enable = |tool: &str, on| Command::Enable {
+            tool: tool.to_owned(),
+            on,
+        };
+        let amount = Command::SetControl {
+            tool: "soften".to_owned(),
+            control: "amount".to_owned(),
+            value: ControlValue::Number(40.0),
+            done: true,
+        };
+        let events = driven.run([step(vec![amount, enable("soften", false)])]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let soften = edit(&driven).tool("soften").cloned().unwrap();
+        assert!(!soften.enabled());
+        assert_eq!(soften.number("amount"), Some(40.0));
+        assert!(frame(&driven.gpu, &events) == untouched);
+
+        let events = driven.run([step(vec![enable("soften", true), enable("sample", true)])]);
+        assert!(
+            matches!(
+                failures(&events)[..],
+                [SessionError::InStep { index: 1, error }]
+                    if matches!(**error, SessionError::Edit(EditError::NotSwitched("sample")))
+            ),
+            "{events:?}"
+        );
+        assert!(!edit(&driven).tool("soften").unwrap().enabled());
+        let events = driven.run([step(vec![enable("soften", true)])]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert!(edit(&driven).tool("soften").unwrap().enabled());
         remove(&path);
     }
 

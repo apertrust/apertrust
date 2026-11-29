@@ -1976,6 +1976,7 @@ mod tests {
         Values {
             tools: vec![ToolState {
                 tool: definition.tool.id,
+                switched: definition.switched,
                 enabled: true,
                 edited: false,
                 hidden: false,
