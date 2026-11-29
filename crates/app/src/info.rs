@@ -286,14 +286,7 @@ fn said(card: &Card, photo: &Photo, source: &format::Source<'_>) -> String {
         let value = source.number(f64::from(f), 1);
         source.say("info-spoken-aperture", &[("value", value)])
     });
-    let shutter = format::recorded(exif.exposure_time).map(|seconds| {
-        let value = crate::exposure::shutter(seconds, words);
-        let mut args = apertrust_ui::i18n::Args::new();
-        args.set("value", value);
-        // A fraction of a second is said as one.
-        args.set("count", f64::from(seconds.max(1.0)));
-        words.text_with("info-spoken-shutter", Some(&args))
-    });
+    let shutter = format::recorded(exif.exposure_time).map(|seconds| spoken(seconds, words));
     let camera = Some(card.camera.clone()).filter(|camera| !camera.is_empty());
     let weight = format::size(photo.file_size, words);
     let marks = (card.marks(words).into_iter()).map(|(label, value)| format!("{label}: {value}"));
@@ -310,6 +303,20 @@ fn said(card: &Card, photo: &Photo, source: &format::Source<'_>) -> String {
         shutter,
     ]);
     parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// An exposure time as screen readers hear it: a fraction 1/n of a second as the message's
+/// `fraction`, "1/500 second", whole seconds and tenths by the language's plural, "1
+/// second", "2.5 seconds".
+fn spoken(seconds: f32, words: &Translator) -> String {
+    use apertrust_engine::session::facts::{Shutter, shutter};
+    let mut args = apertrust_ui::i18n::Args::new();
+    args.set("value", crate::exposure::shutter(seconds, words));
+    match shutter(seconds) {
+        Shutter::Fraction { .. } => args.set("count", "fraction"),
+        Shutter::Seconds { .. } => args.set("count", f64::from(seconds)),
+    }
+    words.text_with("info-spoken-shutter", Some(&args))
 }
 
 /// ⋯'s own items in `words`: Copy Information, while there is a photo, and Show in
