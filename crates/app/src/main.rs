@@ -5324,10 +5324,11 @@ impl Shell {
         self.rating_notes.clone_from(&settings.rating_notes);
         apertrust_ui::components::set_rating_notes(ctx, self.rating_notes.clone());
         // Settings › Import's default folder and Subfolder, which the Import tool opens with
-        // next, and When a card is connected, which the app follows at its next drain
-        // ([`App::follow_cards`]).
+        // next, When a card is connected, which the app follows at its next drain
+        // ([`App::follow_cards`]), and Open Import, where Import opens next (decision 114).
         self.import.clone_from(&settings.import);
         self.card_connected = settings.card_connected;
+        self.import_opens = settings.import_opens;
         ctx.request_repaint();
     }
 }
@@ -10228,15 +10229,6 @@ impl eframe::App for App {
         if self.shell.references.take() {
             ctx.request_repaint();
         }
-        let chosen = self.menus.as_ref().map(menus::NativeMenus::chosen);
-        let chosen = chosen.unwrap_or_default();
-        // A choice in the menus with the start window closed shows it again for what it
-        // opens there, but for those that open no dialog over it.
-        if reveals_for(&chosen) {
-            self.reveal(ctx);
-        }
-        // No F6 among them: the menus hold no action that moves the focus.
-        self.run_actions(chosen, ctx, &[]);
         // An alert answered, before anything else it may have held.
         if let Some((purpose, answer)) = self.alerts.answered(&mut self.dialogs) {
             self.alert_answered(purpose, answer, ctx);
@@ -10266,6 +10258,17 @@ impl eframe::App for App {
         for (task, asked) in taken.tasks {
             self.shell.task_asked(task, asked, &mut self.mirror.jobs);
         }
+        // The menus' choices after what Settings' window changed is applied, so File ›
+        // Import opens Import as Open Import now says.
+        let chosen = self.menus.as_ref().map(menus::NativeMenus::chosen);
+        let chosen = chosen.unwrap_or_default();
+        // A choice in the menus with the start window closed shows it again for what it
+        // opens there, but for those that open no dialog over it.
+        if reveals_for(&chosen) {
+            self.reveal(ctx);
+        }
+        // No F6 among them: the menus hold no action that moves the focus.
+        self.run_actions(chosen, ctx, &[]);
         // A card newly in with new photos opens Import by itself where When a card is
         // connected says so: after what a dialog closing changed is applied, so Import opens
         // with the settings last chosen and never after Do nothing.
@@ -16702,6 +16705,49 @@ mod tests {
             (import.default_folder.as_str(), import.subfolder.as_str()),
             (inbox, by_year)
         );
+    }
+
+    /// Settings › Import's Open Import is written to `settings.toml` and kept by the shell,
+    /// so the frames after the change keep it, and the next Import opens as it says, as the
+    /// next start does (decision 114).
+    #[test]
+    fn open_import_from_settings_reaches_the_file_and_the_next_import() {
+        let folder = settings::testing::Folder::new("import-window");
+        let (keeper, settings) = Keeper::open(folder.storage());
+        let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(800.0, 600.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, kept: &mut Kept| {
+                    let ctx = ui.ctx().clone();
+                    let changes = std::mem::take(&mut kept.changes);
+                    apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                    keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                },
+                Kept {
+                    shell,
+                    keeper,
+                    changes: Vec::new(),
+                },
+            );
+        harness.run();
+        // How the next Import opens (`App::open_task`).
+        let opens = |harness: &Harness<'_, Kept>| {
+            task::presentation(harness.state().shell.import_opens, false, false)
+        };
+        assert_eq!(opens(&harness), task::Presentation::Window);
+        let inside = settings_dialog::Change::Set("import.window", "inside".into());
+        harness.state_mut().changes = vec![inside];
+        harness.run();
+        harness.run();
+        harness.state_mut().keeper.flush();
+        let text = folder.text();
+        assert!(text.contains(r#"window = "inside""#), "{text}");
+        assert_eq!(opens(&harness), task::Presentation::Inside);
+        drop(harness);
+        let (_, settings) = Keeper::open(folder.storage());
+        assert_eq!(settings.import_opens, components::ImportWindow::Inside);
     }
 
     #[test]

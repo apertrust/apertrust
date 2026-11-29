@@ -1163,6 +1163,7 @@ settings-group-hardware-acceleration = Hardware acceleration
 settings-group-diagnostics = Diagnostics
 settings-group-cache = Cache
 settings-group-cards = Cards
+settings-group-window = Window
 # Each setting's row, by the setting's id, its dots and underscores as hyphens; a row's
 # -help, where it has one, is its label's tooltip.
 setting-theme-label = Theme
@@ -1203,6 +1204,12 @@ setting-import-card-connected-help = Do nothing: nothing shows a card coming in.
 setting-import-card-connected-option-nothing = Do nothing
 setting-import-card-connected-option-mark = Mark Import
 setting-import-card-connected-option-open = Open Import
+# Import's Window group (decision 114): where Import opens, in a window of its own or
+# inside the main window, over the dimmed view below the Toolbar.
+setting-import-window-label = Open Import
+setting-import-window-help = In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. With nothing open, Import always opens in a separate window. In Touch mode, Import always opens inside the main window.
+setting-import-window-option-separate = In a separate window
+setting-import-window-option-inside = Inside the main window
 setting-browser-square-thumbnails-label = Square thumbnails
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an
