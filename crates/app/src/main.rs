@@ -1638,7 +1638,8 @@ struct App {
     /// cannot change: the notice stays, saying why.
     notice_held: bool,
     /// A status message the Viewer says over the photo, with the time it came, for
-    /// [`STATUS_FOR`] seconds: a style created ([`App::create_style`]).
+    /// [`STATUS_FOR`] seconds: a style created ([`App::create_style`]), an edit copied
+    /// ([`App::copy_edit`]).
     status: Option<(String, f64)>,
     /// The notice over the photo as a batch on several photos ends (decision 109), the batch
     /// its Undo takes back while the batch stands, and the time it came, for
@@ -2251,6 +2252,13 @@ struct Shell {
     discard_history: bool,
     /// Whether Create a Style… or Save Edit as Style… ran, for the app to open its dialog.
     create_style: bool,
+    /// Whether Copy Edit, and Apply Edit, ran, for the app to copy the active photo's edit
+    /// or apply the one copied ([`App::copy_edit`], [`App::apply_copied`]).
+    copy_edit: bool,
+    apply_edit: bool,
+    /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
+    /// Edit applies it, and its Toolbar button's tooltip says what it holds.
+    copied: Option<styles::Copied>,
     /// A tool's own action that ran, by its tool and action, for the app to run as its
     /// button does ([`App::tool_action`]).
     tool_action: Option<(&'static str, &'static str)>,
@@ -2441,6 +2449,9 @@ impl Shell {
             styles: styles::tool::Kept::default(),
             discard_history: false,
             create_style: false,
+            copy_edit: false,
+            apply_edit: false,
+            copied: None,
             tool_action: None,
             drawn_menus: os != OperatingSystem::Mac,
             caption_style: CAPTION_STYLE,
@@ -3712,8 +3723,10 @@ impl Shell {
             tool_actions: 0,
             view_only: false,
             edited,
-            // The app's, from the photo's edit ([`App::shell_state`]).
+            // The app's, from the photo's edit and the edit copied ([`App::shell_state`]).
             styles: false,
+            copy: false,
+            apply: false,
             // The app's, from the photo's history ([`App::shell_state`]).
             undo: false,
             redo: false,
@@ -3953,9 +3966,13 @@ impl Shell {
                 (toolbar::Kind::Part, _) => return None,
                 (toolbar::Kind::App | toolbar::Kind::Tool(_), id) => {
                     let action = actions::named(id)?;
-                    let (name, word) = placed.words.map_or_default(|message| {
+                    let (mut name, word) = placed.words.map_or_default(|message| {
                         (words.text(message), toolbar::word(&words, message))
                     });
+                    // Apply edit says how many photos it applies to, as its menu item does.
+                    if action.id == ActionId::APPLY_EDIT {
+                        name = menus::words(action, &self.steps, state, &words);
+                    }
                     let mut button = ToolbarButton::new(action.id.0, placed.icon?, name)
                         .label(word)
                         .enabled(can(action))
@@ -3969,6 +3986,10 @@ impl Shell {
                     // Import…'s dot while a card with new photos is in (decision 85).
                     if action.id == ActionId::IMPORT {
                         button = button.dot(self.card.as_ref().map(|card| card.words(&words)));
+                    }
+                    // Apply edit's line, what it applies: "Copied from IMG_2041.ARW: 5 tools".
+                    if action.id == ActionId::APPLY_EDIT {
+                        button = button.tip(self.copied.as_ref().map(|copied| copied.tip(&words)));
                     }
                     // A menu of its own (decision 92): a submenu under », named in its
                     // tooltip.
@@ -4984,6 +5005,8 @@ impl Shell {
             Intent::Rate(rate) => self.rate = Some(rate),
             Intent::DiscardHistory => self.discard_history = true,
             Intent::CreateStyle => self.create_style = true,
+            Intent::CopyEdit => self.copy_edit = true,
+            Intent::ApplyEdit => self.apply_edit = true,
             Intent::ToolAction { tool, action } => self.tool_action = Some((tool, action)),
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
@@ -7135,6 +7158,39 @@ impl App {
         self.status = Some((said, ctx.input(|i| i.time)));
     }
 
+    /// Copy Edit (decision 106; `styles::Copied`): the active photo's edit, its tools safe
+    /// to copy, kept for the run in place of any copied before, and the Viewer saying "Edit
+    /// copied: 5 tools". No history step, nothing written.
+    fn copy_edit(&mut self, ctx: &egui::Context) {
+        let PhotoState::Open(photo) = &self.mirror.photo else {
+            return;
+        };
+        if !styles::can_copy(&self.mirror) {
+            return;
+        }
+        let copied =
+            styles::Copied::new(&photo.path, self.mirror.tools(), &self.mirror.values.tools);
+        self.status = Some((copied.said(&translator(ctx)), ctx.input(|i| i.time)));
+        self.shell.copied = Some(copied);
+    }
+
+    /// Apply Edit (decisions 106 and 109): the edit copied applied in Append mode, to the
+    /// active photo, or with several selected to every one of them as one batch, which
+    /// skips and names a photo that cannot take it.
+    fn apply_copied(&mut self) {
+        let copied = self.shell.copied.as_ref();
+        let Some(copied) = copied.filter(|copied| styles::can_apply(Some(copied), &self.mirror))
+        else {
+            return;
+        };
+        let command = Command::ApplyEdit {
+            from: copied.from.clone(),
+            tools: copied.tools.clone(),
+            photos: selection::batched(&self.mirror),
+        };
+        self.send_edit(command);
+    }
+
     /// The processing tool `id`, among the mirror's.
     fn tool(&self, id: &str) -> Option<&'static dyn ProcessingTool> {
         (self.mirror.tools().iter())
@@ -7268,6 +7324,8 @@ impl App {
             tool_actions: actions::tool_action_bits(&self.mirror.values.tools),
             view_only: self.view_only(),
             styles: styles::can_create(&self.mirror) && self.shell.presets.styles().is_some(),
+            copy: styles::can_copy(&self.mirror),
+            apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
             opened: opened(&self.mirror),
             undo: history.is_some_and(|h| h.undo.is_some()),
             redo: history.is_some_and(|h| h.redo.is_some()),
@@ -7515,6 +7573,12 @@ impl App {
             }
             if std::mem::take(&mut self.shell.create_style) {
                 self.style_dialog(ctx);
+            }
+            if std::mem::take(&mut self.shell.copy_edit) {
+                self.copy_edit(ctx);
+            }
+            if std::mem::take(&mut self.shell.apply_edit) {
+                self.apply_copied();
             }
             if let Some((tool, action)) = self.shell.tool_action.take() {
                 self.tool_action(tool, action, ctx);
@@ -25679,6 +25743,10 @@ mod tests {
                 undo: history.is_some_and(|h| h.undo.is_some()),
                 redo: history.is_some_and(|h| h.redo.is_some()),
                 rating: self.rating,
+                // As `App::shell_state` has them, from the mirror and the edit copied.
+                copy: styles::can_copy(&self.mirror),
+                apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
+                photos: (self.mirror.selected_count()).max(usize::from(self.photo)),
                 ..self.shell.state(ctx, self.photo, self.edited)
             };
             // The open dialog asking and an alert up, as `App::asking_modal`.
@@ -30255,6 +30323,78 @@ mod tests {
         assert!(harness.query_by_role(Role::RadioGroup).is_some());
     }
 
+    /// The Toolbar's Copy edit and Apply edit are enabled exactly when their actions can
+    /// run (`styles::can_copy`, `styles::can_apply`); Apply edit's tooltip says what it
+    /// applies, and with several photos selected its name says how many.
+    #[test]
+    fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
+        use apertrust_engine::session::Selection;
+        use mirror::tests::{photo, report};
+        let mut harness = bench(OperatingSystem::Mac);
+        harness.run();
+        let enabled = |harness: &Harness<'static, Bench>, name: &str| {
+            let button = on_toolbar(harness, name).expect("drawn");
+            !button.accesskit_node().is_disabled()
+        };
+        // No photo, nothing copied.
+        assert!(!enabled(&harness, "Copy edit") && !enabled(&harness, "Apply edit"));
+        // A live photo whose edit touches Exposure: copied, but not onto itself.
+        let m = &mut harness.state_mut().mirror;
+        m.apply(Event::Opened(photo(1)));
+        m.apply(Event::Values(report(1.0, 1)));
+        let from = m.photo.asked().expect("open").to_owned();
+        harness.run();
+        assert!(enabled(&harness, "Copy edit") && !enabled(&harness, "Apply edit"));
+        let copied = |harness: &Harness<'static, Bench>, from: &Path| {
+            let m = &harness.state().mirror;
+            styles::Copied::new(from, m.tools(), &m.values.tools)
+        };
+        let source = copied(&harness, &from);
+        assert_eq!(source.tools.len(), 1);
+        harness.state_mut().shell.copied = Some(source);
+        harness.run();
+        assert!(!enabled(&harness, "Apply edit"));
+        // Another photo's edit: Apply edit runs its intent, and its tooltip names that
+        // photo and how many tools it holds.
+        let other = copied(&harness, Path::new("/photos/IMG_2041.ARW"));
+        harness.state_mut().shell.copied = Some(other);
+        harness.run();
+        assert!(enabled(&harness, "Apply edit"));
+        on_toolbar(&harness, "Apply edit").expect("drawn").hover();
+        harness.run();
+        let tip = "Apply edit (Shift+Cmd+V)\nCopied from IMG_2041.ARW: 1 tool";
+        assert!(harness.query_by_label(tip).is_some(), "{tip}");
+        let button = on_toolbar(&harness, "Apply edit").expect("drawn");
+        let says = button.accesskit_node().description();
+        assert_eq!(says.as_deref(), Some("Copied from IMG_2041.ARW: 1 tool"));
+        button.click();
+        harness.run();
+        assert!(harness.state().shell.apply_edit, "for the app to apply");
+        // Several selected: named by how many photos it applies to, the photo copied from
+        // among them.
+        let paths: Vec<PathBuf> = ["a", "b", "c"]
+            .map(|name| PathBuf::from(format!("/photos/{name}.ARW")))
+            .to_vec();
+        let m = &mut harness.state_mut().mirror;
+        m.folder.alone(2, paths.clone());
+        m.apply(Event::Selection(Selection {
+            photos: paths,
+            active: Some(from.clone()),
+            previous: false,
+            through: 1,
+        }));
+        harness.state_mut().shell.copied = Some(copied(&harness, &from));
+        harness.run();
+        assert!(enabled(&harness, "Apply Edit to 3 Photos"));
+        // Nothing copied: no line, and disabled.
+        harness.state_mut().shell.copied = None;
+        harness.run();
+        let button = on_toolbar(&harness, "Apply Edit to 3 Photos").expect("drawn");
+        assert!(button.accesskit_node().is_disabled());
+        let says = button.accesskit_node().description().unwrap_or_default();
+        assert!(!says.contains("Copied from"), "{says}");
+    }
+
     /// F6 into the Toolbar lands on its list's first control; with nothing focusable in it,
     /// F6 skips it for the next region (decision 92).
     #[test]
@@ -31525,7 +31665,7 @@ mod tests {
         let mut harness = bench(OperatingSystem::Windows);
         harness.run();
         for (modifiers, key) in [
-            // Nothing to undo or redo yet; not built yet: Copy edit, the next photo.
+            // Nothing to undo or redo yet, nor any edit to copy, nor a next photo.
             (Modifiers::COMMAND, Key::Z),
             (Modifiers::COMMAND, Key::Y),
             (Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::C),

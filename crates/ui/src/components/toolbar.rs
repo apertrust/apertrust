@@ -173,6 +173,7 @@ pub struct ToolbarButton {
     last: bool,
     at_rest: bool,
     dot: Option<String>,
+    tip: Option<String>,
 }
 
 /// A button's own menu (decision 92; [`ToolbarButton::menu`]).
@@ -202,6 +203,7 @@ impl ToolbarButton {
             last: false,
             at_rest: false,
             dot: None,
+            tip: None,
         }
     }
 
@@ -271,9 +273,25 @@ impl ToolbarButton {
         self
     }
 
-    /// The lines its tooltip has after its words and keys: the dot's, then its menu's.
+    /// A line of its tooltip after its words and keys while `says` is some, translated, as
+    /// [`dot`](Self::dot) gives one, with no dot: its description to screen readers too, and
+    /// its item's tip under ». Apply edit's, what it applies: "Copied from IMG_2041.ARW: 5
+    /// tools" (decision 106).
+    pub fn tip(mut self, says: Option<String>) -> Self {
+        self.tip = says;
+        self
+    }
+
+    /// What it says beyond its words: the dot's, then its own line's; none where neither.
+    fn says(&self) -> Option<&str> {
+        self.dot.as_deref().or(self.tip.as_deref())
+    }
+
+    /// The lines its tooltip has after its words and keys: the dot's, its own line, then its
+    /// menu's.
     fn tip_lines(&self) -> Option<String> {
         let lines: Vec<&str> = (self.dot.as_deref().into_iter())
+            .chain(self.tip.as_deref())
             .chain(self.menu_tip())
             .collect();
         (!lines.is_empty()).then(|| lines.join("\n"))
@@ -1159,9 +1177,9 @@ impl<'a> Toolbar<'a> {
                             }
                         })
                         .inner;
-                    if let Some(says) = &button.dot {
+                    if let Some(says) = button.says() {
                         ctx.accesskit_node_builder(response.id, |node| {
-                            node.set_description(says.as_str());
+                            node.set_description(says);
                         });
                     }
                     if menu_asked(&ctx, &response) {
@@ -1329,8 +1347,8 @@ impl<'a> Toolbar<'a> {
                                 if let Some(on) = button.toggled {
                                     item = item.checked(on);
                                 }
-                                if let Some(says) = &button.dot {
-                                    item = item.tip(says.as_str());
+                                if let Some(says) = button.says() {
+                                    item = item.tip(says);
                                 }
                                 match keys(ToolbarAction::Button(button.id)) {
                                     Some(keys) => item.shortcut(keys),

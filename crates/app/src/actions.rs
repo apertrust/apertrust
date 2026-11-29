@@ -430,6 +430,12 @@ pub enum Intent {
     DiscardHistory,
     /// Create a Style…'s dialog, over the tools the active photo's edit touches (`styles`).
     CreateStyle,
+    /// Copy Edit: the active photo's edit kept for the run, the Viewer saying so
+    /// (`styles::Copied`).
+    CopyEdit,
+    /// Apply Edit: the edit copied applied to the active photo, or to every selected photo
+    /// as one batch (`Command::ApplyEdit`).
+    ApplyEdit,
     View(View),
     PanelTab(usize),
     /// The Hidden tab chosen, while it shows (decision 96).
@@ -617,6 +623,12 @@ pub struct State {
     /// Whether Create a Style… can run: the photo open takes edits, its edit touches a
     /// tool, and the app has a user data folder to keep styles in (`styles::can_create`).
     pub styles: bool,
+    /// Whether Copy Edit can run: the photo open is live, takes edits, and its edit touches
+    /// a tool safe to copy (`styles::can_copy`).
+    pub copy: bool,
+    /// Whether Apply Edit can run: something copied, and the photo, or the photos selected,
+    /// can take it (`styles::can_apply`).
+    pub apply: bool,
     /// Whether the open photo's history has something for Undo, and for Redo, to do, and
     /// takes them: live and not open for viewing only (decision 78).
     pub undo: bool,
@@ -1580,14 +1592,17 @@ pub static ACTIONS: [Action; 176] = [
         available: |s| s.select.previous && on_main_window(s) && !s.modal,
         emits: Emit::Command(Command::Selection(SelectionCommand::Previous)),
     },
+    // Copy Edit and Apply Edit (decisions 106 and 109): darktable's copy and paste on
+    // Ctrl+C and Ctrl+V, with Shift here, so Ctrl+C never has two meanings
+    // (`docs/gui.md`, The menu bar). They open no dialog, and rest under one as Undo does.
     Action {
         id: ActionId::COPY_EDIT,
         message: "action-copy-edit",
         keys: &[command_shift(Key::C)],
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: never,
-        emits: Emit::Later,
+        available: |s| s.copy && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::CopyEdit),
     },
     Action {
         id: ActionId::APPLY_EDIT,
@@ -1595,8 +1610,8 @@ pub static ACTIONS: [Action; 176] = [
         keys: &[command_shift(Key::V)],
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: never,
-        emits: Emit::Later,
+        available: |s| s.apply && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::ApplyEdit),
     },
     Action {
         id: ActionId::COPY_APPLY_PARTS,
@@ -3673,6 +3688,8 @@ pub(crate) mod tests {
             view_only: false,
             edited: true,
             styles: true,
+            copy: true,
+            apply: true,
             undo: true,
             redo: true,
             compress: true,
@@ -4182,6 +4199,54 @@ pub(crate) mod tests {
             },
         ] {
             assert!(!next.enabled(&rest) && !previous.enabled(&rest));
+        }
+    }
+
+    /// Copy Edit and Apply Edit keep Ctrl+Shift+C and Ctrl+Shift+V, Cmd on the Mac, each
+    /// running its intent while it can run (`styles::can_copy`, `styles::can_apply`) and
+    /// resting otherwise, under a modal dialog and in a dialog's own window too.
+    #[test]
+    fn copy_and_apply_edit_keep_their_keys() {
+        let en = Translator::new(Locale::EnGb);
+        for (id, key, intent, keys) in [
+            (ActionId::COPY_EDIT, Key::C, Intent::CopyEdit, "C"),
+            (ActionId::APPLY_EDIT, Key::V, Intent::ApplyEdit, "V"),
+        ] {
+            let edit = action(id).expect("declared");
+            assert_eq!(edit.emits, Emit::Intent(intent), "{}", id.0);
+            for os in PLATFORMS {
+                let mac = os == OperatingSystem::Mac;
+                let keymap = Keymap::defaults(os);
+                let tip = if mac {
+                    format!("Shift+Cmd+{keys}")
+                } else {
+                    format!("Ctrl+Shift+{keys}")
+                };
+                assert_eq!(keymap.tip(id, os, &en), Some(tip), "{os:?}");
+                let shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+                let press = |state: &State| {
+                    let mut events = vec![key_event(key, held(shift, mac))];
+                    take_presses(&mut events, &keymap, state, Focus::None, mac)
+                };
+                assert_eq!(press(&everything()), [id], "{os:?}");
+                for rest in [
+                    State {
+                        copy: false,
+                        apply: false,
+                        ..everything()
+                    },
+                    State {
+                        modal: true,
+                        ..everything()
+                    },
+                    State {
+                        dialog_window: true,
+                        ..everything()
+                    },
+                ] {
+                    assert!(press(&rest).is_empty(), "{os:?}: {}", id.0);
+                }
+            }
         }
     }
 

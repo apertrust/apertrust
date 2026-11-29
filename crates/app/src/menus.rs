@@ -147,8 +147,9 @@ pub struct Steps {
 /// undo they then are, they read Undo and Redo alone (`docs/gui.md`, The editing items
 /// follow focus). Export… and Export Again say how many photos they export while several
 /// are selected ("Export 12 Photos…", `menu-export-photos`; "Export 12 Photos Again",
-/// `menu-export-photos-again`). A rating's, Reject's and a label's end in the person's note
-/// for it, where `steps` has one ("3 stars · Print candidates", [`RatingNotes::noted`]);
+/// `menu-export-photos-again`), and Apply Edit how many it applies to ("Apply Edit to 12
+/// Photos", `menu-apply-edit-photos`). A rating's, Reject's and a label's end in the
+/// person's note for it, where `steps` has one ("3 stars · Print candidates", [`RatingNotes::noted`]);
 /// their ids stay.
 pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> String {
     if let Some(note) = rating_note(action.id, &steps.notes) {
@@ -165,6 +166,11 @@ pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> 
             let mut args = Args::new();
             args.set("count", state.exported as f64);
             return tr.text_with(message, Some(&args));
+        }
+        ActionId::APPLY_EDIT if state.photos > 1 => {
+            let mut args = Args::new();
+            args.set("count", state.photos as f64);
+            return tr.text_with("menu-apply-edit-photos", Some(&args));
         }
         _ => return tr.text(action.message),
     };
@@ -199,7 +205,11 @@ fn rating_note(id: ActionId, notes: &RatingNotes) -> Option<&str> {
 fn names_a_step(id: ActionId) -> bool {
     matches!(
         id,
-        ActionId::UNDO | ActionId::REDO | ActionId::EXPORT | ActionId::EXPORT_AGAIN
+        ActionId::UNDO
+            | ActionId::REDO
+            | ActionId::EXPORT
+            | ActionId::EXPORT_AGAIN
+            | ActionId::APPLY_EDIT
     ) || rating_note(id, &RatingNotes::default()).is_some()
 }
 
@@ -2561,6 +2571,8 @@ mod tests {
             view_only: false,
             edited: true,
             styles: true,
+            copy: true,
+            apply: true,
             undo: true,
             redo: true,
             compress: true,
@@ -3294,7 +3306,17 @@ mod tests {
         assert!(enabled(ActionId::RESET, &state));
         assert!(enabled(ActionId::SETTINGS, &state));
         // Declared, not built: drawn disabled.
-        assert!(!enabled(ActionId::COPY_EDIT, &state));
+        assert!(!enabled(ActionId::COPY_APPLY_PARTS, &state));
+        // Copy Edit and Apply Edit, while the edit can be copied and the copy applied
+        // (`styles::can_copy`, `styles::can_apply`).
+        assert!(enabled(ActionId::COPY_EDIT, &state) && enabled(ActionId::APPLY_EDIT, &state));
+        let nothing = State {
+            copy: false,
+            apply: false,
+            ..state
+        };
+        assert!(!enabled(ActionId::COPY_EDIT, &nothing));
+        assert!(!enabled(ActionId::APPLY_EDIT, &nothing));
         // Save Edit as Style… and History's Create a Style…, while the edit makes one
         // (`styles::can_create`), resting under a modal dialog.
         for id in [ActionId::SAVE_STYLE, ActionId::CREATE_STYLE] {
@@ -3387,6 +3409,39 @@ mod tests {
         assert_eq!(named(Locale::Pl, 12, again), "Eksportuj ponownie 12 zdjęć");
         // Worded again each frame on the Mac, as the selection changes.
         assert!(names_a_step(export) && names_a_step(again));
+    }
+
+    /// Apply Edit says how many photos it applies to while several are selected, in each
+    /// language's plural (decision 37); with one, its own words.
+    #[test]
+    fn apply_edit_names_how_many_photos_it_applies_to() {
+        let named = |locale, photos| {
+            let state = State {
+                photos,
+                ..everything()
+            };
+            let action = actions::action(ActionId::APPLY_EDIT).expect("declared");
+            words(action, &Steps::default(), &state, &Translator::new(locale))
+        };
+        assert_eq!(named(Locale::EnGb, 1), "Apply edit");
+        assert_eq!(named(Locale::EnGb, 2), "Apply Edit to 2 Photos");
+        assert_eq!(named(Locale::EnGb, 12), "Apply Edit to 12 Photos");
+        assert_eq!(named(Locale::EnUs, 12), "Apply Edit to 12 Photos");
+        assert_eq!(named(Locale::Uk, 1), "Застосувати обробку");
+        assert_eq!(named(Locale::Uk, 3), "Застосувати обробку до 3 знімків");
+        assert_eq!(named(Locale::Uk, 21), "Застосувати обробку до 21 знімка");
+        assert_eq!(named(Locale::Pl, 2), "Zastosuj edycję do 2 zdjęć");
+        assert_eq!(named(Locale::Pl, 12), "Zastosuj edycję do 12 zdjęć");
+        // Worded again each frame on the Mac, as the selection changes.
+        assert!(names_a_step(ActionId::APPLY_EDIT));
+        // Its item in the Edit menu.
+        let state = State {
+            photos: 12,
+            ..everything()
+        };
+        let menu = drawn_menu_naming(Locale::EnGb, &state, &Steps::default());
+        let item = edit_item(&menu, ActionId::APPLY_EDIT);
+        assert_eq!(item, ("Apply Edit to 12 Photos".to_owned(), true));
     }
 
     /// The words of `id`'s item in `menu`'s Edit.

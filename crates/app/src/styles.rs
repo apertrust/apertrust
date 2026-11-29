@@ -30,6 +30,12 @@
 //!   ([`create`]), and the Viewer says "Style "…" created" ([`CREATED`]). No history step:
 //!   no photo changes.
 //!
+//! - **Copy Edit and Apply Edit** (decisions 106 and 109; `docs/gui.md`, Selection and the
+//!   active photo): the active photo's edit, its tools safe to copy, kept unnamed in the
+//!   app's memory for the run ([`Copied`]), the Viewer saying "Edit copied: 5 tools"; then
+//!   applied in Append mode to the active photo, or to every selected photo as one batch,
+//!   `Command::ApplyEdit` ([`can_copy`], [`can_apply`]).
+//!
 //! The Styles tool, which lists, applies and clears styles, is [`tool`]; its Rename Style…
 //! and Copy to Custom Styles… are [`RenameDialog`], over [`rename`] and [`copy`]. A name a
 //! person's style takes is refused where another of the person's styles, or a built-in
@@ -39,7 +45,7 @@ use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::{StyleState, ToolState, tool_entry};
 use apertrust_library::presets::{self as files, Kind, PresetError, Stored};
-use apertrust_tools::{ProcessingTool, messages};
+use apertrust_tools::{ProcessingTool, ToolValues, messages};
 use apertrust_ui::components::Checkbox;
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, theme, tr};
@@ -184,8 +190,7 @@ pub struct Asked {
 }
 
 /// Writes the style `asked` into `folder`: one entry per tool it names, of `tools`, with
-/// its values now, `states`, as a preset saves them (`presets::current`), a switched tool
-/// off holding no `enabled` and no value; `build` recorded in it. Refuses a name a style in
+/// its values now, `states` ([`unnamed`]); `build` recorded in it. Refuses a name a style in
 /// the folder already holds, as the dialog does, should one have come since it opened.
 /// Returns its path.
 pub fn create(
@@ -199,9 +204,21 @@ pub fn create(
     if taken(folder).iter().any(|taken| taken == name) {
         return Err(PresetError::NameTaken(name.to_owned()));
     }
-    let mut stored = Stored::new(Kind::Style, name);
-    stored.description = asked.description.clone();
-    for id in &asked.tools {
+    let stored = Stored {
+        name: name.to_owned(),
+        description: asked.description.clone(),
+        ..unnamed(tools, states, &asked.tools)
+    };
+    files::write(folder, &stored, build)
+}
+
+/// The unnamed style of the tools `ids`, of `tools`, in that order: one entry per tool, its
+/// values now, `states`, as a preset saves them (`presets::current`), a switched tool off
+/// holding no `enabled` and no value. What [`create`] writes, and what Copy Edit keeps
+/// ([`Copied::new`]), so the two set the same.
+fn unnamed(tools: &[&dyn ProcessingTool], states: &[ToolState], ids: &[&str]) -> Stored {
+    let mut stored = Stored::new(Kind::Style, "");
+    for id in ids {
         let tool = tools.iter().find(|t| t.definition().tool.id == *id);
         let state = states.iter().find(|state| state.tool == *id);
         if let (Some(tool), Some(state)) = (tool, state) {
@@ -210,7 +227,91 @@ pub fn create(
             stored.entries.push(tool_entry(definition, &values));
         }
     }
-    files::write(folder, &stored, build)
+    stored
+}
+
+/// The message id of the status message Copy Edit gives, how many tools it copied as
+/// `count`.
+pub const COPIED: &str = "edit-copied";
+
+/// The edit Copy Edit copied (decision 106), kept in the app's memory for the run, never
+/// on disk: the photo it came from, and its tools' values as Apply Edit sends them
+/// (`Command::ApplyEdit`). A second Copy Edit replaces it; closing the photo keeps it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Copied {
+    pub from: PathBuf,
+    pub tools: Vec<(String, ToolValues)>,
+}
+
+impl Copied {
+    /// The edit of the photo `from`, its tools' states `states`: every tool of `tools` the
+    /// edit touches ([`touches`]) but those not safe to copy
+    /// (`ProcessingDefinition::copy_safe`), as darktable's copy leaves out the modules
+    /// flagged `IOP_FLAGS_UNSAFE_COPY` (`src/common/history.h`, 107 to 110), in pipeline
+    /// order. Read into values as the Styles tool reads a style (`tool::listed`), so Apply
+    /// Edit sets what a style created from the same tools would.
+    pub fn new(from: &Path, tools: &[&dyn ProcessingTool], states: &[ToolState]) -> Copied {
+        let mut ids: Vec<&str> = (states.iter())
+            .filter(|state| touches(state) && copy_safe(tools, state.tool))
+            .map(|state| state.tool)
+            .collect();
+        ids.sort_by_key(|id| crate::layout::hidden_order(id));
+        let listed = tool::listed(&unnamed(tools, states, &ids), tools);
+        Copied {
+            from: from.to_owned(),
+            tools: listed.tools.unwrap_or_default(),
+        }
+    }
+
+    /// What the Viewer says once it is copied, in `words`: "Edit copied: 5 tools".
+    pub fn said(&self, words: &Translator) -> String {
+        let mut args = Args::new();
+        args.set("count", self.tools.len() as f64);
+        words.text_with(COPIED, Some(&args))
+    }
+
+    /// Apply Edit's line in the Toolbar button's tooltip, in `words`: "Copied from
+    /// IMG_2041.ARW: 5 tools".
+    pub fn tip(&self, words: &Translator) -> String {
+        let mut args = Args::new();
+        args.set("photo", apertrust_base::log::file_name(&self.from));
+        args.set("count", self.tools.len() as f64);
+        words.text_with("apply-edit-copied", Some(&args))
+    }
+}
+
+/// Whether the tool `id`, of `tools`, is one Copy Edit takes; not one it does not know.
+fn copy_safe(tools: &[&dyn ProcessingTool], id: &str) -> bool {
+    (tools.iter()).any(|tool| tool.definition().tool.id == id && tool.definition().copy_safe)
+}
+
+/// Whether Copy Edit can run on `mirror`'s photo: open, live, taking edits, and its edit
+/// touching a tool safe to copy. It needs no user data folder.
+pub fn can_copy(mirror: &Mirror) -> bool {
+    let tools = mirror.tools();
+    let touched = |state: &ToolState| touches(state) && copy_safe(tools, state.tool);
+    mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touched)
+}
+
+/// Whether Apply Edit can run with `copied` on `mirror`'s photos (decisions 106 and 109):
+/// something copied, and no selection command waiting for its answer. With several photos
+/// selected (`selection::batched`), while the mirror takes batches: a view-only active
+/// photo, and the photo copied from, are among them, the one skipped and named, the other
+/// changed only where it has changed since. With one, while the photo takes edits, is live
+/// and is not the photo copied from, as darktable's paste is off for the image copied
+/// from (`src/libs/copy_history.c`, 82 to 86).
+pub fn can_apply(copied: Option<&Copied>, mirror: &Mirror) -> bool {
+    let Some(copied) = copied else {
+        return false;
+    };
+    if mirror.selection_pending() {
+        return false;
+    }
+    if crate::selection::batched(mirror).len() > 1 {
+        return mirror.takes_batches();
+    }
+    let source = mirror.photo.asked() == Some(copied.from.as_path());
+    mirror.takes_edits() && mirror.live() && !source
 }
 
 /// What the Viewer says once the style `name` is written, or, with `error`, why it was

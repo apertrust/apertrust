@@ -154,6 +154,20 @@ styles-no-tool = Виберіть хоча б один інструмент
 styles-create-button = Створити
 style-created = Стиль «{ $name }» створено
 style-not-created = Не вдалося створити стиль «{ $name }»: { $error }
+edit-copied =
+    { $count ->
+        [one] Обробку скопійовано: { $count } інструмент
+        [few] Обробку скопійовано: { $count } інструменти
+        [many] Обробку скопійовано: { $count } інструментів
+       *[other] Обробку скопійовано: { $count } інструмента
+    }
+apply-edit-copied =
+    { $count ->
+        [one] Скопійовано з { $photo }: { $count } інструмент
+        [few] Скопійовано з { $photo }: { $count } інструменти
+        [many] Скопійовано з { $photo }: { $count } інструментів
+       *[other] Скопійовано з { $photo }: { $count } інструмента
+    }
 
 ## Інструмент «Стилі» на вкладці «Знімки»
 
@@ -217,13 +231,37 @@ batch-put-back =
        *[other] «{ $style }» повернено на { $count } знімках
     }
 batch-put-back-some = «{ $style }» повернено на { $changed } із { $count } знімків
+batch-edit-applied =
+    { $count ->
+        [one] Обробку застосовано до { $count } знімка
+        [few] Обробку застосовано до { $count } знімків
+        [many] Обробку застосовано до { $count } знімків
+       *[other] Обробку застосовано до { $count } знімка
+    }
+batch-edit-applied-some = Обробку застосовано до { $changed } із { $count } знімків
+batch-edit-taken-back =
+    { $count ->
+        [one] Обробку скасовано на { $count } знімку
+        [few] Обробку скасовано на { $count } знімках
+        [many] Обробку скасовано на { $count } знімках
+       *[other] Обробку скасовано на { $count } знімках
+    }
+batch-edit-taken-back-some = Обробку скасовано на { $changed } із { $count } знімків
+batch-edit-put-back =
+    { $count ->
+        [one] Обробку повернено на { $count } знімку
+        [few] Обробку повернено на { $count } знімках
+        [many] Обробку повернено на { $count } знімках
+       *[other] Обробку повернено на { $count } знімках
+    }
+batch-edit-put-back-some = Обробку повернено на { $changed } із { $count } знімків
 batch-cancelled = { $said }; скасовано
 batch-skipped =
     { $said }; { $photo }: { $why ->
         [view-only] лише для перегляду
         [not-on-disk] немає на цьому комп’ютері
         [unreadable] не вдається прочитати
-        [refused] не приймає цей стиль
+        [refused] не приймає цієї зміни
         [changing] постійно змінюється
         [failed] не вдалося зберегти
        *[changed] змінено відтоді
@@ -1372,6 +1410,13 @@ menu-export-photos-again =
         [few] Експортувати ще раз { $count } знімки
         [many] Експортувати ще раз { $count } знімків
        *[other] Експортувати ще раз { $count } знімка
+    }
+menu-apply-edit-photos =
+    { $count ->
+        [one] Застосувати обробку до { $count } знімка
+        [few] Застосувати обробку до { $count } знімків
+        [many] Застосувати обробку до { $count } знімків
+       *[other] Застосувати обробку до { $count } знімка
     }
 menu-services = Служби
 menu-hide-app = Приховати { app-name }

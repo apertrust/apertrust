@@ -53,7 +53,7 @@ A script sends `SetControl { tool: "rawprepare", control: "raw_white_point", val
 
 **Presets:** darktable's passthrough, black 0 and white 65535 with no crop, is left out ([README.md](README.md)). It disables the raw stage's scaling, which no edit needs, and it sets the crop, which the tool leaves fixed.
 
-**Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY` (`rawprepare.c`, `flags`), so copying a history to other images leaves it out, a raw's levels being its own. Copy edit and Apply edit are planned to skip it the same way.
+**Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY` (`rawprepare.c`, `flags`), so copying a history to other images leaves it out, a raw's levels being its own. Copy Edit and Apply Edit skip it the same way.
 
 The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English, with a full stop. darktable's tooltip for each level is its label, "Black level 0." and "White point.", and Flat field correction's is "Raw flat field correction to compensate for lens shading.". Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 
