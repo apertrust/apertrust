@@ -2725,6 +2725,14 @@ import-folder-default = { $parent ->
 import-folder-existing = Into an existing folder, no subfolder
 import-folder-open = { $folder } · open
 import-folder-open-name = { $folder }, open, into an existing folder, empties Subfolder
+import-folder-recent = { $parent ->
+    [none] { $folder }
+   *[other] { $folder } · { $parent }
+}
+import-folder-recent-name = { $parent ->
+    [none] { $folder }, into an existing folder, empties Subfolder
+   *[other] { $folder }, { $parent }, into an existing folder, empties Subfolder
+}
 import-choose-folder = Choose a folder
 import-choose-folder-title = Choose the Folder to Import Into
 import-subfolder-hint = None: straight into the folder

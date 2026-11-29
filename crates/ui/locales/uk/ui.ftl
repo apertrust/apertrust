@@ -2264,6 +2264,14 @@ import-folder-default = { $parent ->
 import-folder-existing = До наявної теки, без підтеки
 import-folder-open = { $folder } · відкрита
 import-folder-open-name = { $folder }, відкрита, до наявної теки, очищає Підтеку
+import-folder-recent = { $parent ->
+    [none] { $folder }
+   *[other] { $folder } · { $parent }
+}
+import-folder-recent-name = { $parent ->
+    [none] { $folder }, до наявної теки, очищає Підтеку
+   *[other] { $folder }, { $parent }, до наявної теки, очищає Підтеку
+}
 import-choose-folder = Вибрати теку
 import-choose-folder-title = Виберіть теку, до якої імпортувати
 import-subfolder-hint = Без підтеки: просто в теку

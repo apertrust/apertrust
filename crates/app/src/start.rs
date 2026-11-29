@@ -649,7 +649,7 @@ fn row(
     args.set("path", path);
     let about = match recent.missing {
         Some(missing) => {
-            args.set("why", crate::library::missing_words(&ctx, missing));
+            args.set("why", crate::library::missing_words(&words, missing));
             words.text_with("start-recent-about-missing", Some(&args))
         }
         None => words.text_with("start-recent-about", Some(&args)),

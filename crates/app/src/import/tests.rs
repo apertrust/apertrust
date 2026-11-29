@@ -17,6 +17,7 @@
 use std::sync::Arc;
 
 use apertrust_engine::session::library::{self, Places};
+use apertrust_ui::popup::Entry;
 use apertrust_ui::{Builtin, Theme};
 use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -1680,11 +1681,11 @@ fn with_open(open: Option<&str>) -> tool::Tool {
     tool::Tool::new(settings).today(today())
 }
 
-/// With no folder open, Folder's ⌄ holds the default folder under New subfolders in,
-/// shown by its name and its place, then Choose a folder…, and nothing under Into an
-/// existing folder.
+/// With no folder open and no recent, Folder's ⌄ holds the default folder alone, under New
+/// subfolders in, shown by its name and its place: nothing under Into an existing folder,
+/// and no Choose a folder…, which the folder button is.
 #[test]
-fn folder_s_menu_with_no_folder_open_offers_the_default_folder_and_the_chooser() {
+fn folder_s_menu_with_no_folder_open_offers_the_default_folder_alone() {
     let mut harness = bench_of(Some(card()), with_open(None), Builtin::Dark, Locale::EnGb);
     open_folder_menu(&mut harness);
     harness.get_by_label("New subfolders in");
@@ -1698,12 +1699,8 @@ fn folder_s_menu_with_no_folder_open_offers_the_default_folder_and_the_chooser()
         (harness.query_by_label("Into an existing folder, no subfolder")).is_none(),
         "no folder is open"
     );
-    harness
-        .get_by_role_and_label(Role::MenuItem, "Choose a folder…")
-        .click();
-    harness.run();
-    assert!(harness.state().choose_folder);
-    assert_eq!(held(&mut harness).base_folder, "/Volumes/Photos NAS");
+    assert!((harness.query_by_label("Choose a folder…")).is_none());
+    assert_eq!(harness.query_all_by_role(Role::MenuItemRadio).count(), 1);
 }
 
 /// The default folder sets Folder to its pattern, and while Subfolder is empty puts back
@@ -1792,8 +1789,8 @@ fn the_folder_open_now_sets_folder_to_it_and_empties_subfolder() {
 }
 
 /// A Subfolder `--conf` gives disables the item that would change it: the folder open
-/// now, which empties it, while it holds a pattern; the default folder, which puts back One
-/// for each import, while it is empty.
+/// now and the recent folders, which empty it, while it holds a pattern; the default
+/// folder, which puts back One for each import, while it is empty.
 #[test]
 fn a_subfolder_conf_gives_disables_the_folder_that_would_change_it() {
     let open = "/Users/anna/Pictures/2026-10 Lisbon";
@@ -1804,11 +1801,17 @@ fn a_subfolder_conf_gives_disables_the_folder_that_would_change_it() {
         settings.base_folder = "/Volumes/Photos NAS".to_owned();
         settings.places.open_folder = Some(PathBuf::from(open));
         settings.subfolder = subfolder.to_owned();
-        let tool =
-            (tool::Tool::new(settings).today(today())).given(["import.subfolder".to_owned()]);
+        let tool = (tool::Tool::new(settings).today(today()))
+            .given(["import.subfolder".to_owned()])
+            .recents(vec![recent(PORTO)]);
         let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
         open_folder_menu(&mut harness);
-        for (name, on) in [(open_name, open_on), (default_name, default_on)] {
+        let items = [
+            (open_name, open_on),
+            (PORTO_NAME, open_on),
+            (default_name, default_on),
+        ];
+        for (name, on) in items {
             let item = harness.get_by_role_and_label(Role::MenuItemRadio, name);
             assert_eq!(
                 !item.accesskit_node().is_disabled(),
@@ -1835,6 +1838,240 @@ fn a_root_open_is_named_by_its_path() {
         Role::MenuItemRadio,
         &format!("{root}, open, into an existing folder, empties Subfolder"),
     );
+}
+
+/// A recent folder on the NAS, and what screen readers call it in Folder's ⌄.
+const PORTO: &str = "/Volumes/Photos NAS/2026-09 Porto";
+const PORTO_NAME: &str =
+    "2026-09 Porto, /Volumes/Photos NAS, into an existing folder, empties Subfolder";
+
+/// The recent folder at `path`, there as far as is known.
+fn recent(path: &str) -> tool::Recent {
+    tool::Recent {
+        path: PathBuf::from(path),
+        failed: None,
+        gone: false,
+    }
+}
+
+/// Under Into an existing folder, no subfolder, the recent folders follow the folder open
+/// now, newest first, the folder open not listed twice: each shown by its name and its
+/// place as a path shows it, a root by its whole path.
+#[test]
+fn folder_s_menu_lists_the_recent_folders_after_the_folder_open() {
+    let open = "/Users/anna/Pictures/2026-10 Lisbon";
+    let kyiv = "/Users/anna/Pictures/2026-08 Kyiv";
+    let recents = vec![recent(open), recent(PORTO), recent(kyiv), recent("/")];
+    let mut tool = with_open(Some(open)).recents(recents);
+    // Drawn by their names and places.
+    let words = Translator::new(Locale::EnGb);
+    let shown: Vec<String> = (tool::Drawn {
+        tool: &mut tool,
+        preview: None,
+        active: None,
+        source: None,
+    })
+    .folder_menu(&words)
+    .into_iter()
+    .filter_map(|entry| match entry {
+        Entry::Item(item) => Some(item.text),
+        _ => None,
+    })
+    .collect();
+    assert_eq!(
+        shown,
+        [
+            "Apertrust · ~/Pictures · default",
+            "2026-10 Lisbon · open",
+            "2026-09 Porto · /Volumes/Photos NAS",
+            "2026-08 Kyiv · ~/Pictures",
+            "/",
+        ]
+    );
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    let heading = harness.get_by_label("Into an existing folder, no subfolder");
+    let mut tops = vec![heading.rect().top()];
+    for name in [
+        "2026-10 Lisbon, open, into an existing folder, empties Subfolder",
+        PORTO_NAME,
+        "2026-08 Kyiv, ~/Pictures, into an existing folder, empties Subfolder",
+        "/, into an existing folder, empties Subfolder",
+    ] {
+        let item = harness.get_by_role_and_label(Role::MenuItemRadio, name);
+        assert_eq!(
+            item.accesskit_node().toggled(),
+            Some(egui::accesskit::Toggled::False),
+            "{name}"
+        );
+        tops.push(item.rect().top());
+    }
+    assert!(tops.windows(2).all(|pair| pair[0] < pair[1]), "{tops:?}");
+    // The default folder, the folder open and three recents: Lisbon once.
+    assert_eq!(harness.query_all_by_role(Role::MenuItemRadio).count(), 5);
+}
+
+/// With no folder open, the recent folders are still listed under Into an existing
+/// folder, no subfolder.
+#[test]
+fn folder_s_menu_lists_the_recent_folders_with_no_folder_open() {
+    let tool = with_open(None).recents(vec![recent(PORTO)]);
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    harness.get_by_label("Into an existing folder, no subfolder");
+    harness.get_by_role_and_label(Role::MenuItemRadio, PORTO_NAME);
+}
+
+/// Picking a recent folder sets Folder to its path and empties Subfolder; it is checked
+/// then, while Folder is its path and Subfolder is empty.
+#[test]
+fn a_recent_folder_sets_folder_to_it_and_empties_subfolder() {
+    let open = "/Users/anna/Pictures/2026-10 Lisbon";
+    let open_name = "2026-10 Lisbon, open, into an existing folder, empties Subfolder";
+    let tool = with_open(Some(open)).recents(vec![recent(PORTO)]);
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    harness
+        .get_by_role_and_label(Role::MenuItemRadio, PORTO_NAME)
+        .click();
+    harness.run();
+    let held = held(&mut harness);
+    assert_eq!(held.base_folder, PORTO);
+    assert_eq!(held.subfolder, "");
+    let written = harness.state().written.clone();
+    assert_eq!(
+        written,
+        [
+            ("import.base_folder", PORTO.to_owned()),
+            ("import.subfolder", String::new()),
+        ]
+    );
+    let toggled = |harness: &Harness<'static, Bench>, name: &str| {
+        let item = harness.get_by_role_and_label(Role::MenuItemRadio, name);
+        item.accesskit_node().toggled()
+    };
+    open_folder_menu(&mut harness);
+    assert_eq!(
+        toggled(&harness, PORTO_NAME),
+        Some(egui::accesskit::Toggled::True)
+    );
+    assert_eq!(
+        toggled(&harness, open_name),
+        Some(egui::accesskit::Toggled::False)
+    );
+}
+
+/// A recent folder is checked only while Folder is its path and Subfolder is empty.
+#[test]
+fn a_recent_folder_is_checked_only_with_subfolder_empty() {
+    for (subfolder, on) in [("", true), ("$(YEAR)", false)] {
+        let mut settings = settings();
+        settings.base_folder = PORTO.to_owned();
+        settings.subfolder = subfolder.to_owned();
+        let tool = (tool::Tool::new(settings).today(today())).recents(vec![recent(PORTO)]);
+        let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+        open_folder_menu(&mut harness);
+        let item = harness.get_by_role_and_label(Role::MenuItemRadio, PORTO_NAME);
+        let checked = item.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
+        assert_eq!(checked, on, "{subfolder:?}");
+    }
+}
+
+/// A recent folder picked, then opened in the Browser, stays checked: as the folder open
+/// now, which it is no longer listed apart from.
+#[test]
+fn a_recent_picked_and_then_opened_stays_checked_as_the_folder_open() {
+    let mut settings = settings();
+    settings.base_folder = PORTO.to_owned();
+    settings.subfolder = String::new();
+    settings.places.open_folder = Some(PathBuf::from(PORTO));
+    let tool = (tool::Tool::new(settings).today(today())).recents(vec![recent(PORTO)]);
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    let open = harness.query_all_by_role(Role::MenuItemRadio).nth(1);
+    let open = open.expect("the folder open").accesskit_node().toggled();
+    assert_eq!(open, Some(egui::accesskit::Toggled::True));
+    assert_eq!(harness.query_all_by_role(Role::MenuItemRadio).count(), 2);
+}
+
+/// A recent folder or the folder chooser's answer with `$(` or a backslash in its name is
+/// written into Folder as a pattern that reads it back, as Export writes its path, and the
+/// recent is checked by that pattern.
+#[test]
+fn a_folder_with_a_dollar_or_a_backslash_is_written_as_a_pattern() {
+    let odd = "/Volumes/Photos NAS/Jo\\ana $(2026)";
+    let pattern = crate::export::folder::as_pattern(Path::new(odd), crate::export::folder::WINDOWS);
+    assert_ne!(pattern, odd, "escaped or its separators turned");
+    let tool = with_open(None).recents(vec![recent(odd)]);
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    // The recent, after the default folder: its name is the platform's reading of the path.
+    let the_recent = |harness: &Harness<'static, Bench>| {
+        let item = harness.query_all_by_role(Role::MenuItemRadio).nth(1);
+        item.expect("the recent").accesskit_node().toggled()
+    };
+    open_folder_menu(&mut harness);
+    assert_eq!(the_recent(&harness), Some(egui::accesskit::Toggled::False));
+    let item = harness.query_all_by_role(Role::MenuItemRadio).nth(1);
+    item.expect("the recent").click();
+    harness.run();
+    assert_eq!(held(&mut harness).base_folder, pattern);
+    open_folder_menu(&mut harness);
+    assert_eq!(the_recent(&harness), Some(egui::accesskit::Toggled::True));
+    // The folder chooser's answer is written so too.
+    let mut harness = bench(Some(card()));
+    task::Content::folder_chosen(&mut harness.state_mut().sheet, Path::new(odd));
+    harness.run();
+    assert_eq!(held(&mut harness).base_folder, pattern);
+}
+
+/// A recent folder missing is drawn as Open Recent draws it: one a check found gone
+/// disabled, one whose opening failed this run enabled, each saying why.
+#[test]
+fn a_missing_recent_folder_is_drawn_as_open_recent_draws_it() {
+    let failed = tool::Recent {
+        failed: Some("Permission denied.".to_owned()),
+        ..recent("/Volumes/Photos NAS/2026-07 Faro")
+    };
+    let gone = tool::Recent {
+        gone: true,
+        ..recent("/Volumes/Photos NAS/2026-06 Braga")
+    };
+    let mut tool = with_open(None).recents(vec![failed, gone]);
+    let words = Translator::new(Locale::EnGb);
+    let tips: Vec<(bool, Option<String>)> = (tool::Drawn {
+        tool: &mut tool,
+        preview: None,
+        active: None,
+        source: None,
+    })
+    .folder_menu(&words)
+    .into_iter()
+    .skip(2)
+    .filter_map(|entry| match entry {
+        Entry::Item(item) => Some((item.enabled, item.tip)),
+        _ => None,
+    })
+    .collect();
+    assert_eq!(
+        tips,
+        [
+            (
+                true,
+                Some("This folder could not be opened. Permission denied.".to_owned())
+            ),
+            (false, Some("This folder is no longer there.".to_owned())),
+        ]
+    );
+    let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    let enabled = |name: &str| {
+        let name =
+            format!("{name}, /Volumes/Photos NAS, into an existing folder, empties Subfolder");
+        let item = harness.get_by_role_and_label(Role::MenuItemRadio, &name);
+        !item.accesskit_node().is_disabled()
+    };
+    assert!(enabled("2026-07 Faro"));
+    assert!(!enabled("2026-06 Braga"));
 }
 
 /// The ready sheet with its column at its narrowest, 296 points.
