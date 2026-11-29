@@ -391,3 +391,201 @@ fn the_applied_styles_stay_the_photo_left_s_while_the_next_one_opens() {
     }));
     assert_eq!(applied(&m), None);
 }
+
+/// `id` with a mark on its first control and nothing else: the edit holds it.
+fn marked(id: &str) -> ToolState {
+    let mut state = untouched(id);
+    state.controls[0].mark = Some(Mark::Kept);
+    state
+}
+
+/// `id`, a switched tool, turned on with every control at its default.
+fn switched_on(id: &str) -> ToolState {
+    let mut state = untouched(id);
+    (state.enabled, state.edited) = (true, true);
+    state
+}
+
+/// An edit of Orientation, White balance and Raw black/white point, which belong to one
+/// photo, and of Exposure, AgX, Grain turned on alone and Vignetting's mark alone.
+fn copied_edit() -> Vec<ToolState> {
+    edit(vec![
+        marked("flip"),
+        moved("temperature", "red", 1.5),
+        marked("rawprepare"),
+        moved("exposure", "exposure", 1.2),
+        moved("agx", "curve_pivot_y_linear_output", 0.25),
+        switched_on("grain"),
+        vignette_off(),
+    ])
+}
+
+/// The tools of `copied`, by id.
+fn copied_ids(copied: &Copied) -> Vec<&str> {
+    copied.tools.iter().map(|(tool, _)| tool.as_str()).collect()
+}
+
+/// Copy Edit takes every tool the edit touches but those darktable flags unsafe to copy
+/// (decision 106), a mark alone and a switched tool on among them, in pipeline order, and
+/// says how many.
+#[test]
+fn copy_leaves_out_the_tools_unsafe_to_copy() {
+    let from = PathBuf::from("/photos/IMG_2041.ARW");
+    let copied = Copied::new(&from, TOOLS, &copied_edit());
+    assert_eq!(copied.from, from);
+    let mut expected = vec!["exposure", "agx", "grain", "vignette"];
+    expected.sort_by_key(|id| crate::layout::hidden_order(id));
+    assert_eq!(copied_ids(&copied), expected);
+    for unsafe_to_copy in ["flip", "temperature", "rawprepare"] {
+        assert!(
+            !tool(unsafe_to_copy).definition().copy_safe,
+            "{unsafe_to_copy}"
+        );
+    }
+    // Grain on, with no value: on, as a style holds it; Vignetting off, its mark alone.
+    let values = |id: &str| &copied.tools.iter().find(|(tool, _)| tool == id).unwrap().1;
+    assert!(values("grain").enabled());
+    let vignette = untouched("vignette").controls[0].control;
+    assert_eq!(values("vignette").mark(vignette), Some(Mark::Kept));
+    let words = Translator::new(Locale::EnGb);
+    assert_eq!(copied.said(&words), "Edit copied: 4 tools");
+    assert_eq!(copied.tip(&words), "Copied from IMG_2041.ARW: 4 tools");
+    let one = Copied {
+        tools: copied.tools[..1].to_vec(),
+        ..copied.clone()
+    };
+    assert_eq!(one.said(&words), "Edit copied: 1 tool");
+    let uk = Translator::new(Locale::Uk);
+    assert_eq!(copied.said(&uk), "Обробку скопійовано: 4 інструменти");
+    let pl = Translator::new(Locale::Pl);
+    assert_eq!(copied.tip(&pl), "Skopiowano z IMG_2041.ARW: 4 narzędzia");
+}
+
+/// What Copy Edit keeps is what Create a Style… with the same tools writes, read back as
+/// the Styles tool reads it, so Apply Edit and that style set the same.
+#[test]
+fn copy_sets_what_a_style_created_from_the_edit_sets() {
+    let folder = scratch("copied");
+    let states = copied_edit();
+    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    let asked = Asked {
+        name: "Copied".to_owned(),
+        description: None,
+        tools: (copied.tools.iter())
+            .map(|(id, _)| tool(id).definition().tool.id)
+            .collect(),
+    };
+    create(&folder, TOOLS, &states, &asked, "0.1.0").unwrap();
+    let words = Translator::new(Locale::EnGb);
+    let listed = tool::read(Some(&folder), TOOLS, &words);
+    let style = (listed.iter())
+        .find(|style| style.name == "Copied")
+        .unwrap();
+    assert_eq!(style.tools.as_ref(), Some(&copied.tools));
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// `report`'s values holding `tools` alone, reported after `through` commands.
+fn holding(tools: Vec<ToolState>, through: u64) -> apertrust_engine::session::Values {
+    apertrust_engine::session::Values {
+        tools,
+        ..report(0.0, through)
+    }
+}
+
+/// `photo(open)` open for viewing only.
+fn view_only_photo(open: u64) -> apertrust_engine::session::Photo {
+    let mut view_only = photo(open);
+    view_only.view_only = Some(sidecar::ViewOnly {
+        build: None,
+        reason: sidecar::Reason::Newer(sidecar::Newer::Version(3)),
+    });
+    view_only
+}
+
+/// Copy Edit runs on a live photo that takes edits and whose edit touches a tool safe to
+/// copy: never with no photo, an untouched edit, one of tools unsafe to copy alone, a photo
+/// open for viewing only or one still opening.
+#[test]
+fn copy_edit_is_enabled_exactly_when_it_can_run() {
+    let mut m = mirror();
+    assert!(!can_copy(&m));
+    m.apply(Event::Opened(photo(1)));
+    m.apply(Event::Values(report(0.0, 1)));
+    assert!(!can_copy(&m));
+    m.apply(Event::Values(report(1.0, 2)));
+    assert!(can_copy(&m));
+    // A mark alone touches it too.
+    m.apply(Event::Values(holding(vec![marked("exposure")], 3)));
+    assert!(can_copy(&m));
+    // Orientation, White balance and Raw black/white point alone.
+    let unsafe_only = vec![
+        marked("flip"),
+        moved("temperature", "red", 1.5),
+        marked("rawprepare"),
+    ];
+    m.apply(Event::Values(holding(unsafe_only, 4)));
+    assert!(!can_copy(&m));
+    // Open for viewing only.
+    m.apply(Event::Opened(view_only_photo(1)));
+    m.apply(Event::Values(report(1.0, 5)));
+    assert!(!can_copy(&m));
+    // Still opening.
+    m.apply(Event::Opened(photo(1)));
+    m.apply(Event::Values(report(1.0, 6)));
+    assert!(can_copy(&m));
+    m.opening(PathBuf::from("/photos/b.ARW"), 7, std::time::Instant::now());
+    assert!(!can_copy(&m));
+}
+
+/// Apply Edit with one photo runs on a live photo that takes edits and is not the photo
+/// copied from; with several selected, while the mirror takes batches, a view-only active
+/// photo and the photo copied from among them, and never while the selection waits for
+/// the session or a Previous Selection is under way.
+#[test]
+fn apply_edit_is_enabled_exactly_when_it_can_run() {
+    use apertrust_engine::session::{Selection, SelectionCommand};
+    let copied = |from: &str| Copied::new(Path::new(from), TOOLS, &copied_edit());
+    let (source, other) = (copied("/photos/a.ARW"), copied("/photos/b.ARW"));
+    let mut m = mirror();
+    assert!(!can_apply(Some(&other), &m));
+    m.apply(Event::Opened(photo(1)));
+    m.apply(Event::Values(report(0.0, 1)));
+    // Nothing copied; the photo copied from; another photo's edit.
+    assert!(!can_apply(None, &m));
+    assert!(!can_apply(Some(&source), &m));
+    assert!(can_apply(Some(&other), &m));
+    // Open for viewing only; still opening.
+    m.apply(Event::Opened(view_only_photo(1)));
+    m.apply(Event::Values(report(0.0, 2)));
+    assert!(!can_apply(Some(&other), &m));
+    m.opening(PathBuf::from("/photos/a.ARW"), 3, std::time::Instant::now());
+    assert!(!can_apply(Some(&other), &m));
+    // Several selected, the active photo view-only and the one copied from: applied to
+    // all, the batch skipping and naming it.
+    let paths: Vec<PathBuf> = ["a", "b", "c"]
+        .map(|name| PathBuf::from(format!("/photos/{name}.ARW")))
+        .to_vec();
+    m.folder.alone(3, paths.clone());
+    m.apply(Event::Opened(view_only_photo(3)));
+    m.apply(Event::Values(report(0.0, 3)));
+    let told = |through| {
+        Event::Selection(Selection {
+            photos: paths.clone(),
+            active: Some(paths[0].clone()),
+            previous: true,
+            through,
+        })
+    };
+    m.apply(told(3));
+    assert_eq!(crate::selection::batched(&m), paths);
+    assert!(can_apply(Some(&source), &m));
+    assert!(!can_apply(None, &m));
+    // While the selection waits for the session, and while a Previous Selection does.
+    m.selecting(&SelectionCommand::All, 4);
+    assert!(!can_apply(Some(&source), &m));
+    m.apply(told(4));
+    assert!(can_apply(Some(&source), &m));
+    m.selecting(&SelectionCommand::Previous, 5);
+    assert!(!can_apply(Some(&source), &m));
+}

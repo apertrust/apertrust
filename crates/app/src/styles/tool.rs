@@ -153,8 +153,8 @@ pub fn builtin_name(id: &str, words: &Translator) -> String {
 }
 
 /// `stored` as the tree lists it, a person's, each of its entries made a tool's values for
-/// `tools` or left out, and why.
-fn listed(stored: &Stored, tools: &[&dyn ProcessingTool]) -> Listed {
+/// `tools` or left out, and why; and as Copy Edit reads its unnamed style (`Copied::new`).
+pub(super) fn listed(stored: &Stored, tools: &[&dyn ProcessingTool]) -> Listed {
     let mut left_out = Vec::new();
     let values = stored.newer().is_none().then(|| {
         (stored.entries.iter())
@@ -237,10 +237,10 @@ pub fn left_out(style: &Listed, words: &Translator) -> Option<String> {
 }
 
 /// What the notice over the photo says as a batch on several photos ends (decision 109),
-/// in `words`: the style applied to, taken back on or put back on how many of the photos it
-/// named, the first one skipped named with why, and that it was cancelled where it was; and
-/// the batch its Undo takes back, while the batch stands on a photo, applied or put back.
-/// None for an event that is no batch's end.
+/// in `words`: the style or the copied edit applied to, taken back on or put back on how
+/// many of the photos it named, the first one skipped named with why, and that it was
+/// cancelled where it was; and the batch its Undo takes back, while the batch stands on a
+/// photo, applied or put back. None for an event that is no batch's end.
 pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, Option<BatchId>)> {
     let BatchEvent::Ended {
         batch,
@@ -256,25 +256,35 @@ pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, O
         return None;
     };
     // A style by its name, a rating by its action's (decision 110): "3 stars on 12 photos";
-    // fields by the one's label, several as Metadata: "Title written to 12 photos".
-    let (style, applied) = match what {
-        Batched::Style(name) => (name.clone(), "batch-applied"),
-        // A copied edit by the file name of the photo it came from, until Apply Edit has
-        // words of its own.
-        Batched::Edit(photo) => (photo.clone(), "batch-applied"),
-        Batched::Rating(change) => (crate::rating::undo_words(*change, words), "batch-rated"),
-        Batched::Metadata(fields) => match &fields[..] {
-            [field] => (
-                crate::metadata::fields::label(field, words),
-                "batch-written",
-            ),
-            _ => (words.text("history-metadata"), "batch-written"),
-        },
+    // fields by the one's label, several as Metadata: "Title written to 12 photos". A copied
+    // edit has no name, and words of its own: "Edit applied to 12 photos".
+    const BACK: [&str; 2] = ["batch-taken-back", "batch-put-back"];
+    let (style, [applied, taken_back, put_back]) = match what {
+        Batched::Style(name) => (name.clone(), ["batch-applied", BACK[0], BACK[1]]),
+        Batched::Edit(_) => (
+            String::new(),
+            [
+                "batch-edit-applied",
+                "batch-edit-taken-back",
+                "batch-edit-put-back",
+            ],
+        ),
+        Batched::Rating(change) => (
+            crate::rating::undo_words(*change, words),
+            ["batch-rated", BACK[0], BACK[1]],
+        ),
+        Batched::Metadata(fields) => {
+            let label = match &fields[..] {
+                [field] => crate::metadata::fields::label(field, words),
+                _ => words.text("history-metadata"),
+            };
+            (label, ["batch-written", BACK[0], BACK[1]])
+        }
     };
     let (message, undo) = match action {
         BatchAction::Applied => (applied, Some(*batch)),
-        BatchAction::TakenBack => ("batch-taken-back", None),
-        BatchAction::PutBack => ("batch-put-back", Some(*batch)),
+        BatchAction::TakenBack => (taken_back, None),
+        BatchAction::PutBack => (put_back, Some(*batch)),
     };
     // Nothing to take back where it changed no photo.
     let undo = undo.filter(|_| !changed.is_empty());

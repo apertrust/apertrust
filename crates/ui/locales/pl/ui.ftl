@@ -154,6 +154,20 @@ styles-no-tool = Wybierz co najmniej jedno narzędzie
 styles-create-button = Utwórz
 style-created = Utworzono styl „{ $name }”
 style-not-created = Nie udało się utworzyć stylu „{ $name }”: { $error }
+edit-copied =
+    { $count ->
+        [one] Skopiowano edycję: { $count } narzędzie
+        [few] Skopiowano edycję: { $count } narzędzia
+        [many] Skopiowano edycję: { $count } narzędzi
+       *[other] Skopiowano edycję: { $count } narzędzia
+    }
+apply-edit-copied =
+    { $count ->
+        [one] Skopiowano z { $photo }: { $count } narzędzie
+        [few] Skopiowano z { $photo }: { $count } narzędzia
+        [many] Skopiowano z { $photo }: { $count } narzędzi
+       *[other] Skopiowano z { $photo }: { $count } narzędzia
+    }
 
 ## Narzędzie Style na karcie Zdjęcia
 
@@ -216,13 +230,37 @@ batch-put-back =
        *[other] Przywrócono „{ $style }” na { $count } zdjęciach
     }
 batch-put-back-some = Przywrócono „{ $style }” na { $changed } z { $count } zdjęć
+batch-edit-applied =
+    { $count ->
+        [one] Zastosowano edycję do { $count } zdjęcia
+        [few] Zastosowano edycję do { $count } zdjęć
+        [many] Zastosowano edycję do { $count } zdjęć
+       *[other] Zastosowano edycję do { $count } zdjęcia
+    }
+batch-edit-applied-some = Zastosowano edycję do { $changed } z { $count } zdjęć
+batch-edit-taken-back =
+    { $count ->
+        [one] Cofnięto edycję na { $count } zdjęciu
+        [few] Cofnięto edycję na { $count } zdjęciach
+        [many] Cofnięto edycję na { $count } zdjęciach
+       *[other] Cofnięto edycję na { $count } zdjęciach
+    }
+batch-edit-taken-back-some = Cofnięto edycję na { $changed } z { $count } zdjęć
+batch-edit-put-back =
+    { $count ->
+        [one] Przywrócono edycję na { $count } zdjęciu
+        [few] Przywrócono edycję na { $count } zdjęciach
+        [many] Przywrócono edycję na { $count } zdjęciach
+       *[other] Przywrócono edycję na { $count } zdjęciach
+    }
+batch-edit-put-back-some = Przywrócono edycję na { $changed } z { $count } zdjęć
 batch-cancelled = { $said }; anulowano
 batch-skipped =
     { $said }; { $photo }: { $why ->
         [view-only] tylko do podglądu
         [not-on-disk] nie ma go na tym komputerze
         [unreadable] nie można odczytać
-        [refused] nie przyjmuje tego stylu
+        [refused] nie przyjmuje tej zmiany
         [changing] wciąż się zmienia
         [failed] nie udało się zapisać
        *[changed] zmieniono od tego czasu
@@ -1377,6 +1415,13 @@ menu-export-photos-again =
         [few] Eksportuj ponownie { $count } zdjęcia
         [many] Eksportuj ponownie { $count } zdjęć
        *[other] Eksportuj ponownie { $count } zdjęcia
+    }
+menu-apply-edit-photos =
+    { $count ->
+        [one] Zastosuj edycję do { $count } zdjęcia
+        [few] Zastosuj edycję do { $count } zdjęć
+        [many] Zastosuj edycję do { $count } zdjęć
+       *[other] Zastosuj edycję do { $count } zdjęcia
     }
 menu-services = Usługi
 menu-hide-app = Ukryj { app-name }

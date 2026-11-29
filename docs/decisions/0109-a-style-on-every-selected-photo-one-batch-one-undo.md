@@ -88,7 +88,7 @@ A photo is skipped, unchanged and named, when its raw is not on the disk; its ra
 
 ## Options considered
 
-- **`Step` gaining photos:** `ApplyStyle` is no command a `Step` holds, and keeps the list's rules in the session ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). Apply Edit on the selection is its own command, `ApplyEdit { from, tools, photos }`, through this job and this Undo, built in the engine, the app's Copy Edit and Apply Edit next: not `ApplyStyle`, since a copied edit has no name, file or mode and never joins the styles applied, and not `Step`, which names no photos.
+- **`Step` gaining photos:** `ApplyStyle` is no command a `Step` holds, and keeps the list's rules in the session ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). Apply Edit on the selection is its own command, `ApplyEdit { from, tools, photos }`, through this job and this Undo, built, the app's Apply Edit sending it: not `ApplyStyle`, since a copied edit has no name, file or mode and never joins the styles applied, and not `Step`, which names no photos.
 - **A separate command, `ApplyStyleTo { photos, … }`:** two commands of the same fields and rules; an empty `photos` keeps today's meaning, so no client changes.
 - **Acting on the session's selection, naming no photos:** another client may change the selection between the person's look and the command, so the count shown and the photos changed could differ; `Export` names its photos too.
 - **`ClearStyle` with photos:** above.
@@ -118,4 +118,4 @@ A photo is skipped, unchanged and named, when its raw is not on the disk; its ra
 - **`apertrust-base`'s `jobs`:** `Added` gains `quiet`, which a client reads to leave its jobs window closed ([0072](0072-each-job-reports-its-own-row.md)).
 - **The app:** the Styles tool applying to the selection, its rows' tooltips, the notice and its Undo, the Browser's pencil from `Changed`, Edit › Undo naming the count; the two job kinds' icons in the design system's table.
 - **The docs:** [history.md](../history.md#a-batch-on-several-photos), [session-protocol.md](../session-protocol.md#commands-planned), [events.md](../events.md), [engine.md](../engine.md#writing-an-edit-without-opening-the-photo), [gui.md](../gui.md#selection-and-the-active-photo), [library.md](../library.md#version-2), [0072](0072-each-job-reports-its-own-row.md), [0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md) and the [roadmap](../roadmap.md).
-- **Later:** Undo after a restart across the collection; the other photos' thumbnails rendered (the library's step 6); the app's Copy Edit and Apply Edit over `ApplyEdit`, built in the engine; `ClearStyle` on several photos, if asked.
+- **Later:** Undo after a restart across the collection; the other photos' thumbnails rendered (the library's step 6); `ClearStyle` on several photos, if asked.

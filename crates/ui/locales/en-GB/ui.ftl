@@ -221,6 +221,19 @@ styles-create-button = Create
 # Said over the photo once the style is written, $name its name, or why it wasn't, $error.
 style-created = Style “{ $name }” created
 style-not-created = Style “{ $name }” not created: { $error }
+# Said over the photo once Copy Edit has copied the active photo's edit, $count its tools.
+edit-copied =
+    { $count ->
+        [one] Edit copied: { $count } tool
+       *[other] Edit copied: { $count } tools
+    }
+# Apply Edit's line in its Toolbar tooltip, after its words and keys: what it applies,
+# $photo the file name of the photo it was copied from and $count its tools.
+apply-edit-copied =
+    { $count ->
+        [one] Copied from { $photo }: { $count } tool
+       *[other] Copied from { $photo }: { $count } tools
+    }
 
 ## The Styles tool, the Photos tab's: the styles applied to the photo, and the person's
 ## styles as a tree (decision 106)
@@ -292,6 +305,26 @@ batch-put-back =
        *[other] { $style } put back on { $count } photos
     }
 batch-put-back-some = { $style } put back on { $changed } of { $count } photos
+# An edit copied from a photo and applied to several, which has no name: "Edit applied to
+# 12 photos".
+batch-edit-applied =
+    { $count ->
+        [one] Edit applied to { $count } photo
+       *[other] Edit applied to { $count } photos
+    }
+batch-edit-applied-some = Edit applied to { $changed } of { $count } photos
+batch-edit-taken-back =
+    { $count ->
+        [one] Edit taken back on { $count } photo
+       *[other] Edit taken back on { $count } photos
+    }
+batch-edit-taken-back-some = Edit taken back on { $changed } of { $count } photos
+batch-edit-put-back =
+    { $count ->
+        [one] Edit put back on { $count } photo
+       *[other] Edit put back on { $count } photos
+    }
+batch-edit-put-back-some = Edit put back on { $changed } of { $count } photos
 # A batch cancelled, which left the rest: $said is what it did.
 batch-cancelled = { $said }; cancelled
 batch-skipped =
@@ -299,7 +332,7 @@ batch-skipped =
         [view-only] is view-only
         [not-on-disk] is not on this computer
         [unreadable] cannot be read
-        [refused] cannot take this style
+        [refused] cannot take this change
         [changing] kept changing
         [failed] could not be saved
        *[changed] has changed since
@@ -1734,6 +1767,12 @@ menu-export-photos-again =
     { $count ->
         [one] Export { $count } Photo Again
        *[other] Export { $count } Photos Again
+    }
+# Edit › Apply Edit while several photos are selected, $count of them.
+menu-apply-edit-photos =
+    { $count ->
+        [one] Apply Edit to { $count } Photo
+       *[other] Apply Edit to { $count } Photos
     }
 # The Mac's own items in the app menu and the Window menu, which macOS performs.
 menu-services = Services

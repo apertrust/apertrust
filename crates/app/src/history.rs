@@ -4656,6 +4656,39 @@ pub(crate) mod tests {
         assert!(!shows(&harness, "Step 4: Grain"));
     }
 
+    /// An edit copied and applied is one batch named by its note (decisions 106 and 109),
+    /// "Applied from IMG_2041.ARW" in each language, with the Style tag.
+    #[test]
+    fn a_batch_applied_from_a_photo_is_named_by_its_note() {
+        let applied = History {
+            steps: (styled(6).steps.into_iter())
+                .map(|step| {
+                    let note = (step.note.is_some()).then(|| Note::applied_from("IMG_2041.ARW"));
+                    Arc::new(HistoryStep {
+                        note,
+                        ..(*step).clone()
+                    })
+                })
+                .collect(),
+            ..styled(6)
+        };
+        let line = |locale| {
+            let listed = listed_in(Some(&applied), locale);
+            let batch = (listed.lines()).find(|line| matches!(line.place, Place::Batch { .. }));
+            batch.map(|line| (line.name.clone(), line.tag.clone()))
+        };
+        let style = Some("Style".to_owned());
+        let en = ("Applied from IMG_2041.ARW".to_owned(), style);
+        assert_eq!(line(Locale::EnGb), Some(en));
+        for (locale, name) in [
+            (Locale::Uk, "Застосовано з IMG_2041.ARW"),
+            (Locale::Pl, "Zastosowano z IMG_2041.ARW"),
+        ] {
+            let named = line(locale).map(|(name, _)| name);
+            assert_eq!(named.as_deref(), Some(name), "{locale:?}");
+        }
+    }
+
     /// A click on a batch's line goes to its last step, as Undo moves it whole; its
     /// chevron, or →, opens it, its steps under it, and the end inside it shows there.
     #[test]

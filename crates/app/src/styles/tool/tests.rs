@@ -1365,6 +1365,68 @@ fn a_rating_s_batch_notice_names_the_rating() {
     );
 }
 
+/// A copied edit's batch has words of its own, with no name (decisions 106 and 109): "Edit
+/// applied to 12 photos", with photos skipped, taken back and put back, in each language.
+#[test]
+fn an_applied_edit_s_notice_says_edit_applied() {
+    use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, Skip};
+    let words = Translator::new(Locale::EnGb);
+    let photos: Vec<PathBuf> = (40..52)
+        .map(|n| PathBuf::from(format!("/p/IMG_20{n}.ARW")))
+        .collect();
+    let ended = |action, changed: &[PathBuf], skipped: Vec<(PathBuf, Skip)>| BatchEvent::Ended {
+        command: 3,
+        batch: BatchId(9),
+        action,
+        what: Batched::Edit("IMG_2041.ARW".to_owned()),
+        named: 12,
+        changed: changed.to_vec(),
+        skipped,
+        cancelled: false,
+    };
+    let all = ended(BatchAction::Applied, &photos, Vec::new());
+    let said = "Edit applied to 12 photos".to_owned();
+    assert_eq!(batch_notice(&all, &words), Some((said, Some(BatchId(9)))));
+    let view_only = Skip::ViewOnly(apertrust_engine::sidecar::ViewOnly {
+        build: None,
+        reason: apertrust_engine::sidecar::Reason::Newer(
+            apertrust_engine::sidecar::Newer::Version(3),
+        ),
+    });
+    let skipped = vec![(photos[11].clone(), view_only)];
+    let some = ended(BatchAction::Applied, &photos[..11], skipped.clone());
+    let (said, undo) = batch_notice(&some, &words).unwrap();
+    assert_eq!(
+        said,
+        "Edit applied to 11 of 12 photos; IMG_2051.ARW is view-only"
+    );
+    assert_eq!(undo, Some(BatchId(9)));
+    let changed = vec![(photos[11].clone(), Skip::ChangedSince)];
+    let back = ended(BatchAction::TakenBack, &photos[..11], changed);
+    let (said, undo) = batch_notice(&back, &words).unwrap();
+    assert_eq!(
+        said,
+        "Edit taken back on 11 of 12 photos; IMG_2051.ARW has changed since"
+    );
+    assert_eq!(undo, None);
+    let again = ended(BatchAction::PutBack, &photos, Vec::new());
+    let said = "Edit put back on 12 photos".to_owned();
+    assert_eq!(batch_notice(&again, &words), Some((said, Some(BatchId(9)))));
+    // No name in quotes, as a style's has.
+    for (locale, expected) in [
+        (Locale::Uk, "Обробку застосовано до 12 знімків"),
+        (Locale::Pl, "Zastosowano edycję do 12 zdjęć"),
+    ] {
+        let words = Translator::new(locale);
+        assert_eq!(batch_notice(&all, &words).unwrap().0, expected);
+    }
+    let words = Translator::new(Locale::Uk);
+    assert_eq!(
+        batch_notice(&some, &words).unwrap().0,
+        "Обробку застосовано до 11 із 12 знімків; IMG_2051.ARW: лише для перегляду"
+    );
+}
+
 /// The batch's notice over the photo: its words, a polite status to screen readers, and
 /// Undo, which says it was pressed.
 #[test]
