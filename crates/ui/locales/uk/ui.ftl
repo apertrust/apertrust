@@ -1935,7 +1935,8 @@ info-size = Розмір
 info-spoken-focal = { $value } мм
 info-spoken-aperture = f { $value }
 info-spoken-shutter = { $count ->
-        [one] { $value } секунди
+        [fraction] { $value } секунди
+        [one] { $value } секунда
         [few] { $value } секунди
         [many] { $value } секунд
        *[other] { $value } секунди

@@ -1938,7 +1938,8 @@ info-size = Rozmiar
 info-spoken-focal = { $value } mm
 info-spoken-aperture = f { $value }
 info-spoken-shutter = { $count ->
-        [one] { $value } sekundy
+        [fraction] { $value } sekundy
+        [one] { $value } sekunda
         [few] { $value } sekundy
         [many] { $value } sekund
        *[other] { $value } sekundy

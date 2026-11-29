@@ -2394,8 +2394,9 @@ alert-clear-metadata-button = Clear
 ## and its lens line with none; the white balance's tags, auto and manual, after the
 ## camera; its size line, $width × $height then $size on disk; the labels Copy Information
 ## gives the camera and size lines; and what screen readers hear of its values, $value in
-## the language's numbers, $count 1 for a fraction of a second. Then each format's name,
-## the type tag's tooltip, by the decoder's name for it in lower case.
+## the language's numbers, $count "fraction" for a fraction 1/n of a second, else the
+## seconds, whose plural it takes. Then each format's name, the type tag's tooltip, by the
+## decoder's name for it in lower case.
 
 info-copy-information = Copy Information
 info-show-in-metadata = Show in Metadata
@@ -2410,6 +2411,7 @@ info-size = Size
 info-spoken-focal = { $value } millimetres
 info-spoken-aperture = f { $value }
 info-spoken-shutter = { $count ->
+        [fraction] { $value } second
         [one] { $value } second
        *[other] { $value } seconds
     }

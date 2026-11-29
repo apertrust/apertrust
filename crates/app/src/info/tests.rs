@@ -213,6 +213,47 @@ fn copy_information_and_what_screen_readers_hear() {
     );
 }
 
+/// An exposure time is heard with each language's plural for whole seconds, a fraction of
+/// a second with the form a fraction takes.
+#[test]
+fn whole_seconds_take_the_plural_and_a_fraction_its_own_form() {
+    let times = [1.0, 2.0, 5.0, 21.0, 1.0 / 250.0];
+    let heard = |locale| {
+        let words = Translator::new(locale);
+        times.map(|seconds| spoken(seconds, &words))
+    };
+    assert_eq!(
+        heard(Locale::EnGb),
+        [
+            "1 second",
+            "2 seconds",
+            "5 seconds",
+            "21 seconds",
+            "1/250 second"
+        ]
+    );
+    assert_eq!(
+        heard(Locale::Uk),
+        [
+            "1 секунда",
+            "2 секунди",
+            "5 секунд",
+            "21 секунда",
+            "1/250 секунди"
+        ]
+    );
+    assert_eq!(
+        heard(Locale::Pl),
+        [
+            "1 sekunda",
+            "2 sekundy",
+            "5 sekund",
+            "21 sekund",
+            "1/250 sekundy"
+        ]
+    );
+}
+
 /// What the tool is drawn with, and what it asked for.
 struct Scene {
     mirror: Mirror,
