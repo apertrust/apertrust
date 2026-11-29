@@ -58,10 +58,10 @@ use std::time::{Duration, Instant};
 
 use apertrust_engine::session::library::Thumbnail;
 use apertrust_engine::session::{
-    ActionState, BatchEvent, ControlState, ControlValue, CoordinateState, Event, ExportPreview,
-    Frame, History, LibraryEvent, MetadataState, OpenPreview, Photo, PresetState, PreviewSource,
-    Rating, RatingState, ReadoutState, Selection, SelectionCommand, SessionError, ToolState,
-    Values, ViewState, WarningState,
+    ActionState, BatchEvent, Command, ControlState, ControlValue, CoordinateState, Event,
+    ExportPreview, Frame, History, LibraryEvent, MetadataState, OpenPreview, Photo, PresetState,
+    PreviewSource, Rating, RatingChange, RatingState, ReadoutState, Selection, SelectionCommand,
+    SessionError, ToolState, Values, ViewState, WarningState,
 };
 use apertrust_engine::{edit, sidecar};
 use apertrust_plugin::ImageContext;
@@ -235,6 +235,10 @@ pub struct Mirror {
     /// The open photo's rating (decision 110), as the session last told it, the latest by
     /// its `through`; none before it tells one.
     pub rating: Option<RatingState>,
+    /// The rating changes sent on the open photo that no report includes yet, each with its
+    /// number and photo, in the order sent: laid over `rating`, so a toggle pressed again
+    /// before the first is told goes back ([`Mirror::rateable`]).
+    rates: Vec<(u64, PathBuf, RatingChange)>,
     /// The open photo's Metadata fields, its copy's name and place (decision 110), as the
     /// session last told them, the latest by its `through`; none before it tells them.
     pub metadata: Option<MetadataState>,
@@ -314,6 +318,7 @@ impl Mirror {
             selected: HashSet::new(),
             view: None,
             rating: None,
+            rates: Vec::new(),
             metadata: None,
             batches_ended: 0,
             batch_ended_through: 0,
@@ -369,7 +374,8 @@ impl Mirror {
     /// selected, when it decides which way a toggle goes and the batch skips and names it;
     /// none else, and the rating's actions rest. They rest too while a selection command is
     /// not yet told, Previous Selection among them, which may have made another photo
-    /// active, so a rating never reaches a photo it was not worked out for.
+    /// active, so a rating never reaches a photo it was not worked out for. The rating told
+    /// with the changes sent since laid over it, as the session will have it once they land.
     pub fn rateable(&self) -> Option<Rating> {
         if self.previous.is_some() || self.selection_pending() {
             return None;
@@ -379,7 +385,33 @@ impl Mirror {
         };
         let state = self.rating.as_ref()?;
         let takes = photo.view_only.is_none() || self.selected_count() > 1;
-        (takes && state.photo == photo.path).then_some(state.rating)
+        let told = (takes && state.photo == photo.path).then_some(state.rating)?;
+        let sent = self
+            .rates
+            .iter()
+            .filter(|(_, rated, _)| *rated == state.photo);
+        Some(sent.fold(told, |rating, (_, _, change)| {
+            crate::rating::applied(*change, rating)
+        }))
+    }
+
+    /// The app sent `command` as `number`: a rating change that reaches the open photo,
+    /// alone or among the photos it names, and not open for viewing only, which a batch
+    /// skips, is laid over its rating until a report includes it ([`Mirror::rateable`]): the
+    /// photo's `Rating` or `History` through it, its refusal, or the end of a batch through
+    /// it. One that
+    /// changed nothing, another client's change landing first, is told by none, but leaves
+    /// the rating as told until a later report lets it go.
+    pub fn rating_sent(&mut self, command: &Command, number: u64) {
+        let Command::Rate { photos, change } = command else {
+            return;
+        };
+        let PhotoState::Open(photo) = &self.photo else {
+            return;
+        };
+        if photo.view_only.is_none() && (photos.is_empty() || photos.contains(&photo.path)) {
+            self.rates.push((number, photo.path.clone(), *change));
+        }
     }
 
     /// Whether Reset would change the photo: its edit holds anything, or the history's end
@@ -812,6 +844,10 @@ impl Mirror {
             Event::Batch(ended @ BatchEvent::Ended { command, .. }) => {
                 self.batches_ended += 1;
                 self.batch_ended_through = self.batch_ended_through.max(command);
+                // Every command up to it has had its turn, its rating told or changed
+                // nothing.
+                let through = self.batch_ended_through;
+                self.rates.retain(|(number, _, _)| *number > through);
                 reactions.push(Reaction::Batch(ended))
             }
             // The open photo's values, which replace the untouched ones in one apply; a
@@ -936,6 +972,9 @@ impl Mirror {
             // The open photo's rating, the latest by its `through`, or another photo's; a cell's
             // follows `Rated` in the folder.
             Event::Rating(state) => {
+                // What it includes is told; another photo's sent are let go.
+                (self.rates)
+                    .retain(|(number, photo, _)| *number > state.through && *photo == state.photo);
                 let newer =
                     |kept: &RatingState| kept.photo != state.photo || state.through >= kept.through;
                 if self.rating.as_ref().is_none_or(newer) {
@@ -965,6 +1004,11 @@ impl Mirror {
             // The open photo's history, the latest by its `through`, which Undo and Redo
             // name; one numbered lower arrived late.
             Event::History(history) => {
+                // A rating that changed anything recorded a step, so its turn tells the
+                // history through it, even where an Undo in the same turn left no `Rating`.
+                if matches!(self.photo, PhotoState::Open(_)) {
+                    (self.rates).retain(|(number, _, _)| *number > history.through);
+                }
                 if matches!(self.photo, PhotoState::Open(_))
                     && self
                         .history
@@ -1027,6 +1071,7 @@ impl Mirror {
             }
             self.refused.push_back(command);
             self.pending.retain(|(number, _)| *number != command);
+            self.rates.retain(|(number, _, _)| *number != command);
             self.pickers.refused(command);
             self.saving.refused(command);
             self.jobs.refused(command);
@@ -2263,6 +2308,111 @@ pub(crate) mod tests {
             through: 1,
         }));
         assert_eq!(m.rateable(), Some(rating));
+    }
+
+    /// A toggle works its way out from the rating changes still on their way: R or a label
+    /// pressed twice before any answer goes back where it was, and a press after the answer
+    /// reads the rating told; a change refused, told by a `Rating` or a `History`, ended in
+    /// a batch, or of a photo left is let go.
+    #[test]
+    fn a_toggle_pressed_twice_before_the_answer_goes_back() {
+        use crate::rating::Rate;
+        use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched};
+        let a = PathBuf::from("/photos/a.ARW");
+        let mut m = mirror();
+        m.opening(a.clone(), 1, Instant::now());
+        m.apply(Event::Opened(photo(1)));
+        let rated = |stars, rejected, labels| Rating {
+            stars,
+            rejected,
+            labels,
+        };
+        let told = |m: &mut Mirror, through, rating| {
+            m.apply(Event::Rating(RatingState {
+                through,
+                photo: a.clone(),
+                rating,
+            }))
+        };
+        told(&mut m, 1, rated(2, false, 0));
+        // As the keys send it: from the rating as it will be, on the active photo alone.
+        let press = |m: &mut Mirror, rate: Rate, number| {
+            let change = rate.change(m.rateable().unwrap());
+            m.rating_sent(&crate::rating::command(change, Vec::new()), number);
+            change
+        };
+        // R twice before any answer: rejected, then back.
+        assert_eq!(press(&mut m, Rate::Reject, 2), RatingChange::Rejected(true));
+        assert_eq!(m.rateable(), Some(rated(2, true, 0)));
+        assert_eq!(
+            press(&mut m, Rate::Reject, 3),
+            RatingChange::Rejected(false)
+        );
+        assert_eq!(m.rateable(), Some(rated(2, false, 0)));
+        // The first answer keeps the second laid over it; the second lets both go.
+        told(&mut m, 2, rated(2, true, 0));
+        assert_eq!(m.rateable(), Some(rated(2, false, 0)));
+        told(&mut m, 3, rated(2, false, 0));
+        assert!(m.rates.is_empty());
+        // A label twice the same: on, then off.
+        let red = RatingChange::Label { label: 0, on: true };
+        assert_eq!(press(&mut m, Rate::Label(0), 4), red);
+        let off = RatingChange::Label {
+            label: 0,
+            on: false,
+        };
+        assert_eq!(press(&mut m, Rate::Label(0), 5), off);
+        assert_eq!(m.rateable(), Some(rated(2, false, 0)));
+        // After the answers, a press reads the rating told, as before.
+        told(&mut m, 4, rated(2, false, 1));
+        told(&mut m, 5, rated(2, false, 0));
+        assert_eq!(press(&mut m, Rate::Label(0), 6), red);
+        told(&mut m, 6, rated(2, false, 1));
+        assert_eq!(press(&mut m, Rate::Label(0), 7), off);
+        // Refused, it is let go and the rating told stands.
+        m.apply(Event::Failed(SessionError::Refused {
+            command: 7,
+            error: Box::new(SessionError::NoPhoto),
+        }));
+        assert_eq!(m.rateable(), Some(rated(2, false, 1)));
+        // R and an Undo in one turn: no `Rating`, the history through it lets it go.
+        press(&mut m, Rate::Reject, 8);
+        assert_eq!(m.rateable(), Some(rated(2, true, 1)));
+        m.apply(Event::History(crate::history::tests::history(
+            9,
+            Vec::new(),
+            None,
+            None,
+        )));
+        assert_eq!(m.rateable(), Some(rated(2, false, 1)));
+        // A batch on several photos, the open one among them, until its end.
+        let batched = vec![a.clone(), PathBuf::from("/photos/b.ARW")];
+        let three = crate::rating::command(RatingChange::Stars(3), batched);
+        m.rating_sent(&three, 10);
+        assert_eq!(m.rateable(), Some(rated(3, false, 1)));
+        m.apply(Event::Batch(BatchEvent::Ended {
+            command: 10,
+            batch: BatchId(1),
+            action: BatchAction::Applied,
+            what: Batched::Rating(RatingChange::Stars(3)),
+            named: 2,
+            changed: Vec::new(),
+            skipped: Vec::new(),
+            cancelled: false,
+        }));
+        assert!(m.rates.is_empty());
+        // One on other photos alone is not the open photo's.
+        let others = vec![PathBuf::from("/photos/b.ARW")];
+        m.rating_sent(&crate::rating::command(RatingChange::Stars(5), others), 11);
+        assert!(m.rates.is_empty());
+        // Another photo's rating lets go of those sent on the photo left.
+        press(&mut m, Rate::Reject, 12);
+        m.apply(Event::Rating(RatingState {
+            through: 11,
+            photo: PathBuf::from("/photos/c.ARW"),
+            rating: rated(0, false, 0),
+        }));
+        assert!(m.rates.is_empty());
     }
 
     #[test]

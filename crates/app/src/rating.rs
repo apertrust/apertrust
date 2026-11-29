@@ -21,10 +21,12 @@
 //! The session takes the value, never a toggle, so the app works out which way a toggle
 //! goes from the photo it is clicked on, or for a key or a menu from the active photo
 //! (decision 37): Reject and a label turn on unless that photo has them; the photo's
-//! current star clears the rating. With several selected it is one batch on all of them
-//! (decision 109), the active photo deciding which way a toggle goes; with one, the active
-//! photo's alone, and a click on another cell's first line rates that photo as a batch of
-//! one, never opening it ([`cell_command`]).
+//! current star clears the rating. The active photo's rating is the one the session will
+//! have once the changes sent and not yet told land ([`applied`], `Mirror::rateable`), so
+//! a key pressed twice within one round trip goes back where it was. With several selected
+//! it is one batch on all of them (decision 109), the active photo deciding which way a
+//! toggle goes; with one, the active photo's alone, and a click on another cell's first
+//! line rates that photo as a batch of one, never opening it ([`cell_command`]).
 
 use std::path::PathBuf;
 
@@ -95,6 +97,29 @@ pub fn command(change: RatingChange, photos: Vec<PathBuf>) -> Command {
     Command::Rate { photos, change }
 }
 
+/// `rating` as `change` leaves it, as the session sets it: stars taking back the reject,
+/// a label past purple changing nothing.
+pub fn applied(change: RatingChange, mut rating: Rating) -> Rating {
+    match change {
+        RatingChange::Stars(stars) => {
+            rating.stars = stars.min(5);
+            rating.rejected = false;
+        }
+        RatingChange::Rejected(on) => rating.rejected = on,
+        RatingChange::Label { label, on } if label < 5 => {
+            let bit = 1 << label;
+            rating.labels = if on {
+                rating.labels | bit
+            } else {
+                rating.labels & !bit
+            };
+        }
+        RatingChange::Label { .. } => {}
+        RatingChange::ClearLabels => rating.labels = 0,
+    }
+    rating
+}
+
 /// A label's number, 0 red to 4 purple, darktable's order.
 fn index(label: ColourLabel) -> u8 {
     (ColourLabel::ALL.iter())
@@ -129,7 +154,8 @@ pub struct Cell {
 /// selected photo, `batched`, where the cell is one of several selected, which way a toggle
 /// goes following the active photo's rating, `rateable`, else the cell's own; else on the
 /// cell's photo alone, from its own rating, as a batch of one that never opens it, the
-/// active photo only while it takes a rating.
+/// active photo only while it takes a rating and from `rateable`, its rating with the
+/// changes still on their way, as the keys work it out.
 pub fn cell_command(
     cell: Cell,
     rateable: Option<Rating>,
@@ -140,8 +166,10 @@ pub fn cell_command(
         let change = Rate::of_cell(cell.action, rating).change(rating);
         return Some(command(change, batched));
     }
-    let change = Rate::of_cell(cell.action, cell.own).change(cell.own);
-    (!cell.active || rateable.is_some()).then(|| command(change, vec![cell.photo]))
+    // The active photo's own cell from its rating as it will be, as the keys work it out.
+    let rating = if cell.active { rateable? } else { cell.own };
+    let change = Rate::of_cell(cell.action, rating).change(rating);
+    Some(command(change, vec![cell.photo]))
 }
 
 /// What Undo and Redo name for a rating's `change` (`Move::Field`), and a rating's batch's
@@ -248,6 +276,29 @@ mod tests {
         assert_eq!(Rate::ClearLabels.checked(red), None);
     }
 
+    /// A change sets the rating as the session does: stars take back the reject, a label
+    /// changes its bit alone.
+    #[test]
+    fn a_change_leaves_the_rating_as_the_session_sets_it() {
+        let red = rated(3, true, 0b1);
+        assert_eq!(applied(RatingChange::Stars(4), red), rated(4, false, 0b1));
+        assert_eq!(applied(RatingChange::Stars(9), red), rated(5, false, 0b1));
+        assert_eq!(
+            applied(RatingChange::Rejected(false), red),
+            rated(3, false, 0b1)
+        );
+        let blue = RatingChange::Label { label: 3, on: true };
+        assert_eq!(applied(blue, red), rated(3, true, 0b1001));
+        let off = RatingChange::Label {
+            label: 0,
+            on: false,
+        };
+        assert_eq!(applied(off, red), rated(3, true, 0));
+        let past = RatingChange::Label { label: 5, on: true };
+        assert_eq!(applied(past, red), red);
+        assert_eq!(applied(RatingChange::ClearLabels, red), rated(3, true, 0));
+    }
+
     #[test]
     fn a_rating_draws_as_a_cell_s() {
         let cell = cell(rated(2, true, 0b1_0001));
@@ -300,6 +351,38 @@ mod tests {
             sent,
             Some(command(RatingChange::Rejected(false), selection))
         );
+        // The active photo's own cell, from its rating with the changes on their way: two
+        // clicks on its reject before the answer go back, and R then a click too.
+        use apertrust_engine::session::{Event, RatingState};
+        let a = PathBuf::from("/photos/a.ARW");
+        let mut m = crate::mirror::tests::mirror();
+        m.opening(a.clone(), 1, std::time::Instant::now());
+        m.apply(Event::Opened(crate::mirror::tests::photo(1)));
+        m.apply(Event::Rating(RatingState {
+            through: 1,
+            photo: a.clone(),
+            rating: rated(3, false, 0),
+        }));
+        let own = |action| Cell {
+            action,
+            photo: a.clone(),
+            own: rated(3, false, 0),
+            active: true,
+            in_selection: false,
+        };
+        let click = |m: &mut crate::mirror::Mirror, number| {
+            let sent = cell_command(own(CellAction::ToggleReject), m.rateable(), Vec::new());
+            let sent = sent.unwrap();
+            m.rating_sent(&sent, number);
+            sent
+        };
+        let on = |on| command(RatingChange::Rejected(on), vec![a.clone()]);
+        assert_eq!(click(&mut m, 2), on(true));
+        assert_eq!(click(&mut m, 3), on(false));
+        let r = command(Rate::Reject.change(m.rateable().unwrap()), Vec::new());
+        assert_eq!(r, command(RatingChange::Rejected(true), Vec::new()));
+        m.rating_sent(&r, 4);
+        assert_eq!(click(&mut m, 5), on(false));
     }
 
     /// The caption's tooltips name the key, and with several selected how many photos they

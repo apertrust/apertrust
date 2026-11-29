@@ -1217,11 +1217,12 @@ impl Engine {
             // A job that has gone hears nothing.
             let _ = route.answer.send(routed);
         }
+        // The rating first, before the history that covers it, as a turn tells them.
+        events.extend(self.rating_events(rating));
         // A rating's route saves and tells; only a style's renders.
         if changed {
             self.edited_events(&mut events, render, false);
         }
-        events.extend(self.rating_events(rating));
         events.extend(self.metadata_events(beside));
         events
     }

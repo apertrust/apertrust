@@ -114,6 +114,27 @@ fn stars_are_written_beside_the_log_and_no_step() {
     remove(&path);
 }
 
+/// A rating's turn tells the rating before the history through it, so a client that takes
+/// the history as answering the rating it sent already holds the rating; Undo's too.
+#[test]
+fn a_rating_is_told_before_the_history_through_it() {
+    let path = scratch("rate-order");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(&path);
+    let order = |events: &[Event]| {
+        let at = |fact: fn(&Event) -> bool| events.iter().position(fact).unwrap();
+        (
+            at(|e| matches!(e, Event::Rating(_))),
+            at(|e| matches!(e, Event::History(_))),
+        )
+    };
+    let (rating, history) = order(&driven.run([rate(RatingChange::Rejected(true))]));
+    assert!(rating < history);
+    let (rating, history) = order(&driven.run([Command::Undo]));
+    assert!(rating < history);
+    remove(&path);
+}
+
 /// Undo writes the rating before back with a later clock, Redo the one after; a quick
 /// repeat of one key is one Undo, a change after the merge time its own.
 #[test]
