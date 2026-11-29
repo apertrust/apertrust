@@ -266,6 +266,17 @@ pub struct Colors {
     /// The tick on a ticked checkbox.
     #[serde(with = "hex")]
     pub check_mark: Color32,
+    /// A tool's rocker (decision 115): its one grey for every line, its outline, its inner
+    /// edge and O, and its filled paddle. Neutral, never the accent, and as dim as 3:1
+    /// against the panel allows.
+    #[serde(with = "hex")]
+    pub rocker: Color32,
+    /// The rocker's ground, under its blank and its hollow paddle: a step below the panel.
+    #[serde(with = "hex")]
+    pub rocker_ground: Color32,
+    /// I on the rocker's filled paddle.
+    #[serde(with = "hex")]
+    pub rocker_mark: Color32,
     /// Lines inside a control: a plot's grid, a tab row's rule.
     #[serde(with = "hex")]
     pub divider: Color32,
@@ -478,6 +489,12 @@ pub struct Sizes {
     /// The width of a section header's buttons, each around an icon as wide: 14 points,
     /// a control high.
     pub section_button: f32,
+    /// The slot at a section header's start, before its title (decision 115): this wide and
+    /// the header high, the whole of it a rocker's target. 44 in Touch mode (decision 94).
+    pub section_slot: f32,
+    /// A tool's rocker, `rocker_width` × `rocker_height`, centred in the header's slot.
+    pub rocker_width: f32,
+    pub rocker_height: f32,
     /// The Toolbar's height with Toolbar Labels off; a theme file may still name it
     /// `top_bar` ([`OLD_SIZES`]).
     #[serde(alias = "top_bar")]
@@ -958,6 +975,23 @@ impl Theme {
                 c.sunken,
                 CONTROL,
             ),
+            // A tool's rocker, its lines and filled paddle on the header (decision 115).
+            ("rocker", c.rocker, "panel", c.panel, CONTROL),
+            // Its lines on its plate, under the pointer and pressed, in `text_secondary`.
+            (
+                "text_secondary",
+                c.text_secondary,
+                "button",
+                c.button,
+                CONTROL,
+            ),
+            (
+                "text_secondary",
+                c.text_secondary,
+                "button_pressed",
+                c.button_pressed,
+                CONTROL,
+            ),
             ("frame_ring", c.frame_ring, "surface", c.surface, CONTROL),
             ("label_red", c.label_red, "surface", c.surface, CONTROL),
             (
@@ -1138,6 +1172,9 @@ impl Theme {
             ("check_hover", c.check_hover),
             ("check_pressed", c.check_pressed),
             ("check_mark", c.check_mark),
+            ("rocker", c.rocker),
+            ("rocker_ground", c.rocker_ground),
+            ("rocker_mark", c.rocker_mark),
             ("divider", c.divider),
             ("separator", c.separator),
             ("accent", c.accent),

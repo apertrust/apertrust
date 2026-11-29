@@ -61,6 +61,7 @@ mod plate;
 mod rail;
 mod readout_row;
 mod reference_row;
+mod rocker;
 mod section;
 mod segmented;
 mod setting_rows;
@@ -131,7 +132,8 @@ pub use plate::ButtonState;
 pub use rail::{Rail, RailLine, RailNode};
 pub use readout_row::ReadoutRow;
 pub use reference_row::{Reference, ReferenceAction, ReferenceRow};
-pub use section::{Section, SectionAction, SectionOutput, section_body, section_list};
+pub use rocker::{Rocker, RockerForm};
+pub use section::{Section, SectionAction, SectionOutput, Slot, section_body, section_list};
 pub use segmented::Segmented;
 pub use setting_rows::{
     Fix, PathChoice, PathRow, PathRowOutput, Problem, TEXT_FIELD_WIDTH, TextFieldRow,

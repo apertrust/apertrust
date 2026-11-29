@@ -340,7 +340,9 @@ pub fn pressed(
             SectionAction::Toggle => Some(Pressed::Toggle),
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
-            SectionAction::Presets
+            // No header has a rocker yet (decision 115, step 115.3).
+            SectionAction::Rocker
+            | SectionAction::Presets
             | SectionAction::Options
             | SectionAction::MoveUp
             | SectionAction::MoveDown => None,

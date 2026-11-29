@@ -17,7 +17,8 @@
 //! A section of the Tools panel: a tool, one that edits the photo or a utility such as
 //! Scopes or History, which edits nothing.
 //!
-//! The header holds the chevron and the title, then the buttons, in the wireframe's order:
+//! The header holds its slot, or the chevron, and the title, then the buttons, in the
+//! wireframe's order:
 //! an editing tool's reset, presets and options, a utility's options alone, or with a reset
 //! before them where it has one, as History's resets the edit, each as narrow as its
 //! icon and evenly spaced, the last one's ink ending where the rows do. An editing tool's
@@ -35,6 +36,14 @@
 //! over the chevron, the title and the empty space, after the tooltips' delay at rest or
 //! with the header focused by a key, beside the Tools panel (`docs/gui.md`, The header's
 //! tooltip); screen readers hear the same words as the header's description.
+//!
+//! A section given a slot ([`Section::slot`]; decision 115) starts its header with it in
+//! place of the chevron, `sizes.section_slot` wide, every title after it at one edge: a
+//! processing tool's [`Rocker`], a target of its own, never opening or closing the section,
+//! or a utility's 16-point icon in `text_secondary`, no button, a click on it the header's,
+//! as a click on a fixed rocker, no button either, is. The rest of the header, but its
+//! buttons, opens and closes the section, tinted `hover` under the pointer. A section given
+//! none keeps the chevron.
 
 use egui::{
     Align, FontFamily, FontId, Layout, Margin, Rect, Role, Sense, Stroke, Ui, UiBuilder,
@@ -43,7 +52,8 @@ use egui::{
 
 use super::about::{self, About, Asked};
 use super::{
-    IconButton, Tabs, focus_ring, focus_shows, icon_colour, icon_lit, pull_down, truncated,
+    IconButton, Rocker, RockerForm, Tabs, focus_ring, focus_shows, icon_colour, icon_lit,
+    pull_down, truncated,
 };
 use crate::i18n::Args;
 use crate::icons::STROKE;
@@ -55,6 +65,9 @@ use crate::{Icon, fonts, theme, translator};
 pub enum SectionAction {
     /// Open it, or close it.
     Toggle,
+    /// A click, or Space, on its rocker ([`Slot::Rocker`]): turn the tool on or off, the
+    /// caller's command to send. Never with [`SectionAction::Toggle`] for the same click.
+    Rocker,
     Reset,
     Presets,
     Options,
@@ -92,6 +105,17 @@ pub struct SectionOutput {
     pub header: Option<egui::Id>,
     /// Whether the header has the focus.
     pub focused: bool,
+    /// Its rocker where it is a button, by which its caller gives screen readers its
+    /// description; none for a fixed one or another slot.
+    pub rocker: Option<egui::Id>,
+}
+
+/// What a section header's slot holds, at its start in place of the chevron (decision 115).
+pub enum Slot<'a> {
+    /// A processing tool's rocker, its own target.
+    Rocker(Rocker<'a>),
+    /// A utility's own icon: decoration, no button, a click on it the header's.
+    Icon(Icon),
 }
 
 pub struct Section<'a> {
@@ -129,6 +153,8 @@ pub struct Section<'a> {
     movable: bool,
     /// Where a tool Find Tool… found lives, and whether it is hidden ([`Self::found`]).
     found: Option<(String, bool)>,
+    /// What starts its header, in place of the chevron ([`Self::slot`]).
+    slot: Option<Slot<'a>>,
 }
 
 impl Section<'_> {
@@ -170,7 +196,16 @@ impl<'a> Section<'a> {
             about: None,
             movable: false,
             found: None,
+            slot: None,
         }
+    }
+
+    /// What starts the header in place of the chevron (decision 115): a processing tool's
+    /// rocker, whose click comes back as [`SectionAction::Rocker`] and never opens or closes
+    /// the section, or a utility's icon.
+    pub fn slot(mut self, slot: Slot<'a>) -> Self {
+        self.slot = Some(slot);
+        self
     }
 
     /// Whether the section can move in its list, as one in a tab of the Tools panel can
@@ -344,6 +379,11 @@ impl<'a> Section<'a> {
 
         let (header, _) =
             ui.allocate_exact_size(vec2(width, t.sizes.section_header), Sense::hover());
+        // Under everything the header draws: its tint under the pointer, where it has a slot.
+        let tint = self
+            .slot
+            .is_some()
+            .then(|| ui.painter().add(egui::Shape::Noop));
         let menu = self.menu;
         let presets_menu = self.presets_menu;
         let mut chosen = None;
@@ -465,13 +505,80 @@ impl<'a> Section<'a> {
             .inner;
         let (mut pressed, buttons_left) = buttons;
 
-        // The toggle: chevron and title, the header's whole height for the pointer.
+        // The slot, at the header's start, before the toggle in the focus order. A rocker
+        // that is a button is a target of its own, the toggle starting after it; a fixed
+        // rocker and an icon are the toggle's, drawn under it.
+        let slot_rect = Rect::from_min_size(
+            pos2(header.left() + t.spacing.xs, header.top()),
+            vec2(t.sizes.section_slot, header.height()),
+        );
+        let mut toggle_left = header.left() + t.spacing.xxs;
+        let mut rocker_id = None;
+        let mut slot_icon = None;
+        // The header's own ground round a rocker, the toggle's rect not reaching it.
+        let mut around = None;
+        let mut on_rocker = false;
+        // Where the title starts after a slot, 8 points on; after the chevron, below.
+        let after_slot = slot_rect.right() + t.spacing.m;
+        let title_x = match self.slot {
+            Some(Slot::Rocker(rocker)) => {
+                let form = rocker.form();
+                if form != RockerForm::Fixed {
+                    // Every point of the header but the slot and the buttons opens and
+                    // closes the section: this under the rocker, before the slot, the toggle
+                    // after it. It takes no focus, so has no node of its own.
+                    let rect = Rect::from_min_max(
+                        header.left_top(),
+                        pos2(buttons_left - t.spacing.xxs, header.bottom()),
+                    );
+                    around = Some(ui.interact(rect, id.with("around"), Sense::CLICK));
+                }
+                // Its own id, so it stays put as sections above it open and close.
+                let rocker = rocker.id_salt(id.with("rocker"));
+                let response = ui
+                    .scope_builder(UiBuilder::new().max_rect(slot_rect), |ui| rocker.show(ui))
+                    .inner;
+                // A click egui gives it only for being near, outside the slot, is the
+                // header's; a key's or a screen reader's is its own.
+                let near = response.clicked_by(egui::PointerButton::Primary)
+                    && response
+                        .interact_pointer_pos()
+                        .is_some_and(|at| !slot_rect.contains(at));
+                if near {
+                    pressed.push(SectionAction::Toggle);
+                } else if response.clicked() {
+                    pressed.push(SectionAction::Rocker);
+                }
+                on_rocker = response.contains_pointer();
+                if form != RockerForm::Fixed {
+                    rocker_id = Some(response.id);
+                    toggle_left = slot_rect.right();
+                }
+                Some(after_slot)
+            }
+            Some(Slot::Icon(icon)) => {
+                slot_icon = Some(icon);
+                Some(after_slot)
+            }
+            None => None,
+        };
+
+        // The toggle: the chevron or an icon, and the title, the header's whole height for
+        // the pointer.
         let toggle_rect = Rect::from_min_max(
-            pos2(header.left() + t.spacing.xxs, header.top()),
+            pos2(toggle_left, header.top()),
             pos2(buttons_left - t.spacing.xxs, header.bottom()),
         );
         let toggle = ui.interact(toggle_rect, id, Sense::click());
-        if toggle.clicked() {
+        // Not where the rocker is, which has its own plate.
+        let around_hovered = !on_rocker && around.as_ref().is_some_and(|a| a.hovered());
+        if let Some(tint) = tint
+            && (toggle.hovered() || around_hovered)
+        {
+            ui.painter()
+                .set(tint, egui::Shape::rect_filled(header, 0.0, t.colors.hover));
+        }
+        if toggle.clicked() || around.as_ref().is_some_and(|a| a.clicked()) {
             output.actions.push(SectionAction::Toggle);
         }
         toggle.widget_info(|| WidgetInfo::labeled(Role::Button, true, self.title));
@@ -482,19 +589,31 @@ impl<'a> Section<'a> {
         }
 
         let painter = ui.painter();
-        let mut x = toggle_rect.left() + t.spacing.s;
-        let chevron = if self.open {
-            Icon::ChevronDown
+        if let Some(icon) = slot_icon {
+            let side = t.sizes.icon_large;
+            icon.paint(
+                painter,
+                Rect::from_center_size(slot_rect.center(), vec2(side, side)),
+                t.colors.text_secondary,
+            );
+        }
+        let x = if let Some(x) = title_x {
+            x
         } else {
-            Icon::Chevron
+            let x = toggle_rect.left() + t.spacing.s;
+            let chevron = if self.open {
+                Icon::ChevronDown
+            } else {
+                Icon::Chevron
+            };
+            chevron.paint(
+                painter,
+                Rect::from_center_size(pos2(x + 6.0, header.center().y), vec2(12.0, 12.0)),
+                // `text` while open or lit, `text_secondary` closed.
+                icon_colour(&t, true, self.open || icon_lit(painter.ctx(), &toggle)),
+            );
+            x + 12.0 + t.spacing.s
         };
-        chevron.paint(
-            painter,
-            Rect::from_center_size(pos2(x + 6.0, header.center().y), vec2(12.0, 12.0)),
-            // `text` while open or lit, `text_secondary` closed.
-            icon_colour(&t, true, self.open || icon_lit(painter.ctx(), &toggle)),
-        );
-        x += 12.0 + t.spacing.s;
         // A title too long for the toggle is cut at its end, before the buttons; the
         // tooltip and screen readers have it whole.
         let font = FontId::new(t.text.section_title, FontFamily::Name(fonts::MEDIUM.into()));
@@ -706,6 +825,7 @@ impl<'a> Section<'a> {
         output.options = options_id;
         output.header = Some(id);
         output.focused = focused;
+        output.rocker = rocker_id;
         output.peeking = self.peek && (hovered || focused);
         if output.peeking {
             ui.painter().rect_filled(

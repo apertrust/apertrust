@@ -35,12 +35,12 @@ use crate::components::{
     Margin, Mark, Marker, MaskHistogram, MenuButtonStyle, PanelBody, PanelEdge, PanelEdgeAction,
     PanelTab, Patch, Patches, PathChoice, PathRow, PhotoCaption, PhotoFrame, PickerButton,
     PickerMarks, PickerPlace, Place, PlainGroup, Problem, Quad, Rail, RailLine, RailNode,
-    ReadoutRow, Reference, ReferenceRow, Returned, RowField, SaveState, Scale, Scope, ScopeView,
-    Section, SectionAction, Segmented, SelectButton, Sheet, SheetCell, SheetOutput, SliderAction,
-    SliderRow, Summary, Swatch, SwatchFill, Swatches, Switch, TabBar, TabBarAction, Tag,
-    TextFieldRow, Thumb, Toggle, ToggleRow, ToolButton, Toolbar, ToolbarAction, ToolbarButton,
-    ToolbarEntry, Track, Variable, VectorscopeBins, ViewMarks, ViewerBar, ViewerBarAction,
-    WarningRow, WaveformBins, WellCursor, WellGroup, WellSetting, Zoom,
+    ReadoutRow, Reference, ReferenceRow, Returned, Rocker, RockerForm, RowField, SaveState, Scale,
+    Scope, ScopeView, Section, SectionAction, Segmented, SelectButton, Sheet, SheetCell,
+    SheetOutput, SliderAction, SliderRow, Slot, Summary, Swatch, SwatchFill, Swatches, Switch,
+    TabBar, TabBarAction, Tag, TextFieldRow, Thumb, Toggle, ToggleRow, ToolButton, Toolbar,
+    ToolbarAction, ToolbarButton, ToolbarEntry, Track, Variable, VectorscopeBins, ViewMarks,
+    ViewerBar, ViewerBarAction, WarningRow, WaveformBins, WellCursor, WellGroup, WellSetting, Zoom,
 };
 use crate::fonts::{MEDIUM, SEMIBOLD};
 use crate::i18n::{Args, Locale, Translator};
@@ -94,6 +94,13 @@ impl Gallery {
     /// Exposure at its minimum, its default and its maximum, and a row they drag.
     pub fn show_markers(&mut self, ui: &mut Ui) {
         slider_markers(ui, &mut self.demo);
+    }
+
+    /// Draws the rocker's forms and the header slots alone, as the snapshot tests
+    /// photograph them.
+    pub fn show_header_slots(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        header_slots(ui, &t, &mut self.demo);
     }
 
     /// Draws the Field row section alone, at `width` points, as the snapshot tests
@@ -248,6 +255,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Checkboxes, text buttons and icon buttons");
         button_states(ui, &t);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Rocker and header slots");
+        header_slots(ui, &t, &mut self.demo);
         ui.add_space(t.spacing.l);
         heading(ui, "Controls");
         controls(ui, &t, &mut self.demo);
@@ -719,6 +729,87 @@ fn button_states(ui: &mut Ui, t: &Theme) {
         )
         .color(t.colors.text_secondary),
     );
+}
+
+/// A tool's rocker and a section header's slot (decision 115). First the rocker's three
+/// forms in each state, pinned, as the buttons' states: off, on, and fixed, no button, the
+/// same in every state. Then headers as wide as the Tools panel: a processing tool's rocker,
+/// a click on it turning the tool on and off and never opening it; a tool every photo runs,
+/// its rocker fixed; and a utility's icon, a click on it the header's. Every title starts
+/// at one edge.
+fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
+    const COLUMN: f32 = 84.0;
+    let label = |ui: &mut Ui, text: &str| {
+        ui.allocate_ui(vec2(COLUMN, t.sizes.control), |ui| {
+            ui.set_width(COLUMN);
+            ui.label(RichText::new(text).color(t.colors.text_secondary));
+        });
+    };
+    ui.horizontal(|ui| {
+        label(ui, "");
+        for state in ButtonState::ALL {
+            label(ui, &format!("{state:?}"));
+        }
+    });
+    for (form, name) in [
+        (RockerForm::Off, "Rocker off"),
+        (RockerForm::On, "Rocker on"),
+        (RockerForm::Fixed, "Rocker fixed"),
+    ] {
+        ui.push_id(name, |ui| {
+            ui.horizontal(|ui| {
+                label(ui, name);
+                for state in ButtonState::ALL {
+                    ui.allocate_ui(vec2(COLUMN, t.sizes.section_header), |ui| {
+                        ui.set_width(COLUMN);
+                        ui.push_id(state, |ui| {
+                            Rocker::new(form, "Apply Vignetting").state(state).show(ui)
+                        });
+                    });
+                }
+            });
+        });
+    }
+    ui.add_space(t.spacing.m);
+    let width = t.sizes.tools_panel;
+    ui.push_id("header slots", |ui| {
+        ui.allocate_ui(vec2(width, 0.0), |ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let form = if demo.rocker_on {
+                RockerForm::On
+            } else {
+                RockerForm::Off
+            };
+            let vignetting = Section::new("Vignetting", demo.slot_open[0])
+                .edits()
+                .reset(false)
+                .slot(Slot::Rocker(Rocker::new(form, "Apply Vignetting")))
+                .show(ui, |_| {});
+            Section::new("Exposure", false)
+                .edits()
+                .reset(false)
+                .slot(Slot::Rocker(Rocker::new(
+                    RockerForm::Fixed,
+                    "Apply Exposure",
+                )))
+                .show(ui, |_| {});
+            let history = Section::new("History", demo.slot_open[1])
+                .utility_reset("Reset edit")
+                .reset(false)
+                .slot(Slot::Icon(Icon::History))
+                .show(ui, |_| {});
+            for (i, out) in [vignetting, history].into_iter().enumerate() {
+                for action in out.actions {
+                    match action {
+                        SectionAction::Toggle => demo.slot_open[i] = !demo.slot_open[i],
+                        SectionAction::Rocker => demo.rocker_on = !demo.rocker_on,
+                        _ => {}
+                    }
+                }
+            }
+        });
+    });
 }
 
 /// Exposure, −4 to +4 EV, at its minimum, its default and its maximum, the marker in use
@@ -2256,6 +2347,9 @@ struct Demo {
     fields: [f64; 2],
     /// The sheet's checks and its column's width, as its caller keeps them.
     sheet: SheetDemo,
+    /// The header slots' tool, on or off by its rocker, and the two sections, open or not.
+    rocker_on: bool,
+    slot_open: [bool; 2],
 }
 
 /// The sheet's state, which its caller keeps (`docs/gui.md`, Sheets): its photos' checks,
@@ -2397,6 +2491,8 @@ impl Default for Demo {
             cursors: CursorsDemo::default(),
             fields: [2048.0, 1365.0],
             sheet: SheetDemo::default(),
+            rocker_on: true,
+            slot_open: [false; 2],
         }
     }
 }
