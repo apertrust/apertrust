@@ -1623,6 +1623,9 @@ struct App {
     cards_watched: Option<Vec<PathBuf>>,
     /// Whether the main window had the focus at the last frame.
     focused: bool,
+    /// The number of the open photo the last frame saw ([`PhotoState::open`]), so a drag
+    /// ends as it changes ([`let_go_on_switch`]).
+    open_seen: Option<u64>,
     /// The folders the app started with, which Settings › Storage shows.
     storage_folders: storage::Folders,
     /// What Settings › Storage was last handed, so it is handed again only when it changes.
@@ -5748,6 +5751,7 @@ impl App {
             raw_thumbnails,
             cards_watched: None,
             focused: true,
+            open_seen: None,
             storage_folders,
             storage_shown: storage::View::default(),
             hardware,
@@ -10409,6 +10413,14 @@ impl eframe::App for App {
         if std::mem::take(&mut self.handed_off) {
             release_after_drag(ctx, raw_input);
         }
+        // A drag under way ends as the open photo changes, before the frame begins.
+        let customising = self.shell.customising.is_some();
+        let_go_on_switch(
+            ctx,
+            self.mirror.photo.open(),
+            &mut self.open_seen,
+            customising,
+        );
         // What Undo or Redo, chosen from a menu, hand the focused text field.
         raw_input.events.append(&mut self.shell.field_keys);
         // The start window is never resized.
@@ -11659,6 +11671,25 @@ fn let_go_of_input(ui: &egui::Ui, area: egui::Rect) {
         ctx.memory_mut(|memory| memory.surrender_focus(focused));
     }
     if ctx.dragged_id().is_some_and(inside) {
+        ctx.stop_dragging();
+    }
+}
+
+/// A drag under way ends where the open photo's number, `open`, is not the one the last
+/// frame saw, `seen`, which it then becomes. The plain phase ends a drag in a processing
+/// tool's section ([`inert_over`]), but where the next photo is live in the drain after
+/// the switch no frame draws that phase, and the rest of the gesture would set its control
+/// on the next photo. Called between frames, from [`eframe::App::raw_input_hook`]: egui
+/// reports a drag stopped during a frame as `drag_stopped` in it, on which a slider sets
+/// the value under the pointer, as for a drag let go. While the Toolbar is customised,
+/// whose drags edit no photo, a drag is left to end as it would (`customising`).
+fn let_go_on_switch(
+    ctx: &egui::Context,
+    open: Option<u64>,
+    seen: &mut Option<u64>,
+    customising: bool,
+) {
+    if std::mem::replace(seen, open) != open && !customising {
         ctx.stop_dragging();
     }
 }
@@ -22605,6 +22636,88 @@ mod tests {
         harness.run();
         assert_eq!(harness.state().changes, []);
         assert_eq!(harness.state().sent, []);
+    }
+
+    /// A slider held through a switch whose next photo is live in the drain after it, so no
+    /// frame draws the values plain: the drag ends as the open photo changes, and moving on
+    /// sets nothing on the next photo.
+    #[test]
+    fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
+        use crate::mirror::tests::photo;
+        // Each frame as the app runs it: the open photo's number checked before it
+        // (`App::raw_input_hook`), which the bench does not run.
+        let mut seen = None;
+        let mut run = |harness: &mut Harness<'_, Editing>| {
+            let open = harness.state().mirror.photo.open();
+            let_go_on_switch(&harness.ctx, open, &mut seen, false);
+            harness.run();
+        };
+        let folder = settings::testing::Folder::new("panel-switch-drag-live");
+        let mut harness = editing(&folder);
+        let mirror = &mut harness.state_mut().mirror;
+        mirror.apply(Event::Opened(photo(1)));
+        mirror.apply(Event::Values(photo_values(1.5, 1)));
+        run(&mut harness);
+        let slider = harness
+            .get_by_role_and_label(Role::Slider, "Exposure")
+            .rect();
+        let from = slider.center();
+        let at = |step: f32| from + egui::vec2(10.0 * step, 0.0);
+        harness.hover_at(from);
+        run(&mut harness);
+        harness.event(egui::Event::PointerButton {
+            pos: from,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        });
+        run(&mut harness);
+        for step in 1..=2 {
+            harness.event(egui::Event::PointerMoved(at(step as f32)));
+            run(&mut harness);
+        }
+        assert!(!harness.state().changes.is_empty());
+        harness.state_mut().changes.clear();
+        // The switch after the frame's Tools panel, then the next photo live in the next
+        // frame's drain, the button still down: no frame draws the values plain.
+        let mirror = &mut harness.state_mut().mirror;
+        mirror.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+        mirror.apply(Event::Opened(photo(2)));
+        mirror.apply(Event::Values(photo_values(0.5, 2)));
+        assert_eq!(mirror.inert(), None);
+        run(&mut harness);
+        assert_eq!(harness.ctx.dragged_id(), None);
+        for step in 3..=6 {
+            harness.event(egui::Event::PointerMoved(at(step as f32)));
+            run(&mut harness);
+        }
+        harness.event(egui::Event::PointerButton {
+            pos: at(6.0),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        });
+        run(&mut harness);
+        assert_eq!(harness.state().changes, []);
+        assert_eq!(harness.state().sent, []);
+        assert_eq!(
+            exposure_slider(&harness),
+            (String::from("+0.500 EV"), false)
+        );
+    }
+
+    /// A Toolbar item dragged in the customise mode keeps its drag through a switch, to end
+    /// as the button comes up; the open photo's number is taken in all the same.
+    #[test]
+    fn a_drag_in_the_customise_mode_is_kept_through_a_switch() {
+        let ctx = egui::Context::default();
+        let dragged = egui::Id::unique("toolbar-item");
+        ctx.set_dragged_id(dragged);
+        let mut seen = Some(1);
+        let_go_on_switch(&ctx, None, &mut seen, true);
+        assert_eq!((ctx.dragged_id(), seen), (Some(dragged), None));
+        let_go_on_switch(&ctx, Some(2), &mut seen, false);
+        assert_eq!((ctx.dragged_id(), seen), (None, Some(2)));
     }
 
     /// A switch as the session's events come: the next photo's metadata in one drain draws
