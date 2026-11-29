@@ -29,6 +29,7 @@ fn mount(name: &str, point: &str, file_system: &str, removable: bool) -> Mount {
         removable,
         available: 6_200_000_000,
         total: 412_000_000_000,
+        id: None,
     }
 }
 
@@ -195,6 +196,7 @@ fn volume(name: &str, point: &str, card: bool, total: u64) -> Volume {
         removable: true,
         available: 0,
         total,
+        id: None,
     }
 }
 
@@ -236,7 +238,34 @@ fn the_cards_come_in_and_go_between_two_reads() {
         card_changes(std::slice::from_ref(&canon), std::slice::from_ref(&another)),
         CardChanges {
             came: vec![another],
-            gone: vec![canon.mount_point],
+            gone: vec![canon.mount_point.clone()],
         }
     );
+}
+
+/// Two cards of one name and size swapped between two reads are told apart by their
+/// identities: one gone and one come in; the same card read twice with its identity is the
+/// same card.
+#[test]
+fn two_cards_alike_are_told_apart_by_their_identities() {
+    let first = Volume {
+        id: Some(1),
+        ..volume("EOS_DIGITAL", "/Volumes/EOS_DIGITAL", true, 64)
+    };
+    let second = Volume {
+        id: Some(2),
+        ..first.clone()
+    };
+    assert_eq!(
+        card_changes(std::slice::from_ref(&first), std::slice::from_ref(&second)),
+        CardChanges {
+            came: vec![second],
+            gone: vec![first.mount_point.clone()],
+        }
+    );
+    let read_again = Volume {
+        available: 12,
+        ..first.clone()
+    };
+    assert!(card_changes(&[first], &[read_again]).is_empty());
 }

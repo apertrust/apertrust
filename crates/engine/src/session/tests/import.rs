@@ -836,6 +836,7 @@ fn a_watch_counts_each_card_in_until_it_stops() {
         removable: true,
         available: 0,
         total: 64,
+        id: None,
     };
     let mounted = Arc::new(Mutex::new(vec![volume.clone()]));
     let mut driven = Driven::new(&[]);

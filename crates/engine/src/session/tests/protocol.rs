@@ -1213,6 +1213,7 @@ fn every_event() -> Vec<Event> {
                 removable: true,
                 available: 6_200_000_000,
                 total: 63_900_000_000,
+                id: Some(16_777_232),
             }],
         }),
         Event::Library(LibraryEvent::CardIn {
