@@ -377,6 +377,7 @@ pub struct Toolbar<'a> {
     caption_buttons: Option<CaptionStyle>,
     maximised: bool,
     customising: Option<Customising>,
+    at_rest: bool,
 }
 
 /// How the window's caption buttons are drawn (`docs/gui.md`, Windows' and Linux's
@@ -668,6 +669,15 @@ impl<'a> Toolbar<'a> {
     /// reports comes back as [`ToolbarAction::Cursors`].
     pub fn cursors(mut self, well: CursorWell<'a>) -> Self {
         self.cursors = Some(well);
+        self
+    }
+
+    /// » drawn at rest whatever the pointer does, never greyed, and opening nothing, its
+    /// list left open closing: the Toolbar under a task inside the main window (decision
+    /// 114), whose buttons the caller draws at rest ([`ToolbarButton::at_rest`]) and whose
+    /// well too ([`CursorWell::at_rest`]).
+    pub fn at_rest(mut self, at_rest: bool) -> Self {
+        self.at_rest = at_rest;
         self
     }
 
@@ -1287,17 +1297,24 @@ impl<'a> Toolbar<'a> {
                 .max_rect(rect)
                 .layout(Layout::left_to_right(Align::Center));
             let hidden = self.under_more(fold);
+            let at_rest = self.at_rest;
             let chosen = ui
                 .scope_builder(left, |ui| {
-                    let more = IconButton::new(Icon::ToolbarMore, &tr(&ctx, "toolbar-more"))
-                        .size(BUTTON)
-                        .show(ui);
+                    let name = tr(&ctx, "toolbar-more");
+                    let mut more = IconButton::new(Icon::ToolbarMore, &name).size(BUTTON);
+                    if at_rest {
+                        more = more.state(ButtonState::Rest);
+                    }
+                    let more = more.show(ui);
                     pressed(more.clone());
                     more_rect = Some(more.rect);
+                    if at_rest {
+                        popup::close(ui.ctx(), popup::button_menu(more.id));
+                        return None;
+                    }
                     // Each with its keys, and disabled where it can't run. Screen
                     // readers hear its name, and the keys as its shortcut, as on
                     // every control.
-                    let name = tr(&ctx, "toolbar-more");
                     pull_down(ui, &more, &name, || {
                         (hidden.iter())
                             .map(|button| {

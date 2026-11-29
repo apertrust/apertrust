@@ -287,6 +287,7 @@ pub struct CursorWell<'a> {
     chosen: Option<usize>,
     disabled: Option<&'a str>,
     pinned: Option<(usize, ButtonState)>,
+    at_rest: bool,
 }
 
 impl<'a> CursorWell<'a> {
@@ -296,6 +297,7 @@ impl<'a> CursorWell<'a> {
             chosen: None,
             disabled: None,
             pinned: None,
+            at_rest: false,
         }
     }
 
@@ -316,6 +318,14 @@ impl<'a> CursorWell<'a> {
     /// shows each state.
     pub fn state(mut self, group: usize, state: ButtonState) -> Self {
         self.pinned = Some((group, state));
+        self
+    }
+
+    /// Every face and chevron drawn at rest whatever the pointer does, never greyed, and
+    /// taking no press, so no list opens, a list left open closing: the Toolbar under a
+    /// task inside the main window (decision 114).
+    pub fn at_rest(mut self, at_rest: bool) -> Self {
+        self.at_rest = at_rest;
         self
     }
 
@@ -395,7 +405,7 @@ impl<'a> CursorWell<'a> {
         let mut action = None;
         let mut responses = Vec::with_capacity(targets.len());
         for target in &targets {
-            let sense = if !target.enabled {
+            let sense = if !target.enabled || self.at_rest {
                 Sense::hover()
             } else if Some(target.id) == stop {
                 Sense::click()
@@ -503,7 +513,10 @@ impl<'a> CursorWell<'a> {
         // dims it.
         let live = self.disabled.is_none() && ui.is_enabled();
         let pinned = self.pinned.filter(|(g, _)| *g == target.group);
-        let touch = Touch::of(ctx, response, target.enabled, pinned.map(|(_, s)| s));
+        let pinned = pinned
+            .map(|(_, s)| s)
+            .or(self.at_rest.then_some(ButtonState::Rest));
+        let touch = Touch::of(ctx, response, target.enabled, pinned);
         let rect = target.rect;
         outline(painter, rect, touch, t);
         let side = t.sizes.icon_large;
@@ -626,13 +639,14 @@ impl<'a> CursorWell<'a> {
         let ctx = ui.ctx();
         let t = &theme(ctx);
         let name = list_name(ctx, group);
-        // A list left open as the well is disabled closes, choosing nothing.
-        if !target.enabled {
+        // A list left open as the well is disabled or at rest closes, choosing nothing.
+        if !target.enabled || self.at_rest {
             popup::close(ctx, popup::button_menu(response.id));
         }
         let chosen = pull_down(ui, response, &name, || group.entries());
         let open = popup::is_open(ctx, popup::button_menu(response.id));
-        let touch = Touch::of(ctx, response, target.enabled, None);
+        let rest = self.at_rest.then_some(ButtonState::Rest);
+        let touch = Touch::of(ctx, response, target.enabled, rest);
         let rect = target.rect;
         outline(painter, rect, touch, t);
         let side = Icon::ChevronDown.size();

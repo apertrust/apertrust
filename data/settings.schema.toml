@@ -679,6 +679,17 @@ length = 2
 optional = true
 applies = "at-once"
 
+# Where Import opens (decision 114; docs/gui.md, Import inside the main window): in a
+# window of its own, the default, or inside the main window, over the dimmed view below
+# the Toolbar. It counts as Import opens. Its row on Settings › Import, Open Import, comes
+# with that page's rows; until then `--conf import.window=inside`.
+[import.window]
+owner = "app"
+kind = "choice"
+type = "apertrust_ui::components::ImportWindow"
+default = "separate"
+applies = "at-once"
+
 # The Import tool's Source as last used (decision 85; docs/gui.md, The Import tool): the
 # place, a volume's mount point or Pictures or Home, and the folder in its tree, each a
 # path, empty for none. The sheet opens on a card where one is in, else on these.

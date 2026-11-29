@@ -2063,6 +2063,12 @@ struct Shell {
     /// The task asked for, Import's, which the app opens in a task window of its own
     /// (decision 113; [`App::open_task`]).
     task: Option<Box<dyn task::Content>>,
+    /// The task open inside the main window, one at a time (decision 114;
+    /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
+    /// modal dialog would.
+    inside: Option<task::Inside>,
+    /// Where Import opens, `import.window` (decision 114), read as it opens.
+    import_opens: components::ImportWindow,
     /// The Import window's tool column's width, `import.column_width`.
     sheet_column: f32,
     /// The size the Import window was last left at, in whole points without the host's
@@ -2356,6 +2362,8 @@ impl Shell {
             newer_shown: false,
             customising: None,
             task: None,
+            inside: None,
+            import_opens: settings.import_opens,
             sheet_column: settings.sheet_column,
             import_window: settings.import_window,
             import: settings.import.clone(),
@@ -3024,6 +3032,7 @@ impl Shell {
             rating_notes: self.rating_notes.clone(),
             sheet_column: self.sheet_column,
             import_window: self.import_window,
+            import_opens: self.import_opens,
             import: self.import.clone(),
         }
     }
@@ -3747,12 +3756,15 @@ impl Shell {
             fitted: self.zoom.scale == zoom::Scale::Fit,
             at_100: self.zoom.scale == zoom::Scale::Factor(1.0),
             zoomed: (self.room).is_some_and(|room| zoom::overflows(&room.place(&self.zoom))),
-            dialog: self.about.is_open() || self.customising.is_some(),
-            // About is modal over the window, and so is the Toolbar's customise mode; the
-            // open dialog and the host's dialogs are the app's ([`with_dialogs`]).
-            modal: self.about.is_open() || self.customising.is_some(),
-            // The host's, with the focus ([`with_dialogs`]).
-            dialog_window: false,
+            dialog: self.about.is_open() || self.customising.is_some() || self.inside.is_some(),
+            // About is modal over the window, and so are the Toolbar's customise mode and a
+            // task inside the main window; the open dialog and the host's dialogs are the
+            // app's ([`with_dialogs`]).
+            modal: self.about.is_open() || self.customising.is_some() || self.inside.is_some(),
+            // The host's, with the focus ([`with_dialogs`]); a task inside the main window
+            // holds it as a dialog's own window would: what acts on the window or its photo
+            // rests, and Close Window closes the task (decision 114).
+            dialog_window: self.inside.is_some(),
             full_screen: ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
             toolbar_labels: self.labels_shown(),
             toolbar_kept: match &self.customising {
@@ -3909,6 +3921,17 @@ impl Shell {
         if let Some(draft) = &self.customising {
             return self.customising_toolbar(ui, draft, saved, title_bar, caption, jobs);
         }
+        // Under a task inside the main window the actions rest, drawn as they are without it,
+        // never greyed, and at rest under the pointer (decision 114): what the task alone
+        // holds them from is left out of their look.
+        let resting = self.inside.is_some();
+        let at_rest = State {
+            dialog: false,
+            modal: false,
+            dialog_window: false,
+            ..*state
+        };
+        let state = if resting { &at_rest } else { state };
         // The photo's history alone for Undo and Redo: a click takes the focus from a text
         // field first.
         let can = |action: &actions::Action| match action.id {
@@ -3940,6 +3963,7 @@ impl Shell {
                     let mut button = ToolbarButton::new(action.id.0, placed.icon?, name)
                         .label(word)
                         .enabled(can(action))
+                        .at_rest(resting)
                         .folds_first(placed.folds_first())
                         .folds_last(TOOLBAR_LAST.contains(&action.id));
                     // On while what it turns on is, as its menu item's check mark says.
@@ -3991,8 +4015,25 @@ impl Shell {
         }
         // The cursors' well, between the actions and the end (decision 104).
         let well = self.well(&ctx, state.photo);
-        let shown = well.with(|cursors| bar.cursors(cursors).show(ui));
+        // Under a task inside the main window » and the well open nothing, drawn at rest.
+        let shown = well.with(|cursors| {
+            (bar.cursors(cursors.at_rest(resting)))
+                .at_rest(resting)
+                .show(ui)
+        });
         let window = |gesture| Some(FromToolbar::Window(gesture));
+        // Under a task inside the main window only the jobs spinner, the save state, the
+        // menu button and the window's own controls act; its drawn close closes the task
+        // first.
+        let shown = shown.filter(|shown| {
+            !resting
+                || !matches!(
+                    shown,
+                    ToolbarAction::Cursors(_)
+                        | ToolbarAction::ContextMenu(_)
+                        | ToolbarAction::Button(_)
+                )
+        });
         match shown? {
             ToolbarAction::Cursors(action) => match well.answer(action)? {
                 cursors::Answer::Choose(cursor) => Some(FromToolbar::Cursor(cursor)),
@@ -4008,7 +4049,9 @@ impl Shell {
             })),
             ToolbarAction::Minimise => window(TitleBar::Minimise),
             ToolbarAction::MaximiseOrRestore => window(TitleBar::MaximiseOrRestore),
-            // Closing the window quits, through the app's way out.
+            // Closing the window quits, through the app's way out; with a task inside the
+            // main window it closes the task first.
+            ToolbarAction::Close if resting => Some(FromToolbar::Action(ActionId::CLOSE_WINDOW)),
             ToolbarAction::Close => Some(FromToolbar::Action(ActionId::QUIT)),
             ToolbarAction::Jobs => Some(FromToolbar::Jobs),
             ToolbarAction::NotSaved => Some(FromToolbar::NotSaved),
@@ -4423,11 +4466,7 @@ impl Shell {
         send: task::Sender,
         ctx: &egui::Context,
     ) -> task::TaskWindow {
-        let place = task::Place {
-            column: self.sheet_column,
-            at_start: self.panel_position.at_start(),
-            order: self.sheet_order,
-        };
+        let place = self.task_place();
         let main = ctx.content_rect().size();
         let monitor = ctx.input(|i| i.viewport().monitor_size);
         let strip = if dialog_host::platform::draws_frame(ctx.os()) {
@@ -4438,6 +4477,65 @@ impl Shell {
         let kept = self.import_window.map(egui::Vec2::from);
         let size = task::opening_size(main, monitor, kept, content.least(), strip);
         task::TaskWindow::new(content, send, self.to_settings(ctx), place, size)
+    }
+
+    /// Where a task's column is, in either form: on the Tools panel's side at its kept
+    /// width, its footer's buttons in this desktop's order.
+    fn task_place(&self) -> task::Place {
+        task::Place {
+            column: self.sheet_column,
+            at_start: self.panel_position.at_start(),
+            order: self.sheet_order,
+        }
+    }
+
+    /// Opens `content` inside the main window, `ctx`'s (decision 114), sending through
+    /// `send`, drawn with the settings as it opens, `still` where the system asks for
+    /// reduced motion. Returns its open flag.
+    fn open_inside(
+        &mut self,
+        content: Box<dyn task::Content>,
+        send: task::Sender,
+        still: bool,
+        ctx: &egui::Context,
+    ) -> std::rc::Rc<std::cell::Cell<bool>> {
+        let (place, settings) = (self.task_place(), self.to_settings(ctx));
+        let inside = task::Inside::new(content, send, settings, place, still, ctx);
+        let open = inside.open();
+        self.inside = Some(inside);
+        // Asked after the frame drew, it is drawn from the next.
+        ctx.request_repaint();
+        open
+    }
+
+    /// Closes the task inside the main window, if one is, sending what it sends as it goes
+    /// and giving the focus back to what opened it. Returns whether one was open.
+    fn close_inside(&mut self, ctx: &egui::Context) -> bool {
+        let Some(inside) = self.inside.take() else {
+            return false;
+        };
+        inside.close(ctx);
+        true
+    }
+
+    /// Draws the task inside the main window, if one is, over the window below the
+    /// Toolbar, `toolbar` (decision 114), doing what it asked as it asks, the job it
+    /// started noted in this frame, and closing it as it asks.
+    fn show_inside(&mut self, ctx: &egui::Context, toolbar: egui::Rect, jobs: &mut jobs::Mirror) {
+        let Some(inside) = self.inside.as_mut() else {
+            return;
+        };
+        let window = ctx.content_rect();
+        let below =
+            egui::Rect::from_min_max(egui::pos2(window.left(), toolbar.bottom()), window.max);
+        let id = inside.id();
+        let (asked, closed) = inside.show(ctx, below);
+        for asked in asked {
+            self.task_asked(id, asked, jobs);
+        }
+        if closed {
+            self.close_inside(ctx);
+        }
     }
 
     /// Notes the job a task window started, by its command's number (decision 85): quitting
@@ -4985,8 +5083,14 @@ impl Shell {
             // The main window, the app's one: a dialog's own is the app's to close. A close
             // the app leaves by, never the start window's own. Restart is Quit by now
             // (`App::run_actions`).
+            // Closing the window with a task inside it closes the task first (decision 114).
+            Intent::CloseWindow if self.inside.is_some() => {
+                self.close_inside(ctx);
+            }
             Intent::CloseWindow | Intent::Quit | Intent::Restart => {
-                // The customise mode cancelled first: its draft is never written.
+                // A task inside the main window closed as Close closes it, sending what it
+                // sends as it goes; the customise mode cancelled: its draft is never written.
+                self.close_inside(ctx);
                 self.finish_customising(false, ctx);
                 self.leaving = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -6229,7 +6333,8 @@ impl App {
                         self.metadata.receive(through, summary);
                     }
                     Reaction::FolderOpened(path) => self.shell.remember_folder(path),
-                    // Import's, for its window open, which keeps its own commands'.
+                    // Import's, for the task open, in its window or inside the main window,
+                    // which keeps its own commands'.
                     // What an import this app started landed, kept until it ends.
                     Reaction::Import(event) => match *event {
                         apertrust_engine::session::LibraryEvent::Imported { open, photos } => {
@@ -6244,7 +6349,7 @@ impl App {
                                 }));
                             }
                         }
-                        event => self.dialogs.hand(task::Handed::Library(event)),
+                        event => self.hand_task(task::Handed::Library(event)),
                     },
                     // Settings a pick measured, kept as the user's own.
                     // A reference's L comes with the photo it was measured on (decision 88).
@@ -7241,15 +7346,40 @@ impl App {
         }
     }
 
-    /// Opens `content` in a task window of its own (decision 113), modal to the main window,
-    /// sending the session its commands through a sender of the session's own, numbered
-    /// with the app's ([`Shell::task_window`]).
-    fn open_task(&mut self, content: Box<dyn task::Content>, ctx: &egui::Context) {
+    /// Opens `content` as `presentation` says (decision 114), sending the session its
+    /// commands through a sender of the session's own, numbered with the app's: in a task
+    /// window of its own (decision 113), modal to the main window ([`Shell::task_window`]),
+    /// or inside the main window ([`Shell::open_inside`]), the Mac's modeless Settings
+    /// closed first as a modal window's opening closes it.
+    fn open_task(
+        &mut self,
+        content: Box<dyn task::Content>,
+        presentation: task::Presentation,
+        ctx: &egui::Context,
+    ) {
         let sender = self.session.sender();
         let send: task::Sender = Box::new(move |command| sender.send(command));
-        let window = self.shell.task_window(content, send, ctx);
-        self.task_open = window.open();
-        self.dialogs.open(window, None, ctx);
+        match presentation {
+            task::Presentation::Window => {
+                let window = self.shell.task_window(content, send, ctx);
+                self.task_open = window.open();
+                self.dialogs.open(window, None, ctx);
+            }
+            task::Presentation::Inside => {
+                self.dialogs.close_modeless();
+                let still = apertrust_display::reduce_motion();
+                self.task_open = self.shell.open_inside(content, send, still, ctx);
+            }
+        }
+    }
+
+    /// Hands `handed` to the task open, inside the main window where it is there, else to
+    /// the dialog open, a task window's.
+    fn hand_task(&mut self, handed: task::Handed) {
+        match self.shell.inside.as_mut() {
+            Some(inside) => inside.hand(handed),
+            None => self.dialogs.hand(handed),
+        }
     }
 
     fn run_actions(
@@ -7330,7 +7460,11 @@ impl App {
                 self.export_again(ctx);
             }
             if let Some(content) = self.shell.task.take() {
-                self.open_task(content, ctx);
+                // Touch mode, once built, always opens it inside; the start window never
+                // does.
+                let chosen = self.shell.import_opens;
+                let presentation = task::presentation(chosen, false, self.start.shown);
+                self.open_task(content, presentation, ctx);
             }
             if let Some(next) = self.shell.step.take() {
                 let session = &self.session;
@@ -8143,11 +8277,12 @@ impl App {
         // frame of its input, in the photo area it gives.
         self.shell.pointed = None;
         let mut placed = placed;
-        // Nothing under the customise mode's scrim, a touch screen's pinch included, which
-        // the scrim's hit test never sees.
+        // Nothing under the customise mode's scrim or a task inside the main window, a touch
+        // screen's pinch included, which their hit tests never see.
         if let (Some(room), Some(area)) = (&room, placed.as_ref().map(|p| p.photo))
             && open
             && self.shell.customising.is_none()
+            && self.shell.inside.is_none()
         {
             let before = self.shell.zoom;
             let gesture = &mut self.shell.gesture;
@@ -8248,9 +8383,12 @@ impl App {
             ui.ctx()
                 .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
         }
-        // A batch's notice, with its Undo, for its time (decision 109).
+        // A batch's notice, with its Undo, for its time (decision 109); none drawn under a
+        // task inside the main window, its Undo out of reach there.
         self.batch_notice = (self.batch_notice.take()).filter(|(.., at)| time - at < STATUS_FOR);
-        if let Some((said, undo, at)) = self.batch_notice.clone() {
+        if let Some((said, undo, at)) = self.batch_notice.clone()
+            && self.shell.inside.is_none()
+        {
             ui.ctx()
                 .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
             let words = translator(ui.ctx());
@@ -8813,13 +8951,13 @@ impl App {
             None => dialogs::folder(shown, photo.path(), pictures),
         });
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
-        // The Import tool's Folder, handed to its window, which opens nothing.
+        // The Import tool's Folder, handed to the task open, which opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
             dialogs::Pick::ImportFolder => {
                 let folder = chosen.paths.first();
-                // To the window that asked, if it is still open.
+                // To the task that asked, if it is still open.
                 if let Some(folder) = folder.filter(|_| asker_open(self.import_asker.as_ref())) {
-                    self.dialogs.hand(task::Handed::Folder(folder.clone()));
+                    self.hand_task(task::Handed::Folder(folder.clone()));
                 }
                 self.import_asker = None;
                 None
@@ -8947,11 +9085,12 @@ impl App {
     /// cannot change, it changes nothing and the notice stays, saying so; Try again
     /// restarts with them, `--safe-mode` left out (`recovery`).
     fn show_notice(&mut self, ctx: &egui::Context) {
-        // Hidden while customising, so the window below the Toolbar takes no input.
+        // Hidden while customising, so the window below the Toolbar takes no input, and
+        // under a task inside the main window, whose panel it would cover.
         let Some(notice) = self
             .notice
             .clone()
-            .filter(|_| self.shell.customising.is_none())
+            .filter(|_| self.shell.customising.is_none() && self.shell.inside.is_none())
         else {
             return;
         };
@@ -9912,9 +10051,15 @@ impl eframe::App for App {
         let panel_resized = std::mem::replace(&mut self.panel_width, panel_width) != panel_width;
         // At the window's right or left, outside the Browser on its side. A move lays the
         // window out again on this frame: the photo keeps its size, the panel its width.
+        // Under a task inside the main window, what the scrim covers is hidden from screen
+        // readers, the Toolbar staying (decision 114).
+        let covered = self.shell.inside.is_some();
         let tools_panel = (self.shell.panel_frame(panel_width))
             .frame(egui::Frame::NONE.fill(t.colors.panel))
-            .show(ui, |ui| self.tools_panel(ui, peek));
+            .show(ui, |ui| {
+                hide_from_readers(ui, covered);
+                self.tools_panel(ui, peek)
+            });
         run.extend(tools_panel.inner);
         // Never hidden: empty with no folder open (`docs/gui.md`, The Browser). Along the
         // bottom, or a column at the window's left or right, between the photo and the
@@ -9924,12 +10069,18 @@ impl eframe::App for App {
         let (browser_frame, browser_edge, lines) = self.shell.browser_frame(&ctx);
         let placed = (self.shell.browser.position, lines);
         let browser_resized = std::mem::replace(&mut self.browser_lines, placed) != placed;
-        let browser = browser_frame.show(ui, |ui| self.browser(ui, lines));
+        let browser = browser_frame.show(ui, |ui| {
+            hide_from_readers(ui, covered);
+            self.browser(ui, lines)
+        });
         run.extend(browser.inner);
         let browser = browser.response.rect;
         let central = egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.colors.photo_surround))
-            .show(ui, |ui| self.viewer(ui, panel_resized || browser_resized));
+            .show(ui, |ui| {
+                hide_from_readers(ui, covered);
+                self.viewer(ui, panel_resized || browser_resized)
+            });
         let (viewer_bar, photo_stop, background) = central.inner;
         let central = central.response.rect;
         run.extend(background);
@@ -9943,6 +10094,10 @@ impl eframe::App for App {
         }
         // While customising, the window below the Toolbar dims and takes no input.
         self.shell.scrim(&ctx, toolbar.response.rect);
+        // A task inside the main window over the dimmed view below the Toolbar, the job it
+        // starts noted as it asks, before any drain of events could hold its `Added`.
+        let jobs = &mut self.mirror.jobs;
+        self.shell.show_inside(&ctx, toolbar.response.rect, jobs);
         self.shell.about.show(&ctx);
         run.extend(self.shell.popups(&ctx));
 
@@ -10157,6 +10312,9 @@ impl eframe::App for App {
         if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
             self.resize = resize_press(ctx, raw_input, band);
         }
+        // Closing the window with a task inside it closes the task first, unless a modal
+        // dialog or an alert is up, which holds the close (decision 114).
+        close_inside_first(&mut self.shell, raw_input, modal || alert, ctx);
         // On the Mac the close button closes the start window, the app running on, and on
         // the main window with something open does what Close does, so eframe never sees
         // that close; the close Quit asks for still ends the app.
@@ -10848,12 +11006,16 @@ fn run_action(
     if id == ActionId::CLOSE_WINDOW && dialogs.alert_shown() {
         return None;
     }
-    // A dialog's own window with the focus closes, a task window's among them.
-    if id == ActionId::CLOSE_WINDOW && enabled && state.dialog_window {
+    // A dialog's own window with the focus closes, a task window's among them; else a task
+    // inside the main window does, as the shell runs it (decision 114).
+    let inside = shell.inside.is_some();
+    let dialog_focused = dialogs.shown().is_some_and(|shown| shown.focused);
+    if id == ActionId::CLOSE_WINDOW && enabled && state.dialog_window && (dialog_focused || !inside)
+    {
         dialogs.close();
         return None;
     }
-    let leaves = id == ActionId::QUIT || id == ActionId::CLOSE_WINDOW;
+    let leaves = id == ActionId::QUIT || (id == ActionId::CLOSE_WINDOW && !inside);
     // The customise mode cancelled before anything may hold the leaving, so a refused Quit
     // leaves no draft for Done to write.
     if leaves && enabled {
@@ -10938,7 +11100,9 @@ fn take_dialogs(
         }
     }
     let held = hold_close(ctx, dialogs);
-    let gone = dialogs.frame(ctx);
+    // A dialog closed as a task opens inside the main window, the Mac's Settings, gives no
+    // focus back: the task keeps it.
+    let gone = dialogs.frame(ctx, shell.inside.is_none());
     Taken {
         quit: held || gone,
         settings,
@@ -11045,6 +11209,35 @@ fn close_window_runs(os: OperatingSystem, state: &State) -> ActionId {
         ActionId::CLOSE
     } else {
         ActionId::CLOSE_WINDOW
+    }
+}
+
+/// Hides `ui` and all it holds from screen readers where `hidden`: the Tools panel, the
+/// Viewer and the Browser under a task inside the main window, which a reader would
+/// otherwise reach under the scrim (decision 114).
+fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
+    if hidden {
+        (ui.ctx()).accesskit_node_builder(ui.unique_id(), |node| node.set_hidden());
+    }
+}
+
+/// Closes the task inside the main window for a close asked of the window in `input`,
+/// taking the close from it (decision 114), but not the close Quit asks for, which still
+/// ends the app, nor under a modal dialog or an alert (`held`), which hold the close for
+/// Quit to close them first.
+fn close_inside_first(
+    shell: &mut Shell,
+    input: &mut egui::RawInput,
+    held: bool,
+    ctx: &egui::Context,
+) {
+    if input.viewport().close_requested()
+        && !shell.leaving
+        && !held
+        && shell.close_inside(ctx)
+        && let Some(viewport) = input.viewports.get_mut(&input.viewport_id)
+    {
+        viewport.events.retain(|e| *e != egui::ViewportEvent::Close);
     }
 }
 
@@ -24941,6 +25134,8 @@ mod tests {
         export: export::Export,
         /// The commands a task window sent the session, through its own sender.
         task_sent: std::rc::Rc<std::cell::RefCell<Vec<Command>>>,
+        /// Whether the window is the start window, as `App::start` says it is shown.
+        start_shown: bool,
     }
 
     /// A task window's sender that records what it sends in `sent`, numbering from 1.
@@ -25105,7 +25300,9 @@ mod tests {
                     let name = tr(&ctx, "tools-panel-width");
                     let edge = bench.shell.panel_edge(&ctx, ui.available_width(), &name);
                     let width = edge.width(&ctx);
+                    let covered = bench.shell.inside.is_some();
                     let side = ui.scope(|ui| {
+                        hide_from_readers(ui, covered);
                         ui.set_width(width);
                         let state = bench.shell.state(&ctx, false, false);
                         let tab = bench.shell.tab_bar(ui, &state, &[]);
@@ -25214,6 +25411,9 @@ mod tests {
                         tab
                     });
                     run.extend(side.inner);
+                    // A task inside the main window, as `App::ui` draws it.
+                    let jobs = &mut bench.mirror.jobs;
+                    bench.shell.show_inside(&ctx, top.response.rect, jobs);
                     bench.shell.about.show(&ctx);
                     let chosen = bench.shell.popups(&ctx);
                     bench.chosen.extend(chosen);
@@ -25245,12 +25445,22 @@ mod tests {
                         let settings = settings_dialog::Settings::new(&keeper, close);
                         bench.dialogs.open(settings, None, &ctx);
                     }
-                    // A task asked for opens in its window, as `App::open_task` opens it, its
-                    // commands recorded.
+                    // A task asked for opens in its window or inside the main window, as
+                    // `App::open_task` opens it, its commands recorded; still, as with
+                    // reduced motion.
                     if let Some(content) = bench.shell.task.take() {
                         let send = recording(&bench.task_sent);
-                        let window = bench.shell.task_window(content, send, &ctx);
-                        bench.dialogs.open(window, None, &ctx);
+                        let chosen = bench.shell.import_opens;
+                        match task::presentation(chosen, false, bench.start_shown) {
+                            task::Presentation::Window => {
+                                let window = bench.shell.task_window(content, send, &ctx);
+                                bench.dialogs.open(window, None, &ctx);
+                            }
+                            task::Presentation::Inside => {
+                                bench.dialogs.close_modeless();
+                                bench.shell.open_inside(content, send, true, &ctx);
+                            }
+                        }
                     }
                     let state = bench.state(&ctx);
                     bench.shell.open_menu(&ctx, &state);
@@ -25348,6 +25558,7 @@ mod tests {
                     asked: Vec::new(),
                     export: export::Export::new(export::Values::default()),
                     task_sent: std::rc::Rc::default(),
+                    start_shown: false,
                 },
             )
     }
@@ -27083,6 +27294,9 @@ mod tests {
                         run(d, ActionId::QUIT);
                     }
                     d.button = Some(ui.button("Opener").id);
+                    // A task inside the main window, below no Toolbar, as `App::ui` draws it.
+                    let top = egui::Rect::from_min_size(ctx.content_rect().min, egui::Vec2::ZERO);
+                    d.shell.show_inside(&ctx, top, &mut d.jobs);
                     for id in std::mem::take(&mut d.pressed) {
                         run(d, id);
                     }
@@ -28231,7 +28445,7 @@ mod tests {
         assert!(!host.0.borrow().closing);
         assert!(host.0.borrow().alert.is_some());
         answer_alert(&host, dialog_host::Answer::Pressed(1));
-        assert!(!dialogs.frame(&ctx), "no Quit was held");
+        assert!(!dialogs.frame(&ctx, true), "no Quit was held");
     }
 
     #[test]
@@ -32921,13 +33135,14 @@ mod tests {
         assert!(!menu_open(&harness, "Menu"));
     }
 
-    /// A stub task (decisions 86 and 113): three photos of a card and, in its column, a
-    /// text field row, drawn by the design system's frame as a window's content; how often
-    /// its primary button was pressed.
+    /// A stub task (decisions 86, 113 and 114): three photos of a card and, in its column, a
+    /// text field row, drawn by the design system's frame in either form; how often its
+    /// primary button was pressed, and the job it reports started on its first frame.
     struct StubSheet {
         count: usize,
         checks: apertrust_ui::components::Checks,
         pressed: std::rc::Rc<std::cell::Cell<usize>>,
+        started: Option<u64>,
     }
 
     impl StubSheet {
@@ -32938,6 +33153,7 @@ mod tests {
                 count,
                 checks,
                 pressed: std::rc::Rc::clone(pressed),
+                started: None,
             }
         }
     }
@@ -32959,7 +33175,7 @@ mod tests {
             &mut self,
             ui: &mut egui::Ui,
             place: task::Place,
-            _given: &task::Given<'_>,
+            given: &task::Given<'_>,
             _send: &mut SendCommand<'_>,
         ) -> task::Shown {
             use apertrust_ui::components::{Sheet, SheetCell, TextFieldRow};
@@ -32989,7 +33205,8 @@ mod tests {
             .column(place.column, place.at_start)
             .order(place.order)
             .primary("Import 3 photos", None)
-            .in_window(true)
+            .in_window(given.in_window)
+            .corner_radius(given.radius)
             .show(ui, |ui, returned| {
                 let name =
                     TextFieldRow::new(egui::Id::unique("stub name"), "Import name", "").show(ui);
@@ -33003,6 +33220,7 @@ mod tests {
             task::Shown {
                 closed: out.close,
                 column: out.column,
+                started: self.started.take(),
                 ..task::Shown::default()
             }
         }
@@ -33586,5 +33804,433 @@ mod tests {
         late.apply(&added);
         late.starting(7);
         assert_eq!(late.running().waiting, 1);
+    }
+
+    /// The Import sheet inside the main window of the bench, handed what the app hands it.
+    impl crate::import::tests::Told for Harness<'static, Bench> {
+        fn receive(&mut self, event: apertrust_engine::session::LibraryEvent) {
+            let inside = (self.state_mut().shell.inside.as_mut()).expect("open inside");
+            inside.hand(task::Handed::Library(event));
+        }
+        fn frame(&mut self) {
+            self.run();
+        }
+        fn sent(&self) -> Vec<Command> {
+            self.state().task_sent.borrow().clone()
+        }
+    }
+
+    /// The bench on `os`, `size` points large in `which`, Import set to open inside the
+    /// main window (`import.window`), with `content` asked for as Import… asks for it,
+    /// opened there.
+    fn inside_bench(
+        os: OperatingSystem,
+        size: egui::Vec2,
+        which: Builtin,
+        content: Box<dyn task::Content>,
+    ) -> Harness<'static, Bench> {
+        let settings = Settings {
+            import_opens: components::ImportWindow::Inside,
+            ..Settings::default()
+        };
+        let mut harness = bench_in(os, &settings, size, Theme::builtin(which), 1.0);
+        harness.run();
+        harness.state_mut().shell.task = Some(content);
+        harness.run();
+        assert!(harness.state().shell.inside.is_some(), "opened inside");
+        harness
+    }
+
+    /// The Import sheet on `EOS_DIGITAL`, which a Close or one Esc closes, its listing
+    /// cancelled as it goes.
+    fn eos_digital() -> import::ImportSheet {
+        let source = import::Source {
+            folder: PathBuf::from("/Volumes/EOS_DIGITAL"),
+            name: "EOS_DIGITAL".to_owned(),
+            card: true,
+        };
+        import::ImportSheet::new(Some(source), Default::default())
+    }
+
+    /// Decision 114: the ready Import sheet inside the main window, inset over the dimmed
+    /// view below the Toolbar, its heading in the sheet bar: at 1440 by 900 and 1024 by 640,
+    /// in the dark and light themes. The panel is 1392 and 976 points across, 24 round it.
+    #[test]
+    fn import_inside_the_main_window_looks_as_its_snapshots_show() {
+        let mut results = egui_kittest::SnapshotResults::new();
+        for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
+            for (size, across) in [((1440.0, 900.0), 1392.0), ((1024.0, 640.0), 976.0)] {
+                let sheet = crate::import::tests::on_card();
+                let size = egui::Vec2::from(size);
+                let mut harness = inside_bench(OperatingSystem::Nix, size, which, Box::new(sheet));
+                crate::import::tests::ready_in(&mut harness);
+                harness.run();
+                let region = harness.get_by_role_and_label(Role::Region, "Import, EOS_DIGITAL");
+                assert_eq!(region.rect().width(), across, "{size:?}");
+                harness.get_by_role_and_label(Role::Dialog, "Import, EOS_DIGITAL");
+                results.add(harness.try_snapshot(format!("import-inside-{name}-{}", size.x)));
+            }
+        }
+    }
+
+    /// Decisions 85 and 114: Import inside the main window lists its source as it opens,
+    /// and closing it, however it goes, sends `CancelListing` for that listing through its
+    /// sender once: Esc, its Close, Cmd+W, the window's close button and Quit, which then
+    /// leaves; the main window stays but for Quit, and nothing reaches the host.
+    #[test]
+    fn closing_import_inside_the_main_window_cancels_its_listing_once_however_it_goes() {
+        use apertrust_engine::session::LibraryCommand;
+        for way in ["escape", "close", "cmd-w", "close button", "quit"] {
+            let os = OperatingSystem::Mac;
+            let size = egui::vec2(1440.0, 900.0);
+            let mut harness = inside_bench(os, size, Builtin::Dark, Box::new(eos_digital()));
+            assert!(harness.state().host.0.borrow().dialog.is_none(), "{way}");
+            let listing = (harness.state().task_sent.borrow().iter()).position(|command| {
+                matches!(command, Command::Library(LibraryCommand::ListSource { .. }))
+            });
+            let listing = listing.expect("listed") as u64 + 1;
+            match way {
+                "escape" => harness.key_press(Key::Escape),
+                "close" => harness.get_by_role_and_label(Role::Button, "Close").click(),
+                "cmd-w" => harness.key_press_modifiers(Modifiers::MAC_CMD, Key::W),
+                "close button" => {
+                    let mut input = egui::RawInput::default();
+                    let viewport = input.viewports.entry(input.viewport_id).or_default();
+                    viewport.events.push(egui::ViewportEvent::Close);
+                    let ctx = harness.ctx.clone();
+                    let shell = &mut harness.state_mut().shell;
+                    close_inside_first(shell, &mut input, false, &ctx);
+                    assert!(!input.viewport().close_requested(), "the close taken");
+                }
+                _ => harness.key_press_modifiers(Modifiers::MAC_CMD, Key::Q),
+            }
+            harness.run();
+            harness.run();
+            assert!(harness.state().shell.inside.is_none(), "{way}");
+            assert_eq!(harness.state().shell.leaving, way == "quit", "{way}");
+            let cancel = Command::Library(LibraryCommand::CancelListing { listing });
+            let sent = harness.state().task_sent.borrow().clone();
+            let cancels = sent.iter().filter(|c| **c == cancel).count();
+            assert_eq!(cancels, 1, "{way}");
+        }
+    }
+
+    /// Decision 114: inside the main window, the Toolbar's actions are drawn as without it,
+    /// never greyed, and take no press; the view's keys and what opens a dialog rest; a
+    /// press on the scrim reaches nothing and closes nothing; the jobs stay live.
+    #[test]
+    fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
+        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        let size = egui::vec2(1440.0, 900.0);
+        let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
+        let guides = harness.get_by_role_and_label(Role::Button, "Guides");
+        assert!(!guides.accesskit_node().is_disabled());
+        guides.click();
+        harness.run();
+        assert!(!harness.state().shell.guides);
+        let (commands, pressed) = (
+            harness.state().commands.len(),
+            harness.state().pressed.len(),
+        );
+        // In the margin at the window's left, over the Browser, and at its bottom right,
+        // over the Tools panel.
+        for at in [egui::pos2(8.0, 450.0), egui::pos2(1432.0, 892.0)] {
+            let press = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            frame(
+                &mut harness,
+                [egui::Event::PointerMoved(at), press(true), press(false)],
+            );
+            harness.run();
+        }
+        assert!(
+            harness.state().shell.inside.is_some(),
+            "a press closes nothing"
+        );
+        assert_eq!(harness.state().commands.len(), commands);
+        assert_eq!(harness.state().pressed.len(), pressed);
+        let tab = harness.state().shell.panel_tab;
+        for (modifiers, key) in [
+            (Modifiers::NONE, Key::G),
+            (Modifiers::COMMAND, Key::Num1),
+            (Modifiers::COMMAND, Key::E),
+            (Modifiers::COMMAND, Key::I),
+        ] {
+            harness.key_press_modifiers(modifiers, key);
+            harness.run();
+        }
+        assert!(!harness.state().shell.guides);
+        assert_eq!(harness.state().shell.panel_tab, tab);
+        let pressed = &harness.state().pressed;
+        assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
+        assert!(!pressed.contains(&ActionId::IMPORT), "{pressed:?}");
+        harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::J);
+        harness.run();
+        assert!(harness.state().pressed.contains(&ActionId::SHOW_JOBS));
+        let state = harness.state().state(&harness.ctx);
+        assert!(state.dialog && state.modal && state.dialog_window);
+        assert!(
+            harness.state().host.0.borrow().dialog.is_none(),
+            "nothing hosted"
+        );
+    }
+
+    /// Decision 114: under Import inside the main window what the scrim covers, the Tools
+    /// panel here, is hidden from screen readers, the Toolbar staying; closed, it is back.
+    #[test]
+    fn inside_the_main_window_what_the_scrim_covers_is_hidden_from_screen_readers() {
+        let hidden = |harness: &Harness<'static, Bench>, role, label| {
+            let node = harness.get_by_role_and_label(role, label);
+            let mut at = Some(node.accesskit_node());
+            while let Some(node) = at {
+                if node.is_hidden() {
+                    return true;
+                }
+                at = node.parent();
+            }
+            false
+        };
+        let mut harness = bench(OperatingSystem::Nix);
+        harness.run();
+        assert!(!hidden(&harness, Role::Slider, "Brightness"));
+        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        let size = egui::vec2(1200.0, 600.0);
+        let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
+        assert!(hidden(&harness, Role::Slider, "Brightness"));
+        assert!(!hidden(&harness, Role::Button, "Guides"));
+        assert!(!hidden(&harness, Role::Region, "Import, CARD"));
+        harness.key_press(Key::Escape);
+        harness.run();
+        assert!(harness.state().shell.inside.is_none());
+        assert!(!hidden(&harness, Role::Slider, "Brightness"));
+    }
+
+    /// Decision 114: from the start window Import opens in its own window whatever
+    /// `import.window` says, the start window having no room for it inside.
+    #[test]
+    fn from_the_start_window_import_opens_in_its_window_whatever_the_setting() {
+        let settings = Settings {
+            import_opens: components::ImportWindow::Inside,
+            ..Settings::default()
+        };
+        let mut harness = bench_with(OperatingSystem::Nix, &settings);
+        harness.state_mut().start_shown = true;
+        harness.run();
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
+        harness.run();
+        harness.run();
+        assert!(harness.state().shell.inside.is_none());
+        let hosted = harness.state().host.0.borrow();
+        assert_eq!(hosted.dialog.as_ref().map(|d| d.id()), Some("import"));
+    }
+
+    /// Decision 114: Close's keys close Import inside the main window as Close Window does,
+    /// whatever the platform's binding: Cmd+W on the Mac, Close Window's own, and Ctrl+W on
+    /// Windows and Linux, Close's, which rests there; the main window stays.
+    #[test]
+    fn cmd_w_and_ctrl_w_close_import_inside_the_main_window() {
+        use apertrust_engine::session::LibraryCommand;
+        let size = egui::vec2(1440.0, 900.0);
+        for (os, modifiers) in [
+            (OperatingSystem::Mac, Modifiers::MAC_CMD),
+            (OperatingSystem::Windows, Modifiers::CTRL),
+            (OperatingSystem::Nix, Modifiers::CTRL),
+        ] {
+            let mut harness = inside_bench(os, size, Builtin::Dark, Box::new(eos_digital()));
+            harness.key_press_modifiers(modifiers, Key::W);
+            harness.run();
+            assert!(harness.state().shell.inside.is_none(), "{os:?}");
+            assert!(!harness.state().shell.leaving, "{os:?}");
+            let sent = harness.state().task_sent.borrow().clone();
+            let cancel =
+                |c: &&Command| matches!(c, Command::Library(LibraryCommand::CancelListing { .. }));
+            assert_eq!(sent.iter().filter(cancel).count(), 1, "{os:?}");
+        }
+    }
+
+    /// Decision 114: inside the main window the Toolbar's » and the cursors' well open
+    /// nothing, a press on either taking no effect; at rest they open their menus.
+    #[test]
+    fn inside_the_main_window_the_toolbar_s_menus_open_nothing() {
+        let size = egui::vec2(640.0, 600.0);
+        let menus =
+            |harness: &Harness<'static, Bench>| harness.query_all_by_role(Role::Menu).count();
+        let press = |harness: &mut Harness<'static, Bench>, name: &str| {
+            harness.get_by_role_and_label(Role::Button, name).click();
+            harness.run();
+        };
+        for name in ["More actions", "Pick cursors"] {
+            let settings = Settings::default();
+            let mut harness =
+                bench_in(OperatingSystem::Nix, &settings, size, Theme::default(), 1.0);
+            harness.run();
+            press(&mut harness, name);
+            assert_eq!(menus(&harness), 1, "{name} at rest");
+            let stub = StubSheet::new(3, &std::rc::Rc::default());
+            let mut harness =
+                inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
+            press(&mut harness, name);
+            assert_eq!(menus(&harness), 0, "{name} inside");
+            assert!(harness.state().shell.inside.is_some(), "{name}");
+            let node = harness.get_by_role_and_label(Role::Button, name);
+            assert!(!node.accesskit_node().is_disabled(), "{name} never greyed");
+        }
+    }
+
+    /// Decision 114: inside the main window, exactly the actions a focused task window
+    /// leaves stay available: the jobs and the log windows, leaving, Close Window, which
+    /// closes it, and the interface's size.
+    #[test]
+    fn inside_the_main_window_exactly_a_task_window_s_actions_stay_available() {
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+        let ctx = egui::Context::default();
+        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        shell.open_inside(
+            Box::new(stub),
+            recording(&std::rc::Rc::default()),
+            true,
+            &ctx,
+        );
+        let flags = shell.state(&ctx, true, true);
+        assert!(flags.dialog && flags.modal && flags.dialog_window);
+        let inside = State {
+            dialog: flags.dialog,
+            modal: flags.modal,
+            dialog_window: flags.dialog_window,
+            ..actions::tests::everything()
+        };
+        let shown = dialog_host::Shown {
+            form: dialog_host::Form::Modal,
+            focused: true,
+        };
+        let window = with_dialogs(actions::tests::everything(), false, Some(shown));
+        let available = |state: &State| -> BTreeSet<&str> {
+            (actions::all())
+                .filter(|action| action.enabled(state))
+                .map(|action| action.id.0)
+                .collect()
+        };
+        assert_eq!(available(&inside), available(&window));
+        assert!(available(&inside).contains(ActionId::CLOSE_WINDOW.0));
+    }
+
+    /// Decision 114: Close Window closes Import inside the main window, the main window
+    /// staying, and Quit closes it and leaves, through the app's way out; under an alert the
+    /// host draws, Close Window and the window's close button leave both the alert and it.
+    #[test]
+    fn close_window_closes_import_inside_first_but_never_under_an_alert() {
+        let opened = |host: FakeHost| {
+            let mut harness = dialogged(host);
+            harness.run();
+            let ctx = harness.ctx.clone();
+            let sent = std::rc::Rc::default();
+            let send = recording(&sent);
+            let shell = &mut harness.state_mut().shell;
+            shell.open_inside(Box::new(eos_digital()), send, true, &ctx);
+            (harness, sent)
+        };
+        let cancelled = |sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>| {
+            let sent = sent.borrow();
+            let cancel = |c: &&Command| {
+                matches!(
+                    c,
+                    Command::Library(
+                        apertrust_engine::session::LibraryCommand::CancelListing { .. }
+                    )
+                )
+            };
+            sent.iter().filter(cancel).count()
+        };
+        let (mut harness, sent) = opened(FakeHost::on(OperatingSystem::Mac));
+        press_action(&mut harness, ActionId::CLOSE_WINDOW);
+        assert!(harness.state().shell.inside.is_none());
+        assert!(!closing(&harness), "the main window stays");
+        assert_eq!(cancelled(&sent), 1);
+        let (mut harness, sent) = opened(FakeHost::on(OperatingSystem::Mac));
+        press_action(&mut harness, ActionId::QUIT);
+        assert!(harness.state().shell.inside.is_none());
+        assert!(closing(&harness), "Quit leaves");
+        assert_eq!(cancelled(&sent), 1);
+        // Under an alert the host draws, Quit's here.
+        let host = with_drawn_alerts();
+        let (mut harness, sent) = opened(host.clone());
+        start_export(&mut harness);
+        press_action(&mut harness, ActionId::QUIT);
+        assert_eq!(asked_alerts(&host), 1);
+        for focused in [true, false] {
+            host.0.borrow_mut().alert.as_mut().expect("up").focused = focused;
+            press_action(&mut harness, ActionId::CLOSE_WINDOW);
+            harness.step();
+            assert!(host.0.borrow().alert.is_some(), "still up");
+            assert!(harness.state().shell.inside.is_some(), "it stays");
+            assert!(!closing(&harness));
+        }
+        let mut input = egui::RawInput::default();
+        let viewport = input.viewports.entry(input.viewport_id).or_default();
+        viewport.events.push(egui::ViewportEvent::Close);
+        let held = harness.state().dialogs.shown().is_some_and(|s| s.modal());
+        assert!(held, "as `raw_input_hook` reads it");
+        let ctx = harness.ctx.clone();
+        close_inside_first(&mut harness.state_mut().shell, &mut input, held, &ctx);
+        assert!(harness.state().shell.inside.is_some());
+        assert!(
+            input.viewport().close_requested(),
+            "the close stays for the alert"
+        );
+        assert_eq!(cancelled(&sent), 0);
+    }
+
+    /// Decision 114: a job Import inside the main window starts is noted in the frame it is
+    /// asked, so its `Added` finds it the app's own; and the Mac's modeless Settings closes
+    /// as Import opens inside.
+    #[test]
+    fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
+        let size = egui::vec2(1440.0, 900.0);
+        let mut stub = StubSheet::new(3, &std::rc::Rc::default());
+        stub.started = Some(7);
+        let harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
+        assert_eq!(harness.state().mirror.jobs.running().waiting, 1);
+        assert!(harness.state().shell.landed.contains_key(&7));
+        let settings = Settings {
+            import_opens: components::ImportWindow::Inside,
+            ..Settings::default()
+        };
+        let mac = OperatingSystem::Mac;
+        let mut harness = bench_in(mac, &settings, size, Theme::default(), 1.0);
+        harness.run();
+        let ctx = harness.ctx.clone();
+        let state = harness.state().state(&ctx);
+        harness
+            .state_mut()
+            .shell
+            .run(ActionId::SETTINGS, &state, &ctx, &[]);
+        harness.run();
+        let form = harness.state().host.0.borrow().shown.map(|s| s.form);
+        assert_eq!(form, Some(dialog_host::Form::Modeless));
+        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        harness.state_mut().shell.task = Some(Box::new(stub));
+        harness.run();
+        assert!(
+            harness.state().host.0.borrow().closing,
+            "Settings closed first"
+        );
+        assert!(harness.state().shell.inside.is_some());
+        // Settings gone a frame later gives no focus back to its opener under Import: the
+        // dialogs' frame told so, as `take_dialogs` tells it while a task is inside.
+        let host = FakeHost::on(mac);
+        let mut dialogs = dialog_host::AppDialogs::new(host.clone());
+        let ctx = egui::Context::default();
+        let opener = egui::Id::unique("Settings' opener");
+        for (give_back, focused) in [(false, None), (true, Some(opener))] {
+            host.0.borrow_mut().closed = Some(dialog_host::Closed {
+                opener: Some(opener),
+            });
+            dialogs.frame(&ctx, give_back);
+            assert_eq!(ctx.memory(|m| m.focused()), focused, "{give_back}");
+        }
     }
 }

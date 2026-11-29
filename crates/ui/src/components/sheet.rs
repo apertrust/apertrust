@@ -66,6 +66,7 @@
 
 use std::ops::Range;
 
+use apertrust_base::settings::Choice;
 use egui::accesskit::Live;
 use egui::os::OperatingSystem;
 use egui::scroll_area::ScrollBarVisibility;
@@ -95,6 +96,24 @@ pub const FOOTER: f32 = 52.0;
 
 /// The grid's width below which the Select buttons fold into Select ▾, in points.
 const SELECT_FOLD: f32 = 520.0;
+
+/// Where Import opens (decision 114; `import.window`): in a window of its own, the
+/// default, or inside the main window, over the dimmed view below the Toolbar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ImportWindow {
+    /// The default.
+    #[default]
+    Separate,
+    Inside,
+}
+
+/// Where Import opens as settings keep it.
+impl Choice for ImportWindow {
+    const OPTIONS: &'static [(ImportWindow, &'static str)] = &[
+        (ImportWindow::Separate, "separate"),
+        (ImportWindow::Inside, "inside"),
+    ];
+}
 
 /// How often, at most, the checked count is said, in seconds.
 const SAID_EVERY: f64 = 0.5;
@@ -194,6 +213,7 @@ pub struct Sheet<'a, F: Fn(usize) -> SheetCell<'a>> {
     focus_given: bool,
     message: Option<GridMessage<'a>>,
     in_window: bool,
+    radius: f32,
 }
 
 /// What the grid says where it has nothing to show, or over its cells, translated: "No
@@ -237,6 +257,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
             focus_given: false,
             message: None,
             in_window: false,
+            radius: 0.0,
         }
     }
 
@@ -323,6 +344,13 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         self
     }
 
+    /// The corners of its ground rounded by `radius` points, as inside the main window on
+    /// its inset panel (decision 114); square, 0, at first.
+    pub fn corner_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
     /// Draws the sheet over the whole of `ui`'s room, the column's tool drawn by `column`.
     pub fn show<R>(
         self,
@@ -336,7 +364,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         // What the last frame drew, while the sheet stayed open; none as it opens.
         let last = (ctx.data(|d| d.get_temp::<Last>(id))).filter(|last| last.pass + 1 >= pass);
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-        ui.painter().rect_filled(rect, 0.0, t.colors.panel);
+        ui.painter().rect_filled(rect, self.radius, t.colors.panel);
         // As it opens over the main window, whatever had the focus behind it lets go of it,
         // before anything in it is drawn: a slider or a field under the sheet never keeps the
         // keys, with no photo in the grid to take them either. The caller may put it in the
@@ -1101,6 +1129,12 @@ struct Grid {
 struct Pressed {
     primary: bool,
     close: bool,
+}
+
+/// The grid's width that keeps two cells of `size` and the Select buttons whole, in points:
+/// what the sheet needs across beside its column before either gives way (decision 114).
+pub fn grid_whole(size: ThumbnailSize) -> f32 {
+    grid_least(size.side()).max(SELECT_FOLD)
 }
 
 /// The grid's least width for two cells of `side` points with their gaps, the room round

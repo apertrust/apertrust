@@ -29,6 +29,12 @@
 //! its window goes, however it goes, when it sends what its content sends as it closes,
 //! Import's `CancelListing`.
 //!
+//! **Or inside the main window** (decision 114), where `import.window` says so
+//! ([`presentation`]): an [`Inside`], drawn by the app over the dimmed view below the
+//! Toolbar on a panel [`inset`] by a margin that gives way first, the sheet drawn as over the
+//! main window. It takes the same content, sender and hand-offs, and asks the same through
+//! [`asked`]; the app holds the main window as a modal dialog would while it is open.
+//!
 //! The content is drawn with the settings as the window opened ([`Given`]), which nothing
 //! changes while a modal window is up, and with no mirror: a task's tool reads nothing of
 //! the open photo. The footer's buttons come in the platform's order, and on KDE by role,
@@ -37,7 +43,7 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::{Command, LibraryEvent};
-use apertrust_ui::components::{ButtonOrder, PanelEdgeAction};
+use apertrust_ui::components::{ButtonOrder, ImportWindow, PanelEdgeAction};
 use eframe::egui;
 use eframe::egui::os::OperatingSystem;
 
@@ -108,10 +114,13 @@ pub struct Shown {
     pub started: Option<u64>,
 }
 
-/// What a task's window gives its content each frame: the settings as the window opened,
-/// which its tool's page is drawn with.
+/// What a task's form gives its content each frame: the settings as it opened, which its
+/// tool's page is drawn with; whether it is a window's whole content (`Sheet::in_window`)
+/// or drawn inside the main window; and its corners' radius, 0 in a window.
 pub struct Given<'a> {
     pub settings: &'a Settings,
+    pub in_window: bool,
+    pub radius: f32,
 }
 
 /// A task's content: draws the design system's `Sheet` as its window's content, acting on
@@ -126,6 +135,12 @@ pub trait Content {
 
     /// The least its window's content is resized to, in points: Import's 500 by 560.
     fn least(&self) -> egui::Vec2;
+
+    /// What it needs inside the main window before its margin gives way, its column at
+    /// `place` (decision 114): its least by default.
+    fn needed(&self, _place: &Place) -> egui::Vec2 {
+        self.least()
+    }
 
     fn show(
         &mut self,
@@ -237,30 +252,17 @@ impl Dialog for TaskWindow {
     fn show(&mut self, ui: &mut egui::Ui) -> Asks {
         let given = Given {
             settings: &self.settings,
+            in_window: true,
+            radius: 0.0,
         };
         let send = &self.send;
         let shown = (self.content).show(ui, self.place, &given, &mut |command| send(command));
         let id = self.content.id();
-        let mut asked = Vec::new();
-        if !shown.settings.is_empty() {
-            asked.push(Asked::Settings(shown.settings));
-        }
-        if !shown.groups.is_empty() {
-            asked.push(Asked::Groups(shown.groups));
-        }
-        if let Some(action) = shown.column {
-            self.place.column = resized(action);
-            asked.push(Asked::Column(self.place.column));
-        }
-        if let Some(number) = shown.started {
-            asked.push(Asked::Started(number));
-        }
-        if shown.choose_folder {
-            asked.push(Asked::ChooseFolder(shown.folder_start));
-        }
+        let close = shown.closed;
+        let asked = asked(shown, &mut self.place);
         Asks {
             outputs: asked.into_iter().map(|a| Output::Task(id, a)).collect(),
-            close: shown.closed,
+            close,
             ..Asks::default()
         }
     }
@@ -288,6 +290,201 @@ impl Dialog for TaskWindow {
         for command in self.content.closing() {
             (self.send)(command);
         }
+    }
+}
+
+/// What a frame of a task's content, `shown`, asks of the app, in this order, in either
+/// form: its settings, its groups, its column's width, kept in `place` to draw it at next,
+/// the job it started and the folder chooser.
+pub fn asked(shown: Shown, place: &mut Place) -> Vec<Asked> {
+    let mut asked = Vec::new();
+    if !shown.settings.is_empty() {
+        asked.push(Asked::Settings(shown.settings));
+    }
+    if !shown.groups.is_empty() {
+        asked.push(Asked::Groups(shown.groups));
+    }
+    if let Some(action) = shown.column {
+        place.column = resized(action);
+        asked.push(Asked::Column(place.column));
+    }
+    if let Some(number) = shown.started {
+        asked.push(Asked::Started(number));
+    }
+    if shown.choose_folder {
+        asked.push(Asked::ChooseFolder(shown.folder_start));
+    }
+    asked
+}
+
+/// Where a task opens (decision 114): in a task window of its own, or inside the main
+/// window, over the dimmed view below the Toolbar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presentation {
+    Window,
+    Inside,
+}
+
+/// Where Import opens: in its window from the start window (`start`), which is smaller
+/// than what Import needs inside it and draws no task, whatever the setting; else inside
+/// the main window in Touch mode (`touch`) whatever the setting, else where
+/// `import.window`, `chosen`, says. Touch mode is not built yet, so `touch` is false.
+pub fn presentation(chosen: ImportWindow, touch: bool, start: bool) -> Presentation {
+    match chosen {
+        _ if start => Presentation::Window,
+        _ if touch => Presentation::Inside,
+        ImportWindow::Separate => Presentation::Window,
+        ImportWindow::Inside => Presentation::Inside,
+    }
+}
+
+/// The most margin round a task inside the main window, on each axis, in points.
+const INSET: f32 = 24.0;
+
+/// A task's panel inside the main window (decision 114): the room below the Toolbar,
+/// `below`, less a margin on each axis that gives way first, (room − `needed`) / 2 held
+/// to 0 to 24 points; where the room is smaller than what it needs, the room.
+pub fn inset(below: egui::Rect, needed: egui::Vec2) -> egui::Rect {
+    let margin = ((below.size() - needed) / 2.0).clamp(egui::Vec2::ZERO, egui::Vec2::splat(INSET));
+    below.shrink2(margin)
+}
+
+/// A task inside the main window (decision 114): one [`Content`] drawn by the app over the
+/// dimmed view below the Toolbar ([`Inside::show`]), sending through `send`, drawn with the
+/// settings as it opened at `place`. The app hands it what it would hand the window
+/// ([`Inside::hand`]), and [`Inside::close`] sends what its content sends as it closes,
+/// once, however it closes.
+pub struct Inside {
+    content: Box<dyn Content>,
+    send: Sender,
+    settings: Settings,
+    place: Place,
+    /// True while it is open, false once it has closed, as a window's is
+    /// ([`TaskWindow::open`]).
+    open: std::rc::Rc<std::cell::Cell<bool>>,
+    /// When it opened, by its context's clock, for the scrim's fade.
+    opened_at: f64,
+    /// Whether the system asked for reduced motion as it opened: the scrim then comes at
+    /// once.
+    still: bool,
+    /// What had the focus as it opened, which takes it back as it closes.
+    opener: Option<egui::Id>,
+}
+
+impl Inside {
+    /// `content` opening inside the main window of `ctx` now, `still` where the system asks
+    /// for reduced motion.
+    pub fn new(
+        content: Box<dyn Content>,
+        send: Sender,
+        settings: Settings,
+        place: Place,
+        still: bool,
+        ctx: &egui::Context,
+    ) -> Inside {
+        Inside {
+            content,
+            send,
+            settings,
+            place,
+            open: std::rc::Rc::new(std::cell::Cell::new(true)),
+            opened_at: ctx.input(|i| i.time),
+            still,
+            opener: ctx.memory(|m| m.focused()),
+        }
+    }
+
+    /// Its open flag, which its closing clears, as a window's ([`TaskWindow::open`]).
+    pub fn open(&self) -> std::rc::Rc<std::cell::Cell<bool>> {
+        std::rc::Rc::clone(&self.open)
+    }
+
+    /// Its stable name, its content's: `import`.
+    pub fn id(&self) -> &'static str {
+        self.content.id()
+    }
+
+    /// Draws it over `below`, the main window below the Toolbar, in one area of its own:
+    /// the scrim over all of `below`, fading in over `open_ms`, at once with reduced
+    /// motion, taking every press, which does nothing; and over it the panel, inset
+    /// ([`inset`]) with the popups' shadow and radius, never more than its margin, the
+    /// content's sheet drawn in it as over the main window. One area, so a press on the
+    /// scrim never brings it over the panel, as a second area of the same order would be.
+    /// Returns what it asked, and whether it closed.
+    pub fn show(&mut self, ctx: &egui::Context, below: egui::Rect) -> (Vec<Asked>, bool) {
+        let t = apertrust_ui::theme(ctx);
+        let length = f64::from(t.motion.open_ms) / 1000.0;
+        let since = ctx.input(|i| i.time) - self.opened_at;
+        let faded = if self.still || length <= 0.0 {
+            1.0
+        } else {
+            (since / length).clamp(0.0, 1.0) as f32
+        };
+        if faded < 1.0 {
+            ctx.request_repaint();
+        }
+        let panel = inset(below, self.content.needed(&self.place));
+        let margin = ((below.size() - panel.size()) / 2.0).min_elem();
+        let radius = t.shape.popup_radius.min(margin);
+        let given = Given {
+            settings: &self.settings,
+            in_window: false,
+            radius,
+        };
+        let (content, place, send) = (&mut self.content, self.place, &self.send);
+        let shown = egui::Area::new(egui::Id::unique("task inside"))
+            .order(egui::Order::Middle)
+            .fixed_pos(below.min)
+            .interactable(true)
+            .show(ctx, |ui| {
+                // Taken in the area itself, so the area is as large as the room: nothing
+                // under it takes the pointer, and the wheel reaches the sheet's scroll areas.
+                let (scrim, _) = ui.allocate_exact_size(below.size(), egui::Sense::hover());
+                ui.painter()
+                    .rect_filled(scrim, 0.0, t.colors.scrim.gamma_multiply(faded));
+                let shadow = egui::Shadow {
+                    offset: t.elevation.shadow_offset,
+                    blur: t.elevation.shadow_blur,
+                    spread: t.elevation.shadow_spread,
+                    color: t.colors.menu_shadow.gamma_multiply(faded),
+                };
+                ui.painter().add(shadow.as_shape(panel, radius));
+                let mut room = ui.new_child(egui::UiBuilder::new().max_rect(panel));
+                room.set_clip_rect(panel);
+                content.show(&mut room, place, &given, &mut |command| send(command))
+            })
+            .inner;
+        let closed = shown.closed;
+        (asked(shown, &mut self.place), closed)
+    }
+
+    /// Hands its content what the app hands the task open, as a window's `hand` does.
+    pub fn hand(&mut self, handed: Handed) {
+        match handed {
+            Handed::Library(event) => self.content.receive(&event),
+            Handed::Folder(folder) => self.content.folder_chosen(&folder),
+        }
+    }
+
+    /// Closes it: clears its open flag, sends what its content sends as it closes through
+    /// its sender, and gives the focus back to what had it as it opened, in `ctx`.
+    pub fn close(mut self, ctx: &egui::Context) {
+        self.open.set(false);
+        for command in self.content.closing() {
+            (self.send)(command);
+        }
+        if let Some(opener) = self.opener {
+            ctx.memory_mut(|m| m.request_focus(opener));
+        }
+    }
+}
+
+impl std::fmt::Debug for Inside {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Inside")
+            .field("id", &self.content.id())
+            .field("place", &self.place)
+            .finish_non_exhaustive()
     }
 }
 
@@ -350,6 +547,7 @@ mod tests {
     use apertrust_engine::session::LibraryCommand;
     use apertrust_ui::Theme;
     use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable as _;
 
     use super::*;
     use crate::dialog_host::{self, Drawn};
@@ -554,6 +752,182 @@ mod tests {
             window.sized(left),
             Some(Output::Task("import", Asked::Sized(left)))
         );
+    }
+
+    /// Decision 114: from the start window Import opens in its window whatever the
+    /// setting; else Touch mode opens it inside whatever the setting, and else the setting
+    /// says.
+    #[test]
+    fn where_import_opens_follows_the_setting_touch_mode_and_the_start_window() {
+        use ImportWindow::{Inside, Separate};
+        // (chosen, touch, start, opens)
+        let cases = [
+            (Separate, false, false, Presentation::Window),
+            (Inside, false, false, Presentation::Inside),
+            (Separate, true, false, Presentation::Inside),
+            (Inside, true, false, Presentation::Inside),
+            (Separate, false, true, Presentation::Window),
+            (Inside, false, true, Presentation::Window),
+            (Inside, true, true, Presentation::Window),
+        ];
+        for (chosen, touch, start, expected) in cases {
+            let opens = presentation(chosen, touch, start);
+            assert_eq!(opens, expected, "{chosen:?}, {touch}, {start}");
+        }
+    }
+
+    /// Decision 114's panels inside the main window, below a Toolbar of 62 points with its
+    /// labels on, 44 with them off: the margin, at most 24, gives way first on each axis.
+    #[test]
+    fn a_task_inside_is_inset_by_a_margin_that_gives_way_first() {
+        let v = egui::vec2;
+        let import = v(440.0 + 520.0, 560.0);
+        // (main window, Toolbar, needed, the panel's size, its margin across and down)
+        let cases = [
+            (
+                v(1440.0, 900.0),
+                62.0,
+                import,
+                v(1392.0, 790.0),
+                v(24.0, 24.0),
+            ),
+            (
+                v(1280.0, 720.0),
+                62.0,
+                import,
+                v(1232.0, 610.0),
+                v(24.0, 24.0),
+            ),
+            (
+                v(1024.0, 640.0),
+                62.0,
+                import,
+                v(976.0, 560.0),
+                v(24.0, 9.0),
+            ),
+            (v(960.0, 600.0), 62.0, import, v(960.0, 538.0), v(0.0, 0.0)),
+            // The labels off.
+            (
+                v(1024.0, 640.0),
+                44.0,
+                import,
+                v(976.0, 560.0),
+                v(24.0, 18.0),
+            ),
+            (v(960.0, 600.0), 44.0, import, v(960.0, 556.0), v(0.0, 0.0)),
+            // A column kept at 520: 1040 needed across.
+            (
+                v(1280.0, 720.0),
+                62.0,
+                v(1040.0, 560.0),
+                v(1232.0, 610.0),
+                v(24.0, 24.0),
+            ),
+            (
+                v(1060.0, 720.0),
+                62.0,
+                v(1040.0, 560.0),
+                v(1040.0, 610.0),
+                v(10.0, 24.0),
+            ),
+            // A room smaller than the least: the room.
+            (v(800.0, 500.0), 62.0, import, v(800.0, 438.0), v(0.0, 0.0)),
+        ];
+        for (window, toolbar, needed, size, margin) in cases {
+            let below = egui::Rect::from_min_max(egui::pos2(0.0, toolbar), window.to_pos2());
+            let panel = inset(below, needed);
+            let expected = egui::Rect::from_min_size(below.min + margin, size);
+            let near = (panel.min - expected.min).length() + (panel.max - expected.max).length();
+            assert!(near < 0.01, "{window:?}, {toolbar}, {needed:?}: {panel:?}");
+        }
+    }
+
+    /// A task inside the main window for a probe answering `first`, its sender recording in
+    /// the probe's `Seen`, numbering from 1, opened in `ctx`.
+    fn inside(first: Shown, ctx: &egui::Context) -> (Inside, Rc<RefCell<Seen>>) {
+        let (window, seen) = window(first);
+        let TaskWindow {
+            content,
+            send,
+            settings,
+            place,
+            ..
+        } = window;
+        (Inside::new(content, send, settings, place, true, ctx), seen)
+    }
+
+    /// Decision 114: inside the main window the content is drawn on the panel inset below
+    /// the Toolbar, asks what it asks in a window, the column's width as kept, but never its
+    /// size, and closes as it closes; what it sends goes through its sender as it draws.
+    #[test]
+    fn a_task_inside_draws_on_its_inset_panel_and_asks_what_it_asks_in_a_window() {
+        let first = Shown {
+            closed: true,
+            column: Some(PanelEdgeAction::Resize(450.0)),
+            settings: vec![("import.job_code", "Wedding".to_owned())],
+            groups: vec![("naming", false)],
+            choose_folder: true,
+            folder_start: None,
+            started: Some(3),
+        };
+        let ctx = egui::Context::default();
+        let (inside, seen) = inside(first, &ctx);
+        let below = egui::Rect::from_min_max(egui::pos2(0.0, 62.0), egui::pos2(1024.0, 720.0));
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1024.0, 720.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, (inside, shown): &mut (Inside, Vec<(Vec<Asked>, bool)>)| {
+                    shown.push(inside.show(ui.ctx(), below));
+                },
+                (inside, Vec::new()),
+            );
+        harness.run();
+        let label = harness.get_by_label("Import").rect();
+        assert!(inset(below, egui::vec2(500.0, 560.0)).contains_rect(label));
+        let (asked, closed) = harness.state().1[0].clone();
+        let expected = [
+            Asked::Settings(vec![("import.job_code", "Wedding".to_owned())]),
+            Asked::Groups(vec![("naming", false)]),
+            Asked::Column(450.0),
+            Asked::Started(3),
+            Asked::ChooseFolder(None),
+        ];
+        assert_eq!(asked, expected);
+        assert!(closed);
+        assert!(
+            harness.state().1[1..]
+                .iter()
+                .all(|(a, c)| a.is_empty() && !c)
+        );
+        assert_eq!(seen.borrow().sent, [Command::Close], "sent once, as drawn");
+        assert_eq!(harness.state().0.place.column, 450.0, "drawn at it next");
+    }
+
+    /// Decision 114: the app's events and the folder chosen reach its content; closed, it
+    /// sends what its content sends as it closes, once, clears its open flag and gives the
+    /// focus back to what had it as it opened.
+    #[test]
+    fn a_task_inside_hands_its_content_what_the_app_hands_and_closes_once() {
+        let ctx = egui::Context::default();
+        let opener = egui::Id::unique("Import…");
+        ctx.memory_mut(|m| m.request_focus(opener));
+        let (mut inside, seen) = inside(Shown::default(), &ctx);
+        let closed = LibraryEvent::Closed { open: 4 };
+        inside.hand(Handed::Library(closed.clone()));
+        let folder = PathBuf::from("/Volumes/CARD/DCIM");
+        inside.hand(Handed::Folder(folder.clone()));
+        assert_eq!(seen.borrow().received, [closed]);
+        assert_eq!(seen.borrow().chosen, [folder]);
+        assert!(seen.borrow().sent.is_empty());
+        let open = inside.open();
+        assert!(open.get());
+        ctx.memory_mut(|m| m.surrender_focus(opener));
+        inside.close(&ctx);
+        let cancel = Command::Library(LibraryCommand::CancelListing { listing: 1 });
+        assert_eq!(seen.borrow().sent, [cancel]);
+        assert!(!open.get());
+        assert_eq!(ctx.memory(|m| m.focused()), Some(opener));
     }
 
     #[test]

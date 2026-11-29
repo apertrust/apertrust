@@ -8,7 +8,7 @@ The question is which dialogs may open inside the main window, how the choice is
 
 ## Decision
 
-**Import alone opens either in its window or inside the main window, chosen by a setting on Settings › Import.** Settings, the name dialogs (Save as Preset…, Rename…, Create a Style…), the alerts and the system's choosers keep the platform's form on the desktop. **In Touch mode every dialog opens inside the main window,** with no setting ([0094](0094-one-interface-standard-and-touch-modes.md)). Planned, after Import's window and Settings › Import's first rows.
+**Import alone opens either in its window or inside the main window, chosen by a setting on Settings › Import.** Settings, the name dialogs (Save as Preset…, Rename…, Create a Style…), the alerts and the system's choosers keep the platform's form on the desktop. **In Touch mode every dialog opens inside the main window,** with no setting ([0094](0094-one-interface-standard-and-touch-modes.md)). Import inside the main window is built, chosen by `--conf import.window=inside`; its row on Settings › Import is planned, after that page's first rows.
 
 ### The setting
 
@@ -16,7 +16,7 @@ The question is which dialogs may open inside the main window, how the choice is
 | --- | --- |
 | Where | Settings › Import, group **Window**, row **Open Import**, a combo box |
 | Choices | **In a separate window**, the default, and **Inside the main window** |
-| Key | `import.window`, owner `app`, a choice of `separate` and `inside` (`ImportWindow`, beside `ToolsPanelPosition` in `apertrust-ui`), `applies = "at-once"` |
+| Key | `import.window`, owner `app`, a choice of `separate` and `inside` (`ImportWindow`, in `apertrust-ui` beside the `Sheet`), `applies = "at-once"` |
 | When it counts | As Import opens: Import and Settings are never open at once (Settings… rests under Import, Import… under Settings on Windows and Linux, and the Mac's modeless Settings closes as Import opens), so a change counts the next time Import opens |
 | Tooltip | "In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. In Touch mode, Import always opens inside the main window." (`setting-import-window-help`) |
 | In Touch mode | Drawn disabled, as a row whose `requires` is off is, its tooltip "Touch mode always opens Import inside the main window."; planned with Touch mode |
@@ -24,16 +24,17 @@ The question is which dialogs may open inside the main window, how the choice is
 
 ### The choice in code
 
-- **`task::Presentation`,** `Window` or `Inside`, chosen by one pure function, `task::presentation(chosen: ImportWindow, touch: bool) -> Presentation`: `Inside` in Touch mode whatever the setting, else what the setting says. Until Touch mode is built, `touch` is false.
+- **`task::Presentation`,** `Window` or `Inside`, chosen by one pure function, `task::presentation(chosen: ImportWindow, touch: bool, start: bool) -> Presentation`: `Window` while the start window is shown (`start`) whatever the setting, the start window, 820 by 520, being smaller than Import's 960 by 560 and drawing no task; else `Inside` in Touch mode whatever the setting, else what the setting says. Until Touch mode is built, `touch` is false.
 - **`App::open_task(content, presentation, ctx)`** branches on it. `Window` is as built: a `TaskWindow` through `AppDialogs::open`. `Inside` puts a `task::Inside` in `Shell::inside`, Settings' modeless window on the Mac closed first, as `closes_first` closes it for a modal window. Both take the same content and the same sender, `Session::sender()`.
-- **`task::Inside`** holds the content and its sender. `Inside::show(ctx, below, place, given)` draws it and returns what it asked, as `task::Asked`s, and whether it closed; `Inside::hand(Handed)` hands it the library's events and the folder chosen; `Inside::close()` sends its `Content::closing()` through its sender. What a `Shown` asks becomes `Asked`s through one function, `task::asked`, which `TaskWindow::show` calls too, so the two forms ask the same.
+- **`task::Inside`** holds the content and its sender, with the settings as it opened and its `task::Place`, as a `TaskWindow` does. `Inside::show(ctx, below)` draws it and returns what it asked, as `task::Asked`s, and whether it closed; `Inside::hand(Handed)` hands it the library's events and the folder chosen; `Inside::close(ctx)` sends its `Content::closing()` through its sender and gives the focus back. What a `Shown` asks becomes `Asked`s through one function, `task::asked`, which `TaskWindow::show` calls too, so the two forms ask the same.
 - **The app** hands the library's events (`Reaction::Import`) and the folder chooser's answer to `Shell::inside` where Import is open there, else to `Dialogs::hand`, and acts on each `Asked` with `Shell::task_asked`, as for the window.
 
 ### Inside the main window
 
 - **Where:** drawn by the app in `App::ui` (`Shell::show_inside`) after the Tools panel, the Browser and the Viewer, before About and the popups, so it lies over the view and a list or menu of its own over it.
-- **The scrim:** an `egui::Area` over the window below the Toolbar, `Order::Middle`, filled with the `scrim` token as About's and the customise mode's scrim are, fading in over `motion.open_ms`, at once with reduced motion. It takes every press and drop, so nothing under it does; a press on it does nothing, so a stray click never drops Import's checks.
-- **The panel:** a second `Area` over the scrim, on `panel`, with the popups' corner radius and shadow (`popup_radius`, the `elevation` shadow of `menu_shadow`); in it the content's `show` over the whole panel, the design system's `Sheet` drawn as over the main window (`Sheet::in_window(false)`): the heading in the sheet bar, since there is no window title to hold it.
+- **One area:** an `egui::Area` over the window below the Toolbar, `Order::Middle`, holding the scrim and the panel over it. Two areas of the same order would swap as one is pressed, a press on the scrim bringing it over the panel.
+- **The scrim:** the `scrim` token over the whole area, as About's and the customise mode's scrim are, fading in over `motion.open_ms`, at once with reduced motion. The area takes every press and drop, so nothing under it does; a press on the scrim does nothing, so a stray click never drops Import's checks.
+- **The panel:** over the scrim, on `panel`, with the popups' corner radius and shadow (`popup_radius`, the `elevation` shadow of `menu_shadow`; `Sheet::corner_radius` rounds the sheet's ground); in it the content's `show` over the whole panel, the design system's `Sheet` drawn as over the main window (`Sheet::in_window(false)`): the heading in the sheet bar, since there is no window title to hold it.
 - **Its size:** the room below the Toolbar less a margin on each axis, the margin giving way first: margin = clamp((room − needed) / 2, 0, 24). Across, needed is the column at its kept width plus the grid's two cells at its Zoom, the Select buttons whole (440 + 520 = 960 points at first); down, the content's least height, Import's 560. The radius is never more than the margin, so the corners are square where it is 0. Where the room is smaller than the least, the panel takes the room, its grid and column scrolling and its bar and footer in view, as [0086](0086-import-in-a-window-of-the-dialog-host.md)'s narrow-window rules have it. One pure function, `task::inset(below, needed) -> egui::Rect`; the content says what it needs through `Content::needed(&Place) -> egui::Vec2`, its least by default.
 - **It follows the main window** as it resizes, every frame. The person never resizes it; `import.window_size` keeps the window's size for when the window is chosen again, and `Asked::Sized` never comes from it. The column's width, `import.column_width`, is the same in both forms.
 
@@ -58,12 +59,12 @@ Its condition is `Shell::inside.is_some()`:
 - **Tab and F6** stay inside, the sheet's own: Tab wraps in it and F6 moves between its three regions. The main window's F6 regions rest.
 - **Focus:** as it opens, whatever had the focus behind lets go of it, and the sheet's own first focus follows; as it closes, the focus goes back to the control that opened it ([0041](0041-dialogs-as-native-modal-windows.md)).
 - **What it asks:** the folder chooser rises from the main window, a sheet on it on the Mac (`AppDialogs::parent()` is none, no modal window being open); an alert rises from the main window too. A job it starts, `Asked::Started`, is noted as it is asked, in the frame that sends its command, so before any drain of events that could hold its `Added`.
-- **Screen readers:** a modal dialog node, and a region in it, both named by its heading ("Import, EOS_DIGITAL"), in the main window's AccessKit tree, as the sheet draws them over the main window. VoiceOver, Narrator and Orca are checked by hand on it in its pull request; where one leaves the node for the regions under the scrim, that pull request marks them hidden (`set_hidden`).
+- **Screen readers:** a modal dialog node, and a region in it, both named by its heading ("Import, EOS_DIGITAL"), in the main window's AccessKit tree, as the sheet draws them over the main window. What the scrim covers, the Tools panel, the Viewer and the Browser, is hidden from screen readers while it is open (`set_hidden` on their `Ui`s' nodes), the Toolbar staying. VoiceOver, Narrator and Orca are still to be checked on it by hand.
 - **Its thumbnails** load into the main window's context, the one it is drawn in, and go as the content drops.
 
 ### Tests
 
-- `task::presentation` table-driven over both choices and both modes; `task::inset` over the rooms above, Toolbar labels on and off, a kept column wider than 440, and a room smaller than the least.
+- `task::presentation` table-driven over both choices, both modes and the start window; `task::inset` over the rooms above, Toolbar labels on and off, a kept column wider than 440, and a room smaller than the least.
 - Import drawn both ways: in its window through `dialog_host::draw`, as built, and inside the main window in the app's harness: a snapshot of the ready state in the dark and light themes; each way of closing sending `CancelListing` once; Quit closing it and leaving; a press on the scrim reaching nothing; the Toolbar's actions taking no press and the jobs spinner acting; Tab staying inside; nothing reaching `FakeHost`; the library's events and the folder chosen reaching it; `Started` noted before its `Added`, with a session that records; the Mac's modeless Settings closed first.
 - The row: Settings › Import with its Window group in the dark and light themes and the pseudo-locale; a change reaching `settings.toml` and the form of Import's next opening.
 - By hand on the Mac, Windows, GNOME and KDE on Wayland, and X11: opening inside, the folder chooser and an alert over it, the screen readers.
@@ -81,8 +82,8 @@ Its condition is `Shell::inside.is_some()`:
 
 ## Consequences
 
-- `crates/app` gains `task::Presentation`, `task::presentation`, `task::Inside`, `task::inset`, `task::asked`, `Content::needed`, `Shell::inside` and `Shell::show_inside` with its state, the Toolbar at rest and `close_inside_first`, and `App::open_task` taking the presentation; `apertrust-ui` gains the `ImportWindow` choice type.
-- The settings schema gains `import.window`, page `import`, group `window`, with its words in British English, American English where it differs, Ukrainian and Polish.
+- `crates/app` gains `task::Presentation`, `task::presentation`, `task::Inside`, `task::inset`, `task::asked`, `Content::needed`, `Shell::inside` and `Shell::show_inside` with its state, the Toolbar at rest and `close_inside_first`, and `App::open_task` taking the presentation; `apertrust-ui` gains the `ImportWindow` choice type, `Sheet::corner_radius` and `grid_whole`.
+- The settings schema gains `import.window`, first with no page, so no row, then page `import`, group `window`, with its words in British English, American English where it differs, Ukrainian and Polish.
 - [0094](0094-one-interface-standard-and-touch-modes.md)'s Touch mode opens every dialog inside the main window, its third layout adaptation, planned with it.
 - [0086](0086-import-in-a-window-of-the-dialog-host.md), [0113](0113-task-windows-resizable-modal-windows-of-the-dialog-host.md) and [0041](0041-dialogs-as-native-modal-windows.md) name Import's second form. Whether Print takes the same choice is settled when Print is designed.
 - `docs/gui.md` describes it ([Task windows](../gui.md#task-windows), [Modality](../gui.md#modality), [Sizes and small windows](../gui.md#sizes-and-small-windows), [Touch mode](../gui.md#touch-mode)); `docs/settings.md` holds the key; `docs/roadmap.md` holds the build: Import inside the main window, both forms tested, then the row on Settings › Import once its page holds rows.

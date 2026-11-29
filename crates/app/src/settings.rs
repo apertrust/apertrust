@@ -161,8 +161,8 @@ use apertrust_engine::session::{ControlValue, StyleMode};
 use apertrust_engine::settings as engine;
 use apertrust_tools::{ControlKind, Row, SettingRow, TOOLS};
 use apertrust_ui::components::{
-    BrowserBarAction, BrowserPosition, Channel, Marker, MenuButtonStyle, RatingNotes, ScopeView,
-    Sort, ThumbnailSize, ToolsPanelPosition,
+    BrowserBarAction, BrowserPosition, Channel, ImportWindow, Marker, MenuButtonStyle, RatingNotes,
+    ScopeView, Sort, ThumbnailSize, ToolsPanelPosition,
 };
 use apertrust_ui::{Builtin, Locale};
 
@@ -282,6 +282,9 @@ pub struct Settings {
     /// The size the Import window was last left at, in points without the host's frame,
     /// `import.window_size` (decision 113); None opens it at its share of the main window.
     pub import_window: Option<[f32; 2]>,
+    /// Where Import opens, in its window or inside the main window, `import.window`
+    /// (decision 114).
+    pub import_opens: ImportWindow,
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,
 }
@@ -429,6 +432,7 @@ impl Default for Settings {
             rating_notes: RatingNotes::default(),
             sheet_column: IMPORT_COLUMN_WIDTH.default(),
             import_window: None,
+            import_opens: IMPORT_WINDOW.default(),
             import: Import::default(),
         }
     }
@@ -535,6 +539,7 @@ impl Settings {
             },
             sheet_column: store.get(&IMPORT_COLUMN_WIDTH),
             import_window: store.get(&IMPORT_WINDOW_SIZE),
+            import_opens: store.get(&IMPORT_WINDOW),
             import: Import::read(store),
         }
     }
@@ -633,6 +638,9 @@ impl Settings {
         }
         if s.import_window != was.import_window {
             store.set(&IMPORT_WINDOW_SIZE, s.import_window);
+        }
+        if s.import_opens != was.import_opens {
+            store.set(&IMPORT_WINDOW, s.import_opens);
         }
         if s.import != was.import {
             s.import.write(store, &was.import);
@@ -1729,6 +1737,7 @@ mod tests {
             },
             sheet_column: 512.0,
             import_window: Some([1100.0, 700.0]),
+            import_opens: ImportWindow::Inside,
             import: Import {
                 base_folder: "/Volumes/Photos NAS".to_owned(),
                 default_folder: "$(PICTURES_FOLDER)/Studio".to_owned(),
@@ -1900,6 +1909,7 @@ mod tests {
                 rating_notes: RatingNotes::default(),
                 sheet_column: 440.0,
                 import_window: None,
+                import_opens: ImportWindow::Separate,
                 import: Import::default(),
             }
         );
@@ -2050,6 +2060,7 @@ folder = \"/Volumes/EOS_DIGITAL/DCIM\"
 job_code = \"Wedding\"
 place = \"/Volumes/EOS_DIGITAL\"
 subfolder = \"$(IMPORT_NAME)\"
+window = \"inside\"
 window_size = [1100, 700]
 
 [jobs_window]

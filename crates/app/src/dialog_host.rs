@@ -913,6 +913,15 @@ impl AppDialogs {
         self.host.open(Box::new(dialog), place, main);
     }
 
+    /// Closes the modeless window that holds the dialog's place, Settings' on the Mac, as a
+    /// modal dialog opening would ([`closes_first`]): what opens inside the main window
+    /// instead, a task's (decision 114), is modal too.
+    pub fn close_modeless(&mut self) {
+        if closes_first(self.host.shown(), Form::Modal) {
+            self.host.close();
+        }
+    }
+
     /// Hands `handed` to the dialog open, a task window's ([`Dialogs::hand`]).
     pub fn hand(&mut self, handed: task::Handed) {
         self.host.hand(handed);
@@ -1060,10 +1069,13 @@ impl AppDialogs {
     }
 
     /// Before each of the main window's frames, `main`'s: gives the focus back to the
-    /// control that had it when the dialog that closed was asked for, and says whether
-    /// Quit, held for a dialog, may run now that it has gone.
-    pub fn frame(&mut self, main: &egui::Context) -> bool {
-        if let Some(Closed { opener: Some(id) }) = self.host.closed() {
+    /// control that had it when the dialog that closed was asked for, unless `give_back`
+    /// is false, a task open inside the main window keeping it; and says whether Quit, held
+    /// for a dialog, may run now that it has gone.
+    pub fn frame(&mut self, main: &egui::Context, give_back: bool) -> bool {
+        if let Some(Closed { opener: Some(id) }) = self.host.closed()
+            && give_back
+        {
             main.memory_mut(|m| m.request_focus(id));
         }
         let quit = self.quitting && self.shown().is_none();
