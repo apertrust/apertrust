@@ -269,6 +269,9 @@ pub fn section<T: UtilityTool>(
     let presets = (head.presets.as_ref()).and_then(|menu| tool.presets(menu));
     let later = tool.presets_later(cx.words);
     let mut section = tools::header(definition, &title, &reset, &name, resettable, about, head);
+    if let Some(slot) = slot(tool.definition()) {
+        section = section.slot(slot);
+    }
     if let Some(later) = &later {
         section = section.presets_later(later);
     }
@@ -513,23 +516,34 @@ impl<T: UtilityTool> Rows for Page<'_, '_, T> {
     }
 }
 
-/// Draws the header of the utility `definition` alone, as `head` has it, for a section
+/// Draws the header of the utility `utility` alone, as `head` has it, for a section
 /// whose header stays at its tab's top while its page scrolls under it, as History's
 /// does: the caller draws the page apart while it is open, with [`rows`]. Returns what it
 /// asked for, its own ↺ among it, for the caller to carry out.
 pub fn header(
     ui: &mut egui::Ui,
-    definition: &ToolDefinition,
+    utility: &UtilityDefinition,
     head: Head,
     resettable: bool,
 ) -> Vec<Pressed> {
+    let definition = &utility.tool;
     let words = translator(ui.ctx());
     let [title, reset, name] = titles(&words, definition);
     let about = about(&words, definition);
     let (photo, layout) = (head.photo, head.layout);
-    let section = tools::header(definition, &title, &reset, &name, resettable, about, head);
+    let mut section = tools::header(definition, &title, &reset, &name, resettable, about, head);
+    if let Some(slot) = slot(utility) {
+        section = section.slot(slot);
+    }
     let out = section.show_header(ui);
     tools::pressed(ui, definition, &out, photo, layout)
+}
+
+/// What starts `utility`'s header in place of the chevron (decision 115): its own icon,
+/// named in its declaration, no button, a click on it the header's; none for a name the
+/// design system lacks, which the tests refuse.
+fn slot(utility: &UtilityDefinition) -> Option<parts::Slot<'static>> {
+    crate::toolbar::named(utility.icon).map(parts::Slot::Icon)
 }
 
 /// Whether the utility `definition`'s ↺ can run in `state`: as its registry action can,
@@ -597,6 +611,90 @@ mod tests {
         }
     }
 
+    /// Every utility names an icon the design system has (decision 115), the one the
+    /// Toolbar or the tab bar shows for it where there is one, and its header shows it.
+    #[test]
+    fn every_utility_names_an_icon_the_design_system_has() {
+        use apertrust_ui::Icon;
+        let icons: Vec<(&str, Option<Icon>)> = UTILITIES
+            .iter()
+            .map(|utility| (utility.tool.id, crate::toolbar::named(utility.icon)))
+            .collect();
+        assert_eq!(
+            icons,
+            [
+                ("scopes", Some(Icon::Histogram)),
+                ("history", Some(Icon::History)),
+                ("collections", Some(Icon::Library)),
+                ("metadata", Some(Icon::Metadata)),
+                ("info", Some(Icon::Info)),
+                ("styles", Some(Icon::SwatchBook)),
+                ("export", Some(Icon::Export)),
+                ("import", Some(Icon::Import)),
+            ]
+        );
+        // As the Toolbar and the tab bar show them.
+        let toolbar = |id: &str| {
+            let utility = apertrust_tools::utility::utility(id).unwrap();
+            utility
+                .tool
+                .toolbar
+                .iter()
+                .map(|item| item.icon)
+                .collect::<Vec<_>>()
+        };
+        assert!(toolbar("collections").contains(&Some("library")));
+        assert!(toolbar("export").contains(&Some("export")));
+        assert_eq!(crate::actions::ICONS[0].1, Icon::Import);
+        let default = include_str!("../../../data/workspaces/default.toml");
+        assert!(default.contains("id = \"history\"\nicon = \"history\""));
+    }
+
+    /// A utility's header starts with its icon, 16 points in the slot's middle, in place of
+    /// the chevron (decision 115): a texture painted there, hidden from screen readers.
+    #[test]
+    fn a_utility_s_header_shows_its_icon_in_its_slot() {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(320.0, 80.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
+            .build_ui(|ui| {
+                let mirror = crate::mirror::tests::mirror();
+                let (words, mut commands) = (translator(ui.ctx()), Vec::new());
+                let settings = Settings::default();
+                let mut cx = Context {
+                    mirror: Some(&mirror),
+                    settings: &settings,
+                    words: &words,
+                    commands: &mut commands,
+                };
+                section(ui, &mut Sample, &mut cx, Head::default(), false);
+            });
+        harness.run();
+        let header = harness.get_by_label("section-sample").rect();
+        let t = apertrust_ui::Theme::default();
+        let images: Vec<egui::Rect> = (harness.output().shapes.iter())
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default() => {
+                    Some(mesh.calc_bounds())
+                }
+                _ => None,
+            })
+            .collect();
+        // The header's toggle starts `xxs` from the section's edge, its slot `xs`.
+        let left = header.left() - t.spacing.xxs + t.spacing.xs;
+        let slot =
+            egui::Rect::from_x_y_ranges(left..=left + t.sizes.section_slot, header.y_range());
+        let icon = images
+            .iter()
+            .find(|rect| slot.contains_rect(**rect))
+            .expect("an icon in the slot");
+        assert_eq!(icon.size(), egui::vec2(16.0, 16.0));
+        assert!(
+            (icon.center().x - slot.center().x).abs() < 0.5,
+            "{icon:?} in {slot:?}"
+        );
+    }
+
     /// A utility whose page is a plain group holding a custom row, then a collapsible group
     /// holding another.
     static SAMPLE: UtilityDefinition = UtilityDefinition {
@@ -633,6 +731,7 @@ mod tests {
             cursors: &[],
             lives: apertrust_tools::Lives::ToolsPanel,
         },
+        icon: "grid",
         measures: None,
         titles: &[],
         open: &[],
@@ -779,6 +878,7 @@ mod tests {
             cursors: &[],
             lives: apertrust_tools::Lives::ToolsPanel,
         },
+        icon: "grid",
         measures: None,
         titles: &[
             ("first", "export-storage-options"),
@@ -1052,6 +1152,7 @@ mod tests {
             cursors: &[],
             lives: apertrust_tools::Lives::ToolsPanel,
         },
+        icon: "grid",
         measures: None,
         titles: &[],
         open: &[],

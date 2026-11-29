@@ -420,6 +420,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
         cursors: &[],
         lives: crate::Lives::ToolsPanel,
     },
+    icon: "export",
     measures: None,
     titles: &[
         ("storage_options", "export-storage-options"),

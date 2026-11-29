@@ -2821,6 +2821,14 @@ impl Shell {
         self.to_say.push_back(words);
     }
 
+    /// Has screen readers hear what a tool section's `change` did, where it says anything:
+    /// a rocker's click, "Vignetting applied" (decision 115).
+    fn say_change(&mut self, change: &Change, ctx: &egui::Context) {
+        if let Change::Enable { tool, on } = *change {
+            self.say(tools::enable_said(&translator(ctx), tool, on));
+        }
+    }
+
     /// Where the focus goes when `change` took a tool out of the tab shown, where it was at
     /// `at` among the tools `was` lists, its header gone (decisions 83 and 96): moved to a
     /// tab, that tab's icon, or » where it is folded under it; hidden, the next header in
@@ -5383,9 +5391,9 @@ fn open_cache(folder: &Path) -> Option<Arc<Cache>> {
 }
 
 /// The command a tool section's change of the edit's values sends, and what the app
-/// shows of it until a report includes it: `SetControl`, `ResetControl`, `Keep` or
-/// `ResetTool`, or several of them as one `Step { source: You }` (decision 78), each shown
-/// as alone; none for any other change.
+/// shows of it until a report includes it: `SetControl`, `ResetControl`, `Keep`,
+/// `ResetTool` or `Enable`, or several of them as one `Step { source: You }` (decision 78),
+/// each shown as alone; none for any other change.
 fn sent(change: Change) -> Option<(Command, Vec<Pending>)> {
     Some(match change {
         Change::Set {
@@ -5434,6 +5442,13 @@ fn sent(change: Change) -> Option<(Command, Vec<Pending>)> {
                 tool: tool.to_owned(),
             },
             vec![Pending::ResetTool { tool }],
+        ),
+        Change::Enable { tool, on } => (
+            Command::Enable {
+                tool: tool.to_owned(),
+                on,
+            },
+            vec![Pending::Enable { tool, on }],
         ),
         Change::Step(changes) => {
             let (commands, shown): (Vec<_>, Vec<_>) = changes.into_iter().filter_map(sent).unzip();
@@ -6553,6 +6568,7 @@ impl App {
                 | Change::Reset { .. }
                 | Change::Keep { .. }
                 | Change::ResetTool { .. }
+                | Change::Enable { .. }
                 | Change::ApplyPreset { .. }
                 | Change::Action { .. }
                 | Change::Step(_)
@@ -6585,6 +6601,11 @@ impl App {
             | Change::Keep { .. }
             | Change::ResetTool { .. }
             | Change::Step(_)) => self.send_change(change),
+            // A rocker's click, said politely as it is sent (decision 115).
+            Change::Enable { .. } => {
+                self.shell.say_change(&change, ctx);
+                self.send_change(change);
+            }
             // Nothing to show before the session reports it: the option's values are the
             // photo's, which only the session knows.
             Change::ApplyPreset {
@@ -18276,6 +18297,36 @@ mod tests {
         shell.workspace.tab(effects).unwrap().order.clone()
     }
 
+    /// A rocker's click (decision 115) is queued for the polite live region, its tool
+    /// named; a control's change says nothing.
+    #[test]
+    fn a_rocker_s_click_is_said_politely() {
+        let ctx = egui::Context::default();
+        apertrust_ui::install(&ctx, Theme::default());
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+        let set = Change::Set {
+            tool: "vignette",
+            control: "brightness",
+            value: ControlValue::Number(-0.2),
+            done: true,
+        };
+        shell.say_change(&set, &ctx);
+        assert!(shell.to_say.is_empty());
+        for (on, said) in [
+            (true, "Vignetting applied"),
+            (false, "Vignetting turned off"),
+        ] {
+            let enable = Change::Enable {
+                tool: "vignette",
+                on,
+            };
+            shell.say_change(&enable, &ctx);
+            assert_eq!(shell.announced, said);
+            assert_eq!(shell.to_say.back().map(String::as_str), Some(said));
+        }
+        assert_eq!(shell.to_say.len(), 2);
+    }
+
     /// The polite live region that says where the last move took a tool.
     fn announced(harness: &Harness<'_, Editing>) -> String {
         let said = harness.state().shell.announced.clone();
@@ -20584,6 +20635,8 @@ mod tests {
                     control.value = ControlValue::Number(exposure);
                 }
             }
+            // As the session reports it (decision 115).
+            state.edited = state.controls.iter().any(|c| c.value != c.default);
         }
         values.through = through;
         values.live = true;

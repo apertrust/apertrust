@@ -122,9 +122,24 @@ section-toggle = Open or close { $section }. Hold H over it to see the photo wit
 section-tabs = { $section } tabs
 # The tooltip of a tab drawn disabled because nothing is behind it yet.
 section-tab-later = Coming in a later version
-# The description screen readers hear on the section of a tool darktable leaves off on a
-# new photo while it is off (decision 32): it renders nothing until a control changes.
+# The description screen readers hear on the section of a tool every photo runs while the
+# history's end lies before its default step (decision 78), whose rocker is no button.
 section-not-applied = Not applied
+# A processing tool's rocker, at its header's start (decision 115): its name, the same
+# whatever its state, for screen readers, which hear its pressed state apart.
+section-rocker = Apply { $section }
+# What screen readers hear of a rocker as its description: the tool on at its defaults, on
+# with the person's changes, off with none, and turned off keeping them.
+section-rocker-at-defaults = Applied at its defaults
+section-rocker-with-changes = Applied with your changes
+section-rocker-off = Not applied
+section-rocker-kept = Turned off; your changes are kept
+# What screen readers hear first on the header of a tool every photo runs, whose rocker is
+# no button.
+section-always-applied = Always applied
+# Said politely as a rocker turns its tool on or off.
+section-rocker-turned-on = { $section } applied
+section-rocker-turned-off = { $section } turned off
 # What screen readers hear of a fact with no value, which reads "—".
 fact-none = None
 # What screen readers hear as a tool moves in the workspace's layout (decisions 83 and 96):

@@ -41,9 +41,9 @@
 //! place of the chevron, `sizes.section_slot` wide, every title after it at one edge: a
 //! processing tool's [`Rocker`], a target of its own, never opening or closing the section,
 //! or a utility's 16-point icon in `text_secondary`, no button, a click on it the header's,
-//! as a click on a fixed rocker, no button either, is. The rest of the header, but its
-//! buttons, opens and closes the section, tinted `hover` under the pointer. A section given
-//! none keeps the chevron.
+//! as a click on a fixed rocker, or one that is no button, is. The rest of the header, but
+//! its buttons, opens and closes the section, tinted `hover` under the pointer. A section
+//! given none keeps the chevron.
 
 use egui::{
     Align, FontFamily, FontId, Layout, Margin, Rect, Role, Sense, Stroke, Ui, UiBuilder,
@@ -52,8 +52,7 @@ use egui::{
 
 use super::about::{self, About, Asked};
 use super::{
-    IconButton, Rocker, RockerForm, Tabs, focus_ring, focus_shows, icon_colour, icon_lit,
-    pull_down, truncated,
+    IconButton, Rocker, Tabs, focus_ring, focus_shows, icon_colour, icon_lit, pull_down, truncated,
 };
 use crate::i18n::Args;
 use crate::icons::STROKE;
@@ -106,7 +105,7 @@ pub struct SectionOutput {
     /// Whether the header has the focus.
     pub focused: bool,
     /// Its rocker where it is a button, by which its caller gives screen readers its
-    /// description; none for a fixed one or another slot.
+    /// description; none for a fixed one, one that is no button, or another slot.
     pub rocker: Option<egui::Id>,
 }
 
@@ -327,9 +326,10 @@ impl<'a> Section<'a> {
         self
     }
 
-    /// Whether the tool is off and renders nothing, as a switched tool is until a
-    /// control is written (decision 32): nothing more is drawn, and screen readers hear
-    /// "Not applied" (`section-not-applied`) first in the toggle's description.
+    /// Whether the tool renders nothing where its slot does not say so, as a tool every
+    /// photo runs while the history's end lies before its default step, whose rocker is no
+    /// button (decision 115): nothing more is drawn, and screen readers hear "Not applied"
+    /// (`section-not-applied`) first in the toggle's description.
     pub fn not_applied(mut self, off: bool) -> Self {
         self.not_applied = off;
         self
@@ -507,7 +507,7 @@ impl<'a> Section<'a> {
 
         // The slot, at the header's start, before the toggle in the focus order. A rocker
         // that is a button is a target of its own, the toggle starting after it; a fixed
-        // rocker and an icon are the toggle's, drawn under it.
+        // rocker, one that is no button and an icon are the toggle's, drawn under it.
         let slot_rect = Rect::from_min_size(
             pos2(header.left() + t.spacing.xs, header.top()),
             vec2(t.sizes.section_slot, header.height()),
@@ -522,8 +522,8 @@ impl<'a> Section<'a> {
         let after_slot = slot_rect.right() + t.spacing.m;
         let title_x = match self.slot {
             Some(Slot::Rocker(rocker)) => {
-                let form = rocker.form();
-                if form != RockerForm::Fixed {
+                let button = rocker.is_button();
+                if button {
                     // Every point of the header but the slot and the buttons opens and
                     // closes the section: this under the rocker, before the slot, the toggle
                     // after it. It takes no focus, so has no node of its own.
@@ -550,7 +550,7 @@ impl<'a> Section<'a> {
                     pressed.push(SectionAction::Rocker);
                 }
                 on_rocker = response.contains_pointer();
-                if form != RockerForm::Fixed {
+                if button {
                     rocker_id = Some(response.id);
                     toggle_left = slot_rect.right();
                 }
@@ -578,7 +578,11 @@ impl<'a> Section<'a> {
             ui.painter()
                 .set(tint, egui::Shape::rect_filled(header, 0.0, t.colors.hover));
         }
-        if toggle.clicked() || around.as_ref().is_some_and(|a| a.clicked()) {
+        // Never in the slot, where a rocker that cannot run, taking no click, lets it through.
+        let around_clicked = around.as_ref().is_some_and(|a| {
+            a.clicked() && !(a.interact_pointer_pos()).is_some_and(|at| slot_rect.contains(at))
+        });
+        if toggle.clicked() || around_clicked {
             output.actions.push(SectionAction::Toggle);
         }
         toggle.widget_info(|| WidgetInfo::labeled(Role::Button, true, self.title));

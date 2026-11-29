@@ -192,6 +192,26 @@ fn a_click_or_space_on_a_rocker_reports_a_click() {
     assert_eq!(*harness.state(), 2);
 }
 
+/// Off and no button, as a tool every photo runs while the history leaves it out (decision
+/// 115): drawn off, O and the divider, out of the tree, its click the header's.
+#[test]
+fn an_off_rocker_that_is_no_button_is_drawn_off_and_its_click_opens_the_section() {
+    let mut harness = two_with(RockerForm::Off, true);
+    assert!(harness.query_by_label("Apply Vignetting").is_none());
+    let circles = shapes(&harness)
+        .iter()
+        .filter(|shape| matches!(shape, Shape::Circle(_)))
+        .count();
+    assert_eq!(circles, 1, "its O");
+    let rocker = rocker_rect(&harness, &Theme::default());
+    let header = harness
+        .get_by_role_and_label(Role::Button, "Vignetting")
+        .rect();
+    assert!(header.contains_rect(rocker));
+    click_at(&mut harness, rocker.center());
+    assert_eq!(harness.state().tool, vec![SectionAction::Toggle]);
+}
+
 #[test]
 fn a_fixed_rocker_is_no_button_and_takes_no_click() {
     let mut harness = alone(Theme::default(), RockerForm::Fixed, true);
@@ -245,9 +265,15 @@ struct Two {
     tool: Vec<SectionAction>,
     utility: Vec<SectionAction>,
     form: Option<RockerForm>,
+    /// Whether the tool's rocker is no button ([`Rocker::button`]).
+    inert: bool,
 }
 
 fn two(form: RockerForm) -> Harness<'static, Two> {
+    two_with(form, false)
+}
+
+fn two_with(form: RockerForm, inert: bool) -> Harness<'static, Two> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -257,7 +283,9 @@ fn two(form: RockerForm) -> Harness<'static, Two> {
                 let form = two.form.unwrap_or(RockerForm::On);
                 let out: SectionOutput = Section::new("Vignetting", false)
                     .edits()
-                    .slot(Slot::Rocker(Rocker::new(form, "Apply Vignetting")))
+                    .slot(Slot::Rocker(
+                        Rocker::new(form, "Apply Vignetting").button(!two.inert),
+                    ))
                     .show(ui, |_| {});
                 two.tool.extend(out.actions);
                 let out = Section::new("History", false)
@@ -267,6 +295,7 @@ fn two(form: RockerForm) -> Harness<'static, Two> {
             },
             Two {
                 form: Some(form),
+                inert,
                 ..Two::default()
             },
         );

@@ -38,8 +38,10 @@
 //! which the caller turns into its command; the rocker holds no state. To screen readers it
 //! is a toggle button with the name its caller gives, whatever its form, and its pressed
 //! state. A fixed rocker is no button: it reports no click and takes no focus and no plate,
-//! and is not in the tree, read with its header instead, whose click a click on it is. One
-//! that cannot run, while the photo takes no edits, keeps its form and takes no click.
+//! and is not in the tree, read with its header instead, whose click a click on it is; and
+//! so is one its caller makes no button ([`Rocker::button`]), off for a tool every photo
+//! runs while the history leaves it out. One that cannot run, while the photo takes no
+//! edits, keeps its form and takes no click.
 
 use egui::emath::GuiRounding as _;
 use egui::{
@@ -69,6 +71,7 @@ pub struct Rocker<'a> {
     form: RockerForm,
     name: &'a str,
     enabled: bool,
+    button: bool,
     state: Option<ButtonState>,
     id: Option<Id>,
 }
@@ -81,6 +84,7 @@ impl<'a> Rocker<'a> {
             form,
             name,
             enabled: true,
+            button: form != RockerForm::Fixed,
             state: None,
             id: None,
         }
@@ -101,6 +105,21 @@ impl<'a> Rocker<'a> {
         self
     }
 
+    /// Whether it is a button: one that is not is drawn in its form as a fixed rocker is,
+    /// with no plate, no focus and no click, and is not in the tree, a click on it its
+    /// header's. Off and no button, a tool every photo runs while the history's end lies
+    /// before its default step, which the history leaves out, not the edit (decision 115).
+    /// A fixed rocker is never one.
+    pub fn button(mut self, button: bool) -> Self {
+        self.button = button && self.form != RockerForm::Fixed;
+        self
+    }
+
+    /// Whether it is a button, as [`Self::button`] leaves it.
+    pub fn is_button(&self) -> bool {
+        self.button
+    }
+
     /// Draws it in `state` whatever the pointer and the keys do, as the gallery shows each
     /// state.
     pub fn state(mut self, state: ButtonState) -> Self {
@@ -114,15 +133,15 @@ impl<'a> Rocker<'a> {
     }
 
     /// Draws it in a slot of its own; the response is clicked when a click or Space asks
-    /// to turn the tool on or off. A fixed rocker's never is.
+    /// to turn the tool on or off. A fixed rocker's, or one that is no button, never is.
     pub fn show(self, ui: &mut Ui) -> Response {
         let t = theme(ui.ctx());
         let size = vec2(t.sizes.section_slot, t.sizes.section_header);
-        let fixed = self.form == RockerForm::Fixed;
+        let inert = !self.button;
         let enabled =
-            !fixed && self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);
+            !inert && self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);
         let (rect, response) = match self.id {
-            _ if fixed => ui.allocate_exact_size(size, Sense::hover()),
+            _ if inert => ui.allocate_exact_size(size, Sense::hover()),
             None => allocate(ui, size, enabled),
             // A disabled one in a disabled scope, as `allocate` does it.
             Some(id) => {
@@ -147,7 +166,7 @@ impl<'a> Rocker<'a> {
                 touch.hovered = false;
                 touch.pressed = false;
             }
-            if !fixed {
+            if !inert {
                 paint_plate(painter, rect, Plate::Quiet, touch, &t);
             }
             let rocker = Rect::from_center_size(
@@ -162,11 +181,11 @@ impl<'a> Rocker<'a> {
                 t.colors.rocker
             };
             paint(painter, rocker, self.form, line, &t);
-            if !fixed {
+            if !inert {
                 paint_focus(painter, rocker, radius(rocker), touch, &t);
             }
         }
-        if !fixed {
+        if !inert {
             let (name, on) = (self.name, self.form == RockerForm::On);
             response.widget_info(|| WidgetInfo::selected(Role::Button, enabled, on, name));
         }
