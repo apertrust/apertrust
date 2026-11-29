@@ -153,8 +153,9 @@ Port specs, tool pages and code cite these by number.
    - No control sets several parameters.
 4. **A tool that is off is untouched** (decision 32).
    - A tool whose operation every photo runs starts at the photo as first shown, the operation's defaults for it, and is untouched there.
-   - A tool darktable leaves off on a new photo is **switched**: off until a command writes one of its controls, then on with darktable's defaults for the rest, until its reset turns it off. Resetting one control leaves it on.
-   - Nothing else shows that it is off: no dimming, no power button. Its reset is available only once it is on, and screen readers hear "Not applied".
+   - A tool darktable leaves off on a new photo is **switched**: off until a command writes one of its controls, then on with darktable's defaults for the rest, until its reset turns it off and clears its values. Resetting one control leaves it on.
+   - Planned (decision 115): the **rocker** at the start of its header, in place of the chevron, shows whether it is applied, by shape and mark, and a click turns it on or off, keeping its values, one history step; off with any values, it is still untouched. A tool every photo runs has a fixed rocker and is never off. Its reset is available while a control is off its default, on or off.
+   - Until the rocker is built, nothing else shows that it is off: no dimming. Its reset is available only once it is on, and screen readers hear "Not applied".
 5. **darktable's page, as darktable has it** (decisions 2 and 29). There is no Advanced controls toggle in the first pass.
    - A processing tool starts closed, as darktable's processing modules start collapsed, and so does Export, while Collections, Scopes and History start open, each declared in its `ToolDefinition` (`open_at_first`, decision 93); a tool's open state, once the person changes it, is kept in settings, never in the edit.
    - darktable's section labels are **plain groups**, each a title over the rows it holds, always open (decision 100).
@@ -206,9 +207,12 @@ stateDiagram-v2
     Off --> On: a command writes one of its controls
     On --> On: a control moved, or one control reset
     On --> Off: the tool's reset
+    On --> Kept: turned off, its values kept (planned)
+    Kept --> On: turned on, or a control written
+    Kept --> Off: the tool's reset
 ```
 
-Off, it renders as no edit. On, every control it was not given takes darktable's default.
+Off, it renders as no edit, and so does Kept, off with the values it keeps (planned, [0115](../decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). On, every control it was not given takes darktable's default, or the value it kept.
 
 Built for the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each at version 2 (`ProcessingDefinition::switched`). A version 1 edit migrates on where it rendered something, its values as they were, and off, its values dropped, where it rendered nothing. The other tools marked switched in the tables are switched as they are built.
 
@@ -295,7 +299,7 @@ A first-pass tool's table needs only the rows every table has (below) and the da
 
 **A switched tool** ([rule 4](#the-rules), decision 32) has these in place of the defaults, first step and moved-and-reset rows, numbered after the tool's last, a withdrawn row's number left unused, and no row at zero for its controls:
 
-- **Off:** untouched, or with controls only kept, the tool renders byte-identical to no edit, its plan and cache keys too, on every image.
+- **Off:** untouched, or with controls only kept, the tool renders byte-identical to no edit, its plan and cache keys too, on every image; planned (decision 115), turned off with any values too, and turned off and on again it renders as before it was turned off.
 - **On at darktable's defaults:** the tool's defaults, each made explicit, bind its operations' defaults for the photo exactly (`check::switched_defaults`, on the CPU), so the tool on and untouched is darktable's new instance.
 - **First step:** the tool on at darktable's defaults, against no edit: darktable's behaviour, measured and reported without a bound.
 - **Moved and reset:** each control moved, then the tool's reset (`ResetTool`), renders byte-identical to no edit, the tool off; each moved control reset alone (`ResetControl`) leaves the tool on, rendering as on at darktable's defaults.
