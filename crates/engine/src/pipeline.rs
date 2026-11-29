@@ -1437,7 +1437,7 @@ pub(crate) fn detail_bytes(detail: &Plan) -> u64 {
 /// a detail taking `detail` bytes of its own (decision 99): where the detail is what takes
 /// them past the budget, the budget less the detail and every buffer of `fitted` but
 /// demosaic's full-resolution image, so that image gives way first and the viewport tiles,
-/// its tiles within what is left (decision 12). `None` where both fit; where `fitted` alone
+/// its tiles within what is left (decision 12), never less than [`tiles_floor`] gives. `None` where both fit; where `fitted` alone
 /// passes the budget, as it then does at Fit, its tiling decided by demosaic's image
 /// alone (decision 14), and keeps its plan; where it tiles already; and where an
 /// operation keeps a whole-image result at full resolution, which a tiled viewport
@@ -1458,10 +1458,25 @@ pub(crate) fn fitted_beside(fitted: &Plan, detail: u64, limits: &Limits) -> Opti
         return None;
     }
     let others = fitted.bytes() - full.buffer_size();
+    let budget = limits.budget.saturating_sub(detail + others);
     Some(Limits {
-        budget: limits.budget.saturating_sub(detail + others),
+        budget: tiles_floor(budget, full.buffer_size()),
         ..*limits
     })
+}
+
+/// The share of demosaic's full-resolution image a fitted viewport's tiles beside a
+/// detail always get, a sixteenth: 70 tiles of about 950 pixels on a 61 MP photo, where
+/// nothing left made 14,751 of 66 pixels, 191,821 passes a frame (#839). It adds at most
+/// that to what the detail takes past the budget, which is logged.
+const TILES_FLOOR_SHARE: u64 = 16;
+
+/// `budget` for a fitted viewport's tiles beside a detail, of an image of `full` bytes:
+/// at least [`TILES_FLOOR_SHARE`] of it, and under it, so that the viewport still tiles.
+fn tiles_floor(budget: u64, full: u64) -> u64 {
+    budget
+        .max(full / TILES_FLOOR_SHARE)
+        .min(full.saturating_sub(1))
 }
 
 /// Whether a viewport needs tiles (decision 14): when its full-resolution part needs a
@@ -6156,6 +6171,9 @@ mod tests {
         demosaics: bool,
         passes: Vec<Pass>,
         scratch: Vec<Scratch>,
+        /// A scratch buffer of this many bytes for each pixel of its input, after
+        /// `scratch`, as demosaic's planes are.
+        scratch_per_pixel: Option<u32>,
         image_default: Option<f32>,
         /// What it answers to `tiles_whole_image_passes`.
         tiles: bool,
@@ -6229,6 +6247,9 @@ mod tests {
                 prepared.passes = self.passes.clone();
             }
             prepared.scratch = self.scratch.clone();
+            if let Some(bytes) = self.scratch_per_pixel {
+                prepared.scratch.push(Scratch::per_pixel(input, bytes));
+            }
             if let (true, Some(full)) = (self.estimates, image.full_resolution) {
                 (prepared.passes, prepared.scratch) = estimate(&full, input);
             }
@@ -6322,6 +6343,7 @@ mod tests {
             demosaics: false,
             passes: Vec::new(),
             scratch: Vec::new(),
+            scratch_per_pixel: None,
             image_default: None,
             tiles: false,
             estimates: false,
@@ -7177,6 +7199,60 @@ mod tests {
         let (estimating, own) = sizes(&estimating);
         let budget = estimating.bytes() + own - 1;
         assert_eq!(fitted_beside(&estimating, own, &within(budget)), None);
+    }
+
+    #[test]
+    fn a_fitted_viewport_beside_a_detail_never_tiles_below_its_floor() {
+        // Demosaic's planes at full resolution, 16 bytes a pixel, which the untiled plan
+        // holds and the tiled one only a tile's worth of, and a detail larger than
+        // demosaic's image, as a round's whole-image results are. With no budget left
+        // beside the detail, the tiles still get a sixteenth of demosaic's image: tiles
+        // larger than with nothing, and the floor adding at most that to what the detail
+        // takes past the budget (#839).
+        let image = ImageContext::full(1000, 700);
+        let sensor = ImageDesc::new(1000, 700, Format::Mosaic16);
+        let pipe = Pipe::Viewport {
+            width: 300,
+            height: 200,
+        };
+        let [prepare_raw, mut demosaic, exposure, tone] = tiled_chain();
+        demosaic.scratch_per_pixel = Some(16);
+        let chain = [&prepare_raw, &demosaic, &exposure, &tone];
+        let instances: Vec<Instance> = chain.iter().map(|&op| instance(op)).collect();
+        let plan = |budget| {
+            let limits = Limits {
+                budget,
+                ..Limits::NONE
+            };
+            super::plan(&instances, &image, sensor, pipe, &limits).unwrap()
+        };
+        let fitted = plan(Limits::NONE.budget);
+        assert!(fitted.tiled.is_none());
+        let full = fitted.operations[fitted.cached[0]]
+            .output_desc
+            .buffer_size();
+        let own = full + (1 << 20);
+        let budget = fitted.bytes();
+        let within = Limits {
+            budget,
+            ..Limits::NONE
+        };
+        let given = fitted_beside(&fitted, own, &within).expect("the detail passes the budget");
+        assert_eq!(given.budget, full / 16, "the tiles' floor alone");
+        let floored = plan(given.budget);
+        let nothing = plan(0);
+        assert!(floored.tiled.is_some() && nothing.tiled.is_some());
+        let passes = |plan: &Plan| plan.passes().count();
+        assert!(
+            passes(&floored) < passes(&nothing),
+            "larger tiles: {} passes, against {}",
+            passes(&floored),
+            passes(&nothing)
+        );
+        // Past the budget by at most the detail's own overrun, `own + others - budget`, and
+        // the floor: the fitted pipeline beside it holds its other buffers and the tiles.
+        let others = budget - full;
+        assert!(floored.bytes() <= others + full / 16);
     }
 
     #[test]
