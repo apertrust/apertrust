@@ -1162,6 +1162,7 @@ settings-group-tools-panel = Tools panel
 settings-group-hardware-acceleration = Hardware acceleration
 settings-group-diagnostics = Diagnostics
 settings-group-cache = Cache
+settings-group-cards = Cards
 # Each setting's row, by the setting's id, its dots and underscores as hyphens; a row's
 # -help, where it has one, is its label's tooltip.
 setting-theme-label = Theme
@@ -1195,6 +1196,13 @@ setting-import-default-folder-label = Default folder
 setting-import-default-folder-help = Where an import goes when no folder is open; its folders are also searched for photos imported before.
 setting-import-subfolder-label = Subfolder
 setting-import-subfolder-help = The folder each import makes inside Folder; empty puts the photos straight in.
+# Import's Cards group (decision 85): what the app does as a camera card comes in. Import…
+# is the Toolbar's and Collections' button; Import, the window it opens.
+setting-import-card-connected-label = When a card is connected
+setting-import-card-connected-help = Do nothing: nothing shows a card coming in. Mark Import: while a card with photos not imported is in, Import… has a dot, and Import opens with the card chosen. Open Import: as a card with photos not imported comes in, Import opens by itself with the card chosen, unless a dialog is open; then the card is only marked.
+setting-import-card-connected-option-nothing = Do nothing
+setting-import-card-connected-option-mark = Mark Import
+setting-import-card-connected-option-open = Open Import
 setting-browser-square-thumbnails-label = Square thumbnails
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an

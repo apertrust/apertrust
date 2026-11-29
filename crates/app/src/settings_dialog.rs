@@ -1550,8 +1550,8 @@ mod tests {
     }
 
     /// Import's Folders group: Default folder and Subfolder, each a pattern field with its
-    /// help as its label's tooltip, and none of the rows that come later; a pattern typed is
-    /// set at once.
+    /// help as its label's tooltip, then the Cards group, and none of the rows that come
+    /// later; a pattern typed is set at once.
     #[test]
     fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
         let mut harness = dialog();
@@ -1565,14 +1565,22 @@ mod tests {
             "Naming",
             "File name pattern",
             "Keep original file name",
+            "Cards",
+            "When a card is connected",
             "Window",
-            "Card",
         ];
         let labels: Vec<String> = (harness.get_all_by_role(Role::Label))
             .filter_map(|node| node.accesskit_node().value())
             .filter(|name| words.contains(&name.as_str()))
             .collect();
-        assert_eq!(labels, ["Folders", "Default folder", "Subfolder"]);
+        let shown = [
+            "Folders",
+            "Default folder",
+            "Subfolder",
+            "Cards",
+            "When a card is connected",
+        ];
+        assert_eq!(labels, shown);
         let fields: Vec<(String, String)> = (harness.get_all_by_role(Role::TextInput))
             .filter_map(|node| {
                 let node = node.accesskit_node();
@@ -1611,6 +1619,45 @@ mod tests {
             .type_text("Day");
         harness.run();
         let set = Change::Set("import.subfolder", "Day".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+    }
+
+    /// Import's Cards group: When a card is connected, a combo box at Mark Import, its
+    /// options Do nothing, Mark Import and Open Import, its help saying what each does as
+    /// its label's tooltip; each choice is set at once.
+    #[test]
+    fn the_import_page_shows_when_a_card_is_connected_under_cards() {
+        const ROW: &str = "When a card is connected";
+        let mut harness = dialog();
+        harness.get_by_label("Import").click();
+        harness.run();
+        let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+        let value = combo.accesskit_node().value();
+        assert_eq!(value.as_deref(), Some("Mark Import"));
+        harness.get_by_role_and_label(Role::Label, ROW).hover();
+        harness.run_steps(30);
+        harness.get_by_label(
+            "Do nothing: nothing shows a card coming in. Mark Import: while a card with photos \
+             not imported is in, Import… has a dot, and Import opens with the card chosen. \
+             Open Import: as a card with photos not imported comes in, Import opens by \
+             itself with the card chosen, unless a dialog is open; then the card is only \
+             marked.",
+        );
+        harness.event(Event::PointerGone);
+        harness.get_by_role_and_label(Role::ComboBox, ROW).click();
+        harness.run();
+        for option in ["Do nothing", "Mark Import", "Open Import"] {
+            harness.get_by_label(option);
+        }
+        harness.get_by_label("Open Import").click();
+        harness.run();
+        let set = Change::Set("import.card_connected", "open".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+        choose(&mut harness, ROW, "Do nothing");
+        let set = Change::Set("import.card_connected", "nothing".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+        choose(&mut harness, ROW, "Mark Import");
+        let set = Change::Set("import.card_connected", "mark".into());
         assert_eq!(harness.state().changes.last(), Some(&set));
     }
 
@@ -3412,8 +3459,9 @@ mod tests {
         results.unwrap();
     }
 
-    /// Import's Folders group, its two pattern fields at their defaults, in both themes and
-    /// the pseudo-locale, whose longer words show what a label leaves.
+    /// Import's Folders group, its two pattern fields at their defaults, and its Cards group,
+    /// When a card is connected at Mark Import, in both themes and the pseudo-locale, whose
+    /// longer words show what a label leaves.
     #[test]
     fn the_import_page_in_both_themes_and_the_pseudo_locale() {
         let mut results = egui_kittest::SnapshotResults::new();

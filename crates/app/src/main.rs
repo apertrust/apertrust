@@ -2084,6 +2084,11 @@ struct Shell {
     /// The card in with new photos, as the mirror last told it: the dot on Import…, and the
     /// card Import chooses as it opens (decision 85).
     card: Option<import::cards::Card>,
+    /// What the app does as a card comes in, `import.card_connected` (decision 85).
+    card_connected: import::cards::CardConnected,
+    /// The card Import opens by itself for, newly in, by its mount point, chosen in place
+    /// of the card marked while Open Import runs Import… for it ([`App::open_import_for`]).
+    card_come: Option<PathBuf>,
     /// The photos each import this app started has landed so far, by its command's
     /// number, its own or Try again's, the copies' paths: where it ends with one, its
     /// destination opens (decision 85).
@@ -2370,6 +2375,8 @@ impl Shell {
             import_given: Vec::new(),
             folder_open: None,
             card: None,
+            card_connected: settings.card_connected,
+            card_come: None,
             landed: HashMap::new(),
             sheet_order: task::order(linux_desktop().as_deref()),
             adding_at: 0,
@@ -3033,6 +3040,7 @@ impl Shell {
             sheet_column: self.sheet_column,
             import_window: self.import_window,
             import_opens: self.import_opens,
+            card_connected: self.card_connected,
             import: self.import.clone(),
         }
     }
@@ -4432,9 +4440,9 @@ impl Shell {
 
     /// Asks for the Import window (decisions 85, 86 and 113) with the import settings kept,
     /// its tool's groups as the person left them, the keys `--conf` gives and Source's place
-    /// and folder last used, which the app opens ([`App::open_task`]). It never acts on what
-    /// is open, one photo and folder mode alike, but `$(FOLDER.OPEN)` is the folder the
-    /// Browser shows.
+    /// and folder last used, which the app opens ([`App::open_task`]), choosing the card
+    /// Open Import opens it for, else the card marked. It never acts on what is open, one
+    /// photo and folder mode alike, but `$(FOLDER.OPEN)` is the folder the Browser shows.
     fn open_import(&mut self) {
         let places = Places {
             open_folder: self.folder_open.clone(),
@@ -4446,7 +4454,8 @@ impl Shell {
             .get(apertrust_tools::utility::import::ID)
             .cloned())
         .unwrap_or_default();
-        let card = self.card.as_ref().map(|card| card.mount_point.as_path());
+        let marked = self.card.as_ref().map(|card| card.mount_point.as_path());
+        let card = self.card_come.as_deref().or(marked);
         let tool = import::tool::Tool::new(settings)
             .groups(groups)
             .given(self.import_given.iter().cloned())
@@ -5321,8 +5330,10 @@ impl Shell {
         self.rating_notes.clone_from(&settings.rating_notes);
         apertrust_ui::components::set_rating_notes(ctx, self.rating_notes.clone());
         // Settings › Import's default folder and Subfolder, which the Import tool opens with
-        // next.
+        // next, and When a card is connected, which the app follows at its next drain
+        // ([`App::follow_cards`]).
         self.import.clone_from(&settings.import);
+        self.card_connected = settings.card_connected;
         ctx.request_repaint();
     }
 }
@@ -5804,15 +5815,39 @@ impl App {
     /// would send them now, where the folders they resolve to changed since last sent, as
     /// at the start, or where `again`, an import having ended, so each card's count follows
     /// (decision 85). The cards mirrored stay, the new watch's counts replacing theirs.
+    /// With When a card is connected at Do nothing, the watch stops and no card is kept, so
+    /// none is marked, and those in are told anew, as at the start, once another choice
+    /// watches again.
     fn follow_cards(&mut self, again: bool) {
+        let chosen = self.shell.card_connected;
+        if chosen == import::cards::CardConnected::Nothing {
+            self.mirror.cards = import::cards::Cards::default();
+        }
         let places = Places {
             open_folder: self.mirror.folder.shown().map(Path::to_owned),
             ..self.places.clone()
         };
         let trees = import::trees(&self.shell.import.settings(places));
-        if let Some(command) = import::cards::watch(&mut self.cards_watched, trees, again) {
+        let watched = &mut self.cards_watched;
+        if let Some(command) = import::cards::watch(watched, trees, again, chosen) {
             self.session.send(command);
         }
+    }
+
+    /// Opens Import with the card at `root` chosen, as Import… does, for a card newly in
+    /// while When a card is connected says Open Import (decision 85), where Import is free
+    /// to open ([`import_free`]); else the card is only marked. The start window closed on
+    /// the Mac shows again for it, as for Import… chosen in the menus.
+    fn open_import_for(&mut self, root: Option<PathBuf>, ctx: &egui::Context) {
+        let free = import_free(&self.state(ctx), self.dialogs.dialog_shown());
+        let chosen = self.shell.card_connected;
+        let Some(root) = import::cards::opens(chosen, root, free) else {
+            return;
+        };
+        self.reveal(ctx);
+        self.shell.card_come = Some(root);
+        self.run_actions([ActionId::IMPORT], ctx, &[]);
+        self.shell.card_come = None;
     }
 
     /// Does what Settings › Storage asked: the sizes, a Clear, whose button stays disabled
@@ -10237,6 +10272,13 @@ impl eframe::App for App {
         for (task, asked) in taken.tasks {
             self.shell.task_asked(task, asked, &mut self.mirror.jobs);
         }
+        // A card newly in with new photos opens Import by itself where When a card is
+        // connected says so: after what a dialog closing changed is applied, so Import opens
+        // with the settings last chosen and never after Do nothing.
+        let came = self.mirror.cards.take_came();
+        if came.is_some() {
+            self.open_import_for(came, ctx);
+        }
         self.show_storage();
         for action in taken.jobs {
             self.jobs_action(action, ctx);
@@ -11196,6 +11238,16 @@ fn with_dialogs(mut state: State, asking: bool, shown: Option<dialog_host::Shown
         state.dialog_window |= shown.focused && shown.form != dialog_host::Form::Sheet;
     }
     state
+}
+
+/// Whether Import may open by itself for a card newly in (decision 85): where Import… can
+/// run in `state`, no dialog, alert or task up, and no dialog's window `shown`, Settings'
+/// on the Mac among them, so it never takes the place of a window the person works in.
+/// The jobs and the log windows, beside which Import… opens too, and the start window are
+/// no reason: Import opens in a window of its own from it.
+fn import_free(state: &State, shown: Option<dialog_host::Shown>) -> bool {
+    let import = actions::action(ActionId::IMPORT).is_some_and(|a| a.enabled(state));
+    import && shown.is_none()
 }
 
 /// What Close Window runs on the main window, where it has the focus, in `state`
@@ -33667,6 +33719,26 @@ mod tests {
         window.key_press(Key::Escape);
         window.run();
         assert!(host.0.borrow().closing);
+    }
+
+    /// Decision 85: Open Import opens Import by itself where Import… can run and no window
+    /// of the host's is up, the start window included; never under a dialog, a task window
+    /// or a sheet, beside a modeless dialog (Settings on the Mac), focused or not, nor while
+    /// an alert or the open dialog asks; the jobs and the log windows are no dialog's.
+    #[test]
+    fn import_opens_by_itself_only_where_nothing_is_up() {
+        use dialog_host::Form;
+        let state = actions::tests::everything();
+        assert!(import_free(&state, None));
+        assert!(import_free(&in_start(state), None));
+        for form in [Form::Modal, Form::Sheet, Form::Modeless] {
+            for focused in [true, false] {
+                let shown = Some(dialog_host::Shown { form, focused });
+                let state = with_dialogs(state, false, shown);
+                assert!(!import_free(&state, shown), "{form:?} {focused}");
+            }
+        }
+        assert!(!import_free(&with_dialogs(state, true, None), None));
     }
 
     /// Decision 113: with a task window focused, as the host reports it, exactly these
