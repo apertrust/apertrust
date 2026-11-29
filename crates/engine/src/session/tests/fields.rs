@@ -166,6 +166,32 @@ fn two_changes_of_one_field_undo_and_redo_in_turn() {
     remove(&path);
 }
 
+/// A rating followed in one turn by its photo's `Close`, or by another photo's `Open`, tells
+/// its `Rated` as the photo closes, which the turn's end finds closed.
+#[test]
+fn a_rating_in_the_turn_its_photo_closes_is_told() {
+    let path = scratch("rate-closing");
+    let other = scratch("rate-closing-other");
+    let mut driven = Driven::new(&[&Sample]);
+    for (stars, leaving) in [(3, Command::Close), (5, Command::Open(other.clone()))] {
+        driven.open(&path);
+        let events = driven.run([rate(RatingChange::Stars(stars)), leaving]);
+        let told: Vec<_> = (events.iter())
+            .filter_map(|event| match event {
+                Event::Rated { photo, rating } => Some((photo.as_path(), *rating)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [(path.as_path(), rated(stars, false, 0))],
+            "{events:?}"
+        );
+    }
+    remove(&path);
+    remove(&other);
+}
+
 /// A newer file taken in that changes the open photo's rating tells it, `Rating` and
 /// `Rated`, as a command does: its later stars win, the session's label kept.
 #[test]

@@ -215,7 +215,8 @@ pub enum Command {
     /// Close the photo open, as File › Close does, and cancel the open under way, whose
     /// events a client drops by their number: its edit saved first where anything in it is
     /// not on disk yet, reported [`Event::Saved`] or failed as any write is, and nothing
-    /// else sent of it. With none open, nothing.
+    /// else sent of it but [`Event::Rated`] where a command before it in the turn changed
+    /// its rating. With none open, nothing.
     Close,
     /// The most physical pixels the photo may be shown in.
     Resize { width: u32, height: u32 },
@@ -1177,7 +1178,8 @@ pub enum Event {
     /// a newer file taken in.
     Metadata(MetadataState),
     /// A photo's rating changed, as its write was handed over, so a client's cell follows:
-    /// the open photo's in the turn that changed it, after its `Rating`.
+    /// the open photo's in the turn that changed it, after its `Rating`, or as the turn
+    /// closes it.
     Rated {
         photo: PathBuf,
         rating: Rating,
@@ -4338,6 +4340,7 @@ impl Engine {
                     // Selected alone, unless it is selected already.
                     let active = self.active().map(Path::to_owned);
                     self.selection.opening(&path, active.as_deref());
+                    events.extend(self.rated_closing(&rating));
                     events.extend(self.open(path, self.applied, at));
                     (values, render, save, cancelled) = (false, false, false, false);
                     answer = false;
@@ -4345,10 +4348,11 @@ impl Engine {
                     Ok(())
                 }
                 // Its edit is saved and the photo dropped: nothing more is said of it but
-                // its picker turning off.
+                // its picker turning off and a rating the turn changed.
                 Command::Close => {
                     self.picker_off(&mut events);
                     self.pickers.forget_photo();
+                    events.extend(self.rated_closing(&rating));
                     events.extend(self.close_saving());
                     (values, render, save, cancelled) = (false, false, false, false);
                     answer = false;
@@ -4480,6 +4484,7 @@ impl Engine {
                         Ok(change @ (Active::Closes | Active::Opens(_))) => {
                             self.picker_off(&mut events);
                             self.pickers.forget_photo();
+                            events.extend(self.rated_closing(&rating));
                             match change {
                                 Active::Opens(path) => {
                                     events.extend(self.open(path, self.applied, at));
