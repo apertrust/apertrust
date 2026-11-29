@@ -14,6 +14,9 @@ crates/app/src/window.rs
 crates/app/src/window/**
 packaging/**
 
+# The GPU's memory, read through Vulkan on Linux and Windows.
+crates/gpu-memory/**
+
 # Paths, files and folders.
 crates/app/src/opening.rs
 crates/app/src/opening/**

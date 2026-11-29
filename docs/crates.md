@@ -43,6 +43,7 @@ flowchart TD
     engine --> raw
     engine --> plugin
     engine --> color
+    engine --> gpumemory[apertrust-gpu-memory]
     engine --> base
     engine -.-> operations
     operations --> op["apertrust-op-&lt;id&gt;"]
@@ -1353,6 +1354,13 @@ On every platform, `reduce_motion` reads the system's preference for less motion
 **Planned** (decision 41): Windows' task dialog; X11's `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL`. The main window's shadow hidden while tiled, once winit reports it (decision 39). With MCP (decision 108, Phase 6): the app's side of the assistants' channel beside the hand-off, `apertrust-mcp`'s checks of the server placed with that crate by decision 65's rule, so it never links the window's code: Windows' pipe `\\.\pipe\apertrust-mcp-<hash>` with `PIPE_REJECT_REMOTE_CLIENTS`, a security descriptor for the current user alone and the client's token checked, and macOS's per-user temporary folder (`confstr(_CS_DARWIN_USER_TEMP_DIR)`) and a socket peer's user (`getpeereid`), where the standard library has none ([session-protocol.md](session-protocol.md#the-local-channel)).
 
 **Planned for Android** (decision 122): an `android` module reached through JNI (the `jni` crate): `ANDROID_ID` for the machine id, the volumes Android reports (`StorageManager`) as Import's sources, the system's folder and file pickers' choices mapped to paths, the memory for the check at start, All files access's state and the system's screen for it, and the system bars' insets.
+
+## apertrust-gpu-memory
+
+The GPU's memory as its driver reports it, which wgpu does not (decision 117): an FFI crate that may use `unsafe`, the engine's only way to the GPU's memory.
+
+- **`heaps(adapter)`:** each Vulkan heap's size, whether it is device-local, and `VK_EXT_memory_budget`'s budget and usage for this process, read through wgpu's hal layer (`Adapter::as_hal`) from the adapter's physical device, read-only, wgpu still making and freeing every buffer; or why not, on another backend than Vulkan, or a device without Vulkan 1.1 or the extension. The extension is asked of the device itself: wgpu leaves it out of its own list on RADV, whose usage counts an imported dmabuf in the wrong heap once it is freed (gfx-rs/wgpu#9742). Linux and Windows; on macOS, which has no Vulkan backend, always why not.
+- **Planned:** Direct3D 12's `QueryVideoMemoryInfo` and Metal's `recommendedMaxWorkingSetSize`, so Windows' default backend and the Mac measure too.
 
 ## Operation crates
 

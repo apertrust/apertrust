@@ -424,6 +424,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-gpu-memory"
+version = "0.0.0"
+dependencies = [
+ "ash",
+ "wgpu",
+]
+
+[[package]]
 name = "apertrust-library"
 version = "0.0.0"
 dependencies = [

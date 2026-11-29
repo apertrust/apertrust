@@ -127,6 +127,12 @@ Decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland). `apertrust-dis
 
 - **Not used:** smithay-client-toolkit's shared-memory pool, which would make it a direct dependency pinned to winit's exact version; a patched winit from a fork, a git dependency `deny.toml`'s `unknown-git` refuses and off crates.io.
 
+### The GPU's memory budget: ash
+
+Decision 117. `apertrust-gpu-memory` reads each Vulkan heap's size, budget and usage (`VK_EXT_memory_budget`) through wgpu's hal layer, with ash 0.38 (MIT OR Apache-2.0) for Vulkan's types and calls: the version wgpu-hal brings already, so nothing more is built or shipped, on Linux and Windows alone.
+
+- **Not used:** amdgpu's sysfs counters, AMD on Linux alone, every process's use together; wgpu's `MemoryBudgetThresholds`, which fails an allocation past a share of the budget but reports nothing to plan with.
+
 ### The session protocol on the wire: serde and serde_json
 
 The session protocol's types derive serde's `Serialize` and `Deserialize` (decision 108; [session-protocol.md](session-protocol.md#where-it-lives)), so serde, with its `derive` and `rc` features, is a plain dependency, behind no feature, of the seven crates whose types the protocol carries: the engine, base, plugin, raw, tools, library and export; the design system had it already. `rc` serializes the `Arc` fields, a thumbnail's pixels, the vectorscope's colours and the history's steps, each read back as an `Arc` of its own. serde_json (MIT OR Apache-2.0) is a dev-dependency of the engine and base alone, for the round-trip tests, shipped in no build; the MCP adapter is to make it a dependency of its own (decision 108).
