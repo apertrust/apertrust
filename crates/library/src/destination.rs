@@ -231,7 +231,8 @@ pub fn folder_pattern<'a>(
 /// The Pictures folder `places` give, else the home folder's `Pictures`, as darktable's
 /// variables take it (`_init_expansion`: `g_get_user_special_dir`, else the home and
 /// `Pictures`); `None` with neither. The check's trees ([`crate::imported::tree_root`]) take
-/// it too, so the check walks the folder the copy lands in.
+/// it too, so the check walks the folder the copy lands in, and so do Export's names, in
+/// the engine.
 pub fn pictures(places: &Places) -> Option<PathBuf> {
     (places.pictures.clone()).or_else(|| places.home.as_ref().map(|home| home.join("Pictures")))
 }
