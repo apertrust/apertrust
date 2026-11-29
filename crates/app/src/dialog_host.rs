@@ -939,6 +939,11 @@ impl AppDialogs {
         self.host.raise();
     }
 
+    /// The dialog's window open, if one is, the jobs and the log windows left out.
+    pub fn dialog_shown(&self) -> Option<Shown> {
+        self.host.shown()
+    }
+
     /// The windows open, as one: the dialog's form, which is what keeps the main window's
     /// input, and the focus if any window has it. The jobs and the log window are modeless.
     pub fn shown(&self) -> Option<Shown> {

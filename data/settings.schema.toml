@@ -1071,6 +1071,21 @@ kind = "text"
 default = "no_name"
 applies = "at-once"
 
+# When a card is connected (decision 85, step 20c; docs/gui.md, The Toolbar), Settings ›
+# Import's Cards group: nothing, the cards not watched at all; mark, the default, a dot on
+# the Toolbar's and Collections' Import… while a card with photos not imported is in, Import
+# opening with it chosen; or open, Import opening by itself with a card newly in chosen,
+# where Import… can run and no dialog is up, the card marked otherwise. The app's alone: the
+# CLI watches no card.
+[import.card_connected]
+owner = "app"
+kind = "choice"
+type = "crate::import::cards::CardConnected"
+default = "mark"
+applies = "at-once"
+page = "import"
+group = "cards"
+
 # Whether Discard History asks first, darktable's "ask before discarding history"
 # (ask_before_discard; docs/history.md, In the app): its Don't ask again turns it off. An
 # edit part of whose history cannot be read asks whatever it says, since nothing undoes

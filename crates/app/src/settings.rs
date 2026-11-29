@@ -169,6 +169,7 @@ use apertrust_ui::{Builtin, Locale};
 use apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
 
 use crate::export::Values;
+use crate::import::cards::CardConnected;
 use registry::*;
 
 /// The app's settings as the settings schema declares them, generated from it by
@@ -285,6 +286,9 @@ pub struct Settings {
     /// Where Import opens, in its window or inside the main window, `import.window`
     /// (decision 114).
     pub import_opens: ImportWindow,
+    /// What the app does as a card comes in, `import.card_connected`, Settings › Import's
+    /// When a card is connected (decision 85).
+    pub card_connected: CardConnected,
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,
 }
@@ -433,6 +437,7 @@ impl Default for Settings {
             sheet_column: IMPORT_COLUMN_WIDTH.default(),
             import_window: None,
             import_opens: IMPORT_WINDOW.default(),
+            card_connected: IMPORT_CARD_CONNECTED.default(),
             import: Import::default(),
         }
     }
@@ -540,6 +545,7 @@ impl Settings {
             sheet_column: store.get(&IMPORT_COLUMN_WIDTH),
             import_window: store.get(&IMPORT_WINDOW_SIZE),
             import_opens: store.get(&IMPORT_WINDOW),
+            card_connected: store.get(&IMPORT_CARD_CONNECTED),
             import: Import::read(store),
         }
     }
@@ -641,6 +647,9 @@ impl Settings {
         }
         if s.import_opens != was.import_opens {
             store.set(&IMPORT_WINDOW, s.import_opens);
+        }
+        if s.card_connected != was.card_connected {
+            store.set(&IMPORT_CARD_CONNECTED, s.card_connected);
         }
         if s.import != was.import {
             s.import.write(store, &was.import);
@@ -1738,6 +1747,7 @@ mod tests {
             sheet_column: 512.0,
             import_window: Some([1100.0, 700.0]),
             import_opens: ImportWindow::Inside,
+            card_connected: CardConnected::Open,
             import: Import {
                 base_folder: "/Volumes/Photos NAS".to_owned(),
                 default_folder: "$(PICTURES_FOLDER)/Studio".to_owned(),
@@ -1910,6 +1920,7 @@ mod tests {
                 sheet_column: 440.0,
                 import_window: None,
                 import_opens: ImportWindow::Separate,
+                card_connected: CardConnected::Mark,
                 import: Import::default(),
             }
         );
@@ -2054,6 +2065,7 @@ ask_before_discard = false
 
 [import]
 base_folder = \"/Volumes/Photos NAS\"
+card_connected = \"open\"
 column_width = 512
 default_folder = \"$(PICTURES_FOLDER)/Studio\"
 folder = \"/Volumes/EOS_DIGITAL/DCIM\"
