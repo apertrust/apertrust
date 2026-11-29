@@ -679,17 +679,6 @@ length = 2
 optional = true
 applies = "at-once"
 
-# Where Import opens (decision 114; docs/gui.md, Import inside the main window): in a
-# window of its own, the default, or inside the main window, over the dimmed view below
-# the Toolbar. It counts as Import opens. Its row on Settings › Import, Open Import, comes
-# with that page's rows; until then `--conf import.window=inside`.
-[import.window]
-owner = "app"
-kind = "choice"
-type = "apertrust_ui::components::ImportWindow"
-default = "separate"
-applies = "at-once"
-
 # The Import tool's Source as last used (decision 85; docs/gui.md, The Import tool): the
 # place, a volume's mount point or Pictures or Home, and the folder in its tree, each a
 # path, empty for none. The sheet opens on a card where one is in, else on these.
@@ -1085,6 +1074,20 @@ default = "mark"
 applies = "at-once"
 page = "import"
 group = "cards"
+
+# Open Import (decision 114; docs/gui.md, Import inside the main window), Settings ›
+# Import's Window group: separate, the default, Import in a window of its own, or inside,
+# inside the main window, over the dimmed view below the Toolbar. It counts as Import
+# opens, since Import and Settings are never open at once. Drawn disabled in Touch mode,
+# planned with it, which always opens Import inside the main window.
+[import.window]
+owner = "app"
+kind = "choice"
+type = "apertrust_ui::components::ImportWindow"
+default = "separate"
+applies = "at-once"
+page = "import"
+group = "window"
 
 # Whether Discard History asks first, darktable's "ask before discarding history"
 # (ask_before_discard; docs/history.md, In the app): its Don't ask again turns it off. An

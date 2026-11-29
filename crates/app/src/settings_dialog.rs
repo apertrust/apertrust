@@ -1550,8 +1550,8 @@ mod tests {
     }
 
     /// Import's Folders group: Default folder and Subfolder, each a pattern field with its
-    /// help as its label's tooltip, then the Cards group, and none of the rows that come
-    /// later; a pattern typed is set at once.
+    /// help as its label's tooltip, then the Cards and Window groups, and none of the rows
+    /// that come later; a pattern typed is set at once.
     #[test]
     fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
         let mut harness = dialog();
@@ -1568,6 +1568,7 @@ mod tests {
             "Cards",
             "When a card is connected",
             "Window",
+            "Open Import",
         ];
         let labels: Vec<String> = (harness.get_all_by_role(Role::Label))
             .filter_map(|node| node.accesskit_node().value())
@@ -1579,6 +1580,8 @@ mod tests {
             "Subfolder",
             "Cards",
             "When a card is connected",
+            "Window",
+            "Open Import",
         ];
         assert_eq!(labels, shown);
         let fields: Vec<(String, String)> = (harness.get_all_by_role(Role::TextInput))
@@ -1646,10 +1649,11 @@ mod tests {
         harness.event(Event::PointerGone);
         harness.get_by_role_and_label(Role::ComboBox, ROW).click();
         harness.run();
+        // Open Import is also the Window group's row, so the options are found as items.
         for option in ["Do nothing", "Mark Import", "Open Import"] {
-            harness.get_by_label(option);
+            harness.get_by_role_and_label(Role::MenuItemCheckBox, option);
         }
-        harness.get_by_label("Open Import").click();
+        (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Open Import")).click();
         harness.run();
         let set = Change::Set("import.card_connected", "open".into());
         assert_eq!(harness.state().changes.last(), Some(&set));
@@ -1658,6 +1662,40 @@ mod tests {
         assert_eq!(harness.state().changes.last(), Some(&set));
         choose(&mut harness, ROW, "Mark Import");
         let set = Change::Set("import.card_connected", "mark".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+    }
+
+    /// Import's Window group: Open Import, a combo box at In a separate window, its options
+    /// In a separate window and Inside the main window, its help saying what each does as
+    /// its label's tooltip; each choice is set at once.
+    #[test]
+    fn the_import_page_shows_open_import_under_window() {
+        const ROW: &str = "Open Import";
+        let mut harness = dialog();
+        harness.get_by_label("Import").click();
+        harness.run();
+        let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+        let value = combo.accesskit_node().value();
+        assert_eq!(value.as_deref(), Some("In a separate window"));
+        harness.get_by_role_and_label(Role::Label, ROW).hover();
+        harness.run_steps(30);
+        harness.get_by_label(
+            "In a separate window: Import opens in a window you can resize and move, to \
+             another monitor too. Inside the main window: Import fills the main window below \
+             the Toolbar, over the dimmed view. With nothing open, Import always opens in a \
+             separate window. In Touch mode, Import always opens inside the main window.",
+        );
+        harness.event(Event::PointerGone);
+        harness.get_by_role_and_label(Role::ComboBox, ROW).click();
+        harness.run();
+        let item = |name| harness.get_by_role_and_label(Role::MenuItemCheckBox, name);
+        item("In a separate window");
+        item("Inside the main window").click();
+        harness.run();
+        let set = Change::Set("import.window", "inside".into());
+        assert_eq!(harness.state().changes.last(), Some(&set));
+        choose(&mut harness, ROW, "In a separate window");
+        let set = Change::Set("import.window", "separate".into());
         assert_eq!(harness.state().changes.last(), Some(&set));
     }
 
@@ -2316,11 +2354,12 @@ mod tests {
         assert!(!disabled(&harness));
     }
 
-    /// Every row's words, its page's and its group's, and a choice's options but the
-    /// language's, are in each language.
+    /// Every row's words, its page's and its group's, its help where British English has
+    /// one, and a choice's options but the language's, are in each language.
     #[test]
     fn every_row_s_words_are_in_every_language() {
         let rows = Settings::new(&Keeper::nowhere().0, false).rows;
+        let english = Translator::new(Locale::EnGb);
         for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
             let words = Translator::new(locale);
             for page in Page::ALL {
@@ -2332,6 +2371,10 @@ mod tests {
                     format!("setting-{}-label", row.words()),
                     format!("settings-group-{}", row.group.replace('_', "-")),
                 ];
+                let help = format!("setting-{}-help", row.words());
+                if english.has(&help) {
+                    ids.push(help);
+                }
                 if row.id != "locale" {
                     let options = row.options.iter();
                     ids.extend(options.map(|o| format!("setting-{}-option-{o}", row.words())));
@@ -3459,9 +3502,10 @@ mod tests {
         results.unwrap();
     }
 
-    /// Import's Folders group, its two pattern fields at their defaults, and its Cards group,
-    /// When a card is connected at Mark Import, in both themes and the pseudo-locale, whose
-    /// longer words show what a label leaves.
+    /// Import's Folders group, its two pattern fields at their defaults, its Cards group,
+    /// When a card is connected at Mark Import, and its Window group, Open Import at In a
+    /// separate window, in both themes and the pseudo-locale, whose longer words show what a
+    /// label leaves.
     #[test]
     fn the_import_page_in_both_themes_and_the_pseudo_locale() {
         let mut results = egui_kittest::SnapshotResults::new();
