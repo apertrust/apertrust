@@ -291,7 +291,11 @@ impl Instance {
         if let Some(channel) = self.channel.take() {
             channel.stop();
         }
-        drop(self.lock.take());
+        // Unlocked, not only closed: a process another thread is starting holds a copy of
+        // the file until it runs, and the lock with it, so the next start would find it held.
+        if let Some(lock) = self.lock.take() {
+            let _ = lock.unlock();
+        }
     }
 }
 
