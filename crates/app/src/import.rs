@@ -69,6 +69,7 @@ use crate::task::{self, Place, Shown};
 use crate::tools::Head;
 use crate::utility;
 
+pub mod cards;
 pub mod source;
 #[cfg(test)]
 mod tests;
@@ -87,7 +88,7 @@ pub struct Source {
 
 /// The trees the check walks, as the settings hold them: `import.base_folder`,
 /// `import.default_folder` and the person's places they expand from.
-fn trees(settings: &ImportSettings) -> Trees {
+pub fn trees(settings: &ImportSettings) -> Trees {
     Trees {
         base_folder: settings.base_folder.clone(),
         default_folder: settings.default_folder.clone(),

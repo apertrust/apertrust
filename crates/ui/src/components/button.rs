@@ -28,10 +28,14 @@
 //! buttons' do, underlines it while Alt is held on Windows and Linux and tells screen
 //! readers; the caller reads Alt with it, as the sheet does before its widgets see the
 //! press ([`crate::access_key::pressed`]). The Mac shows no `&` and has none.
+//!
+//! One may carry the dot an icon button does ([`Button::dot`]), at its top end corner:
+//! Collections' Import… while a card with new photos is in (decision 85).
 
 use egui::os::OperatingSystem;
 use egui::{Color32, FontId, Response, Role, Ui, WidgetInfo, pos2, vec2};
 
+use super::icon_button::paint_dot;
 use super::plate::{
     ButtonState, Plate, Touch, allocate, paint_focus, paint_plate, undimmed_painter, words_colour,
 };
@@ -51,6 +55,7 @@ pub struct Button<'a> {
     held_off: bool,
     height: Option<f32>,
     access_key: bool,
+    dot: bool,
 }
 
 impl<'a> Button<'a> {
@@ -68,6 +73,7 @@ impl<'a> Button<'a> {
             held_off: false,
             height: None,
             access_key: false,
+            dot: false,
         }
     }
 
@@ -133,6 +139,14 @@ impl<'a> Button<'a> {
     /// underlined while Alt is held and is its access key to screen readers.
     pub fn access_key(mut self, on: bool) -> Self {
         self.access_key = on;
+        self
+    }
+
+    /// While `on`, the dot, `accent` and 6 points across, centred on its top end corner,
+    /// as on an icon button ([`IconButton::dot`](super::IconButton::dot)): the caller says
+    /// why in its tooltip and to screen readers.
+    pub fn dot(mut self, on: bool) -> Self {
+        self.dot = on;
         self
     }
 
@@ -231,6 +245,9 @@ impl<'a> Button<'a> {
                     rect.center().y - keys.size().y / 2.0,
                 );
                 painter.galley(at, keys, colour);
+            }
+            if self.dot {
+                paint_dot(painter, rect.right_top(), &t);
             }
             paint_focus(painter, rect, t.shape.radius, touch, &t);
         }

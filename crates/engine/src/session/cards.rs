@@ -21,7 +21,8 @@
 //! come in is counted for its new photos by a job on darktable's `SystemBackground` queue
 //! with no progress, so the jobs window never shows it, and each card gone has its count
 //! cancelled and is told out. The first read finds the cards in already, so each is counted
-//! as the watch starts.
+//! as the watch starts; a watch replacing another also tells out the cards the one before
+//! knew that are gone by then.
 //!
 //! A count tells its card in under a lock the engine thread takes to mark the card out
 //! before telling it so, so a count ending as its card goes never tells the card in after
@@ -80,6 +81,9 @@ pub(super) struct Watch {
     _stop: mpsc::Sender<()>,
     /// Each card in, by its mount point, and its count.
     cards: HashMap<PathBuf, Count>,
+    /// The cards the watch before knew, until the first read here reaches the engine
+    /// thread, so a watch replacing this one before then still tells out those gone.
+    inherited: Vec<PathBuf>,
 }
 
 /// A card's count: its job, and whether the card is out, which ends what it tells.
@@ -98,20 +102,23 @@ impl Count {
 
 impl Watch {
     /// Watches the cards for the command numbered `number`, counting against `trees`: the
-    /// volumes read by `reader` on a thread of its own, their changes sent to `inbox`. None
-    /// where the thread cannot start, which is logged.
+    /// volumes read by `reader` on a thread of its own, their changes sent to `inbox`, the
+    /// first read's with the cards of `was_in`, those the watch before knew, gone by then.
+    /// None where the thread cannot start, which is logged.
     pub fn start(
         number: u64,
         trees: Trees,
         reader: &Reader,
         inbox: mpsc::Sender<Inbox>,
+        was_in: Vec<PathBuf>,
     ) -> Option<Watch> {
         let (stop, stopped) = mpsc::channel();
         let reading = {
             let reader = reader.clone();
-            thread::Builder::new()
-                .name("cards".to_owned())
-                .spawn(move || read(number, &reader, &inbox, &stopped))
+            thread::Builder::new().name("cards".to_owned()).spawn({
+                let was_in = was_in.clone();
+                move || read(number, &reader, &inbox, &stopped, was_in)
+            })
         };
         if let Err(error) = reading {
             tracing::warn!("the cards cannot be watched: {error}");
@@ -124,7 +131,15 @@ impl Watch {
             hold: reader.hold.clone(),
             _stop: stop,
             cards: HashMap::new(),
+            inherited: was_in,
         })
+    }
+
+    /// The cards in as the watch knows them, by their mount points, with those inherited
+    /// its first read has not settled yet: what a watch replacing it starts from.
+    pub fn cards_in(&self) -> Vec<PathBuf> {
+        let inherited = self.inherited.iter();
+        (self.cards.keys()).chain(inherited).cloned().collect()
     }
 
     /// Ends the watch: every count cancelled, nothing more told of the cards.
@@ -148,12 +163,14 @@ impl Watch {
         if watch != self.number {
             return;
         }
+        // The first read tells each card inherited gone or come in again.
+        self.inherited.clear();
         for mount_point in changes.gone {
-            let Some(count) = self.cards.remove(&mount_point) else {
-                continue;
-            };
-            // Any `CardIn` of its count has gone out by now, and none goes after.
-            count.end(jobs);
+            // Any `CardIn` of its count has gone out by now, and none goes after; a card the
+            // watch before knew has none here, its count ended with that watch.
+            if let Some(count) = self.cards.remove(&mount_point) {
+                count.end(jobs);
+            }
             jobs.outbox
                 .send(Event::Library(LibraryEvent::CardOut { mount_point }));
         }
@@ -201,13 +218,25 @@ fn tell(out: &Mutex<bool>, outbox: &Outbox, event: LibraryEvent) {
 }
 
 /// The reading thread of the watch numbered `number`: the volumes read by `reader` at once
-/// and then every period, each read's changes from the one before sent to `inbox`, until
-/// `stopped`'s sender is dropped or the engine thread has gone.
-fn read(number: u64, reader: &Reader, inbox: &mpsc::Sender<Inbox>, stopped: &mpsc::Receiver<()>) {
+/// and then every period, each read's changes from the one before sent to `inbox`, the
+/// first's with the cards of `was_in` no card is at now gone, until `stopped`'s sender is
+/// dropped or the engine thread has gone.
+fn read(
+    number: u64,
+    reader: &Reader,
+    inbox: &mpsc::Sender<Inbox>,
+    stopped: &mpsc::Receiver<()>,
+    mut was_in: Vec<PathBuf>,
+) {
     let mut before = Vec::new();
     loop {
         let now = (reader.read)();
-        let changes = library::card_changes(&before, &now);
+        let mut changes = library::card_changes(&before, &now);
+        let came = &changes.came;
+        let gone = std::mem::take(&mut was_in)
+            .into_iter()
+            .filter(|point| !came.iter().any(|card| card.mount_point == *point));
+        changes.gone.extend(gone.collect::<Vec<_>>());
         if !changes.is_empty()
             && inbox
                 .send(Inbox::Cards {

@@ -69,7 +69,7 @@ use egui::{
     StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use super::icon_button::colour;
+use super::icon_button::{colour, paint_dot};
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
 use super::{
     CursorWell, CursorWellAction, IconButton, Jobs, focus_ring, focus_ring_round, menu_asked,
@@ -172,6 +172,7 @@ pub struct ToolbarButton {
     first: bool,
     last: bool,
     at_rest: bool,
+    dot: Option<String>,
 }
 
 /// A button's own menu (decision 92; [`ToolbarButton::menu`]).
@@ -200,6 +201,7 @@ impl ToolbarButton {
             first: false,
             last: false,
             at_rest: false,
+            dot: None,
         }
     }
 
@@ -257,6 +259,24 @@ impl ToolbarButton {
     /// The line naming its own menu in its tooltip, if it has one.
     fn menu_tip(&self) -> Option<&str> {
         self.menu.as_ref().map(|menu| menu.tip.as_str())
+    }
+
+    /// A dot, `accent` and 6 points, at its icon's top end, labels on or off, while `says`
+    /// is some, translated: a line of its tooltip after its words and keys, its
+    /// description to screen readers and its item's tip under »: Import… while a card with
+    /// new photos is in, "EOS_DIGITAL: 214 new photos" (decision 85). The caller says it
+    /// once, politely, as it appears.
+    pub fn dot(mut self, says: Option<String>) -> Self {
+        self.dot = says;
+        self
+    }
+
+    /// The lines its tooltip has after its words and keys: the dot's, then its menu's.
+    fn tip_lines(&self) -> Option<String> {
+        let lines: Vec<&str> = (self.dot.as_deref().into_iter())
+            .chain(self.menu_tip())
+            .collect();
+        (!lines.is_empty()).then(|| lines.join("\n"))
     }
 
     /// Its word under its icon while the Toolbar shows labels ([`Toolbar::labels`]),
@@ -1115,10 +1135,12 @@ impl<'a> Toolbar<'a> {
                                 } else {
                                     icon
                                 };
-                                let icon = match button.menu_tip() {
-                                    Some(tip) => icon.tip_line(tip),
+                                let lines = button.tip_lines();
+                                let icon = match &lines {
+                                    Some(lines) => icon.tip_line(lines),
                                     None => icon,
-                                };
+                                }
+                                .dot(button.dot.is_some());
                                 match button.toggled {
                                     Some(on) => icon.toggled(on),
                                     None => icon,
@@ -1127,6 +1149,11 @@ impl<'a> Toolbar<'a> {
                             }
                         })
                         .inner;
+                    if let Some(says) = &button.dot {
+                        ctx.accesskit_node_builder(response.id, |node| {
+                            node.set_description(says.as_str());
+                        });
+                    }
                     if menu_asked(&ctx, &response) {
                         keyed = Some(keyed_menu(entry_of(d), &response));
                     }
@@ -1284,6 +1311,9 @@ impl<'a> Toolbar<'a> {
                                     .enabled(button.enabled);
                                 if let Some(on) = button.toggled {
                                     item = item.checked(on);
+                                }
+                                if let Some(says) = &button.dot {
+                                    item = item.tip(says.as_str());
                                 }
                                 match keys(ToolbarAction::Button(button.id)) {
                                     Some(keys) => item.shortcut(keys),
@@ -1837,6 +1867,9 @@ impl<'b> Labelled<'b> {
                 button.icon
             };
             shape.paint_stroked(painter, icon, colour(&t, touch, on), ACTION_STROKE);
+            if button.dot.is_some() {
+                paint_dot(painter, icon.right_top(), &t);
+            }
             let word = pos2(
                 rect.center().x - self.word.size().x / 2.0,
                 square.bottom() + LABEL_GAP,
@@ -1861,8 +1894,8 @@ impl<'b> Labelled<'b> {
             }
             None => name.to_owned(),
         };
-        if let Some(line) = button.menu_tip() {
-            tip = format!("{tip}\n{line}");
+        if let Some(lines) = button.tip_lines() {
+            tip = format!("{tip}\n{lines}");
         }
         response.on_hover_text(tip)
     }

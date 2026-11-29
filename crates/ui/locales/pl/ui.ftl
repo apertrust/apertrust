@@ -2308,3 +2308,10 @@ import-place-home = Katalog domowy
 import-folders = Foldery
 import-folders-local = Te zdjęcia są już na tym komputerze
 import-source-card = Karta: { $name }
+import-card-new =
+    { $count ->
+        [one] { $name }: { $count } nowe zdjęcie
+        [few] { $name }: { $count } nowe zdjęcia
+        [many] { $name }: { $count } nowych zdjęć
+       *[other] { $name }: { $count } nowego zdjęcia
+    }
