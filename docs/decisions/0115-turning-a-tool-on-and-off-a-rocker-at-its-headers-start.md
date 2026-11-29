@@ -10,7 +10,7 @@ The question: how a processing tool's header shows whether the tool is applied, 
 
 ## Decision
 
-**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences).
+**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences). Built: 115.1, a switched tool off with its values kept and `Command::Enable` in the engine; 115.2, the rocker and the header's slot in the design system.
 
 ### The slot
 
@@ -20,7 +20,7 @@ The question: how a processing tool's header shows whether the tool is applied, 
 
 ### A processing tool's rocker
 
-**Its drawing:** 15 × 12 points with square corners, its paddle two thirds (10 points) and its blank one third (5). Neutral greys only, never the accent, one grey for every line. The inner edge between paddle and blank is straight in every state.
+**Its drawing:** 15 × 12 points with nearly square corners, 2 of its 12 units, its paddle two thirds (10 points) and its blank one third (5). Neutral greys only, never the accent, one grey for every line. The inner edge between paddle and blank is straight in every state.
 
 | Form | Drawn | Mark |
 | --- | --- | --- |
