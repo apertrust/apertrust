@@ -9777,8 +9777,16 @@ mod tests {
                 },
             ]);
             events.extend(self.settle());
+            // The open's events start with its `Opened`; a batch whose job ends meanwhile,
+            // and the batches it lets start, may tell theirs first, with the History fact
+            // they change and a rating batch's `Rated`.
+            let opened = events.iter().position(|e| matches!(e, Event::Opened(_)));
+            let (before, from) = events.split_at(opened.unwrap_or(events.len()));
             assert!(
-                matches!(events.first(), Some(Event::Opened(photo)) if (photo.width, photo.height) == (84, 62)),
+                before.iter().all(|e| matches!(
+                    e,
+                    Event::Batch(_) | Event::History(_) | Event::Rated { .. }
+                )) && matches!(from.first(), Some(Event::Opened(photo)) if (photo.width, photo.height) == (84, 62)),
                 "{events:?}"
             );
             events
