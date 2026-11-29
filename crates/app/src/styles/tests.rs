@@ -509,15 +509,15 @@ fn view_only_photo(open: u64) -> apertrust_engine::session::Photo {
 #[test]
 fn copy_edit_is_enabled_exactly_when_it_can_run() {
     let mut m = mirror();
-    assert!(!can_copy(&m));
+    assert!(!can_copy(&m, 0));
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(0.0, 1)));
-    assert!(!can_copy(&m));
+    assert!(!can_copy(&m, 0));
     m.apply(Event::Values(report(1.0, 2)));
-    assert!(can_copy(&m));
+    assert!(can_copy(&m, 0));
     // A mark alone touches it too.
     m.apply(Event::Values(holding(vec![marked("exposure")], 3)));
-    assert!(can_copy(&m));
+    assert!(can_copy(&m, 0));
     // Orientation, White balance and Raw black/white point alone.
     let unsafe_only = vec![
         marked("flip"),
@@ -525,17 +525,26 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
         marked("rawprepare"),
     ];
     m.apply(Event::Values(holding(unsafe_only, 4)));
-    assert!(!can_copy(&m));
+    assert!(!can_copy(&m, 0));
     // Open for viewing only.
     m.apply(Event::Opened(view_only_photo(1)));
     m.apply(Event::Values(report(1.0, 5)));
-    assert!(!can_copy(&m));
+    assert!(!can_copy(&m, 0));
     // Still opening.
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(1.0, 6)));
-    assert!(can_copy(&m));
+    assert!(can_copy(&m, 0));
     m.opening(PathBuf::from("/photos/b.ARW"), 7, std::time::Instant::now());
-    assert!(!can_copy(&m));
+    assert!(!can_copy(&m, 0));
+    // An edit command sent, the values not yet reported through it: it waits, so an
+    // Apply Edit or Undo just sent is in what it copies.
+    let mut m = mirror();
+    m.apply(Event::Opened(photo(1)));
+    m.apply(Event::Values(report(1.0, 8)));
+    assert!(can_copy(&m, 8));
+    assert!(!can_copy(&m, 9));
+    m.apply(Event::Values(report(1.0, 9)));
+    assert!(can_copy(&m, 9));
 }
 
 /// Apply Edit with one photo runs on a live photo that takes edits and is not the photo

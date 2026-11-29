@@ -286,11 +286,14 @@ fn copy_safe(tools: &[&dyn ProcessingTool], id: &str) -> bool {
 }
 
 /// Whether Copy Edit can run on `mirror`'s photo: open, live, taking edits, and its edit
-/// touching a tool safe to copy. It needs no user data folder.
-pub fn can_copy(mirror: &Mirror) -> bool {
+/// touching a tool safe to copy, the values reported through `sent`, the last command on
+/// the edit the app sent, so an Apply Edit or an Undo just sent is in what it copies. It
+/// needs no user data folder.
+pub fn can_copy(mirror: &Mirror, sent: u64) -> bool {
     let tools = mirror.tools();
     let touched = |state: &ToolState| touches(state) && copy_safe(tools, state.tool);
-    mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touched)
+    let caught_up = mirror.values.through >= sent;
+    caught_up && mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touched)
 }
 
 /// Whether Apply Edit can run with `copied` on `mirror`'s photos (decisions 106 and 109):

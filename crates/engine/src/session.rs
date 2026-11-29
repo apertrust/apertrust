@@ -765,6 +765,13 @@ fn on_edit(command: &Command) -> bool {
 }
 
 impl Command {
+    /// Whether the session reports [`Event::Values`] after this command, as it does after
+    /// every command on the edit (`on_edit`), refused or not: a client waiting for the
+    /// values through a command it sent waits only for one this holds for.
+    pub fn reports_values(&self) -> bool {
+        on_edit(self)
+    }
+
     /// The scope a client needs to send this command (decision 108), from the command
     /// alone: where what a command does depends on the session's state (the active
     /// picker's moves, a job's cancel or retry), the most it can do. Every command on the
@@ -2236,6 +2243,7 @@ impl Session {
         Session {
             counter: Arc::new(Mutex::new(Counter {
                 sent: 0,
+                valued: 0,
                 commands: Some(commands),
             })),
             events,
@@ -2257,6 +2265,12 @@ impl Session {
     /// commands in the order of their numbers, whichever handle sent them.
     pub fn sender(&self) -> Sender {
         Sender(Arc::clone(&self.counter))
+    }
+
+    /// The number of the last command sent, by any handle, that the session reports
+    /// [`Event::Values`] after: values reported through it hold every change sent so far.
+    pub fn values_due(&self) -> u64 {
+        Counter::lock(&self.counter).valued
     }
 
     /// The events that have arrived, oldest first; never waits. Every event comes once, in
@@ -2308,6 +2322,9 @@ impl Sender {
 /// queued under one lock, so the inbox holds them in the order of their numbers.
 struct Counter {
     sent: u64,
+    /// The number of the last command sent that the session reports [`Event::Values`]
+    /// after ([`Command::reports_values`]), whichever handle sent it.
+    valued: u64,
     /// The engine thread's inbox, taken as the session's handle drops.
     commands: Option<mpsc::Sender<Inbox>>,
 }
@@ -2319,12 +2336,16 @@ impl Counter {
     }
 
     fn send(&mut self, command: Command) -> u64 {
+        let valued = command.reports_values();
         if let Some(commands) = &self.commands {
             // The thread outlives the handle, so this only fails after it panicked,
             // which its join reports.
             let _ = commands.send(Inbox::Command(Instant::now(), Box::new(command)));
         }
         self.sent += 1;
+        if valued {
+            self.valued = self.sent;
+        }
         self.sent
     }
 }
