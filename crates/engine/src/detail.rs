@@ -548,16 +548,24 @@ impl Tiles<'_> {
             while edge >= SMALLEST_TILE {
                 let regions = export::regions(op.output_desc.scaled_extent, [edge, edge]);
                 let fit = |plan: &Plan| own(plan) <= budget && plan.binds_within(self.limits);
-                // One tile that does not fit rules its size out: the last, planned alone as
-                // the round plans it, comes first, so a size that cannot fit costs one plan,
-                // not one a tile (issue 771).
-                let last = self.at(op, &regions[regions.len() - 1..], skip)?;
-                if !last.iter().all(fit) {
+                // One tile that does not fit rules its size out (issue 771). The first, a
+                // whole tile and usually the largest, and the last, the one the round plans
+                // with the operation's reductions, come first, as a round of two that plans
+                // each as the whole round does: a size that cannot fit costs two plans, not
+                // one a tile.
+                let Some((last, rest)) = regions.split_last() else {
+                    edge /= 2;
+                    continue;
+                };
+                let probe: Vec<[u32; 4]> =
+                    rest.first().into_iter().chain([last]).copied().collect();
+                let probed = self.at(op, &probe, skip)?;
+                if !probed.iter().all(fit) {
                     edge /= 2;
                     continue;
                 }
-                let plans = if regions.len() == 1 {
-                    last
+                let plans = if regions.len() == probe.len() {
+                    probed
                 } else {
                     self.at(op, &regions, skip)?
                 };
@@ -633,14 +641,15 @@ mod tests {
 
     use super::*;
 
-    /// A round tile size that cannot fit is ruled out with one plan, not one a tile (issue
-    /// 771): the Colour equalizer's round at darktable's defaults, its guided filter on,
-    /// on a 16 MP photo, within the 345 MiB the fitted pipeline leaves, which its
-    /// whole-image scratch alone passes at every size, then within a 2 GiB budget, where
-    /// the whole stage fits as one tile. The search tried every tile of every size, 5,300
-    /// plans and 29 seconds; now one a size, and the fitting size's.
+    /// A round tile size that cannot fit is ruled out by its first and last tiles, not by
+    /// every tile (issue 771): the Colour equalizer's round at darktable's defaults, its
+    /// guided filter on, on a 16 MP photo, within the 345 MiB the fitted pipeline leaves,
+    /// which its whole-image scratch alone passes at every size, then within a 2 GiB budget,
+    /// where the whole stage fits as one tile. The search tried every tile of every size,
+    /// 5,300 plans and 29 seconds; now two a size, one for 8192's single tile, and the
+    /// fitting size's.
     #[test]
-    fn a_round_tile_size_that_cannot_fit_is_ruled_out_with_one_plan() {
+    fn a_round_tile_size_that_cannot_fit_is_ruled_out_by_two_plans() {
         let (width, height) = (4928, 3264);
         let image = ImageContext::full(width, height);
         let source = ImageDesc::rgba(width, height);
@@ -675,8 +684,51 @@ mod tests {
         let sizes = (8192 / SMALLEST_TILE).ilog2() as usize + 1;
         assert_eq!(
             PLANNED.get(),
-            sizes + 1,
-            "one plan a size, then the fitting one"
+            1 + 2 * (sizes - 1) + 1,
+            "two plans a size, then the fitting one"
         );
+    }
+
+    /// A size whose last tile fits but whose whole tiles do not is ruled out by its first
+    /// tile's plan, before the others are planned: the same round within 1600 MiB, which
+    /// 4096's last tile fits, 1617 MiB against 1942 for its first, and 2048's first tile
+    /// passes, 1662 MiB, while 1024's tiles all fit.
+    #[test]
+    fn a_size_whose_whole_tiles_pass_the_budget_is_ruled_out_by_its_first() {
+        let (width, height) = (4928, 3264);
+        let image = ImageContext::full(width, height);
+        let source = ImageDesc::rgba(width, height);
+        let params = ColorEqual
+            .schema()
+            .resolve(&colorequal::values(&Settings::default()));
+        let after = [Instance {
+            operation: &ColorEqual,
+            params: params.expect("darktable's defaults"),
+        }];
+        let limits = Limits {
+            budget: 1600 << 20,
+            ..Limits::NONE
+        };
+        let whole = pipeline::plan(&after, &image, source, Pipe::Export, &limits).expect("a plan");
+        let tiles = Tiles {
+            after: &after,
+            image: &image,
+            source,
+            scale: 1.0,
+            as_region: None,
+            earlier: &[],
+            kept: 0,
+            left: limits.budget,
+            limits: &limits,
+        };
+        PLANNED.set(0);
+        let (plans, _) = tiles
+            .plan(operation(&whole, "colorequal"), 0)
+            .expect("a round");
+        let tiles_of = |edge| export::regions([width, height], [edge, edge]).len();
+        assert_eq!(plans.len(), tiles_of(1024), "1024's tiles");
+        // 8192's one tile, 4096's two, 2048's first and last, then all of 1024's after its
+        // first and last.
+        assert_eq!(PLANNED.get(), 1 + 2 + 2 + 2 + tiles_of(1024));
     }
 }
