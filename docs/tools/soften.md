@@ -14,7 +14,7 @@ It drives one operation, `soften` ([../ports/soften.md](../ports/soften.md)), wh
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Soften is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with darktable's defaults for the others, until its reset turns it off; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Soften is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, darktable's new instance.
 
 - **Version 2.** Version 1 started the mix at 0 and planned soften only while it was off 0. A version 1 edit migrates on where its mix was off 0, its values as they were; its values are otherwise dropped, since they rendered nothing (row S8).
 
@@ -62,7 +62,7 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
-| S0 | None: the tool off, untouched or with every control kept | | The plan's instances and cache keys; the frame, on one pipeline that soften joins and leaves on the way | Instances, keys and frames as with no edit | Exact | Ramp, sweep, the small raw through the export and the viewport; every corpus raw |
+| S0 | None: the tool off, untouched or with every control kept, or turned off holding values | | The plan's instances and cache keys; the frame, on one pipeline that soften joins and leaves on the way | Instances, keys and frames as with no edit | Exact | Ramp, sweep, the small raw through the export and the viewport; every corpus raw |
 | S1 | The first step | The tool on at darktable's defaults, 50 %, 100 %, +0.33 EV and a mix of 50 %: a control written at its default | Frame, ΔE2000 against no edit, and its values and bits | darktable's behaviour, darktable's new instance | Measured and reported, without a bound (decision 22) | Ramp, sweep; every corpus raw |
 | S2 | Each control, moved and reset | Mix 51 %, its step, and 50 %, a write at its default; Size 100 %, Saturation 50 % and Brightness −1 EV; Size, Brightness and Mix at the golden case's 33 %, +0.5 EV and 75 %; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan's operations and cache keys; the frame | Each move changes the frame; reset control by control, the tool stays on and renders as S1's; the tool's reset turns it off and renders as no edit, soften leaving the plan | Exact | Sweep; the small raw through the viewport; 90D through the viewport and the export |
 | S3 | Two controls, in either order | Mix 50 % and Size 100 %; Brightness −0.5 EV and Mix 75 % | Frame | The same whichever was set first | Exact | Sweep; 90D through the viewport and the export |
@@ -79,7 +79,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/soften.rs`. The syntheti
 
 | Row | Result |
 | --- | --- |
-| S0 | Holds, exactly. Frames byte-identical to no edit, the tool off and untouched or with every control kept, on the ramp and the sweep, and on the small raw through the export and the viewport, each on one pipeline that soften joins and leaves on the way. On all 31 corpus raws the pipeline takes, the same instances and cache keys as no edit |
+| S0 | Holds, exactly. Frames byte-identical to no edit, the tool off and untouched or with every control kept, or turned off holding values, on the ramp and the sweep, and on the small raw through the export and the viewport, each on one pipeline that soften joins and leaves on the way. On all 31 corpus raws the pipeline takes, the same instances and cache keys as no edit |
 | S1 | Measured: darktable's new instance, a mix of 50 %: on the ramp a mean ΔE2000 of 0.834, max 8.73, 31.1 % of pixels over 1.0; on the sweep a mean of 3.83, max 31.5, 76.6 % over 1.0. On the 31 corpus raws through the export, means at most 9.06, the largest 54.2, at most 99.2 % of a raw's pixels over 1.0, every raw exported within the default budget. |
 | S2 | Holds, exactly, on the sweep and on the small raw through the viewport, and on the 90D through the viewport and the export. Every move changes the frame, a write at the default among them; reset control by control, the tool renders as on at darktable's defaults; the tool's reset renders as no edit |
 | S3 | Holds, exactly, on the sweep and on the 90D through the viewport and the export |

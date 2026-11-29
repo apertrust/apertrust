@@ -153,7 +153,7 @@ Port specs, tool pages and code cite these by number.
    - No control sets several parameters.
 4. **A tool that is off is untouched** (decision 32).
    - A tool whose operation every photo runs starts at the photo as first shown, the operation's defaults for it, and is untouched there.
-   - A tool darktable leaves off on a new photo is **switched**: off until a command writes one of its controls, then on with darktable's defaults for the rest, until its reset turns it off and clears its values. Resetting one control leaves it on.
+   - A tool darktable leaves off on a new photo is **switched**: off until a command writes one of its controls, then on with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them. Resetting one control leaves it on.
    - Planned (decision 115): the **rocker** at the start of its header, in place of the chevron, shows whether it is applied, by shape and mark, and a click turns it on or off, keeping its values, one history step; off with any values, it is still untouched. A tool every photo runs has a fixed rocker and is never off. Its reset is available while a control is off its default, on or off.
    - Until the rocker is built, nothing else shows that it is off: no dimming. Its reset is available only once it is on, and screen readers hear "Not applied".
 5. **darktable's page, as darktable has it** (decisions 2 and 29). There is no Advanced controls toggle in the first pass.
@@ -299,7 +299,7 @@ A first-pass tool's table needs only the rows every table has (below) and the da
 
 **A switched tool** ([rule 4](#the-rules), decision 32) has these in place of the defaults, first step and moved-and-reset rows, numbered after the tool's last, a withdrawn row's number left unused, and no row at zero for its controls:
 
-- **Off:** untouched, or with controls only kept, the tool renders byte-identical to no edit, its plan and cache keys too, on every image; planned (decision 115), turned off with any values too, and turned off and on again it renders as before it was turned off.
+- **Off:** untouched, with controls only kept, or turned off holding values (decision 115), the tool renders byte-identical to no edit, its plan and cache keys too, on every image; planned, turned off and on again it renders as before it was turned off.
 - **On at darktable's defaults:** the tool's defaults, each made explicit, bind its operations' defaults for the photo exactly (`check::switched_defaults`, on the CPU), so the tool on and untouched is darktable's new instance.
 - **First step:** the tool on at darktable's defaults, against no edit: darktable's behaviour, measured and reported without a bound.
 - **Moved and reset:** each control moved, then the tool's reset (`ResetTool`), renders byte-identical to no edit, the tool off; each moved control reset alone (`ResetControl`) leaves the tool on, rendering as on at darktable's defaults.
