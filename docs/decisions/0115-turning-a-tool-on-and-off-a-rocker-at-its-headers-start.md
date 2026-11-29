@@ -10,7 +10,7 @@ The question: how a processing tool's header shows whether the tool is applied, 
 
 ## Decision
 
-**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences). Built: 115.1, a switched tool off with its values kept and `Command::Enable` in the engine; 115.2, the rocker and the header's slot in the design system.
+**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences). Built: 115.1, a switched tool off with its values kept and `Command::Enable` in the engine; 115.2, the rocker and the header's slot in the design system; 115.3's first part, the rockers in every processing tool's header, utilities' icons (`UtilityDefinition::icon`), ↺ following `edited` and the screen readers' words.
 
 ### The slot
 
@@ -56,7 +56,7 @@ The shape, filled or hollow, and the mark carry the state, never colour or brigh
 ### A utility's icon
 
 - **Each utility shows its own 16-point icon** in the slot, in `text_secondary`: no button, no hover plate, and a click on it opens and closes the tool as the rest of the header does.
-- **The icons** are those the Toolbar and the tab bar already use for Collections, Filters, Keywords, Metadata, Styles, Export, Scopes, History, the Colour picker and the rest; a utility with none gets one from Lucide, as the design system's icons are ([0064](0064-licences-gplv3-darktables-provenance-and-bundled-fonts.md)). Each is named by its icon's name in its `UtilityDefinition` (`UtilityDefinition::icon`, [0093](0093-one-tool-model-processing-tools-and-utility-tools.md)), as a toolbar item names its icon ([0092](0092-the-toolbar.md)); a test holds every utility to an icon the design system has.
+- **The icons** are those the Toolbar and the tab bar already use for Collections, Filters, Keywords, Metadata, Styles, Export, Scopes, History, the Colour picker and the rest; a utility without one gets one from the design system's icons, a new one from Lucide as they are ([0064](0064-licences-gplv3-darktables-provenance-and-bundled-fonts.md)). Each is named by its icon's name in its `UtilityDefinition` (`UtilityDefinition::icon`, [0093](0093-one-tool-model-processing-tools-and-utility-tools.md)), as a toolbar item names its icon ([0092](0092-the-toolbar.md)); a test holds every utility to an icon the design system has.
 - **The Import sheet's Import tool** shows its icon there too; nothing in a sheet edits a photo, so it has no rocker.
 - **Screen readers:** the icon is decoration, hidden from the tree; the header reads as now.
 

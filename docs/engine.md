@@ -1618,8 +1618,8 @@ pub trait ProcessingTool: Send + Sync {
 
 - It is off until a command writes one of its controls: `SetControl` on a control or a coordinate, `ApplyPreset`, or Auto, whatever the value. It is then on, with darktable's defaults for every control not set, its operation planned while it is on, until `ResetTool` turns it off. `SetTool` turns it on or off as its values say (decision 106). `ResetControl` and `Keep` never turn it on.
 - A tool that is off is a no-op, exactly. Its defaults are darktable's, which bind its operation's defaults exactly (`check::switched_defaults`).
-- The edit holds the state as `enabled` beside the tool's values (`apertrust:enabled="true"`). The session reports `ToolState::enabled` and counts an on tool as edited, so its reset is available. The panel shows no other sign of it, and screen readers hear "Not applied".
-- A switched tool off may keep its values, `apertrust:enabled="false"` with them, set by `Enable` (decision 115; the header's rocker planned); `ToolState::switched` says whether the photo switches the tool, and `ToolState::edited` whether a control is off its default for the photo, the tool on or off.
+- The edit holds the state as `enabled` beside the tool's values (`apertrust:enabled="true"`). The session reports `ToolState::enabled`, and `Values::edited` counts an on tool; the header's rocker shows it (decision 115).
+- A switched tool off may keep its values, `apertrust:enabled="false"` with them, set by `Enable` (decision 115), which the header's rocker sends; `ToolState::switched` says whether the photo switches the tool, and `ToolState::edited` whether a control is off its default for the photo, the tool on or off, which every tool's reset follows.
 - A tool always on that drives an optional operation (`testing::Sample`) keeps the rule above.
 
 **Operation parameters with no owner** may be set (`Set`, `apertrust-cli --param`) and are saved only on an operation an unedited photo runs. On any other operation they are refused, and dropped with a warning when an edit is read, so a saved value can never wait unseen and appear once a tool adds the operation.

@@ -189,7 +189,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
   - [x] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
-  - [ ] 3. The app: processing tools' rockers, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable` and the screen readers' words.
+  - [ ] 3. The app: processing tools' rockers, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable`, the History tab's eye and the screen readers' words. Built: the rockers, the icons, ↺ following `ToolState::edited` and the words.
   - [ ] 4. `apertrust-cli edit --enable` and `--disable`, and the docs of what is built.
 - [ ] Undo, redo and the History tab, with the history saved in the sidecar as its log of steps (decisions 47 and 78; [history.md](history.md), [the library's step 9](#the-librarys-steps)).
 - [ ] Tools, not modules (decision 4):
