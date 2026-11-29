@@ -56,7 +56,7 @@ The registry stays flat by id. Each action gains an **owner**, which places it i
 | An `Action` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)); a `Compute` end item and each modifier variant, an action of its own | `tool-<tool>-<action>` (built, 91), a variant `tool-<tool>-<variant>` | the button's |
 | A `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)) | `tool-<tool>-view-<view>` | the showmask toggle |
 | A picker | `tool-<tool>-picker-<picker>` | the picker's toggle |
-| A processing tool's on state, the rocker's ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md), planned) | `tool-<tool>-enable` | `iop/<module>/enable`, the node's `enable` element |
+| A processing tool's on state, the rocker's ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md); the action planned) | `tool-<tool>-enable` | `iop/<module>/enable`, the node's `enable` element |
 | A cursor ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)) | `tool-<tool>-cursor-<cursor>` for a tool's, `cursor-<id>` for the app's, layers', retouch's and annotations' | none: darktable has no cursors |
 | A tool's setting row | `tool-<tool>-setting-<setting>` | a widget on a conf key |
 | A preset row | `tool-<tool>-preset_row-<id>` | a combobox |
