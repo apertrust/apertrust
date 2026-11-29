@@ -4953,23 +4953,30 @@ impl Engine {
             }
             self.applied += 1;
             // A refused change is refused as it would have been; no one is told.
-            // The Metadata fields and the copy's name are no command on the edit: set as a
-            // turn sets them, for the end to save, the open photo's alone, which no job
-            // started now outlives.
+            // The rating, the Metadata fields and the copy's name are no command on the
+            // edit: set as a turn sets them, for the end to save, the open photo's alone,
+            // which no job started now outlives. A batch naming others is refused whole
+            // while the photo opens, as `batch_to` refuses it in a turn.
+            let sets_open = |engine: &Self, photos: &[PathBuf]| {
+                let open = engine.open.as_ref().map(|open| &open.sidecar);
+                let alone = photos
+                    .iter()
+                    .all(|photo| Some(&sidecar::path_for(photo)) == open);
+                engine.reaches_open(photos) && (alone || engine.opening.is_none())
+            };
             let _ = match command {
+                Command::Rate { photos, change } if sets_open(self, &photos) => {
+                    self.rate(change, at).map(drop)
+                }
                 Command::SetMetadata {
                     photos,
                     fields,
                     values,
-                } => {
-                    let open = self.open.as_ref().map(|open| open.sidecar.clone());
-                    let named = |photo: &PathBuf| Some(sidecar::path_for(photo)) == open;
+                } if sets_open(self, &photos) => {
                     let set = fields::MetadataSet { fields, values };
-                    match photos.is_empty() || photos.iter().any(named) {
-                        true => self.set_metadata(&set, at).map(drop),
-                        false => Ok(()),
-                    }
+                    self.set_metadata(&set, at).map(drop)
                 }
+                Command::Rate { .. } | Command::SetMetadata { .. } => Ok(()),
                 Command::RenameCopy { name } => self.rename_copy(&name, at).map(drop),
                 command => self.apply_edit(command, at).map(drop),
             };
@@ -9085,6 +9092,44 @@ mod tests {
         assert!(frame.through >= sent && frame.latency_ms > 0.0);
         drop(session);
         remove(&path);
+    }
+
+    /// A rating batch naming the active photo and another, queued as the handle drops
+    /// while the photo opens, is refused whole as a turn refuses it (`NotLive`); one naming
+    /// the active photo alone is set.
+    #[test]
+    fn a_rating_batch_at_the_drop_is_refused_while_the_photo_opens() {
+        let path = scratch("drop-not-live");
+        let other = scratch("drop-not-live-other");
+        let mut driven = Driven::new(&[&Sample]);
+        let (hold, begun, permit) = export_job::testing::Hold::new();
+        driven.run([Command::HoldDecode(hold)]);
+        driven.run([
+            Command::Open(path.clone()),
+            Command::Resize {
+                width: 40,
+                height: 40,
+            },
+        ]);
+        driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::Values(_))));
+        begun.recv_timeout(TEST_WAIT).expect("the decode begins");
+        let rating = |driven: &Driven| driven.engine.open.as_ref().unwrap().rating().stars;
+        let now = Instant::now();
+        let batch = Command::Rate {
+            photos: vec![path.clone(), other.clone()],
+            change: RatingChange::Stars(4),
+        };
+        driven.engine.apply_edits(vec![(now, batch)]);
+        assert_eq!(rating(&driven), 0);
+        let alone = Command::Rate {
+            photos: vec![path.clone()],
+            change: RatingChange::Stars(2),
+        };
+        driven.engine.apply_edits(vec![(now, alone)]);
+        assert_eq!(rating(&driven), 2);
+        drop(permit);
+        remove(&path);
+        remove(&other);
     }
 
     /// Every command on the edit, from the `Open` until the photo is live, is refused as
@@ -13359,8 +13404,8 @@ mod tests {
         remove(&second);
     }
 
-    /// A Metadata field and the copy's name sent just before the handle drops are set and
-    /// saved as an edit's change is.
+    /// A rating, a Metadata field and the copy's name sent just before the handle drops
+    /// are set and saved as an edit's change is.
     #[test]
     fn fields_sent_as_the_client_drops_its_handle_are_saved() {
         let path = scratch("dropped-fields");
@@ -13383,6 +13428,10 @@ mod tests {
         session.send(Command::RenameCopy {
             name: "Black and white".to_owned(),
         });
+        session.send(Command::Rate {
+            photos: Vec::new(),
+            change: RatingChange::Stars(4),
+        });
         let letting_go = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));
             drop(permit);
@@ -13399,6 +13448,7 @@ mod tests {
             Some("Morning market")
         );
         assert_eq!(copy.name, "Black and white");
+        assert_eq!(Rating::of(&copy.fields).stars, 4);
         remove(&path);
     }
 
