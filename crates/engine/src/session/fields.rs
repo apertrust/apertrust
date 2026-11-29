@@ -517,6 +517,15 @@ impl Engine {
         events
     }
 
+    /// The open photo's `Rated` where its rating differs from `before`, the same photo's as
+    /// the turn began, as the turn closes it: the turn's end, which [`Self::rating_events`]
+    /// tells, finds it closed.
+    pub(super) fn rated_closing(&self, before: &Option<(PathBuf, Rating)>) -> Option<Event> {
+        let (photo, rating) = self.open_rating()?;
+        let (was, then) = before.as_ref()?;
+        (*was == photo && *then != rating).then_some(Event::Rated { photo, rating })
+    }
+
     /// The open photo's rating as a fact, through the commands applied.
     pub(super) fn rating_fact(&self) -> Option<Event> {
         let (photo, rating) = self.open_rating()?;
