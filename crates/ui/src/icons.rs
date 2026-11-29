@@ -177,6 +177,8 @@ pub enum Icon {
     Search,
     /// The round ?: a footer's Help, opening its topic in the Apertrust Guide (decision 97).
     Help,
+    /// The round i: the Info tool's, in its header's slot (decision 115).
+    Info,
     /// One photo: Collections' top line while a photo is open alone.
     Photo,
     /// A photo struck through: the Browser's empty state, a folder with no raws.
@@ -261,7 +263,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 129] = [
+    pub const ALL: [Icon; 130] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -335,6 +337,7 @@ impl Icon {
         Icon::Library,
         Icon::Search,
         Icon::Help,
+        Icon::Info,
         Icon::Photo,
         Icon::PhotoOff,
         Icon::Histogram,
@@ -575,6 +578,7 @@ impl Icon {
             Icon::Library => derived!("library", "library", 16.0),
             Icon::Search => derived!("search", "search", 16.0),
             Icon::Help => derived!("help", "circle-question-mark", 16.0),
+            Icon::Info => derived!("info", "info", 16.0),
             Icon::Photo => derived!("photo", "image", 14.0),
             Icon::PhotoOff => derived!("photo-off", "image-off", 16.0),
             Icon::Histogram => own!("histogram", 14.0),

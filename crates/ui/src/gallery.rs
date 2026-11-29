@@ -751,10 +751,12 @@ fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             label(ui, &format!("{state:?}"));
         }
     });
-    for (form, name) in [
-        (RockerForm::Off, "Rocker off"),
-        (RockerForm::On, "Rocker on"),
-        (RockerForm::Fixed, "Rocker fixed"),
+    // Off and no button, as an always-on tool the photo does not run (decision 115).
+    for (form, button, name) in [
+        (RockerForm::Off, true, "Rocker off"),
+        (RockerForm::On, true, "Rocker on"),
+        (RockerForm::Fixed, true, "Rocker fixed"),
+        (RockerForm::Off, false, "Off, no button"),
     ] {
         ui.push_id(name, |ui| {
             ui.horizontal(|ui| {
@@ -763,7 +765,10 @@ fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                     ui.allocate_ui(vec2(COLUMN, t.sizes.section_header), |ui| {
                         ui.set_width(COLUMN);
                         ui.push_id(state, |ui| {
-                            Rocker::new(form, "Apply Vignetting").state(state).show(ui)
+                            Rocker::new(form, "Apply Vignetting")
+                                .button(button)
+                                .state(state)
+                                .show(ui)
                         });
                     });
                 }
