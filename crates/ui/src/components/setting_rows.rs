@@ -30,7 +30,7 @@
 //!   inside it. Alt+↓ on the focused field opens the ⌄; Return in it ends the typing, or
 //!   takes the variable highlighted in its list, and presses nothing. The ⌄'s menu holds
 //!   radio items, each its name with its pattern under it, and disabled ones with their
-//!   reasons.
+//!   reasons, or the entries the caller gives, as Folder's headings and items.
 //! - **The text field row** ([`TextFieldRow`]): one 24-point line, the label at its start
 //!   and a 180-point [`TextField`] at its end, the label cut first, never the field; the
 //!   warning button before the field where there is a problem. Return in it ends the
@@ -209,9 +209,8 @@ pub struct PathRow<'a> {
     text: &'a str,
     variables: &'a [Variable<'a>],
     problem: Option<Problem<'a>>,
-    choices: Option<(&'a str, &'a [PathChoice<'a>])>,
-    /// Why its ⌄ is drawn disabled, where it is.
-    choices_later: Option<&'a str>,
+    /// Its ⌄, by its name, and what it opens.
+    choices: Option<(&'a str, Menu<'a>)>,
     folder: Option<&'a str>,
     hint: Option<&'a str>,
     tip: Option<&'a str>,
@@ -229,7 +228,6 @@ impl<'a> PathRow<'a> {
             variables,
             problem: None,
             choices: None,
-            choices_later: None,
             folder: None,
             hint: None,
             tip: None,
@@ -246,15 +244,15 @@ impl<'a> PathRow<'a> {
 
     /// Its ⌄ of choices, named `name` (translated), opening a menu of `choices`.
     pub fn choices(mut self, name: &'a str, choices: &'a [PathChoice<'a>]) -> Self {
-        self.choices = Some((name, choices));
+        self.choices = Some((name, Menu::Choices(choices)));
         self
     }
 
-    /// Its ⌄, named `name`, drawn disabled with nothing behind it yet, `why` its tooltip,
-    /// translated, as the Import tool's Folder's until its choices come.
-    pub fn choices_later(mut self, name: &'a str, why: &'a str) -> Self {
-        self.choices = Some((name, &[]));
-        self.choices_later = Some(why);
+    /// Its ⌄, named `name` (translated), opening a menu of `entries` as given, its
+    /// headings, separators and items: the Import tool's Folder's. The item chosen is
+    /// reported by its id, as a choice is.
+    pub fn menu(mut self, name: &'a str, entries: &'a [Entry]) -> Self {
+        self.choices = Some((name, Menu::Entries(entries)));
         self
     }
 
@@ -294,7 +292,6 @@ impl<'a> PathRow<'a> {
         let open_choices = enabled
             && focused
             && self.choices.is_some()
-            && self.choices_later.is_none()
             && ui.input_mut(|i| i.consume_key(Modifiers::ALT, Key::ArrowDown));
         let problem = self.problem.filter(|_| enabled);
         let buttons = usize::from(problem.is_some())
@@ -304,7 +301,6 @@ impl<'a> PathRow<'a> {
         let mut choice = None;
         let mut folder = false;
         let id = self.id;
-        let later = self.choices_later;
         let hint = self.hint;
         let output = ui
             .scope(|ui| {
@@ -324,19 +320,8 @@ impl<'a> PathRow<'a> {
                         if let Some(problem) = problem {
                             fix = WarningButton::new(id.with("warning"), problem).show(ui);
                         }
-                        match (self.choices, later) {
-                            (Some((name, _)), Some(why)) => {
-                                IconButton::new(Icon::ChevronDown, name)
-                                    .size(side)
-                                    .tip(why)
-                                    .enabled(false)
-                                    .show(ui);
-                            }
-                            (Some((name, choices)), None) => {
-                                choice =
-                                    choices_button(ui, &t, name, choices, enabled, open_choices);
-                            }
-                            (None, _) => {}
+                        if let Some((name, menu)) = self.choices {
+                            choice = choices_button(ui, &t, name, menu, enabled, open_choices);
                         }
                         if let Some(name) = self.folder {
                             folder = IconButton::new(Icon::ChooseFolder, name)
@@ -361,14 +346,23 @@ impl<'a> PathRow<'a> {
     }
 }
 
+/// What a path row's ⌄ opens.
+#[derive(Clone, Copy)]
+enum Menu<'a> {
+    /// Radio items, each a pattern by its name.
+    Choices(&'a [PathChoice<'a>]),
+    /// The entries as the caller gives them.
+    Entries(&'a [Entry]),
+}
+
 /// The ⌄ of a path row's choices, named `name`: an icon button a field high with no plate,
-/// opening the menu of `choices`, as it does at once where `asked`, by Alt+↓ on the field.
-/// Returns the choice chosen, by its id.
+/// opening `menu`, as it does at once where `asked`, by Alt+↓ on the field. Returns the
+/// choice chosen, by its id.
 fn choices_button(
     ui: &mut Ui,
     t: &Theme,
     name: &str,
-    choices: &[PathChoice],
+    menu: Menu,
     enabled: bool,
     asked: bool,
 ) -> Option<String> {
@@ -377,6 +371,10 @@ fn choices_button(
         .enabled(enabled)
         .show(ui);
     let entries = || -> Vec<Entry> {
+        let choices = match menu {
+            Menu::Choices(choices) => choices,
+            Menu::Entries(entries) => return entries.to_vec(),
+        };
         (choices.iter())
             .map(|choice| {
                 let mut item = Item::new(choice.id, choice.name).radio(choice.chosen);

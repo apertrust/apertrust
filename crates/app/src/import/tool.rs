@@ -31,8 +31,12 @@
 //!   replaced and the clashes; Subfolder's the date it uses. Each is the row's accessible
 //!   description too. A problem is the row's warning button, its menu the fix.
 //! - **Its ↺** puts back darktable's defaults, Folder the default folder, leaving Source.
+//! - **Folder's ⌄** (20a2): under New subfolders in, the default folder, which puts back
+//!   One for each import while Subfolder is empty; under Into an existing folder, no
+//!   subfolder, the folder open now, where one is, which empties Subfolder; then Choose a
+//!   folder…, the folder button's chooser.
 //! - **20a1:** Import name disabled where neither Folder nor Subfolder uses the import
-//!   name; Folder's ⌄ and the presets button drawn disabled; Keep original file name on
+//!   name; the presets button drawn disabled; Keep original file name on
 //!   and disabled, so File name is disabled; Metadata and Filters disabled and closed;
 //!   Open the destination at When it ends and Verify the copies off, both disabled.
 
@@ -55,6 +59,7 @@ use apertrust_ui::components::{
     Fix as RowFix, PathChoice, PathRow, Problem as RowProblem, TextFieldRow, Variable,
 };
 use apertrust_ui::i18n::{Args, Translator};
+use apertrust_ui::popup::{Entry, Item};
 use eframe::egui;
 
 use super::source::Places;
@@ -87,6 +92,9 @@ pub const SUBFOLDERS: [(&str, &str, &str); 4] = [
     ("named", "import-subfolder-named", "$(IMPORT_NAME)"),
     ("none", "import-subfolder-none", ""),
 ];
+
+/// Folder's pattern for the folder open in the app, which Folder's ⌄ puts in Folder.
+const FOLDER_OPEN: &str = "$(FOLDER.OPEN)";
 
 /// File name's pattern, darktable's default, shown while the original names are kept.
 const FILE_NAME: &str = "$(YEAR)$(MONTH)$(DAY)_$(SEQUENCE).$(FILE_EXTENSION)";
@@ -302,6 +310,44 @@ impl Tool {
         Some(patterns.folder(now, &Shot::default()))
     }
 
+    /// The default folder, `import.default_folder`, its variables filled in for an import
+    /// now; its pattern as it is where the pattern cannot be read.
+    fn default_folder(&self) -> PathBuf {
+        let settings = ImportSettings {
+            base_folder: self.settings.default_folder.clone(),
+            subfolder: String::new(),
+            ..self.settings.clone()
+        };
+        match Patterns::parse(&settings) {
+            Ok(patterns) => {
+                let now = destination::local(std::time::SystemTime::now());
+                patterns.folder(now, &Shot::default())
+            }
+            Err(_) => PathBuf::from(&self.settings.default_folder),
+        }
+    }
+
+    /// An item of Folder's ⌄ chosen, by its id: the default folder, putting back One for
+    /// each import while Subfolder is empty; the folder open now, emptying Subfolder; or
+    /// the system's folder chooser asked for.
+    fn folder_menu_chosen(&mut self, chosen: &str, asked: &mut Vec<Asked>) {
+        match chosen {
+            "default" => {
+                self.write("import.base_folder", self.settings.default_folder.clone());
+                if self.settings.subfolder.trim().is_empty() {
+                    let (_, _, each_import) = SUBFOLDERS[0];
+                    self.write("import.subfolder", each_import.to_owned());
+                }
+            }
+            "open" => {
+                self.write("import.base_folder", FOLDER_OPEN.to_owned());
+                self.write("import.subfolder", String::new());
+            }
+            "choose" => asked.push(Asked::ChooseFolder),
+            _ => {}
+        }
+    }
+
     /// Folder chosen with the system's folder chooser, as its text.
     pub fn folder_chosen(&mut self, folder: &Path) {
         self.write("import.base_folder", folder.display().to_string());
@@ -442,6 +488,64 @@ impl Drawn<'_> {
         lines.join("\n")
     }
 
+    /// Folder's ⌄ (20a2): under New subfolders in, the default folder, "Apertrust ·
+    /// ~/Pictures · default"; under Into an existing folder, no subfolder, the folder open
+    /// now, "2026-10 Lisbon · open", where one is, its accessible name saying it empties
+    /// Subfolder; then Choose a folder…. A folder is checked while Folder's pattern is its own.
+    fn folder_menu(&self, words: &Translator) -> Vec<Entry> {
+        let settings = &self.tool.settings;
+        let default = self.tool.default_folder();
+        let mut args = Args::new();
+        args.set("folder", folder_name(&default));
+        let parent = default.parent().filter(|p| !p.as_os_str().is_empty());
+        args.set(
+            "parent",
+            parent.map_or_else(
+                || "none".to_owned(),
+                |p| crate::export::shown(p, self.home()),
+            ),
+        );
+        // A Subfolder `--conf` gives cannot be put back or emptied: the item that would
+        // change it is disabled, saying why.
+        let subfolder_given = self.tool.is_given("import.subfolder");
+        let subfolder_empty = settings.subfolder.trim().is_empty();
+        let held = |item: Item, changes_subfolder: bool| {
+            if subfolder_given && changes_subfolder {
+                item.enabled(false).tip(crate::utility::overridden(words))
+            } else {
+                item
+            }
+        };
+        let pattern = destination::folder_pattern(
+            &settings.base_folder,
+            &settings.default_folder,
+            &settings.places,
+        );
+        let default = Item::new(
+            "default",
+            words.text_with("import-folder-default", Some(&args)),
+        )
+        .radio(pattern == settings.default_folder);
+        let mut entries = vec![
+            Entry::Heading(words.text("import-folder-new-in")),
+            held(default, subfolder_empty).into(),
+        ];
+        if let Some(open) = &settings.places.open_folder {
+            let mut args = Args::new();
+            args.set("folder", folder_name(open));
+            let chosen =
+                settings.base_folder == FOLDER_OPEN && settings.subfolder.trim().is_empty();
+            entries.push(Entry::Heading(words.text("import-folder-existing")));
+            let item = Item::new("open", words.text_with("import-folder-open", Some(&args)))
+                .accessible_name(words.text_with("import-folder-open-name", Some(&args)))
+                .radio(chosen);
+            entries.push(held(item, !subfolder_empty).into());
+        }
+        entries.push(Entry::Separator);
+        entries.push(Item::new("choose", words.text("import-fix-choose-folder")).into());
+        entries
+    }
+
     /// Subfolder's tooltip: which date it uses, today's, the day taken, or none.
     fn subfolder_tip(&self, words: &Translator) -> Option<String> {
         let uses = self.preview?.subfolder_uses;
@@ -543,7 +647,6 @@ impl Drawn<'_> {
             self.subfolder_tip(words)
         };
         let given = self.given(key, words);
-        let later = words.text("section-tab-later");
         let choices_name = words.text(if folder {
             "import-folder-choices"
         } else {
@@ -564,10 +667,15 @@ impl Drawn<'_> {
                 disabled: None,
             })
             .collect();
+        let menu = if folder {
+            self.folder_menu(words)
+        } else {
+            Vec::new()
+        };
         let id = egui::Id::unique(("import path", key));
         let mut path = PathRow::new(id, &label, &text, &listed).problem(shown);
         path = if folder {
-            path.choices_later(&choices_name, &later).folder(&choose)
+            path.menu(&choices_name, &menu).folder(&choose)
         } else {
             path.choices(&choices_name, &choices).hint(&hint)
         };
@@ -588,10 +696,12 @@ impl Drawn<'_> {
         if let Some(chosen) = out.fix {
             self.fixed(row, key, &chosen, asked);
         }
-        if let Some(chosen) = out.choice
-            && let Some((_, _, pattern)) = SUBFOLDERS.iter().find(|(id, ..)| *id == chosen)
-        {
-            self.tool.write(key, (*pattern).to_owned());
+        if let Some(chosen) = out.choice {
+            if folder {
+                self.tool.folder_menu_chosen(&chosen, asked);
+            } else if let Some((_, _, pattern)) = SUBFOLDERS.iter().find(|(id, ..)| *id == chosen) {
+                self.tool.write(key, (*pattern).to_owned());
+            }
         }
         if out.folder {
             asked.push(Asked::ChooseFolder);
@@ -609,6 +719,14 @@ impl Drawn<'_> {
 }
 
 /// The last part of `path`, as text.
+/// A folder's name in Folder's ⌄: its last part, or the whole path for a root (`D:\\`, `/`).
+fn folder_name(path: &Path) -> String {
+    match path.file_name() {
+        Some(name) => name.to_string_lossy().into_owned(),
+        None => path.display().to_string(),
+    }
+}
+
 fn file_name(path: &Path) -> String {
     (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }

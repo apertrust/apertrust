@@ -2253,6 +2253,15 @@ import-name-tip = Wypełnia $(IMPORT_NAME) tam, gdzie folder lub nazwa pliku go 
 import-name-unused = Żaden folder ani nazwa pliku nie używa nazwy importu
 import-folder-choices = Wybory folderu
 import-subfolder-choices = Wybory podfolderu
+# Folder's ⌄ (decision 85): its headings and items.
+import-folder-new-in = Nowe podfoldery w
+import-folder-default = { $parent ->
+    [none] { $folder } · domyślny
+   *[other] { $folder } · { $parent } · domyślny
+}
+import-folder-existing = Do istniejącego folderu, bez podfolderu
+import-folder-open = { $folder } · otwarty
+import-folder-open-name = { $folder }, otwarty, do istniejącego folderu, czyści Podfolder
 import-choose-folder = Wybierz folder
 import-choose-folder-title = Wybierz folder, do którego importować
 import-subfolder-hint = Brak: wprost do folderu
