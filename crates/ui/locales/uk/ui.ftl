@@ -2249,6 +2249,15 @@ import-name-tip = Заповнює $(IMPORT_NAME), де його вжито в �
 import-name-unused = Жодна тека чи назва файлу не вживає назви імпорту
 import-folder-choices = Варіанти теки
 import-subfolder-choices = Варіанти підтеки
+# Folder's ⌄ (decision 85): its headings and items.
+import-folder-new-in = Нові підтеки в
+import-folder-default = { $parent ->
+    [none] { $folder } · типово
+   *[other] { $folder } · { $parent } · типово
+}
+import-folder-existing = До наявної теки, без підтеки
+import-folder-open = { $folder } · відкрита
+import-folder-open-name = { $folder }, відкрита, до наявної теки, очищає Підтеку
 import-choose-folder = Вибрати теку
 import-choose-folder-title = Виберіть теку, до якої імпортувати
 import-subfolder-hint = Без підтеки: просто в теку

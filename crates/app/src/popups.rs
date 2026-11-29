@@ -48,10 +48,12 @@ impl Native {
 
 impl Service for Native {
     /// Both kinds today are plain lists; a kind that holds controls, as the slider popup
-    /// will, stays drawn, and so does a list whose items have a second line, which
-    /// AppKit's menus have no place for.
+    /// will, stays drawn, and so does a list whose items have a second line or an
+    /// accessible name of their own, which AppKit's menus have no place for.
     fn takes(&self, request: &Request) -> bool {
-        matches!(request.kind, Kind::PullDown | Kind::Dropdown) && !request.has_details()
+        matches!(request.kind, Kind::PullDown | Kind::Dropdown)
+            && !request.has_details()
+            && !request.has_accessible_names()
     }
 
     fn open(&self, id: Id, request: Request) {

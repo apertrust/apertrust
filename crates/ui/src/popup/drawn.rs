@@ -1067,10 +1067,15 @@ impl Line<'_> {
                 );
             }
         }
+        // Its accessible name where it has one, else its words.
+        let name = match self.entry {
+            Entry::Item(item) => item.accessible_name.as_deref().unwrap_or(&shown),
+            _ => &shown,
+        };
         response.widget_info(|| match checked {
-            Some(on) if radio => WidgetInfo::selected(Role::MenuItemRadio, enabled, on, &shown),
-            Some(on) => WidgetInfo::selected(Role::MenuItemCheckBox, enabled, on, &shown),
-            None => WidgetInfo::labeled(Role::MenuItem, enabled, &shown),
+            Some(on) if radio => WidgetInfo::selected(Role::MenuItemRadio, enabled, on, name),
+            Some(on) => WidgetInfo::selected(Role::MenuItemCheckBox, enabled, on, name),
+            None => WidgetInfo::labeled(Role::MenuItem, enabled, name),
         });
         if let Entry::Item(item) = self.entry
             && let Some(tip) = &item.tip

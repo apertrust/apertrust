@@ -77,6 +77,11 @@ pub struct Item {
     /// platform: AppKit's menus have no such line, so a request holding one is never the
     /// installed [`Service`]'s.
     pub detail: Option<String>,
+    /// What screen readers call it, translated, in place of its words, where they alone
+    /// would not say what choosing it does, as the Import tool's folder open now, which
+    /// empties Subfolder too. None reads its words. Only the drawn popups have it, so a
+    /// request holding one is never the installed [`Service`]'s.
+    pub accessible_name: Option<String>,
     /// A disabled item is drawn so, reached by the keys and read as unavailable, and
     /// cannot be chosen.
     pub enabled: bool,
@@ -102,6 +107,7 @@ impl Item {
             tip: None,
             alternate: None,
             detail: None,
+            accessible_name: None,
         }
     }
 
@@ -128,6 +134,12 @@ impl Item {
     /// for.
     pub fn detail(mut self, text: impl Into<String>) -> Self {
         self.detail = Some(text.into());
+        self
+    }
+
+    /// What screen readers call it in place of its words, translated.
+    pub fn accessible_name(mut self, name: impl Into<String>) -> Self {
+        self.accessible_name = Some(name.into());
         self
     }
 
@@ -295,6 +307,19 @@ impl Request {
         fn any(entries: &[Entry]) -> bool {
             entries.iter().any(|entry| match entry {
                 Entry::Item(item) => item.detail.is_some(),
+                Entry::Submenu(submenu) => any(&submenu.entries),
+                Entry::Separator | Entry::Heading(_) => false,
+            })
+        }
+        any(&self.entries)
+    }
+
+    /// Whether an item of it, at any level, has an accessible name of its own
+    /// ([`Item::accessible_name()`]), which only the drawn popups give it.
+    pub fn has_accessible_names(&self) -> bool {
+        fn any(entries: &[Entry]) -> bool {
+            entries.iter().any(|entry| match entry {
+                Entry::Item(item) => item.accessible_name.is_some(),
                 Entry::Submenu(submenu) => any(&submenu.entries),
                 Entry::Separator | Entry::Heading(_) => false,
             })

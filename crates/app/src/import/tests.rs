@@ -1365,7 +1365,7 @@ fn held(harness: &mut Harness<'static, Bench>) -> ImportSettings {
     harness.state_mut().sheet.settings_mut().clone()
 }
 
-/// 20a1's rows, from the declaration: the text rows live, Folder's ⌄ and File name
+/// 20a1's rows, from the declaration: the text rows and Folder's ⌄ live, File name
 /// disabled, and every setting row of a later slice disabled at the value 20a1 gives it,
 /// saying why.
 #[test]
@@ -1379,8 +1379,8 @@ fn the_rows_of_20a1_are_live_or_disabled_saying_why() {
     }
     let file_name = field(&harness, "File name");
     assert!(file_name.accesskit_node().is_disabled());
-    let later = harness.get_by_role_and_label(Role::Button, "Folder’s choices");
-    assert!(later.accesskit_node().is_disabled());
+    let choices = harness.get_by_role_and_label(Role::Button, "Folder’s choices");
+    assert!(!choices.accesskit_node().is_disabled());
     let keep = harness.get_by_role_and_label(Role::Switch, "Keep original file name");
     assert!(keep.accesskit_node().is_disabled());
     assert_eq!(
@@ -1624,6 +1624,179 @@ fn the_folder_button_asks_for_a_folder_which_becomes_folder() {
     assert_eq!(
         last,
         Some(("import.base_folder", "/Volumes/Photos NAS/2026".to_owned()))
+    );
+}
+
+/// Folder's ⌄ opened on the bench.
+fn open_folder_menu(harness: &mut Harness<'static, Bench>) {
+    harness
+        .get_by_role_and_label(Role::Button, "Folder’s choices")
+        .click();
+    harness.run();
+}
+
+/// Anna's tool with the folder `open` open in the Browser, Folder at `/Volumes/Photos NAS`.
+fn with_open(open: Option<&str>) -> tool::Tool {
+    let mut settings = settings();
+    settings.base_folder = "/Volumes/Photos NAS".to_owned();
+    settings.places.open_folder = open.map(PathBuf::from);
+    tool::Tool::new(settings).today(today())
+}
+
+/// With no folder open, Folder's ⌄ holds the default folder under New subfolders in,
+/// shown by its name and its place, then Choose a folder…, and nothing under Into an
+/// existing folder.
+#[test]
+fn folder_s_menu_with_no_folder_open_offers_the_default_folder_and_the_chooser() {
+    let mut harness = bench_of(Some(card()), with_open(None), Builtin::Dark, Locale::EnGb);
+    open_folder_menu(&mut harness);
+    harness.get_by_label("New subfolders in");
+    let default =
+        harness.get_by_role_and_label(Role::MenuItemRadio, "Apertrust · ~/Pictures · default");
+    assert_eq!(
+        default.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::False)
+    );
+    assert!(
+        (harness.query_by_label("Into an existing folder, no subfolder")).is_none(),
+        "no folder is open"
+    );
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Choose a folder…")
+        .click();
+    harness.run();
+    assert!(harness.state().choose_folder);
+    assert_eq!(held(&mut harness).base_folder, "/Volumes/Photos NAS");
+}
+
+/// The default folder sets Folder to its pattern, and while Subfolder is empty puts back
+/// One for each import, so new subfolders are made; with a Subfolder, leaves it.
+#[test]
+fn the_default_folder_sets_folder_and_puts_back_one_for_each_import() {
+    let each_import = tool::SUBFOLDERS[0].2;
+    for (subfolder, then) in [("", each_import), ("$(IMPORT_NAME)", "$(IMPORT_NAME)")] {
+        let mut harness = bench_of(Some(card()), with_open(None), Builtin::Dark, Locale::EnGb);
+        harness.state_mut().sheet.settings_mut().subfolder = subfolder.to_owned();
+        harness.run();
+        open_folder_menu(&mut harness);
+        harness
+            .get_by_role_and_label(Role::MenuItemRadio, "Apertrust · ~/Pictures · default")
+            .click();
+        harness.run();
+        let held = held(&mut harness);
+        assert_eq!(
+            held.base_folder, "$(PICTURES_FOLDER)/Apertrust",
+            "{subfolder:?}"
+        );
+        assert_eq!(held.subfolder, then, "{subfolder:?}");
+        let written: Vec<&str> = harness.state().written.iter().map(|(k, _)| *k).collect();
+        let expected: &[&str] = if subfolder.is_empty() {
+            &["import.base_folder", "import.subfolder"]
+        } else {
+            &["import.base_folder"]
+        };
+        assert_eq!(written, expected, "{subfolder:?}");
+        // Chosen now, as Folder goes there.
+        open_folder_menu(&mut harness);
+        let default =
+            harness.get_by_role_and_label(Role::MenuItemRadio, "Apertrust · ~/Pictures · default");
+        assert_eq!(
+            default.accesskit_node().toggled(),
+            Some(egui::accesskit::Toggled::True)
+        );
+    }
+}
+
+/// With a folder open, Folder's ⌄ holds it under Into an existing folder, no subfolder,
+/// shown "2026-10 Lisbon · open", its accessible name saying it empties Subfolder; picking
+/// it sets Folder to the folder open and empties Subfolder.
+#[test]
+fn the_folder_open_now_sets_folder_to_it_and_empties_subfolder() {
+    let open = "/Users/anna/Pictures/2026-10 Lisbon";
+    let mut harness = bench_of(
+        Some(card()),
+        with_open(Some(open)),
+        Builtin::Dark,
+        Locale::EnGb,
+    );
+    open_folder_menu(&mut harness);
+    harness.get_by_label("Into an existing folder, no subfolder");
+    assert!(
+        (harness.query_by_label("2026-10 Lisbon · open")).is_none(),
+        "its accessible name is its own"
+    );
+    harness
+        .get_by_role_and_label(
+            Role::MenuItemRadio,
+            "2026-10 Lisbon, open, into an existing folder, empties Subfolder",
+        )
+        .click();
+    harness.run();
+    let held = held(&mut harness);
+    assert_eq!(held.base_folder, "$(FOLDER.OPEN)");
+    assert_eq!(held.subfolder, "");
+    let written = harness.state().written.clone();
+    assert_eq!(
+        written,
+        [
+            ("import.base_folder", "$(FOLDER.OPEN)".to_owned()),
+            ("import.subfolder", String::new()),
+        ]
+    );
+    open_folder_menu(&mut harness);
+    let chosen = harness.get_by_role_and_label(
+        Role::MenuItemRadio,
+        "2026-10 Lisbon, open, into an existing folder, empties Subfolder",
+    );
+    assert_eq!(
+        chosen.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+}
+
+/// A Subfolder `--conf` gives disables the item that would change it: the folder open
+/// now, which empties it, while it holds a pattern; the default folder, which puts back One
+/// for each import, while it is empty.
+#[test]
+fn a_subfolder_conf_gives_disables_the_folder_that_would_change_it() {
+    let open = "/Users/anna/Pictures/2026-10 Lisbon";
+    let open_name = "2026-10 Lisbon, open, into an existing folder, empties Subfolder";
+    let default_name = "Apertrust · ~/Pictures · default";
+    for (subfolder, open_on, default_on) in [("$(YEAR)", false, true), ("", true, false)] {
+        let mut settings = settings();
+        settings.base_folder = "/Volumes/Photos NAS".to_owned();
+        settings.places.open_folder = Some(PathBuf::from(open));
+        settings.subfolder = subfolder.to_owned();
+        let tool =
+            (tool::Tool::new(settings).today(today())).given(["import.subfolder".to_owned()]);
+        let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
+        open_folder_menu(&mut harness);
+        for (name, on) in [(open_name, open_on), (default_name, default_on)] {
+            let item = harness.get_by_role_and_label(Role::MenuItemRadio, name);
+            assert_eq!(
+                !item.accesskit_node().is_disabled(),
+                on,
+                "{subfolder:?} {name}"
+            );
+        }
+    }
+}
+
+/// A root open in the Browser, `/` or a drive's `D:\`, is named by its whole path in
+/// Folder's ⌄, having no last part.
+#[test]
+fn a_root_open_is_named_by_its_path() {
+    let root = "/";
+    let mut harness = bench_of(
+        Some(card()),
+        with_open(Some(root)),
+        Builtin::Dark,
+        Locale::EnGb,
+    );
+    open_folder_menu(&mut harness);
+    harness.get_by_role_and_label(
+        Role::MenuItemRadio,
+        &format!("{root}, open, into an existing folder, empties Subfolder"),
     );
 }
 
