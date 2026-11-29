@@ -4697,10 +4697,12 @@ impl Engine {
                 self.applied,
             )));
         }
+        // The rating's facts first, so a client that takes the history through a rating it
+        // sent as answering it already holds the rating (decision 110).
+        events.extend(self.rating_events(rating));
         // Once a batch, after its values and before its frame: a rating's, or a batch on
         // several photos whose count changed, with none.
         events.extend(self.history_event());
-        events.extend(self.rating_events(rating));
         // Where the batch changed the view or its placement, after its values and history
         // and before its frame.
         events.extend(self.view_event());

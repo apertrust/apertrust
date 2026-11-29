@@ -7234,6 +7234,14 @@ impl App {
             .ask(&mut self.dialogs, alerts::Purpose::Save, &request, ctx);
     }
 
+    /// Sends a rating's `command`, its change laid over the open photo's rating until a
+    /// report includes it, so a toggle pressed again before then goes back
+    /// ([`Mirror::rating_sent`]).
+    fn send_rating(&mut self, command: Command) {
+        let number = self.session.send(command.clone());
+        self.mirror.rating_sent(&command, number);
+    }
+
     /// Edit › Discard History… and the History section's ⋯ item ([`alerts::discard`]): asks
     /// first, unless the setting says not to (`history.ask_before_discard`), and sends
     /// `DiscardHistory` on a yes ([`App::alert_answered`]). An edit open for viewing only
@@ -7569,8 +7577,7 @@ impl App {
                 && let Some(rating) = self.mirror.rateable()
             {
                 let photos = selection::batched(&self.mirror);
-                self.session
-                    .send(rating::command(rate.change(rating), photos));
+                self.send_rating(rating::command(rate.change(rating), photos));
             }
             if std::mem::take(&mut self.shell.discard_history) {
                 self.discard_history(ctx);
@@ -8112,7 +8119,7 @@ impl App {
             };
             let batched = selection::batched(&self.mirror);
             if let Some(command) = rating::cell_command(cell, self.mirror.rateable(), batched) {
-                self.session.send(command);
+                self.send_rating(command);
             }
         }
         if let Some(asked) = asked {
@@ -8563,7 +8570,7 @@ impl App {
                 .show(ui, placed.caption);
             if let (Some(action), Some(rating)) = (shown.action, rating) {
                 let change = rating::Rate::of_cell(action, rating).change(rating);
-                self.session.send(rating::command(change, batched));
+                self.send_rating(rating::command(change, batched));
             }
         }
         // The picker on takes the photo, whichever door turned it on; Select's and Pan's
