@@ -2373,3 +2373,115 @@ fn undo_leaves_a_title_set_back_to_the_batch_s_value_since() {
     assert_eq!(saved_title(&others[1]), None);
     remove(&active);
 }
+
+/// The photo the tests' copied edits come from, by its file name.
+const COPIED_FROM: &str = "IMG_2041.ARW";
+
+/// `ApplyEdit` of an edit copied from [`COPIED_FROM`], Grain at `strength`, on `photos`.
+fn copied(strength: f32, photos: &[PathBuf]) -> Command {
+    Command::ApplyEdit {
+        from: PathBuf::from("/photos").join(COPIED_FROM),
+        tools: vec![("grain".to_owned(), on("strength", strength))],
+        photos: photos.to_vec(),
+    }
+}
+
+/// A copied edit on three photos, one of them open: one batch in the three sidecars, every
+/// step noted with the photo it came from, the job `apply-edit`, quiet, and one `Ended` of
+/// [`Batched::Edit`]; one Undo on the active photo takes the batch back on all three.
+#[test]
+fn an_applied_edit_on_three_photos_one_open_is_one_batch_in_three_sidecars() {
+    let active = scratch("batch-edit-three");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let events = driven.run([copied(40.0, &named)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(changed(&events), std::slice::from_ref(&active));
+    let open = driven.engine.open.as_ref().unwrap();
+    let ours = batches(open.history.log());
+    assert_eq!(ours.len(), 1);
+    let heard = until_ended(&mut driven);
+    let added = heard.iter().find_map(|event| match event {
+        Event::Job {
+            event: JobEvent::Added { kind, quiet, .. },
+            ..
+        } => Some((*kind, *quiet)),
+        _ => None,
+    });
+    assert_eq!(added, Some(("apply-edit", true)));
+    assert_eq!(changed(&heard), others);
+    let all: Vec<Event> = events.into_iter().chain(heard).collect();
+    let [(action, changed, skipped)] = &ends(&all)[..] else {
+        panic!("one Ended: {all:?}")
+    };
+    assert_eq!(*action, BatchAction::Applied);
+    assert_eq!((changed.len(), skipped.len()), (3, 0));
+    let Some(BatchEvent::Ended { batch, what, .. }) = ended(&all) else {
+        unreachable!()
+    };
+    assert_eq!(*batch, ours[0]);
+    assert_eq!(*what, Batched::Edit(COPIED_FROM.to_owned()));
+    driven.writes();
+    let note = Some(crate::history::Note::applied_from(COPIED_FROM));
+    for photo in &named {
+        let log = saved_log(photo);
+        assert_eq!(batches(&log), ours, "{}", photo.display());
+        let made: Vec<_> = (log.steps().iter())
+            .filter(|step| step.batch == Some(ours[0]))
+            .collect();
+        assert!(!made.is_empty(), "{}", photo.display());
+        assert!(
+            made.iter()
+                .all(|step| step.note == note && step.styles.is_none())
+        );
+    }
+    // One Undo, on the active photo, takes it back on all three.
+    let undone = driven.run([Command::Undo]);
+    assert!(failures(&undone).is_empty(), "{undone:?}");
+    let heard = until_ended(&mut driven);
+    let [(action, changed, skipped)] = &ends(&heard)[..] else {
+        panic!("{heard:?}")
+    };
+    assert_eq!(*action, BatchAction::TakenBack);
+    assert_eq!((changed.len(), skipped.len()), (3, 0));
+    driven.writes();
+    assert!(named.iter().all(|photo| !grained(photo)));
+    remove(&active);
+}
+
+/// The active photo, its edit open for viewing only, is skipped and named among the photos
+/// of a copied edit, its file untouched; the others change, and the command is never
+/// refused.
+#[test]
+fn an_applied_edit_skips_and_names_a_view_only_photo() {
+    let active = scratch("batch-edit-view-only");
+    let newer = sidecar::to_xml(&Edit::default(), OPERATIONS, TOOLS, "9.0.0")
+        .replace(r#"apertrust:version="1""#, r#"apertrust:version="3""#);
+    let view_only = sidecar::path_for(&active);
+    std::fs::write(&view_only, &newer).unwrap();
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    assert!(driven.engine.open.as_ref().unwrap().view_only.is_some());
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let events = driven.run([copied(40.0, &named)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let heard = until_ended(&mut driven);
+    let Some(BatchEvent::Ended {
+        changed, skipped, ..
+    }) = ended(&heard)
+    else {
+        unreachable!()
+    };
+    assert_eq!(changed, &others);
+    assert!(
+        matches!(&skipped[..], [(photo, Skip::ViewOnly(_))] if *photo == active),
+        "{skipped:?}"
+    );
+    driven.writes();
+    assert!(others.iter().all(|photo| grained(photo)));
+    assert_eq!(std::fs::read_to_string(&view_only).unwrap(), newer);
+    remove(&active);
+}

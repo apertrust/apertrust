@@ -1085,27 +1085,149 @@ fn seen(log: &Log, batch: BatchId) -> (Vec<Seen>, usize) {
     (steps, log.end())
 }
 
-/// A style gives the same log on a photo opened or not (decision 109): each case's photo is
-/// edited open, saved, then the style is applied by the session to the photo opened again
-/// and by [`style_log`] to the log its sidecar holds, on the image context the open read.
-/// The two logs hold the same steps, their ids and clocks apart, the style's in one batch,
-/// each after every clock before it, the photo not open's at the command's wall time.
+/// What is done to a case's photo before the style or the copied edit.
+type Setup = Box<dyn Fn(&mut Driven)>;
+
+/// The photo moved to the step `at` finds in its log.
+fn go_to(at: fn(&Log) -> usize) -> impl Fn(&mut Driven) {
+    move |driven: &mut Driven| {
+        let step = Some(log(driven).steps()[at(&log(driven))].id);
+        driven.run([Command::GoTo { step }]);
+    }
+}
+
+/// Grain at 30 and Soften at 20, each a step of its own.
+fn edited(driven: &mut Driven) {
+    driven.run([set_tool(grain(30.0))]);
+    driven.run([set_tool(soften(20.0))]);
+}
+
+/// Each case's photo is edited open, saved, then the case's `ApplyStyle` or `ApplyEdit` is
+/// applied by the session to the photo opened again and by [`style_log`] to the log its
+/// sidecar holds, on the image context the open read. The two logs hold the same steps,
+/// their ids and clocks apart, the change's in one batch, each after every clock before it,
+/// the photo not open's at the command's wall time. A case named `ahead-<ms>` has another
+/// machine's step at the wall clock and that many milliseconds laid on its file.
+fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) {
+    use crate::session::styles::{Applied, Batch, Style, style_log};
+    for (case, setup, command) in cases {
+        let path = scratch(&format!("{prefix}-{case}"));
+        let mut driven = Driven::new(BOTH);
+        driven.open(&path);
+        setup(&mut driven);
+        driven.writes();
+        drop(driven);
+        if let Some(ahead) = case.strip_prefix("ahead-") {
+            let ahead: u64 = ahead.parse().unwrap();
+            step_at(&path, apertrust_library::clock::wall_clock() + ahead);
+        }
+        let sidecar = sidecar::path_for(&path);
+        let (log_read, clocks) = match sidecar.exists() {
+            true => {
+                let read = sidecar::read(&sidecar, OPERATIONS, BOTH, &[]).unwrap();
+                let clocks = read.clocks().to_vec();
+                (read.log, clocks)
+            }
+            false => (Log::default(), Vec::new()),
+        };
+        // The latest clock this machine honours, another's past the drift bound ignored.
+        let read = (log_read.steps().iter().map(|step| &step.clock)).chain(&clocks);
+        let latest = crate::history::latest(read, crate::history::MachineId::current());
+        // Opened again, the change applied by the session.
+        let mut driven = Driven::new(BOTH);
+        driven.open(&path);
+        let image = driven.engine.open.as_ref().unwrap().image.clone();
+        let events = driven.run([command.clone()]);
+        assert!(failures(&events).is_empty(), "{case}: {events:?}");
+        let opened = log(&driven);
+        let ours = opened.steps().last().unwrap().batch.unwrap();
+        // Not open: the same change on the log the sidecar holds.
+        let (applied, tools) = match &command {
+            Command::ApplyStyle {
+                name,
+                file,
+                mode,
+                tools,
+                ..
+            } => {
+                let (name, file, mode) = (name.clone(), file.clone(), *mode);
+                (Applied::Style { name, file, mode }, tools)
+            }
+            Command::ApplyEdit { from, tools, .. } => {
+                let from = from.clone();
+                (Applied::Copied { from }, tools)
+            }
+            _ => unreachable!("an ApplyStyle or an ApplyEdit"),
+        };
+        let style = Style {
+            applied: &applied,
+            tools,
+        };
+        let batch = Batch {
+            id: BatchId(0x109),
+            wall: apertrust_library::clock::wall_clock(),
+        };
+        let defaults = crate::history::default_tools(BOTH, OPERATIONS);
+        let (not_open, vector) = style_log(
+            (log_read.clone(), clocks.clone()),
+            &defaults,
+            style,
+            (BOTH, &image),
+            batch,
+        )
+        .unwrap()
+        .unwrap_or_else(|| panic!("{case}: a change"));
+        // Every case's log begins with White balance's and Exposure's default steps.
+        assert_eq!(not_open.defaults(), 2, "{case}: {not_open:?}");
+        assert_eq!(
+            seen(&not_open, batch.id),
+            seen(&opened, ours),
+            "{case}: the same log"
+        );
+        // Every step the change made carries the batch, at the wall time or, past a clock
+        // ahead within the bound, just after it.
+        let made: Vec<_> = (not_open.steps().iter())
+            .filter(|step| log_read.position(step.id).is_none())
+            .filter(|step| step.source != StepSource::Default)
+            .collect();
+        assert!(!made.is_empty(), "{case}");
+        let when = latest.map_or(batch.wall, |latest| latest.when.max(batch.wall));
+        for step in made {
+            assert_eq!(
+                step.batch,
+                Some(batch.id),
+                "{case}: every step in the batch"
+            );
+            assert!(
+                Some(step.clock) > latest,
+                "{case}: after the latest honoured"
+            );
+            assert_eq!(step.clock.when, when, "{case}: the command's wall time");
+        }
+        if case == "ahead-3600000" {
+            assert_eq!(when, batch.wall, "{case}: the clock past the bound ignored");
+        }
+        if case == "ahead-120000" {
+            assert!(when > batch.wall, "{case}: after the clock ahead");
+        }
+        let last = not_open.steps().iter().map(|step| step.clock).max();
+        assert_eq!(
+            vector.iter().copied().max(),
+            last,
+            "{case}: the vector advanced"
+        );
+        // The batch reached it already: left as it is.
+        let again = style_log((not_open, vector), &defaults, style, (BOTH, &image), batch);
+        assert!(again.unwrap().is_none(), "{case}: applied once");
+        remove(&path);
+    }
+}
+
+/// A style gives the same log on a photo opened or not (decision 109), as
+/// [`the_same_log_opened_or_not`] checks it.
 #[test]
 fn a_style_gives_the_same_log_on_a_photo_opened_or_not() {
-    use crate::session::styles::{Batch, Style, style_log};
-    let go_to = |at: fn(&Log) -> usize| {
-        move |driven: &mut Driven| {
-            let step = Some(log(driven).steps()[at(&log(driven))].id);
-            driven.run([Command::GoTo { step }]);
-        }
-    };
-    let edited = |driven: &mut Driven| {
-        driven.run([set_tool(grain(30.0))]);
-        driven.run([set_tool(soften(20.0))]);
-    };
-    type Setup = Box<dyn Fn(&mut Driven)>;
-    // (the case, what is done to the photo first, the style); a case named `ahead-<ms>` has
-    // another machine's step at the wall clock and that many milliseconds laid on its file.
+    // (the case, what is done to the photo first, the style).
     let cases: Vec<(&str, Setup, Command)> = vec![
         (
             "append",
@@ -1166,110 +1288,182 @@ fn a_style_gives_the_same_log_on_a_photo_opened_or_not() {
             append("Warm film", &[grain(40.0), vignette(50.0)]),
         ),
     ];
-    for (case, setup, command) in cases {
-        let path = scratch(&format!("styles-opened-or-not-{case}"));
-        let mut driven = Driven::new(BOTH);
-        driven.open(&path);
-        setup(&mut driven);
-        driven.writes();
-        drop(driven);
-        if let Some(ahead) = case.strip_prefix("ahead-") {
-            let ahead: u64 = ahead.parse().unwrap();
-            step_at(&path, apertrust_library::clock::wall_clock() + ahead);
-        }
-        let sidecar = sidecar::path_for(&path);
-        let (log_read, clocks) = match sidecar.exists() {
-            true => {
-                let read = sidecar::read(&sidecar, OPERATIONS, BOTH, &[]).unwrap();
-                let clocks = read.clocks().to_vec();
-                (read.log, clocks)
-            }
-            false => (Log::default(), Vec::new()),
-        };
-        // The latest clock this machine honours, another's past the drift bound ignored.
-        let read = (log_read.steps().iter().map(|step| &step.clock)).chain(&clocks);
-        let latest = crate::history::latest(read, crate::history::MachineId::current());
-        // Opened again, the style applied by the session.
-        let mut driven = Driven::new(BOTH);
-        driven.open(&path);
-        let image = driven.engine.open.as_ref().unwrap().image.clone();
-        let events = driven.run([command.clone()]);
-        assert!(failures(&events).is_empty(), "{case}: {events:?}");
-        let opened = log(&driven);
-        let ours = opened.steps().last().unwrap().batch.unwrap();
-        // Not open: the same style on the log the sidecar holds.
-        let Command::ApplyStyle {
-            name,
-            file,
-            mode,
-            tools,
-            ..
-        } = &command
-        else {
-            unreachable!("an ApplyStyle")
-        };
-        let style = Style {
-            name,
-            file,
-            mode: *mode,
-            tools,
-        };
-        let batch = Batch {
-            id: BatchId(0x109),
-            wall: apertrust_library::clock::wall_clock(),
-        };
-        let defaults = crate::history::default_tools(BOTH, OPERATIONS);
-        let (not_open, vector) = style_log(
-            (log_read.clone(), clocks.clone()),
-            &defaults,
-            style,
-            (BOTH, &image),
-            batch,
-        )
-        .unwrap()
-        .unwrap_or_else(|| panic!("{case}: a change"));
-        // Every case's log begins with White balance's and Exposure's default steps.
-        assert_eq!(not_open.defaults(), 2, "{case}: {not_open:?}");
-        assert_eq!(
-            seen(&not_open, batch.id),
-            seen(&opened, ours),
-            "{case}: the same log"
-        );
-        // Every step the style made carries the batch, at the wall time or, past a clock
-        // ahead within the bound, just after it.
-        let made: Vec<_> = (not_open.steps().iter())
-            .filter(|step| log_read.position(step.id).is_none())
-            .filter(|step| step.source != StepSource::Default)
-            .collect();
-        assert!(!made.is_empty(), "{case}");
-        let when = latest.map_or(batch.wall, |latest| latest.when.max(batch.wall));
-        for step in made {
-            assert_eq!(
-                step.batch,
-                Some(batch.id),
-                "{case}: every step in the batch"
-            );
-            assert!(
-                Some(step.clock) > latest,
-                "{case}: after the latest honoured"
-            );
-            assert_eq!(step.clock.when, when, "{case}: the command's wall time");
-        }
-        if case == "ahead-3600000" {
-            assert_eq!(when, batch.wall, "{case}: the clock past the bound ignored");
-        }
-        if case == "ahead-120000" {
-            assert!(when > batch.wall, "{case}: after the clock ahead");
-        }
-        let last = not_open.steps().iter().map(|step| step.clock).max();
-        assert_eq!(
-            vector.iter().copied().max(),
-            last,
-            "{case}: the vector advanced"
-        );
-        // The batch reached it already: left as it is.
-        let again = style_log((not_open, vector), &defaults, style, (BOTH, &image), batch);
-        assert!(again.unwrap().is_none(), "{case}: applied once");
-        remove(&path);
+    the_same_log_opened_or_not("styles-opened-or-not", cases);
+}
+
+/// The photo the tests' copied edits come from.
+const COPIED_FROM: &str = "IMG_2041.ARW";
+
+/// `ApplyEdit` of an edit copied from [`COPIED_FROM`], setting `tools`, on the active photo
+/// alone.
+fn copied(tools: &[(&str, ToolValues)]) -> Command {
+    Command::ApplyEdit {
+        from: PathBuf::from("/photos").join(COPIED_FROM),
+        tools: (tools.iter())
+            .map(|(tool, values)| ((*tool).to_owned(), values.clone()))
+            .collect(),
+        photos: Vec::new(),
     }
+}
+
+/// An applied edit is one change of source Style, noted `history-applied-from` with the
+/// file name of the photo it came from: a step of each tool, sharing a batch, one step's
+/// too. One Undo takes it all back; Redo puts it back.
+#[test]
+fn an_applied_edit_is_one_change_noted_with_the_photo_it_came_from() {
+    let path = scratch("styles-applied-edit");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&path);
+    let before = edit(&driven);
+    let events = driven.run([copied(&[grain(40.0), vignette(50.0)])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let note = Note::applied_from(COPIED_FROM);
+    let Note::Message { id, args } = &note else {
+        unreachable!()
+    };
+    assert_eq!(id, Note::APPLIED_FROM);
+    assert_eq!(id, "history-applied-from");
+    assert_eq!(args, &[("photo".to_owned(), COPIED_FROM.to_owned())]);
+    let made = history(&events);
+    let steps: Vec<_> = (made.steps.iter().rev().take(2).rev())
+        .map(|step| {
+            let tools: Vec<_> = step.changes.iter().map(|change| &*change.tool).collect();
+            (step.source, step.note.clone(), tools)
+        })
+        .collect();
+    let from = |tool| (StepSource::Style, Some(note.clone()), vec![tool]);
+    assert_eq!(steps, [from("grain"), from("vignette")]);
+    let applied = log(&driven);
+    let [.., first, last] = applied.steps() else {
+        panic!("two steps");
+    };
+    assert!(first.batch.is_some() && first.batch == last.batch);
+    // One Undo takes it all back, Redo puts it back.
+    let undone = driven.run([Command::Undo]);
+    assert!(failures(&undone).is_empty(), "{undone:?}");
+    assert_eq!(edit(&driven), before);
+    driven.run([Command::Redo]);
+    assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 40.0)));
+    assert_eq!(edit(&driven).tool("vignette"), Some(&on("scale", 50.0)));
+    // A change of one step is in a batch of its own too.
+    driven.run([copied(&[soften(30.0)])]);
+    let one = log(&driven);
+    let [.., before_it, it] = one.steps() else {
+        panic!("a step");
+    };
+    assert!(it.batch.is_some() && it.batch != before_it.batch);
+    assert_eq!(it.note, Some(note));
+    remove(&path);
+}
+
+/// An applied edit never joins the styles applied: a style applied first stays the only
+/// item, as it was, though the edit sets one of its tools, and no step of the edit's holds
+/// a list.
+#[test]
+fn an_applied_edit_leaves_the_styles_applied_as_they_were() {
+    let path = scratch("styles-applied-edit-list");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&path);
+    driven.run([append("Faded", &[soften(30.0)])]);
+    let kept = styles(&driven);
+    let steps = log(&driven).steps().len();
+    let events = driven.run([copied(&[grain(40.0), soften(10.0)])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(listed(&events), ["Faded"]);
+    assert_eq!(styles(&driven), kept);
+    let logged = log(&driven);
+    let made = &logged.steps()[steps..];
+    assert_eq!(made.len(), 2);
+    assert!(made.iter().all(|step| step.styles.is_none()), "{made:?}");
+    // Its tools holding its values already, it changes nothing: no step, the list alone
+    // moving none.
+    driven.run([copied(&[grain(40.0), soften(10.0)])]);
+    assert_eq!(log(&driven).steps().len(), logged.steps().len());
+    remove(&path);
+}
+
+/// An applied edit is Append: the photo's other tools keep their values.
+#[test]
+fn an_applied_edit_sets_only_its_tools() {
+    let path = scratch("styles-applied-edit-append");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&path);
+    driven.run([set_tool(grain(10.0))]);
+    driven.run([set_tool(soften(20.0))]);
+    let events = driven.run([copied(&[grain(40.0), vignette(50.0)])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let applied = edit(&driven);
+    assert_eq!(applied.tool("grain"), Some(&on("strength", 40.0)));
+    assert_eq!(applied.tool("vignette"), Some(&on("scale", 50.0)));
+    assert_eq!(applied.tool("soften"), Some(&on("amount", 20.0)));
+    remove(&path);
+}
+
+/// An applied edit one of whose tools is refused is refused whole on the active photo: the
+/// edit, the log and the list stay as they were.
+#[test]
+fn an_applied_edit_refused_part_way_changes_nothing() {
+    let path = scratch("styles-applied-edit-refused");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&path);
+    driven.run([append("Faded", &[soften(30.0)])]);
+    let (before, logged) = (edit(&driven), log(&driven));
+    let refused = driven.run([copied(&[grain(40.0), ("nothing", on("amount", 1.0))])]);
+    assert!(
+        matches!(&failures(&refused)[..], [SessionError::Edit(EditError::UnknownTool(tool))] if tool == "nothing"),
+        "{refused:?}"
+    );
+    assert_eq!(edit(&driven), before);
+    assert_eq!(log(&driven), logged);
+    assert_eq!(listed(&refused), ["Faded"]);
+    remove(&path);
+}
+
+/// An applied edit gives the same log on a photo opened or not (decision 109), as
+/// [`the_same_log_opened_or_not`] checks it, a style applied before it kept.
+#[test]
+fn an_applied_edit_gives_the_same_log_on_a_photo_opened_or_not() {
+    // (the case, what is done to the photo first, the copied edit).
+    let cases: Vec<(&str, Setup, Command)> = vec![
+        (
+            "edited",
+            Box::new(edited),
+            copied(&[grain(40.0), vignette(50.0)]),
+        ),
+        (
+            "after-a-style",
+            Box::new(|driven: &mut Driven| {
+                driven.run([append("Warm film", &[grain(40.0)])]);
+                driven.run([set_tool(soften(10.0))]);
+            }),
+            copied(&[grain(60.0), vignette(50.0)]),
+        ),
+        (
+            "no-history",
+            Box::new(|_: &mut Driven| {}),
+            copied(&[soften(30.0)]),
+        ),
+        (
+            "end-among-defaults",
+            Box::new(move |driven: &mut Driven| {
+                edited(driven);
+                go_to(|_| 0)(driven);
+            }),
+            copied(&[soften(30.0)]),
+        ),
+        (
+            "end-below-the-last-step",
+            Box::new(move |driven: &mut Driven| {
+                edited(driven);
+                go_to(|log| log.steps().len() - 2)(driven);
+            }),
+            copied(&[vignette(50.0)]),
+        ),
+        (
+            "ahead-120000",
+            Box::new(edited),
+            copied(&[grain(40.0), vignette(50.0)]),
+        ),
+    ];
+    the_same_log_opened_or_not("styles-copied-opened-or-not", cases);
 }

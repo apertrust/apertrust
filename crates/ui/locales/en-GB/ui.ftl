@@ -588,6 +588,27 @@ job-redo-batch-outcome =
         [one] { $style } put back on { $changed } of { $count } photo
        *[other] { $style } put back on { $changed } of { $count } photos
     }
+# An edit copied from a photo and applied to several, and its Undo and Redo on the batch's
+# other photos (decision 109): $photo is the file name of the photo it came from.
+job-apply-edit = Applying the edit from { $photo } to { photo-count }
+# Its title once it has ended: "Edit applied to 11 of 12 photos".
+job-apply-edit-outcome =
+    { $count ->
+        [one] Edit applied to { $changed } of { $count } photo
+       *[other] Edit applied to { $changed } of { $count } photos
+    }
+job-undo-edit = Taking back the edit from { $photo } on { photo-count }
+job-redo-edit = Putting back the edit from { $photo } on { photo-count }
+job-undo-edit-outcome =
+    { $count ->
+        [one] Edit taken back on { $changed } of { $count } photo
+       *[other] Edit taken back on { $changed } of { $count } photos
+    }
+job-redo-edit-outcome =
+    { $count ->
+        [one] Edit put back on { $changed } of { $count } photo
+       *[other] Edit put back on { $changed } of { $count } photos
+    }
 # A rating on several photos, and its Undo and Redo on the batch's other photos
 # (decision 110).
 job-rate = Rating { photo-count }
@@ -1758,6 +1779,8 @@ history-preset = Preset { $name }
 # after Compress.
 history-style = Style { $style }
 history-clear-style = Clear { $style }
+# An edit copied from another photo and applied, $photo that photo's file name.
+history-applied-from = Applied from { $photo }
 history-styles-applied = Styles applied
 history-default-settings = Default settings
 # The History section's options (⋯), as items, each with its tip: Compress History,

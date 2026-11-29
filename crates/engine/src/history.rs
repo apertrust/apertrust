@@ -199,6 +199,9 @@ impl Note {
     /// The message id of [`Note::clear_style`].
     pub const CLEAR_STYLE: &str = "history-clear-style";
 
+    /// The message id of [`Note::applied_from`].
+    pub const APPLIED_FROM: &str = "history-applied-from";
+
     /// The message id of [`Note::styles_applied`].
     pub const STYLES_APPLIED: &str = "history-styles-applied";
 
@@ -207,6 +210,15 @@ impl Note {
         Note::Message {
             id: Note::STYLE.to_owned(),
             args: vec![("style".to_owned(), name.to_owned())],
+        }
+    }
+
+    /// The note of an edit copied from another photo and applied (decisions 106 and 109),
+    /// with that photo's file name as the argument `photo`.
+    pub fn applied_from(photo: &str) -> Note {
+        Note::Message {
+            id: Note::APPLIED_FROM.to_owned(),
+            args: vec![("photo".to_owned(), photo.to_owned())],
         }
     }
 

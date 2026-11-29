@@ -246,6 +246,11 @@ pub(super) fn every_command() -> Vec<Command> {
             tools: vec![(tool(), values())],
             photos: vec![photo()],
         },
+        Command::ApplyEdit {
+            from: other(),
+            tools: vec![(tool(), values())],
+            photos: vec![photo(), other()],
+        },
         Command::ClearStyle {
             name: "Warm".to_owned(),
             file: "builtin:warm".to_owned(),
@@ -400,7 +405,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-const COMMAND_VARIANTS: usize = 38;
+const COMMAND_VARIANTS: usize = 39;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -444,6 +449,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::Cache(_) => 35,
         Command::SetMetadata { .. } => 36,
         Command::RenameCopy { .. } => 37,
+        Command::ApplyEdit { .. } => 38,
         Command::Synthetic(_)
         | Command::HoldExport(_)
         | Command::HoldPreview(_)
@@ -1319,6 +1325,16 @@ fn every_event() -> Vec<Event> {
             skipped: Vec::new(),
             cancelled: false,
         }),
+        Event::Batch(BatchEvent::Ended {
+            command: 18,
+            batch: BATCH,
+            action: BatchAction::PutBack,
+            what: Batched::Edit("IMG_2041.ARW".to_owned()),
+            named: 2,
+            changed: vec![photo()],
+            skipped: Vec::new(),
+            cancelled: false,
+        }),
         Event::Rating(RatingState {
             through: 19,
             photo: photo(),
@@ -1868,6 +1884,11 @@ fn every_command_states_its_access() {
         tools: vec![(tool(), values())],
         photos,
     };
+    let apply_edit = |photos| Command::ApplyEdit {
+        from: other(),
+        tools: vec![(tool(), values())],
+        photos,
+    };
     let set = Command::SetControl {
         tool: tool(),
         control: "exposure".to_owned(),
@@ -1966,6 +1987,8 @@ fn every_command_states_its_access() {
         (step(vec![set, Command::Reset]), Access::Person),
         (apply_style(Vec::new()), Access::EditOpenPhoto),
         (apply_style(vec![photo(), other()]), Access::Photos),
+        (apply_edit(Vec::new()), Access::EditOpenPhoto),
+        (apply_edit(vec![photo(), other()]), Access::Photos),
         (
             Command::ClearStyle {
                 name: "Warm".to_owned(),

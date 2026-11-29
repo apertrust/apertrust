@@ -987,6 +987,45 @@ fn a_move_through_the_history_turns_off_the_picker_of_the_tool_it_changes() {
     remove(&path);
 }
 
+/// A style or copied edit applied turns a tool's picker off only where it changes that
+/// tool: one that sets its tool's values as they are leaves the picker on.
+#[test]
+fn an_applied_edit_turns_off_a_picker_only_where_it_changes_the_tool() {
+    let path = scratch("picker-applied-edit");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&path);
+    driven.writes();
+    driven.run([set("grain", ControlValue::Number(20.0), true)]);
+    let sample = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().unwrap();
+        open.edit.tool("sample").cloned().unwrap()
+    };
+    let applied = |values: ToolValues| Command::ApplyEdit {
+        from: PathBuf::from("/photos/IMG_2041.ARW"),
+        tools: vec![("sample".to_owned(), values)],
+        photos: Vec::new(),
+    };
+    driven.run([on_tool("spread", true)]);
+    driven.picked();
+    // Its tool's values as they are: no change, the picker stays on.
+    let same = sample(&driven);
+    let events = driven.run([applied(same.clone())]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(
+        readings(&events).is_empty() && driven.engine.pickers.on(),
+        "{events:?}"
+    );
+    // Its tool changed: the picker turns off.
+    driven.run([set("grain", ControlValue::Number(30.0), true)]);
+    driven.run([on_tool("spread", true)]);
+    driven.picked();
+    let events = driven.run([applied(same)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(matches!(readings(&events)[..], [None]), "{events:?}");
+    assert!(!driven.engine.pickers.on());
+    remove(&path);
+}
+
 #[test]
 fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
     let path = scratch("picker-channel");

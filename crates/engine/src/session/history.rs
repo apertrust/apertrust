@@ -1367,8 +1367,8 @@ fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
         | Command::ApplyPreset { .. } => Some((StepSource::You, None)),
         // Its step is noted `history-reset` as it is made.
         Command::Reset => Some((StepSource::You, None)),
-        // `ApplyStyle` makes its own steps, in its batch, as on a photo that is not open
-        // (`session/styles.rs`, decision 109).
+        // `ApplyStyle` and `ApplyEdit` make their own steps, in their batch, as on a photo
+        // that is not open (`session/styles.rs`, decision 109).
         Command::ClearStyle { name, .. } => {
             Some((StepSource::Style, Some(Note::clear_style(name))))
         }
@@ -1601,10 +1601,17 @@ impl Engine {
         // A `Step`, or a style's change, which reports what its commands wrote.
         let is_step = matches!(
             command,
-            Command::Step { .. } | Command::ApplyStyle { .. } | Command::ClearStyle { .. }
+            Command::Step { .. }
+                | Command::ApplyStyle { .. }
+                | Command::ApplyEdit { .. }
+                | Command::ClearStyle { .. }
         );
-        // `ApplyStyle` tells its history what it wrote itself, as it makes its steps.
-        let styled = matches!(command, Command::ApplyStyle { .. });
+        // `ApplyStyle` and `ApplyEdit` tell their history what they wrote themselves, as
+        // they make their steps.
+        let styled = matches!(
+            command,
+            Command::ApplyStyle { .. } | Command::ApplyEdit { .. }
+        );
         let writes = (in_step(&command) || (is_step && !styled))
             .then(|| (target(&command), wrote(&command)));
         let retry = matches!(command, Command::RetrySave);
