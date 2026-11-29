@@ -81,6 +81,7 @@ The GPU-resident pipeline, with no UI dependencies.
 - `gpu::listed(backend)`: every adapter an instance loading that backend lists, for the app's helper that lists them for Settings.
 - `gpu::Backend` (decision 82): the graphics API, `Auto` (wgpu's primary backends, never GL), `Dx12` or `Vulkan`, the `engine.backend` setting's `Choice`, in `GpuOptions::backend`.
 - `gpu::instance_descriptor(options)` and `gpu::instance(options)`: every instance, the app's window's included, loads the backends `options` choose, `WGPU_BACKEND` before them, with FXC as Direct3D 12's compiler (decision 10). `gpu::check_backend` refuses a backend this build lacks, unless `WGPU_BACKEND` chooses; `GpuContext::new` and the app's start call it. `gpu::finds_adapter` says whether a backend lists any adapter on this machine, for the settings file's backend.
+- `memory::measured(gpu)` (decision 117): the memory budget from the GPU's heaps (`apertrust-gpu-memory`), less a fifth or at least 512 MiB, else 2048 MiB, logged under `-d memory`; `memory::from_heaps`, the figure from the heaps of an integrated or a discrete GPU. `settings::Options::budget(gpu)` and `Options::view(gpu)` take it where `engine.memory_budget` gives none.
 
 ### The pipeline
 
@@ -272,7 +273,7 @@ Decision 99, [engine.md](engine.md#the-zoomed-view), in seven steps, all built:
 
 ### Settings
 
-`settings`: the engine's settings, `engine.adapter`, `engine.backend` (decision 82) and `engine.memory_budget`, and the cache's, `cache.limited`, `cache.limit` and `cache.unused_after` (decision 76), generated from the schema by its `build.rs` as `settings::registry` (decision 43).
+`settings`: the engine's settings, `engine.adapter`, `engine.backend` (decision 82) and `engine.memory_budget`, an override of the budget `memory` measures from the GPU (decision 117; `Options::budget`), and the cache's, `cache.limited`, `cache.limit` and `cache.unused_after` (decision 76), generated from the schema by its `build.rs` as `settings::registry` (decision 43).
 
 - `settings::Options::read` turns a store a binary hands it, under the binary's own flags (`--adapter`, `--backend`), into `GpuOptions` and the budget, wgpu's `WGPU_BACKEND` before every source of the backend. It logs each value, and where it came from, under `-d settings`. A backend the file names that this build lacks, or that finds no adapter on this machine (`gpu::finds_adapter`), is warned of and Automatic taken; one typed for the run is kept, and `GpuContext::new` (and the app, before its window opens, through `gpu::check_backend`) refuses one this build lacks.
 - `settings::Options::instead` reads the same store with the graphics card given (empty for wgpu's choice, or `cpu`, preferred, never required) and the API given, Automatic or one, in place of the card and API settings for one run, the file and `--conf` keeping theirs, `WGPU_BACKEND` still first, and logs them as from its reason (`Source::Instead`): the app's `--safe-mode`, or a start after one that did not finish (decision 82).

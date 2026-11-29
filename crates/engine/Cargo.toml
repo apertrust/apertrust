@@ -25,6 +25,7 @@ apertrust-tools.workspace = true
 # The .apxmp file's text layer, `apertrust_library::sidecar`; the engine reads and writes
 # its values with the tools (decision 54).
 apertrust-library.workspace = true
+apertrust-gpu-memory.workspace = true
 # The export's start, for darktable's variables (`names`).
 chrono.workspace = true
 # A history step's random id (decision 78).

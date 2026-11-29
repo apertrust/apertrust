@@ -369,6 +369,7 @@ dependencies = [
  "apertrust-base",
  "apertrust-color",
  "apertrust-export",
+ "apertrust-gpu-memory",
  "apertrust-library",
  "apertrust-operations",
  "apertrust-plugin",

@@ -1022,7 +1022,13 @@ A tiled viewport (decision 14) keeps the raw stage's output and the viewport ima
 
 ### Budget
 
-wgpu does not report how much memory a GPU has, so the budget is a setting, `engine.memory_budget` (decisions 12 and 43): 2 GB by default on top of the working buffers, to be tuned on the homelab, from 256 to 65536 MiB.
+wgpu does not report how much memory a GPU has, so the engine measures its budget from the GPU it opened, as a session or a CLI command starts (decision 117; `memory::measured`): each heap's size, budget and usage, read from Vulkan's `VK_EXT_memory_budget` by `apertrust-gpu-memory`, read-only, wgpu still making every buffer.
+
+- **The figure** (`memory::from_heaps`): on an integrated GPU, whose heaps are one pool, the smaller of the device-local heaps' size and every heap's budget together, less this process's usage of them; on a discrete GPU, the device-local heaps' budget less their usage, the host-visible heaps being system memory where wgpu places no pipeline buffer. Then the larger of a fifth and 512 MiB stays free for other programs, and the budget is never under 256 MiB. On the Radeon 780M, at the start of a CLI command: 6672 MiB, of a device-local heap of 8533 MiB.
+- **Where nothing is measured,** 2048 MiB: Metal and Direct3D 12, whose readings are planned, a Vulkan device without the extension or Vulkan 1.1, a software GPU, whose heap is all of the computer's memory, and figures that make no sense, a heap whose usage or budget passes its size, as RADV's usage can after an imported dmabuf is freed (gfx-rs/wgpu#9742).
+- **`engine.memory_budget`,** where `settings.toml` or `--conf` gives it, is the budget as given, an override for a GPU whose measurement does not work, 256 to 65536 MiB.
+- **Logged:** `-d memory` names each heap and the budget, or why it was not measured; `-d settings`, whether it is measured or given.
+- **Planned:** reading it again before a plan that grows (a zoom, a larger window, another photo), since other programs' use changes.
 
 - The binaries read it from the user data folder; the engine reads no settings file. `apertrust_engine::settings::Options` reads it from the store a binary hands it.
 - The CLI hands it to an export's `Tiling::Auto` and to `preview`'s `Limits`. The app hands it to its session, which takes it as it starts (`Session::start`) and plans every photo within it, the live viewport within it less the colour pickers' buffers (`picker::reserved`, decision 79).
@@ -1072,7 +1078,7 @@ flowchart TD
 `apertrust-engine::export` (decision 13).
 
 - The operations up to the raw stage's last one with a whole-image pass, highlight reconstruction so far, run once over the whole image, and only their output is kept: the mosaic, 4 bytes a photosite. Demosaic and everything after it run tile by tile.
-- An export tiles when the whole image would take more than the 2 GB budget or a buffer larger than the adapter binds, in the largest square tiles, halving from 8192, that fit.
+- An export tiles when the whole image would take more than the budget, the scratch its first rounds hold apart ([Whole-image scratch the export holds](#whole-image-scratch-the-export-holds)), or a buffer larger than the adapter binds, in the largest square tiles, halving from 8192, that fit.
 - Every tile is planned first. The pipeline is built for the largest, and every other tile only rewrites its uniforms and sizes.
 - On the M4 a 61 MP export takes 1.33 s in 6 tiles against 1.68 s whole, with identical files.
 

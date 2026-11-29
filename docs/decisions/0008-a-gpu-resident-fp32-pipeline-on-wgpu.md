@@ -29,7 +29,7 @@ How does the engine process a photo? A slider must move the picture on a 60 MP r
 
 **Pixels are RGBA `f32`** until packed 12-byte RGB is measured against it, before fusion fixes the layout.
 
-**The memory budget is measured from the GPU** (planned) the engine opened, its device-local memory less a margin, since wgpu reports no memory size; `engine.memory_budget` overrides it, and 2048 MiB is taken where nothing can be measured ([0117](0117-the-memory-budget-measured-from-the-gpu.md)).
+**The memory budget is measured from the GPU** the engine opened, its device-local memory less a margin, since wgpu reports no memory size; `engine.memory_budget` overrides it, and 2048 MiB is taken where nothing can be measured ([0117](0117-the-memory-budget-measured-from-the-gpu.md)).
 
 **Every submission goes through `GpuContext::submit`**, never `queue.submit` ([0018](0018-one-submit-gate-for-the-engine-and-the-window.md)).
 

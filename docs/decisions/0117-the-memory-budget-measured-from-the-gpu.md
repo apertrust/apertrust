@@ -15,7 +15,7 @@ Measured on the 780M (#832):
 
 ## Decision
 
-**The engine measures its budget from the GPU it opened** (planned), as a session or a command starts, where `engine.memory_budget` gives none.
+**The engine measures its budget from the GPU it opened**, as a session or a command starts, where `engine.memory_budget` gives none.
 
 - **Where it reads:** Vulkan's `VK_EXT_memory_budget`, through wgpu's hal layer: each heap's size, whether it is device-local, and this process's budget and usage, other processes' use already taken off. The reading is `unsafe`, so it lives in an FFI crate of its own, `apertrust-gpu-memory` ([0065](0065-names-and-crates.md)). It is read-only: wgpu still makes, places and frees every buffer, and the figures only size the engine's plans, as the fixed 2 GB did. The extension is asked of the device itself, since wgpu leaves it out of its own list on RADV (below).
 - **The figure:**

@@ -178,7 +178,10 @@ fn a_flag_of_its_own_comes_before_the_file_and_the_file_before_the_default() {
         "{stderr}"
     );
     assert!(
-        logged(&stderr, "engine.memory_budget: 2048 MiB, from: default"),
+        logged(
+            &stderr,
+            "engine.memory_budget: measured from the GPU, from: default"
+        ),
         "{stderr}"
     );
 }
@@ -515,7 +518,10 @@ fn a_missing_platform_folder_is_not_created() {
     let (stderr, _) = run_in(&export, None, Some(&home.0));
     assert!(logged(&stderr, ", from: the platform, missing"), "{stderr}");
     assert!(
-        logged(&stderr, "engine.memory_budget: 2048 MiB, from: default"),
+        logged(
+            &stderr,
+            "engine.memory_budget: measured from the GPU, from: default"
+        ),
         "{stderr}"
     );
     // Neither `Library` nor `.config`, nor anything else of Apertrust's. The GPU driver

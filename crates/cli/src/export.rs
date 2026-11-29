@@ -275,7 +275,8 @@ fn export_all(
         disk,
         names,
     };
-    // Made once, for the first photo that is decoded, and kept for the others.
+    // Made once, for the first photo that is decoded, and kept for the others, with the
+    // budget measured as it opens.
     let mut gpu = None;
     let mut failed = 0;
     for (index, file) in files.iter().enumerate() {
@@ -314,13 +315,14 @@ fn export_in_session(
     engine: engine::Options,
 ) -> Result<()> {
     let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
+    let view = engine.view(&gpu);
     let (woken, wakes) = mpsc::channel();
     let session = Session::start(
         gpu,
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        engine.view(),
+        view,
         // The CLI writes no disk cache: none of its commands keeps anything there yet, and
         // it creates no folder (decision 43).
         None,
@@ -457,7 +459,12 @@ impl<'a> Printed<'a> {
 
 /// Photo number `number` of the run: rendered, and written as File on disk says, or
 /// skipped before it is rendered where On conflict leaves it out.
-fn export(path: &Path, number: u32, run: &Run<'_>, gpu: &mut Option<GpuContext>) -> Result<()> {
+fn export(
+    path: &Path,
+    number: u32,
+    run: &Run<'_>,
+    gpu: &mut Option<(GpuContext, u64)>,
+) -> Result<()> {
     let Run {
         request,
         flags,
@@ -482,17 +489,21 @@ fn export(path: &Path, number: u32, run: &Run<'_>, gpu: &mut Option<GpuContext>)
         clamp_read(&mut edit, TOOLS, &image);
     }
     set_controls(&mut edit, &sets, &image)?;
+    // The budget measured once a command, before any upload, which the plan counts as
+    // its input (decision 117).
     if gpu.is_none() {
-        *gpu = Some(pollster::block_on(GpuContext::new(&engine.gpu))?);
+        let opened = pollster::block_on(GpuContext::new(&engine.gpu))?;
+        let budget = engine.budget(&opened);
+        *gpu = Some((opened, budget));
     }
-    let gpu = gpu.as_ref().expect("made above");
+    let (gpu, budget) = gpu.as_ref().expect("made above");
     let instances = instances(&edit, &image, skips)?;
-    let input =
-        raw::upload(gpu, &raw).context("the raw stage takes only 16-bit mosaics so far")??;
     let limits = Limits {
-        budget: engine.budget,
+        budget: *budget,
         ..Limits::of(gpu)
     };
+    let input =
+        raw::upload(gpu, &raw).context("the raw stage takes only 16-bit mosaics so far")??;
     let (resample, extent) =
         export_job::size(request, format, &instances, &image, input.desc(), &limits)?;
     // The file's name, and so whether the photo is exported at all, before it is rendered:
@@ -528,7 +539,7 @@ fn export(path: &Path, number: u32, run: &Run<'_>, gpu: &mut Option<GpuContext>)
     if runs == 1 {
         let tiling = tile.map_or(
             Tiling::Auto {
-                budget: engine.budget,
+                budget: limits.budget,
             },
             |edge| Tiling::Tiles([edge, edge]),
         );
