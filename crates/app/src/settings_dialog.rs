@@ -1344,6 +1344,8 @@ mod tests {
         /// Every change asked for by the frame that first asked to close, that one's included:
         /// what the app takes before the window goes.
         closed_with: Option<Vec<Change>>,
+        /// What lets the dialog's listings answer, which [`listed`] gives.
+        permits: Option<hardware::Permits>,
     }
 
     /// The dialog over `keeper`'s settings, without Close as on the Mac, in `which` theme;
@@ -1369,14 +1371,18 @@ mod tests {
         dialog_with(keeper, which, locale, os, running)
     }
 
-    /// The dialog as [`dialog_on`] draws it, handed `running`.
+    /// The dialog as [`dialog_on`] draws it, handed `running`, its lister's listings held
+    /// until [`listed`] lets them answer.
     fn dialog_with(
         keeper: &Keeper,
         which: Builtin,
         locale: Locale,
         os: OperatingSystem,
-        running: hardware::Running,
+        mut running: hardware::Running,
     ) -> Harness<'static, Bench> {
+        let held = running.lister.take().map(hardware::Lister::held);
+        let (lister, permits) = held.unzip();
+        running.lister = lister;
         let mut content = Settings::new(keeper, false).with_hardware(running);
         for row in content.rows.iter_mut().filter(|row| row.id == "locale") {
             row.default = Some("en-GB".into());
@@ -1422,6 +1428,7 @@ mod tests {
                     restarts: 0,
                     closes: 0,
                     closed_with: None,
+                    permits,
                 },
             );
         harness.run();
@@ -1465,7 +1472,13 @@ mod tests {
 
     /// Lets the listings under way answer, and the dialog take them.
     fn listed(harness: &mut Harness<'_, Bench>) {
-        harness.state().content.hardware.wait();
+        let bench = harness.state();
+        for api in bench.content.hardware.under_way() {
+            if let Some(permits) = &bench.permits {
+                permits.give(api);
+            }
+        }
+        bench.content.hardware.wait();
         harness.run();
     }
 
@@ -3245,22 +3258,6 @@ mod tests {
         assert_eq!(card_box(&harness).0, CPU_ITEM);
     }
 
-    /// A gate on one API's listing, which waits until released, the other APIs listed at
-    /// once as the test laptop lists them.
-    fn gated(api: Backend) -> (hardware::Running, std::sync::mpsc::Sender<()>) {
-        let os = OperatingSystem::Windows;
-        let (release, gate) = std::sync::mpsc::channel::<()>();
-        let gate = std::sync::Mutex::new(gate);
-        let mut running = crate::hardware::tests::running(os);
-        running.lister = Some(hardware::Lister::new(move |listed| {
-            if listed == api {
-                let _ = gate.lock().expect("one listing at a time").recv();
-            }
-            Ok(crate::hardware::tests::listed(os, listed))
-        }));
-        (running, release)
-    }
-
     /// An API changed before the old one's listing is in: the card is decided once both are
     /// in, gone where the new API lacks it; and another page shown meanwhile says nothing
     /// as the person comes back.
@@ -3268,8 +3265,7 @@ mod tests {
     fn an_api_change_before_the_old_listing_is_in_waits_for_it() {
         let os = OperatingSystem::Windows;
         let keeper = keeper_with("engine.adapter", "cpu");
-        let (running, release) = gated(Backend::Auto);
-        let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
+        let mut harness = dialog_on(&keeper, Builtin::Dark, Locale::EnGb, os);
         harness.get_by_label("Processing").click();
         harness.run();
         choose(&mut harness, "Graphics API", "Vulkan");
@@ -3281,7 +3277,6 @@ mod tests {
                 .changes
                 .contains(&Change::Reset("engine.adapter"))
         );
-        release.send(()).expect("the listing waits");
         listed(&mut harness);
         let reset = Change::Reset("engine.adapter");
         assert_eq!(harness.state().changes.last(), Some(&reset));
@@ -3289,13 +3284,11 @@ mod tests {
         harness.get_by_label("CPU isn’t available with Vulkan: set to Automatic");
 
         // Left for another page before the new API's listing is in: nothing is said after.
-        let (running, release) = gated(Backend::Vulkan);
-        let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
-        processing(&mut harness);
+        let mut harness = windows(&keeper);
         choose(&mut harness, "Graphics API", "Vulkan");
         harness.get_by_label("Storage").click();
         harness.run();
-        release.send(()).expect("the listing waits");
+        listed(&mut harness);
         harness.get_by_label("Processing").click();
         harness.run();
         listed(&mut harness);
@@ -3306,6 +3299,9 @@ mod tests {
 
     /// Lets `api`'s listing answer, and the dialog take it, others still under way.
     fn listed_for(harness: &mut Harness<'_, Bench>, api: Backend) {
+        if let Some(permits) = &harness.state().permits {
+            permits.give(api);
+        }
         harness.state().content.hardware.wait_for(api);
         harness.run();
     }

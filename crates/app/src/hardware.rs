@@ -322,6 +322,40 @@ impl PartialEq for Lister {
     }
 }
 
+#[cfg(test)]
+impl Lister {
+    /// This lister, each API's listing waiting first for its permit, which a test gives
+    /// once the run that started it is over: a listing answering in the middle of a run
+    /// adds its repaint's frames to it, past the run's steps, or comes after its last frame.
+    pub fn held(self) -> (Lister, Permits) {
+        let Lister(list) = self;
+        let (permits, waits): (Vec<_>, Vec<_>) = [Backend::Auto, Backend::Dx12, Backend::Vulkan]
+            .map(|_| std::sync::mpsc::channel::<()>())
+            .into_iter()
+            .unzip();
+        let waits: Vec<_> = waits.into_iter().map(Mutex::new).collect();
+        let held = Lister::new(move |api| {
+            let wait = waits[api as usize].lock();
+            let _ = wait.unwrap_or_else(|e| e.into_inner()).recv();
+            list(api)
+        });
+        (held, Permits(permits))
+    }
+}
+
+/// What lets each API's listing of a [`Lister::held`] answer, one channel each; dropped,
+/// the listings answer as they come.
+#[cfg(test)]
+pub struct Permits(Vec<std::sync::mpsc::Sender<()>>);
+
+#[cfg(test)]
+impl Permits {
+    /// Lets `api`'s listing answer.
+    pub fn give(&self, api: Backend) {
+        let _ = self.0[api as usize].send(());
+    }
+}
+
 /// The adapter the engine opened, as the app's window opened it, for the In use line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InUse {
@@ -669,7 +703,10 @@ impl Hardware {
                     let api = backend.name();
                     tracing::warn!(target: "gpu", "graphics cards not listed with {api}: {failure}");
                 }
-                *answer.lock().unwrap_or_else(|e| e.into_inner()) = Some(listed);
+                let mut answer = answer.lock().unwrap_or_else(|e| e.into_inner());
+                *answer = Some(listed);
+                // Asked while the answer is held, so whoever finds it finds its repaint
+                // asked for too.
                 ctx_.request_repaint();
             });
         let listing = match started {
@@ -742,6 +779,15 @@ impl Hardware {
         let text = with_api(words, "settings-gpu-dropped", api.as_deref(), Some(&card));
         self.dropped = Some(text);
         true
+    }
+
+    /// The APIs whose listings are under way.
+    #[cfg(test)]
+    pub fn under_way(&self) -> Vec<Backend> {
+        let pending =
+            |(_, listing): &&(Backend, Listing)| matches!(listing, Listing::Pending { .. });
+        let under_way = self.listings.iter().filter(pending);
+        under_way.map(|(backend, _)| *backend).collect()
     }
 
     /// Waits until every listing under way has its answer, so the next frame takes it.
