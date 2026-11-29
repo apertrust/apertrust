@@ -3281,7 +3281,7 @@ impl Shell {
     /// Why the picker `active` turns off, where another's opening closed its tool's section
     /// since the last call, by the rule its own header's close follows ([`cursors::closed`];
     /// decision 104): a header's toggle, a reveal or Find Tool…'s, whichever opened it; or
-    /// a reveal that closed the tab's pinned sections ([`Shell::revealed`]).
+    /// a reveal that closed the tab's other sections ([`Shell::reveal_in`]).
     fn closed_picker(&mut self, active: Option<PickerRef>) -> Option<cursors::Ended> {
         let closed = std::mem::take(&mut self.closed);
         closed.iter().find_map(|tool| cursors::closed(tool, active))
@@ -3300,6 +3300,9 @@ impl Shell {
 
     /// Opens `tool`'s section in the tab shown at `tab`, chosen, as [`Shell::reveal`] does in
     /// the first tab that lists it; a hidden tool's in the Hidden tab, where `tab` is none.
+    /// Every other open section of that tab, pinned or scrolling, is closed, as its header
+    /// would close it, so the tool is the only one open there; other tabs are left as they
+    /// are, and nothing reopens them.
     fn reveal_in(&mut self, tool: &'static str, tab: Option<usize>) {
         if tab.is_none() && !self.workspace.hides(tool) {
             return;
@@ -3311,36 +3314,21 @@ impl Shell {
             Some(tab) => self.choose_tab(tab),
             None => self.choose_hidden(),
         }
+        let others: Vec<&'static str> = (self.shown_tab().into_iter())
+            .flat_map(layout::Tab::tools)
+            .filter(|&id| id != tool)
+            .filter(|id| declaration(id).is_some_and(|other| self.section_open(other)))
+            .collect();
+        for other in others {
+            self.keep_section_open(other, false);
+            self.closed.push(other);
+        }
         self.set_section_open(tool, true);
         self.reveal = Some(tool);
         // The header a move earlier asked the focus for, in this tab too, gives way: never
         // scrolled to after the section revealed.
         self.focus_section = None;
         self.reveal_header = None;
-    }
-
-    /// Ends the reveal the frame just scrolled to ([`Shell::revealing`]). Where its section,
-    /// header and open body, did not fit below the tab's open pinned sections (`crowded`,
-    /// [`panel_body`]), every one of them is closed, as its header would close it, the
-    /// tab's scrolling sections and other tabs left as they are, and a frame asked for to
-    /// show it; nothing reopens them.
-    fn revealed(&mut self, crowded: bool, ctx: &egui::Context) {
-        self.reveal = None;
-        let Some(tab) = self.shown_tab().filter(|_| crowded) else {
-            return;
-        };
-        let open: Vec<&'static str> = (tab.pinned.iter())
-            .filter(|id| declaration(id).is_some_and(|tool| self.section_open(tool)))
-            .copied()
-            .collect();
-        if open.is_empty() {
-            return;
-        }
-        for id in open {
-            self.keep_section_open(id, false);
-            self.closed.push(id);
-        }
-        ctx.request_repaint();
     }
 
     /// What `definition`'s header is given by the shell (decision 93): its section open as
@@ -5050,16 +5038,10 @@ impl Shell {
             // Run on its job by the jobs window's row menu alone (`jobs::Window`): with no
             // job it never runs from here.
             Intent::Job(_) => {}
-            // Pressed again, it is chosen already, and nothing changes. Hidden, it is
-            // revealed in the Hidden tab, opened and scrolled to, as any tool is (decision
-            // 96). Either way Find Tool…'s search, which would hide it, closes first.
-            Intent::ShowCollections => {
-                self.find = None;
-                match self.workspace.holding(library::ID) {
-                    Some(tab) => self.choose_tab(tab),
-                    None => self.reveal(library::ID),
-                }
-            }
+            // Revealed as any tool is, in the first tab holding it, else in the Hidden tab
+            // (decision 96): opened, scrolled to and the only section open there, Find
+            // Tool…'s search, which would hide it, closed first.
+            Intent::ShowCollections => self.reveal(library::ID),
             Intent::ScaleUp | Intent::ScaleDown => {
                 let up = intent == Intent::ScaleUp;
                 ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));
@@ -7687,7 +7669,7 @@ impl App {
             &mut others,
         );
         if revealed {
-            self.shell.revealed(tab.crowded, ui.ctx());
+            self.shell.reveal = None;
         }
         for change in tab.scopes {
             self.shell.scopes_change(change);
@@ -11411,9 +11393,6 @@ struct EditTab {
     pressed: Vec<tools::Pressed>,
     /// The commands the utilities sent, History's `GoTo`.
     commands: Vec<Command>,
-    /// Whether the section revealed did not fit below the open pinned sections
-    /// ([`Shell::revealed`]).
-    crowded: bool,
 }
 
 /// Draws the tools of the tab shown that need the app's own state, Collections and Export,
@@ -11512,13 +11491,7 @@ fn edit_tab(
         &pickers,
         others,
     );
-    (
-        tab.scopes,
-        tab.changes,
-        tab.pressed,
-        tab.history,
-        tab.crowded,
-    ) = drawn;
+    (tab.scopes, tab.changes, tab.pressed, tab.history) = drawn;
     tab
 }
 
@@ -11831,6 +11804,12 @@ fn metadata_section(
     out: &mut PhotosDrawn,
 ) {
     out.metadata_drawn = true;
+    // Closed with a field still being edited, as a reveal of another tool in its tab
+    // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus leave:
+    // its draft goes to its photos as that would send it (decision 110).
+    if !head.open {
+        cx.commands.extend(metadata.drafts(ui.ctx(), cx.words));
+    }
     let section = utility::section(ui, metadata, cx, head, false);
     for pressed in &section.pressed {
         match pressed {
@@ -11874,14 +11853,12 @@ fn info_section(
 
 /// What the tab shown's sections asked for, as [`panel_body`] returns it: Scopes', the
 /// tools' and the page drawer's rows', the utilities' headers' beyond their own, and
-/// History's list's; then whether the section revealed did not fit below the open pinned
-/// sections ([`Shell::revealed`]).
+/// History's list's.
 type Body = (
     Vec<scopes::Change>,
     Vec<Change>,
     Vec<tools::Pressed>,
     Vec<history::Action>,
-    bool,
 );
 
 /// `id`'s declaration, a processing tool's or a utility's.
@@ -11926,7 +11903,7 @@ fn panel_body(
     let drawn = std::cell::RefCell::new((cx, others, Body::default()));
     let draw = |ui: &mut egui::Ui, id: &'static str| {
         let mut drawn = drawn.borrow_mut();
-        let (cx, others, (scopes_asked, changes, pressed, history_asked, crowded)) = &mut *drawn;
+        let (cx, others, (scopes_asked, changes, pressed, history_asked)) = &mut *drawn;
         let top = ui.cursor().top();
         match id {
             scopes::ID => {
@@ -11994,15 +11971,10 @@ fn panel_body(
         }
         // The section revealed, by a History line, View › Collections or Add Tool ▸, its
         // header at the top; Export scrolls itself ([`photos_tool`]).
-        if shell.revealing() && shell.reveal == Some(id) {
+        if id != export::ID && shell.revealing() && shell.reveal == Some(id) {
             let x = ui.max_rect().x_range();
             let section = egui::Rect::from_x_y_ranges(x, top..=ui.cursor().top());
-            if id != export::ID {
-                ui.scroll_to_rect(section, Some(egui::Align::TOP));
-            }
-            // Taller, open, than the scrolling part under the pinned sections as they are,
-            // whose viewport the scroll area clips at.
-            *crowded = !tab.pinned.contains(&id) && section.height() > ui.clip_rect().height();
+            ui.scroll_to_rect(section, Some(egui::Align::TOP));
         }
     };
     // The header a move handed the focus to, drawn in `list`, scrolled into view in its
@@ -16851,7 +16823,7 @@ mod tests {
                         words: &words,
                         commands: &mut commands,
                     };
-                    let (scopes, _, _, _, _) = panel_body(
+                    let (scopes, _, _, _) = panel_body(
                         ui,
                         shell,
                         &mut cx,
@@ -17170,7 +17142,7 @@ mod tests {
                         &mut |_, _, _| {},
                     );
                     if revealed {
-                        editing.shell.revealed(tab.crowded, &ctx);
+                        editing.shell.reveal = None;
                     }
                     let held = tab.history.iter().find_map(|action| match action {
                         history::Action::Peek(tool) => Some(*tool),
@@ -19437,12 +19409,15 @@ mod tests {
         // The pointer left resting on a header as the menu closes, its tooltip on its way.
         harness.run_steps(8);
         added_here(&harness, "history", "adjust");
+        // At the top of the scrolling part, under Scopes' header, which the reveal closed
+        // with the tab's other sections.
         let header = harness
             .get_by_role_and_label(Role::Button, "History")
             .rect();
+        let scopes = harness.get_by_role_and_label(Role::Button, "Scopes").rect();
         assert!(
-            header.top() >= below - 1.0 && header.bottom() <= 400.0,
-            "{header:?}"
+            header.top() >= scopes.bottom() && header.bottom() <= 400.0,
+            "{scopes:?} {header:?}"
         );
     }
 
@@ -24195,19 +24170,19 @@ mod tests {
         assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
     }
 
-    /// A reveal, as Add Tool ▸'s and History's Shift-click, and a tool opened in Find
-    /// Tool…'s results follow Open one processing tool at a time in the tab they show it in.
+    /// A reveal, as Add Tool ▸'s and History's Shift-click, closes every other section of
+    /// the tab it shows the tool in, Grain and the pinned Scopes, whether Open one
+    /// processing tool at a time is on or off; a tool opened in Find Tool…'s results
+    /// follows the setting.
     #[test]
-    fn a_reveal_and_find_tool_follow_one_tool_at_a_time() {
-        let mut shell = one_tool_at_a_time(true);
-        shell.reveal("vignette");
-        assert_eq!(shown_id(&shell), "effects");
-        assert!(shell.section_open(processing("vignette")));
-        assert_eq!(four_open(&shell), [true, false, false, true]);
-        // Off, Grain stays open beside it.
-        let mut shell = one_tool_at_a_time(false);
-        shell.reveal("vignette");
-        assert_eq!(four_open(&shell), [true, false, true, true]);
+    fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
+        for on in [true, false] {
+            let mut shell = one_tool_at_a_time(on);
+            shell.reveal("vignette");
+            assert_eq!(shown_id(&shell), "effects");
+            assert!(shell.section_open(processing("vignette")));
+            assert_eq!(four_open(&shell), [true, false, false, false], "{on}");
+        }
 
         // Find Tool…: among the tools found, for the search alone.
         let mut shell = one_tool_at_a_time(true);
@@ -31165,9 +31140,9 @@ mod tests {
     }
 
     /// The Photos tab as `App::tools_panel` draws it, `height` points tall, in the Default
-    /// workspace: Collections pinned and open, as declared, over Export, both drawn by
-    /// [`photos_tool`], Export on a photo ready; the reveal ended as the app ends it
-    /// ([`Shell::revealed`]), and Export's header opening or closing it.
+    /// workspace: Collections pinned and open, as declared, over Metadata, Styles and
+    /// Export, all drawn by [`photos_tool`], Export on a photo ready; the reveal ended as
+    /// the app ends it, and Export's header opening or closing it.
     fn photos_panel(height: f32) -> Harness<'static, Photos> {
         Harness::builder()
             .with_size(egui::vec2(320.0, height))
@@ -31195,6 +31170,13 @@ mod tests {
                             },
                             reveal: revealed && shell.reveal == Some(export::ID),
                         }),
+                        styles: Some(shell.styles_head(&ctx, &state)),
+                        metadata: Some(shell.head(
+                            &ctx,
+                            &metadata::definition().tool,
+                            &state,
+                            false,
+                        )),
                         ..PhotosShown::default()
                     };
                     let keys = library::Keys::default();
@@ -31237,7 +31219,7 @@ mod tests {
                         photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
                     };
                     let panels = tools::Panels::default();
-                    let tab = edit_tab(
+                    edit_tab(
                         ui,
                         shell,
                         &mirror,
@@ -31248,7 +31230,7 @@ mod tests {
                         &mut others,
                     );
                     if revealed {
-                        photos.shell.revealed(tab.crowded, &ctx);
+                        photos.shell.reveal = None;
                     }
                     if drawn.export.toggle {
                         photos.shell.toggle_section(declared, false);
@@ -31267,24 +31249,29 @@ mod tests {
         (header("Collections"), header("Export"))
     }
 
-    /// Export… where Export, open, would not fit below Collections, open and pinned over
-    /// it: Collections is closed, kept so as its header's close keeps it, and Export opens
-    /// with its header at the top of the scrolling part, under Collections' header and the
-    /// band, its button taking the focus.
+    /// Export…'s reveal with Collections, Metadata and Styles open in the Photos tab: Export
+    /// is the only section left open there, its header at the top of the scrolling part,
+    /// under Collections' header and the band, its button taking the focus; the others are
+    /// kept closed as their headers' close keeps them, Collections still pinned.
     #[test]
-    fn revealing_export_collapses_collections_when_export_does_not_fit_below_it() {
+    fn revealing_export_collapses_every_other_section_of_its_tab() {
         let mut harness = photos_panel(560.0);
+        let others = [library::ID, metadata::ID, styles::tool::ID];
+        for id in others {
+            harness.state_mut().shell.set_section_open(id, true);
+        }
         harness.run();
-        let collections = &library::declared().tool;
-        assert!(harness.state().shell.section_open(collections));
         harness.state_mut().shell.reveal(export::ID);
         harness.run_steps(4);
         let shell = &harness.state().shell;
         assert_eq!(shell.reveal, None);
-        assert!(!shell.section_open(collections));
         assert!(shell.section_open(&export::definition().tool));
         let kept = shell.to_settings(&harness.ctx).edit;
-        assert_eq!(kept.sections.get(library::ID), Some(&false));
+        for id in others {
+            assert_eq!(kept.sections.get(id), Some(&false), "{id}");
+        }
+        let pinned = shell.shown_tab().map(|tab| tab.pinned.clone());
+        assert_eq!(pinned, Some(vec![library::ID]));
         let (collections, export) = photos_drawn(&harness);
         let band = 4.0;
         assert!(
@@ -31295,64 +31282,77 @@ mod tests {
         assert!(button.is_focused());
     }
 
-    /// Export… where Export, open, fits below Collections, open and pinned over it, a
-    /// tall panel: Export opens under it, and Collections stays open.
+    /// View › Collections (`show-collections`, L, the Toolbar's Collections) with Metadata,
+    /// Styles and Export open in the Photos tab and Collections closed: Collections opens,
+    /// the only section open there, at the top of the panel, the others kept closed.
     #[test]
-    fn revealing_export_leaves_collections_open_when_both_fit() {
-        let mut harness = photos_panel(3000.0);
-        harness.run();
-        harness.state_mut().shell.reveal(export::ID);
-        harness.run_steps(4);
-        let shell = &harness.state().shell;
-        assert!(shell.section_open(&library::declared().tool));
-        assert!(shell.section_open(&export::definition().tool));
-        let kept = shell.to_settings(&harness.ctx).edit;
-        assert_eq!(kept.sections.get(library::ID), None);
-        let (collections, export) = photos_drawn(&harness);
-        assert!(
-            collections.bottom() + 40.0 < export.top(),
-            "{collections:?} {export:?}"
-        );
-        let button = harness.get_by_role_and_label(Role::Button, "Export 1 photo");
-        assert!(button.is_focused());
-    }
-
-    /// A reveal that does not fit below the tab's open pinned sections closes those alone:
-    /// Adjust's Scopes, but never Adjust's open sections that scroll, nor Collections,
-    /// pinned in Photos, nor a section of another tab.
-    #[test]
-    fn a_reveal_never_collapses_scrolling_sections_or_other_tabs() {
-        let folder = settings::testing::Folder::new("reveal-pinned-alone");
-        let mut harness = tools_panel_in(&folder, egui::vec2(360.0, 460.0), Theme::default());
-        let open = ["exposure", "temperature", "grain"];
+    fn revealing_collections_collapses_every_other_section_of_its_tab() {
+        let mut harness = photos_panel(560.0);
+        let others = [metadata::ID, styles::tool::ID, export::ID];
         {
             let shell = &mut harness.state_mut().shell;
-            shell.single_tool = false;
-            shell.panel_tab = ADJUST;
-            for tool in open {
-                shell.set_section_open(tool, true);
+            shell.set_section_open(library::ID, false);
+            for id in others {
+                shell.set_section_open(id, true);
             }
         }
         harness.run();
-        let scopes = &scopes::declared().tool;
-        assert!(harness.state().shell.section_open(scopes));
-        harness.state_mut().shell.reveal("channelmixerrgb");
+        harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+        let (closed, _) = photos_drawn(&harness);
+        let ctx = harness.ctx.clone();
+        let state = harness.state().shell.state(&ctx, false, false);
+        let shell = &mut harness.state_mut().shell;
+        shell.run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
         harness.run_steps(4);
         let shell = &harness.state().shell;
-        assert_eq!(shell.panel_tab, ADJUST);
-        assert!(!shell.section_open(scopes));
-        assert!(shell.section_open(processing("channelmixerrgb")));
+        assert_eq!(shell.reveal, None);
+        assert_eq!(shell.panel_tab, PHOTOS);
+        assert!(shell.section_open(&library::declared().tool));
+        let kept = shell.to_settings(&harness.ctx).edit;
+        assert_eq!(kept.sections.get(library::ID), Some(&true));
+        for id in others {
+            assert_eq!(kept.sections.get(id), Some(&false), "{id}");
+        }
+        let (collections, export) = photos_drawn(&harness);
+        assert_eq!(collections.top(), closed.top());
+        assert!(
+            collections.bottom() < export.top(),
+            "{collections:?} {export:?}"
+        );
+        assert!(harness.query_by_label("Export 1 photo").is_none());
+    }
+
+    /// A reveal closes sections of its own tab alone: Export revealed in the Photos tab
+    /// leaves Adjust's open sections open, Scopes, pinned there, among them.
+    #[test]
+    fn a_reveal_never_touches_other_tabs() {
+        let mut shell = opened_on("adjust");
+        shell.single_tool = false;
+        let open = ["temperature", "channelmixerrgb", "exposure"];
+        for tool in open {
+            shell.set_section_open(tool, true);
+        }
+        let scopes = &scopes::declared().tool;
+        assert!(shell.section_open(scopes));
+        shell.reveal(export::ID);
+        assert_eq!(shell.panel_tab, PHOTOS);
+        assert!(shell.section_open(&export::definition().tool));
         for tool in open {
             assert!(shell.section_open(processing(tool)), "{tool}");
         }
-        assert!(shell.section_open(&library::declared().tool));
+        assert!(shell.section_open(scopes));
     }
 
-    /// A click on a header inside the panel opens its section as it always has, whatever
-    /// fits: Export opened by its header leaves Collections open over it.
+    /// A click on a header inside the panel opens its section alone, as it always has:
+    /// Export opened by its header leaves Collections and Metadata open, in a panel tall
+    /// enough to show its header under them.
     #[test]
-    fn a_click_on_a_header_never_collapses_a_pinned_section() {
-        let mut harness = photos_panel(560.0);
+    fn a_click_on_a_header_never_collapses_another_section() {
+        let mut harness = photos_panel(3000.0);
+        harness
+            .state_mut()
+            .shell
+            .set_section_open(metadata::ID, true);
         harness.run();
         harness
             .get_by_role_and_label(Role::Button, "Export")
@@ -31361,6 +31361,29 @@ mod tests {
         let shell = &harness.state().shell;
         assert!(shell.section_open(&export::definition().tool));
         assert!(shell.section_open(&library::declared().tool));
+        assert!(shell.section_open(&metadata::definition().tool));
+    }
+
+    /// White balance's picker on, Exposure revealed in its tab with Open one processing
+    /// tool at a time off closes White balance and turns its picker off, once, as its
+    /// header's close would (decision 104); the revealed tool's own picker stays on.
+    #[test]
+    fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
+        let mut shell = one_tool_at_a_time(false);
+        shell.reveal("exposure");
+        assert!(!shell.section_open(processing("temperature")));
+        assert_eq!(
+            shell.closed_picker(Some(SPOT_PICKER)),
+            Some(cursors::Ended::Closed("temperature".to_owned()))
+        );
+        assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
+        let exposure_picker = PickerRef::Tool {
+            tool: "exposure",
+            picker: "spot",
+        };
+        let mut shell = one_tool_at_a_time(false);
+        shell.reveal("exposure");
+        assert_eq!(shell.closed_picker(Some(exposure_picker)), None);
     }
 
     #[test]
