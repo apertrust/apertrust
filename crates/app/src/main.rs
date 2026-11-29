@@ -7165,7 +7165,7 @@ impl App {
         let PhotoState::Open(photo) = &self.mirror.photo else {
             return;
         };
-        if !styles::can_copy(&self.mirror) {
+        if !styles::can_copy(&self.mirror, self.session.values_due()) {
             return;
         }
         let copied =
@@ -7324,7 +7324,7 @@ impl App {
             tool_actions: actions::tool_action_bits(&self.mirror.values.tools),
             view_only: self.view_only(),
             styles: styles::can_create(&self.mirror) && self.shell.presets.styles().is_some(),
-            copy: styles::can_copy(&self.mirror),
+            copy: styles::can_copy(&self.mirror, self.session.values_due()),
             apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
             opened: opened(&self.mirror),
             undo: history.is_some_and(|h| h.undo.is_some()),
@@ -25774,7 +25774,7 @@ mod tests {
                 redo: history.is_some_and(|h| h.redo.is_some()),
                 rating: self.rating,
                 // As `App::shell_state` has them, from the mirror and the edit copied.
-                copy: styles::can_copy(&self.mirror),
+                copy: styles::can_copy(&self.mirror, 0),
                 apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
                 photos: (self.mirror.selected_count()).max(usize::from(self.photo)),
                 ..self.shell.state(ctx, self.photo, self.edited)
