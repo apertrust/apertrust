@@ -22,7 +22,8 @@
 //! with no progress, so the jobs window never shows it, and each card gone has its count
 //! cancelled and is told out. The first read finds the cards in already, so each is counted
 //! as the watch starts; a watch replacing another also tells out the cards the one before
-//! knew that are gone by then.
+//! knew that are gone by then. A count that could not read its card, which tells nothing,
+//! is tried again at the next read while the card is in, once a read at most.
 //!
 //! A count tells its card in under a lock the engine thread takes to mark the card out
 //! before telling it so, so a count ending as its card goes never tells the card in after
@@ -35,7 +36,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use apertrust_library::ops::{self as library, CardChanges, Fingerprints, Trees, Volume};
+use apertrust_library::ops::{self as library, CardChanges, Counted, Fingerprints, Trees, Volume};
 use apertrust_library::volumes::{self, System};
 
 use super::{Event, Inbox, Jobs, LibraryEvent, Outbox};
@@ -84,6 +85,9 @@ pub(super) struct Watch {
     /// The cards the watch before knew, until the first read here reaches the engine
     /// thread, so a watch replacing this one before then still tells out those gone.
     inherited: Vec<PathBuf>,
+    /// The cards whose counts could not read them, which the reading thread tells come in
+    /// again at its next read while they are in, so each is counted again.
+    unread: Arc<Mutex<Vec<Volume>>>,
 }
 
 /// A card's count: its job, and whether the card is out, which ends what it tells.
@@ -113,11 +117,12 @@ impl Watch {
         was_in: Vec<PathBuf>,
     ) -> Option<Watch> {
         let (stop, stopped) = mpsc::channel();
+        let unread = Arc::new(Mutex::new(Vec::new()));
         let reading = {
-            let reader = reader.clone();
+            let (reader, unread) = (reader.clone(), Arc::clone(&unread));
             thread::Builder::new().name("cards".to_owned()).spawn({
                 let was_in = was_in.clone();
-                move || read(number, &reader, &inbox, &stopped, was_in)
+                move || read(number, &reader, &inbox, &stopped, was_in, &unread)
             })
         };
         if let Err(error) = reading {
@@ -132,6 +137,7 @@ impl Watch {
             _stop: stop,
             cards: HashMap::new(),
             inherited: was_in,
+            unread,
         })
     }
 
@@ -152,7 +158,9 @@ impl Watch {
     /// [`Inbox::Cards`] from the watch numbered `watch`, this one alone: each card gone has
     /// its count cancelled and is told out, `CardOut`; then each card come in is counted
     /// by a job of kind `card` on darktable's `SystemBackground` queue with no progress, its
-    /// fingerprints through the session's memo, and told in with its new photos, `CardIn`.
+    /// fingerprints through the session's memo, and told in with its new photos, `CardIn`;
+    /// a count that could not read its card is handed to the reading thread, which tells
+    /// the card come in again at its next read while it is in.
     pub fn changed(
         &mut self,
         watch: u64,
@@ -183,11 +191,13 @@ impl Watch {
         }
     }
 
-    /// `card` counted by a job against the watch's trees.
+    /// `card` counted by a job against the watch's trees; where the count could not read
+    /// the card, and the card is not out, it is added to the cards unread.
     fn count(&self, card: Volume, jobs: &mut Jobs, fingerprints: &Arc<Fingerprints>) -> Count {
         let out = Arc::new(Mutex::new(false));
         let (trees, fingerprints) = (self.trees.clone(), Arc::clone(fingerprints));
         let (told, outbox) = (Arc::clone(&out), jobs.outbox.clone());
+        let unread = Arc::clone(&self.unread);
         let description = format!("counting the new photos on {}", card.name);
         #[cfg(test)]
         let hold = self.hold.clone();
@@ -201,7 +211,11 @@ impl Watch {
                 }
                 let tell = |event| tell(&told, &outbox, event);
                 let cancel = || context.cancelled();
-                library::count_card(&card, &trees, &fingerprints, &tell, &cancel);
+                let counted = library::count_card(&card, &trees, &fingerprints, &tell, &cancel);
+                let is_out = told.lock().unwrap_or_else(PoisonError::into_inner);
+                if counted == Counted::CardUnread && !*is_out {
+                    (unread.lock().unwrap_or_else(PoisonError::into_inner)).push(card);
+                }
                 Ok(())
             })
         });
@@ -219,19 +233,36 @@ fn tell(out: &Mutex<bool>, outbox: &Outbox, event: LibraryEvent) {
 
 /// The reading thread of the watch numbered `number`: the volumes read by `reader` at once
 /// and then every period, each read's changes from the one before sent to `inbox`, the
-/// first's with the cards of `was_in` no card is at now gone, until `stopped`'s sender is
-/// dropped or the engine thread has gone.
+/// first's with the cards of `was_in` no card is at now gone, and each with the cards
+/// `unread` holds that are still in told come in again, `unread` emptied, until
+/// `stopped`'s sender is dropped or the engine thread has gone.
 fn read(
     number: u64,
     reader: &Reader,
     inbox: &mpsc::Sender<Inbox>,
     stopped: &mpsc::Receiver<()>,
     mut was_in: Vec<PathBuf>,
+    unread: &Mutex<Vec<Volume>>,
 ) {
     let mut before = Vec::new();
     loop {
         let now = (reader.read)();
         let mut changes = library::card_changes(&before, &now);
+        let retried = std::mem::take(&mut *unread.lock().unwrap_or_else(PoisonError::into_inner));
+        for card in retried {
+            // A card gone, or another at its mount point, is told by the changes alone.
+            let again = !changes
+                .came
+                .iter()
+                .any(|came| came.mount_point == card.mount_point);
+            if again
+                && library::card_changes(std::slice::from_ref(&card), &now)
+                    .gone
+                    .is_empty()
+            {
+                changes.came.push(card);
+            }
+        }
         let came = &changes.came;
         let gone = std::mem::take(&mut was_in)
             .into_iter()

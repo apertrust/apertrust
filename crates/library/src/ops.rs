@@ -60,7 +60,7 @@ pub use crate::source::{LeftOut, SourceFile, Unreadable};
 pub use crate::volumes::{CardChanges, FreeSpace, Volume, card_changes, free_space};
 pub use crate::walk::WalkedFolder;
 pub use import::{
-    FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
+    Counted, FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
     ImportPhotos, ImportPreview, ImportProblem, ImportResult, ImportStep, ImportedPhoto, OnSource,
     PhotoPreview, Problem, SourceShot, SourceState, Trees, Unwritable, check_source, count_card,
     list_source, preview_import, relative_inside, run_import, volumes,

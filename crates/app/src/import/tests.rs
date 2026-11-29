@@ -458,6 +458,7 @@ fn volumes() -> LibraryEvent {
         removable: true,
         available: 40_000_000_000,
         total: 64_000_000_000,
+        id: None,
     };
     LibraryEvent::Volumes {
         volumes: vec![volume("Backup", false), volume("EOS_DIGITAL", true)],

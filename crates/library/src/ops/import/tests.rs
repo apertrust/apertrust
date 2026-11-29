@@ -516,21 +516,24 @@ fn card(at: &Imported) -> crate::volumes::Volume {
         removable: true,
         available: 0,
         total: 0,
+        id: None,
     }
 }
 
 /// A card come in is counted once, its `DCIM` listed whole and checked against the trees:
-/// of its six photos three were imported before, so three are new; a count cancelled, or of
-/// a card gone, tells nothing.
+/// of its six photos three were imported before, so three are new; against a destination
+/// not there yet, all six; a count cancelled, or of a card gone, tells nothing.
 #[test]
 fn a_card_s_new_photos_are_counted_against_the_trees() {
     let at = imported();
+    let not_there = at.destination.join("not yet");
+    let first = trees(&not_there, &not_there);
     let trees = trees(&at.destination, &at.destination);
     let fingerprints = Arc::new(Fingerprints::default());
     let heard = Mutex::new(Vec::new());
     let tell = |event| heard.lock().unwrap().push(event);
-    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
-    assert_eq!(ended, Ended::Listed);
+    let counted = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
+    assert_eq!(counted, Counted::Told);
     assert_eq!(
         heard.lock().unwrap().as_slice(),
         [LibraryEvent::CardIn {
@@ -541,14 +544,22 @@ fn a_card_s_new_photos_are_counted_against_the_trees() {
     );
     heard.lock().unwrap().clear();
 
-    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| true);
-    assert_eq!(ended, Ended::Cancelled);
+    let counted = count_card(&card(&at), &first, &fingerprints, &tell, &|| false);
+    assert_eq!(counted, Counted::Told);
+    assert!(matches!(
+        heard.lock().unwrap().as_slice(),
+        [LibraryEvent::CardIn { new: 6, .. }]
+    ));
+    heard.lock().unwrap().clear();
+
+    let counted = count_card(&card(&at), &trees, &fingerprints, &tell, &|| true);
+    assert_eq!(counted, Counted::Cancelled);
     let gone = crate::volumes::Volume {
         mount_point: card(&at).mount_point.join("gone"),
         ..card(&at)
     };
-    let ended = count_card(&gone, &trees, &fingerprints, &tell, &|| false);
-    assert_eq!(ended, Ended::Failed);
+    let counted = count_card(&gone, &trees, &fingerprints, &tell, &|| false);
+    assert_eq!(counted, Counted::CardUnread);
     assert!(heard.into_inner().unwrap().is_empty());
 }
 
@@ -568,9 +579,34 @@ fn a_card_with_a_folder_that_cannot_be_read_tells_nothing() {
     let fingerprints = Arc::new(Fingerprints::default());
     let heard = Mutex::new(Vec::new());
     let tell = |event| heard.lock().unwrap().push(event);
-    let ended = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
+    let counted = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
     fs::set_permissions(&at.card, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(ended, Ended::Failed);
+    assert_eq!(counted, Counted::CardUnread);
+    assert!(heard.into_inner().unwrap().is_empty());
+}
+
+/// A card gone as its count starts, its mount folder left behind with no `DCIM`, tells
+/// nothing: the folder is never listed in the card's place, whatever raws it holds.
+#[test]
+fn a_card_gone_its_mount_folder_left_tells_nothing() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.path().join("IMG_0001.CR2"), b"raw number 1").unwrap();
+    let gone = crate::volumes::Volume {
+        name: "EOS_DIGITAL".to_owned(),
+        mount_point: dir.path().to_owned(),
+        card: true,
+        removable: true,
+        available: 0,
+        total: 0,
+        id: None,
+    };
+    let destination = dir.path().join("Apertrust");
+    let fingerprints = Arc::new(Fingerprints::default());
+    let heard = Mutex::new(Vec::new());
+    let tell = |event| heard.lock().unwrap().push(event);
+    let trees = trees(&destination, &destination);
+    let counted = count_card(&gone, &trees, &fingerprints, &tell, &|| false);
+    assert_eq!(counted, Counted::CardUnread);
     assert!(heard.into_inner().unwrap().is_empty());
 }
 

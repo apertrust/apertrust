@@ -302,32 +302,43 @@ pub fn volumes(
     }
 }
 
+/// How a [`count_card`] ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Counted {
+    /// [`LibraryEvent::CardIn`] was told.
+    Told,
+    /// It was cancelled, and told nothing.
+    Cancelled,
+    /// The card could not be read whole, and nothing was told: its `DCIM` not there or
+    /// unreadable, a folder of it that cannot be read, or the card gone as it was read. A
+    /// count worth trying again while the card is in.
+    CardUnread,
+}
+
 /// Counts the photos not imported before on `card`, a card come in (decision 85, A card
-/// coming in), telling `observer` once, with [`LibraryEvent::CardIn`]: its `DCIM` listed
-/// whole as [`list_source`] lists a card, by the card's own mount point, with no capture
-/// time read; then checked against `trees` as [`check_source`] checks a listing, the photos
-/// told [`SourceState::New`] counted. A card that cannot be listed, pulled out as it is
-/// read, or with a folder that cannot be read, is logged and tells nothing. A blocking call, made by a job's body; once `cancel`
-/// answers true it returns and sends nothing.
+/// coming in), telling `observer` once, with [`LibraryEvent::CardIn`]: its `DCIM` alone
+/// listed whole, as [`list_source`] lists a card, with no capture time read; then checked
+/// against `trees` as [`check_source`] checks a listing, the photos told
+/// [`SourceState::New`] counted. A card whose `DCIM` is not there or cannot be read, pulled
+/// out as it is read, or with a folder that cannot be read, is logged and tells nothing. A
+/// blocking call, made by a job's body; once `cancel` answers true it returns and sends
+/// nothing.
 pub fn count_card(
     card: &crate::volumes::Volume,
     trees: &Trees,
     fingerprints: &Arc<Fingerprints>,
     observer: &(dyn Fn(LibraryEvent) + Send + Sync),
     cancel: &(dyn Fn() -> bool + Sync),
-) -> Ended {
-    let mount = card.mount_point.clone();
-    let listed = match source::list(
-        &card.mount_point,
-        false,
-        move |_| Some(mount.clone()),
-        cancel,
-    ) {
+) -> Counted {
+    // The card's `DCIM` alone, so a card gone, its mount folder left behind, is never
+    // listed as a folder.
+    let dcim = card.mount_point.join(source::DCIM);
+    let listed = match source::list(&dcim, true, |_| None, cancel) {
         Ok(Some(listed)) => listed,
-        Ok(None) => return Ended::Cancelled,
+        Ok(None) => return Counted::Cancelled,
         Err(error) => {
             tracing::debug!("{}: its new photos cannot be counted: {error}", card.name);
-            return Ended::Failed;
+            return Counted::CardUnread;
         }
     };
     if let Some(folder) = listed.left_out.unreadable.first() {
@@ -336,7 +347,7 @@ pub fn count_card(
             "{}: its new photos cannot be counted: {path}: {reason}",
             card.name
         );
-        return Ended::Failed;
+        return Counted::CardUnread;
     }
     let new = std::sync::atomic::AtomicUsize::new(0);
     let count = |event| {
@@ -354,14 +365,14 @@ pub fn count_card(
         cancel,
     );
     if ended != Ended::Listed || cancel() {
-        return Ended::Cancelled;
+        return Counted::Cancelled;
     }
     observer(LibraryEvent::CardIn {
         mount_point: card.mount_point.clone(),
         name: card.name.clone(),
         new: new.into_inner(),
     });
-    Ended::Listed
+    Counted::Told
 }
 
 /// Whether `path` names a file inside the folder it is relative to: not empty, and each of

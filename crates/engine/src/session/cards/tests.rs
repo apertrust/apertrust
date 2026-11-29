@@ -36,6 +36,7 @@ fn volume(name: &str, point: &Path, card: bool) -> Volume {
         removable: true,
         available: 0,
         total: 64,
+        id: None,
     }
 }
 
@@ -138,15 +139,20 @@ impl Drop for Card {
     }
 }
 
-/// A watch with no reading thread, counting against `card`'s trees, its counts held by
-/// `hold`, and the session's jobs its events go out through.
-fn watching(card: &Card, hold: Option<Hold>) -> (Watch, Jobs, outbox::Drain, mpsc::Receiver<()>) {
+/// The session's jobs, the events they send drained, and a wake for each.
+fn jobs() -> (Jobs, outbox::Drain, mpsc::Receiver<()>) {
     let (woken, wakes) = mpsc::channel();
     let (outbox, drain) = outbox::channel(Arc::new(move || {
         let _ = woken.send(());
     }));
     let (inbox, _) = mpsc::channel();
-    let jobs = Jobs::start(outbox, inbox);
+    (Jobs::start(outbox, inbox), drain, wakes)
+}
+
+/// A watch with no reading thread, counting against `card`'s trees, its counts held by
+/// `hold`, and the session's jobs its events go out through.
+fn watching(card: &Card, hold: Option<Hold>) -> (Watch, Jobs, outbox::Drain, mpsc::Receiver<()>) {
+    let (jobs, drain, wakes) = jobs();
     let watch = Watch {
         number: 7,
         trees: card.trees(),
@@ -154,8 +160,18 @@ fn watching(card: &Card, hold: Option<Hold>) -> (Watch, Jobs, outbox::Drain, mps
         _stop: mpsc::channel().0,
         cards: HashMap::new(),
         inherited: Vec::new(),
+        unread: Arc::default(),
     };
     (watch, jobs, drain, wakes)
+}
+
+/// Waits for `job` to end and go.
+fn ended(jobs: &Jobs, job: JobId) {
+    let deadline = Instant::now() + TEST_WAIT;
+    while jobs.control.state(job).is_some() {
+        assert!(Instant::now() < deadline, "the count ends");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// The library's events sent until one `last` holds.
@@ -234,11 +250,7 @@ fn a_card_gone_while_it_is_counted_is_never_told_in() {
     };
     watch.changed(7, gone, &mut jobs, &fingerprints);
     drop(permit);
-    let deadline = Instant::now() + TEST_WAIT;
-    while jobs.control.state(job).is_some() {
-        assert!(Instant::now() < deadline, "the count ends");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    ended(&jobs, job);
     let events = until(&drain, &wakes, |e| {
         matches!(e, LibraryEvent::CardOut { .. })
     });
@@ -299,5 +311,52 @@ fn the_cards_inherited_are_handed_on_until_a_read_settles_them() {
     watch.changed(7, changes, &mut jobs, &Arc::default());
     until(&drain, &wakes, |e| matches!(e, LibraryEvent::CardIn { .. }));
     assert_eq!(watch.cards_in(), [card.volume().mount_point]);
+    watch.end(&jobs);
+}
+
+/// A count that could not read its card, its `DCIM` not yet readable, tells nothing, and
+/// the next read tells the card come in again while it is in, so it is counted again and
+/// told in once it can be read; a card counted is not counted again.
+#[test]
+fn a_count_that_could_not_read_its_card_is_tried_again() {
+    let card = Card::new("again");
+    let (dcim, later) = (card.dir.join("card/DCIM"), card.dir.join("card/later"));
+    fs::rename(&dcim, &later).unwrap();
+    let mounted = Arc::new(Mutex::new(vec![card.volume()]));
+    let (sent, inbox) = mpsc::channel();
+    let mut watch = Watch::start(7, card.trees(), &reader(&mounted), sent, Vec::new()).unwrap();
+    let (mut jobs, drain, _wakes) = jobs();
+    let (fingerprints, mount_point) = (Arc::default(), card.volume().mount_point);
+    let mut counts = 0;
+    let told = loop {
+        let (number, changes) = next(&inbox);
+        assert_eq!(changes.came, [card.volume()]);
+        assert!(changes.gone.is_empty());
+        watch.changed(number, changes, &mut jobs, &fingerprints);
+        ended(&jobs, watch.cards[&mount_point].job);
+        counts += 1;
+        if counts == 1 {
+            assert!(
+                drain.events().is_empty(),
+                "a count that could not read its card"
+            );
+            fs::rename(&later, &dcim).unwrap();
+        }
+        let events = drain.events();
+        if !events.is_empty() {
+            break events;
+        }
+    };
+    assert!(counts >= 2);
+    assert!(matches!(
+        told.as_slice(),
+        [Event::Library(LibraryEvent::CardIn { new: 1, .. })]
+    ));
+    assert!(watch.unread.lock().unwrap().is_empty());
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(
+        inbox.try_recv().is_err(),
+        "a card counted is not counted again"
+    );
     watch.end(&jobs);
 }

@@ -44,6 +44,10 @@ pub struct Volume {
     /// Its free and its whole space, in bytes.
     pub available: u64,
     pub total: u64,
+    /// Its identity as the system gives it ([`Mount::id`]), which tells two cards of one
+    /// name and size apart; `None` where the system gives none.
+    #[serde(default)]
+    pub id: Option<u64>,
 }
 
 /// A path's volume and its free space, for Import's preview.
@@ -68,6 +72,10 @@ pub struct Mount {
     pub removable: bool,
     pub available: u64,
     pub total: u64,
+    /// Its identity, `sysinfo`'s: the volume's serial number on Windows, its file system's
+    /// device number elsewhere, which a card put in the reader another had just left may
+    /// be given again. `None` where the system gives none.
+    pub id: Option<u64>,
 }
 
 /// The systems whose mounts are told apart, each by its own rules.
@@ -202,6 +210,7 @@ pub fn mounts() -> Vec<Mount> {
             removable: disk.is_removable(),
             available: disk.available_space(),
             total: disk.total_space(),
+            id: disk.id(),
         })
         .collect()
 }
@@ -227,6 +236,7 @@ pub fn volumes(mounts: &[Mount], system: System) -> Vec<Volume> {
             removable: mount.removable,
             available: mount.available,
             total: mount.total,
+            id: mount.id,
         })
         .collect()
 }
@@ -249,11 +259,11 @@ impl CardChanges {
 /// The cards of `now` not among `before`, and the mount points of those of `before` no
 /// longer among `now`, each in its list's order; a volume that is no card
 /// ([`Volume::card`]) is left out of both. A card is the same one while its mount point,
-/// its name and its size are: another card put in at the same mount point between two
-/// reads is one gone and one come in.
+/// its name, its size and its identity ([`Volume::id`]) are: another card put in at the
+/// same mount point between two reads is one gone and one come in.
 pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
     let same = |a: &Volume, b: &Volume| {
-        a.mount_point == b.mount_point && a.name == b.name && a.total == b.total
+        a.mount_point == b.mount_point && a.name == b.name && a.total == b.total && a.id == b.id
     };
     let (before, now) = (
         before.iter().filter(|volume| volume.card),
