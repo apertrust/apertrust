@@ -32,7 +32,7 @@ use apertrust_engine::detail::Results;
 use apertrust_engine::export::{ExportError, Tiling};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
-    self, Instance, Limits, Pipe, Pipeline, Plan, PlanError, PlannedOperation,
+    self, Chunking, Instance, Limits, Pipe, Pipeline, Plan, PlanError, PlannedOperation,
 };
 use apertrust_operations::{bilat, bloom, colorequal, hazeremoval, soften, toneequal};
 use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues};
@@ -236,7 +236,11 @@ impl Scene for Raw {
         let built = results.pipeline(gpu, plan, source.clone(), old);
         let mut pipeline = pollster::block_on(built).unwrap();
         let ran = rounds.operations();
-        let round_timings = pollster::block_on(results.run(gpu, rounds, &source)).unwrap();
+        // Every pass of a round a submission of its own, the most cut a round can be: its
+        // result the export's, bit for bit, as a whole tile's is (decision 112).
+        let every_pass = Chunking::Bounded(0.0);
+        let run = results.run(gpu, rounds, &source, every_pass);
+        let round_timings = pollster::block_on(run).unwrap();
         let timings = pipeline.render(gpu).unwrap();
         Detail {
             results,

@@ -47,8 +47,9 @@ use crate::compute::{ComputeError, GpuImage, Timings};
 use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
 use crate::pipeline::{
-    self, AsRegion, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError, PlannedOperation,
-    SMALLEST_TILE, bound_scratch, scratch_buffer, scratch_size, takes_a_first_round,
+    self, AsRegion, Chunking, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
+    PlannedOperation, SMALLEST_TILE, bound_scratch, scratch_buffer, scratch_size,
+    takes_a_first_round,
 };
 
 /// The whole-image results of a detail's operations, held across its renders (decision
@@ -322,15 +323,18 @@ impl Results {
     }
 
     /// Runs `rounds` from `source`, the image the detail reads, each into the
-    /// buffers held for its result, and their passes' timings. Each tile is a submission
-    /// of its own, waited for, as an export's first rounds are (decision 15), after the
-    /// caller's submissions, which may write that image; the round's working buffers are
-    /// freed after it, and its result is kept under its key.
+    /// buffers held for its result, and their passes' timings. Each tile is rendered as
+    /// `chunking` says, the live frame's bound in the session, and waited for before the
+    /// next (decision 112), after the caller's submissions, which may write that image: a
+    /// tile with a round's whole-image passes runs seconds on a 61 MP photo, past a
+    /// driver's limit for one submission. The round's working buffers are freed after
+    /// it, and its result is kept under its key.
     pub async fn run(
         &mut self,
         gpu: &GpuContext,
         rounds: Rounds,
         source: &GpuImage,
+        chunking: Chunking,
     ) -> Result<Timings, ComputeError> {
         let mut timings = Timings::default();
         for Due { id, key, plans } in rounds.due {
@@ -348,11 +352,14 @@ impl Results {
             let kernels = self.kernels.clone();
             let built = Pipeline::holding_with(gpu, largest, source.clone(), &held, kernels);
             let mut tiles = built.await?;
+            tiles.set_chunking(chunking);
             // Every scratch buffer of its own held across its tiles, as an export's.
             held[at].1 = tiles.scratch_of(id).into_iter().map(Some).collect();
-            for plan in plans {
+            let count = plans.len();
+            for (tile, plan) in plans.into_iter().enumerate() {
                 tiles = tiles.update_holding(gpu, plan, &held).await?;
                 let rendered = tiles.render(gpu)?;
+                log_tile(id, (tile, count), &rendered, tiles.chunks());
                 timings.passes.extend(rendered.passes);
                 timings.wall_ms += rendered.wall_ms;
             }
@@ -361,6 +368,20 @@ impl Results {
         }
         Ok(timings)
     }
+}
+
+/// Logs under `-d perf` a round tile's GPU time, its longest pass and the submissions it
+/// took, `tile` of `count`, the measure a submission's bound is checked by (decision 112).
+fn log_tile(id: &str, (tile, count): (usize, usize), rendered: &Timings, chunks: usize) {
+    let gpu_ms: f64 = rendered.passes.iter().map(|(_, ms)| ms).sum();
+    let longest = (rendered.passes.iter()).max_by(|a, b| a.1.total_cmp(&b.1));
+    let (name, ms) = longest.copied().unwrap_or(("none", 0.0));
+    tracing::debug!(
+        target: "perf",
+        "round of {id}: tile {} of {count}, GPU {gpu_ms:.1} ms, longest pass {name} {ms:.1} ms, {} passes in {chunks} submissions",
+        tile + 1,
+        rendered.passes.len()
+    );
 }
 
 impl Held {

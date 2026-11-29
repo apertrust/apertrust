@@ -334,3 +334,45 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
     );
     remove(&path);
 }
+
+/// Zoomed to 100% with the tone equalizer, a change upstream of its mask runs the round
+/// again, and each of its tiles goes out in chunks as the detail's passes do, never as
+/// one submission: on a 61 MP photo the tile with the whole-image passes took 2.2 s,
+/// past amdgpu's limit (#833). With every pass a chunk of its own, every pass of the
+/// frame, the round's and the detail's, is a turn of its own.
+#[test]
+fn zoomed_a_rounds_tiles_go_out_in_chunks() {
+    static TOOLS: [&dyn ProcessingTool; 2] =
+        [&Sample, &apertrust_tools::tone_equalizer::ToneEqualizer];
+    let path = scratch("chunks-round-tiles");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    driven.run([Command::SetControl {
+        tool: "toneequal".into(),
+        control: "blending".into(),
+        value: ControlValue::Number(10.0),
+        done: true,
+    }]);
+    driven.engine.chunking = Some(Chunking::Bounded(0.0));
+    driven.run([Command::View(View {
+        scale: ViewScale::Factor(1.0),
+        centre: [0.5, 0.5],
+    })]);
+    let before = driven.gpu.gate.turns();
+    let events = driven.run([set("brightness", ControlValue::Number(0.4), true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let frame = (events.iter())
+        .find_map(|event| match event {
+            Event::Frame(frame) if frame.overview.is_none() => Some(frame),
+            _ => None,
+        })
+        .expect("the detail's frame first");
+    let passes = frame.timings.passes.len() as u64;
+    assert!(passes > 2, "{passes} passes");
+    let round = (frame.timings.passes.iter()).filter(|(name, _)| *name != "exposure");
+    assert!(round.count() > 1, "the round's passes among them");
+    // The fitted frame follows in a frame of its own (decision 112).
+    let turns = driven.gpu.gate.turns() - before;
+    assert_eq!(turns, passes, "a turn for each of the frame's passes");
+    remove(&path);
+}
