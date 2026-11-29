@@ -862,7 +862,7 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
         dialog_host::Output::Settings(Change::Set("tools_panel.tab_names", false.into())),
         dialog_host::Output::Settings(Change::Set("tools_panel.wheel_scrolls_panel", false.into())),
         dialog_host::Output::Settings(Change::Set("tools_panel.single_tool", true.into())),
-        dialog_host::Output::Settings(Change::Set("engine.memory_budget", 4096.into())),
+        dialog_host::Output::Settings(Change::Set("engine.adapter", "Radeon".into())),
     ];
     harness.step();
     let d = harness.state();
@@ -871,7 +871,8 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     assert!(!d.shell.wheel_scrolls_panel);
     assert!(d.shell.workspace.single_tool);
     assert!(!apertrust_ui::components::wheel_scrolls_panel(&harness.ctx));
-    assert_eq!(d.keeper.engine().budget, Some(4096 << 20));
+    let radeon = apertrust_engine::gpu::AdapterChoice::Preferred("Radeon".to_owned());
+    assert_eq!(d.keeper.engine().gpu.adapter, radeon);
     assert_eq!(d.keeper.page(), apertrust_base::settings::Page::Photos);
     // And back to its default.
     host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(

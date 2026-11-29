@@ -1343,7 +1343,6 @@ setting-engine-backend-label = Graphics API
 setting-engine-backend-option-auto = Automatic
 setting-engine-backend-option-dx12 = Direct3D 12
 setting-engine-backend-option-vulkan = Vulkan
-setting-engine-memory-budget-label = Memory budget
 # Processing's Hardware acceleration group (decision 82). The graphics card's list:
 # Automatic first; the In use line says what it runs. $card is an adapter's name and $api
 # a graphics API's, never translated.

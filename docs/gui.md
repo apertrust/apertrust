@@ -4822,7 +4822,7 @@ Built: the value at rest, the number-only value field, the calculator (unused), 
 - **A double-click** on the value selects the number in the field; a double-click to reset stays on the label and the track.
 - **It sends** one `SetControl { done: true }`.
 - **Its name** for screen readers carries the slider's unit, `field-value-in` ("Exposure, in EV"), the slider passing the unit as `unit-<unit>` writes it.
-- **Plain fields** (Export's sizes, the memory budget) keep `Translator::parse_number`, a unit typed after the number included; only a slider's field takes a number only.
+- **Plain fields** (Export's sizes, the cache's limit) keep `Translator::parse_number`, a unit typed after the number included; only a slider's field takes a number only.
 
 ### The calculator
 
@@ -5481,7 +5481,7 @@ It is versioned (`version = 2`) and migrated as `.apxmp` is, version 1 to 2 movi
 - from Phase 3, whether Show all selected photos is on, and the Viewer's layout once the Map exists, so Apertrust opens in the layout it closed in;
 - the window's size, position and whether it is maximised, and the places of Settings' window on the Mac and of the jobs window;
 - on Windows and Linux, whether the window uses the system's title bar, `window.system_title_bar`, off unless the user turns it on ([Windows' and Linux's frames](#windows-and-linuxs-frames), decision 39);
-- the engine's settings under `[engine]` (the GPU, the memory budget, later the tone mapper for new photos), which the CLI reads too;
+- the engine's settings under `[engine]` (the GPU; the memory budget, which has no row, an override of the one the engine measures, decision 117; later the tone mapper for new photos), which the CLI reads too;
 - the tools' under `[tools.<module>]`: darktable's own settings for a tool, as the colour checker's chart (rule 12).
 
 A setting the user never changed is not written, so a missing one is its default.
@@ -5554,14 +5554,14 @@ The schema is one file in TOML, `data/settings.schema.toml` (decisions 43 and 45
 - a click on the value makes it a field, the number selected, the unit after it, an accent hairline round it: Enter or leaving it sets the number typed, within the range, Esc puts the value back; it takes what a tool's `ValueField` takes, being one; the click opens it in the next frame, a slider not drawn then opening nothing later; Tab reaches the value too, which shows the focus ring, Space or Enter making it a field;
 - to screen readers a slider named by the label, its value as written and its range; the value, a focus stop of its own, a button named by the label, its value as written ("Interface size, 110 %");
 
-**The number box**, for an open-ended number, or one the schema asks a box of (`control = "number"`: the memory budget and the cache's limit, whose ranges are too wide for a track):
+**The number box**, for an open-ended number, or one the schema asks a box of (`control = "number"`: the cache's limit, whose range is too wide for a track):
 
 - one 24-high box at the column's end, `sunken`, − at its start and + at its end, each 24 wide on `surface`; the value right-aligned in `text_strong`, its unit after it in `text_secondary`;
 - − and + step by `step`, one kept step through the factor where it has none, Shift ten steps, as the press that steps came; held with the primary button, each repeats after 400 ms, then every 60 ms, until it is let go, other buttons doing nothing; a press while the number is typed in commits what is typed and steps nothing; each is drawn disabled at its end of the range;
 - the value is typed in place, as a `ValueField` takes it, and rounded as the store keeps it, to the nearest of its kept step times its factor (0.4 for a tenth shown four times over), before it is checked against the range, whose ends are the schema's decimal numbers (a maximum of 0.7 takes 0.7), which lie on that grid too, as the schema's generator requires of a number on a page; a slider's typed value is rounded so too;
-- out of range, while typed or once set so, the box is outlined in `error` and the range is said under it in the caption size and `error`, "256 to 65536 MiB"; the setting keeps its last good value;
+- out of range, while typed or once set so, the box is outlined in `error` and the range is said under it in the caption size and `error`, "0.5 to 1000 GB"; the setting keeps its last good value;
 - a number the schema gives an `above`, what it must be more than, refuses that value and any under it the same way, "more than 0 GB" (`Number::above`), − never stepping to it, a value that rounds to it as it is kept included;
-- to screen readers the field is "Memory budget, in MiB", the buttons "Decrease Memory budget" and "Increase Memory budget".
+- to screen readers the field is "Cache limit, in GB", the buttons "Decrease Cache limit" and "Increase Cache limit".
 
 **Choosing a control** (the schema's optional `control`, [settings.md](settings.md#the-settings-schema)): a choice is a combo unless `control = "segmented"`; a number is a slider where both `min` and `max` are given, unless `control = "number"`, otherwise a number box; a text is one line unless `control = "area"` or `"folder"`; a list of a choice is always chips. The generator refuses a control the kind does not have. On General, Theme and Language are combos, Slider marker and Menu button segmented, Interface size a slider and the log's categories chips.
 
@@ -5571,7 +5571,7 @@ The schema is one file in TOML, `data/settings.schema.toml` (decisions 43 and 45
 
 - a row off its default has the changed mark after its label, as [The row](#the-settings-dialog) says;
 - a row `--conf` sets for this run is dimmed, "Set by --conf for this run" its tooltip and its label's description (`Keeper::overridden`), and so is a row whose schema `requires` a boolean that is off, "Off while “*label*” is off";
-- "· after a restart" follows the label of a setting the schema says `applies = "after-restart"` of: the Processing page's graphics card, graphics API and memory budget;
+- "· after a restart" follows the label of a setting the schema says `applies = "after-restart"` of: the Processing page's graphics card and graphics API;
 - the one note under a row is what the Hardware acceleration group says of it (a warning in `warning`, or "Looking for graphics cards…"); it starts at the control's start and wraps at the column's end;
 - a change is kept as it is committed, with no OK or Apply, and takes effect as its `applies` says: at once, or after a restart for the rows marked so;
 - a row for another platform is absent: one whose schema `platforms` leaves out the platform the context's operating system names is not drawn, as the graphics API off Windows;
@@ -5591,7 +5591,7 @@ The schema is one file in TOML, `data/settings.schema.toml` (decisions 43 and 45
 | Import | Cards | When a card is connected (`import.card_connected`, a combo box: Do nothing, Mark Import, the default, or Open Import), its help in its tooltip saying what each does, applied at once ([The Toolbar](#the-toolbar), A card coming in) |
 | Import | Window | Open Import (`import.window`, a combo box: In a separate window, the default, or Inside the main window), its help in its tooltip saying what each does, applied at once, counting the next time Import opens; drawn disabled in Touch mode, planned with it ([Import inside the main window](#import-inside-the-main-window)) |
 | Editing | Tools panel | Show tab names (`tools_panel.tab_names`), Mouse wheel scrolls the Tools panel (`tools_panel.wheel_scrolls_panel`, on), its help in its tooltip ([The scroll wheel over a row](#the-scroll-wheel-over-a-row)), Open one processing tool at a time (`tools_panel.single_tool`, off), its help in its tooltip ([One tool model](#one-tool-model)) |
-| Processing | Hardware acceleration | Graphics card (`engine.adapter`, a list of the adapters the chosen API finds, below), Graphics API (`engine.backend`, Automatic, Direct3D 12 or Vulkan, on Windows alone; decision 82), Memory budget (`engine.memory_budget`, in MiB, a number box), each after a restart; then the In use line |
+| Processing | Hardware acceleration | Graphics card (`engine.adapter`, a list of the adapters the chosen API finds, below), Graphics API (`engine.backend`, Automatic, Direct3D 12 or Vulkan, on Windows alone; decision 82), each after a restart; then the In use line. The memory budget has no row: the engine measures it from the GPU, `engine.memory_budget` an override in `settings.toml` or with `--conf` (decision 117) |
 | Storage | Cache | Limit the cache's size (`cache.limited`, on), Cache limit (`cache.limit`, in GB, a number box, dimmed while the first is off), Library caches unused for (`cache.unused_after`, 90 days); each with its help in its tooltip; the page's Folders group before them and its In the cache group after, built by hand ([cache.md](cache.md#settings--storage)) |
 
 **Hardware acceleration** (decision 82, `crates/app/src/hardware.rs`), beyond what its rows' kinds draw:

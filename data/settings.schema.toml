@@ -769,7 +769,9 @@ group = "hardware_acceleration"
 platforms = ["windows"]
 
 # The GPU memory a render may take before it tiles, in MiB, on top of the working
-# buffers (decision 12): wgpu reports no GPU's memory, so it is a setting. Kept whole.
+# buffers (decision 12): an override, for a GPU whose measurement does not work, of the
+# budget the engine measures from the GPU where this file and --conf give none, the
+# default only where nothing is measured (decision 117). Kept whole. No row in Settings.
 # After a restart, since the session takes it as it starts; at the next photo once the
 # session takes a command for it.
 [engine.memory_budget]
@@ -782,9 +784,6 @@ decimals = 0
 unit = "mib"
 default = 2048
 applies = "after-restart"
-page = "processing"
-group = "hardware_acceleration"
-control = "number"
 
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is
