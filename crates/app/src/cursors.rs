@@ -431,6 +431,7 @@ fn changed_by(change: &crate::tools::Change) -> Option<&'static str> {
         | Change::Reset { tool, .. }
         | Change::Keep { tool, .. }
         | Change::ResetTool { tool }
+        | Change::Enable { tool, .. }
         | Change::Action { tool, .. }
         | Change::ApplyPreset { tool, .. } => Some(tool),
         Change::Preset { tool, item } if item.edits() => Some(tool),

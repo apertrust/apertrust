@@ -251,6 +251,7 @@ pub const METADATA: UtilityDefinition = UtilityDefinition {
         cursors: &[],
         lives: crate::Lives::ToolsPanel,
     },
+    icon: "metadata",
     measures: None,
     titles: &[],
     open: &["basic", "exposure", "content"],

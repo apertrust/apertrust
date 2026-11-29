@@ -18,41 +18,45 @@
 //! processing tool is applied, at its header's start ([`super::Section::slot`]).
 //!
 //! It is `sizes.rocker_width` × `sizes.rocker_height`, 15 × 12, its corners nearly square,
-//! its paddle two thirds of it and its blank one third, drawn in neutral greys alone, never
-//! the accent: `rocker` for every line and the filled paddle, `rocker_ground` under the rest,
-//! `rocker_mark` for I on the filled paddle. On its plate, under the pointer and pressed,
-//! `text_secondary` takes `rocker`'s place, 3:1 against `button` and `button_pressed`. The
-//! inner edge between paddle and blank is straight in every form, and the shape and the mark
-//! carry the state, never colour alone.
+//! its paddle two thirds of it and its blank one third: `rocker` for every line and the
+//! filled paddle at rest and focused, `rocker_ground` under the rest, `rocker_mark` for I and
+//! O on the filled paddle. Under the pointer, held down and disabled its lines and paddle
+//! take the colours the header's icon buttons' icons take, as ↺, presets and ⋯ do
+//! (`IconButton`, decision 81): `text_strong`, `accent_text` and `text_disabled`. The inner edge between paddle and
+//! blank is straight in every form, and the shape and the mark carry the state, never
+//! colour alone.
 //!
 //! | Form | Drawn | Mark |
 //! | --- | --- | --- |
 //! | On | The paddle filled, on the right | I |
-//! | Off | The paddle hollow, on the left, sharing the outline: only its inner edge drawn | O |
+//! | Off | On mirrored: the paddle filled, on the left, O on it in I's stroke and colour | O |
 //! | Fixed | Filled end to end, at full strength | I |
 //!
 //! Its target is the header's slot, `sizes.section_slot` wide and `sizes.section_header`
 //! high, 24 × 30, 44 square once Touch mode's tokens set `section_slot` and `section_header`
-//! (decision 94, planned), with the quiet plate under the pointer and while pressed, only while
-//! the pointer is inside it, and the shared focus ring round the rocker itself after a key. A click or Space reports a click,
-//! which the caller turns into its command; the rocker holds no state. To screen readers it
+//! (decision 94, planned). Like the header's icon buttons it draws no plate in any state: lit
+//! only while the pointer is inside it, high contrast's `button_edge` round the slot under
+//! the pointer and held down, and the shared focus ring round the slot after a key. A click
+//! or Space reports a click, which the caller turns into its command; the rocker holds no
+//! state. To screen readers it
 //! is a toggle button with the name its caller gives, whatever its form, and its pressed
-//! state. A fixed rocker is no button: it reports no click and takes no focus and no plate,
-//! and is not in the tree, read with its header instead, whose click a click on it is. One
-//! that cannot run, while the photo takes no edits, keeps its form and takes no click.
+//! state. A fixed rocker is no button: it reports no click, takes no focus and is never lit,
+//! and is not in the tree, read with its header instead, whose click a click on it is; and
+//! so is one its caller makes no button ([`Rocker::button`]), off for an always-on tool the
+//! photo does not run. One that cannot run, while the photo takes no
+//! edits, keeps its form, drawn disabled as an icon button is, and takes no click.
 
 use egui::emath::GuiRounding as _;
 use egui::{
     Color32, CornerRadius, Id, Painter, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
-    WidgetInfo, pos2, vec2,
+    UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::plate::{
-    ButtonState, Plate, Touch, allocate, paint_focus, paint_plate, undimmed_painter,
-};
+use super::icon_button;
+use super::plate::{ButtonState, Touch, allocate, paint_focus, undimmed_painter};
 use crate::{Theme, theme};
 
-/// What a rocker shows: a switched tool on or off, or a tool every photo runs.
+/// What a rocker shows: a tool on or off, or an always-on tool (decision 115).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RockerForm {
     On,
@@ -69,6 +73,7 @@ pub struct Rocker<'a> {
     form: RockerForm,
     name: &'a str,
     enabled: bool,
+    button: bool,
     state: Option<ButtonState>,
     id: Option<Id>,
 }
@@ -81,6 +86,7 @@ impl<'a> Rocker<'a> {
             form,
             name,
             enabled: true,
+            button: form != RockerForm::Fixed,
             state: None,
             id: None,
         }
@@ -101,6 +107,20 @@ impl<'a> Rocker<'a> {
         self
     }
 
+    /// Whether it is a button: one that is not is drawn in its form as a fixed rocker is,
+    /// with no plate, no focus and no click, and is not in the tree, a click on it its
+    /// header's. Off and no button, an always-on tool the photo does not run (decision
+    /// 115). A fixed rocker is never one.
+    pub fn button(mut self, button: bool) -> Self {
+        self.button = button && self.form != RockerForm::Fixed;
+        self
+    }
+
+    /// Whether it is a button, as [`Self::button`] leaves it.
+    pub fn is_button(&self) -> bool {
+        self.button
+    }
+
     /// Draws it in `state` whatever the pointer and the keys do, as the gallery shows each
     /// state.
     pub fn state(mut self, state: ButtonState) -> Self {
@@ -114,28 +134,25 @@ impl<'a> Rocker<'a> {
     }
 
     /// Draws it in a slot of its own; the response is clicked when a click or Space asks
-    /// to turn the tool on or off. A fixed rocker's never is.
+    /// to turn the tool on or off. A fixed rocker's, or one that is no button, never is.
     pub fn show(self, ui: &mut Ui) -> Response {
         let t = theme(ui.ctx());
         let size = vec2(t.sizes.section_slot, t.sizes.section_header);
-        let fixed = self.form == RockerForm::Fixed;
+        let inert = !self.button;
         let enabled =
-            !fixed && self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);
+            !inert && self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);
         let (rect, response) = match self.id {
-            _ if fixed => ui.allocate_exact_size(size, Sense::hover()),
+            _ if inert => ui.allocate_exact_size(size, Sense::hover()),
             None => allocate(ui, size, enabled),
-            // A disabled one in a disabled scope, as `allocate` does it.
+            // A disabled one in a disabled child, as `allocate` does it, but one that takes no
+            // room of its own, so the slot stays as high as the header.
             Some(id) => {
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-                let response = ui
-                    .scope(|ui| {
-                        if !enabled {
-                            ui.disable();
-                        }
-                        ui.interact(rect, id, Sense::click())
-                    })
-                    .inner;
-                (rect, response)
+                let mut child = ui.new_child(UiBuilder::new().max_rect(rect));
+                if !enabled {
+                    child.disable();
+                }
+                (rect, child.interact(rect, id, Sense::click()))
             }
         };
         if ui.is_rect_visible(rect) {
@@ -147,26 +164,37 @@ impl<'a> Rocker<'a> {
                 touch.hovered = false;
                 touch.pressed = false;
             }
-            if !fixed {
-                paint_plate(painter, rect, Plate::Quiet, touch, &t);
+            // As the header's icon buttons (`IconButton`): no plate, high contrast's edge round
+            // it under the pointer and held down, the other themes' transparent.
+            let touched = touch.enabled && (touch.hovered || touch.pressed);
+            if touched && t.colors.button_edge.a() > 0 {
+                painter.rect_stroke(
+                    rect,
+                    t.shape.radius,
+                    Stroke::new(t.shape.hairline, t.colors.button_edge),
+                    StrokeKind::Inside,
+                );
             }
             let rocker = Rect::from_center_size(
                 rect.center(),
                 vec2(t.sizes.rocker_width, t.sizes.rocker_height),
             );
             let rocker = rocker.round_to_pixels(painter.pixels_per_point());
-            // On its plate its grey is `text_secondary`, so its lines keep 3:1 there.
-            let line = if touch.enabled && (touch.hovered || touch.pressed) {
-                t.colors.text_secondary
-            } else {
+            // `rocker` at rest and focused, and for one that is no button, fixed or off where
+            // the photo does not run it, never lit or drawn disabled; else lit as an icon
+            // button's icon is under the pointer, held down and disabled.
+            let lit = touch.hovered || touch.pressed || !touch.enabled;
+            let line = if inert || !lit {
                 t.colors.rocker
+            } else {
+                icon_button::colour(&t, touch, false)
             };
             paint(painter, rocker, self.form, line, &t);
-            if !fixed {
-                paint_focus(painter, rocker, radius(rocker), touch, &t);
+            if !inert {
+                paint_focus(painter, rect, t.shape.radius, touch, &t);
             }
         }
-        if !fixed {
+        if !inert {
             let (name, on) = (self.name, self.form == RockerForm::On);
             response.widget_info(|| WidgetInfo::selected(Role::Button, enabled, on, name));
         }
@@ -202,6 +230,7 @@ fn paint(painter: &Painter, rocker: Rect, form: RockerForm, line: Color32, t: &T
             Stroke::new(1.5 * u, c.rocker_mark),
         );
     };
+    let rounded = r.round() as u8;
     match form {
         RockerForm::Fixed => {
             painter.rect_filled(rocker, r, line);
@@ -210,7 +239,6 @@ fn paint(painter: &Painter, rocker: Rect, form: RockerForm, line: Color32, t: &T
         RockerForm::On => {
             painter.rect_filled(rocker, r, c.rocker_ground);
             // The paddle on the right, its inner edge straight.
-            let rounded = r.round() as u8;
             let corners = CornerRadius {
                 nw: 0,
                 sw: 0,
@@ -223,14 +251,18 @@ fn paint(painter: &Painter, rocker: Rect, form: RockerForm, line: Color32, t: &T
         }
         RockerForm::Off => {
             painter.rect_filled(rocker, r, c.rocker_ground);
-            // The paddle on the left, hollow: its inner edge alone, inside the outline.
-            let x = painter.round_to_pixel_center(rocker.left() + paddle);
-            painter.line_segment(
-                [pos2(x, rocker.top() + u), pos2(x, rocker.bottom() - u)],
-                Stroke::new(u, line),
-            );
-            let o = pos2(rocker.left() + paddle / 2.0, rocker.center().y);
-            painter.circle_stroke(o, 2.1 * u, Stroke::new(1.2 * u, line));
+            // On mirrored: the paddle on the left, its inner edge straight, O on it in I's
+            // stroke and colour, its outer edge as high as I, 6.7 units.
+            let corners = CornerRadius {
+                nw: rounded,
+                sw: rounded,
+                ne: 0,
+                se: 0,
+            };
+            let at = Rect::from_min_max(rocker.min, pos2(rocker.left() + paddle, rocker.bottom()));
+            painter.rect_filled(at, corners, line);
+            let ring = Stroke::new(1.5 * u, c.rocker_mark);
+            painter.circle_stroke(at.center(), (3.35 - 0.75) * u, ring);
         }
     }
     if form != RockerForm::Fixed {

@@ -975,10 +975,9 @@ pub fn tab<R: Default>(
     below: impl FnOnce(&mut egui::Ui),
 ) -> (Vec<Pressed>, R) {
     let open = head.open;
-    let definition = &declared().tool;
     let (mut pressed, mut asked) = (Vec::new(), R::default());
     PanelBody::new()
-        .header(|ui| pressed = crate::utility::header(ui, definition, head, resettable))
+        .header(|ui| pressed = crate::utility::header(ui, declared(), head, resettable))
         .show(ui, |ui| {
             if open {
                 asked = section_body(ui, page);

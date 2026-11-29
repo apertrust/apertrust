@@ -4074,6 +4074,7 @@ mod tests {
                 cursors: &[],
                 lives: apertrust_tools::Lives::ToolsPanel,
             },
+            icon: "grid",
             measures: None,
             titles: &[],
             open: &[],

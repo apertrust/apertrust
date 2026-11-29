@@ -1677,7 +1677,9 @@ pub fn show(
         return;
     };
     change.show(*tool, state, image);
-    values.edited |= state.edited || (tool.definition().switched && state.enabled);
+    let definition = tool.definition();
+    let on_by_default_off = definition.on_by_default() && state.off;
+    values.edited |= state.edited || (definition.switched && state.enabled) || on_by_default_off;
 }
 
 #[cfg(test)]

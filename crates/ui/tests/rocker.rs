@@ -20,7 +20,7 @@
 mod common;
 
 use apertrust_ui::components::{
-    ButtonState, Rocker, RockerForm, Section, SectionAction, SectionOutput, Slot,
+    ButtonState, IconButton, Rocker, RockerForm, Section, SectionAction, SectionOutput, Slot,
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::{Builtin, Icon, Theme};
@@ -111,7 +111,12 @@ fn each_form_is_drawn_by_its_shape_in_the_rocker_s_greys() {
                         filled.push((r.rect, r.fill))
                     }
                     Shape::Circle(o) => {
-                        assert_eq!(o.stroke.color, c.rocker, "{which:?} {form:?}");
+                        assert_eq!(o.stroke.color, c.rocker_mark, "{which:?} {form:?}");
+                        // O's outer edge as high as I, 2.65 to 9.35 of the 12 units.
+                        let u = rocker.height() / 12.0;
+                        let outer = 2.0 * o.radius + o.stroke.width;
+                        assert!((outer - 6.7 * u).abs() < 0.01, "{which:?}: {outer}");
+                        assert_eq!(o.stroke.width, 1.5 * u, "{which:?}");
                         circles += 1;
                     }
                     Shape::LineSegment { points, stroke } => lines.push((points, stroke.color)),
@@ -139,17 +144,16 @@ fn each_form_is_drawn_by_its_shape_in_the_rocker_s_greys() {
                     assert_eq!(lines.len(), 1, "{which:?}");
                     assert_eq!(lines[0].1, c.rocker_mark, "{which:?}");
                     assert!(paddles[0].x_range().contains(lines[0].0[0].x), "{which:?}");
-                }
-                // A hollow paddle on the left, its inner edge a straight line at two thirds,
-                // and O.
-                RockerForm::Off => {
-                    assert!(paddles.is_empty(), "{which:?}");
-                    assert_eq!(circles, 1, "{which:?}");
-                    assert_eq!(lines.len(), 1, "{which:?}");
                     let [a, b] = lines[0].0;
-                    assert_eq!(a.x, b.x, "{which:?}");
-                    assert!((a.x - (rocker.left() + paddle)).abs() <= 0.5, "{which:?}");
-                    assert_eq!(lines[0].1, c.rocker, "{which:?}");
+                    let u = rocker.height() / 12.0;
+                    assert!(((b.y - a.y) - 6.7 * u).abs() < 0.01, "{which:?}");
+                }
+                // On mirrored: a filled paddle on the left, O on it in I's colour.
+                RockerForm::Off => {
+                    assert_eq!(paddles.len(), 1, "{which:?}");
+                    assert_eq!(paddles[0].left(), rocker.left(), "{which:?}");
+                    assert_eq!(circles, 1, "{which:?}");
+                    assert!(lines.is_empty(), "{which:?}");
                 }
                 // Filled end to end, at full strength, with I.
                 RockerForm::Fixed => {
@@ -190,6 +194,26 @@ fn a_click_or_space_on_a_rocker_reports_a_click() {
     harness.key_press(Key::Space);
     harness.run();
     assert_eq!(*harness.state(), 2);
+}
+
+/// Off and no button, as an always-on tool the photo does not run (decision 115): drawn
+/// off, O and the divider, out of the tree, its click the header's.
+#[test]
+fn an_off_rocker_that_is_no_button_is_drawn_off_and_its_click_opens_the_section() {
+    let mut harness = two_with(RockerForm::Off, true);
+    assert!(harness.query_by_label("Apply Vignetting").is_none());
+    let circles = shapes(&harness)
+        .iter()
+        .filter(|shape| matches!(shape, Shape::Circle(_)))
+        .count();
+    assert_eq!(circles, 1, "its O");
+    let rocker = rocker_rect(&harness, &Theme::default());
+    let header = harness
+        .get_by_role_and_label(Role::Button, "Vignetting")
+        .rect();
+    assert!(header.contains_rect(rocker));
+    click_at(&mut harness, rocker.center());
+    assert_eq!(harness.state().tool, vec![SectionAction::Toggle]);
 }
 
 #[test]
@@ -245,9 +269,15 @@ struct Two {
     tool: Vec<SectionAction>,
     utility: Vec<SectionAction>,
     form: Option<RockerForm>,
+    /// Whether the tool's rocker is no button ([`Rocker::button`]).
+    inert: bool,
 }
 
 fn two(form: RockerForm) -> Harness<'static, Two> {
+    two_with(form, false)
+}
+
+fn two_with(form: RockerForm, inert: bool) -> Harness<'static, Two> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -257,7 +287,9 @@ fn two(form: RockerForm) -> Harness<'static, Two> {
                 let form = two.form.unwrap_or(RockerForm::On);
                 let out: SectionOutput = Section::new("Vignetting", false)
                     .edits()
-                    .slot(Slot::Rocker(Rocker::new(form, "Apply Vignetting")))
+                    .slot(Slot::Rocker(
+                        Rocker::new(form, "Apply Vignetting").button(!two.inert),
+                    ))
                     .show(ui, |_| {});
                 two.tool.extend(out.actions);
                 let out = Section::new("History", false)
@@ -267,6 +299,7 @@ fn two(form: RockerForm) -> Harness<'static, Two> {
             },
             Two {
                 form: Some(form),
+                inert,
                 ..Two::default()
             },
         );
@@ -416,8 +449,10 @@ fn the_rocker_and_the_header_slots_in_every_theme() {
     results.unwrap();
 }
 
+/// Like the header's icon buttons, the rocker draws no plate in any state, and its focus
+/// ring is theirs, round the whole slot.
 #[test]
-fn the_pinned_states_draw_the_plate_and_the_ring() {
+fn the_pinned_states_draw_no_plate_and_the_ring_round_the_slot() {
     let t = Theme::default();
     let c = &t.colors;
     let pinned = |state: ButtonState| {
@@ -433,35 +468,55 @@ fn the_pinned_states_draw_the_plate_and_the_ring() {
         harness
     };
     let plate = |harness: &Harness<'_>| {
-        shapes(harness).into_iter().find_map(|shape| match shape {
-            Shape::Rect(r) if r.rect.width() == t.sizes.section_slot && r.fill != c.panel => {
-                Some(r.fill)
-            }
-            _ => None,
+        shapes(harness).into_iter().any(|shape| {
+            matches!(shape, Shape::Rect(r) if r.rect.width() == t.sizes.section_slot
+                && r.fill != Color32::TRANSPARENT && r.fill != c.panel)
         })
     };
     let ring = |harness: &Harness<'_>| {
-        shapes(harness)
-            .into_iter()
-            .any(|shape| matches!(shape, Shape::Rect(r) if r.stroke.color == c.focus_ring))
+        shapes(harness).into_iter().find_map(|shape| match shape {
+            Shape::Rect(r) if r.stroke.color == c.focus_ring => Some(r.rect),
+            _ => None,
+        })
     };
-    let rest = pinned(ButtonState::Rest);
-    assert_eq!(plate(&rest), None);
-    assert!(!ring(&rest));
-    assert_eq!(plate(&pinned(ButtonState::Hover)), Some(c.button));
-    assert_eq!(plate(&pinned(ButtonState::Pressed)), Some(c.button_pressed));
-    let focus = pinned(ButtonState::Focus);
-    assert!(ring(&focus));
-    assert_eq!(plate(&focus), None);
+    for state in ButtonState::ALL {
+        assert!(!plate(&pinned(state)), "{state:?}");
+    }
+    assert!(ring(&pinned(ButtonState::Rest)).is_none());
+    let ring = ring(&pinned(ButtonState::Focus)).expect("a focus ring");
+    assert!(ring.width() >= t.sizes.section_slot, "{ring:?}");
 }
 
+/// The colour an icon button's icon is drawn in, in `state`: its image's tint.
+fn icon_colour(theme: Theme, state: ButtonState) -> Color32 {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(120.0, 60.0))
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
+        .build_ui(move |ui| {
+            IconButton::new(Icon::Reset, "Reset Vignetting")
+                .state(state)
+                .show(ui);
+        });
+    harness.run();
+    shapes(&harness)
+        .into_iter()
+        .find_map(|shape| match shape {
+            // The icon is an image, its vertices' colour its tint.
+            Shape::Mesh(mesh) => mesh.vertices.first().map(|v| v.color),
+            _ => None,
+        })
+        .expect("an icon")
+}
+
+/// Under the pointer, held down and disabled, the rocker's lines take the colour of the
+/// header's icon buttons' icons (↺, presets, ⋯), in every theme; at rest and focused they
+/// keep `rocker`.
 #[test]
-fn on_its_plate_the_rocker_s_lines_keep_3_to_1() {
+fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
     for which in Builtin::ALL {
         let t = Theme::builtin(which);
-        let c = &t.colors;
         for form in [RockerForm::Off, RockerForm::On] {
-            for state in [ButtonState::Rest, ButtonState::Hover, ButtonState::Pressed] {
+            for state in ButtonState::ALL {
                 let theme = t.clone();
                 let mut harness = Harness::builder()
                     .with_size(egui::vec2(120.0, 60.0))
@@ -483,14 +538,11 @@ fn on_its_plate_the_rocker_s_lines_keep_3_to_1() {
                         _ => None,
                     })
                     .expect("an outline");
-                let (ground, line) = match state {
-                    ButtonState::Hover => (c.button, c.text_secondary),
-                    ButtonState::Pressed => (c.button_pressed, c.text_secondary),
-                    _ => (c.panel, c.rocker),
+                let expected = match state {
+                    ButtonState::Rest | ButtonState::Focus => t.colors.rocker,
+                    _ => icon_colour(t.clone(), state),
                 };
-                assert_eq!(outline, line, "{which:?} {form:?} {state:?}");
-                let ratio = apertrust_ui::theme::contrast(line, ground);
-                assert!(ratio >= 3.0, "{which:?} {form:?} {state:?}: {ratio}");
+                assert_eq!(outline, expected, "{which:?} {form:?} {state:?}");
             }
         }
     }
@@ -543,8 +595,10 @@ fn only_the_slot_toggles_the_tool_and_every_point_round_it_opens_the_section() {
     assert_eq!(*harness.state(), vec![SectionAction::Rocker]);
 }
 
+/// The header is never tinted under the pointer, as a header without a slot is not, and
+/// the rocker draws no plate under it: its lines light, as an icon button's icon does.
 #[test]
-fn the_header_is_tinted_under_the_pointer_and_the_rocker_plated() {
+fn the_header_is_never_tinted_under_the_pointer_nor_the_rocker_plated() {
     let t = Theme::default();
     let c = &t.colors;
     let mut harness = two(RockerForm::On);
@@ -565,7 +619,7 @@ fn the_header_is_tinted_under_the_pointer_and_the_rocker_plated() {
     let tinted = fills(&harness)
         .into_iter()
         .any(|(rect, fill)| fill == c.hover && rect.height() == t.sizes.section_header);
-    assert!(tinted, "the header tinted under the pointer");
+    assert!(!tinted, "the header not tinted under the pointer");
     let rocker = harness
         .get_by_role_and_label(Role::Button, "Apply Vignetting")
         .rect();
@@ -573,5 +627,34 @@ fn the_header_is_tinted_under_the_pointer_and_the_rocker_plated() {
     harness.run();
     let shown = fills(&harness);
     assert!(!shown.iter().any(|(_, fill)| *fill == c.hover));
-    assert!(shown.contains(&(rocker, c.button)), "the rocker's plate");
+    assert!(!shown.iter().any(|(rect, _)| *rect == rocker), "no plate");
+    assert!(
+        shown.iter().any(|(_, fill)| *fill == c.text_strong),
+        "the rocker lit"
+    );
+}
+
+/// A rocker with its own id, as a section header gives it, takes the slot's height and no
+/// more, enabled or not, so a header with a rocker is as high as one without.
+#[test]
+fn a_rocker_with_its_own_id_takes_the_slot_s_height_alone() {
+    let t = Theme::default();
+    for enabled in [true, false] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(120.0, 120.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                move |ui, height: &mut f32| {
+                    let top = ui.min_rect().top();
+                    Rocker::new(RockerForm::Off, "Apply Vignetting")
+                        .enabled(enabled)
+                        .id_salt("rocker")
+                        .show(ui);
+                    *height = ui.min_rect().bottom() - top;
+                },
+                0.0,
+            );
+        harness.run();
+        assert_eq!(*harness.state(), t.sizes.section_header, "{enabled}");
+    }
 }

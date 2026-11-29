@@ -219,7 +219,7 @@ pub fn word(words: &Translator, message: &str) -> String {
 }
 
 /// `apertrust-ui`'s icon called `name`, if it has one.
-fn named(name: &str) -> Option<Icon> {
+pub fn named(name: &str) -> Option<Icon> {
     Icon::ALL.into_iter().find(|icon| icon.name() == name)
 }
 

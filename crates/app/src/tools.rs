@@ -18,10 +18,12 @@
 //! any tool's section, drawn from its definition and the session mirror's values, with
 //! no code of the tool's own.
 //!
-//! - The section is `Section::edits()`: its title, its tabs when it has more than one,
-//!   Auto drawn disabled until Auto runs, presets opening the tool's presets' pull-down
-//!   (`presets.rs`, decision 106), and options holding the app's items, the tool's and the
-//!   layout's. Closed, it shows its header alone.
+//! - The section is `Section::edits()`: its rocker at its header's start (decision 115),
+//!   its title, its tabs when it has more than one, Auto drawn disabled until Auto runs,
+//!   presets opening the tool's presets' pull-down (`presets.rs`, decision 106), and
+//!   options holding the app's items, the tool's and the layout's. Closed, it shows its
+//!   header alone. A click on the rocker, or Space on it, turns the tool on or off
+//!   ([`Change::Enable`]) and never opens or closes it.
 //! - Each row is a design-system component: a slider is a `SliderRow`, its track over
 //!   darktable's soft range where the definition gives one, a choice a `Choice` in its
 //!   Blended style, darktable's combobox, with its kept marker (decision 42), or
@@ -85,8 +87,8 @@ use apertrust_ui::components::{
     self as parts, ActionRow, ButtonState, ButtonsAction, ButtonsRow, Choice, ChoiceAction,
     CollapsibleGroup, Curve, CurveAction, EndAction, EndItem, Equalizer, EqualizerAction, HueCurve,
     HueCurveAction, IconButton, LineAction, LineRow, PickerAction, PickerButton, PlainGroup,
-    ReadoutRow, Reference, ReferenceAction, ReferenceRow, Section, SectionAction, Segmented,
-    SliderAction, SliderRow, ToggleRow, WarningRow, Wheel,
+    ReadoutRow, Reference, ReferenceAction, ReferenceRow, Rocker, RockerForm, Section,
+    SectionAction, Segmented, SliderAction, SliderRow, Slot, ToggleRow, WarningRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, popup, translator};
@@ -121,6 +123,9 @@ pub enum Change {
     },
     /// The header's reset: `ResetTool`.
     ResetTool { tool: &'static str },
+    /// The header's rocker (decision 115): a tool that is not always on turned on with the
+    /// values it kept, or off keeping them, `Enable`.
+    Enable { tool: &'static str, on: bool },
     /// Several of these changes as one history step, `Step { source: You }` (decision 78):
     /// the tone equalizer's release of the bands a drag moved, and its reset of the bands.
     Step(Vec<Change>),
@@ -340,7 +345,7 @@ pub fn pressed(
             SectionAction::Toggle => Some(Pressed::Toggle),
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
-            // No header has a rocker yet (decision 115, step 115.3).
+            // A processing tool's rocker is its own ([`section`]); a utility has none.
             SectionAction::Rocker
             | SectionAction::Presets
             | SectionAction::Options
@@ -603,6 +608,9 @@ pub enum Pending {
     },
     /// Every control of a tool back to its default (`Command::ResetTool`).
     ResetTool { tool: &'static str },
+    /// A tool that is not always on turned on or off, its values kept (`Command::Enable`,
+    /// decision 115).
+    Enable { tool: &'static str, on: bool },
 }
 
 impl Pending {
@@ -612,7 +620,8 @@ impl Pending {
             Pending::Control { tool, .. }
             | Pending::Reset { tool, .. }
             | Pending::Keep { tool, .. }
-            | Pending::ResetTool { tool } => tool,
+            | Pending::ResetTool { tool }
+            | Pending::Enable { tool, .. } => tool,
         }
     }
 
@@ -697,6 +706,12 @@ impl Pending {
                 // The reset turns a switched tool off and one on by default on (decisions
                 // 32 and 115).
                 (state.enabled, state.off) = (!definition.switched, definition.switched);
+            }
+            // On with the values it kept, or off keeping them: its controls stay as shown.
+            Pending::Enable { on, .. } => {
+                if !state.always_on {
+                    (state.enabled, state.off) = (on, !on);
+                }
             }
         }
         follow_ranges(tool, state, &before);
@@ -1075,10 +1090,10 @@ fn equalizer_curve(
 
 /// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
 /// as `head` has it ([`header`]), each of its collapsible groups open as `groups` says by
-/// the group's id. Its reset is drawn
-/// disabled unless `editable`, as on a photo open for viewing only, whose controls the
-/// session reports unavailable, and for a switched tool unless it is edited, as one off
-/// never is (decision 32), whose section screen readers describe as not applied. While
+/// the group's id, its rocker at its header's start ([`rocker`]). Its rocker takes no click
+/// and its reset is drawn disabled unless `editable`, as on a photo open for viewing only,
+/// whose controls the session reports unavailable, and its reset unless the tool holds the
+/// person's changes (`ToolState::edited`, decision 115). While
 /// `opening` holds the tooltip of a photo opening, read-only until it is live (decision
 /// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says. Its
 /// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
@@ -1118,16 +1133,24 @@ pub fn section(
         .collect();
     let later_tip = words.text("section-tab-later");
 
-    // A switched tool's reset is available only while it is on or holds a control off its
-    // default (decisions 32 and 115): off and untouched, it has nothing to reset, and shows
-    // nothing more than that, but for screen readers, who hear "Not applied".
-    let resettable = state.edited || state.enabled || !definition.switched;
+    // ↺ only while the tool holds the person's changes, on or off (decision 115): never on
+    // one at its defaults, which its rocker turns off, on one on by default turned off at
+    // its defaults, which its rocker turns on, nor on an untouched always-on tool.
+    let resettable = state.edited;
     let about = about(&words, id, definition.facts.as_ref());
     let (photo, layout) = (head.photo, head.layout);
     let reset = editable && resettable;
     let presets = head.presets.clone().filter(|_| editable);
+    let applied = Applied::of(state);
+    let mut args = Args::new();
+    args.set("section", title.as_str());
+    let rocker_name = words.text_with("section-rocker", Some(&args));
+    let rocker = rocker(applied, &rocker_name).enabled(editable);
+    // The rocker says whether the tool is applied; the header says it only where the
+    // rocker is no button, an always-on tool the photo does not run.
     let mut section = header(&definition.tool, &title, "", "", reset, Some(about), head)
-        .not_applied(!state.enabled);
+        .slot(Slot::Rocker(rocker))
+        .not_applied(applied == Applied::Unapplied);
     if let Some(menu) = presets {
         let words = std::sync::Arc::clone(&words);
         section = section.presets(true).presets_menu(move || {
@@ -1175,6 +1198,13 @@ pub fn section(
         let rows = page.controls.take();
         ui.ctx().data_mut(|data| data.insert_temp(rows_id, rows));
     });
+    applied.say(ui.ctx(), &out, &words);
+    if out.actions.contains(&SectionAction::Rocker) {
+        changes.push(Change::Enable {
+            tool: id,
+            on: !state.enabled,
+        });
+    }
     for pressed in pressed(ui, &definition.tool, &out, photo, layout) {
         changes.push(match pressed {
             Pressed::Toggle => Change::Toggle {
@@ -1193,6 +1223,110 @@ pub fn section(
         });
     }
     changes
+}
+
+/// Whether a processing tool is applied, as its rocker shows it (decision 115), from what
+/// the session reports of it, the changes pending shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Applied {
+    /// A tool that is not always on, on at its defaults.
+    AtDefaults,
+    /// A tool that is not always on, on holding the person's changes.
+    WithChanges,
+    /// A tool that is not always on, off with no control off its default: a switched one
+    /// untouched, one turned off at its defaults, or one on by default the history's end
+    /// leaves not applied (decision 78).
+    Off,
+    /// A tool that is not always on, off keeping the person's changes.
+    Kept,
+    /// An always-on tool: always applied.
+    Always,
+    /// An always-on tool the photo does not run (decision 111).
+    Unapplied,
+}
+
+impl Applied {
+    /// As `state` says: whether the tool is always on for the photo, whether it renders and
+    /// whether it holds a control off its default.
+    pub fn of(state: &ToolState) -> Applied {
+        match (state.always_on, state.enabled, state.edited) {
+            (false, true, false) => Applied::AtDefaults,
+            (false, true, true) => Applied::WithChanges,
+            (false, false, false) => Applied::Off,
+            (false, false, true) => Applied::Kept,
+            (true, true, _) => Applied::Always,
+            (true, false, _) => Applied::Unapplied,
+        }
+    }
+
+    /// What its rocker shows.
+    pub fn form(self) -> RockerForm {
+        match self {
+            Applied::AtDefaults | Applied::WithChanges => RockerForm::On,
+            Applied::Off | Applied::Kept | Applied::Unapplied => RockerForm::Off,
+            Applied::Always => RockerForm::Fixed,
+        }
+    }
+
+    /// Whether its rocker is a button: every tool's but an always-on one's.
+    pub fn button(self) -> bool {
+        !matches!(self, Applied::Always | Applied::Unapplied)
+    }
+
+    /// What screen readers hear of it: its rocker's description, and the header's of an
+    /// always-on tool, whose rocker is no button, "Always applied"; the header says "Not
+    /// applied" itself for one the photo does not run (`Section::not_applied`).
+    fn words(self) -> Option<&'static str> {
+        match self {
+            Applied::AtDefaults => Some("section-rocker-at-defaults"),
+            Applied::WithChanges => Some("section-rocker-with-changes"),
+            Applied::Off => Some("section-rocker-off"),
+            Applied::Kept => Some("section-rocker-kept"),
+            Applied::Always => Some("section-always-applied"),
+            Applied::Unapplied => None,
+        }
+    }
+
+    /// Gives screen readers its words, in `words`, on the section `out` reports: on its
+    /// rocker where that is a button, else first in its header's description.
+    fn say(self, ctx: &egui::Context, out: &parts::SectionOutput, words: &Translator) {
+        let Some(message) = self.words() else {
+            return;
+        };
+        let said = words.text(message);
+        if let Some(rocker) = out.rocker {
+            ctx.accesskit_node_builder(rocker, |node| node.set_description(said));
+        } else if let Some(header) = out.header {
+            ctx.accesskit_node_builder(header, |node| {
+                let said = match node.description() {
+                    Some(tip) => format!("{said}\n{tip}"),
+                    None => said,
+                };
+                node.set_description(said);
+            });
+        }
+    }
+}
+
+/// What screen readers hear, politely, as a rocker turns `tool` on or off (decision 115),
+/// in `words`: "Vignetting applied", "Vignetting turned off".
+pub fn enable_said(words: &Translator, tool: &str, on: bool) -> String {
+    let title = words.text(&messages::title(tool));
+    let mut args = Args::new();
+    args.set("section", title.as_str());
+    let said = if on {
+        "section-rocker-turned-on"
+    } else {
+        "section-rocker-turned-off"
+    };
+    words.text_with(said, Some(&args))
+}
+
+/// A processing tool's rocker (decision 115), as `applied` says, named `name`, the same
+/// whatever its state: On or Off for a tool that is not always on, a button; Fixed for an
+/// always-on tool, and Off, no button, for one the photo does not run.
+pub fn rocker(applied: Applied, name: &str) -> Rocker<'_> {
+    Rocker::new(applied.form(), name).button(applied.button())
 }
 
 /// What the header's tooltip of the tool or utility `id` says (`docs/gui.md`, The header's
@@ -3993,6 +4127,7 @@ mod tests {
                 kept,
             },
             Change::ResetTool { tool } => Pending::ResetTool { tool },
+            Change::Enable { tool, on } => Pending::Enable { tool, on },
             _ => return None,
         })
     }
@@ -4078,6 +4213,8 @@ mod tests {
         why: Option<&'static str>,
         /// ⋯'s entries, as the shell gives them; none by default.
         options: Vec<popup::Entry>,
+        /// Whether the photo takes edits; true by default.
+        editable: bool,
     }
 
     fn panel(tool: &'static dyn ProcessingTool, state: ToolState) -> Harness<'static, Panel> {
@@ -4111,7 +4248,7 @@ mod tests {
                         },
                         &panel.panels,
                         &groups,
-                        true,
+                        panel.editable,
                         None,
                         &pickers,
                     );
@@ -4167,6 +4304,7 @@ mod tests {
                     on: None,
                     why: None,
                     options: Vec::new(),
+                    editable: true,
                 },
             )
     }
@@ -4383,7 +4521,10 @@ mod tests {
 
     #[test]
     fn the_marker_keeps_and_the_header_resets_the_tool() {
-        let mut harness = panel(&Exposure, untouched(&Exposure));
+        // The black level moved, so ↺ has the person's changes to undo (decision 115).
+        let mut state = untouched(&Exposure);
+        set(&mut state, "black_level", ControlValue::Number(0.01), None);
+        let mut harness = panel(&Exposure, state);
         harness.run();
         harness.get_by_label("Keep Exposure").click();
         harness.run();
@@ -4503,7 +4644,9 @@ mod tests {
     /// their tip until they are built.
     #[test]
     fn a_tool_s_options_hold_reset_then_copy_and_paste_settings() {
-        let mut harness = options_opened(&Exposure, untouched(&Exposure));
+        let mut edited = untouched(&Exposure);
+        set(&mut edited, "exposure", ControlValue::Number(1.0), None);
+        let mut harness = options_opened(&Exposure, edited);
         let top = |h: &Harness<'_, Panel>, words: &str| {
             h.get_by_role_and_label(Role::MenuItem, words).rect().top()
         };
@@ -4528,7 +4671,12 @@ mod tests {
             harness.state().changes,
             [Change::ResetTool { tool: "exposure" }]
         );
-        // A switched tool still off has nothing to reset: ⋯'s Reset is disabled, as ↺ is.
+        // A tool holding none of the person's changes has nothing to reset (decision 115),
+        // a switched one off or one on by default at its defaults: ⋯'s Reset is disabled,
+        // as ↺ is.
+        let harness = options_opened(&Exposure, untouched(&Exposure));
+        let reset = harness.get_by_role_and_label(Role::MenuItem, "Reset");
+        assert!(reset.accesskit_node().is_disabled());
         let mut harness = options_opened(&Vignetting, untouched(&Vignetting));
         let header = harness.get_by_role_and_label(Role::Button, "Reset Vignetting");
         assert!(header.accesskit_node().is_disabled());
@@ -6745,29 +6893,46 @@ mod tests {
         harness
     }
 
+    /// What screen readers hear of the rocker named `name`: its pressed state and its
+    /// description.
+    fn rocker_said(harness: &Harness<'_, Panel>, name: &str) -> (Option<Toggled>, String) {
+        let node = harness.get_by_role_and_label(Role::Button, name);
+        let node = node.accesskit_node();
+        (node.toggled(), node.description().unwrap_or_default())
+    }
+
+    /// What screen readers hear of the header named `name`.
+    fn header_said(harness: &Harness<'_, Panel>, name: &str) -> String {
+        let node = harness.get_by_role_and_label(Role::Button, name);
+        node.accesskit_node().description().unwrap_or_default()
+    }
+
+    /// Whether the reset named `name` is drawn disabled.
+    fn reset_disabled(harness: &Harness<'_, Panel>, name: &str) -> bool {
+        harness.get_by_label(name).accesskit_node().is_disabled()
+    }
+
+    /// Clicks at `at` with the pointer, as a person would where no node is.
+    fn click_at(harness: &mut Harness<'_, Panel>, at: egui::Pos2) {
+        harness.hover_at(at);
+        harness.drag_at(at);
+        harness.drop_at(at);
+        harness.run();
+    }
+
     /// A switched tool off (decision 32) draws as it would on, at darktable's defaults,
-    /// but for its reset, unavailable, and screen readers hear "Not applied" on its
-    /// section; a control's change turns it on at once, the reset available and the
-    /// description gone, and the reset turns it off again.
+    /// but for its reset, unavailable, and its rocker, off, which screen readers hear as
+    /// "Not applied", the header no longer saying it (decision 115); a control's change
+    /// turns it on at once, the reset available, and the reset turns it off again.
     #[test]
-    fn a_switched_tool_off_has_no_reset_and_says_not_applied() {
+    fn a_switched_tool_off_has_no_reset_and_its_rocker_says_not_applied() {
         let mut harness = vignetting(untouched(&Vignetting));
         harness.run();
-        let reset = |harness: &Harness<'_, Panel>| {
-            harness
-                .get_by_label("Reset Vignetting")
-                .accesskit_node()
-                .is_disabled()
-        };
-        let said = |harness: &Harness<'_, Panel>| {
-            harness
-                .get_by_role_and_label(Role::Button, "Vignetting")
-                .accesskit_node()
-                .description()
-                .is_some_and(|said| said.starts_with("Not applied"))
-        };
+        let reset = |harness: &Harness<'_, Panel>| reset_disabled(harness, "Reset Vignetting");
+        let off = (Some(Toggled::False), "Not applied".to_owned());
         assert!(reset(&harness));
-        assert!(said(&harness));
+        assert_eq!(rocker_said(&harness, "Apply Vignetting"), off);
+        assert!(!header_said(&harness, "Vignetting").starts_with("Not applied"));
         // Nothing else is drawn disabled.
         for (name, role) in VIGNETTING {
             let node = harness.get_by_role_and_label(role, name);
@@ -6778,13 +6943,293 @@ mod tests {
         harness.run();
         assert!(harness.state().state.enabled && harness.state().state.edited);
         assert!(!reset(&harness));
-        assert!(!said(&harness));
+        assert_eq!(
+            rocker_said(&harness, "Apply Vignetting"),
+            (Some(Toggled::True), "Applied with your changes".to_owned())
+        );
 
         harness.get_by_label("Reset Vignetting").click();
         harness.run();
         assert!(!harness.state().state.enabled);
         assert!(reset(&harness));
-        assert!(said(&harness));
+        assert_eq!(rocker_said(&harness, "Apply Vignetting"), off);
+    }
+
+    /// A click on the rocker (decision 115) turns the tool on, then off, as one `Enable`
+    /// each, shown at once, and never opens or closes its section; turned off, the tool
+    /// keeps its values, which its reset still clears.
+    #[test]
+    fn a_click_on_the_rocker_turns_the_tool_on_and_off_and_never_opens_it() {
+        let mut harness = vignetting(untouched(&Vignetting));
+        harness.state_mut().open = false;
+        harness.run();
+        let at = |harness: &Harness<'_, Panel>| {
+            let rocker = harness.get_by_role_and_label(Role::Button, "Apply Vignetting");
+            rocker.rect().center()
+        };
+        let enable = |on| Change::Enable {
+            tool: "vignette",
+            on,
+        };
+        let rocker = at(&harness);
+        click_at(&mut harness, rocker);
+        assert_eq!(harness.state().changes, [enable(true)]);
+        assert!(!harness.state().open);
+        assert!(harness.state().state.enabled);
+        assert_eq!(
+            rocker_said(&harness, "Apply Vignetting"),
+            (Some(Toggled::True), "Applied at its defaults".to_owned())
+        );
+        // On at its defaults: nothing for ↺ to undo, the rocker turning it off.
+        assert!(reset_disabled(&harness, "Reset Vignetting"));
+
+        let brightness = ControlValue::Number(-0.2);
+        set(
+            &mut harness.state_mut().state,
+            "brightness",
+            brightness.clone(),
+            Some(Mark::Kept),
+        );
+        harness.state_mut().changes.clear();
+        harness.run();
+        let rocker = at(&harness);
+        click_at(&mut harness, rocker);
+        assert_eq!(harness.state().changes, [enable(false)]);
+        assert!(!harness.state().open);
+        let state = &harness.state().state;
+        assert!(!state.enabled && state.edited);
+        assert_eq!(control(state, "brightness").unwrap().value, brightness);
+        assert_eq!(
+            rocker_said(&harness, "Apply Vignetting"),
+            (
+                Some(Toggled::False),
+                "Turned off; your changes are kept".to_owned()
+            )
+        );
+        assert!(!reset_disabled(&harness, "Reset Vignetting"));
+    }
+
+    /// A click on the header but its rocker and buttons opens the tool, and never turns it
+    /// on (decision 115).
+    #[test]
+    fn a_click_on_the_header_opens_the_tool_and_never_turns_it_on() {
+        let mut harness = vignetting(untouched(&Vignetting));
+        harness.state_mut().open = false;
+        harness.run();
+        let title = harness.get_by_role_and_label(Role::Button, "Vignetting");
+        let title = title.rect().center();
+        click_at(&mut harness, title);
+        assert_eq!(
+            harness.state().changes,
+            [Change::Toggle {
+                tool: "vignette",
+                shift: false
+            }]
+        );
+        assert!(harness.state().open && !harness.state().state.enabled);
+    }
+
+    /// Space on the focused rocker turns the tool on, as a click does, its section left
+    /// as it is.
+    #[test]
+    fn space_on_the_focused_rocker_turns_the_tool_on() {
+        let mut harness = vignetting(untouched(&Vignetting));
+        harness.state_mut().open = false;
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "Apply Vignetting")
+            .focus();
+        harness.run();
+        harness.key_press(Key::Space);
+        harness.run();
+        assert_eq!(
+            harness.state().changes,
+            [Change::Enable {
+                tool: "vignette",
+                on: true
+            }]
+        );
+        assert!(!harness.state().open);
+    }
+
+    /// Screen readers hear the rocker as a toggle button named "Apply <Tool>" whatever its
+    /// state, pressed while the tool is on, described by it (decision 115), in every
+    /// language, and ↺ is enabled exactly while the tool holds the person's changes.
+    #[test]
+    fn the_rocker_is_named_once_and_described_and_reset_follows_the_changes() {
+        let mut harness = vignetting(untouched(&Vignetting));
+        let cases = [
+            (false, false, Toggled::False, "Not applied", true),
+            (true, false, Toggled::True, "Applied at its defaults", true),
+            (
+                true,
+                true,
+                Toggled::True,
+                "Applied with your changes",
+                false,
+            ),
+            (
+                false,
+                true,
+                Toggled::False,
+                "Turned off; your changes are kept",
+                false,
+            ),
+        ];
+        for (enabled, edited, toggled, said, reset) in cases {
+            let mut state = untouched(&Vignetting);
+            state.enabled = enabled;
+            if edited {
+                set(&mut state, "brightness", ControlValue::Number(-0.2), None);
+            }
+            harness.state_mut().state = state;
+            harness.run();
+            assert_eq!(
+                rocker_said(&harness, "Apply Vignetting"),
+                (Some(toggled), said.to_owned()),
+                "{said}"
+            );
+            assert_eq!(
+                reset_disabled(&harness, "Reset Vignetting"),
+                reset,
+                "{said}"
+            );
+            assert!(!header_said(&harness, "Vignetting").starts_with("Not applied"));
+        }
+        for (locale, name) in [
+            (Locale::EnGb, "Apply Vignetting"),
+            (Locale::Uk, "Застосувати: Віньєтування"),
+            (Locale::Pl, "Zastosuj: Winietowanie"),
+        ] {
+            apertrust_ui::set_locale(&harness.ctx, locale);
+            harness.run();
+            harness.get_by_role_and_label(Role::Button, name);
+        }
+    }
+
+    /// An always-on tool has a fixed rocker (decision 115): no button, out of the tree and
+    /// taking no click, a click on it opening the section as the header's; the header says
+    /// "Always applied". Where the photo does not run it, its rocker is off and still no
+    /// button, the header saying "Not applied". ↺ follows its values.
+    #[test]
+    fn an_always_on_tool_has_a_fixed_rocker_that_takes_no_click() {
+        let mut harness = panel(&InputColourProfile, untouched(&InputColourProfile));
+        harness.state_mut().open = false;
+        harness.run();
+        let (name, rocker, reset) = (
+            "Input colour profile",
+            "Apply Input colour profile",
+            "Reset Input colour profile",
+        );
+        assert!(harness.query_by_label(rocker).is_none());
+        assert!(header_said(&harness, name).starts_with("Always applied\n"));
+        assert!(reset_disabled(&harness, reset));
+        // The slot's middle, 16 points from the section's edge, under the header's toggle.
+        let header = harness.get_by_role_and_label(Role::Button, name).rect();
+        click_at(&mut harness, pos2(header.left() + 14.0, header.center().y));
+        assert_eq!(
+            harness.state().changes,
+            [Change::Toggle {
+                tool: "colorin",
+                shift: false
+            }]
+        );
+
+        harness.state_mut().state.edited = true;
+        harness.run();
+        assert!(!reset_disabled(&harness, reset));
+
+        harness.state_mut().state.enabled = false;
+        harness.run();
+        assert!(harness.query_by_label(rocker).is_none());
+        assert!(header_said(&harness, name).starts_with("Not applied\n"));
+    }
+
+    /// A tool on by default (decision 115) has a rocker like a switched tool's: On at
+    /// first, a click turning it off with its values kept, and on again; ↺ disabled while
+    /// it is off at its defaults. Where the history's end leaves it not applied (decision
+    /// 78), not `enabled` but not `off`, its rocker is Off and a button, a click turning it
+    /// on.
+    #[test]
+    fn exposure_s_rocker_turns_it_off_and_on() {
+        let mut harness = panel(&Exposure, untouched(&Exposure));
+        harness.state_mut().open = false;
+        harness.run();
+        assert!(!header_said(&harness, "Exposure").starts_with("Always applied"));
+        assert_eq!(
+            rocker_said(&harness, "Apply Exposure"),
+            (Some(Toggled::True), "Applied at its defaults".to_owned())
+        );
+        let enable = |on| Change::Enable {
+            tool: "exposure",
+            on,
+        };
+        let at = |harness: &Harness<'_, Panel>| {
+            let rocker = harness.get_by_role_and_label(Role::Button, "Apply Exposure");
+            rocker.rect().center()
+        };
+        let rocker = at(&harness);
+        click_at(&mut harness, rocker);
+        assert_eq!(harness.state().changes, [enable(false)]);
+        assert!(!harness.state().open);
+        let state = &harness.state().state;
+        assert!(!state.enabled && state.off && !state.edited);
+        assert_eq!(
+            rocker_said(&harness, "Apply Exposure"),
+            (Some(Toggled::False), "Not applied".to_owned())
+        );
+        assert!(reset_disabled(&harness, "Reset Exposure"));
+        harness.state_mut().changes.clear();
+        let rocker = at(&harness);
+        click_at(&mut harness, rocker);
+        assert_eq!(harness.state().changes, [enable(true)]);
+        let state = &harness.state().state;
+        assert!(state.enabled && !state.off);
+
+        // The history's end before its default step.
+        let mut state = untouched(&Exposure);
+        (state.enabled, state.off) = (false, false);
+        let mut harness = panel(&Exposure, state);
+        harness.run();
+        assert_eq!(
+            rocker_said(&harness, "Apply Exposure"),
+            (Some(Toggled::False), "Not applied".to_owned())
+        );
+        assert!(!header_said(&harness, "Exposure").starts_with("Not applied"));
+        let rocker = at(&harness);
+        click_at(&mut harness, rocker);
+        assert_eq!(harness.state().changes, [enable(true)]);
+        assert!(harness.state().state.enabled);
+    }
+
+    /// While the photo takes no edits the rocker shows its state and takes no click.
+    #[test]
+    fn the_rocker_takes_no_click_while_the_photo_takes_no_edits() {
+        let mut state = untouched(&Vignetting);
+        state.enabled = true;
+        let mut harness = vignetting(state);
+        harness.state_mut().editable = false;
+        harness.run();
+        let rocker = harness.get_by_role_and_label(Role::Button, "Apply Vignetting");
+        assert!(rocker.accesskit_node().is_disabled());
+        assert_eq!(rocker.accesskit_node().toggled(), Some(Toggled::True));
+        let rocker = rocker.rect().center();
+        click_at(&mut harness, rocker);
+        assert!(harness.state().changes.is_empty());
+        assert!(harness.state().state.enabled);
+    }
+
+    /// A rocker's click is said politely, the tool named.
+    #[test]
+    fn a_rocker_s_click_is_said_with_its_tool() {
+        let ctx = egui::Context::default();
+        apertrust_ui::install(&ctx, Theme::default());
+        let words = translator(&ctx);
+        assert_eq!(enable_said(&words, "vignette", true), "Vignetting applied");
+        assert_eq!(
+            enable_said(&words, "vignette", false),
+            "Vignetting turned off"
+        );
     }
 
     #[test]
@@ -8297,6 +8742,8 @@ mod tests {
             ControlValue::Points(vec![[0.17, 0.11], [0.5, 0.5], [0.83, 0.89]]),
             Some(Mark::Kept),
         );
+        // A switched tool, on once its curve moved, as the session reports it (decision 32).
+        (luma.enabled, luma.off) = (true, false);
         let mut panels = [Panels::default(), Panels::default()];
         panels[1].apply(&Change::Tab {
             tool: "tone_curve",

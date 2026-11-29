@@ -49,6 +49,10 @@ pub struct UtilityDefinition {
     /// it ([`Section`]). The actions it offers for the Toolbar are registry actions too, by
     /// their ids, any number of them (decision 92).
     pub tool: ToolDefinition,
+    /// The name of `apertrust-ui`'s icon its header's slot shows in place of the chevron
+    /// (decision 115), as a toolbar item names its icon (decision 92): the one the Toolbar
+    /// or the tab bar already shows for it where there is one.
+    pub icon: &'static str,
     pub measures: Option<WorksOn>,
     /// Its groups' titles where it declares its own, by their ids, as Export's
     /// `export-storage-options` (decision 93); the others' follow from their ids and kinds
@@ -325,6 +329,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             cursors: &[],
             lives: crate::Lives::ToolsPanel,
         },
+        icon: "histogram",
         measures: Some(WorksOn::Display),
         titles: &[],
         open: &[],
@@ -378,6 +383,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             cursors: &[],
             lives: crate::Lives::ToolsPanel,
         },
+        icon: "history",
         measures: None,
         titles: &[],
         open: &[],
@@ -411,6 +417,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             cursors: &[],
             lives: crate::Lives::ToolsPanel,
         },
+        icon: "library",
         measures: None,
         titles: &[],
         open: &[],
@@ -439,6 +446,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             cursors: &[],
             lives: crate::Lives::ToolsPanel,
         },
+        icon: "info",
         measures: None,
         titles: &[],
         open: &[],
@@ -467,6 +475,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             cursors: &[],
             lives: crate::Lives::ToolsPanel,
         },
+        icon: "swatch-book",
         measures: None,
         titles: &[],
         open: &[],
@@ -534,6 +543,7 @@ mod tests {
                 cursors: &[],
                 lives: crate::Lives::ToolsPanel,
             },
+            icon: "sample",
             measures: None,
             titles: &[],
             open: &[],

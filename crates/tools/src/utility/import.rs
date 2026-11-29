@@ -185,6 +185,7 @@ pub const IMPORT: UtilityDefinition = UtilityDefinition {
         cursors: &[],
         lives: Lives::ImportSheet,
     },
+    icon: "import",
     measures: None,
     titles: &[
         ("source", "import-group-source"),
