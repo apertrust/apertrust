@@ -12883,6 +12883,7 @@ mod tests {
             Values {
                 tools: vec![ToolState {
                     tool: "twin",
+                    switched: false,
                     enabled: true,
                     edited,
                     hidden: false,
@@ -13025,6 +13026,7 @@ mod tests {
         let report = Values {
             tools: vec![ToolState {
                 tool: definition.tool.id,
+                switched: definition.switched,
                 enabled: true,
                 edited: false,
                 hidden: false,
@@ -16827,6 +16829,7 @@ mod tests {
         let definition = Sample.definition();
         let state = ToolState {
             tool: definition.tool.id,
+            switched: definition.switched,
             enabled: true,
             edited: false,
             hidden: false,
@@ -16940,6 +16943,7 @@ mod tests {
             .definition();
         let untouched = ToolState {
             tool: exposure.tool.id,
+            switched: exposure.switched,
             enabled: true,
             edited: false,
             hidden: false,
@@ -17992,10 +17996,12 @@ mod tests {
         let mut shell = essentials(&folder, false);
         let mut mirror = crate::mirror::tests::mirror();
         assert!(shell.hidden_changing(mirror.edited()).is_empty());
+        // Each named edited, a switched one on too, as the session reports a tool moved.
         let edited = |tools: &[&str]| {
             let mut values = photo_values(0.0, 2);
             for state in &mut values.tools {
                 state.edited = tools.contains(&state.tool);
+                state.enabled |= state.switched && state.edited;
             }
             values
         };
@@ -18035,6 +18041,30 @@ mod tests {
         // The photo closed: nothing changes it.
         mirror.closing();
         assert!(mirror.edited().is_empty());
+    }
+
+    /// A hidden switched tool turned off holding values changes nothing, so the dot names
+    /// none (decision 115); turned on again, it names it.
+    #[test]
+    fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
+        use crate::mirror::tests::photo;
+        let folder = settings::testing::Folder::new("hidden-dot-off");
+        let shell = essentials(&folder, false);
+        let mut mirror = crate::mirror::tests::mirror();
+        let vignette = |on: bool| {
+            let mut values = photo_values(0.0, 2);
+            let state = (values.tools.iter_mut())
+                .find(|state| state.tool == "vignette")
+                .unwrap();
+            assert!(state.switched);
+            (state.edited, state.enabled) = (true, on);
+            values
+        };
+        mirror.apply(Event::Opened(photo(1)));
+        mirror.apply(Event::Values(vignette(false)));
+        assert!(shell.hidden_changing(mirror.edited()).is_empty());
+        mirror.apply(Event::Values(vignette(true)));
+        assert_eq!(shell.hidden_changing(mirror.edited()), ["vignette"]);
     }
 
     /// The Tools panel's ⋮ holds Show Hidden Tools, then the tab bar's own items; its dot

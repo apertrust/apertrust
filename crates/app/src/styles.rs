@@ -72,11 +72,11 @@ fn refused_name(name: &str, taken: &[String], words: &Translator) -> Option<Stri
     refusal(&tidy(name), taken, REFUSED, &Args::new(), words)
 }
 
-/// Whether the edit holds `state`'s tool (decision 106): a value off its default or a
-/// switched tool on (`ToolState::edited`), or a mark. A switched tool off holds its marks
-/// alone, as the edit keeps it.
+/// Whether the edit holds `state`'s tool (decision 106): a value off its default
+/// (`ToolState::edited`), a switched tool on, or a mark.
 pub fn touches(state: &ToolState) -> bool {
-    state.edited || state.controls.iter().any(|control| control.mark.is_some())
+    let on = state.switched && state.enabled;
+    on || state.edited || state.controls.iter().any(|control| control.mark.is_some())
 }
 
 /// Whether Create a Style… can run on `mirror`'s photo: open, live, taking edits, and its
@@ -190,7 +190,9 @@ pub struct Asked {
 }
 
 /// Writes the style `asked` into `folder`: one entry per tool it names, of `tools`, with
-/// its values now, `states` ([`unnamed`]); `build` recorded in it. Refuses a name a style in
+/// its values now, `states` ([`unnamed`]), a switched tool off holding values written
+/// `enabled="false"` with them (decision 115), one off holding none with no `enabled` and no
+/// value; `build` recorded in it. Refuses a name a style in
 /// the folder already holds, as the dialog does, should one have come since it opened.
 /// Returns its path.
 pub fn create(

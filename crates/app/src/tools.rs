@@ -700,16 +700,14 @@ impl Pending {
         coordinate_marks(definition, state);
         follow_availability(tool, state, &before, image);
         follow_warnings(tool, state, &before, image);
-        state.edited = edited(tool, state);
+        state.edited = edited(state);
     }
 }
 
-/// Whether the tool's reset would change what `state` shows rendered, as the session
-/// reports it (`ToolState::edited`): a control off its default for the photo, or a
-/// switched tool on (decision 32). Its reset is available only then.
-pub fn edited(tool: &dyn ProcessingTool, state: &ToolState) -> bool {
-    (tool.definition().switched && state.enabled)
-        || state.controls.iter().any(|c| c.value != c.default)
+/// Whether a control differs from its default for the photo, as the session reports it
+/// (`ToolState::edited`, decision 115), the tool on or off.
+pub fn edited(state: &ToolState) -> bool {
+    state.controls.iter().any(|c| c.value != c.default)
 }
 
 /// Shows each number's range as the session will report it now that the values `state`
@@ -1117,10 +1115,10 @@ pub fn section(
         .collect();
     let later_tip = words.text("section-tab-later");
 
-    // A switched tool's reset is available only while it would change the render
-    // (decision 32): off, it has nothing to reset, and shows nothing more than that, but
-    // for screen readers, who hear "Not applied".
-    let resettable = state.edited || !definition.switched;
+    // A switched tool's reset is available only while it is on or holds a control off its
+    // default (decisions 32 and 115): off and untouched, it has nothing to reset, and shows
+    // nothing more than that, but for screen readers, who hear "Not applied".
+    let resettable = state.edited || state.enabled || !definition.switched;
     let about = about(&words, id, definition.facts.as_ref());
     let (photo, layout) = (head.photo, head.layout);
     let reset = editable && resettable;
@@ -3841,6 +3839,7 @@ mod tests {
         let definition = tool.definition();
         let mut state = ToolState {
             tool: definition.tool.id,
+            switched: definition.switched,
             enabled: !definition.switched,
             edited: false,
             hidden: false,

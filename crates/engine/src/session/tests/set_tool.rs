@@ -107,8 +107,8 @@ fn set_tool_sets_values_and_marks_and_takes_every_other_control_to_its_default()
     remove(&path);
 }
 
-/// A switched tool is on or off as the values say, off holding its marks alone (decision
-/// 32); one that is not switched stays on whatever they say.
+/// A switched tool is on or off as the values say, off holding its values and marks
+/// (decisions 32 and 115); one that is not switched stays on whatever they say.
 #[test]
 fn set_tool_turns_a_switched_tool_on_and_off() {
     let path = scratch("set-tool-switched");
@@ -121,15 +121,14 @@ fn set_tool_turns_a_switched_tool_on_and_off() {
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(enabled(&events, "soften"));
     assert_eq!(edit(&driven).tool("soften"), Some(&on));
-    // Off, with a value and a mark: the mark alone is kept.
+    // Off, with a value and a mark: both kept.
     let mut off = on.clone();
     off.set_enabled(false);
     off.set_mark("size", Some(Mark::Kept));
-    let events = driven.run([set_tool("soften", off)]);
+    let events = driven.run([set_tool("soften", off.clone())]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(!enabled(&events, "soften"));
-    let marked = values_of(&[("size", None, Some(Mark::Kept))]);
-    assert_eq!(edit(&driven).tool("soften"), Some(&marked));
+    assert_eq!(edit(&driven).tool("soften"), Some(&off));
     // Off and unmarked, the tool is untouched.
     driven.run([set_tool("soften", ToolValues::new())]);
     assert_eq!(edit(&driven).tool("soften"), None);

@@ -58,6 +58,10 @@ pub struct Edit {
 pub enum EditError {
     #[error("no tool {0}")]
     UnknownTool(String),
+    /// [`crate::session::Command::Enable`] on a tool the photo does not switch, one every
+    /// photo runs (decisions 32 and 115).
+    #[error("{0} is always on: it cannot be turned on or off")]
+    NotSwitched(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{tool} has no control {control}")]
     UnknownControl {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -295,6 +299,20 @@ impl Edit {
             let values = self.tools.entry(definition.tool.id.to_owned()).or_default();
             values.set_enabled(true);
         }
+    }
+
+    /// Turns a switched tool on or off, keeping its values and marks (decision 115): on,
+    /// it renders what it kept, darktable's defaults for every control it holds no value
+    /// for; off, it renders nothing. A tool the photo does not switch is refused.
+    pub fn enable(&mut self, tool: &dyn ProcessingTool, on: bool) -> Result<(), EditError> {
+        let definition = tool.definition();
+        if !definition.switched {
+            return Err(EditError::NotSwitched(definition.tool.id));
+        }
+        let id = definition.tool.id;
+        self.tools.entry(id.to_owned()).or_default().set_enabled(on);
+        self.tidy(id);
+        Ok(())
     }
 
     /// Whether the tool renders: a switched tool while it is on (decision 32), every
@@ -908,7 +926,8 @@ impl Edit {
     /// Makes the tool's values exactly `values` on `image`, as a preset or a style sets
     /// them (decision 106): each control `values` holds takes its value and its mark, every
     /// other goes back to its default, unmarked. A switched tool is on or off as `values`
-    /// says, off holding its marks alone (decision 32); one that is not switched stays on.
+    /// says, off holding its values and marks (decisions 32 and 115); one that is not
+    /// switched stays on.
     ///
     /// A control the tool lacks is refused, and so are a value of another kind, one a
     /// control not ported cannot take and a choice's option the photo does not list
@@ -941,9 +960,7 @@ impl Edit {
                     option,
                 });
             }
-            if on || !definition.switched {
-                set.set(control.id, value);
-            }
+            set.set(control.id, value);
         }
         for (name, mark) in values.marks() {
             let (_, control) = find_control(tool, name)?;

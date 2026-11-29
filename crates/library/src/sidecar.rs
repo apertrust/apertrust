@@ -146,8 +146,9 @@ pub enum Newer {
     },
     /// A tool this build neither has nor has retired, left out.
     Tool(String),
-    /// A tool whose `apertrust:enabled` this build cannot keep (decision 32): one it
-    /// does not switch, or a value other than `true`, whose state a save would lose.
+    /// A tool whose `apertrust:enabled` this build cannot keep (decisions 32 and 115): one
+    /// it does not switch, or a value other than `true` or `false`, whose state a save would
+    /// lose.
     Enabled(String),
     /// A current-version control or mark this build cannot retain unchanged.
     Control { tool: String, control: String },

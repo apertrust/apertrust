@@ -61,6 +61,7 @@ pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
     let definition = tool.definition();
     ToolState {
         tool: definition.tool.id,
+        switched: definition.switched,
         enabled: !definition.switched,
         edited: false,
         hidden: false,

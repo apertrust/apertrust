@@ -35,8 +35,9 @@
 //! Numbers are written in their shortest exact form, choices by option id, points as
 //! `x,y` pairs separated by spaces, and the marks (`apertrust:kept`, `apertrust:auto`)
 //! as lists of control ids. An untouched control is left out. A switched tool that is on
-//! has `apertrust:enabled="true"`; one off writes no values, and only its marks, where it
-//! has any (decision 32).
+//! has `apertrust:enabled="true"`; one off that holds a value off its defaults, kept for
+//! when it is turned on again, has `apertrust:enabled="false"`; one off with none writes
+//! no `enabled` (decisions 32 and 115).
 //!
 //! A saved edit always opens (decision 21): a tool, control, operation or parameter
 //! the engine does not know, or a value it cannot read, is left out, a number outside
@@ -51,11 +52,11 @@
 //! ([`Newer`], decision 43): a file version above [`COPIES_VERSION`], read as this version
 //! lays it out, a tool version above its definition's or no whole number, or a tool
 //! this build neither has nor has retired (`apertrust_tools::RETIRED`), whose values a
-//! save would lose, or a tool turned on that this build does not switch (decision 32).
-//! So is one of whose history the text layer cannot read part ([`Problem`]). Such an edit
-//! opens for viewing only ([`ViewOnly`]); a retired tool's values are left out with a
-//! warning, as an older build wrote them. A switched tool off that holds a value off its
-//! defaults, which no build writes, is read as on, with a warning.
+//! save would lose, or a tool turned on or off that this build does not switch (decision
+//! 32). So is one of whose history the text layer cannot read part ([`Problem`]). Such an
+//! edit opens for viewing only ([`ViewOnly`]); a retired tool's values are left out with a
+//! warning, as an older build wrote them. A switched tool that holds a value off its
+//! defaults with no `enabled`, which no build writes, is read as on, with a warning.
 
 use std::collections::HashSet;
 use std::io;
@@ -651,8 +652,9 @@ fn entry_text(
 }
 
 /// A tool's state as its entry, as an edit and a preset write it (decision 106): its
-/// version, its marks, `enabled` where a switched tool is on, and each control set, in the
-/// definition's order. The inverse of [`tool_values`].
+/// version, its marks, `enabled` where a switched tool is on, `"true"`, or off holding a
+/// value off its definition's defaults, `"false"` (decision 115), and each control set, in
+/// the definition's order. The inverse of [`tool_values`].
 pub fn tool_entry(definition: &ProcessingDefinition, values: &ToolValues) -> Entry {
     let marked = |mark| {
         definition
@@ -668,7 +670,7 @@ pub fn tool_entry(definition: &ProcessingDefinition, values: &ToolValues) -> Ent
         version: Some(definition.version.to_string()),
         kept: marked(Mark::Kept),
         auto: marked(Mark::Auto),
-        enabled: values.enabled().then(|| "true".to_owned()),
+        enabled: enabled(definition, values).map(str::to_owned),
         controls: definition
             .controls
             .iter()
@@ -678,6 +680,22 @@ pub fn tool_entry(definition: &ProcessingDefinition, values: &ToolValues) -> Ent
             })
             .collect(),
     }
+}
+
+/// A tool's `apertrust:enabled`: `true` for a switched tool on, `false` for one off
+/// holding a value off its definition's defaults, which a file without it would read as
+/// on ([`switch`]), and none for one off with none, as before decision 115, or for a tool
+/// that is not switched.
+fn enabled(definition: &ProcessingDefinition, values: &ToolValues) -> Option<&'static str> {
+    if values.enabled() {
+        return Some("true");
+    }
+    let holds = || {
+        (values.off_defaults(&definition.defaults()).values())
+            .next()
+            .is_some()
+    };
+    (definition.switched && holds()).then_some("false")
 }
 
 /// An operation's unowned parameters as its entry, with its schema's version.
@@ -724,16 +742,18 @@ fn read_tool(
     // A control an older version had and this one lacks goes to the migration, read by
     // the shape of its text.
     let older = matches!(saved, Some((_, Ok(saved))) if saved < has);
-    // `true` is the one value this build writes; any other is a newer build's, which a
-    // save would lose, so the tool reads as if it had none and the photo is view-only.
-    let (enabled, unknown) = match enabled.as_deref().map(str::trim) {
-        None => (false, None),
-        Some("true") => (true, None),
-        Some(other) => (false, Some(other.to_owned())),
+    // `true` and `false` are the values this build writes (decision 115); any other is a
+    // newer build's, which a save would lose, so the tool reads as if it had none and the
+    // photo is view-only.
+    let (written, unknown) = match enabled.as_deref().map(str::trim) {
+        None => (None, None),
+        Some("true") => (Some(true), None),
+        Some("false") => (Some(false), None),
+        Some(other) => (None, Some(other.to_owned())),
     };
     let mut incompatible = None;
     let mut values = ToolValues::new();
-    values.set_enabled(enabled);
+    values.set_enabled(written == Some(true));
     for (name, text) in controls {
         match definition.control(&name) {
             Some(control) => match control.parse(&text) {
@@ -839,7 +859,7 @@ fn read_tool(
             None => warnings.push(format!("{id} has no control {name} to mark; left out")),
         }
     }
-    let mut enabled = switch(definition, &values, &mut checked, warnings);
+    let mut enabled = switch(definition, (&values, written), &mut checked, warnings);
     if let Some(unknown) = unknown {
         warnings.push(format!("{id}: enabled is {unknown:?}, a newer Apertrust's"));
         enabled = enabled.or(Some(Newer::Enabled(id.to_owned())));
@@ -851,11 +871,12 @@ fn read_tool(
     newer
 }
 
-/// A tool's on or off as read into `checked` from `values`, after its migration
-/// (decision 32): a switched tool on as `values` says, or as a value off its
-/// definition's defaults says, which no build writes for one off, with a warning, so it
-/// renders what it holds. A tool this build does not switch is always on, and one
-/// turned on is a newer build's.
+/// A tool's on or off as read into `checked` from `values`, after its migration, and
+/// `written`, its `apertrust:enabled` (decisions 32 and 115): a switched tool on as
+/// `values` says, off where `false` is written, keeping its values, or, with no `enabled`,
+/// on where a value is off its definition's defaults, which no build writes so, with a
+/// warning, so it renders what it holds. A tool this build does not switch is always on,
+/// and one with `enabled` written is a newer build's.
 ///
 /// The defaults compared are the definition's, not the tool's for the photo, as no
 /// image context is known while the file is read: a switched tool whose defaults come
@@ -863,15 +884,15 @@ fn read_tool(
 /// for one off it here, and read as on.
 fn switch(
     definition: &ProcessingDefinition,
-    values: &ToolValues,
+    (values, written): (&ToolValues, Option<bool>),
     checked: &mut ToolValues,
     warnings: &mut Vec<String>,
 ) -> Option<Newer> {
     let id = definition.tool.id;
     if !definition.switched {
-        if values.enabled() {
+        if values.enabled() || written.is_some() {
             warnings.push(format!(
-                "{id} is turned on, and this build does not switch it"
+                "{id} is turned on or off, and this build does not switch it"
             ));
             return Some(Newer::Enabled(id.to_owned()));
         }
@@ -879,6 +900,7 @@ fn switch(
     }
     let mut on = values.enabled();
     if !on
+        && written.is_none()
         && checked
             .off_defaults(&definition.defaults())
             .values()
@@ -1854,12 +1876,53 @@ pub(crate) mod tests {
         assert!(!loaded.edit.tool("look").unwrap().enabled());
     }
 
-    /// `enabled` holding anything but `true` is a newer build's, which a save would lose:
-    /// the photo opens for viewing only, the tool read as if it had none.
+    /// A switched tool turned off holding values writes `enabled="false"` with them, and
+    /// reads back off with them, no warning (decision 115); the same tool off holding values
+    /// only at its defaults writes no `enabled`, as before, and reads back so. `false` on a
+    /// tool this build does not switch is a newer build's.
     #[test]
-    fn enabled_other_than_true_is_a_newer_build_s() {
+    fn a_switched_tool_off_with_values_writes_enabled_false_and_reads_back() {
         use apertrust_tools::grain::Grain;
-        for text in ["false", "1"] {
+        let image = apertrust_tools::testing::image();
+        let mut edit = Edit::default();
+        edit.set_control(&Grain, "strength", ControlValue::Number(40.0), &image)
+            .unwrap();
+        edit.enable(&Grain, false).unwrap();
+        let xml = to_xml(&edit, OPERATIONS, WITH_GRAIN, BUILD);
+        for written in [r#"apertrust:enabled="false""#, r#"control:strength="40""#] {
+            assert!(xml.contains(written), "{written} in {xml}");
+        }
+        let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
+        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+        assert_eq!(loaded.newer, None);
+        assert_eq!(loaded.edit, edit);
+        assert!(!loaded.edit.is_on(&Grain));
+        assert_eq!(to_xml(&loaded.edit, OPERATIONS, WITH_GRAIN, BUILD), xml);
+
+        let mut at_defaults = Edit::default();
+        at_defaults
+            .set_control(&Grain, "strength", ControlValue::Number(25.0), &image)
+            .unwrap();
+        at_defaults.enable(&Grain, false).unwrap();
+        let xml = to_xml(&at_defaults, OPERATIONS, WITH_GRAIN, BUILD);
+        assert!(!xml.contains("apertrust:enabled"), "{xml}");
+        let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
+        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+        assert_eq!(loaded.edit, at_defaults);
+
+        let xml = version_1(
+            r#"apertrust:tool="look" apertrust:toolVersion="2" apertrust:enabled="false" c:strength="0.5""#,
+        );
+        let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
+        assert_eq!(loaded.newer, Some(Newer::Enabled("look".to_owned())));
+    }
+
+    /// `enabled` holding anything but `true` or `false` is a newer build's, which a save
+    /// would lose: the photo opens for viewing only, the tool read as if it had none.
+    #[test]
+    fn enabled_other_than_true_or_false_is_a_newer_build_s() {
+        use apertrust_tools::grain::Grain;
+        for text in ["off", "1"] {
             let xml = version_1(&format!(
                 r#"apertrust:tool="grain" apertrust:toolVersion="2" apertrust:enabled="{text}""#
             ));

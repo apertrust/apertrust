@@ -30,7 +30,7 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ParamValues};
-use apertrust_tools::{ControlValue, ProcessingTool, TOOLS, check};
+use apertrust_tools::{ControlKind, ControlValue, ProcessingTool, TOOLS, check};
 
 use crate::common::{
     self, BEFORE_THE_WORKING_SPACE, Bench, Jump, Picture, Rendered, exact, gpu, id, jump,
@@ -40,15 +40,60 @@ use crate::corpus::{
     CORPUS_VIEWPORT, NINETY_D, corpus_bench, decoded, each_corpus_raw, export_bench,
 };
 
-/// Edits that leave the switched `tool` off: none, and every control kept at its
-/// default, which never turns it on.
+/// Edits that leave the switched `tool` off: none, every control kept at its default,
+/// which never turns it on, and every control the photo lets move moved off its default,
+/// then the tool turned off, keeping those values (decision 115).
 pub fn off(tool: &dyn ProcessingTool) -> Vec<Edit> {
     let mut kept = Edit::default();
     for control in tool.definition().controls {
         kept.keep(tool, control.id, true).unwrap();
     }
     assert!(!kept.is_on(tool));
-    vec![Edit::default(), kept]
+    vec![Edit::default(), kept, turned_off(tool)]
+}
+
+/// The tool with each control it can move set off its default, one by one, then turned
+/// off: a number at the end of its range farther from its default, a choice at its first
+/// other ported option, a toggle flipped. A value the photo or the others refuse is left
+/// out.
+fn turned_off(tool: &dyn ProcessingTool) -> Edit {
+    let image = common::photo();
+    let mut edit = Edit::default();
+    for control in tool.definition().controls {
+        let value = match control.kind {
+            ControlKind::Number {
+                min, max, default, ..
+            } => {
+                let far = if max - default >= default - min {
+                    max
+                } else {
+                    min
+                };
+                ControlValue::Number(far)
+            }
+            ControlKind::Choice {
+                options,
+                default,
+                unported,
+            } => match (0..options.len() as u32)
+                .find(|&i| i != default && !unported.contains(&options[i as usize]))
+            {
+                Some(other) => ControlValue::Choice(other),
+                None => continue,
+            },
+            ControlKind::Bool { default } => ControlValue::Bool(!default),
+            ControlKind::Points { .. } => continue,
+        };
+        let _ = edit.set_control(tool, control.id, value, &image);
+    }
+    let held = edit
+        .tool(tool.definition().tool.id)
+        .cloned()
+        .unwrap_or_default();
+    assert!(held.values().next().is_some(), "no value moved");
+    edit.enable(tool, false).unwrap();
+    assert!(!edit.is_on(tool));
+    edit
 }
 
 /// The tool on at darktable's defaults: its first control written at its default, as
@@ -205,8 +250,8 @@ impl Rows {
         }
     }
 
-    /// Row 0 on every corpus raw: the tool off, untouched or kept, plans the very
-    /// instances and cache keys no edit does, so the same frame.
+    /// Row 0 on every corpus raw: the tool off, untouched, kept or holding values, plans
+    /// the very instances and cache keys no edit does, so the same frame.
     pub fn off_on_the_corpus(&self) {
         let mut raws = 0;
         each_corpus_raw(|name, image, input| {

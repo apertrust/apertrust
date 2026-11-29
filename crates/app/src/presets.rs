@@ -208,12 +208,11 @@ pub fn matches(definition: &ProcessingDefinition, state: &ToolState, values: &To
 }
 
 /// The tool's values now, as a preset saves them: those off their defaults and every mark,
-/// and for a switched tool whether it is on, off holding its marks alone (decision 32).
+/// and for a switched tool whether it is on, off keeping its values (decisions 32 and 115).
 pub fn current(definition: &ProcessingDefinition, state: &ToolState) -> ToolValues {
     let mut values = ToolValues::new();
-    let on = !definition.switched || state.enabled;
     for control in &state.controls {
-        if on && control.value != control.default {
+        if control.value != control.default {
             values.set(control.control, control.value.clone());
         }
         values.set_mark(control.control, control.mark);
