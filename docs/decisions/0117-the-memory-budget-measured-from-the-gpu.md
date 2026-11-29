@@ -1,0 +1,49 @@
+# 0117. The memory budget measured from the GPU
+
+## Context
+
+The engine plans every render within one memory budget: an export's tiles, the viewport's cache points, the zoomed view's detail and its rounds ([0012](0012-planning-regions-scale-and-cache-points.md), [0013](0013-tiled-exports-equal-to-untiled-ones.md), [0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)). wgpu reports no memory size, so the budget was a setting, `engine.memory_budget`, 2 GB by default whatever the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgpu.md)), shown in Settings › Processing › Hardware acceleration ([0082](0082-hardware-acceleration-the-backends-the-graphics-card-and-the-api-as-settings.md)).
+
+2 GB is wrong both ways. On the Radeon 780M, an integrated GPU with a 512 MiB carve-out and 12 GiB of GTT, Vulkan's device-local heap holds 8.33 GiB, and a 61 MP photo with the Colour equalizer's guided filter could not be zoomed past about half at 2 GB, while it renders at 6 GB (#771, #832). On a discrete GPU with 4 GB of VRAM, 2 GB is too much for both pipelines beside every other program's buffers; with 16 GB it is far too little.
+
+RADV's own accounting has an open bug (gfx-rs/wgpu#9742): it charges an imported dmabuf to the device-local heap when it is made and credits it to the host-visible heap when it is freed, so each heap's usage drifts. wgpu checks the budget before each allocation on other drivers, and on RADV leaves the extension out, since the drift gave it spurious out-of-memory errors. The drift moves usage between heaps without changing their sum.
+
+Measured on the 780M (#832):
+
+- wgpu places every buffer the CPU never maps, all of the pipeline's, in a `DEVICE_LOCAL` memory type alone (`gpu_allocator::MemoryLocation::GpuOnly`), and fails with out of memory where that heap is full, trying no other.
+- RADV lays the carve-out and the GTT out as two heaps, device-local (8.33 GiB) and host-visible (4.17 GiB), but they are one pool: as the process's device-local use grows, its budget grows from 6.34 GiB to the heap's size while the host-visible budget shrinks, the two together what is free. 8.25 GiB of GPU-only buffers were made, at full speed past the starting budget.
+
+## Decision
+
+**The engine measures its budget from the GPU it opened** (planned), as a session or a command starts, where `engine.memory_budget` gives none.
+
+- **Where it reads:** Vulkan's `VK_EXT_memory_budget`, through wgpu's hal layer: each heap's size, whether it is device-local, and this process's budget and usage, other processes' use already taken off. The reading is `unsafe`, so it lives in an FFI crate of its own, `apertrust-gpu-memory` ([0065](0065-names-and-crates.md)). It is read-only: wgpu still makes, places and frees every buffer, and the figures only size the engine's plans, as the fixed 2 GB did. The extension is asked of the device itself, since wgpu leaves it out of its own list on RADV (below).
+- **The figure:**
+  - on an integrated GPU, whose heaps are one pool, the smaller of the device-local heaps' size and every heap's budget together, less this process's usage of them;
+  - on a discrete GPU, the device-local heaps' budget less this process's usage of them; the host-visible heap is system memory across PCIe, where wgpu places no buffer of the pipeline's.
+- **Figures that make no sense are none:** a heap whose usage or budget passes its size, as RADV's usage can be once an imported dmabuf is freed, gives the fallback below.
+- **A margin:** the larger of 20 % of that figure and 512 MiB stays free, for other programs, which may take memory at any time, and for the estimate's error; the budget is never under 256 MiB, the setting's least.
+- **A ceiling beside it:** the same free memory less 512 MiB alone, never under the budget. Zoomed, a whole-image round that finds no tile within what the fitted pipeline and the detail leave takes tiles within the budget, never past what the ceiling leaves beside them ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)): the whole budget beside an untiled fitted pipeline came to 8.3 GB at 77% on a 61 MP photo, of the Radeon 780M's 8.5. A budget not measured or given by the setting has no ceiling, and the round's tiles fit the budget alone.
+- **Read once,** as the session starts, and as each CLI command opens its GPU; reading again before a plan that grows (a zoom, a larger window, another photo) is planned.
+- **Where nothing can be measured,** 2048 MiB, the default of before: Metal and Direct3D 12 until their readings are built (DXGI's `QueryVideoMemoryInfo`, Metal's `recommendedMaxWorkingSetSize`), a Vulkan driver without the extension or Vulkan 1.1, and a software GPU, whose one heap is all of the computer's memory.
+- **`engine.memory_budget` is an override,** for a GPU whose measurement does not work reliably: a value in `settings.toml` or `--conf engine.memory_budget=N` is the budget as given, 256 to 65536 MiB. It leaves the Settings dialog.
+- **What was found is logged:** `-d memory` names each heap with its size, budget and usage, the figure, the margin and the ceiling; `-d settings`, whether the budget was measured or given.
+
+## Options considered
+
+- **2 GB for every GPU,** as before: a third of what the 780M can use, too much for a GPU with 4 GB of VRAM.
+- **The device-local budget alone on an integrated GPU:** 6.34 GiB on the 780M where 8.33 GiB is usable, since RADV moves the budget between its heaps as the process allocates.
+- **Every heap's budget on a discrete GPU too:** its host-visible heap is system memory, where wgpu places no pipeline buffer.
+- **amdgpu's sysfs counters** (`mem_info_vram_*`, `mem_info_gtt_*`): no `unsafe`, but AMD on Linux alone, and every process's use together.
+- **wgpu's `MemoryBudgetThresholds` alone:** it fails an allocation past a share of the native budget, but plans nothing; it may be added beside this.
+- **A margin of a third:** more than other programs need beside a budget that already takes their use off.
+- **Keeping the setting in Settings as Automatic or a number:** an optional number control for a value people set only where the measurement fails.
+
+## Consequences
+
+- On the 780M the budget at start is about 6.7 GiB, where it was 2 GiB, so larger rounds and details fit; a round's submissions must stay within the driver's time limit at those sizes (#833).
+- macOS and Windows on Direct3D 12 keep 2048 MiB until their readings are built.
+- On RADV nothing in wgpu refuses an allocation past the budget, so the engine's plan is the only guard there, as the fixed 2 GB was; an allocation past what the GPU has fails as out of memory, which the engine catches. The integrated GPU's figure sums the heaps, so RADV's drift between them leaves it as it is; on a discrete AMD GPU the drift can only shrink the budget.
+- `as_hal` and the hal's handles may change with a wgpu release; the reading is one crate, and where it fails the engine plans within 2048 MiB.
+- Decision 8's budget is no longer a fixed setting, and decision 82's Hardware acceleration group loses its Memory budget row.
+- Tests: the figure for an integrated and a discrete GPU's heaps, the margin and its floor, the ceiling, and the fallback where nothing is read; a round refused where neither what is left nor the ceiling fits a tile; an explicit setting given as it is.
