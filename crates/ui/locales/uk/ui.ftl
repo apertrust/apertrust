@@ -461,6 +461,30 @@ job-redo-batch-outcome =
         [many] «{ $style }» повернено на { $changed } із { $count } знімків
        *[other] «{ $style }» повернено на { $changed } із { $count } знімка
     }
+job-apply-edit = Застосування обробки з { $photo } · { photo-count }
+job-apply-edit-outcome =
+    { $count ->
+        [one] Обробку застосовано до { $changed } із { $count } знімка
+        [few] Обробку застосовано до { $changed } із { $count } знімків
+        [many] Обробку застосовано до { $changed } із { $count } знімків
+       *[other] Обробку застосовано до { $changed } із { $count } знімка
+    }
+job-undo-edit = Скасування обробки з { $photo } · { photo-count }
+job-redo-edit = Повернення обробки з { $photo } · { photo-count }
+job-undo-edit-outcome =
+    { $count ->
+        [one] Обробку скасовано на { $changed } із { $count } знімка
+        [few] Обробку скасовано на { $changed } із { $count } знімків
+        [many] Обробку скасовано на { $changed } із { $count } знімків
+       *[other] Обробку скасовано на { $changed } із { $count } знімка
+    }
+job-redo-edit-outcome =
+    { $count ->
+        [one] Обробку повернено на { $changed } із { $count } знімка
+        [few] Обробку повернено на { $changed } із { $count } знімків
+        [many] Обробку повернено на { $changed } із { $count } знімків
+       *[other] Обробку повернено на { $changed } із { $count } знімка
+    }
 job-rate = Оцінювання · { photo-count }
 job-rate-outcome =
     { $count ->
@@ -1379,6 +1403,7 @@ history-copy-name = Перейменування копії
 history-preset = Шаблон { $name }
 history-style = Стиль { $style }
 history-clear-style = Прибрати { $style }
+history-applied-from = Застосовано з { $photo }
 history-styles-applied = Застосовані стилі
 history-default-settings = Типові налаштування
 history-options-compress = Стиснути історію

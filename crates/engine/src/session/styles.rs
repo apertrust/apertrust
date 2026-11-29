@@ -24,10 +24,14 @@
 //! that one's state before it. Clear puts back each tool whose state is still the one the
 //! style left, compared as stored, and takes the style off the list.
 //!
-//! One function applies a style's rules to a photo's edit and history, [`style_photo`],
-//! whether the photo is open or not ([`style_log`], decision 109), so a style gives the
-//! same log on a photo opened or not.
+//! `ApplyEdit`, an edit copied from another photo, is applied as a style in Append mode
+//! is, noted with the photo it came from, and never joins the list.
+//!
+//! One function applies a style's rules, or a copied edit's, to a photo's edit and history,
+//! [`style_photo`], whether the photo is open or not ([`style_log`], decision 109), so
+//! either gives the same log on a photo opened or not.
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use apertrust_library::clock::{Clock, wall_clock};
@@ -38,14 +42,47 @@ use super::history::{PhotoHistory, as_read};
 use super::{Effect, Engine, SessionError, StyleMode};
 use crate::edit::{self, Edit, EditError};
 use crate::history::{AppliedStyle, BatchId, Log, Note, StepSource, StyleTool, Wrote, on_top};
+use crate::sidecar;
 
-/// A style as [`super::Command::ApplyStyle`] names it: its name as applied, its file, its
-/// mode, and each tool's values in the order it names them.
+/// What a command applies (decisions 106 and 109): a style, as [`super::Command::ApplyStyle`]
+/// names it, by its name as applied, its file and its mode; or an edit copied from the photo
+/// `from`, as [`super::Command::ApplyEdit`] names it, which has none of them, is applied in
+/// Append mode and never joins the styles applied.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Applied {
+    Style {
+        name: String,
+        file: String,
+        mode: StyleMode,
+    },
+    Copied {
+        from: PathBuf,
+    },
+}
+
+impl Applied {
+    /// How it applies its tools: a style's mode, a copied edit's Append.
+    pub(super) fn mode(&self) -> StyleMode {
+        match self {
+            Applied::Style { mode, .. } => *mode,
+            Applied::Copied { .. } => StyleMode::Append,
+        }
+    }
+
+    /// The note of its steps: `history-style` with the style's name, or
+    /// `history-applied-from` with the file name of the photo the edit came from.
+    fn note(&self) -> Note {
+        match self {
+            Applied::Style { name, .. } => Note::style(name),
+            Applied::Copied { from } => Note::applied_from(&sidecar::file_name(from)),
+        }
+    }
+}
+
+/// What a command applies and each tool's values in the order it names them.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Style<'s> {
-    pub(super) name: &'s str,
-    pub(super) file: &'s str,
-    pub(super) mode: StyleMode,
+    pub(super) applied: &'s Applied,
     pub(super) tools: &'s [(String, ToolValues)],
 }
 
@@ -88,10 +125,11 @@ pub(super) fn reset(edit: &mut Edit) -> Result<(), EditError> {
 /// and nothing changed; a step of each tool it changes, of source Style noted
 /// `history-style` with the style's name, each in the batch, at its wall time; the style
 /// at the top of the list the change leaves, matched as [`AppliedStyle::is`] matches it,
-/// with each tool's state before and after it. `edit` becomes the edit the change leaves,
-/// its tools not applied as the history's end leaves them. Returns what it wrote, in order:
-/// [`Wrote::All`] for a reset that changed the edit, then each tool whose values moved;
-/// and whether it made any step.
+/// with each tool's state before and after it. A copied edit is applied so in Append mode,
+/// its steps noted `history-applied-from` with its photo's file name, the list left as it
+/// is. `edit` becomes the edit the change leaves, its tools not applied as the history's
+/// end leaves them. Returns what it wrote, in order: [`Wrote::All`] for a reset that
+/// changed the edit, then each tool whose values moved; and whether it made any step.
 pub(super) fn style_photo(
     history: &mut PhotoHistory,
     edit: &mut Edit,
@@ -99,7 +137,7 @@ pub(super) fn style_photo(
     (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
     batch: Batch,
 ) -> Result<(Vec<Wrote>, bool), EditError> {
-    let replace = style.mode == StyleMode::Replace;
+    let replace = style.applied.mode() == StyleMode::Replace;
     // What the tools held just before: a Replace's reset leaves each at its reset state,
     // and the list empty.
     let (start, list) = match replace {
@@ -134,17 +172,20 @@ pub(super) fn style_photo(
         let set = |edit: &mut Edit| set_tool(edit, (tools, image), tool, values);
         command(&mut styled, &set, Wrote::Tool(tool.clone()))?;
     }
-    let state = |edit: &Edit, tool: &str| edit.tool(tool).cloned().unwrap_or_default();
-    let set = (order.iter())
-        .map(|tool| StyleTool {
-            tool: (*tool).to_owned(),
-            before: state(&start, tool),
-            after: state(&styled, tool),
-        })
-        .collect();
-    let earlier = list.iter().find(|kept| kept.is(style.name, style.file));
-    let applied = AppliedStyle::applied(style.name, style.file, earlier, set);
-    history.leave_styles(on_top(&list, applied));
+    // A style goes to the top of the list; a copied edit leaves the list as it is.
+    if let Applied::Style { name, file, .. } = style.applied {
+        let state = |edit: &Edit, tool: &str| edit.tool(tool).cloned().unwrap_or_default();
+        let set = (order.iter())
+            .map(|tool| StyleTool {
+                tool: (*tool).to_owned(),
+                before: state(&start, tool),
+                after: state(&styled, tool),
+            })
+            .collect();
+        let earlier = list.iter().find(|kept| kept.is(name, file));
+        let applied = AppliedStyle::applied(name, file, earlier, set);
+        history.leave_styles(on_top(&list, applied));
+    }
     if replace {
         history.replacing();
         history.reset_styles();
@@ -155,19 +196,19 @@ pub(super) fn style_photo(
         history.wrote(None, wrote.clone(), Instant::now());
     }
     *edit = styled;
-    let note = Some(Note::style(style.name));
+    let note = Some(style.applied.note());
     let stepped = history.complete(edit, (StepSource::Style, note), Some(batch.id), batch.wall);
     edit.unapplied = history.unapplied(edit);
     Ok((wrote, stepped))
 }
 
-/// A style's rules on a photo that is not open (decision 109): its log and its copy's clock
-/// vector as its sidecar holds them, both empty for a photo never edited, which is given the
-/// default steps `defaults` first, at the batch's wall time; the fold read as the open
-/// reads it, clamped and redrawn on the photo's `image`, so a clamp is no step; then
+/// A style's rules, or a copied edit's, on a photo that is not open (decision 109): its log
+/// and its copy's clock vector as its sidecar holds them, both empty for a photo never
+/// edited, which is given the default steps `defaults` first, at the batch's wall time; the
+/// fold read as the open reads it, clamped and redrawn on the photo's `image`, so a clamp is no step; then
 /// [`style_photo`], as on the open photo, the steps after the end dropped, which no Undo
 /// brings back. The log and vector to write, `None` where the log holds the batch already,
-/// the batch having reached it, or the style changes nothing.
+/// the batch having reached it, or the change changes nothing.
 pub(super) fn style_log(
     (log, clocks): (Log, Vec<Clock>),
     defaults: &[&str],
@@ -187,10 +228,10 @@ pub(super) fn style_log(
 }
 
 impl Engine {
-    /// [`super::Command::ApplyStyle`] on the open photo: [`style_photo`] with a batch of its
-    /// own log's and the wall clock now, a refusal its command's own error, then the tools'
-    /// memories as a preset's leave them. Its steps are made here, not by
-    /// [`Self::apply_edit`].
+    /// [`super::Command::ApplyStyle`] on the open photo, or a copied edit's
+    /// ([`Self::apply_copied`]): [`style_photo`] with a batch of its own log's and the wall
+    /// clock now, a refusal its command's own error, then the tools' memories as a preset's
+    /// leave them. Its steps are made here, not by [`Self::apply_edit`].
     pub(super) fn apply_style(&mut self, style: Style<'_>) -> Result<Effect, SessionError> {
         let Some(open) = &mut self.open else {
             return Ok(Effect::default());
@@ -212,7 +253,7 @@ impl Engine {
         open.held.prune(&open.edit);
         let changed = open.edit != edit;
         open.unsaved |= changed
-            || style.mode == StyleMode::Replace
+            || style.applied.mode() == StyleMode::Replace
             || open.history.styles() != styles.as_slice();
         // darktable's preset and reset run `gui_update` once their parameters are written.
         for wrote in &wrote {
@@ -227,6 +268,20 @@ impl Engine {
             save: true,
             cancelled: false,
             wrote: Vec::new(),
+        })
+    }
+
+    /// [`super::Command::ApplyEdit`] on the open photo: the edit copied from `from`, its
+    /// `tools`, applied as [`Self::apply_style`] applies a style in Append mode.
+    pub(super) fn apply_copied(
+        &mut self,
+        from: PathBuf,
+        tools: &[(String, ToolValues)],
+    ) -> Result<Effect, SessionError> {
+        let applied = Applied::Copied { from };
+        self.apply_style(Style {
+            applied: &applied,
+            tools,
         })
     }
 

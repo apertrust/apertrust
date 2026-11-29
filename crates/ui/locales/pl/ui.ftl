@@ -461,6 +461,30 @@ job-redo-batch-outcome =
         [many] Przywrócono „{ $style }” na { $changed } z { $count } zdjęć
        *[other] Przywrócono „{ $style }” na { $changed } z { $count } zdjęcia
     }
+job-apply-edit = Stosowanie edycji z { $photo } · { photo-count }
+job-apply-edit-outcome =
+    { $count ->
+        [one] Zastosowano edycję do { $changed } z { $count } zdjęcia
+        [few] Zastosowano edycję do { $changed } z { $count } zdjęć
+        [many] Zastosowano edycję do { $changed } z { $count } zdjęć
+       *[other] Zastosowano edycję do { $changed } z { $count } zdjęcia
+    }
+job-undo-edit = Cofanie edycji z { $photo } · { photo-count }
+job-redo-edit = Przywracanie edycji z { $photo } · { photo-count }
+job-undo-edit-outcome =
+    { $count ->
+        [one] Cofnięto edycję na { $changed } z { $count } zdjęcia
+        [few] Cofnięto edycję na { $changed } z { $count } zdjęć
+        [many] Cofnięto edycję na { $changed } z { $count } zdjęć
+       *[other] Cofnięto edycję na { $changed } z { $count } zdjęcia
+    }
+job-redo-edit-outcome =
+    { $count ->
+        [one] Przywrócono edycję na { $changed } z { $count } zdjęcia
+        [few] Przywrócono edycję na { $changed } z { $count } zdjęć
+        [many] Przywrócono edycję na { $changed } z { $count } zdjęć
+       *[other] Przywrócono edycję na { $changed } z { $count } zdjęcia
+    }
 job-rate = Ocenianie · { photo-count }
 job-rate-outcome =
     { $count ->
@@ -1384,6 +1408,7 @@ history-copy-name = Zmiana nazwy kopii
 history-preset = Preset { $name }
 history-style = Styl { $style }
 history-clear-style = Usuń { $style }
+history-applied-from = Zastosowano z { $photo }
 history-styles-applied = Zastosowane style
 history-default-settings = Ustawienia domyślne
 history-options-compress = Kompresuj historię

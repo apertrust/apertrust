@@ -259,6 +259,9 @@ pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, O
     // fields by the one's label, several as Metadata: "Title written to 12 photos".
     let (style, applied) = match what {
         Batched::Style(name) => (name.clone(), "batch-applied"),
+        // A copied edit by the file name of the photo it came from, until Apply Edit has
+        // words of its own.
+        Batched::Edit(photo) => (photo.clone(), "batch-applied"),
         Batched::Rating(change) => (crate::rating::undo_words(*change, words), "batch-rated"),
         Batched::Metadata(fields) => match &fields[..] {
             [field] => (

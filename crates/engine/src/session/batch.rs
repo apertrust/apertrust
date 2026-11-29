@@ -19,7 +19,9 @@
 //! changes. The active photo changes at once in the command's turn; the others by one
 //! `apply-style` job, which reads each one's metadata and sidecar on its worker, applies the
 //! style to its log by [`style_log`], the function the active photo's change goes through,
-//! and hands the engine thread the file's XML, which alone knows which photo is open.
+//! and hands the engine thread the file's XML, which alone knows which photo is open. An
+//! edit copied from another photo, one [`Command::ApplyEdit`] naming them, is a batch the
+//! same way, by an `apply-edit` job.
 //!
 //! A rating on several photos (decision 110), one [`Command::Rate`] naming them, is a batch
 //! the same way, by a `rate` job reading no raw: each photo's fields set with a clock of the
@@ -53,22 +55,24 @@ use serde::{Deserialize, Serialize};
 
 use super::fields::{self, Changed, FieldRecord};
 use super::history::PhotoHistory;
-use super::styles::{Batch, Style, style_log};
+use super::styles::{Applied, Batch, Style, style_log};
 use super::{
     Command, Effect, Engine, Event, Inbox, Load, Open, Outbox, Over, Rating, RatingChange, Reads,
-    SessionError, StyleMode, library,
+    SessionError, library,
 };
 use crate::history::{BatchId, Clock, Log};
 use crate::jobs::{self, Context, Failure, Interrupted, Job, Message};
 use crate::sidecar::{self, Edits};
 
 /// What a batch on several photos does to each, as its `Ended` names it: a style applied,
-/// by its name (decision 109), a rating set, or the Metadata tool's fields written, by their
-/// properties (decision 110).
+/// by its name (decision 109), an edit copied from another photo applied, by that photo's
+/// file name, a rating set, or the Metadata tool's fields written, by their properties
+/// (decision 110).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Batched {
     Style(String),
+    Edit(String),
     Rating(RatingChange),
     Metadata(Vec<String>),
 }
@@ -135,48 +139,57 @@ pub enum Skip {
     ChangedSince,
 }
 
-/// A style as a batch keeps it while its job runs: what [`Command::ApplyStyle`] named.
+/// A style, or a copied edit, as a batch keeps it while its job runs: what
+/// [`Command::ApplyStyle`] or [`Command::ApplyEdit`] named.
 #[derive(Debug, Clone)]
 pub(super) struct Owned {
-    pub(super) name: String,
-    pub(super) file: String,
-    pub(super) mode: StyleMode,
+    pub(super) applied: Applied,
     pub(super) tools: Vec<(String, ToolValues)>,
 }
 
 impl Owned {
     fn style(&self) -> Style<'_> {
         Style {
-            name: &self.name,
-            file: &self.file,
-            mode: self.mode,
+            applied: &self.applied,
             tools: &self.tools,
         }
     }
 
     /// The command that applies it to the open photo alone, as the batch's.
     fn command(&self) -> Command {
-        Command::ApplyStyle {
-            name: self.name.clone(),
-            file: self.file.clone(),
-            mode: self.mode,
-            tools: self.tools.clone(),
-            photos: Vec::new(),
+        let tools = self.tools.clone();
+        match &self.applied {
+            Applied::Style { name, file, mode } => Command::ApplyStyle {
+                name: name.clone(),
+                file: file.clone(),
+                mode: *mode,
+                tools,
+                photos: Vec::new(),
+            },
+            Applied::Copied { from } => Command::ApplyEdit {
+                from: from.clone(),
+                tools,
+                photos: Vec::new(),
+            },
         }
     }
 
-    /// The tools it may change, `None` for every tool: a tool's picker on turns off as its
-    /// tool changes.
-    pub(super) fn changes(mode: StyleMode, tools: &[(String, ToolValues)]) -> Vec<Option<String>> {
-        match mode {
-            StyleMode::Replace => vec![None],
-            StyleMode::Append => (tools.iter()).map(|(tool, _)| Some(tool.clone())).collect(),
+    /// What its `Ended` names: the style by its name, a copied edit by its photo's file name.
+    fn batched(&self) -> Batched {
+        match &self.applied {
+            Applied::Style { name, .. } => Batched::Style(name.clone()),
+            Applied::Copied { from } => Batched::Edit(sidecar::file_name(from).into_owned()),
         }
+    }
+
+    /// Whether it is an edit copied from another photo.
+    fn copied(&self) -> bool {
+        matches!(self.applied, Applied::Copied { .. })
     }
 }
 
-/// What a batch does to each of its photos: a style applied, a rating set, or the Metadata
-/// tool's fields set, each by its property with what was typed, as
+/// What a batch does to each of its photos: a style or a copied edit applied, a rating set,
+/// or the Metadata tool's fields set, each by its property with what was typed, as
 /// [`Command::SetMetadata`] names them.
 #[derive(Debug, Clone)]
 pub(super) enum Change {
@@ -188,7 +201,7 @@ pub(super) enum Change {
 impl Change {
     fn batched(&self) -> Batched {
         match self {
-            Change::Style(style) => Batched::Style(style.name.clone()),
+            Change::Style(style) => style.batched(),
             Change::Rate(change) => Batched::Rating(*change),
             Change::Metadata(set) => Batched::Metadata(set.properties()),
         }
@@ -522,12 +535,12 @@ const OPENING_WAIT: Duration = Duration::from_millis(20);
 const TRIES: usize = 3;
 
 impl Engine {
-    /// [`Command::ApplyStyle`] or [`Command::Rate`] naming `photos`, `change` what it does,
-    /// the command numbered [`Self::applied`]: one batch drawn, its clock the wall clock now;
-    /// the active photo, where named, changed at once, a refusal skipping it rather than the
-    /// command; the others by one `apply-style` or `rate` job; the batch's `Ended` now where
-    /// there is no job. Refused whole while the active photo opens, as any command on the
-    /// edit; a gesture under way ends first.
+    /// [`Command::ApplyStyle`], [`Command::ApplyEdit`] or [`Command::Rate`] naming `photos`,
+    /// `change` what it does, the command numbered [`Self::applied`]: one batch drawn, its
+    /// clock the wall clock now; the active photo, where named, changed at once, a refusal
+    /// skipping it rather than the command; the others by one `apply-style`, `apply-edit` or
+    /// `rate` job; the batch's `Ended` now where there is no job. Refused whole while the
+    /// active photo opens, as any command on the edit; a gesture under way ends first.
     pub(super) fn batch_to(
         &mut self,
         change: Change,
@@ -572,6 +585,33 @@ impl Engine {
         // values.
         self.tell_again_over(forgotten.as_slice());
         Ok(effect)
+    }
+
+    /// [`Command::ApplyStyle`] or [`Command::ApplyEdit`] naming `photos`, `style` what it
+    /// applies: an earlier batch still to reach the active photo applied to it first
+    /// ([`Self::catch_up`]), then the batch ([`Self::batch_to`]), what both did to it.
+    pub(super) fn style_batch(
+        &mut self,
+        style: Owned,
+        photos: Vec<PathBuf>,
+        events: &mut Vec<Event>,
+    ) -> Result<Effect, SessionError> {
+        let caught = self.catch_up(None, events);
+        let mut effect = self.batch_to(Change::Style(style), photos, events)?;
+        effect.render |= caught.render;
+        effect.save |= caught.save;
+        Ok(effect)
+    }
+
+    /// Whether a command naming `photos` reaches the open photo: none named, the active
+    /// photo's alone, or the open one among them (decision 109).
+    pub(super) fn reaches_open(&self, photos: &[PathBuf]) -> bool {
+        photos.is_empty()
+            || (self.open.as_ref()).is_some_and(|open| {
+                photos
+                    .iter()
+                    .any(|photo| sidecar::path_for(photo) == open.sidecar)
+            })
     }
 
     /// Every earlier batch that still has the active photo to come applied to it, in the
@@ -658,6 +698,8 @@ impl Engine {
             }
             return Effect::default();
         }
+        // The picker's tool before, turned off below only where the style changes it.
+        let picker_before = self.picker_tool_state();
         self.batching = Some(pending.batch);
         let applied = self.apply_edit(style.command(), Instant::now());
         self.batching = None;
@@ -689,8 +731,12 @@ impl Engine {
                 photo: photo.to_owned(),
                 edit: library::EditState::Edited,
             }));
-            for tool in Owned::changes(style.mode, &style.tools) {
-                self.picker_tool_changed(tool.as_deref(), events);
+            if let Some((tool, before)) = picker_before
+                && self
+                    .picker_tool_state()
+                    .is_some_and(|(_, now)| now != before)
+            {
+                self.picker_tool_changed(Some(tool), events);
             }
         }
         pending.reach(photo, outcome);
@@ -839,8 +885,8 @@ impl Engine {
         }
     }
 
-    /// The batch's job, `apply-style` or `undo-batch` on `UserForeground`, cancellable and
-    /// quiet.
+    /// The batch's job, `apply-style`, `apply-edit` or `undo-batch` on `UserForeground`,
+    /// cancellable and quiet.
     fn batch_job(&mut self, pending: Arc<Pending>) {
         let run = Run {
             pending: Arc::clone(&pending),
@@ -1195,15 +1241,18 @@ struct Run {
     outbox: Outbox,
 }
 
-/// The job of a batch on its photos but the active one: `apply-style`, applying it, or
-/// `undo-batch`, taking it back or putting it back.
+/// The job of a batch on its photos but the active one: `apply-style` or `apply-edit`,
+/// applying it, or `undo-batch`, taking it back or putting it back.
 fn job(run: Run) -> Job {
     let pending = &run.pending;
     let total = pending.state().to_come.len() as u64;
     let (kind, message, _) = words(pending);
     let title = named(Message::new(message), pending).with("count", pending.count as u64);
     let description = match &pending.change {
-        Change::Style(style) => format!("{kind} {}", style.name),
+        Change::Style(style) => match &style.applied {
+            Applied::Style { name, .. } => format!("{kind} {name}"),
+            Applied::Copied { from } => format!("{kind} {}", sidecar::file_name(from)),
+        },
         Change::Rate(change) => format!("{kind} {change:?}"),
         Change::Metadata(set) => format!("{kind} {}", set.properties().join(", ")),
     };
@@ -1214,10 +1263,19 @@ fn job(run: Run) -> Job {
 }
 
 /// A batch job's kind and the messages of its title and its outcome, by what its batch
-/// does and how: `apply-style`, `rate` or `set-metadata`, or `undo-batch` taking any of
-/// them back or putting it back.
+/// does and how: `apply-style`, `apply-edit`, `rate` or `set-metadata`, or `undo-batch`
+/// taking any of them back or putting it back.
 fn words(pending: &Pending) -> (&'static str, &'static str, &'static str) {
     match (&pending.change, pending.action) {
+        (Change::Style(edit), BatchAction::Applied) if edit.copied() => {
+            ("apply-edit", "job-apply-edit", "job-apply-edit-outcome")
+        }
+        (Change::Style(edit), BatchAction::TakenBack) if edit.copied() => {
+            ("undo-batch", "job-undo-edit", "job-undo-edit-outcome")
+        }
+        (Change::Style(edit), BatchAction::PutBack) if edit.copied() => {
+            ("undo-batch", "job-redo-edit", "job-redo-edit-outcome")
+        }
         (Change::Style(_), BatchAction::Applied) => {
             ("apply-style", "job-apply-style", "job-apply-style-outcome")
         }
@@ -1252,12 +1310,17 @@ fn words(pending: &Pending) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// `message` naming the style a batch applies, or the field it writes, by its property, as
-/// `field`, empty for several, which the client words by its label; a rating's words name
-/// none.
+/// `message` naming the style a batch applies, as `style`, the photo a copied edit came
+/// from, by its file name, as `photo`, or the field it writes, by its property, as `field`,
+/// empty for several, which the client words by its label; a rating's words name none.
 fn named(message: Message, pending: &Pending) -> Message {
     match &pending.change {
-        Change::Style(style) => message.with("style", style.name.as_str()),
+        Change::Style(style) => match &style.applied {
+            Applied::Style { name, .. } => message.with("style", name.as_str()),
+            Applied::Copied { from } => {
+                message.with("photo", sidecar::file_name(from).into_owned())
+            }
+        },
         Change::Rate(_) => message,
         Change::Metadata(set) => match &set.properties()[..] {
             [field] => message.with("field", field.as_str()),

@@ -468,6 +468,25 @@ pub enum Command {
         tools: Vec<(String, ToolValues)>,
         photos: Vec<PathBuf>,
     },
+    /// Apply an edit copied from the photo `from`, the app's Apply Edit (decisions 106 and
+    /// 109; `docs/history.md`, A batch on several photos), as one change of source Style
+    /// noted `history-applied-from` with `from`'s file name ([`Note::applied_from`]): each
+    /// of `tools` set as [`Command::SetTool`] sets it, checked and refused alike, all or
+    /// none, a step of each tool it changes, each in the command's batch, one step's too, as
+    /// [`Command::ApplyStyle`] in [`StyleMode::Append`] sets them. A copied edit has no name,
+    /// no file and no mode: the styles applied, [`Values::styles`], and every step's list
+    /// stay as they were. One that changes nothing makes no step. Refused inside a
+    /// [`Command::Step`] ([`SessionError::NotInStep`]).
+    ///
+    /// `photos` as [`Command::ApplyStyle`]'s: empty, the active photo's alone, refused as
+    /// above; otherwise one batch on each photo named, the active photo, where named,
+    /// changed at once, the others by one `apply-edit` job, a photo that cannot take the edit
+    /// skipped and named. Told by [`Event::Batch`], its `what` [`Batched::Edit`].
+    ApplyEdit {
+        from: PathBuf,
+        tools: Vec<(String, ToolValues)>,
+        photos: Vec<PathBuf>,
+    },
     /// Clear the style `name` from `file`, the item of the styles applied that is that style,
     /// by its file for a built-in's, `builtin:<id>`, else by its name (decisions 106 and 109):
     /// each tool it set whose state is still the one
@@ -772,7 +791,8 @@ impl Command {
             Command::Undo | Command::Redo => Access::Photos,
             Command::Rate { photos, .. }
             | Command::SetMetadata { photos, .. }
-            | Command::ApplyStyle { photos, .. } => {
+            | Command::ApplyStyle { photos, .. }
+            | Command::ApplyEdit { photos, .. } => {
                 if photos.is_empty() {
                     Access::EditOpenPhoto
                 } else {
@@ -4258,30 +4278,17 @@ impl Engine {
                 Command::Step { commands, .. } => {
                     commands.iter().filter_map(changed_tool).collect()
                 }
-                // Only where it reaches the open photo (decision 109).
-                Command::ApplyStyle {
-                    mode,
-                    tools,
-                    photos,
-                    ..
-                } => {
-                    let reaches = photos.is_empty()
-                        || (self.open.as_ref()).is_some_and(|open| {
-                            photos
-                                .iter()
-                                .any(|photo| sidecar::path_for(photo) == open.sidecar)
-                        });
-                    match reaches {
-                        true => batch::Owned::changes(*mode, tools),
-                        false => Vec::new(),
-                    }
-                }
                 Command::ClearStyle { name, file } => self.style_tools(name, file),
                 command => changed_tool(command).into_iter().collect(),
             };
-            // A tool's picker on, and its tool's state, before a move through the history
-            // or a rewrite of it: one that changes the tool turns its picker off.
-            let moved_from = history_move(&command)
+            // A tool's picker on, and its tool's state, before a move through the history,
+            // a rewrite of it or a style or copied edit applied: one that changes the tool
+            // turns its picker off, one that leaves it, or skips the photo, does not.
+            let applies = matches!(
+                command,
+                Command::ApplyStyle { .. } | Command::ApplyEdit { .. }
+            );
+            let moved_from = (history_move(&command) || applies)
                 .then(|| self.picker_tool_state())
                 .flatten();
             let result = match command {
@@ -4368,8 +4375,8 @@ impl Engine {
                     render |= effect.render;
                     save |= effect.save;
                 }),
-                // A style on several photos (decision 109): an earlier batch still to reach
-                // the active photo applied to it first.
+                // A style, or a copied edit, on several photos (decision 109): an earlier
+                // batch still to reach the active photo applied to it first.
                 Command::ApplyStyle {
                     name,
                     file,
@@ -4377,17 +4384,25 @@ impl Engine {
                     tools,
                     photos,
                 } if !photos.is_empty() => {
-                    let caught = self.catch_up(None, &mut events);
                     let style = batch::Owned {
-                        name,
-                        file,
-                        mode,
+                        applied: styles::Applied::Style { name, file, mode },
                         tools,
                     };
-                    let applied = self.batch_to(batch::Change::Style(style), photos, &mut events);
-                    render |= caught.render;
-                    save |= caught.save;
-                    applied.map(|effect| {
+                    self.style_batch(style, photos, &mut events).map(|effect| {
+                        render |= effect.render;
+                        save |= effect.save;
+                    })
+                }
+                Command::ApplyEdit {
+                    from,
+                    tools,
+                    photos,
+                } if !photos.is_empty() => {
+                    let edit = batch::Owned {
+                        applied: styles::Applied::Copied { from },
+                        tools,
+                    };
+                    self.style_batch(edit, photos, &mut events).map(|effect| {
                         render |= effect.render;
                         save |= effect.save;
                     })
@@ -5099,13 +5114,8 @@ impl Engine {
             Command::Step { commands, .. } => return self.apply_step(commands),
             // Naming photos but not this one, as the session ending applies its last
             // commands: nothing here (decision 109).
-            Command::ApplyStyle { photos, .. }
-                if !photos.is_empty()
-                    && !(self.open.as_ref()).is_some_and(|open| {
-                        photos
-                            .iter()
-                            .any(|photo| sidecar::path_for(photo) == open.sidecar)
-                    }) =>
+            Command::ApplyStyle { photos, .. } | Command::ApplyEdit { photos, .. }
+                if !self.reaches_open(&photos) =>
             {
                 return Ok(Effect::default());
             }
@@ -5117,13 +5127,13 @@ impl Engine {
                 tools,
                 ..
             } => {
+                let applied = styles::Applied::Style { name, file, mode };
                 return self.apply_style(styles::Style {
-                    name: &name,
-                    file: &file,
-                    mode,
+                    applied: &applied,
                     tools: &tools,
                 });
             }
+            Command::ApplyEdit { from, tools, .. } => return self.apply_copied(from, &tools),
             Command::ClearStyle { name, file } => return self.clear_style(&name, &file),
             Command::Open(_)
             | Command::Close
