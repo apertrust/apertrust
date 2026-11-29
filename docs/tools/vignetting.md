@@ -14,7 +14,7 @@ It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Vignetting is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with darktable's defaults for the others, until its reset turns it off; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, brightness and saturation −0.5 among them, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Vignetting is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, brightness and saturation −0.5 among them, darktable's new instance.
 
 - **Version 2.** Version 1 started brightness and saturation at 0 and planned the vignette only while either was off 0, setting both. A version 1 edit migrates on where either was off 0, its values as they were and the other of the two written at 0, its version 1 default; its values are otherwise dropped, since they rendered nothing (row V8).
 
@@ -77,7 +77,7 @@ No control's unit is Apertrust's: every value is darktable's parameter as it is,
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
-| V0 | None: the tool off, untouched or with every control kept | | The plan's instances and cache keys; the frame, on one pipeline that the vignette joins and leaves on the way | Instances, keys and frames as with no edit | Exact | Ramp, sweep, the small raw through the export and the viewport; every corpus raw |
+| V0 | None: the tool off, untouched or with every control kept, or turned off holding values | | The plan's instances and cache keys; the frame, on one pipeline that the vignette joins and leaves on the way | Instances, keys and frames as with no edit | Exact | Ramp, sweep, the small raw through the export and the viewport; every corpus raw |
 | V1 | The first step | The tool on at darktable's defaults, brightness and saturation −0.5: a control written at its default | Frame, ΔE2000 against no edit | darktable's behaviour, darktable's new instance darkening and desaturating towards the corners | Measured and reported, without a bound (decision 22) | Ramp, sweep, the small raw; every corpus raw |
 | V2 | Each control, moved and reset | Brightness −0.5, a write at its default; fall-off start 40 % alone; saturation +0.3 with fall-off start 40 %; fall-off radius 100 % with brightness −1; the centre, the shape and a positive brightness; automatic ratio with saturation −0.43; every control at test 0045's values; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan; the frame | Each move changes the frame; reset control by control, the tool stays on and renders as V1's; the tool's reset turns it off and renders as no edit, the vignette leaving the plan | Exact | Sweep; the small raw through the viewport; 90D through the viewport and the export |
 | V3 | Two controls, in either order | Brightness −0.6 and fall-off start 40 %; saturation +0.3 and automatic ratio; brightness −0.81 and shape 3.7 | Frame | The same whichever was set first | Exact | Sweep; 90D through the viewport and the export |
@@ -97,7 +97,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/vignetting.rs`. The synt
 
 | Row | Result |
 | --- | --- |
-| V0 | Holds, exactly. Frames byte-identical to no edit, the tool off and untouched or with every control kept, on the ramp and the sweep, and on the small raw through the export and the viewport, each on one pipeline that the vignette joins and leaves on the way. On all 31 corpus raws the pipeline takes, the same instances and cache keys as no edit |
+| V0 | Holds, exactly. Frames byte-identical to no edit, the tool off and untouched or with every control kept, or turned off holding values, on the ramp and the sweep, and on the small raw through the export and the viewport, each on one pipeline that the vignette joins and leaves on the way. On all 31 corpus raws the pipeline takes, the same instances and cache keys as no edit |
 | V1 | Measured (below) |
 | V2 | Holds, exactly, on the sweep and on the small raw through the viewport, and on the 90D through the viewport and the export: every move changes the frame, a write at the default among them; reset control by control, the tool renders as on at darktable's defaults; the tool's reset renders as no edit |
 | V3 | Holds, exactly, on the sweep and on the 90D through the viewport and the export |
