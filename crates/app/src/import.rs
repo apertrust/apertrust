@@ -57,7 +57,7 @@ use apertrust_engine::session::{Command, LibraryCommand, LibraryEvent};
 use apertrust_export::variables::{MAX_DEPTH, PatternError};
 use apertrust_ui::components::{
     CellMark, CellPicture, CheckGesture, Checks, GridMessage, SelectButton, Sheet, SheetCell,
-    Summary, ThumbnailSize,
+    Summary, ThumbnailSize, grid_whole,
 };
 use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
@@ -72,8 +72,12 @@ use crate::utility;
 pub mod cards;
 pub mod source;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod tool;
+
+/// The grid's Zoom, its cells' size: the size it draws, asks its pictures at and needs
+/// two of inside the main window.
+const ZOOM: ThumbnailSize = ThumbnailSize::Medium;
 
 /// Where the sheet imports from, as Source chose it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1135,6 +1139,13 @@ impl task::Content for ImportSheet {
         egui::vec2(500.0, 560.0)
     }
 
+    /// Inside the main window (decision 114): across, its column at its kept width and the
+    /// grid's two cells at its Zoom with the Select buttons whole, 440 + 520 = 960 points at
+    /// first; down, its least.
+    fn needed(&self, place: &Place) -> egui::Vec2 {
+        egui::vec2(place.column + grid_whole(ZOOM), self.least().y)
+    }
+
     fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -1240,13 +1251,14 @@ impl task::Content for ImportSheet {
             note: &summary.note,
             warning: summary.warning,
         })
-        .size(ThumbnailSize::Medium)
+        .size(ZOOM)
         .column(place.column, place.at_start)
         .order(place.order)
         .primary(&primary, why_not.as_deref())
         // A card's import is the name typed and Return: Import name has the focus.
         .focus_given(name_first)
-        .in_window(true)
+        .in_window(given.in_window)
+        .corner_radius(given.radius)
         .show(ui, |ui, returned| {
             let mut commands = Vec::new();
             let mut cx = utility::Context {
@@ -1288,7 +1300,7 @@ impl task::Content for ImportSheet {
             self.listing.select(select);
         }
         self.ask_preview(send);
-        let side = ThumbnailSize::Medium.side();
+        let side = ZOOM.side();
         let size = crate::thumbnails::size_for(side, ctx.pixels_per_point());
         if let Some(command) = self.listing.thumbnails(out.shown.clone(), size) {
             send(command);

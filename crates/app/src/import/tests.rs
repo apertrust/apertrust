@@ -521,6 +521,8 @@ fn bench_of(
                 let sent = &mut bench.sent;
                 let given = task::Given {
                     settings: &bench.settings,
+                    in_window: true,
+                    radius: 0.0,
                 };
                 let shown = bench.sheet.show(ui, place, &given, &mut sender(sent));
                 bench.closed |= shown.closed;
@@ -554,15 +556,48 @@ fn tell(harness: &mut Harness<'static, Bench>, event: LibraryEvent) {
     harness.run();
 }
 
+/// Where an Import sheet is drawn for these states: this bench, or the app's with Import
+/// inside the main window (decision 114).
+pub(crate) trait Told {
+    /// Hands the sheet `event`, with no frame.
+    fn receive(&mut self, event: LibraryEvent);
+    /// A frame.
+    fn frame(&mut self);
+    /// What the sheet sent, in order, each numbered by its place from 1.
+    fn sent(&self) -> Vec<Command>;
+    /// Hands the sheet `event`, then a frame.
+    fn tell(&mut self, event: LibraryEvent) {
+        self.receive(event);
+        self.frame();
+    }
+}
+
+impl Told for Harness<'static, Bench> {
+    fn receive(&mut self, event: LibraryEvent) {
+        self.state_mut().sheet.receive(&event);
+    }
+    fn frame(&mut self) {
+        self.run();
+    }
+    fn sent(&self) -> Vec<Command> {
+        self.state().sent.clone()
+    }
+}
+
+/// The Import sheet on the card, Anna's tool on it, as these states start.
+pub(crate) fn on_card() -> ImportSheet {
+    ImportSheet::with(Some(card()), on_the_card())
+}
+
 /// Forty photos of the card, DSCF1001 to DSCF1040 by capture time, the first ten imported
 /// before, told to the bench whose listing is numbered 1.
-fn forty(harness: &mut Harness<'static, Bench>) {
+fn forty(harness: &mut impl Told) {
     let files: Vec<SourceFile> = (0..40)
         .map(|i| file(&format!("DSCF{}.RAF", 1001 + i), 30_000_000))
         .collect();
-    tell(harness, listed(LISTING, files, true));
+    harness.tell(listed(LISTING, files, true));
     let times: Vec<Option<DateTime>> = (0..40).map(|i| Some(at(10, i as u8))).collect();
-    tell(harness, taken(LISTING, &times));
+    harness.tell(taken(LISTING, &times));
     let states = (0..40)
         .map(|i| {
             if i < 10 {
@@ -572,8 +607,8 @@ fn forty(harness: &mut Harness<'static, Bench>) {
             }
         })
         .collect();
-    tell(harness, checked(LISTING, 1, states, 40, 40));
-    harness.run();
+    harness.tell(checked(LISTING, 1, states, 40, 40));
+    harness.frame();
 }
 
 /// The check box named `name`, "Import DSCF1001.RAF".
@@ -1033,8 +1068,8 @@ fn a_problem_in_the_footer_names_its_row() {
 }
 
 /// The number of the last `PreviewImport` the bench sent, and the files it asked about.
-fn last_preview(harness: &Harness<'static, Bench>) -> Option<(u64, usize)> {
-    let sent = &harness.state().sent;
+fn last_preview(harness: &impl Told) -> Option<(u64, usize)> {
+    let sent = harness.sent();
     (sent.iter().enumerate())
         .rev()
         .find_map(|(at, command)| match command {
@@ -1046,9 +1081,9 @@ fn last_preview(harness: &Harness<'static, Bench>) -> Option<(u64, usize)> {
 }
 
 /// The answer to the preview numbered `open`.
-fn answer(harness: &mut Harness<'static, Bench>, open: u64, preview: ImportPreview) {
+fn answer(harness: &mut impl Told, open: u64, preview: ImportPreview) {
     let preview = Box::new(preview);
-    tell(harness, LibraryEvent::ImportPreview { open, preview });
+    harness.tell(LibraryEvent::ImportPreview { open, preview });
 }
 
 /// The footer's first line, as screen readers read it.
@@ -1227,11 +1262,13 @@ fn with_every_photo_imported_before_the_grid_says_so_and_none_is_checked() {
 /// The ready sheet: forty photos, ten imported before, with their pictures and its
 /// preview's answer.
 fn ready(harness: &mut Harness<'static, Bench>) {
-    tell(harness, volumes());
-    tell(
-        harness,
-        subfolders("/Volumes/EOS_DIGITAL", &["DCIM", "MISC"]),
-    );
+    ready_in(harness);
+}
+
+/// The ready sheet where `harness` draws it.
+pub(crate) fn ready_in(harness: &mut impl Told) {
+    harness.tell(volumes());
+    harness.tell(subfolders("/Volumes/EOS_DIGITAL", &["DCIM", "MISC"]));
     forty(harness);
     for i in 0..40u8 {
         // A small gradient, a little different for each photo.
@@ -1250,7 +1287,7 @@ fn ready(harness: &mut Harness<'static, Bench>) {
             size: 256,
             image: Some(image),
         };
-        harness.state_mut().sheet.receive(&thumbnail);
+        harness.receive(thumbnail);
     }
     let (open, _) = last_preview(harness).expect("asked at opening");
     let wedding = "/Users/anna/Pictures/Apertrust/20261115_Wedding";

@@ -3468,7 +3468,7 @@ fn press_action(
     if focus.keeps(press.key, press.modifiers) || foreign {
         return None;
     }
-    digit_under(press.key, press.physical)
+    let found = digit_under(press.key, press.physical)
         .and_then(|digit| bound(keymap, state, (digit, press.physical), press.modifiers, mac))
         .or_else(|| {
             bound(
@@ -3478,7 +3478,14 @@ fn press_action(
                 press.modifiers,
                 mac,
             )
-        })
+        })?;
+    // While a dialog's own window holds the main window, Close's keys close it as Close
+    // Window does: Ctrl+W on Windows and Linux, where Close Window has none of its own,
+    // closes a task inside the main window (decision 114). Close rests there anyway.
+    match found.id {
+        ActionId::CLOSE if state.dialog_window => action(ActionId::CLOSE_WINDOW),
+        _ => Some(found),
+    }
 }
 
 /// Takes out of `events` the presses that belong to an action, with `focus` the focused
