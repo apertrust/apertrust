@@ -38,7 +38,7 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Fact, Facts, Purpose};
 use crate::definition::{
-    Control, ControlKind, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, Unit,
+    Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, Unit,
 };
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
@@ -111,35 +111,20 @@ pub static PARAMETERS: [Parameter; 8] = [
     },
 ];
 
-/// A number control, darktable's default 0. `step` is what darktable's slider steps by,
-/// `dt_bauhaus_slider_get_step` over its soft range, which a key steps by here.
-const fn number(id: &'static str, (min, max): (f32, f32), step: f32, unit: Unit) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default: 0.0,
-        },
-        unit: Some(unit),
-        unported: false,
-    }
-}
-
 /// A primary's hue, −180° to 180°; darktable steps it by 0.1° over its soft range of ±20°.
 const fn hue(id: &'static str) -> Control {
-    number(id, (-180.0, 180.0), 0.1, Unit::Degrees)
+    Control::number(id, (-180.0, 180.0), 0.1, 0.0, Some(Unit::Degrees))
 }
 
 /// A primary's purity, −99 % to +400 % (darktable's 0.01 to 5); darktable steps it by 1 %
 /// over its soft range of −50 % to +50 %.
 const fn primary_purity(id: &'static str) -> Control {
-    number(id, (-99.0, 400.0), 1.0, Unit::Percent)
+    Control::number(id, (-99.0, 400.0), 1.0, 0.0, Some(Unit::Percent))
 }
 
 /// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges are the rows'.
+/// ranges are the rows'. Each default is darktable's 0, and each step what its slider
+/// steps by, `dt_bauhaus_slider_get_step` over its soft range, which a key steps by here.
 static CONTROLS: [Control; 8] = [
     hue("red_hue"),
     primary_purity("red_purity"),
@@ -148,9 +133,21 @@ static CONTROLS: [Control; 8] = [
     hue("blue_hue"),
     primary_purity("blue_purity"),
     // No soft range, so darktable steps it by 1° over the whole turn.
-    number("achromatic_tint_hue", (-180.0, 180.0), 1.0, Unit::Degrees),
+    Control::number(
+        "achromatic_tint_hue",
+        (-180.0, 180.0),
+        1.0,
+        0.0,
+        Some(Unit::Degrees),
+    ),
     // 0 % to 99 %; darktable steps it by 0.1 % over its soft range of 0 % to 20 %.
-    number("achromatic_tint_purity", (0.0, 99.0), 0.1, Unit::Percent),
+    Control::number(
+        "achromatic_tint_purity",
+        (0.0, 99.0),
+        0.1,
+        0.0,
+        Some(Unit::Percent),
+    ),
 ];
 
 /// A slider row as darktable's: one decimal, a plain track, filled.
@@ -277,6 +274,7 @@ mod tests {
     use apertrust_plugin::{Kind, Operation};
 
     use super::*;
+    use crate::ControlKind;
     use crate::check;
     use crate::testing::DarktableSlider;
     use crate::values::ControlValue;

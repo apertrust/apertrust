@@ -427,6 +427,16 @@ pub enum ButtonIcon {
 }
 
 impl Row {
+    /// A slider row as [`Slider::new`] makes it.
+    pub const fn slider(control: &'static str) -> Self {
+        Row::Slider(Slider::new(control))
+    }
+
+    /// A slider row with darktable's soft range ([`Slider::soft`]).
+    pub const fn soft_slider(control: &'static str, min: f32, max: f32) -> Self {
+        Row::Slider(Slider::new(control).soft(min, max))
+    }
+
     /// The controls the row shows itself, or the coordinate a view's row shows, ids being
     /// unique together; a group's and a mode's are their rows', a line's the control at
     /// its start, and a preset row shows none.

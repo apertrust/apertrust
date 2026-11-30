@@ -187,32 +187,11 @@ const REFINE: [&str; 5] = [
     "refine_2x_medians",
 ];
 
-/// A control not ported, taking only its default: a number, with darktable's hard range
-/// and the step its slider takes over it, since `gui_init` sets no soft range.
-const fn unported(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Option<Unit>,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit,
-        unported: true,
-    }
-}
-
 /// darktable's parameters, in `gui_init`'s order, with their ranges and defaults; contrast
 /// sensitivity at the operation's 0.4, where darktable's `reload_defaults` lowers it for
 /// sensors above 12 bits and low ISOs, and sharp centre in percent, as darktable's "%"
-/// shows it.
+/// shows it. A number not ported takes only its default, with darktable's hard range and
+/// the step its slider takes over it, since `gui_init` sets no soft range.
 static CONTROLS: [Control; 12] = [
     Control {
         id: METHOD,
@@ -225,8 +204,8 @@ static CONTROLS: [Control; 12] = [
         unit: None,
         unported: false,
     },
-    unported("dual_thrs", (0.0, 1.0), 0.01, 0.2, None),
-    unported("median_thrs", (0.0, 1.0), 0.01, 0.0, None),
+    Control::number("dual_thrs", (0.0, 1.0), 0.01, 0.2, None).unported(),
+    Control::number("median_thrs", (0.0, 1.0), 0.01, 0.0, None).unported(),
     Control {
         id: "lmmse_refine",
         kind: ControlKind::Choice {
@@ -263,11 +242,11 @@ static CONTROLS: [Control; 12] = [
         unit: None,
         unported: true,
     },
-    unported("cs_iter", (1.0, 25.0), 1.0, 8.0, None),
-    unported("cs_radius", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)),
-    unported("cs_thrs", (0.0, 1.0), 0.01, 0.4, None),
-    unported("cs_boost", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)),
-    unported("cs_center", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::number("cs_iter", (1.0, 25.0), 1.0, 8.0, None).unported(),
+    Control::number("cs_radius", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
+    Control::number("cs_thrs", (0.0, 1.0), 0.01, 0.4, None).unported(),
+    Control::number("cs_boost", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
+    Control::number("cs_center", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
 ];
 
 /// darktable's collapsible section of capture sharpening's controls, shown while capture
