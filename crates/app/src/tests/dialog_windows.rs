@@ -268,7 +268,10 @@ fn the_jobs_window_opens_where_the_user_left_it_kept_in_settings() {
         scale_factor: 2.0,
     };
     // The host reports the place as the window goes.
-    host.0.borrow_mut().outputs = vec![dialog_host::Output::JobsPlaced(left)];
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Placed {
+        dialog: dialog_host::KeptWindow::Jobs,
+        at: left,
+    }];
     harness.step();
     let shell = &harness.state().shell;
     assert_eq!(shell.jobs_window.position, Some(left));
@@ -324,7 +327,10 @@ fn the_jobs_window_s_place_reaches_the_file_when_quit_closes_it() {
         scale_factor: 2.0,
     };
     host.0.borrow_mut().jobs = None;
-    host.0.borrow_mut().outputs = vec![dialog_host::Output::JobsPlaced(left)];
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Placed {
+        dialog: dialog_host::KeptWindow::Jobs,
+        at: left,
+    }];
     let app = shell.state(&ctx, true, true);
     let taken = take_dialogs(&mut shell, &mut dialogs, &app, &ctx);
     assert!(taken.quit);
@@ -720,7 +726,10 @@ fn settings_opens_where_it_was_last_left_kept_in_settings() {
         pixels: [960.0, 520.0],
         scale_factor: 2.0,
     };
-    host.0.borrow_mut().outputs = vec![dialog_host::Output::Placed(left)];
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Placed {
+        dialog: dialog_host::KeptWindow::Settings,
+        at: left,
+    }];
     host.gone(None);
     harness.step();
     let shell = &harness.state().shell;
