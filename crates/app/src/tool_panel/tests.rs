@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_engine::session::{ControlState, CoordinateState, PresetState};
+use apertrust_engine::session::{ControlState, CoordinateState, PickerRef, PresetState, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
@@ -31,9 +31,13 @@ use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
-use apertrust_tools::{Group, Moment, PickerKind, PublishedValues, Reset, ToolDefinition};
+use apertrust_tools::{
+    ChoiceStyle, ControlKind, Group, GroupKind, Moment, PickerKind, ProcessingDefinition,
+    ProcessingTool, PublishedValues, Reset, Row, Slider, ToolDefinition, check, messages,
+};
 use apertrust_ui::components::Marker;
-use apertrust_ui::{Builtin, Locale, Theme, popup, theme};
+use apertrust_ui::i18n::Args;
+use apertrust_ui::{Builtin, Locale, Theme, Translator, popup, theme, translator};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers, pos2};
 use egui_kittest::Harness;
@@ -41,10 +45,13 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::curves::equalizer_curve;
 use super::page::draw_row;
+use super::processing::{Page, label_value, slider_row};
 use super::*;
 use crate::actions;
-use crate::mirror::pending::{Pending, control_mut, values};
+use crate::mirror::pending::{Pending, control, control_mut, values};
+
 use crate::pickers::Picked;
+use crate::settings::ToolSettings;
 use apertrust_engine::session::{ActionState, WarningState};
 
 /// The point `at` of the way along a slider's `track`, as the marker travels it: short of

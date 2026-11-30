@@ -28,7 +28,8 @@ use apertrust_ui::components::{
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
-use super::{Change, Page, colour};
+use super::processing::Page;
+use super::{Change, colour};
 use crate::pickers::Picked;
 use crate::settings::ToolSettings;
 

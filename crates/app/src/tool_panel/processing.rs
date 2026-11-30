@@ -1,0 +1,885 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A processing tool's section (decision 28): its header with its rocker, its page drawn
+//! from its definition and the mirror's values ([`Page`], the one page drawer's processing
+//! kind), and its control rows: sliders, choices, toggles, preset rows, computed values and
+//! darktable's guides.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use apertrust_engine::session::{ControlValue, LabelValue, Mark, PickerRef, ToolState};
+use apertrust_tools::{
+    ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, GroupKind, LineStart,
+    ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
+    messages,
+};
+use apertrust_ui::components::{
+    self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
+    Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+};
+use apertrust_ui::i18n::Args;
+use apertrust_ui::{Translator, translator};
+use eframe::egui;
+
+use crate::mirror::pending::control;
+use crate::settings::ToolSettings;
+
+use super::curves::{curve_row, equalizer_row, hue_curve_row};
+use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
+use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
+use super::page::{Rows, follows_setting, page};
+use super::picker_rows::{Pickers, last_pick_row, patches_row, pickers_row, reference_row};
+use super::{Change, Panels, mark, shown_as, track, widen};
+
+/// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
+/// as `head` has it ([`header`]), each of its collapsible groups open as `groups` says by
+/// the group's id, its rocker at its header's start ([`rocker`]). Its rocker takes no click
+/// and its reset is drawn disabled unless `editable`, as on a photo open for viewing only,
+/// whose controls the session reports unavailable, and its reset unless the tool holds the
+/// person's changes (`ToolState::edited`, decision 115). While
+/// `opening` holds the tooltip of a photo opening, read-only until it is live (decision
+/// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says. Its
+/// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
+/// `editable`, and is drawn disabled otherwise. Returns what the user did.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the app's own state for the section, each part apart"
+)]
+pub fn section(
+    ui: &mut egui::Ui,
+    tool: &dyn ProcessingTool,
+    state: &ToolState,
+    head: Head,
+    panels: &Panels,
+    groups: &dyn Fn(&str) -> bool,
+    editable: bool,
+    opening: Option<&str>,
+    pickers: &Pickers,
+) -> Vec<Change> {
+    let definition = tool.definition();
+    let id = definition.tool.id;
+    let words = translator(ui.ctx());
+    let title = words.text(&messages::title(id));
+    let tabs: Vec<String> = definition
+        .tool
+        .tabs
+        .iter()
+        .filter_map(|tab| tab.id)
+        .map(|tab| words.text(&messages::tab(id, tab)))
+        .collect();
+    let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
+    let selected = panels
+        .tab(id)
+        .min(definition.tool.tabs.len().saturating_sub(1));
+    let later: Vec<usize> = (0..definition.tool.tabs.len())
+        .filter(|&i| definition.tool.tabs[i].rows.is_empty())
+        .collect();
+    let later_tip = words.text("section-tab-later");
+
+    // ↺ only while the tool holds the person's changes, on or off (decision 115): never on
+    // one at its defaults, which its rocker turns off, on one on by default turned off at
+    // its defaults, which its rocker turns on, nor on an untouched always-on tool.
+    let resettable = state.edited;
+    let about = about(&words, id, definition.facts.as_ref());
+    let (photo, layout) = (head.photo, head.layout);
+    let reset = editable && resettable;
+    let presets = head.presets.clone().filter(|_| editable);
+    let applied = Applied::of(state);
+    let mut args = Args::new();
+    args.set("section", title.as_str());
+    let rocker_name = words.text_with("section-rocker", Some(&args));
+    let rocker = rocker(applied, &rocker_name).enabled(editable);
+    // The rocker says whether the tool is applied; the header says it only where the
+    // rocker is no button, an always-on tool the photo does not run.
+    let mut section = header(&definition.tool, &title, "", "", reset, Some(about), head)
+        .slot(Slot::Rocker(rocker))
+        .not_applied(applied == Applied::Unapplied);
+    if let Some(menu) = presets {
+        let words = std::sync::Arc::clone(&words);
+        section = section.presets(true).presets_menu(move || {
+            let listed = crate::presets::read(&menu.folder, tool);
+            crate::presets::entries(tool, state, &listed, &menu, &words)
+        });
+    }
+    if tabs.len() > 1 {
+        section = section
+            .tabs(&tabs, selected)
+            .disabled_tabs(&later, &later_tip);
+    }
+    let mut changes = Vec::new();
+    let page = Page {
+        words: &words,
+        tool,
+        state,
+        editable,
+        groups,
+        pickers,
+        controls: Default::default(),
+    };
+    let out = section.show(ui, |ui| {
+        // While the photo opens, the tip over each row of controls on the edit, where they
+        // were drawn last frame, asked before theirs: egui shows one tooltip a layer, the
+        // first asked, so hovering a disabled control says why rather than what it does,
+        // and the rows that stay usable keep their own. Screen readers hear it as each
+        // row's description.
+        let rows_id = ui.scope_id().with("opening rows");
+        let drawn = ui
+            .ctx()
+            .data(|data| data.get_temp::<Vec<egui::Rect>>(rows_id));
+        if let (Some(tip), Some(drawn)) = (opening, drawn) {
+            for (i, rect) in drawn.into_iter().enumerate() {
+                let id = rows_id.with(i);
+                let row = ui.interact(rect, id, egui::Sense::hover());
+                ui.ctx().accesskit_node_builder(id, |node| {
+                    node.set_role(egui::accesskit::Role::Group);
+                    node.set_description(tip.to_owned());
+                });
+                row.on_hover_text_at_pointer(tip);
+            }
+        }
+        self::page(ui, &page, selected, &mut changes);
+        let rows = page.controls.take();
+        ui.ctx().data_mut(|data| data.insert_temp(rows_id, rows));
+    });
+    applied.say(ui.ctx(), &out, &words);
+    if out.actions.contains(&SectionAction::Rocker) {
+        changes.push(Change::Enable {
+            tool: id,
+            on: !state.enabled,
+        });
+    }
+    for pressed in pressed(ui, &definition.tool, &out, photo, layout) {
+        changes.push(match pressed {
+            Pressed::Toggle => Change::Toggle {
+                tool: id,
+                shift: crate::history::shift_clicked(ui),
+            },
+            Pressed::Tab(tab) => Change::Tab { tool: id, tab },
+            Pressed::Reset => Change::ResetTool { tool: id },
+            Pressed::Run(action) => Change::Run(action),
+            Pressed::Preset(chosen) => match crate::presets::Item::of(&chosen) {
+                Some(item) => Change::Preset { tool: id, item },
+                None => continue,
+            },
+            // A processing tool's ⋯ holds its declared items alone.
+            Pressed::Own(_) => continue,
+        });
+    }
+    changes
+}
+
+/// What a processing tool's rows are drawn from: the words, the tool, the values the
+/// mirror shows, and whether each collapsible group is open, by its id.
+pub(super) struct Page<'a> {
+    pub(super) words: &'a Translator,
+    pub(super) tool: &'a dyn ProcessingTool,
+    pub(super) state: &'a ToolState,
+    /// Whether the photo takes edits, which its actions need.
+    pub(super) editable: bool,
+    pub(super) groups: &'a dyn Fn(&str) -> bool,
+    pub(super) pickers: &'a Pickers<'a>,
+    /// Where each row of controls on the edit was drawn, which a photo opening says over
+    /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
+    /// usable and keep their own tips.
+    pub(super) controls: std::cell::RefCell<Vec<egui::Rect>>,
+}
+
+impl Page<'_> {
+    /// The controls `rows` show now, each once, into `into`.
+    fn shown(&self, rows: &[Row], into: &mut Vec<&'static str>) {
+        for row in rows {
+            if let Row::When { control, is, .. } = row
+                && !self.follows(control, is)
+            {
+                continue;
+            }
+            if let Row::WhenSetting { setting, is, .. } = row
+                && !follows_setting(self, setting, is)
+            {
+                continue;
+            }
+            if self.hidden(row) {
+                continue;
+            }
+            for &id in row.controls() {
+                if !into.contains(&id) {
+                    into.push(id);
+                }
+            }
+            self.shown(row.rows(), into);
+        }
+    }
+}
+
+impl Rows for Page<'_> {
+    fn words(&self) -> &Translator {
+        self.words
+    }
+
+    fn definition(&self) -> &ToolDefinition {
+        &self.tool.definition().tool
+    }
+
+    fn group_open(&self, group: &str) -> bool {
+        (self.groups)(group)
+    }
+
+    fn settings(&self) -> &ToolSettings {
+        self.pickers.settings
+    }
+
+    /// Its title, with "(active)" after it while the tool says its settings, as the app
+    /// keeps them, make what the group holds act (`ProcessingTool::group_active`), as
+    /// darktable's "area colour mapping (active)".
+    fn title(&self, id: &str, kind: GroupKind) -> String {
+        let tool = self.tool.definition().tool.id;
+        let title = self.words.text(&messages::group_title(tool, id, kind));
+        let settings = self.pickers.settings.of(tool);
+        let active = kind == GroupKind::Collapsible
+            && catch_unwind(AssertUnwindSafe(|| self.tool.group_active(id, &settings)))
+                .unwrap_or(false);
+        if !active {
+            return title;
+        }
+        let mut args = Args::new();
+        args.set("group", title);
+        self.words.text_with(messages::GROUP_ACTIVE, Some(&args))
+    }
+
+    fn words_by(&self, setting: &str) -> bool {
+        (self.tool.definition().pickers.iter()).any(|picker| picker.words_by == Some(setting))
+    }
+
+    /// Whether the photo hides `row` (decision 88): it names controls, and the mirror
+    /// reports every one of them hidden on this photo (`ControlState::visible`).
+    fn hidden(&self, row: &Row) -> bool {
+        let controls = row.controls();
+        !controls.is_empty()
+            && controls
+                .iter()
+                .all(|id| control(self.state, id).is_some_and(|shown| !shown.visible))
+    }
+
+    fn set_in(&self, rows: &[Row]) -> usize {
+        let mut shown = Vec::new();
+        self.shown(rows, &mut shown);
+        shown
+            .into_iter()
+            .filter(|id| control(self.state, id).is_some_and(|c| c.value != c.default))
+            .count()
+    }
+
+    /// Whether its value in the mirror is one of `is`.
+    fn follows(&self, control: &str, is: &[&str]) -> bool {
+        let found = self.tool.definition().control(control);
+        match (found, self::control(self.state, control)) {
+            (Some(found), Some(shown)) => found.is_one_of(&shown.value, is),
+            _ => false,
+        }
+    }
+
+    fn on_edit(&self, rect: egui::Rect) {
+        self.controls.borrow_mut().push(rect);
+    }
+
+    fn own(&self, ui: &mut egui::Ui, row: &Row, changes: &mut Vec<Change>) {
+        let (words, tool, state) = (self.words, self.tool, self.state);
+        let definition = tool.definition();
+        match row {
+            Row::Slider(slider) => slider_row(ui, self, slider, changes),
+            Row::Choice { control, style, .. } => {
+                choice_row(ui, words, definition, control, *style, state, changes);
+            }
+            Row::Toggle { control, end } => toggle_row(ui, self, control, end, changes),
+            Row::Custom {
+                widget: Widget::Curve,
+                controls: [points, ..],
+            } => curve_row(ui, words, tool, points, state, changes),
+            Row::Custom {
+                widget: Widget::Equalizer,
+                controls,
+            } => equalizer_row(ui, words, tool, controls, state, changes),
+            Row::Custom {
+                widget: Widget::HueCurve,
+                controls,
+            } => hue_curve_row(ui, words, tool, controls, state, self.wheel(), changes),
+            // The closed registry's other painted widgets (the colour wheels, the
+            // swatches) join the renderer with the first tool that uses each.
+            Row::Custom { .. } => {}
+            // A list whatever its style: `ProcessingDefinition::check` refuses segments,
+            // which cannot draw Custom or an option disabled yet.
+            Row::Preset { preset, .. } => preset_row(ui, self, preset, changes),
+            Row::Patches { picker, target } => patches_row(ui, self, picker, target),
+            Row::Computed(computed) => {
+                computed_row(ui, words, definition.tool.id, computed, state);
+            }
+            Row::Reference {
+                picker,
+                lightness,
+                photo,
+            } => reference_row(ui, self, picker, lightness, photo, changes),
+            Row::LastPick { picker } => last_pick_row(ui, self, picker),
+            // The three shapes the rows before decision 107 drew keep their own drawing,
+            // and so their pixels: icon actions that run after a control, each allowed by
+            // the tool's rule, as the button row draws them with the control's
+            // availability; one text action alone, drawn at the line's start; or pickers
+            // after no start, a label or a readout. Every other line is a line row.
+            Row::Line {
+                start: LineStart::Control(control),
+                readout: None,
+                end,
+            } if end.iter().all(runs_with_icon)
+                && end
+                    .iter()
+                    .filter_map(End::action)
+                    .all(|a| self.allowed(a.id)) =>
+            {
+                let buttons: Vec<(&'static str, ButtonIcon)> = (end.iter())
+                    .filter_map(|item| match item {
+                        End::Action(ActionEnd {
+                            id,
+                            face: Face::Icon(icon),
+                            ..
+                        }) => Some((*id, *icon)),
+                        _ => None,
+                    })
+                    .collect();
+                buttons_row(ui, words, definition, control, &buttons, state, changes);
+            }
+            Row::Line {
+                start: LineStart::None,
+                readout: None,
+                end:
+                    [
+                        End::Action(
+                            action @ ActionEnd {
+                                face: Face::Text, ..
+                            },
+                        ),
+                    ],
+            } => action_row(ui, self, action, changes),
+            Row::Line {
+                start: start @ (LineStart::None | LineStart::Label(_)),
+                readout,
+                end,
+            } if end.iter().all(|item| item.picker().is_some()) => {
+                let label = match start {
+                    LineStart::Label(id) => Some(*id),
+                    _ => None,
+                };
+                let pickers: Vec<&'static str> = end.iter().filter_map(End::picker).collect();
+                pickers_row(ui, self, label, readout.as_ref(), &pickers, changes);
+            }
+            Row::Line {
+                start,
+                readout,
+                end,
+            } => line_row(ui, self, start, readout.as_ref(), end, changes),
+            Row::Guides => guides_row(ui, words),
+            // The page drawer's own.
+            Row::Group(_)
+            | Row::When { .. }
+            | Row::WhenSetting { .. }
+            | Row::Setting(_)
+            | Row::Fields(_)
+            | Row::Fact(_)
+            | Row::Field(_) => {}
+        }
+    }
+}
+
+/// darktable's guides widget: show guides with the global guide settings button at its
+/// end, drawn disabled, off, until the tool's guides come. It reports nothing.
+fn guides_row(ui: &mut egui::Ui, words: &Translator) {
+    let [label, full, promise, settings, settings_promise] =
+        messages::GUIDES.map(|id| words.text(id));
+    let settings = format!("{settings}. {settings_promise}");
+    let t = apertrust_ui::theme(ui.ctx());
+    ui.horizontal(|ui| {
+        // The row takes the width it is given, so the button's room, and the gap before it,
+        // are kept back first; the gap is the only space between them.
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let button = IconButton::new(apertrust_ui::Icon::Grid, &settings).enabled(false);
+        let room = (ui.available_width() - button.side(ui) - t.spacing.xs).max(0.0);
+        ui.allocate_ui(egui::vec2(room, t.sizes.panel_line), |ui| {
+            let _ = ToggleRow::new(&label, false)
+                .name(&full)
+                .promise(&promise)
+                .enabled(false)
+                .show(ui);
+        });
+        ui.add_space(t.spacing.xs);
+        let _ = button.show(ui);
+    });
+}
+
+/// A computed value's row (`Row::Computed`, decision 87), the design system's readout
+/// row: its label, and the value the session reports with the tool's state, signed as a
+/// slider's over zero, with its unit; nothing at the end while its operation computes
+/// none.
+fn computed_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &str,
+    computed: &Computed,
+    state: &ToolState,
+) {
+    let [label, promise] = messages::computed(tool, computed.id).map(|id| words.text(&id));
+    let value = state
+        .computed
+        .iter()
+        .find(|shown| shown.id == computed.id)
+        .and_then(|shown| shown.value);
+    let unit = computed.unit.map(messages::unit_value);
+    let mut row = ReadoutRow::new(&label, value.map(f64::from))
+        .promise(&promise)
+        .decimals(usize::from(computed.decimals))
+        .signed(true);
+    if let Some(unit) = &unit {
+        row = row.unit(unit);
+    }
+    row.show(ui);
+}
+
+/// A preset row (decision 2), Blended as a tool's choice: it shows the option the
+/// session reports the controls hold, or Custom, which the list never offers; the options
+/// this photo cannot have are listed disabled. Choosing one applies it. It stores nothing,
+/// so it has no marker and no reset of its own.
+///
+/// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
+/// area, asks for its picker as an area, as a press on its button would, and nothing while
+/// that picker is on, as darktable presses the button only when it is not active
+/// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed.
+fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Vec<Change>) {
+    let (words, definition, state) = (page.words, page.tool.definition(), page.state);
+    let tool = definition.tool.id;
+    let shown = state.presets.iter().find(|shown| shown.preset == id);
+    let (Some(row), Some(shown)) = (definition.preset(id), shown) else {
+        return;
+    };
+    let [label, full, promise] = messages::preset(tool, id).map(|message| words.text(&message));
+    let names: Vec<String> = row
+        .options
+        .iter()
+        .map(|option| words.text(&messages::preset_option(tool, id, option)))
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let custom = words.text(messages::PRESET_CUSTOM);
+    let picker_of = |option: &str| {
+        (row.pickers.iter())
+            .find(|(turning, _)| *turning == option)
+            .map(|&(_, picker)| picker)
+    };
+    let pickers = page.pickers;
+    let can_pick = pickers.enabled && pickers.drawn.contains(&tool);
+    let unavailable: Vec<usize> = (0..row.options.len())
+        .filter(|&i| {
+            let option = row.options[i];
+            !shown.available.contains(&option) || (picker_of(option).is_some() && !can_pick)
+        })
+        .collect();
+    // An option that turns a picker on, disabled as its picker is, says why as its button
+    // would: the photo opening, or open for viewing only.
+    let picker_disabled = (row.options.iter())
+        .any(|option| picker_of(option).is_some() && shown.available.contains(option) && !can_pick);
+    let unavailable_tip = match pickers.why {
+        Some(why) if picker_disabled => why.to_owned(),
+        _ => words.text("preset-option-unavailable"),
+    };
+    let matching = shown
+        .matching
+        .and_then(|matching| row.options.iter().position(|&option| option == matching));
+    let chosen = Choice::new(&label, &names, matching)
+        .name(&full)
+        .promise(&promise)
+        .style(parts::ChoiceStyle::Blended)
+        .wheel(page.wheel())
+        .none_chosen(&custom)
+        .disabled_options(&unavailable, &unavailable_tip)
+        // A row with no option the photo can have can't run, so it is drawn disabled.
+        .enabled(!shown.available.is_empty())
+        .show(ui);
+    if let Some(ChoiceAction::Set(chosen)) = chosen {
+        let option = row.options[chosen];
+        match picker_of(option) {
+            Some(picker) => {
+                let this = PickerRef::Tool { tool, picker };
+                if pickers.on != Some(this) {
+                    let on = PickerAction::On { area: true };
+                    changes.push(page.pressed(ui, picker, on));
+                }
+            }
+            // The box shows it once the session reports it: its values are the photo's,
+            // which only the session knows.
+            None => changes.push(Change::ApplyPreset {
+                tool,
+                preset: id,
+                option,
+            }),
+        }
+    }
+}
+
+/// A control's words: its short label, its full name and its promise, or the row's own
+/// where darktable labels the control otherwise in the row's mode ([`Slider::label`]).
+pub(super) fn words_of(
+    words: &Translator,
+    tool: &str,
+    control: &str,
+    own: Option<&str>,
+) -> [String; 3] {
+    match own {
+        Some(own) => messages::row_words(tool, control, own),
+        None => [
+            messages::label(tool, control),
+            messages::full(tool, control),
+            messages::promise(tool, control),
+        ],
+    }
+    .map(|id| words.text(&id))
+}
+
+/// What a slider row shows: a number control as the mirror shows it, or a lossless view's
+/// coordinate as the session reports it (decision 2), with its range, step and unit.
+struct Shown {
+    min: f32,
+    max: f32,
+    step: f32,
+    /// The soft range the session reports, where the tool's range has moved off the
+    /// definition's (decision 30); `None` for the row's own.
+    soft: Option<(f32, f32)>,
+    unit: Option<Unit>,
+    value: f32,
+    mark: Option<Mark>,
+    available: bool,
+}
+
+impl Shown {
+    /// The number `id` names: one of the tool's controls, or else a coordinate of one of
+    /// its views. A coordinate's mark is the one its view's controls share, and it can
+    /// change the photo while one of them can.
+    fn of(definition: &ProcessingDefinition, state: &ToolState, id: &str) -> Option<Self> {
+        if let Some(found) = definition.control(id) {
+            let shown = control(state, id)?;
+            let (ControlKind::Number { min, max, step, .. }, ControlValue::Number(value)) =
+                (found.kind, &shown.value)
+            else {
+                return None;
+            };
+            // The range the session reports for the tool's values (decision 30); while
+            // it is the definition's, the row's own soft range stands.
+            let (min, max, step, soft) = match shown.range {
+                Some(range) if Some(range) != definition.range(id) => {
+                    (range.min, range.max, range.step, Some(range.soft))
+                }
+                _ => (min, max, step, None),
+            };
+            return Some(Self {
+                min,
+                max,
+                step,
+                soft,
+                unit: found.unit,
+                value: *value,
+                mark: shown.mark,
+                available: shown.available,
+            });
+        }
+        let (view, at) = definition.coordinate(id)?;
+        let found = &view.coordinates[at];
+        let shown = state.views.iter().find(|shown| shown.coordinate == id)?;
+        Some(Self {
+            min: found.min,
+            max: found.max,
+            step: found.step,
+            soft: None,
+            unit: found.unit,
+            value: shown.value,
+            mark: shown.mark,
+            // The session's answer for the coordinate itself, while a control it moves is
+            // shown available, as a pending change may make one.
+            available: shown.available
+                && view
+                    .controls
+                    .iter()
+                    .any(|id| control(state, id).is_some_and(|c| c.available)),
+        })
+    }
+}
+
+pub(super) fn slider_row(
+    ui: &mut egui::Ui,
+    page: &Page,
+    slider: &Slider,
+    changes: &mut Vec<Change>,
+) {
+    let (words, state) = (page.words, page.state);
+    let definition = page.tool.definition();
+    let (tool, id) = (definition.tool.id, slider.control);
+    let Some(shown) = Shown::of(definition, state, id) else {
+        return;
+    };
+    let (min, max) = (shown.min, shown.max);
+    // A coordinate's words are a control's.
+    let [label, full, promise] = words_of(words, tool, id, slider.label);
+    let unit = shown.unit.map(messages::unit_value);
+    // A value outside the range, where a view's controls put it, shows as the value, the
+    // track at its end.
+    let mut row = SliderRow::new(&label, widen(shown.value), widen(min)..=widen(max))
+        .name(&full)
+        .promise(&promise)
+        .step(widen(shown.step))
+        .decimals(usize::from(slider.decimals))
+        .mark(mark(shown.mark))
+        .track(track(
+            slider.track,
+            shown.soft.or(slider.soft).unwrap_or((min, max)),
+        ))
+        .wheel(page.wheel())
+        .enabled(shown.available);
+    if !slider.fill {
+        row = row.no_fill();
+    }
+    // darktable's soft range: the track spans it, and the control's range stays what a
+    // typed value, a script or a preset may reach. A range that follows other controls
+    // spans the one the session reports (decision 30).
+    if let Some((low, high)) = shown.soft.or(slider.soft) {
+        row = row.soft_range(widen(low)..=widen(high));
+    }
+    if let Some(unit) = &unit {
+        row = row.unit(unit);
+    }
+    // A picker at the row's end, where its tool's pick is built; the other end items
+    // come with decision 107's next steps, `ProcessingDefinition::check` refusing them
+    // until then, rather than one with nothing behind it.
+    let picker = match slider.end {
+        Some(End::Picker(picker)) => page.button(ui.ctx(), picker),
+        _ => None,
+    };
+    if let Some((_, button)) = &picker {
+        row = row.picker(button.button());
+    }
+    // A warning at the row's end, its place kept while it is off (decision 107).
+    let warning = match slider.end {
+        Some(End::Warning(id)) => {
+            let on = (page.state.warnings.iter()).any(|state| state.id == id && state.on);
+            Some(on.then(|| page.words.text(&messages::warning(tool, id))))
+        }
+        _ => None,
+    };
+    if let Some(message) = &warning {
+        row = row.warning(message.as_deref());
+    }
+    let control = id;
+    match row.show(ui) {
+        Some(SliderAction::Set { value, done }) => changes.push(Change::Set {
+            tool,
+            control,
+            value: ControlValue::Number(shown_as(value, slider.decimals, min, max)),
+            done,
+        }),
+        Some(SliderAction::Reset) => changes.push(Change::Reset { tool, control }),
+        Some(SliderAction::ToggleKeep) => changes.push(Change::Keep {
+            tool,
+            control,
+            kept: shown.mark != Some(Mark::Kept),
+        }),
+        Some(SliderAction::Picker(action)) => {
+            if let Some((picker, _)) = picker {
+                changes.push(page.pressed(ui, picker, action));
+            }
+        }
+        Some(SliderAction::Quad) | None => {}
+    }
+}
+
+fn choice_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    definition: &ProcessingDefinition,
+    id: &'static str,
+    style: ChoiceStyle,
+    state: &ToolState,
+    changes: &mut Vec<Change>,
+) {
+    let tool = definition.tool.id;
+    let (Some(control), Some(shown)) = (definition.control(id), control(state, id)) else {
+        return;
+    };
+    let (
+        ControlKind::Choice {
+            options, unported, ..
+        },
+        ControlValue::Choice(index),
+    ) = (control.kind, &shown.value)
+    else {
+        return;
+    };
+    let [label, full, promise] = words_of(words, tool, id, None);
+    let index = *index as usize;
+    // Whether the photo lists the option `i`: a report that lists none lists them all.
+    let lists = |i: usize| shown.options.is_empty() || shown.options.contains(&options[i]);
+    let chosen = match style {
+        // darktable's combobox, its kept marker the mirror's, as a slider row's. What a
+        // quad runs comes with the first tool whose quad runs, as on a slider row.
+        ChoiceStyle::List => {
+            // The options the session reports the photo lists, in the definition's order,
+            // then, while the edit holds one the photo does not list, from another photo's
+            // edit, that one, chosen and disabled (decision 30).
+            let mut listed: Vec<usize> = (0..options.len()).filter(|&i| lists(i)).collect();
+            let stored = (!listed.contains(&index)).then(|| {
+                listed.push(index);
+                listed.len() - 1
+            });
+            let names: Vec<String> = listed
+                .iter()
+                .map(|&i| words.text(&messages::option(tool, id, options[i])))
+                .collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            // darktable's options its operation does not port: listed, never chosen.
+            let later: Vec<usize> = (0..listed.len())
+                .filter(|&at| Some(at) != stored && unported.contains(&options[listed[at]]))
+                .collect();
+            let later_tip = words.text("choice-option-later");
+            let unlisted_tip = words.text("choice-option-unavailable");
+            let at = listed.iter().position(|&i| i == index).unwrap_or_default();
+            let mut row = Choice::new(&label, &names, at)
+                .name(&full)
+                .promise(&promise)
+                .style(parts::ChoiceStyle::Blended)
+                .mark(mark(shown.mark))
+                .wheel(Wheel::Pointer)
+                .enabled(shown.available)
+                .disabled_options(&later, &later_tip);
+            if let Some(stored) = stored {
+                row = row.unlisted(stored, &unlisted_tip);
+            }
+            match row.show(ui) {
+                Some(ChoiceAction::Set(chosen)) => listed.get(chosen).copied(),
+                Some(ChoiceAction::ToggleKeep) => {
+                    changes.push(Change::Keep {
+                        tool,
+                        control: id,
+                        kept: shown.mark != Some(Mark::Kept),
+                    });
+                    None
+                }
+                Some(ChoiceAction::Quad) | None => None,
+            }
+        }
+        // Every option, in the definition's order: those the photo does not list drawn
+        // disabled with their reasons, so the one an edit from another photo holds is
+        // shown chosen and disabled, and with nothing else to choose the chosen one is drawn
+        // as anywhere, the others disabled (decision 88). A segmented row has no unported
+        // option.
+        ChoiceStyle::Segmented => {
+            let all: Vec<String> = options
+                .iter()
+                .map(|option| words.text(&messages::option(tool, id, option)))
+                .collect();
+            let all: Vec<&str> = all.iter().map(String::as_str).collect();
+            let reasons: Vec<(usize, String)> = (0..options.len())
+                .filter(|&i| !lists(i))
+                .map(|i| {
+                    let why = messages::option_unavailable(tool, id, options[i]);
+                    (i, words.text(&why))
+                })
+                .collect();
+            let reasons: Vec<(usize, &str)> =
+                reasons.iter().map(|(i, why)| (*i, why.as_str())).collect();
+            // Unavailable only because the photo lists just the option it holds (decision
+            // 30's rule for a list), the switch says so option by option instead: the held
+            // one drawn as anywhere, the others disabled with their reasons (decision 88).
+            let only = check::lists_only(control, &shown.options, &shown.value);
+            Segmented::new(&full, &all, index)
+                .full_width()
+                .promise(&promise)
+                .enabled(shown.available || only)
+                .disabled_options(&reasons)
+                .show(ui)
+        }
+    };
+    if let Some(chosen) = chosen {
+        changes.push(Change::Set {
+            tool,
+            control: id,
+            value: ControlValue::Choice(chosen as u32),
+            done: true,
+        });
+    }
+}
+
+/// A boolean's row, with its end items after its switch (decision 107).
+fn toggle_row(
+    ui: &mut egui::Ui,
+    page: &Page,
+    id: &'static str,
+    end: &[End],
+    changes: &mut Vec<Change>,
+) {
+    let (words, state) = (page.words, page.state);
+    let tool = page.tool.definition().tool.id;
+    let Some(shown) = control(state, id) else {
+        return;
+    };
+    let ControlValue::Bool(value) = shown.value else {
+        return;
+    };
+    let [label, full, promise] = words_of(words, tool, id, None);
+    let after = shown
+        .label_value
+        .map(|value| label_value(words, tool, id, &value));
+    let mut row = ToggleRow::new(&label, value)
+        .name(&full)
+        .promise(&promise)
+        .enabled(shown.available);
+    if let Some(after) = &after {
+        row = row.value(after);
+    }
+    let ends = page.end_words(ui.ctx(), end);
+    let (changed, pressed) = row.end(end_items(&ends)).show_with_end(ui);
+    if let Some(pressed) = pressed {
+        changes.extend(page.end_change(ui, &ends, pressed));
+    }
+    if let Some(on) = changed {
+        changes.push(Change::Set {
+            tool,
+            control: id,
+            value: ControlValue::Bool(on),
+            done: true,
+        });
+    }
+}
+
+/// What a row shows after its label of the photo's value (decision 88):
+/// `tool-<tool>-control-<control>-label-value`, its `$value` the number in the
+/// language's format, as its `ValueFormat` writes it, with its unit, "−⅔ EV".
+pub(super) fn label_value(
+    words: &Translator,
+    tool: &str,
+    control: &str,
+    value: &LabelValue,
+) -> String {
+    let number =
+        value.write(|number, decimals, signed| words.format_number(number, decimals, signed));
+    let mut args = Args::new();
+    args.set("value", number);
+    let with_unit = words.text_with(&messages::unit_value(value.unit), Some(&args));
+    let mut args = Args::new();
+    args.set("value", with_unit);
+    words.text_with(&messages::label_value(tool, control), Some(&args))
+}
