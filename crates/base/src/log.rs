@@ -51,10 +51,8 @@ pub use banner::{
 };
 pub use kept::{CAPACITY, Cursor, Kept, Line, Read, Severity};
 
-use std::borrow::Cow;
 use std::fmt;
 use std::io::Write as _;
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -590,13 +588,6 @@ fn cut(text: &str, room: usize) -> String {
     cut.truncate(cut.trim_end().len());
     cut.push('…');
     cut
-}
-
-/// A file's name, as a debug line names it, or the whole path where it has none.
-pub fn file_name(path: &Path) -> Cow<'_, str> {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
 }
 
 /// The domain a target belongs to: a domain's own name, or the crate that logged.

@@ -258,7 +258,7 @@ fn a_sidecar_sits_beside_the_photo_and_is_replaced_whole() {
         Path::new("/photos/IMG_2041.ARW.apxmp")
     );
     assert_eq!(
-        file_name(Path::new("/photos/IMG.ARW.apxmp")),
+        apertrust_base::fs::file_name(Path::new("/photos/IMG.ARW.apxmp")),
         "IMG.ARW.apxmp"
     );
     let directory = tempfile::tempdir().unwrap();

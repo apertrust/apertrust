@@ -38,9 +38,10 @@
 //!   darktable's control jobs, its queues, priorities, workers, progress and cancel
 //!   (decision 57, which widened this crate's rule to hold them), knowing nothing of
 //!   images or the GPU.
-//! - `fs`, behind the `fs` feature, which the sidecar, the export and the library turn on
-//!   (decision 53): the safe write, a file replaced whole through a hidden temporary and a
-//!   rename, with the temporary's naming and the removal of old ones.
+//! - `fs`: `fs::file_name`, a file's name or the whole path where it has none; and, behind the `fs`
+//!   feature, which the sidecar, the export and the library turn on (decision 53), the
+//!   safe write, a file replaced whole through a hidden temporary and a rename, with the
+//!   temporary's naming and the removal of old ones.
 //! - `cache`, behind the `cache` feature, which turns on `fs` (decision 76): the disk
 //!   cache's kinds, a limited entry's write and read, the walk with each kind's sizes,
 //!   eviction to 90% of a limit and clearing a kind, on a folder its caller chose; and
@@ -66,7 +67,6 @@ pub mod build;
 pub mod cache;
 #[cfg(any(feature = "folders", test))]
 pub mod folders;
-#[cfg(any(feature = "fs", test))]
 pub mod fs;
 #[cfg(any(feature = "jobs", test))]
 pub mod jobs;

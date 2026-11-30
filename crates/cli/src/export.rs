@@ -828,7 +828,7 @@ fn write(
     tracing::debug!(
         target: "perf",
         "wrote {} in {:.0} ms",
-        apertrust_base::log::file_name(&path),
+        apertrust_base::fs::file_name(&path),
         start.elapsed().as_secs_f64() * 1e3
     );
     Ok(stored)

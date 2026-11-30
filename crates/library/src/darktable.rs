@@ -74,7 +74,7 @@ pub(crate) fn parse_bytes(path: &Path, bytes: &[u8]) -> Option<DarktableFields> 
     match parsed {
         Ok(read) => Some(read),
         Err(error) => {
-            let name = crate::sidecar::file_name(path);
+            let name = apertrust_base::fs::file_name(path);
             tracing::debug!(target: "settings", "{name}: not darktable's XMP, left out: {error}");
             None
         }

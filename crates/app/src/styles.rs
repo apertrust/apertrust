@@ -283,7 +283,7 @@ impl Copied {
     /// IMG_2041.ARW: 5 tools".
     pub fn tip(&self, words: &Translator) -> String {
         let mut args = Args::new();
-        args.set("photo", apertrust_base::log::file_name(&self.from));
+        args.set("photo", apertrust_base::fs::file_name(&self.from));
         args.set("count", self.tools.len() as f64);
         words.text_with("apply-edit-copied", Some(&args))
     }

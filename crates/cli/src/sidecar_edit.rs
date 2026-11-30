@@ -43,7 +43,7 @@ pub(crate) fn saved(
     }
     let loaded = sidecar::read(&path, operations, tools, apertrust_tools::RETIRED)
         .with_context(|| format!("reading {}", path.display()))?;
-    tracing::debug!(target: "pipe", "read {}", apertrust_base::log::file_name(&path));
+    tracing::debug!(target: "pipe", "read {}", apertrust_base::fs::file_name(&path));
     Ok(Some(loaded))
 }
 
@@ -132,7 +132,7 @@ pub(crate) fn write_history(
     (operations, tools): (&[&dyn Operation], &[&dyn ProcessingTool]),
 ) -> Result<bool> {
     let path = sidecar::path_for(photo);
-    file.photo = Some(apertrust_base::log::file_name(photo).into_owned());
+    file.photo = Some(apertrust_base::fs::file_name(photo).into_owned());
     if let Ok(fingerprint) = sidecar::read_fingerprint(photo) {
         file.fingerprint = Some(fingerprint);
     }

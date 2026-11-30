@@ -30,6 +30,7 @@ use toml::{Table, Value};
 use super::migrations::MIGRATIONS;
 use super::stored::unreadable;
 use super::{Declared, DefaultValue, Kind, Overrides, Setting, Storage, Stored};
+use crate::fs::file_name;
 
 /// The version this build writes, and the newest it changes: the first, 1, and one more
 /// for each migration.
@@ -138,7 +139,7 @@ impl Store {
         let location = storage.location();
         let removed = storage.tidy();
         if removed > 0 {
-            let name = file_name(&location);
+            let name = file_name(Path::new(&location));
             tracing::debug!(target: "settings", "{name}: removed {removed} stale temporary files");
         }
         let loaded = load(storage.as_mut(), registry);
@@ -466,14 +467,6 @@ fn entries(
     entries
 }
 
-/// The file's name in a storage's location, for a debug line.
-fn file_name(location: &str) -> std::borrow::Cow<'_, str> {
-    let path = Path::new(location);
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-}
-
 /// What changed in the settings since the last write: each value's path in the file, with
 /// the value it had then and has now, None for none.
 #[derive(Default)]
@@ -620,7 +613,7 @@ fn report(location: &str, loaded: &Loaded, writes: bool) {
         tracing::debug!(
             target: "settings",
             "{}: unknown to this build, kept: {}",
-            file_name(location),
+            file_name(Path::new(location)),
             loaded.unknown.join(", ")
         );
     }
@@ -1022,7 +1015,7 @@ fn write(storage: &mut dyn Storage, base: &Table, job: &Job) -> Wrote {
             tracing::debug!(
                 target: "settings",
                 "wrote {} in {:.1} ms",
-                file_name(&location),
+                file_name(Path::new(&location)),
                 start.elapsed().as_secs_f64() * 1e3
             );
             Wrote::Written(table)

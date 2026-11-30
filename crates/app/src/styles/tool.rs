@@ -335,7 +335,7 @@ fn skipped_said(
     };
     let mut args = Args::new();
     args.set("said", said);
-    let name = apertrust_base::log::file_name(photo).into_owned();
+    let name = apertrust_base::fs::file_name(photo).into_owned();
     args.set("photo", name.as_str());
     args.set("why", why);
     args.set("more", more as f64);
