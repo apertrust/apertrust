@@ -36,8 +36,8 @@ use eframe::egui::{self, Align, Layout, Rect, Sense, UiBuilder, pos2, vec2};
 
 use crate::folder::Folder;
 use crate::recents::OpenKind;
+use crate::tool_panel::header::{Head, Pressed};
 use crate::tool_panel::utility::{Context, UtilityTool};
-use crate::tool_panel::{Head, Pressed};
 use crate::{export, reveal};
 
 /// Collections' id (decision 73), by which settings keep whether its section is open, and

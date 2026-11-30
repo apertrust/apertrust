@@ -28,7 +28,7 @@ use super::*;
 use crate::mirror::PhotoState;
 use crate::settings::Settings;
 use crate::testing::metadata::photo;
-use crate::tool_panel::Head;
+use crate::tool_panel::header::Head;
 
 /// The Lisbon photo with its white balance recorded as auto.
 fn recorded() -> Photo {

@@ -284,19 +284,19 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                 let ctx = ui.ctx().clone();
                 let shell = &kept.shell;
                 let groups = |group: &str| shell.group_open("sample", group);
-                let changes = tool_panel::section(
+                let changes = tool_panel::processing::section(
                     ui,
                     &Sample,
                     &state,
-                    tool_panel::Head {
+                    tool_panel::header::Head {
                         open: true,
-                        ..tool_panel::Head::default()
+                        ..tool_panel::header::Head::default()
                     },
                     &panels,
                     &groups,
                     true,
                     None,
-                    &tool_panel::Pickers::NONE,
+                    &tool_panel::picker_rows::Pickers::NONE,
                 );
                 for change in changes {
                     if let Change::Group { tool, group } = change {

@@ -66,7 +66,7 @@ use eframe::egui;
 use crate::SendCommand;
 use crate::metadata::format::{naive, size};
 use crate::task::{self, Place, Shown};
-use crate::tool_panel::Head;
+use crate::tool_panel::header::Head;
 use crate::tool_panel::utility;
 
 pub mod cards;

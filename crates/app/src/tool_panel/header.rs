@@ -106,10 +106,10 @@ pub enum Pressed {
 /// holds, and ⋯ always, holding `head.options`, drawn disabled while it holds nothing. A
 /// processing tool's are an editing tool's three (`Section::edits`); a utility's ↺ is named
 /// `reset_name`, and its presets button, where it has one, `presets`. The presets are drawn
-/// disabled until [`section`](super::section), or `utility::section`, gives them their pull-down (decision
-/// 106). ↺, and ⋯'s Reset with it, is drawn disabled unless `resettable`. Its tooltip
-/// says `about`, where the tool says anything, and after its title it says where it lives
-/// while Find Tool… lists it (`head.found`).
+/// disabled until [`section`](super::processing::section), or `utility::section`, gives
+/// them their pull-down (decision 106). ↺, and ⋯'s Reset with it, is drawn disabled unless
+/// `resettable`. Its tooltip says `about`, where the tool says anything, and after its
+/// title it says where it lives while Find Tool… lists it (`head.found`).
 pub fn header<'a>(
     tool: &ToolDefinition,
     title: &'a str,

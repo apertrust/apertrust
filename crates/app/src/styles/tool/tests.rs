@@ -23,7 +23,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::settings::Settings;
-use crate::tool_panel::Head;
+use crate::tool_panel::header::Head;
 use apertrust_engine::sidecar::Parked;
 use apertrust_library::presets::{self as files, Kind};
 use apertrust_ui::translator;
