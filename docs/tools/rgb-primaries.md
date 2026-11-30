@@ -8,7 +8,7 @@ It is darktable's rgb primaries in the first pass (decision 2). darktable's page
 
 It drives one operation, `primaries` ([../ports/primaries.md](../ports/primaries.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where rgb primaries is off until the user turns it on (decision 32). The tool owns all eight of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/rgb_primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, last, after Colour equalizer (decision 38).
+**Status:** built, in `crates/tools/src/processing/rgb_primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, last, after Colour equalizer (decision 38).
 
 - Its rows are tests in `crates/tools/tests/rgb_primaries.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -51,7 +51,7 @@ The promises, the tooltips, are darktable's in British English: a primary's hue 
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/primaries.c`, its params, `_setup_hue_slider`, `_setup_purity_slider` and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor and offset its slider shows them by; Apertrust's is the table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/rgb_primaries.rs`, holds the definition to this table, and the binding's factor and offset to darktable's.
+Audited against darktable's `src/iop/primaries.c`, its params, `_setup_hue_slider`, `_setup_purity_slider` and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor and offset its slider shows them by; Apertrust's is the table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/rgb_primaries.rs`, holds the definition to this table, and the binding's factor and offset to darktable's.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

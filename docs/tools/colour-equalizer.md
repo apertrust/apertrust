@@ -8,7 +8,7 @@ It is darktable's color equalizer in the first pass (decision 2): darktable's pa
 
 It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/colorequal.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where color equalizer is off until the user turns it on (decision 32). The tool owns all 32 of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Colour balance RGB and before RGB primaries (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Colour balance RGB and before RGB primaries (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_equalizer.rs`; [Results](#results) gives what they measured.
 - To come: Node placement's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
@@ -61,7 +61,7 @@ The promises, the tooltips, are darktable's in British English where it has them
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/colour_equalizer.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes have no slider of their own: their graph draws each over darktable's range, steps it by darktable's step and rounds it to its digits.
+Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_equalizer.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes have no slider of their own: their graph draws each over darktable's range, steps it by darktable's step and rounds it to its digits.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

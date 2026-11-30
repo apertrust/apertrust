@@ -8,7 +8,7 @@ It is darktable's white balance module as its page has it, over the raw-stage `t
 
 A change runs the raw stage and demosaic again (decision 12; `docs/engine.md`, Pipes). The light the photo is adapted for is Colour calibration's CAT tab's (`colour-calibration.md`), as in darktable's scene-referred workflow.
 
-**Status:** built, in `crates/tools/src/white_balance.rs` (decision 27), after Demosaic in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, first, before Colour calibration (decision 38). darktable's model of temperature and tint is `apertrust_color::white_balance`. Its id is its operation's ([README.md](README.md), rule 1).
+**Status:** built, in `crates/tools/src/processing/white_balance.rs` (decision 27), after Demosaic in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, first, before Colour calibration (decision 38). darktable's model of temperature and tint is `apertrust_color::white_balance`. Its id is its operation's ([README.md](README.md), rule 1).
 
 - A first-pass table (decision 22): the rows every table has, and darktable's match.
 - Every row is a test in `crates/tools/tests/white_balance.rs`, the corpus's in `w_rows_on_the_corpus`; [Results](#results) gives what they measured.
@@ -360,7 +360,7 @@ flowchart LR
 4. **The operation's fallback.**
    - Deliver `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, used for a raw with no usable as-shot multipliers and no colour matrix before 2, 1, 1.5 (`_find_coeffs`), the operation's `defaults` and the tool's `as_shot_coefficients` passing `white_balance_presets`' first entry. Also: the tool's `daylight` doc comment corrected (darktable's own 1, 1, 1); `docs/ports/temperature.md`'s deliberate difference "No camera white balance presets" removed and its Defaults step 1 made exact.
    - Tests: W13.
-   - Files: the `apertrust-color` file holding `as_shot_multipliers`, `crates/op/temperature/src/lib.rs`, `crates/tools/src/white_balance.rs` (those two functions), `crates/tools/tests/white_balance.rs` (W13), `docs/ports/temperature.md`.
+   - Files: the `apertrust-color` file holding `as_shot_multipliers`, `crates/op/temperature/src/lib.rs`, `crates/tools/src/processing/white_balance.rs` (those two functions), `crates/tools/tests/white_balance.rs` (W13), `docs/ports/temperature.md`.
    - Out of scope: the list, Finetune.
 5. **Preset rows with a photo's options and a tuning.**
    - Deliver in `apertrust-tools`:
@@ -388,10 +388,10 @@ flowchart LR
 8. **White balance's camera presets.**
    - Deliver `CAMERA_PRESETS`, the `preset` control's options, the operation's `preset` gaining `camera` with the binding writing it, Settings' `camera`, `options("preset")`, `listed`, `preset` for a camera preset at a tuning, `matching` as [above](#the-cameras-presets-and-finetune), the words in three languages; Finetune not yet (`tuning` still `None`).
    - Tests: W10 at tuning 0 and W12.
-   - Files: `crates/tools/src/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/op/temperature/src/lib.rs` (`PRESETS`), `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`.
+   - Files: `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/op/temperature/src/lib.rs` (`PRESETS`), `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`.
    - Out of scope: Finetune, the picker, the CLI.
 9. **Finetune.**
    - Deliver Settings' `tuning`, the Finetune row after Settings, `ProcessingTool::tuning` and `preset` at any tuning, interpolation included, as [above](#the-cameras-presets-and-finetune); its slider held to darktable's per tuned preset with `testing::slider_differences`.
    - Tests: W10 at every tuning and W11, the X-T5's Cloudy at +5 pinned to darktable's stored 2.059603, 1 and 1.9215693; W14, darktable's panel on copies of a D850 and the X-E4, the results and screenshots in Results.
-   - Files: `crates/tools/src/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`, this file's Results.
+   - Files: `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`, this file's Results.
    - Out of scope: the button bar, the CLI's `--preset`, the reach.

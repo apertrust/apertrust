@@ -24,7 +24,7 @@
 //! ```
 //!
 //! O2, each profile written as the operation's choice of its name, is a unit test in
-//! `crates/tools/src/output_colour_profile.rs`. Synthetic images enter after demosaic,
+//! `crates/tools/src/processing/output_colour_profile.rs`. Synthetic images enter after demosaic,
 //! already in the working space, and plan the operations from exposure on. Every row
 //! that renders reads the frame, colorout's output before it is rounded to 8 bits.
 

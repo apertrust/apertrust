@@ -303,39 +303,39 @@ reason = "Its tests to move into messages/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/agx.rs"
-reason = "Its tests to move into agx/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into agx/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/colour_balance_rgb.rs"
-reason = "Its tests to move into colour_balance_rgb/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into colour_balance_rgb/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/colour_calibration.rs"
-reason = "Its tests to move into colour_calibration/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into colour_calibration/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/colour_equalizer.rs"
-reason = "Its tests to move into colour_equalizer/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into colour_equalizer/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/demosaic.rs"
-reason = "Its tests to move into demosaic/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into demosaic/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/exposure.rs"
-reason = "Its tests to move into exposure/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into exposure/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/highlight_reconstruction.rs"
-reason = "Its tests to move into highlight_reconstruction/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into highlight_reconstruction/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/tone_equalizer.rs"
-reason = "Its tests to move into tone_equalizer/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into tone_equalizer/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/processing/white_balance.rs"
-reason = "Its tests to move into white_balance/tests.rs once #874 moves it to processing/; by #897"
+reason = "Its tests to move into white_balance/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/testing.rs"

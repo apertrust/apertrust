@@ -24,7 +24,7 @@
 //! ```
 //!
 //! I2, each option written as the operation's choice of its name, and I4, what each
-//! photo lists, are unit tests in `crates/tools/src/input_colour_profile.rs`. colorin works before the working space,
+//! photo lists, are unit tests in `crates/tools/src/processing/input_colour_profile.rs`. colorin works before the working space,
 //! so every row renders a raw from its mosaic: the small Bayer raw, and the same as a DNG
 //! whose image context holds its own matrix. Every row that renders reads the frame,
 //! colorout's output before it is rounded to 8 bits.

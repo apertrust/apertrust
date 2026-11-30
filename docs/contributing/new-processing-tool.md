@@ -2,7 +2,7 @@
 
 This guide walks through adding a processing tool to Apertrust together with the operation it drives, in the order the work is done: the operation's crate, its kernel and tests, the tool, its page, running it, and the pull request. The last section says what is particular to porting a darktable module, which is how every first-pass tool is made.
 
-It is written for a developer who knows Rust but not Apertrust. The rules it touches are designed in the docs it links, which win where the two differ. Vignetting is the worked example throughout: the operation `vignette` in `crates/op/vignette`, the tool in `crates/tools/src/vignetting.rs`. It is small, per pixel and switched, so it shows most of what a new tool needs.
+It is written for a developer who knows Rust but not Apertrust. The rules it touches are designed in the docs it links, which win where the two differ. Vignetting is the worked example throughout: the operation `vignette` in `crates/op/vignette`, the tool in `crates/tools/src/processing/vignetting.rs`. It is small, per pixel and switched, so it shows most of what a new tool needs.
 
 ## 1. Operations and tools
 
@@ -292,7 +292,7 @@ A processing tool lives in `apertrust-tools` (`crates/tools`), which never depen
 
 | What | Path |
 | --- | --- |
-| Definition and binding | `crates/tools/src/vignetting.rs` |
+| Definition and binding | `crates/tools/src/processing/vignetting.rs` |
 | Invariant tests | `crates/tools/tests/vignetting.rs` |
 | Its page: controls, sliders, invariants | `docs/tools/vignetting.md` |
 
@@ -386,7 +386,7 @@ impl ProcessingTool for Vignetting {
 - **A control that is not one-to-one** goes through a named transfer function implementing `transfer::Transfer`, with its derivative (`crates/tools/src/transfer.rs`).
 - **The trait's other methods** have defaults: `defaults` from the photo, `fixed` for owned parameters with no control, `available` and `visible` for the page ([section 6.4](#64-rows-that-follow-the-photo-and-the-values)), `options`, `range`, `migrate` from an older version. Override only what the tool needs; each is documented in `crates/tools/src/lib.rs`.
 
-In `crates/tools/src/lib.rs`, declare its file (`pub mod vignetting;`) and add the tool to `TOOLS` (`&vignetting::Vignetting`). Add its operation's parameters to the owners table in [tools/README.md](../tools/README.md#owners-by-operation).
+In `crates/tools/src/processing.rs`, declare its file (`pub mod vignetting;`), and in `crates/tools/src/lib.rs` add the tool to `TOOLS` (`&processing::vignetting::Vignetting`). Add its operation's parameters to the owners table in [tools/README.md](../tools/README.md#owners-by-operation).
 
 ### 5.3 Its invariants
 
@@ -527,7 +527,7 @@ Use the rows above wherever they fit. A widget of its own is needed only where d
 - **The list is closed.** `Widget` in `apertrust-tools` names the painted widgets a definition may use: `Curve`, `ColourWheels`, `Equalizer`, `HueCurve`, `Swatches`, and utilities' own. A tool names one in `Row::Custom` with the controls it edits:
 
   ```rust
-  // crates/tools/src/tone_equalizer.rs, its Advanced tab
+  // crates/tools/src/processing/tone_equalizer.rs, its Advanced tab
   Row::Custom { widget: Widget::Equalizer, controls: &BANDS },
   ```
 
@@ -616,7 +616,7 @@ The long form, with darktable's source map, the spec template and the common pit
 - [ ] `[workspace.dependencies]`, `crates/operations/Cargo.toml`, `OPERATIONS`, `KERNELS` and `crates/operations/order.md`.
 - [ ] Unit tests, naga and order tests pass.
 - [ ] Golden case within tolerance; for a differentiable operation, gradient parameters registered in `ports.rs`; the gradient check passing on the case and with `--synthetic`, every continuous parameter checked or its gap in the spec.
-- [ ] `crates/tools/src/<name>.rs`: definition, `owns`, `bind`; `pub mod <name>;` and its entry in `TOOLS`.
+- [ ] `crates/tools/src/processing/<name>.rs`: definition, `owns`, `bind`; `pub mod <name>;` in `processing.rs` and its entry in `TOOLS`.
 - [ ] Its page from darktable's: tabs, groups, rows, sliders checked with `testing::slider_differences`.
 - [ ] Invariants table on `docs/tools/<name>.md`, each row a test in `crates/tools/tests/<name>.rs`.
 - [ ] Its id in `data/workspaces/default.toml`.

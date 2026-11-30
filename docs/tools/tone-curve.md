@@ -17,7 +17,7 @@ It drives one `rgbcurve` instance. An unedited photo does not run it. It is swit
 - The rows measure at the tool's input and output.
 - Measures and test images are in [README.md](README.md).
 
-**Built: the Luma curve and Preserve colours,** in `crates/tools/src/tone_curve.rs`. The tool renderer draws it with the design system's curve. Its tab is the Default workspace's Adjust, at RGB curve's place: after Haze removal and before RGB levels (decision 38). What is built:
+**Built: the Luma curve and Preserve colours,** in `crates/tools/src/processing/tone_curve.rs`. The tool renderer draws it with the design system's curve. Its tab is the Default workspace's Adjust, at RGB curve's place: after Haze removal and before RGB levels (decision 38). What is built:
 
 - **Controls:** `luma_points` holds the points between the curve's ends, up to 18, x at least 0.0025 apart and as far from the ends (as `rgbcurve` and the curve widget keep them), none by default, the identity. The ends stay at (0, 0) and (1, 1) and are not stored: the binding adds them as the curve's first and last nodes (decision 31). The panel draws them as points that do not move.
 - **Preserve colours:** `preserve_colour` is one choice over six of `rgbcurve`'s norms (`docs/ports/rgbcurve.md`, Tool binding notes): luminance the default, then max RGB, average RGB, sum RGB, norm RGB and basic power, by the port's names (`luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power`).
@@ -56,7 +56,7 @@ A script sends `SetControl` with the whole list, such as `{ tool: "tone_curve", 
 
 Audited against darktable's `src/iop/rgbcurve.c` ([README.md](README.md), Sliders against darktable). Its `gui_init` draws the curve, three lists (the mode, the interpolation and preserve colours) and a toggle, and no slider. The built Luma curve has none either, so there is nothing to compare.
 
-`it_has_no_slider_as_darktable_s_rgb_curve_has_none`, in `crates/tools/src/tone_curve.rs`, holds the definition to that: a slider added to it fails the test until its row of darktable's is written there and here.
+`it_has_no_slider_as_darktable_s_rgb_curve_has_none`, in `crates/tools/src/processing/tone_curve.rs`, holds the definition to that: a slider added to it fails the test until its row of darktable's is written there and here.
 
 ## Invariants
 

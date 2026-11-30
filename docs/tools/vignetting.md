@@ -8,7 +8,7 @@ It is darktable's vignetting in the first pass (decision 2). darktable's page ha
 
 It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters; `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's.
 
-**Status:** built, in `crates/tools/src/vignetting.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Effects, first, before Grain, as [README.md](README.md) orders the tab (decision 38).
+**Status:** built, in `crates/tools/src/processing/vignetting.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Effects, first, before Grain, as [README.md](README.md) orders the tab (decision 38).
 
 - Its rows are tests in `crates/tools/tests/vignetting.rs`, and the panel's in `crates/app/src/tools.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -59,7 +59,7 @@ A script sends `SetControl { tool: "vignette", control: "brightness", value: -0.
 
 Audited against darktable's `src/iop/vignette.c`, its params and `gui_init`, and against its panel as darktable draws it: fall-off start 80.00%, fall-off radius 50.00%, brightness and saturation −0.500, then position / form, the centres +0.000, shape 1.00, the automatic ratio toggle, width/height ratio 1.000, dithering off ([README.md](README.md), Sliders against darktable).
 
-`its_sliders_are_darktable_s`, in `crates/tools/src/vignetting.rs`, holds the definition to this table.
+`its_sliders_are_darktable_s`, in `crates/tools/src/processing/vignetting.rs`, holds the definition to this table.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

@@ -10,7 +10,7 @@ It drives one operation, `hazeremoval` ([../ports/hazeremoval.md](../ports/hazer
 
 darktable's two flags, `compatibility_mode` and `adaptive`, which `gui_changed` sets off and on whenever a slider moves, have no widget and are no parameter of the port. It renders as a new instance does, compatibility mode off and adaptive windows on (rule 12 of [README.md](README.md); the port's Parameters).
 
-**Status:** built, in `crates/tools/src/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust (decision 38): as built, after the Tone equalizer and before the Tone curve; Local contrast, before it, and RGB curve, after it, are planned.
+**Status:** built, in `crates/tools/src/processing/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust (decision 38): as built, after the Tone equalizer and before the Tone curve; Local contrast, before it, and RGB curve, after it, are planned.
 
 - Its rows are tests in `crates/tools/tests/haze_removal.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -43,7 +43,7 @@ The promises, the tooltips, are darktable's in British English: "Amount of haze 
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/hazeremoval.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/haze_removal.rs`, holds the definition to this table.
+Audited against darktable's `src/iop/hazeremoval.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/haze_removal.rs`, holds the definition to this table.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

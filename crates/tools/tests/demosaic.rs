@@ -24,7 +24,7 @@
 //! ```
 //!
 //! D5, the rows following the method as darktable's `gui_changed` shows them, is a unit
-//! test in `crates/tools/src/demosaic.rs`. Every row reads the frame, colorout's output
+//! test in `crates/tools/src/processing/demosaic.rs`. Every row reads the frame, colorout's output
 //! before it is rounded to 8 bits.
 
 #[expect(

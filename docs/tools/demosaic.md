@@ -8,7 +8,7 @@ It is darktable's demosaic in the first pass (decision 2). It has darktable's pa
 
 It drives one operation, `demosaic` ([../ports/demosaic.md](../ports/demosaic.md)), which every raw runs, and owns all twelve of its parameters. Its defaults are the operation's for the photo ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built, in `crates/tools/src/demosaic.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Raw, after Highlight reconstruction and before Input colour profile, in processing order (decision 38; [README.md](README.md)).
+**Status:** built, in `crates/tools/src/processing/demosaic.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Raw, after Highlight reconstruction and before Input colour profile, in processing order (decision 38; [README.md](README.md)).
 
 - Its rows are tests in `crates/tools/tests/demosaic.rs` and the tool's source, and the panel's in `crates/app/src/tools.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -75,7 +75,7 @@ The promises, the tooltips, are darktable's in British English: "How many colour
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/demosaic.c`, its params and `gui_init`, and against its panel as darktable draws it for a Fujifilm X-Trans raw: method Markesteijn 1-pass, color smoothing disabled, the capture sharpen toggle ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/demosaic.rs`, holds the definition to this table. None of these rows shows while its method or capture sharpening is not ported.
+Audited against darktable's `src/iop/demosaic.c`, its params and `gui_init`, and against its panel as darktable draws it for a Fujifilm X-Trans raw: method Markesteijn 1-pass, color smoothing disabled, the capture sharpen toggle ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/demosaic.rs`, holds the definition to this table. None of these rows shows while its method or capture sharpening is not ported.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

@@ -17,7 +17,7 @@
 //! Orientation's invariants (`docs/tools/orientation.md`, Invariants), one test per
 //! row, each named after its row: F0 to F2, F4 and F5. F3, each option written as the
 //! operation's choice, and F6, darktable's buttons, are unit tests in
-//! `crates/tools/src/orientation.rs`. The small
+//! `crates/tools/src/processing/orientation.rs`. The small
 //! raw and the synthetic sweep run on CI's software GPUs. Every row that renders reads
 //! the frame, colorout's output before it is rounded to 8 bits.
 

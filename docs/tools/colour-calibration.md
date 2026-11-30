@@ -8,7 +8,7 @@ It is darktable's color calibration as its page has it, every tab, the CAT tab f
 
 Every colour raw runs the operation (decision 27), so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
-**Status:** built, every tab, in `crates/tools/src/colour_calibration.rs`. It is in `TOOLS` after Exposure. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after White balance and before Exposure (decision 38).
+**Status:** built, every tab, in `crates/tools/src/processing/colour_calibration.rs`. It is in `TOOLS` after Exposure. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after White balance and before Exposure (decision 38).
 
 - As shot is darktable's `reload_defaults`, snapped to daylight or Planckian where darktable snaps ([As shot](#as-shot)).
 - The adaptation is unavailable while as shot in camera is chosen, through `ProcessingTool::available` of the values (decision 30).
@@ -107,7 +107,7 @@ The readout row's text is darktable's `_update_approx_cct` (`:3654-3712`) of the
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/channelmixerrgb.c`, its params and `gui_init`'s `NOTEBOOK_PAGE` ([README.md](README.md), Sliders against darktable). Every slider shows its parameter as it is, with no factor or format, and three digits (`dt_bauhaus_slider_set_digits(…, 3)`, and `dt_bauhaus_slider_new_with_range`'s for the patch scale). `its_sliders_are_darktable_s`, in `crates/tools/src/colour_calibration.rs`, holds the definition to this table.
+Audited against darktable's `src/iop/channelmixerrgb.c`, its params and `gui_init`'s `NOTEBOOK_PAGE` ([README.md](README.md), Sliders against darktable). Every slider shows its parameter as it is, with no factor or format, and three digits (`dt_bauhaus_slider_set_digits(…, 3)`, and `dt_bauhaus_slider_new_with_range`'s for the patch scale). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_calibration.rs`, holds the definition to this table.
 
 | Sliders | darktable: range, soft range | Digits | darktable's step | Apertrust: range, track | Decimals, step | Differs |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -176,7 +176,7 @@ C8 in detail (`crates/tools/tests/colour_calibration.rs`):
 - **The correction,** identity mixer, Take channel mixing into account on, gamut compression and clipping at their defaults: toward (50, 0, 0°) ΔE2000 0.0145 under linear Bradford, 0.0019 CAT16, 0.0143 non-linear Bradford, 0.0000 XYZ; toward (60, 20, 40°) 0.165, 0.0048, 0.406 and 0.0051. Under linear Bradford the patch lands at L 59.82, as darktable's own arithmetic restated in f64 lands it, with its constants or exactly consistent ones: the light the correction solves for has Y 0.9928, not 1, and the render rebuilds it from `x` and `y` at Y 1, so the area's luminance scales by 0.9928 (CAT16's light comes out at Y 0.99999). Under non-linear Bradford its hue lands at 41.2°, darktable's restated in f64 41.19°: the power on its third cone is outside the correction, which solves a linear adaptation.
 - **The measure pick** gives back what the patch renders at within 0.0093 in L, C and h. Against the target itself, CAT16 within 0.005 and XYZ 0.000; linear Bradford 0.18 in L and non-linear Bradford 1.21° in h, the gaps the correction leaves above, so there it gives back where darktable lands the patch, not the target.
 - **A mix** changes the area's luminance, which no light gives back, so darktable's correction maps the chromaticity alone: with a mix and with the same mix normalised, the patch lands on the target's chroma and hue at the lightness the mix gives it within ΔE2000 0.42, its L moved by up to 1.91 (`c8_a_mix_keeps_the_target_s_chromaticity`).
-- **The pick against darktable's arithmetic** restated in f64 (`crates/tools/src/colour_calibration.rs`): correction within 1.4e-7 in `x` and `y` over the four adaptations, three areas, two targets, three mixers and channel mixing on and off; a neutral target gives the area's own chromaticity within 5.8e-5. `chroma_adapt_pixel` is darktable's restated within 2.5e-7 of the largest channel, and the kernel's adaptation within 4.5e-5 (`c8_chroma_adapt_pixel_is_the_kernel_s_adaptation`).
+- **The pick against darktable's arithmetic** restated in f64 (`crates/tools/src/processing/colour_calibration.rs`): correction within 1.4e-7 in `x` and `y` over the four adaptations, three areas, two targets, three mixers and channel mixing on and off; a neutral target gives the area's own chromaticity within 5.8e-5. `chroma_adapt_pixel` is darktable's restated within 2.5e-7 of the largest channel, and the kernel's adaptation within 4.5e-5 (`c8_chroma_adapt_pixel_is_the_kernel_s_adaptation`).
 - **The readout:** D65's light reads daylight at 6504 K; a Planckian 5000 K black body (McCamy's fit reads 5015 K); a Planckian 3000 K daylight, since darktable's daylight below 4000 K is the Planckian and a tie goes to daylight; a light far from both loci invalid; one beyond 25000 K or below 1667 K undefined.
 
 C1 in detail:
