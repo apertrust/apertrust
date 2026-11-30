@@ -52,6 +52,10 @@ Decision 111, planned, JPEG first. Three checks against darktable-cli:
 
 **A format added after the migration,** tiers 2 to 6, is checked on its decode alone against darktable-cli. Its first baselines are rendered at the commit that adds its decoder, by the pipeline whose own baselines pass there. That pull request shows the decode check's numbers on the format's corpus and the renders. A first baseline replaces none, so it needs no decision of its own; every later change to it does.
 
+## Tools on by default turned off
+
+Decision 115, planned with its step 115.5. Six whole-pipeline cases, one per tool on by default turned off: White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX. Each renders a raw.pixls.us sample as `pipeline` does, the tool turned off on Apertrust's side and its module (`temperature`, `highlights`, `flip`, `exposure`, `channelmixerrgb`, `agx`) disabled in darktable-cli's history on darktable's, and passes within the whole pipeline's tolerance (decision 62): a mean ΔE2000 of at most 0.01, at most 0.01% of pixels over 2.3. Each case names a sample the module acts on: a photo its camera recorded turned for Orientation, one with clipped highlights for Highlight reconstruction.
+
 ## Departures from darktable
 
 Decision 63, a rule of the migration. After it, a processing change is a baseline change, and no darktable behaviour is kept behind a harness setting.

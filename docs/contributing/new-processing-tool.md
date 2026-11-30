@@ -46,7 +46,7 @@ flowchart LR
 
 What a tool at its defaults does depends on its kind ([tools/README.md](../tools/README.md#the-rules), rule 4):
 
-- **A tool whose operation every photo runs,** as Exposure, starts at the photo as first shown. At its defaults it sets nothing, and the render is the same as no edit.
+- **A tool whose operation every photo runs,** as Exposure, starts at the photo as first shown. At its defaults it sets nothing, and the render is the same as no edit. Planned (decision 115): it is on by default, as Exposure, turned off and on keeping its values, off leaving its operations out of the plan, or always on (`ProcessingDefinition::always_on`), as the input colour profile, where darktable gives the module no on/off button.
 - **A switched tool,** as Vignetting, is off on a new photo, as darktable leaves its module off. Off, it is never bound and its operation is not planned. Any write of a control turns it on; on, its operations are planned at their own defaults, darktable's new instance, so its render differs from no edit even with every control at its default. Its reset turns it off ([Switched tools](../tools/README.md#switched-tools)).
 
 The engine's session runs the bindings, so the app, the CLI and scripts all see the same tools and send the same commands ([engine.md](../engine.md#the-tool-layer)).

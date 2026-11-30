@@ -129,7 +129,7 @@ Eight principles, following the three parts of the promise. Each one helps choos
 #### 5. Every control keeps to what it says
 
 - Each control is a darktable parameter and does what darktable's does, checked against darktable.
-- A tool that is off leaves the photo untouched, as darktable's does: a tool darktable leaves off on a new photo stays off until one of its controls changes, then works from darktable's own defaults, and its reset turns it off again (architecture decision 32); planned, the person turns it on and off at its header, its values kept while it is off (decision 115). A tool every photo runs is untouched at its defaults.
+- A tool that is off leaves the photo untouched, as darktable's does: a tool darktable leaves off on a new photo stays off until one of its controls changes, then works from darktable's own defaults, and its reset turns it off again (architecture decision 32); planned, the person turns it on and off at its header, its values kept while it is off (decision 115). A tool darktable has on by default, Exposure or White balance, is untouched at its defaults, and planned, can be turned off, skipped as darktable skips it; the four darktable never lets be turned off, the raw's black and white points, demosaicing and the input and output colour profiles, are always on.
 - No control depends on hidden settings or on the order it was used in. These hold now, and are tested.
 - Local work uses the same sliders. Click the subject or the sky, brush, or drag a gradient, then adjust as you would anywhere else; a slider will behave the same on a layer as on the whole photo when layers come.
 - *Rules out:*
