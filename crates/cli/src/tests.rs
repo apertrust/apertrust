@@ -14,20 +14,24 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_engine::edit::EditError;
+use apertrust_engine::edit::{self, Edit, EditError};
+use apertrust_engine::history::{Entry, Note, StepSource, Wrote};
 use apertrust_engine::settings::Source;
+use apertrust_engine::sidecar;
 use apertrust_export::disk::Error as DiskError;
 use apertrust_export::settings::registry::EXPORT_FORMAT;
 use apertrust_export::{Format, jpeg, png};
 use apertrust_library::presets;
-use apertrust_plugin::Value;
-use apertrust_tools::ControlValue;
+use apertrust_plugin::{ImageContext, Value};
 use apertrust_tools::testing::Sample;
+use apertrust_tools::{ControlValue, Mark};
 
 use super::*;
+use crate::edit::{describe, enable, reset_control, reset_param, wrote};
 use crate::export::{destination, destination_failed, format_of};
 use crate::info::{adapter_lines, backends_line};
 use crate::preview::write_file;
+use crate::set_flags::{read_sets, set_controls, set_params};
 use crate::sidecar_edit::{saved_edit, stamp, write_if_unchanged};
 
 const WITH_SAMPLE: &[&dyn ProcessingTool] = &[&Sample];
