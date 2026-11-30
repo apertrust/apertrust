@@ -288,6 +288,10 @@ fn bound_detail(
 /// The tools a command changes: one, by its id; `Some(None)` for every tool, as
 /// `Reset` changes them; `None` for none, as a command off the edit, an operation's
 /// parameter and `RetrySave`.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 fn changed_tool(command: &Command) -> Option<Option<String>> {
     match command {
         Command::SetControl { tool, .. }
@@ -336,6 +340,10 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
 
 /// Whether `command` moves through the history or rewrites it: Undo, Redo, `GoTo`,
 /// Compress, Truncate or Discard History.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 fn history_move(command: &Command) -> bool {
     match command {
         Command::Undo
@@ -1628,6 +1636,10 @@ impl Engine {
         clippy::too_many_lines,
         reason = "one turn of the engine; #891 gives it one rule for the photos a command reaches and a turn accumulator"
     )]
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
+    )]
     fn apply_batch(&mut self, batch: Vec<(Instant, Command)>) -> Vec<Event> {
         let Some(&(since, _)) = batch.first() else {
             return Vec::new();
@@ -1659,6 +1671,10 @@ impl Engine {
             values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
             // colour picker on turns off as its tool changes.
+            #[expect(
+                clippy::wildcard_enum_match_arm,
+                reason = "every other command's tool is changed_tool's, which names each"
+            )]
             let changes: Vec<_> = match &command {
                 Command::Step { commands, .. } => {
                     commands.iter().filter_map(changed_tool).collect()
@@ -1824,11 +1840,10 @@ impl Engine {
                             self.picker_off(&mut events);
                             self.pickers.forget_photo();
                             events.extend(self.rated_closing(&rating));
-                            match change {
-                                Active::Opens(path) => {
-                                    events.extend(self.open(path, self.applied, at));
-                                }
-                                _ => events.extend(self.close_saving()),
+                            if let Active::Opens(path) = change {
+                                events.extend(self.open(path, self.applied, at));
+                            } else {
+                                events.extend(self.close_saving());
                             }
                             (values, render, save, cancelled) = (false, false, false, false);
                             answer = false;
@@ -1949,6 +1964,10 @@ impl Engine {
                     }
                     // Undo or Redo moving over a remembered batch on several photos moves it
                     // on its other photos too (decision 109).
+                    #[expect(
+                        clippy::wildcard_enum_match_arm,
+                        reason = "Undo and Redo alone of the commands this arm names"
+                    )]
                     let redo = match command {
                         Command::Undo => Some(false),
                         Command::Redo => Some(true),
@@ -2233,6 +2252,10 @@ impl Engine {
     /// Applies the edit commands of a batch that arrived after the client dropped its
     /// handle, rendering nothing, up to one that opens another photo or closes this one;
     /// whether it reached one.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
+    )]
     fn apply_edits(&mut self, batch: Vec<(Instant, Command)>) -> bool {
         for (at, command) in batch {
             if matches!(command, Command::Open(_) | Command::Close) {
@@ -2381,6 +2404,10 @@ impl Engine {
     #[expect(
         clippy::too_many_lines,
         reason = "one arm per edit command: the session's classifier, kept whole"
+    )]
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
     )]
     fn apply_command(&mut self, command: Command) -> Result<Effect, SessionError> {
         let (changed, completes) = match command {

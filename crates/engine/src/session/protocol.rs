@@ -563,6 +563,10 @@ impl apertrust_base::settings::Choice for StyleMode {
 /// values are reported after every command on the edit, and such a command ends a
 /// gesture under way, but a `Step` refused as `DefaultSource` or `EmptyStep`, and is
 /// refused on a photo open for viewing only, and on a photo not yet live.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn on_edit(command: &Command) -> bool {
     match command {
         Command::Open(_)
@@ -624,6 +628,10 @@ impl Command {
     /// the most any of its commands needs, each checked against its own, so one holding
     /// [`Command::Reset`] needs [`Access::Person`]. A command naming photos, which can
     /// reach photos that are not open, needs [`Access::Photos`].
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
+    )]
     pub fn access(&self) -> Access {
         match self {
             Command::Open(_) | Command::Close => Access::Photos,
