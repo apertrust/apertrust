@@ -1370,14 +1370,8 @@ impl Shell {
                     components::WarningRow::new(&text).tip(&tip).show(ui)
                 });
         }
-        let at = egui::Rect::from_min_size(ui.cursor().min, egui::Vec2::ZERO);
-        let live = ui.interact(at, ui.scope_id().with("layout moved"), egui::Sense::hover());
-        let said = self.said.as_str();
-        let role = egui::accesskit::Role::Status;
-        live.widget_info(|| egui::WidgetInfo::labeled(role, true, said));
-        (ui.ctx()).accesskit_node_builder(live.id, |node| {
-            node.set_live(egui::accesskit::Live::Polite);
-        });
+        let id = ui.scope_id().with("layout moved");
+        components::announce(ui, id, ui.cursor().min, &self.said);
     }
 
     /// Carries out what the headers drawn this frame asked of the layout

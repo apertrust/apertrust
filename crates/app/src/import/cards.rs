@@ -181,17 +181,7 @@ pub fn opens(chosen: CardConnected, came: Option<PathBuf>, free: bool) -> Option
 /// The card's polite live region at `at`, taking no room: screen readers hear `said`, the
 /// marked card's words, once, as the dot appears; empty while none is.
 pub fn said_region(ui: &egui::Ui, at: egui::Pos2, said: &str) {
-    let at = egui::Rect::from_min_size(at, egui::Vec2::ZERO);
-    let response = ui.interact(
-        at,
-        egui::Id::unique("apertrust card said"),
-        egui::Sense::hover(),
-    );
-    let role = egui::accesskit::Role::Status;
-    response.widget_info(|| egui::WidgetInfo::labeled(role, true, said));
-    (ui.ctx()).accesskit_node_builder(response.id, |node| {
-        node.set_live(egui::accesskit::Live::Polite);
-    });
+    apertrust_ui::components::announce(ui, egui::Id::unique("apertrust card said"), at, said);
 }
 
 #[cfg(test)]

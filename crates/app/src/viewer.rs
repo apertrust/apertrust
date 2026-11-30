@@ -1165,13 +1165,7 @@ pub fn photo_view_words(
 /// keyboard and to screen readers): screen readers hear `said`, the new scale, as it
 /// changes.
 pub fn zoom_live_region(ui: &egui::Ui, at: egui::Pos2, said: &str) {
-    let at = egui::Rect::from_min_size(at, egui::Vec2::ZERO);
-    let response = ui.interact(at, ui.scope_id().with("zoom said"), egui::Sense::hover());
-    let role = egui::accesskit::Role::Status;
-    response.widget_info(|| egui::WidgetInfo::labeled(role, true, said));
-    (ui.ctx()).accesskit_node_builder(response.id, |node| {
-        node.set_live(egui::accesskit::Live::Polite);
-    });
+    components::announce(ui, ui.scope_id().with("zoom said"), at, said);
 }
 
 /// How strongly the position marks show this frame (`docs/gui.md`, Where the view is), the

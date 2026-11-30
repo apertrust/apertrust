@@ -61,7 +61,7 @@ use eframe::egui::{
     self, Color32, CursorIcon, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2,
     vec2,
 };
-use egui::accesskit::{Action, ActionData, CustomAction, Live};
+use egui::accesskit::{Action, ActionData, CustomAction};
 
 use crate::settings::ToolSettings;
 
@@ -1866,14 +1866,7 @@ fn value_said(
 
 /// The polite live region at `at`, saying `text`: a status that takes no room.
 pub fn live_region(ui: &mut egui::Ui, at: Pos2, text: &str) {
-    let response = ui.interact(
-        Rect::from_min_size(at, Vec2::ZERO),
-        photo_id().with("said"),
-        Sense::hover(),
-    );
-    response.widget_info(|| WidgetInfo::labeled(Role::Status, true, text));
-    ui.ctx()
-        .accesskit_node_builder(response.id, |node| node.set_live(Live::Polite));
+    apertrust_ui::components::announce(ui, photo_id().with("said"), at, text);
 }
 
 #[cfg(test)]

@@ -57,7 +57,7 @@ use apertrust_engine::session::{Command, LibraryCommand, LibraryEvent};
 use apertrust_export::variables::{MAX_DEPTH, PatternError};
 use apertrust_ui::components::{
     CellMark, CellPicture, CheckGesture, Checks, GridMessage, SelectButton, Sheet, SheetCell,
-    Summary, ThumbnailSize, grid_whole,
+    Summary, ThumbnailSize, announce, grid_whole,
 };
 use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
@@ -1311,7 +1311,8 @@ impl task::Content for ImportSheet {
             ));
         }
         if let Some(said) = &self.said {
-            announce(ui, said);
+            let id = egui::Id::unique("import listed said");
+            announce(ui, id, ui.max_rect().min, said);
         }
         Shown {
             closed: out.close || started.is_some(),
@@ -1352,20 +1353,6 @@ impl task::Content for ImportSheet {
     fn folder_chosen(&mut self, folder: &Path) {
         self.tool.folder_chosen(folder);
     }
-}
-
-/// `said` in a polite live region of `ui`'s, which screen readers say as it comes.
-fn announce(ui: &egui::Ui, said: &str) {
-    let rect = egui::Rect::from_min_size(ui.max_rect().min, egui::Vec2::ZERO);
-    let status = ui.interact(
-        rect,
-        egui::Id::unique("import listed said"),
-        egui::Sense::hover(),
-    );
-    status.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, said));
-    (ui.ctx()).accesskit_node_builder(status.id, |node| {
-        node.set_live(egui::accesskit::Live::Polite);
-    });
 }
 
 /// What `photo`'s cell says in `words`: its check box's name and description, its tooltip

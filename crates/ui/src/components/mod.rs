@@ -294,6 +294,21 @@ pub fn context_click(ctx: &egui::Context, response: &Response) -> bool {
     response.secondary_clicked() || (mac && response.clicked() && control())
 }
 
+/// `text` in a polite live region `id` at `at`, a status that takes no room: screen
+/// readers say it as it comes and as it changes, never moving the focus. Empty while there
+/// is nothing to say.
+pub fn announce(ui: &egui::Ui, id: egui::Id, at: Pos2, text: &str) {
+    let status = ui.interact(
+        Rect::from_min_size(at, egui::Vec2::ZERO),
+        id,
+        egui::Sense::hover(),
+    );
+    status.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, text));
+    (ui.ctx()).accesskit_node_builder(status.id, |node| {
+        node.set_live(egui::accesskit::Live::Polite);
+    });
+}
+
 /// Whether `response`'s element asked for its menu this frame other than by the pointer
 /// (decision 91): AccessKit's ShowContextMenu for it, or the menu key or Shift+F10 while it
 /// has the focus, each taken out of the frame's input. It tells screen readers the element
