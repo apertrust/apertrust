@@ -62,7 +62,7 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
         .collect();
     // The app's widths: down to 240, opening at the theme's 320.
     let widths = 240.0..=page.available_width().clamp(240.0, 600.0);
-    let width = demo.panel_width.unwrap_or(t.sizes.tools_panel);
+    let width = demo.panel.width.unwrap_or(t.sizes.tools_panel);
     let name = crate::tr(page.ctx(), "tools-panel-width");
     let edge = PanelEdge::new(&name, width, widths).at_start(true);
     let (rect, _) = page.allocate_exact_size(vec2(edge.width(page.ctx()), 560.0), Sense::hover());
@@ -73,31 +73,34 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
     let ui = &mut child;
     ui.set_clip_rect(inside);
     // Find Tool…'s field in the tab bar's place, from ⋮, as the app's; Escape closes it.
-    if let Some(text) = &mut demo.finding {
+    if let Some(text) = &mut demo.panel.finding {
         let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-        let focus = std::mem::take(&mut demo.find_focus);
-        match FindBar::new(text, demo.tab_names).focus(focus).show(ui) {
+        let focus = std::mem::take(&mut demo.panel.find_focus);
+        match FindBar::new(text, demo.panel.tab_names)
+            .focus(focus)
+            .show(ui)
+        {
             Some(FindBarAction::Typed(typed))
             | Some(FindBarAction::OpenFirst { typed: Some(typed) }) => *text = typed,
-            Some(FindBarAction::Close) => demo.finding = None,
+            Some(FindBarAction::Close) => demo.panel.finding = None,
             Some(FindBarAction::OpenFirst { typed: None }) | None if escape => {
-                demo.finding = None;
+                demo.panel.finding = None;
             }
             Some(FindBarAction::OpenFirst { typed: None }) | None => {}
         }
     } else {
         let find = Item::new("find", crate::tr(ui.ctx(), "action-find-tool"));
-        match TabBar::new(&tabs, demo.panel_tab, demo.tab_names)
+        match TabBar::new(&tabs, demo.panel.tab, demo.panel.tab_names)
             .items(vec![find.shortcut("Ctrl+Shift+F").into()])
             .show(ui)
         {
-            Some(TabBarAction::Select(i)) => demo.panel_tab = i,
-            Some(TabBarAction::ShowNames(on)) => demo.tab_names = on,
+            Some(TabBarAction::Select(i)) => demo.panel.tab = i,
+            Some(TabBarAction::ShowNames(on)) => demo.panel.tab_names = on,
             Some(TabBarAction::Customise) => demo.last = "Customise tabs".to_owned(),
             Some(TabBarAction::Menu(_)) => demo.last = "Tab bar menu".to_owned(),
             Some(TabBarAction::Chosen(_)) => {
-                demo.finding = Some(String::new());
-                demo.find_focus = true;
+                demo.panel.finding = Some(String::new());
+                demo.panel.find_focus = true;
             }
             None => {}
         }
@@ -106,11 +109,11 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
 
     // The sections report; the gallery applies what they report after drawing them. It
     // reads H itself, where the app's actions registry would.
-    let (open, exposure_tab) = (demo.open, demo.exposure_tab);
+    let (open, exposure_tab) = (demo.panel.open, demo.panel.exposure_tab);
     let peek = ui.input(|i| i.key_down(egui::Key::H)) && !ui.ctx().text_edit_focused();
     let mut pinned_out = Vec::new();
     let mut scrolling_out = Vec::new();
-    let (view, gradient) = (demo.scopes, &demo.gradient);
+    let (view, gradient) = (demo.scopes.pinned, &demo.scopes.gradient);
     let mut scope_action = None;
     PanelBody::new()
         .pinned(|ui| {
@@ -196,24 +199,24 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
             }
         });
     if let Some(action) = scope_action {
-        demo.scopes.apply(action);
+        demo.scopes.pinned.apply(action);
         demo.last = format!("Scopes: {action:?}");
     }
-    demo.peeking = None;
+    demo.panel.peeking = None;
     for (i, title, out) in pinned_out.into_iter().chain(scrolling_out) {
         for action in out.actions {
             match action {
-                SectionAction::Toggle => demo.open[i] = !demo.open[i],
-                SectionAction::Tab(tab) => demo.exposure_tab = tab,
+                SectionAction::Toggle => demo.panel.open[i] = !demo.panel.open[i],
+                SectionAction::Tab(tab) => demo.panel.exposure_tab = tab,
                 other => demo.last = format!("{title}: {other:?}"),
             }
         }
         if out.peeking {
-            demo.peeking = Some(title);
+            demo.panel.peeking = Some(title);
         }
     }
     if let Some(action) = edge.show(page, rect) {
-        demo.panel_width = match action {
+        demo.panel.width = match action {
             PanelEdgeAction::Resize(width) => Some(width),
             PanelEdgeAction::Reset => None,
         };
@@ -244,5 +247,36 @@ fn exposure_body(ui: &mut Ui, tab: usize) {
                 .no_fill()
                 .show(ui);
         });
+    }
+}
+
+/// The Tools panel's sample state: its width (None for the theme's), its tab, whether tabs
+/// show names, which sections are open, Exposure's tab, and which section is peeking.
+#[derive(Clone, Debug)]
+pub(super) struct PanelDemo {
+    pub(super) width: Option<f32>,
+    tab: usize,
+    tab_names: bool,
+    /// Find Tool…'s text while its field shows in the tab bar's place, from ⋮.
+    finding: Option<String>,
+    /// Whether its field takes the focus this frame, as it opens.
+    find_focus: bool,
+    open: [bool; 8],
+    exposure_tab: usize,
+    peeking: Option<&'static str>,
+}
+
+impl Default for PanelDemo {
+    fn default() -> Self {
+        PanelDemo {
+            width: None,
+            tab: 1,
+            tab_names: true,
+            finding: None,
+            find_focus: false,
+            open: [true, false, false, true, false, false, false, false],
+            exposure_tab: 0,
+            peeking: None,
+        }
     }
 }

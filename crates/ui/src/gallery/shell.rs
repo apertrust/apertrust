@@ -537,12 +537,12 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             .shortcut(ToolbarAction::Menu, "F10")
             .show(ui);
         let anchor = Toolbar::menu_anchor(&ctx);
-        let first = opens && demo.open_menu;
+        let first = opens && demo.shell.open_menu;
         if let Some(anchor) = anchor.filter(|_| first || action == Some(ToolbarAction::Menu)) {
             let mut request = sample_menu(anchor);
             if first {
                 request = request.expanded("view");
-                demo.open_menu = false;
+                demo.shell.open_menu = false;
             }
             popup::open(&ctx, menu, request);
         } else if let Some(action) = action {
@@ -561,10 +561,10 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     }
     ui.add_space(t.spacing.s);
     let image = crate::tr(&ctx, "layer-image");
-    if let Some(action) = ViewerBar::new(&image, demo.zoom)
+    if let Some(action) = ViewerBar::new(&image, demo.shell.zoom)
         .toggles(
             Toggle::new(false, true),
-            Toggle::new(demo.proof, true),
+            Toggle::new(demo.shell.proof, true),
             Toggle::new(false, false),
         )
         .layers(true)
@@ -577,8 +577,8 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         .show(ui)
     {
         match action {
-            ViewerBarAction::ProofMargin => demo.proof = !demo.proof,
-            ViewerBarAction::Zoom(zoom) => demo.zoom = zoom,
+            ViewerBarAction::ProofMargin => demo.shell.proof = !demo.shell.proof,
+            ViewerBarAction::Zoom(zoom) => demo.shell.zoom = zoom,
             other => demo.last = format!("Viewer bar: {other:?}"),
         }
     }
@@ -586,7 +586,7 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     // margin's with its white border, and its caption under it.
     let (slot, _) = ui.allocate_exact_size(vec2(ui.available_width(), 150.0), Sense::hover());
     ui.painter().rect_filled(slot, 0.0, t.colors.photo_surround);
-    let margin = if demo.proof {
+    let margin = if demo.shell.proof {
         Margin::Proof(0.1)
     } else {
         Margin::Points(10.0)
@@ -622,33 +622,60 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             7 => Some(CellStatus::Unreadable("not an Apertrust edit")),
             _ => None,
         },
-        selected: demo.selected.contains(&i),
+        selected: demo.shell.selected.contains(&i),
         picture: None,
         no_preview: false,
         rating: None,
     };
-    let panel = Browser::new(names.len(), demo.active, thumb).show(ui);
+    let panel = Browser::new(names.len(), demo.shell.active, thumb).show(ui);
     if let Some(action) = panel.action {
         match action {
             BrowserAction::Open(i) => {
-                demo.active = Some(i);
-                demo.selected = vec![i];
+                demo.shell.active = Some(i);
+                demo.shell.selected = vec![i];
             }
             BrowserAction::ToggleSelected(i) => {
-                if let Some(k) = demo.selected.iter().position(|&s| s == i) {
-                    demo.selected.remove(k);
+                if let Some(k) = demo.shell.selected.iter().position(|&s| s == i) {
+                    demo.shell.selected.remove(k);
                 } else {
-                    demo.selected.push(i);
+                    demo.shell.selected.push(i);
                 }
             }
             BrowserAction::SelectRange(i) => {
-                let from = demo.active.unwrap_or(i);
-                demo.selected = (from.min(i)..=from.max(i)).collect();
+                let from = demo.shell.active.unwrap_or(i);
+                demo.shell.selected = (from.min(i)..=from.max(i)).collect();
             }
             BrowserAction::ClearSelection => {
-                demo.active = None;
-                demo.selected.clear();
+                demo.shell.active = None;
+                demo.shell.selected.clear();
             }
+        }
+    }
+}
+
+/// The shell's sample state: whether the menu button's menu is to open by itself
+/// ([`Gallery::with_menu_open`](super::Gallery::with_menu_open)), the viewer bar's toggles
+/// and scale, the Browser, and the cursors' well.
+#[derive(Clone, Debug)]
+pub(super) struct ShellDemo {
+    pub(super) open_menu: bool,
+    proof: bool,
+    zoom: Zoom,
+    active: Option<usize>,
+    selected: Vec<usize>,
+    /// The cursors' well's state, as the app keeps it.
+    pub(super) cursors: CursorsDemo,
+}
+
+impl Default for ShellDemo {
+    fn default() -> Self {
+        ShellDemo {
+            open_menu: false,
+            proof: false,
+            zoom: Zoom::Percent(400.0),
+            active: Some(5),
+            selected: vec![5, 6],
+            cursors: CursorsDemo::default(),
         }
     }
 }

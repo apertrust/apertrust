@@ -94,11 +94,6 @@ name = "Exif"
 reason = "One concept: the photo's EXIF as darktable's dt_image_t and the Metadata tool read it, a field per tag"
 
 [[struct]]
-path = "crates/ui/src/gallery.rs"
-name = "Demo"
-reason = "The gallery's sample values, one per control state the wireframe draws; to split with gallery.rs by family of component by #898"
-
-[[struct]]
 path = "crates/ui/src/theme.rs"
 name = "Colors"
 reason = "Declarations of data: the theme's colour tokens, one per role, as the theme files write them"

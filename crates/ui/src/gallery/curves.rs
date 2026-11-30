@@ -30,31 +30,31 @@ use super::Demo;
 pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let width = (ui.available_width() - 2.0 * t.spacing.l) / 3.0;
     let green = [(0.0, 0.0), (0.5, 0.42), (1.0, 1.0)];
-    let (black, white) = demo.levels;
+    let (black, white) = demo.curves.levels;
     let nodes: Vec<(f32, f32)> = std::iter::once((black, 0.0))
-        .chain(demo.curve.iter().copied())
+        .chain(demo.curves.curve.iter().copied())
         .chain(std::iter::once((white, 1.0)))
         .collect();
     let luma = Smooth::through(&nodes);
-    let red = Smooth::through(&demo.red_curve);
+    let red = Smooth::through(&demo.curves.red_curve);
     let (luma_action, red_action) = ui
         .horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.l;
             let luma_action = ui
                 .allocate_ui(vec2(width, width + t.sizes.row), |ui| {
-                    Curve::new("Tone curve, Luma", &demo.curve)
+                    Curve::new("Tone curve, Luma", &demo.curves.curve)
                         .function(&|x| luma.at(x))
                         .ends(black, white)
-                        .histogram(&demo.histogram)
+                        .histogram(&demo.curves.histogram)
                         .max_points(18)
                         .show(ui)
                 })
                 .inner;
             let red_action = ui
                 .allocate_ui(vec2(width, width + t.sizes.row), |ui| {
-                    Curve::new("Tone curve, Red", &demo.red_curve)
+                    Curve::new("Tone curve, Red", &demo.curves.red_curve)
                         .function(&|x| red.at(x))
-                        .levels(demo.red_levels.0, demo.red_levels.1)
+                        .levels(demo.curves.red_levels.0, demo.curves.red_levels.1)
                         .axis(Axis::Log(32.0))
                         .max_points(20)
                         .show(ui)
@@ -72,15 +72,15 @@ pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     for (action, points, levels, name, reset) in [
         (
             luma_action,
-            &mut demo.curve,
-            &mut demo.levels,
+            &mut demo.curves.curve,
+            &mut demo.curves.levels,
             "Luma",
             vec![],
         ),
         (
             red_action,
-            &mut demo.red_curve,
-            &mut demo.red_levels,
+            &mut demo.curves.red_curve,
+            &mut demo.curves.red_levels,
             "Red",
             vec![(0.0, 0.0), (1.0, 1.0)],
         ),
@@ -176,7 +176,7 @@ pub(super) fn equalizers(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let names = [
         "−8 EV", "−7 EV", "−6 EV", "−5 EV", "−4 EV", "−3 EV", "−2 EV", "−1 EV", "+0 EV",
     ];
-    let curve = stand_in_curve(&demo.bands);
+    let curve = stand_in_curve(&demo.curves.bands);
     fn histogram((bins, percentiles): &(Vec<f32>, [f32; 2])) -> MaskHistogram<'_> {
         MaskHistogram {
             bins,
@@ -191,14 +191,17 @@ pub(super) fn equalizers(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             for k in row {
                 let (name, mask) = match k {
                     0 => ("Tone equalizer, nothing measured", None),
-                    1 => ("Tone equalizer, its mask", Some(histogram(&demo.mask))),
+                    1 => (
+                        "Tone equalizer, its mask",
+                        Some(histogram(&demo.curves.mask)),
+                    ),
                     2 => (
                         "Tone equalizer, a mask past both ends",
-                        Some(histogram(&demo.overflowing)),
+                        Some(histogram(&demo.curves.overflowing)),
                     ),
                     _ => ("Tone equalizer, no curve fits", None),
                 };
-                let mut graph = Equalizer::new(name, &demo.bands, &names).histogram(mask);
+                let mut graph = Equalizer::new(name, &demo.curves.bands, &names).histogram(mask);
                 graph = if k == 3 {
                     graph.failed(true)
                 } else {
@@ -213,9 +216,9 @@ pub(super) fn equalizers(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     }
     for action in actions {
         match &action {
-            EqualizerAction::Move { to, .. } => demo.bands.clone_from(to),
-            EqualizerAction::ResetBand(i) => demo.bands[*i] = 0.0,
-            EqualizerAction::Reset => demo.bands = vec![0.0; 9],
+            EqualizerAction::Move { to, .. } => demo.curves.bands.clone_from(to),
+            EqualizerAction::ResetBand(i) => demo.curves.bands[*i] = 0.0,
+            EqualizerAction::Reset => demo.curves.bands = vec![0.0; 9],
         }
         demo.last = format!("Tone equalizer: {action:?}");
     }
@@ -251,7 +254,7 @@ pub(super) fn hue_curve(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let width = (ui.available_width() - t.spacing.l) / 2.0;
     let graph = HueCurve::new(
         "Colour equalizer, curve",
-        &demo.hue_nodes,
+        &demo.curves.hue_nodes,
         &names,
         [-180.0, 180.0],
     )
@@ -262,9 +265,9 @@ pub(super) fn hue_curve(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     .step(1.0);
     if let Some(action) = ui.allocate_ui(vec2(width, 0.0), |ui| graph.show(ui)).inner {
         match &action {
-            HueCurveAction::Move { node, value, .. } => demo.hue_nodes[*node] = *value,
-            HueCurveAction::ResetNode(i) => demo.hue_nodes[*i] = 0.0,
-            HueCurveAction::Reset => demo.hue_nodes = vec![0.0; 8],
+            HueCurveAction::Move { node, value, .. } => demo.curves.hue_nodes[*node] = *value,
+            HueCurveAction::ResetNode(i) => demo.curves.hue_nodes[*i] = 0.0,
+            HueCurveAction::Reset => demo.curves.hue_nodes = vec![0.0; 8],
         }
         demo.last = format!("Colour equalizer: {action:?}");
     }
@@ -291,7 +294,7 @@ fn stand_in_curve(bands: &[f32]) -> Vec<f32> {
 /// A sample of the tone equalizer's mask: 256 bins from −8 EV to +0 EV, a photo's tones
 /// in three humps, or one whose shadows and highlights pile into the end bins, with its
 /// 5th and 95th percentiles in EV.
-pub(super) fn mask_histogram(overflowing: bool) -> (Vec<f32>, [f32; 2]) {
+fn mask_histogram(overflowing: bool) -> (Vec<f32>, [f32; 2]) {
     let hump = |e: f32, at: f32, width: f32| (-(e - at) * (e - at) / (2.0 * width * width)).exp();
     let bins: Vec<f32> = (0..256)
         .map(|k| {
@@ -325,4 +328,45 @@ pub(super) fn mask_histogram(overflowing: bool) -> (Vec<f32>, [f32; 2]) {
     };
     let percentiles = [percentile(0.05), percentile(0.95)];
     (bins, percentiles)
+}
+
+/// The curves' sample values: Tone curve's luminance curve, the points between its ends,
+/// and a histogram; its red curve, on a logarithmic axis, with levels.
+#[derive(Clone, Debug)]
+pub(super) struct CurvesDemo {
+    curve: Vec<(f32, f32)>,
+    levels: (f32, f32),
+    histogram: Vec<f32>,
+    red_curve: Vec<(f32, f32)>,
+    red_levels: (f32, f32),
+    /// The tone equalizer's bands, −8 EV to +0 EV, and its mask's histograms: one that
+    /// fits the bands and one that overflows them at both ends.
+    bands: Vec<f32>,
+    mask: (Vec<f32>, [f32; 2]),
+    overflowing: (Vec<f32>, [f32; 2]),
+    /// The colour equalizer's hue nodes, red to magenta, in degrees.
+    hue_nodes: Vec<f32>,
+}
+
+impl Default for CurvesDemo {
+    fn default() -> Self {
+        CurvesDemo {
+            curve: vec![(0.25, 0.19), (0.72, 0.83)],
+            levels: (0.03, 0.97),
+            // Two humps, as a photo's luminance might have.
+            histogram: (0..96)
+                .map(|i| {
+                    let x = (i as f32 + 0.5) / 96.0;
+                    let hump = |at: f32, width: f32| (-((x - at) / width).powi(2)).exp();
+                    hump(0.28, 0.11) + 0.55 * hump(0.62, 0.16) + 0.04
+                })
+                .collect(),
+            red_curve: vec![(0.0, 0.0), (0.08, 0.14), (0.4, 0.52), (1.0, 1.0)],
+            red_levels: (0.0, 1.0),
+            bands: vec![0.0, 0.15, 0.4, 0.55, 0.45, 0.1, -0.35, -0.7, -0.9],
+            mask: mask_histogram(false),
+            overflowing: mask_histogram(true),
+            hue_nodes: vec![0.0, 0.0, 20.0, 45.0, 0.0, -30.0, 0.0, 0.0],
+        }
+    }
 }

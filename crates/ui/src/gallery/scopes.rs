@@ -19,7 +19,7 @@
 use egui::{Color32, Ui, vec2};
 
 use crate::components::{
-    Clipped, Histogram, HistogramBins, Scope, ScopeView, VectorscopeBins, WaveformBins,
+    Clipped, Histogram, HistogramBins, Scale, Scope, ScopeView, VectorscopeBins, WaveformBins,
 };
 use crate::theme::Theme;
 
@@ -32,16 +32,16 @@ use super::Demo;
 /// nothing measured yet and an app that cannot measure the vectorscope.
 pub(super) fn scopes_in_use(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let width = (ui.available_width() - t.spacing.l) / 2.0;
-    let measured = &demo.clipping;
+    let measured = &demo.scopes.clipping;
     let mut actions = Vec::new();
     for row in [0..2, 2..4, 4..5] {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.l;
             for k in row.clone() {
                 let scopes = if k < 4 {
-                    measured.scopes(demo.in_use[k]).overlays(k < 2)
+                    measured.scopes(demo.scopes.in_use[k]).overlays(k < 2)
                 } else {
-                    Histogram::new(demo.in_use[k]).available(&[
+                    Histogram::new(demo.scopes.in_use[k]).available(&[
                         Scope::Histogram,
                         Scope::Waveform,
                         Scope::Parade,
@@ -58,7 +58,7 @@ pub(super) fn scopes_in_use(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         ui.add_space(t.spacing.l);
     }
     for (k, action) in actions {
-        demo.in_use[k].apply(action);
+        demo.scopes.in_use[k].apply(action);
         demo.last = format!("Scopes {}: {action:?}", k + 1);
     }
 }
@@ -66,7 +66,7 @@ pub(super) fn scopes_in_use(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
 /// The gallery's photo for the scopes: brightness rising across it, from near black to
 /// near white, under a cool sky that warms down to sunlit ground. Its red, green and blue
 /// at a point from 0 to 1 across and down.
-pub(super) fn gradient(x: f32, y: f32) -> [f32; 3] {
+fn gradient(x: f32, y: f32) -> [f32; 3] {
     let value = 0.04 + 0.9 * x.powf(1.4);
     let sky = [0.70, 0.86, 1.0];
     let ground = [1.0, 0.80, 0.55];
@@ -95,7 +95,7 @@ const GRID: usize = 48;
 impl Measured {
     /// Measures a 1024 × 96 photo whose pixel at a point, 0 to 1 across and down, is `pixel`
     /// before it is clipped to the display.
-    pub(super) fn of(pixel: impl Fn(f32, f32) -> [f32; 3]) -> Measured {
+    fn of(pixel: impl Fn(f32, f32) -> [f32; 3]) -> Measured {
         let (width, height) = (1024, 96);
         let bin = |v: f32, n: usize| ((v * n as f32) as usize).min(n - 1);
         let mut histogram: [Vec<f32>; 4] = std::array::from_fn(|_| vec![0.0; BINS]);
@@ -174,5 +174,49 @@ impl Measured {
                 colours: &self.colours,
             })
             .clipped(self.clipped)
+    }
+}
+
+/// The scopes' sample state: a gradient measured, and the same half as bright again from a
+/// lower black, clipping at both ends; the pinned section's view, and the five in use.
+#[derive(Clone, Debug)]
+pub(super) struct ScopesDemo {
+    pub(super) gradient: Measured,
+    clipping: Measured,
+    pub(super) pinned: ScopeView,
+    in_use: [ScopeView; 5],
+}
+
+impl Default for ScopesDemo {
+    fn default() -> Self {
+        ScopesDemo {
+            gradient: Measured::of(gradient),
+            clipping: Measured::of(|x, y| gradient(x, y).map(|c| 1.5 * c - 0.05)),
+            pinned: ScopeView::default(),
+            in_use: [
+                ScopeView {
+                    scale: Scale::Logarithmic,
+                    channels: [true, true, true, true],
+                    highlight_clipping: true,
+                    ..ScopeView::default()
+                },
+                ScopeView {
+                    scope: Scope::Waveform,
+                    ..ScopeView::default()
+                },
+                ScopeView {
+                    scope: Scope::Parade,
+                    ..ScopeView::default()
+                },
+                ScopeView {
+                    scope: Scope::Vectorscope,
+                    ..ScopeView::default()
+                },
+                ScopeView {
+                    scope: Scope::Waveform,
+                    ..ScopeView::default()
+                },
+            ],
+        }
     }
 }
