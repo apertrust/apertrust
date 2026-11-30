@@ -76,7 +76,7 @@ fn an_opened_photo_carries_the_shooting_data_its_decode_read() {
 fn close_while_decoding_lets_nothing_of_the_open_go_live() {
     let gpu = gpu();
     let (session, wakes) = start_with(&gpu, &[], synthetic);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldDecode(hold));
     session.send(Command::Resize {
         width: 40,
@@ -114,7 +114,7 @@ fn close_while_decoding_lets_nothing_of_the_open_go_live() {
 fn close_while_decoding_cancels_the_open_s_job() {
     let path = scratch("close-decoding");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([
         Command::HoldDecode(hold),
         Command::Resize {
@@ -228,7 +228,7 @@ fn a_rating_batch_at_the_drop_is_refused_while_the_photo_opens() {
     let path = scratch("drop-not-live");
     let other = scratch("drop-not-live-other");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::HoldDecode(hold)]);
     driven.run([
         Command::Open(path.clone()),
@@ -264,7 +264,7 @@ fn a_rating_batch_at_the_drop_is_refused_while_the_photo_opens() {
 fn a_command_on_the_edit_before_the_photo_is_live_is_refused_and_writes_nothing() {
     let path = scratch("not-live");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::HoldDecode(hold)]);
     driven.run([
         Command::Open(path.clone()),
@@ -342,7 +342,7 @@ fn a_newer_open_cancels_the_older_whose_decode_runs_alone_and_is_never_uploaded(
     let first = scratch("switch-first");
     let second = scratch("switch-second");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([
         Command::HoldDecode(hold),
         Command::Resize {
@@ -386,7 +386,7 @@ fn a_newer_open_cancels_the_older_whose_decode_runs_alone_and_is_never_uploaded(
 fn a_cancelled_open_waiting_for_the_decode_slot_decodes_nothing() {
     let paths = ["switch-a", "switch-b", "switch-c"].map(scratch);
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([
         Command::HoldDecode(hold),
         Command::Resize {
@@ -421,7 +421,7 @@ fn a_cancelled_open_waiting_for_the_decode_slot_decodes_nothing() {
 fn reopening_a_photo_while_it_opens_opens_it_again() {
     let path = scratch("reopen");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([
         Command::HoldDecode(hold),
         Command::Resize {
@@ -456,7 +456,7 @@ fn reopening_a_photo_while_it_opens_opens_it_again() {
 fn an_open_job_that_ends_early_fails_its_open() {
     let path = scratch("ends-early");
     let mut driven = Driven::new(&[&Sample]);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::HoldDecode(hold)]);
     let open = driven.engine.applied + 1;
     driven.run([Command::Open(path.clone())]);
@@ -523,7 +523,7 @@ fn a_photo_still_opening_is_exported_from_its_file() {
             .live_among(std::slice::from_ref(&path))
             .is_some()
     );
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::HoldDecode(hold), Command::Open(path.clone())]);
     begun.recv_timeout(TEST_WAIT).expect("the decode begins");
     driven.pump(|engine, _| engine.open.is_some());

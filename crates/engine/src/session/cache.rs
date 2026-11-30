@@ -155,7 +155,7 @@ pub(crate) struct Upkeep {
     hold: Arc<Mutex<()>>,
     /// Set by a test to hold the walk for the sizes before each subfolder.
     #[cfg(test)]
-    walk_hold: Arc<Mutex<Option<crate::export_job::testing::Hold>>>,
+    walk_hold: Arc<Mutex<Option<crate::testing::Hold>>>,
 }
 
 /// Puts eviction back to idle should a job's body panic, so the next request adds one.
@@ -541,7 +541,7 @@ impl Upkeep {
         &self,
         kind: Kind,
         tell: Tell,
-        #[cfg(test)] hold: Option<crate::export_job::testing::Hold>,
+        #[cfg(test)] hold: Option<crate::testing::Hold>,
     ) -> Job {
         let upkeep = self.clone();
         let title = Message::new("job-cache-clear").with("kind", kind.id());

@@ -465,7 +465,7 @@ pub(crate) struct Run {
     pub retries: Retries,
     /// Holds the job's first render step for a test.
     #[cfg(test)]
-    pub hold: Option<testing::Hold>,
+    pub hold: Option<crate::testing::Hold>,
 }
 
 /// Where an export's photos stand in the export first asked for, so that a retry of some
@@ -524,7 +524,7 @@ struct Handing<'a, 'b> {
     live_frame: &'a AtomicBool,
     /// Holds the first render's step for a test, and tells it the strips chosen.
     #[cfg(test)]
-    hold: Option<testing::Hold>,
+    hold: Option<crate::testing::Hold>,
 }
 
 impl Hand for Handing<'_, '_> {
@@ -1045,12 +1045,11 @@ fn write(
 #[cfg(test)]
 pub(crate) mod testing {
     use std::path::Path;
-    use std::sync::mpsc::{self, Receiver, Sender};
-    use std::sync::{Arc, Mutex, PoisonError};
 
     use crate::gpu::GpuContext;
     use crate::jobs::{GpuTask, Step};
     use crate::sidecar;
+    use crate::testing::Hold;
 
     /// An export's path of `rest` in `folder`, its folders written with `/`: a path reads
     /// `\` as an escape, so Windows' own separator would vanish, as in darktable.
@@ -1091,108 +1090,6 @@ pub(crate) mod testing {
             file.copies.push(copy);
         }
         std::fs::write(&path, file.to_xml()).unwrap();
-    }
-
-    /// Holds the first step of an export's render, on the engine thread, as a long step
-    /// would: it tells the test it has begun, then waits for the test's permit, or for the
-    /// permit's sender to drop. Or, made by [`Hold::refusing`], holds nothing and has the
-    /// GPU refuse every render that reads a tile back. Made [`Hold::telling_strips`], it
-    /// also tells the strip each photo's operations before the tiles were planned with.
-    #[derive(Debug, Clone)]
-    pub struct Hold {
-        began: Sender<()>,
-        permit: Arc<Mutex<Receiver<()>>>,
-        refuse: bool,
-        strips: Option<Sender<Option<u64>>>,
-        last_chunk: bool,
-    }
-
-    impl PartialEq for Hold {
-        fn eq(&self, other: &Self) -> bool {
-            Arc::ptr_eq(&self.permit, &other.permit)
-        }
-    }
-
-    impl Hold {
-        /// The hold, what it tells as it begins, and its permit.
-        pub fn new() -> (Hold, Receiver<()>, Sender<()>) {
-            let (began, begun) = mpsc::channel();
-            let (permit, permits) = mpsc::channel();
-            let permit_lock = Arc::new(Mutex::new(permits));
-            let hold = Hold {
-                began,
-                permit: permit_lock,
-                refuse: false,
-                strips: None,
-                last_chunk: false,
-            };
-            (hold, begun, permit)
-        }
-
-        /// This hold, given to a folder's reading, holding it once its last chunk or its
-        /// failure is claimed, before it is sent, in place of before it begins.
-        pub fn holding_last_chunk(self) -> Hold {
-            Hold {
-                last_chunk: true,
-                ..self
-            }
-        }
-
-        pub(crate) fn holds_last_chunk(&self) -> bool {
-            self.last_chunk
-        }
-
-        /// This hold, telling through what it returns, for each photo in turn, the strip
-        /// its operations before the tiles were planned with ([`crate::export::Hand::strip`]).
-        pub fn telling_strips(self) -> (Hold, Receiver<Option<u64>>) {
-            let (strips, told) = mpsc::channel();
-            let strips = Some(strips);
-            (Hold { strips, ..self }, told)
-        }
-
-        pub(crate) fn chose(&self, strip: Option<u64>) {
-            if let Some(strips) = &self.strips {
-                let _ = strips.send(strip);
-            }
-        }
-
-        /// A hold that refuses every render reading a tile back ([`Refused`]).
-        pub fn refusing() -> Hold {
-            let (hold, _, _) = Hold::new();
-            Hold {
-                refuse: true,
-                ..hold
-            }
-        }
-
-        pub(crate) fn refuses(&self) -> bool {
-            self.refuse
-        }
-
-        pub(crate) fn wait(&self) {
-            let _ = self.began.send(());
-            let _ = self
-                .permit
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .recv();
-        }
-
-        /// [`Hold::wait`], ending early once `cancelled` answers true, as a job's cancel
-        /// ends a wait: false then.
-        pub(crate) fn wait_unless(&self, cancelled: impl Fn() -> bool) -> bool {
-            let _ = self.began.send(());
-            let permit = self.permit.lock().unwrap_or_else(PoisonError::into_inner);
-            loop {
-                if cancelled() {
-                    return false;
-                }
-                match permit.recv_timeout(std::time::Duration::from_millis(5)) {
-                    Err(mpsc::RecvTimeoutError::Timeout) => {}
-                    Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => return true,
-                }
-            }
-        }
     }
 
     /// A GPU task whose first step waits for its hold first.
@@ -1631,7 +1528,7 @@ mod tests {
         let photos = ["a.ARW", "b.ARW", "c.ARW"].map(|name| folder.join(name));
         let out = folder.join("out");
         let mut client = Client::start(&gpu);
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         let (hold, strips) = hold.telling_strips();
         client.send(Command::HoldExport(hold));
         let command = client.send(export(&[&photos[0], &photos[1], &photos[2]], &out));
@@ -1718,7 +1615,7 @@ mod tests {
         let out = folder.join("out");
         let photo = folder.join("a.ARW");
         let mut client = Client::start(&gpu);
-        client.send(Command::HoldExport(testing::Hold::refusing()));
+        client.send(Command::HoldExport(crate::testing::Hold::refusing()));
         let command = client.send(export(&[&photo], &out));
         let job = client.job(command);
         let own = client.ended(job);
@@ -1754,7 +1651,7 @@ mod tests {
         let gpu = gpu();
         let folder = scratch("cancel");
         let mut client = Client::start(&gpu);
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         client.send(Command::HoldExport(hold));
         let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
         let command = client.send(export(&[&photos[0], &photos[1]], &folder));
@@ -1806,7 +1703,7 @@ mod tests {
         let gpu = gpu();
         let folder = scratch("cancel-failed");
         let mut client = Client::start(&gpu);
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         client.send(Command::HoldExport(hold));
         let photos = [folder.join("broken.ARW"), folder.join("a.ARW")];
         let command = client.send(export(&[&photos[0], &photos[1]], &folder));
@@ -1897,7 +1794,7 @@ mod tests {
         let gpu = gpu();
         let folder = scratch("dropped");
         let client = Client::start(&gpu);
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         client.send(Command::HoldExport(hold));
         let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
         client.send(export(&[&photos[0], &photos[1]], &folder));
@@ -1924,7 +1821,7 @@ mod tests {
         let gpu = gpu();
         let folder = scratch("queued");
         let mut client = Client::start(&gpu);
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         client.send(Command::HoldExport(hold));
         let first = client.send(export(&[&folder.join("a.ARW")], &folder));
         let second = client.send(export(&[&folder.join("b.ARW")], &folder));
@@ -2277,7 +2174,7 @@ mod tests {
         // The drag's value, done, and so saved.
         let sent = client.send(brightness(0.5, true));
         client.until(|e| matches!(e, Event::Saved { through, .. } if *through >= sent));
-        let (hold, begun, permit) = testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         client.send(Command::HoldExport(hold));
         let out = folder.join("held");
         let command = client.send(export(&[&live], &out));

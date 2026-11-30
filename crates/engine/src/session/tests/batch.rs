@@ -656,7 +656,7 @@ fn undo_batch_while_the_active_photo_opens_takes_it_back_once_live() {
     until_let_go(&mut driven);
     driven.writes();
     let batch = driven.engine.remembered.back().unwrap().batch.id;
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::HoldDecode(hold)]);
     driven.run([Command::Open(others[0].clone())]);
     driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::History(_))));

@@ -40,8 +40,6 @@ use thiserror::Error;
 use super::{BatchEvent, Selection, SelectionCommand, facts, library};
 use crate::compute::{ComputeError, Timings};
 use crate::edit::EditError;
-#[cfg(test)]
-use crate::export_job;
 use crate::export_job::ExportStatus;
 use crate::export_preview::ExportPreview;
 use crate::gpu::GpuContext;
@@ -515,43 +513,43 @@ pub enum Command {
     /// Holds the first render step of each photo of the next export for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldExport(export_job::testing::Hold),
+    HoldExport(crate::testing::Hold),
     /// Holds the next export preview before it looks, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldPreview(export_job::testing::Hold),
+    HoldPreview(crate::testing::Hold),
     /// Holds the next summary before it is built, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldSummary(export_job::testing::Hold),
+    HoldSummary(crate::testing::Hold),
     /// Holds the next folder's reading before it begins, or the job of the next photos opened
     /// alone once it has sent their edit states, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldFolder(export_job::testing::Hold),
+    HoldFolder(crate::testing::Hold),
     /// Holds the next tree's walk once its root is listed, before it walks, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldWalk(export_job::testing::Hold),
+    HoldWalk(crate::testing::Hold),
     /// Holds each thumbnail the next [`LibraryCommand::Thumbnails`] or
     /// [`LibraryCommand::PhotoThumbnails`] asks for before it is read, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldThumbnails(export_job::testing::Hold),
+    HoldThumbnails(crate::testing::Hold),
     /// Holds the next open's decode, the decode slot taken, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldDecode(export_job::testing::Hold),
+    HoldDecode(crate::testing::Hold),
     /// Cuts the next live frame at Fit before each pass and holds it once its first chunk
     /// is submitted, before the next, for a test (decision 112).
     #[cfg(test)]
     #[serde(skip)]
-    HoldChunks(export_job::testing::Hold),
+    HoldChunks(crate::testing::Hold),
     /// Holds the next [`CacheCommand::Clear`] at each progress it tells, before each
     /// removal, for a test.
     #[cfg(test)]
     #[serde(skip)]
-    HoldClear(export_job::testing::Hold),
+    HoldClear(crate::testing::Hold),
 }
 
 /// What a client must be granted to send a command (decision 108): five scopes, each

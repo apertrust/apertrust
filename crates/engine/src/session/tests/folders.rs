@@ -149,7 +149,7 @@ fn a_new_root_or_a_close_cancels_the_walk_and_a_folder_inside_starts_none() {
     let (session, wakes) = start_with(&gpu, &[], synthetic);
     let mut events = Vec::new();
     for close in [false, true] {
-        let (hold, begun, permit) = export_job::testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         session.send(Command::HoldWalk(hold));
         let held = session.send(open_folder(&folder));
         begun.recv_timeout(TEST_WAIT).expect("the walk begins");
@@ -189,7 +189,7 @@ fn the_walk_waits_for_the_root_s_reading() {
     let gpu = gpu();
     let (folder, path) = photo_folder("library-walk-waits");
     let (session, wakes) = start_with(&gpu, &[], synthetic);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let open = session.send(open_folder(&folder));
     begun.recv_timeout(TEST_WAIT).expect("the reading begins");
@@ -221,7 +221,7 @@ fn dropping_the_session_mid_walk_returns_promptly() {
     let gpu = gpu();
     let (folder, path) = photo_folder("library-walk-drop");
     let (session, _wakes) = start_with(&gpu, &[], synthetic);
-    let (hold, begun, _permit) = export_job::testing::Hold::new();
+    let (hold, begun, _permit) = crate::testing::Hold::new();
     session.send(Command::HoldWalk(hold));
     session.send(open_folder(&folder));
     begun.recv_timeout(TEST_WAIT).expect("the walk begins");
@@ -369,7 +369,7 @@ fn a_new_open_or_a_close_cancels_a_subfolders_job_under_way() {
         follow(&session, &wakes, &mut events, open, ended);
         events.clear();
         // Held as it begins, with the hold no reading takes before it.
-        let (hold, begun, permit) = export_job::testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         session.send(Command::HoldFolder(hold));
         let asked = session.send(Command::Library(LibraryCommand::Subfolders {
             folder: day.clone(),
@@ -406,7 +406,7 @@ fn a_second_open_cancels_the_first_and_a_close_the_second() {
     let mut events = Vec::new();
 
     // The first reading is held as it begins, so the second open finds it running.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let first = session.send(open_folder(&folder));
     begun
@@ -448,7 +448,7 @@ fn a_second_open_cancels_the_first_and_a_close_the_second() {
     );
 
     // A close answers at once, and the reading it cancels sends nothing.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let third = session.send(open_folder(&folder));
     begun
@@ -529,7 +529,7 @@ fn thumbnails_are_read_newest_first_once_each_and_none_after_a_close() {
     // Every worker held by a thumbnail of its own, then three more queued, the first
     // asked on top; asked again, the last moves above them, and one being read is not
     // read again.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     session.send(thumbnails(&held));
     for _ in 0..workers {
@@ -570,7 +570,7 @@ fn thumbnails_are_read_newest_first_once_each_and_none_after_a_close() {
     assert_eq!(each, all, "each photo once");
 
     // A close drops those held and those queued: none is told.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     let reopen = session.send(open_folder(&folder));
     follow(&session, &wakes, &mut events, reopen, ended);
@@ -646,7 +646,7 @@ fn photos_alone_s_thumbnails_come_under_their_paths_and_none_after_a_close() {
 
     // Held as they begin, then let go: one each, under its own path, in no open's
     // number, since none was sent.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     session.send(ask(256));
     begun.recv_timeout(TEST_WAIT).expect("a thumbnail begins");
@@ -662,7 +662,7 @@ fn photos_alone_s_thumbnails_come_under_their_paths_and_none_after_a_close() {
     // Held again, then a close: those held and those queued are dropped, none told.
     // At another size, so no job is dropped as equal to one of the first ask's still
     // ending after it told its photo.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     session.send(ask(128));
     for _ in 0..workers.min(2) {

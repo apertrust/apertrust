@@ -1944,7 +1944,7 @@ fn every_command_states_its_access() {
         note: None,
         commands,
     };
-    let hold = || export_job::testing::Hold::new().0;
+    let hold = || crate::testing::Hold::new().0;
     let (told, _heard) = std::sync::mpsc::channel();
     let rows = [
         (Command::Open(photo()), Access::Photos),

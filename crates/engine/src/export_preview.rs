@@ -257,7 +257,7 @@ pub(crate) struct Run {
     pub outbox: Outbox,
     /// Holds the job before it looks, for a test.
     #[cfg(test)]
-    pub hold: Option<crate::export_job::testing::Hold>,
+    pub hold: Option<crate::testing::Hold>,
 }
 
 /// The job that previews `run`'s export: no progress, no GPU.
@@ -615,10 +615,11 @@ mod tests {
     use apertrust_tools::testing::{self as tools, Sample};
 
     use super::*;
-    use crate::export_job::testing::{Hold, path_in};
+    use crate::export_job::testing::path_in;
     use crate::gpu::{GpuContext, GpuOptions};
     use crate::session::open::{self, Metadata, Mosaic};
     use crate::session::{Command, Session, SessionError, TEST_WAIT, ViewOptions};
+    use crate::testing::Hold;
 
     const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 

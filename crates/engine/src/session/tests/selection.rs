@@ -289,7 +289,7 @@ fn photos_opened_alone_are_the_collection() {
     // Closed, C stays selected.
     let close = session.send(Command::Close);
     told_paths(&session, &wakes, &[&c], None, close);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     session.send(alone(&[c.clone(), here_a.clone()]));
     begun
@@ -535,7 +535,7 @@ fn a_listing_cancelled_leaves_the_folder_with_no_photo() {
         add,
     );
     // Listed again, held before it reads, and cancelled.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let again = session.send(open_folder(&folder));
     let added = |e: &Event| matches!(e, Event::Job { event: JobEvent::Added { .. }, command: Some(c) } if *c == again);
@@ -607,7 +607,7 @@ fn a_cancel_after_the_last_chunk_was_sent_keeps_the_listing() {
         height: 48,
     });
     // The reading held with its last chunk claimed, before it sends it.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold.holding_last_chunk()));
     let open = session.send(open_folder(&folder));
     let added = |e: &Event| matches!(e, Event::Job { event: JobEvent::Added { .. }, command: Some(c) } if *c == open);
@@ -651,7 +651,7 @@ fn a_command_and_a_chunk_in_one_batch_apply_in_the_order_sent() {
     // A open, so the engine renders, and waits at the gate, as the test holds it.
     let a = folder.join("A.ARW");
     open_live(&session, &wakes, &a);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let open = session.send(open_folder(&folder));
     begun.recv_timeout(TEST_WAIT).expect("the reading begins");
@@ -845,7 +845,7 @@ fn a_cancel_queued_as_the_handle_drops_counts_only_when_taken() {
         }
         let mut permit = None;
         let job = if taken {
-            let (hold, begun, go) = export_job::testing::Hold::new();
+            let (hold, begun, go) = crate::testing::Hold::new();
             session.send(Command::HoldFolder(hold));
             let again = session.send(open_folder(&folder));
             let events = until(&session, &wakes, added(again));
