@@ -821,7 +821,7 @@ fn an_unpinned_tool_s_header_is_scrolled_into_view() {
     }
     harness.run();
     let last = *effects_order(&harness).last().unwrap();
-    let title = tool_panel::header::title(&translator(&harness.ctx), last);
+    let title = tool_panel::tool_title(&translator(&harness.ctx), last);
     harness
         .get_by_role_and_label(Role::Button, &title)
         .scroll_to_me();
@@ -1105,16 +1105,16 @@ fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
     assert!(focused(&harness, "Grain"));
     // The last: the one before it.
     let last = *effects_order(&harness).last().unwrap();
-    let title = tool_panel::header::title(&translator(&harness.ctx), last);
+    let title = tool_panel::tool_title(&translator(&harness.ctx), last);
     let before = effects_order(&harness);
     hide(&mut harness, &title);
     let previous = before[before.len() - 2];
-    let previous = tool_panel::header::title(&translator(&harness.ctx), previous);
+    let previous = tool_panel::tool_title(&translator(&harness.ctx), previous);
     assert!(focused(&harness, &previous));
     // Scopes alone at last: the tab's icon, drawn disabled once the tab holds nothing,
     // so ⋮.
     for tool in effects_order(&harness) {
-        let title = tool_panel::header::title(&translator(&harness.ctx), tool);
+        let title = tool_panel::tool_title(&translator(&harness.ctx), tool);
         hide(&mut harness, &title);
     }
     hide(&mut harness, "Scopes");

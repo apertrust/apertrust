@@ -161,7 +161,7 @@ pub fn add_entry(tr: &Translator, placed: &[&str]) -> popup::Entry {
     let tools: Vec<popup::Entry> = (tools.into_iter())
         .map(|tool| {
             let id = format!("{TOOLBAR_ADD}{ADDED}tool-{tool}");
-            let title = crate::tool_panel::header::title(tr, tool);
+            let title = crate::tool_panel::tool_title(tr, tool);
             popup::Submenu::new(id, title, of(Kind::Tool(tool))).into()
         })
         .collect();

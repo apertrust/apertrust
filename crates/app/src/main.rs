@@ -1604,7 +1604,7 @@ impl Shell {
         let words = translator(ctx);
         let tool = change.tool().unwrap_or_default();
         let mut args = apertrust_ui::i18n::Args::new();
-        args.set("tool", tool_panel::header::title(&words, tool));
+        args.set("tool", tool_panel::tool_title(&words, tool));
         let at = |id: &str| self.workspace.position(id);
         let tab = |id: &str| match at(id).and_then(|at| self.workspace.tab(at)) {
             Some(tab) => tab_name(ctx, tab),
@@ -2877,7 +2877,7 @@ impl Shell {
                     // A tool's own action is prefixed by its tool's title, as its tooltip is.
                     let name = match placed.kind {
                         toolbar::Kind::Tool(tool) if id.starts_with("tool-") => {
-                            format!("{}: {name}", tool_panel::header::title(&words, tool))
+                            format!("{}: {name}", tool_panel::tool_title(&words, tool))
                         }
                         _ => name,
                     };
@@ -3535,7 +3535,7 @@ impl Shell {
         let listed: Vec<menus::AddTool> = (self.workspace.addable(tab, shown)?.into_iter())
             .map(|(tool, at)| menus::AddTool {
                 tool,
-                name: tool_panel::header::title(&words, tool),
+                name: tool_panel::tool_title(&words, tool),
                 place: match at.and_then(|at| self.workspace.tab(at)) {
                     Some(holding) => tab_name(ctx, holding),
                     None => hidden.clone(),
@@ -5522,7 +5522,7 @@ impl App {
         };
         let words = apertrust_ui::translator(ctx);
         if tool == export::ID || tool == metadata::ID {
-            let title = words.text(&format!("section-{tool}"));
+            let title = tool_panel::tool_title(&words, tool);
             let taken = || presets::taken_settings(&folder, tool, &words);
             match item {
                 presets::Item::Save | presets::Item::Rename(_) => {
@@ -6528,7 +6528,7 @@ impl App {
             ..PhotosDrawn::default()
         };
         let words = translator(ui.ctx());
-        let titles = |id: &str| styles::tool::title(&words, id);
+        let titles = |id: &str| tool_panel::tool_title(&words, id);
         let ((photo_open, view_only), takes) = styles::drawn_for(&self.mirror);
         // With several selected, a style is applied to all of them, the active photo open
         // for viewing only among them skipped and named (decision 109).

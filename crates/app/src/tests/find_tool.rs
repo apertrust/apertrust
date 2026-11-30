@@ -397,7 +397,7 @@ fn the_tools_found_scroll_apart_from_the_tab() {
     find_field(&harness).type_text("o");
     harness.run();
     let first = harness.state().shell.find.as_ref().unwrap().found().order[0];
-    let first = tr(&harness.ctx, &find::title(first));
+    let first = tr(&harness.ctx, &tool_panel::title_message(first));
     let before = top(&harness, &first);
     harness.get_by_role_and_label(Role::Button, &first).hover();
     harness.event(egui::Event::MouseWheel {
@@ -476,7 +476,10 @@ fn down_twice_in_a_row_goes_to_the_second_tool_found() {
     find_field(&harness).type_text("o");
     harness.run();
     let order = &harness.state().shell.find.as_ref().unwrap().found().order;
-    let (first, second) = (find::title(order[0]), find::title(order[1]));
+    let (first, second) = (
+        tool_panel::title_message(order[0]),
+        tool_panel::title_message(order[1]),
+    );
     let (first, second) = (tr(&harness.ctx, &first), tr(&harness.ctx, &second));
     // Each ↓'s press and release in one frame, the frames back to back.
     let down = |harness: &mut Harness<'_, Editing>| {
@@ -519,7 +522,7 @@ fn down_from_the_field_scrolls_the_first_header_back_into_view() {
     find_field(&harness).type_text("o");
     harness.run();
     let first = harness.state().shell.find.as_ref().unwrap().found().order[0];
-    let first = tr(&harness.ctx, &find::title(first));
+    let first = tr(&harness.ctx, &tool_panel::title_message(first));
     let below = find_field(&harness).rect().bottom();
     harness.get_by_role_and_label(Role::Button, &first).hover();
     harness.event(egui::Event::MouseWheel {

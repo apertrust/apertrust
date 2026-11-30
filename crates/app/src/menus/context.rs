@@ -598,10 +598,7 @@ pub(super) fn name(place: Place, target: &Target, tr: &Translator) -> String {
         (Place::Open(apertrust_tools::Place::Thumbnail), _) => tr.text("context-menu-thumbnail"),
         (Place::Open(apertrust_tools::Place::Options), target) => {
             let tool = match target {
-                Target::Tool(id) if apertrust_tools::utility::utility(id).is_some() => {
-                    tr.text(&format!("section-{id}"))
-                }
-                Target::Tool(tool) => tr.text(&apertrust_tools::messages::title(tool)),
+                Target::Tool(id) => crate::tool_panel::tool_title(tr, id),
                 _ => String::new(),
             };
             let mut args = Args::new();

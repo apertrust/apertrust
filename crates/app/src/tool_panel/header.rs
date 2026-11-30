@@ -306,15 +306,6 @@ fn moves(ui: &egui::Ui, tool: &'static str, out: &parts::SectionOutput, placing:
     });
 }
 
-/// The title of the tool or utility `id`, in `words`: a utility's `section-<id>`, a
-/// processing tool's its own message.
-pub fn title(words: &Translator, id: &str) -> String {
-    match utility::utility(id) {
-        Some(_) => words.text(&format!("section-{id}")),
-        None => words.text(&messages::title(id)),
-    }
-}
-
 /// What a utility's ↺ is called, `title` its title: for what it resets, "Reset edit" for
 /// the one that runs Reset Edit, History's; its own, `<id>-reset`, for a utility whose ↺ is
 /// its own, as Export's; otherwise "Reset" and its title.

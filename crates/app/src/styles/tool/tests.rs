@@ -342,7 +342,7 @@ fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Dr
                     words: &words,
                     commands: &mut commands,
                 };
-                let titles = |id: &str| title(&words, id);
+                let titles = |id: &str| crate::tool_panel::tool_title(&words, id);
                 let mut tool = StylesTool {
                     listed: &state.listed,
                     applied: state.applied.as_deref(),
