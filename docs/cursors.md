@@ -26,7 +26,7 @@ A cursor decides what a press on the photo does. One is chosen at a time: Select
 - **No series with one cursor:** another photo ends the picker, as darktable's. Its area is kept, so the next photo (Space or →, from anywhere but the picker's focused area, whose keys move it), then the same picker chosen again (its key, as White balance's K, or its face in the well), picks the same place on it, at once.
 - **Choosing a picker cursor leaves the Tools panel as it is:** its tool's section is not scrolled to or opened. The label on the area and the pointer's badge say whose picker it is ([pickers.md](pickers.md#on-the-photo)).
 - **Select at every start.** The chosen cursor is never saved; each group's active cursor, the one its face shows, is kept for the run, the group's first at start.
-- **A picker cursor whose picker cannot turn on** is never chosen: the photo not yet live or open for viewing only, a tool hidden by the History tab's eye, Exposure's picker toward a reference with none set. Its face and its list item are drawn disabled, their tooltips saying why, as its picker button is.
+- **A picker cursor whose picker cannot turn on** is never chosen: the photo not yet live or open for viewing only, a tool hidden from the view (`Hide`, for H's planned peek), Exposure's picker toward a reference with none set. Its face and its list item are drawn disabled, their tooltips saying why, as its picker button is.
 - **Another cursor that cannot act** stays chosen. A press then does nothing, the pointer over the photo is the not-allowed one, and the cursor's tooltip says why.
 
 ## The groups
