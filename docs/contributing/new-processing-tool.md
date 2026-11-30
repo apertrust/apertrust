@@ -129,8 +129,8 @@ static MANIFEST: Manifest = Manifest {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("scale", 80.0, 0.0, 200.0),
-        float("brightness", -0.5, -1.0, 1.0),
+        Param::float("scale", 80.0, 0.0, 200.0),
+        Param::float("brightness", -0.5, -1.0, 1.0),
         // …
         Param { name: "unbound", kind: Kind::Bool { default: true } },
     ],
@@ -152,6 +152,8 @@ impl Operation for Vignette {
     }
 }
 ```
+
+`Param::float` and `Param::flag` build a number and a switch; any parameter may be written out whole, as `unbound` is.
 
 What each field means:
 
@@ -302,8 +304,8 @@ A tool is static data, a `ProcessingDefinition` wrapping the `ToolDefinition` ev
 
 ```rust
 static CONTROLS: [Control; 10] = [
-    number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
-    number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
+    Control::number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
+    Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
     // …
     Control {
         id: "autoratio",
@@ -349,7 +351,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 ```
 
-- **Controls** are what an edit stores, with the tool's `version`; **rows** are how the page draws them ([section 6](#6-the-tools-page)).
+- **Controls** are what an edit stores, with the tool's `version`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
 - **`switched`:** on for a tool darktable leaves off on a new photo ([section 1](#how-they-meet)).
 - **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw black/white point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
 - **The rest** (preset rows, lossless views, pickers, menus and Toolbar items) are empty until the tool has one; [engine.md](../engine.md#the-tool-layer) and [tools/README.md](../tools/README.md#the-rules) say when each applies.
