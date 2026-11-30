@@ -16,7 +16,7 @@
 
 use apertrust_plugin::{
     Binding, Domain, Extent, Geometry, ImageContext, Kind, Manifest, NotPorted, Operation, Param,
-    PassKind, Prepared, Schema, Scratch, Slot, Stage, Strips, Value,
+    ParamValues, PassKind, Prepared, Schema, Scratch, Slot, Stage, Strips, Value,
 };
 
 use super::*;
