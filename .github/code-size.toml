@@ -274,10 +274,6 @@ path = "crates/library/src/fields.rs"
 reason = "Its tests to move into fields/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/library/src/ops.rs"
-reason = "Its tests to move out with what they test when #875 splits it"
-
-[[inline-tests]]
 path = "crates/op/channelmixerrgb/src/setup.rs"
 reason = "Its tests to move into setup/tests.rs; by #897"
 

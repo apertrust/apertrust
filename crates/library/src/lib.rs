@@ -27,8 +27,9 @@
 //! folders' raw counts, [`source`], Import's source, the card rule and a card's `DCIM` or
 //! a folder listed for its raws (decision 85), [`imported`], the destination's trees
 //! walked for the copies of a source's photos, [`settings`], Import's settings,
-//! [`destination`], where Import puts each photo, and [`ops`], the commands and events
-//! clients see (layer 4), opening a folder first.
+//! [`destination`], where Import puts each photo, [`ops`], the commands and events
+//! clients see (layer 4), opening a folder first, and [`thumbnails`], what a photo's
+//! thumbnails are kept by in the disk cache.
 
 mod reads;
 
@@ -48,6 +49,7 @@ pub mod source;
 pub mod summary;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod thumbnails;
 pub mod volumes;
 pub mod walk;
 pub mod xmp;
