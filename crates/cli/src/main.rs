@@ -262,37 +262,7 @@ enum Command {
     /// apply before sets, and --enable and --disable after them, in the order given. An
     /// edit a newer Apertrust wrote is refused and left as it is; `export` and `preview`
     /// render what this build reads of it.
-    Edit {
-        file: PathBuf,
-        #[command(flatten)]
-        flags: SetFlags,
-        /// The change's note, in your own words, stored as written: `history` lists it
-        /// beside each step the change makes. Not used where nothing changes.
-        #[arg(long, value_name = "TEXT", value_parser = clap::builder::NonEmptyStringValueParser::new())]
-        note: Option<String>,
-        /// Return a control to its default for the image, no longer kept; repeat for
-        /// more.
-        #[arg(long = "reset", value_name = "TOOL.CONTROL")]
-        resets: Vec<String>,
-        /// Return a parameter `--param` sets to its default for the image; repeat for
-        /// more.
-        #[arg(long = "reset-param", value_name = "OPERATION.PARAMETER")]
-        param_resets: Vec<String>,
-        /// Turn a tool on, with the values it kept and its defaults for the rest, as its
-        /// header's rocker in the app does; repeat for more. A tool always on, as
-        /// demosaic, is refused.
-        #[arg(long = "enable", value_name = "TOOL")]
-        enables: Vec<String>,
-        /// Turn a tool off, keeping its values for when it is turned on again; repeat for
-        /// more. A tool always on, as demosaic, is refused.
-        #[arg(long = "disable", value_name = "TOOL")]
-        disables: Vec<String>,
-        /// Start from no settings at all. The saved edit is still read first, and one
-        /// this build cannot read, or a newer Apertrust's, is refused and left as it is;
-        /// delete `FILE.apxmp` to start over.
-        #[arg(long)]
-        clear: bool,
-    },
+    Edit(edit::Args),
     /// List the history of the edit saved beside a raw, `FILE.apxmp`, newest first, as the
     /// app's History tab lists it: each step's number, tool, what changed and its time in
     /// UTC, its source where it is not yours, its note; a change of several tools and the
@@ -451,7 +421,7 @@ fn main() -> Result<()> {
         Command::Library { command } => library::run(command),
         Command::Import(args) => import::run(args, &store(), places()),
         Command::Cache { command } => cache::run(command, folders.as_ref(), &store()),
-        Command::Edit {
+        Command::Edit(edit::Args {
             file,
             flags,
             note,
@@ -460,7 +430,7 @@ fn main() -> Result<()> {
             enables,
             disables,
             clear,
-        } => edit(
+        }) => edit(
             &file,
             EditArgs {
                 flags: &flags,

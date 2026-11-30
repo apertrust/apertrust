@@ -17,7 +17,7 @@
 //! `edit`: a change of the edit saved beside a raw, `FILE.apxmp`, added to its history, a
 //! step of each tool it writes, then the edit shown (`docs/history.md`, The CLI).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::edit::{self, Edit};
@@ -30,6 +30,40 @@ use apertrust_tools::{Mark, ProcessingTool, ToolValues};
 
 use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{clamp_read, saved, stamp, write_history};
+
+/// `edit FILE` and the changes its flags make.
+#[derive(Debug, clap::Args)]
+pub struct Args {
+    pub file: PathBuf,
+    #[command(flatten)]
+    pub flags: SetFlags,
+    /// The change's note, in your own words, stored as written: `history` lists it
+    /// beside each step the change makes. Not used where nothing changes.
+    #[arg(long, value_name = "TEXT", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+    pub note: Option<String>,
+    /// Return a control to its default for the image, no longer kept; repeat for
+    /// more.
+    #[arg(long = "reset", value_name = "TOOL.CONTROL")]
+    pub resets: Vec<String>,
+    /// Return a parameter `--param` sets to its default for the image; repeat for
+    /// more.
+    #[arg(long = "reset-param", value_name = "OPERATION.PARAMETER")]
+    pub param_resets: Vec<String>,
+    /// Turn a tool on, with the values it kept and its defaults for the rest, as its
+    /// header's rocker in the app does; repeat for more. A tool always on, as
+    /// demosaic, is refused.
+    #[arg(long = "enable", value_name = "TOOL")]
+    pub enables: Vec<String>,
+    /// Turn a tool off, keeping its values for when it is turned on again; repeat for
+    /// more. A tool always on, as demosaic, is refused.
+    #[arg(long = "disable", value_name = "TOOL")]
+    pub disables: Vec<String>,
+    /// Start from no settings at all. The saved edit is still read first, and one
+    /// this build cannot read, or a newer Apertrust's, is refused and left as it is;
+    /// delete `FILE.apxmp` to start over.
+    #[arg(long)]
+    pub clear: bool,
+}
 
 /// `--reset TOOL.CONTROL`, on the photo `image`, bringing back inside its range a
 /// number the reset's move of a range leaves outside (decision 30).
