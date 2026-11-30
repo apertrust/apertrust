@@ -51,6 +51,8 @@ pub struct Limits {
     /// The most bytes of a storage buffer a kernel binds at once: wgpu's
     /// `max_storage_buffer_binding_size`. A pass whose image is larger runs in row
     /// strips, binding a window of it each, if it says how ([`Strips`]).
+    ///
+    /// [`Strips`]: apertrust_plugin::Strips
     pub binding: u64,
     /// The largest buffer the GPU makes: `max_buffer_size`.
     pub buffer: u64,
