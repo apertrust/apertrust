@@ -22,11 +22,11 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{popup, translator};
 use eframe::egui::{self, Rect};
 
-use super::context::name;
-use super::{
-    ADDED, Lists, Place, Steps, TOOLS_PANEL_POSITION, Target, WORKSPACE, WorkspaceItem,
-    action_item, context, drawn,
+use super::ADDED;
+use super::bar::{
+    Lists, Steps, TOOLS_PANEL_POSITION, WORKSPACE, WorkspaceItem, action_item, drawn,
 };
+use super::context::{Place, Target, context, name};
 use crate::actions::{self, ActionId, Keymap, State};
 
 /// The entries of `tool`'s ⋯, its header's options (decisions 91 and 93): the app's editing
@@ -153,7 +153,7 @@ pub fn layout_items(
 
 /// The app's items first in the Tools panel's ⋮ (decision 96), before the tab bar's own:
 /// Find Tool…, with its keys, and Show Hidden Tools, as the menu button's menu draws an
-/// item ([`shown`](super::shown)), Show Hidden Tools' tip `tip` where the dot on ⋮ or
+/// item ([`shown`](super::bar::shown)), Show Hidden Tools' tip `tip` where the dot on ⋮ or
 /// `--conf` says why ("Hidden tools change this photo: Exposure"); then Workspace ▸, View ›
 /// Workspace's submenu with `workspaces`, the one shown checked, each item its
 /// `workspace-<id>`, so a choice runs as the menu's does ([`chosen`](super::chosen)); then

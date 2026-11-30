@@ -21,8 +21,9 @@
 use apertrust_ui::{Translator, popup};
 use eframe::egui::{Rect, os::OperatingSystem};
 
-use super::{
-    ADDED, Entry, GUIDE_TYPES, GUIDES, GUIDES_FLIP, Lists, Menu, Role, Steps, action_item, drawn,
+use super::ADDED;
+use super::bar::{
+    Entry, GUIDE_TYPES, GUIDES, GUIDES_FLIP, Lists, Menu, Role, Steps, action_item, drawn,
 };
 use crate::actions::{ActionId, Keymap, Platforms, State};
 
