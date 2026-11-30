@@ -14,7 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use std::collections::BTreeSet;
+
 use apertrust_base::settings::DELAY;
+use apertrust_engine::session::ControlValue;
 use apertrust_ui::components::{Scale, Scope, SortKey};
 use eframe::egui::os::OperatingSystem;
 use toml::{Table, Value};
