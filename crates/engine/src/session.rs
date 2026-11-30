@@ -1144,6 +1144,11 @@ impl Engine {
     /// found, a newer sidecar it cannot write over, is told in what this returns.
     fn close_saving(&mut self) -> Vec<Event> {
         let events = self.save_unsaved();
+        // The detail goes before the still of a photo leaving zoomed makes its buffers: it
+        // reads nothing of it, and the detail's rounds hold most of the budget.
+        if let Some(open) = &mut self.open {
+            open.viewport.detail = None;
+        }
         self.thumbnail_tick(true);
         self.close();
         events

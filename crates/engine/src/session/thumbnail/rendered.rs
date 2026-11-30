@@ -328,6 +328,18 @@ impl Engine {
         {
             return None;
         }
+        // Zoomed past Fit, nothing until the view is back at Fit or the photo leaves: the
+        // detail and its whole-image rounds hold most of the budget, and the fitted pipeline,
+        // tiled beside them, lends the still no full-resolution image, so the still makes
+        // its own, 2.5 GB on a 61 MP photo, which the budget never counted. Past Fit as the
+        // detail renders it, so a factor below Fit is Fit.
+        let zoomed = open.viewport.detail.is_some()
+            && (self.size).is_some_and(|bounds| {
+                crate::view::zoomed(open.placed.extent, bounds, &self.view.zoom).is_some()
+            });
+        if zoomed && !leaving {
+            return None;
+        }
         let path = open.sidecar.path.with_extension("");
         // Never edited, at the defaults: rendered once shown a dwell from its first frame
         // drawn, never before, and none as it leaves.
