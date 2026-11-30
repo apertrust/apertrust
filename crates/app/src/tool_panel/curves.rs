@@ -38,20 +38,16 @@ use super::{Change, shown_as};
 
 /// The curve a band graph draws through the bands from `start` EV to +0 EV, sampled: the
 /// tool's curve for `values`, `None` where it says no curve fits them, and an error
-/// where its code panicked. A switched tool that is off, not `enabled`, corrects
-/// nothing, so its curve is drawn flat (decision 32); on, it is the curve the operation
-/// renders, darktable's ripple at the defaults.
+/// where its code panicked. On or off, it is the curve the operation renders with those
+/// values, which a tool turned off keeps (decision 115): darktable's ripple at the
+/// defaults.
 pub(super) fn equalizer_curve(
     tool: &dyn ProcessingTool,
-    enabled: bool,
     first: &str,
     values: &Controls,
     start: f32,
 ) -> std::thread::Result<Option<Vec<f32>>> {
     catch_unwind(AssertUnwindSafe(|| {
-        if !enabled {
-            return Some(vec![0.0; EQUALIZER_SAMPLES]);
-        }
         let curve = tool.curve(first, values)?;
         Some(
             (0..EQUALIZER_SAMPLES)
@@ -180,7 +176,7 @@ pub(super) fn equalizer_row(
     }
     // The bands lie 1 EV apart up to +0 EV.
     let start = -(bands.len().saturating_sub(1) as f32);
-    let drawn = equalizer_curve(tool, state.enabled, first, &values, start);
+    let drawn = equalizer_curve(tool, first, &values, start);
     let width = catch_unwind(AssertUnwindSafe(|| tool.curve_width(first, &values)));
     let mut args = Args::new();
     args.set("tool", words.text(&messages::title(id)));
@@ -295,15 +291,8 @@ pub(super) fn hue_curve_row(
     for shown in &state.controls {
         values.set(shown.control, shown.value.clone());
     }
-    // While the tool is off it draws its defaults, flat, as the equalizer does.
-    let default = match definition.control(first).map(|c| c.kind) {
-        Some(ControlKind::Number { default, .. }) => default,
-        _ => 0.0,
-    };
+    // On or off, the curve its values give, which a tool turned off keeps (decision 115).
     let drawn = catch_unwind(AssertUnwindSafe(|| {
-        if !state.enabled {
-            return Some(vec![default; HUE_CURVE_SAMPLES]);
-        }
         let curve = tool.curve(first, &values)?;
         let last = (HUE_CURVE_SAMPLES - 1) as f32;
         Some(

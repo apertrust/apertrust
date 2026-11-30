@@ -408,20 +408,16 @@ static WIDTH_PANICS: Shaky = Shaky {
     width: true,
 };
 
-/// Off, the tone equalizer corrects nothing and its graph is flat; on at its defaults
-/// it is the curve the operation renders, darktable's ripple of up to 0.025 EV.
+/// At its defaults the band graph draws the curve the operation renders, darktable's
+/// ripple of up to 0.025 EV, whether the tool is on or off.
 #[test]
-fn the_band_graph_is_flat_while_off_and_the_ripple_on_at_the_defaults() {
+fn the_band_graph_at_the_defaults_is_the_ripple() {
     let values = ToneEqualizer.definition().defaults();
     let first = tone_equalizer::BANDS[0];
-    let off = equalizer_curve(&ToneEqualizer, false, first, &values, -8.0)
+    let drawn = equalizer_curve(&ToneEqualizer, first, &values, -8.0)
         .unwrap()
         .unwrap();
-    assert!(off.iter().all(|&ev| ev == 0.0));
-    let on = equalizer_curve(&ToneEqualizer, true, first, &values, -8.0)
-        .unwrap()
-        .unwrap();
-    let highest = on.iter().copied().fold(f32::MIN, f32::max);
+    let highest = drawn.iter().copied().fold(f32::MIN, f32::max);
     assert!((highest - 0.0253).abs() < 1e-3, "{highest}");
 }
 
@@ -429,7 +425,6 @@ fn the_band_graph_is_flat_while_off_and_the_ripple_on_at_the_defaults() {
 fn a_graph_whose_tool_panics_draws_no_curve_and_moves_nothing() {
     for tool in [&CURVE_PANICS, &WIDTH_PANICS] {
         let mut state = untouched(tool);
-        // On, so the drawing asks the tool for its curve, which panics.
         (state.enabled, state.edited) = (true, true);
         let mut harness = panel(tool, state);
         harness.run();
