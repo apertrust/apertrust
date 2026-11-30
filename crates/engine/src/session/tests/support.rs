@@ -17,6 +17,8 @@
 //! The session's tests' harness, `Driven`, a session started on the synthetic photo, and the
 //! helpers several of the tests' files use.
 
+use std::io;
+
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::grain::Grain;

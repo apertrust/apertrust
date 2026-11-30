@@ -18,6 +18,7 @@
 //! another program wrote.
 
 use super::*;
+use crate::session::writer::{Job, Order, SLOW_STAMPS, written_stamp};
 
 /// A write whose file's metadata could not be read after its rename records the file's
 /// stamp as it is now, so the next save compares with this write's file and is never
