@@ -23,7 +23,7 @@ use apertrust_engine::session::{
 use apertrust_tools::testing::Sample;
 use apertrust_tools::{ControlValue, ProcessingTool};
 use apertrust_ui::{Builtin, Locale, Theme};
-use egui::accesskit::{Action, ActionData, ActionRequest, Role, Toggled, TreeId};
+use egui::accesskit::{Action, ActionData, ActionRequest, Live, Role, Toggled, TreeId};
 use egui::os::OperatingSystem;
 use egui::{Color32, Key, Modifiers, PointerButton, Rect, UiBuilder, pos2, vec2};
 use egui_kittest::Harness;

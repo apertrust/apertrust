@@ -67,7 +67,6 @@
 use std::ops::Range;
 
 use apertrust_base::settings::Choice;
-use egui::accesskit::Live;
 use egui::os::OperatingSystem;
 use egui::scroll_area::ScrollBarVisibility;
 use egui::{
@@ -1193,13 +1192,7 @@ fn said(ui: &Ui, rect: Rect, list: Id, words: &str) {
     } else if at == f64::NEG_INFINITY {
         ui.data_mut(|d| d.insert_temp(id, (kept.clone(), now)));
     }
-    let status = ui.interact(
-        Rect::from_min_size(rect.min, egui::Vec2::ZERO),
-        id,
-        Sense::hover(),
-    );
-    status.widget_info(|| WidgetInfo::labeled(Role::Status, true, &kept));
-    (ui.ctx()).accesskit_node_builder(status.id, |node| node.set_live(Live::Polite));
+    super::announce(ui, id, rect.min, &kept);
 }
 
 /// Select ▾'s width: its words, a gap and the chevron, a spacing step at each end.

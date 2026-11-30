@@ -40,7 +40,7 @@
 use std::ops::RangeInclusive;
 
 use apertrust_base::settings::Choice;
-use egui::accesskit::{Action, Live, Orientation};
+use egui::accesskit::{Action, Orientation};
 use egui::text::LayoutJob;
 use egui::{
     Context, CornerRadius, CursorIcon, EventFilter, FontFamily, FontId, Frame, Id, Key, Layout,
@@ -369,14 +369,8 @@ impl<'a> TabBar<'a> {
         // A polite live region that takes no room, saying the dot's words while it shows,
         // so screen readers hear them once, as it appears.
         let said = self.dot.unwrap_or_default();
-        let live = ui.interact(
-            Rect::from_min_size(options_rect.left_top(), egui::Vec2::ZERO),
-            list.id.with("dot live region"),
-            Sense::hover(),
-        );
-        live.widget_info(|| WidgetInfo::labeled(Role::Status, true, said));
-        ui.ctx()
-            .accesskit_node_builder(live.id, |node| node.set_live(egui::accesskit::Live::Polite));
+        let at = options_rect.left_top();
+        super::announce(ui, list.id.with("dot live region"), at, said);
         let items = self.items;
         let chosen = pull_down(ui, &options, &name, || {
             let mut entries = items;
@@ -614,13 +608,7 @@ impl<'a> FindBar<'a> {
                 translator(&ctx).text_with("find-tool-count", Some(&args))
             })
             .unwrap_or_default();
-        let live = ui.interact(
-            Rect::from_min_size(bar.left_top(), egui::Vec2::ZERO),
-            id.with("count"),
-            Sense::hover(),
-        );
-        live.widget_info(|| WidgetInfo::labeled(Role::Status, true, &said));
-        ctx.accesskit_node_builder(live.id, |node| node.set_live(Live::Polite));
+        super::announce(ui, id.with("count"), bar.left_top(), &said);
         action
     }
 }

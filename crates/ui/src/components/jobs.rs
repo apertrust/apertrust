@@ -49,7 +49,6 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::time::{Duration, SystemTime};
 
-use egui::accesskit::Live;
 use egui::epaint::text::LayoutJob;
 use egui::{
     Align, FontFamily, FontId, Frame, Id, Layout, Margin, Pos2, Rect, Response, Role, ScrollArea,
@@ -1000,13 +999,5 @@ fn paint_spinner(painter: &egui::Painter, centre: Pos2, time: Option<f64>, t: &c
 /// A polite live region at `at`, saying `message`: a status that takes no room. Its words
 /// change only when a job starts or ends.
 fn live_region(ui: &mut Ui, at: Pos2, message: &str) {
-    let response = ui.interact(
-        Rect::from_min_size(at, Vec2::ZERO),
-        live_id(ui),
-        Sense::hover(),
-    );
-    response.widget_info(|| WidgetInfo::labeled(Role::Status, true, message));
-    ui.ctx().accesskit_node_builder(response.id, |node| {
-        node.set_live(Live::Polite);
-    });
+    super::announce(ui, live_id(ui), at, message);
 }

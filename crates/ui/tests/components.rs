@@ -21,10 +21,10 @@
 use apertrust_ui::components::{
     ActionRow, Button, Checkbox, Choice, ChoiceAction, ChoiceBox, ChoiceStyle, CollapsibleGroup,
     IconButton, Mark, Marker, PlainGroup, Quad, ReadoutRow, Segmented, SliderAction, SliderRow,
-    Swatch, SwatchFill, Swatches, ToggleRow, WarningRow,
+    Swatch, SwatchFill, Swatches, ToggleRow, WarningRow, announce,
 };
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
-use egui::accesskit::Role;
+use egui::accesskit::{Live, Role};
 use egui::os::OperatingSystem;
 use egui::{Color32, ImeEvent, Key, Modifiers, pos2};
 use egui_kittest::Harness;
@@ -3984,4 +3984,23 @@ fn a_button_s_access_key_is_underlined_while_alt_is_held_off_the_mac() {
     let harness = buttons(OperatingSystem::Mac);
     assert_eq!(key(&harness, "Close"), None);
     assert_eq!(key(&harness, "Import 32 photos"), None);
+}
+
+#[test]
+fn an_announcement_is_a_polite_status_that_takes_no_room() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(200.0, 100.0))
+        .build_ui(|ui| {
+            announce(
+                ui,
+                egui::Id::unique("said"),
+                pos2(20.0, 30.0),
+                "12 photos found",
+            );
+        });
+    harness.run();
+    let status = harness.get_by_role_and_label(Role::Status, "12 photos found");
+    assert_eq!(status.accesskit_node().data().live(), Some(Live::Polite));
+    let bounds = status.accesskit_node().raw_bounds().expect("bounds");
+    assert_eq!((bounds.width(), bounds.height()), (0.0, 0.0));
 }

@@ -29,7 +29,6 @@
 use apertrust_ui::components::{Button, IconButton, focus_ring_centred, quiet_scroll};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Picture, fonts, theme, tr, translator};
-use eframe::egui::accesskit::Live;
 use eframe::egui::{self, Key, Modifiers, Role, Sense, UiBuilder, WidgetInfo};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
@@ -273,13 +272,7 @@ impl About {
         };
         // A polite live region that takes no room, saying the version was copied while the
         // tooltip does, so screen readers hear it once, as it appears.
-        let live = ui.interact(
-            egui::Rect::from_min_size(rect.left_top(), egui::Vec2::ZERO),
-            id.with("copied"),
-            Sense::hover(),
-        );
-        live.widget_info(|| WidgetInfo::labeled(Role::Status, true, said));
-        ctx.accesskit_node_builder(live.id, |node| node.set_live(Live::Polite));
+        apertrust_ui::components::announce(ui, id.with("copied"), rect.left_top(), said);
     }
 
     /// Credits and Licence, side by side and centred together.

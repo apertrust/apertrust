@@ -45,7 +45,7 @@ use apertrust_tools::{
 use apertrust_ui::components::{CursorWell, CursorWellAction, WellCursor, WellGroup};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Translator};
-use eframe::egui::{self, Pos2, Rect, Sense, Vec2};
+use eframe::egui::{self, Pos2};
 
 use crate::actions::{ActionId, Keymap};
 use crate::pickers;
@@ -801,15 +801,7 @@ fn picker_name(
 /// The polite live region at `at` that says a picker turning on and off, `text`: a status
 /// that takes no room.
 pub fn turned_region(ui: &mut egui::Ui, at: Pos2, text: &str) {
-    let response = ui.interact(
-        Rect::from_min_size(at, Vec2::ZERO),
-        egui::Id::unique("apertrust picker turned"),
-        Sense::hover(),
-    );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, text));
-    (ui.ctx()).accesskit_node_builder(response.id, |node| {
-        node.set_live(egui::accesskit::Live::Polite);
-    });
+    apertrust_ui::components::announce(ui, egui::Id::unique("apertrust picker turned"), at, text);
 }
 
 /// A cursor's words and state as its face and its group's list show them.

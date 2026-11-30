@@ -48,7 +48,7 @@
 //! state, and turns what it reports into the chosen cursor, each group's active one and the
 //! group settings, which it keeps.
 
-use egui::accesskit::{Live, Role};
+use egui::accesskit::Role;
 use egui::{
     Color32, EventFilter, FocusDirection, Id, Key, Modifiers, Rect, Response, Sense, Shape, Stroke,
     StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
@@ -431,13 +431,7 @@ impl<'a> CursorWell<'a> {
             .and_then(|g| self.groups.get(g))
             .and_then(|g| g.cursors.get(g.active))
             .map_or("", |c| c.name);
-        let status = inner.interact(
-            Rect::from_min_size(track.left_top(), egui::Vec2::ZERO),
-            well.id.with("said"),
-            Sense::hover(),
-        );
-        status.widget_info(|| WidgetInfo::labeled(Role::Status, true, said));
-        ctx.accesskit_node_builder(status.id, |node| node.set_live(Live::Polite));
+        super::announce(&inner, well.id.with("said"), track.left_top(), said);
         action
     }
 
