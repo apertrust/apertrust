@@ -64,6 +64,7 @@ use eframe::egui;
 
 use super::source::Places;
 use super::{Source, common, problem_words};
+use crate::format::{file_name, home_relative, last_part};
 use crate::library::{Missing, missing_words};
 use crate::tool_panel::utility::{Context, UtilityTool};
 
@@ -479,7 +480,7 @@ impl Drawn<'_> {
             if let (Some(path), Some(to)) = (self.active, to) {
                 let mut args = Args::new();
                 args.set("photo", file_name(path));
-                args.set("path", crate::export::shown(to, home));
+                args.set("path", home_relative(to, home));
                 lines.push(words.text_with("import-folder-sample", Some(&args)));
             }
             let folders = &preview.folders;
@@ -575,7 +576,7 @@ impl Drawn<'_> {
         }
         if let Some(open) = open {
             let mut args = Args::new();
-            args.set("folder", folder_name(open));
+            args.set("folder", last_part(open));
             // Folder at the folder open, by `$(FOLDER.OPEN)` or by its path as a recent
             // left it.
             let there =
@@ -610,14 +611,11 @@ impl Drawn<'_> {
     /// root, which its name gives whole: the words of an item of Folder's ⌄.
     fn named(&self, folder: &Path) -> Args<'static> {
         let mut args = Args::new();
-        args.set("folder", folder_name(folder));
+        args.set("folder", last_part(folder));
         let parent = folder.parent().filter(|p| !p.as_os_str().is_empty());
         args.set(
             "parent",
-            parent.map_or_else(
-                || "none".to_owned(),
-                |p| crate::export::shown(p, self.home()),
-            ),
+            parent.map_or_else(|| "none".to_owned(), |p| home_relative(p, self.home())),
         );
         args
     }
@@ -792,19 +790,6 @@ impl Drawn<'_> {
             .disabled(&why)
             .show(ui);
     }
-}
-
-/// The last part of `path`, as text.
-/// A folder's name in Folder's ⌄: its last part, or the whole path for a root (`D:\\`, `/`).
-fn folder_name(path: &Path) -> String {
-    match path.file_name() {
-        Some(name) => name.to_string_lossy().into_owned(),
-        None => path.display().to_string(),
-    }
-}
-
-fn file_name(path: &Path) -> String {
-    (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
 impl UtilityTool for Drawn<'_> {

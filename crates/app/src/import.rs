@@ -64,7 +64,7 @@ use apertrust_ui::{Icon, Locale, translator};
 use eframe::egui;
 
 use crate::SendCommand;
-use crate::metadata::format::{naive, size};
+use crate::format::{file_name, home_relative, naive, size};
 use crate::task::{self, Place, Shown};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::utility;
@@ -606,11 +606,6 @@ fn key(at: DateTime) -> (u16, u8, u8, u8, u8, u8, u16) {
     )
 }
 
-/// The last part of `path`, as text.
-fn file_name(path: &Path) -> String {
-    (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
-}
-
 /// What a cell says, by its photo: built again as the listing or the language changes.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct CellWords {
@@ -877,7 +872,7 @@ impl ImportSheet {
                 args.set("of", of as f64);
                 match folder {
                     Some(folder) => {
-                        args.set("folder", crate::export::shown(&folder, home));
+                        args.set("folder", home_relative(&folder, home));
                         "import-counts-checking"
                     }
                     None => "import-counts-checking-start",
@@ -964,11 +959,11 @@ pub fn footer(
         out.lead = words.text_with("import-summary-lead-waiting", Some(&args));
         return out;
     };
-    let size = crate::metadata::format::size(preview.size, words);
+    let size = crate::format::size(preview.size, words);
     args.set("size", size.clone());
     let id = match &preview.free {
         Some(free) => {
-            args.set("free", crate::metadata::format::size(free.available, words));
+            args.set("free", crate::format::size(free.available, words));
             "import-summary-lead"
         }
         None => "import-summary-lead-unknown",
@@ -981,7 +976,7 @@ pub fn footer(
         several => common(several.iter().map(|f| f.folder.as_path())),
     };
     if let Some(destination) = &destination {
-        out.path = crate::export::shown(destination, home);
+        out.path = home_relative(destination, home);
     }
     let new = folders.iter().filter(|f| f.there.is_none()).count();
     let taken = preview.folder_uses.taken || preview.subfolder_uses.taken;
@@ -1011,11 +1006,11 @@ pub fn footer(
     let disk = preview.free.as_ref().map(|free| {
         let mut on = Args::new();
         on.set("size", size.clone());
-        on.set("free", crate::metadata::format::size(free.available, words));
+        on.set("free", crate::format::size(free.available, words));
         on.set("volume", free.volume.clone());
         words.text_with("import-summary-tip", Some(&on))
     });
-    let whole = destination.as_ref().map(|d| crate::export::shown(d, home));
+    let whole = destination.as_ref().map(|d| home_relative(d, home));
     let tip: Vec<String> = whole.into_iter().chain(disk).collect();
     out.tip = (!tip.is_empty()).then(|| tip.join("\n"));
     if preview.imported_before > 0 {
@@ -1074,7 +1069,7 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
             "import-problem-outside-folder"
         }
         Problem::Unwritable { at, why } => {
-            args.set("folder", crate::export::shown(at, home));
+            args.set("folder", home_relative(at, home));
             match why {
                 Unwritable::NotAbsolute => "import-problem-not-absolute",
                 Unwritable::NotConnected => "import-problem-not-connected",
@@ -1096,11 +1091,8 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
             available,
             volume,
         } => {
-            args.set("needed", crate::metadata::format::size(*needed, words));
-            args.set(
-                "available",
-                crate::metadata::format::size(*available, words),
-            );
+            args.set("needed", crate::format::size(*needed, words));
+            args.set("available", crate::format::size(*available, words));
             args.set("volume", volume.clone());
             "import-problem-space"
         }
@@ -1471,7 +1463,7 @@ fn shown_in(path: &Path, folders: &[PathBuf], home: Option<&Path>) -> String {
         .find_map(|folder| path.strip_prefix(folder).ok())
         .filter(|rest| !rest.as_os_str().is_empty())
         .map_or_else(
-            || crate::export::shown(path, home),
+            || home_relative(path, home),
             |rest| rest.display().to_string(),
         )
 }

@@ -46,7 +46,7 @@ use eframe::egui::{
     self, Align, Key, Layout, Modifiers, Rect, Sense, UiBuilder, accesskit::Role, pos2, vec2,
 };
 
-use crate::export;
+use crate::format::{home_relative, last_part};
 use crate::library::{Missing, Recent};
 
 /// The start window's size, in points: the wireframe's.
@@ -540,11 +540,8 @@ fn row(
         asked.push(Asked::Open(recent.path.to_owned()));
     }
 
-    let name = recent.path.file_name().map_or_else(
-        || recent.path.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    );
-    let path = export::shown(recent.path, home);
+    let name = last_part(recent.path);
+    let path = home_relative(recent.path, home);
     let kind = recent.kind.name(&words);
     let gone = match recent.missing {
         Some(Missing::Gone) => Some(words.text("start-recent-gone")),

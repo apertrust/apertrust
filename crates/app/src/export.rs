@@ -89,6 +89,7 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, RichText, Ui, vec2};
 
+use crate::format::{file_name, home_relative};
 use crate::presets::{self, Item, Line, Listed, Menu, Settings};
 use crate::tool_panel::Change;
 use crate::tool_panel::header::{Head, Pressed};
@@ -1347,11 +1348,7 @@ impl Export {
         }
         let mut lines = Vec::new();
         if let Some(first) = preview.names.first() {
-            let source = first
-                .source
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let source = file_name(&first.source);
             let mut args = Args::new();
             args.set("source", source);
             lines.push(match &first.fate {
@@ -1360,7 +1357,7 @@ impl Export {
                     words.text_with("export-path-tip-unexact", Some(&args))
                 }
                 Fate::File { file, .. } => {
-                    args.set("file", shown(file, self.home.as_deref()));
+                    args.set("file", home_relative(file, self.home.as_deref()));
                     words.text_with("export-name", Some(&args))
                 }
                 Fate::NoName => words.text("export-no-name"),
@@ -1542,7 +1539,7 @@ impl Export {
             && let Ok(size) = &active.size
         {
             let mut args = Args::new();
-            args.set("file", file_name_of(&active.source));
+            args.set("file", file_name(&active.source));
             args.set("width", size.width.to_string());
             args.set("height", size.height.to_string());
             let full = size.scale == 1.0;
@@ -1656,7 +1653,7 @@ fn problem_of(
         let Preflight::Blocked { why, .. } = &check.preflight else {
             return None;
         };
-        let folder = shown(&check.folder, home);
+        let folder = home_relative(&check.folder, home);
         let id = match why {
             Blocked::NotConnected => "export-problem-not-connected",
             Blocked::NotAFolder => "export-problem-not-a-folder",
@@ -1695,22 +1692,6 @@ fn size_problem(words: &Translator, problem: &SizeProblem) -> String {
             words.text_with("export-problem-failed", Some(&args))
         }
     }
-}
-
-/// A path as shown: under the person's home as `~/…`.
-pub(crate) fn shown(path: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|home| path.strip_prefix(home).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
-    }
-}
-
-/// The name of the file at `path`, as shown.
-fn file_name_of(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// A row of the tool laid out as a tool's one-line row: `panel_line` high, `label` at its

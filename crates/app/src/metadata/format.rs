@@ -29,11 +29,13 @@ use std::path::Path;
 
 use apertrust_engine::session::facts::focal_length_35mm;
 use apertrust_engine::session::library::{DateTime, Shot};
-use apertrust_engine::session::{Exif, Photo, size_in_unit};
+use apertrust_engine::session::{Exif, Photo};
 use apertrust_engine::session::{History, StepSource};
 
 use apertrust_ui::Translator;
 use apertrust_ui::i18n::Args;
+
+use crate::format::{home_relative, naive, size};
 
 /// What a row shows: its value as shown, `None` for none, and what its tooltip says beside
 /// it, where it says more.
@@ -169,7 +171,7 @@ pub fn fact(id: &str, source: &Source<'_>) -> Shown {
         "folder" => photo
             .path
             .parent()
-            .map(|folder| Shown::value(crate::export::shown(folder, source.home)))
+            .map(|folder| Shown::value(home_relative(folder, source.home)))
             .unwrap_or_default(),
         "type" => Shown::value(photo.format),
         "size_on_disk" => Shown::value(size(photo.file_size, source.words)),
@@ -343,22 +345,6 @@ pub(crate) fn say(words: &Translator, id: &str, args: &[(&str, String)]) -> Stri
 /// A value the photo records: more than 0, and a number.
 pub(crate) fn recorded(value: Option<f32>) -> Option<f32> {
     value.filter(|v| v.is_finite() && *v > 0.0)
-}
-
-/// A clock's date and time, as chrono holds it.
-pub(crate) fn naive(at: &DateTime) -> Option<chrono::NaiveDateTime> {
-    chrono::NaiveDate::from_ymd_opt(i32::from(at.year), u32::from(at.month), u32::from(at.day))?
-        .and_hms_opt(
-            u32::from(at.hour),
-            u32::from(at.minute),
-            u32::from(at.second),
-        )
-}
-
-/// A size on disk, in the units disks count in: "32 MB".
-pub fn size(bytes: u64, words: &Translator) -> String {
-    let (size, decimals, unit) = size_in_unit(bytes);
-    words.format_bytes(size, decimals, unit)
 }
 
 /// The developed size and its megapixels, "6000 × 4000 · 24.0 MP", the readout in the

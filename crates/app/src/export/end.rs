@@ -174,7 +174,7 @@ impl Export {
             })
         });
         let folder = named.or_else(|| Path::new(&self.values.path).parent().map(Path::to_owned));
-        folder.map_or_else(String::new, |f| shown(&f, self.home.as_deref()))
+        folder.map_or_else(String::new, |f| home_relative(&f, self.home.as_deref()))
     }
 
     /// The file's name as the export will write it: the session's, "IMG_2041.jpg", with the
@@ -186,17 +186,16 @@ impl Export {
             FileFormat::Png => "png",
         };
         let pattern = || {
-            let name = Path::new(&self.values.path)
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let name = file_name(Path::new(&self.values.path));
             format!("{name}.{extension}")
         };
         match self.preview.as_ref().and_then(|(_, p)| p.names.first()) {
             Some(first) => match &first.fate {
                 // The session's name, with the format's extension as it is now: the answer
                 // for the format before a change comes until the new one does.
-                Fate::File { file, .. } if first.exact => file_of(&file.with_extension(extension)),
+                Fate::File { file, .. } if first.exact => {
+                    file_name(&file.with_extension(extension))
+                }
                 Fate::File { .. } => pattern(),
                 Fate::NoName => "—".to_owned(),
             },
@@ -530,13 +529,6 @@ impl Export {
         });
         pressed
     }
-}
-
-/// The name of the file at `path`, as shown.
-fn file_of(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// A warning: the sign, then the words in the warning colour, wrapping.

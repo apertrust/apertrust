@@ -266,9 +266,7 @@ impl FolderState {
             }
         }
         let cell = |path: &PathBuf| Photo {
-            name: path
-                .file_name()
-                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            name: crate::format::file_name(path),
             size: 0,
             modified: None,
             edit: library::EditState::None,
