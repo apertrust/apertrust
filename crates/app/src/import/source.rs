@@ -43,6 +43,7 @@ use apertrust_ui::{Icon, theme};
 use eframe::egui::{self, UiBuilder};
 
 use super::Source;
+use crate::format::last_part;
 use crate::tree_row::TreeRow;
 
 /// How many rows the Folders tree shows at most before it scrolls.
@@ -213,7 +214,7 @@ impl Places {
         let card = place.as_ref().is_some_and(|p| p.kind == Kind::Card);
         let name = match &place {
             Some(place) if card => place.name.clone(),
-            _ => file_name(&folder),
+            _ => last_part(&folder),
         };
         Some(Source { folder, name, card })
     }
@@ -406,7 +407,7 @@ impl Places {
                             let name = match (&row.unreadable, at) {
                                 (Some(why), _) => why.clone(),
                                 (None, 0) => place.shown(words),
-                                (None, _) => file_name(&row.path),
+                                (None, _) => last_part(&row.path),
                             };
                             let (response, chevron) = TreeRow {
                                 id: Some(ids[at]),
@@ -518,14 +519,6 @@ fn chose(ui: &egui::Ui, response: &egui::Response, ids: &[egui::Id], at: usize) 
         ui.memory_mut(|m| m.request_focus(*previous));
     }
     response.clicked() || pressed(egui::Key::Enter) || pressed(egui::Key::Space)
-}
-
-/// The last part of `path`, as text, or the whole where it has none.
-fn file_name(path: &Path) -> String {
-    (path.file_name()).map_or_else(
-        || path.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
 }
 
 /// A list's label on a line of its own, in `text_secondary`, as Places' is.

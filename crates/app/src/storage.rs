@@ -294,7 +294,7 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View) -> Option<Asked> {
         let label = words.text(label);
         let shown = folder.as_ref().map_or_else(
             || words.text("settings-storage-none"),
-            |folder| crate::export::shown(&folder.path, view.folders.home.as_deref()),
+            |folder| crate::format::home_relative(&folder.path, view.folders.home.as_deref()),
         );
         let note = folder.as_ref().map(|folder| chosen(&words, folder.chosen));
         let show = words.text(show_words(view.folders.file_manager));

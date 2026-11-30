@@ -103,10 +103,7 @@ impl Listed {
         if let Some(id) = self.builtin {
             return format!("{BUILT_IN_FILE}{id}");
         }
-        self.path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        crate::format::file_name(&self.path)
     }
 
     /// Its own name, after its folders'.

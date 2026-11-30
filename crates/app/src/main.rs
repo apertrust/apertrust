@@ -64,6 +64,7 @@ mod exposure;
 mod fade;
 mod find;
 mod folder;
+mod format;
 mod frame_times;
 mod hardware;
 mod history;
@@ -140,6 +141,7 @@ use apertrust_ui::{
 };
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
+use format::file_name;
 use launch::{
     Arguments, Gated, Launch, USAGE, arguments, carried, hand_off, hand_offs, handed, help_asked,
     keep_forward, one_run, raise_in_turn,
@@ -9707,11 +9709,6 @@ fn unreadable(photo: &PhotoState) -> bool {
             .is_some_and(|view_only| matches!(view_only.reason, Reason::Unreadable(_))),
         _ => false,
     }
-}
-
-fn file_name(path: &std::path::Path) -> String {
-    path.file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

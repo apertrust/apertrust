@@ -121,7 +121,7 @@ impl Card {
             tip: name.note.clone().unwrap_or_default(),
             value: name.value,
         };
-        let taken = exif.taken.and_then(|at| format::naive(&at));
+        let taken = exif.taken.and_then(|at| crate::format::naive(&at));
         let date = Shown {
             value: taken.map(|at| words.format_long_date_time(at, None)),
             tip: row("date_taken", None).tip,
@@ -156,7 +156,7 @@ impl Card {
                 ("height", photo.height.to_string()),
             ],
         );
-        let weight = format::size(photo.file_size, words);
+        let weight = crate::format::size(photo.file_size, words);
         let weight = source.say("info-weight", &[("size", weight)]);
         let size_tip = row("dimensions", None).tip;
         let id = format!("info-format-{}", photo.format.to_lowercase());
@@ -272,7 +272,7 @@ fn camera(make: Option<String>, model: Option<String>) -> String {
 /// 32 MB, ISO 200, 18.3 millimetres, −0.33 EV, f 5.6, 1/500 second".
 fn said(card: &Card, photo: &Photo, source: &format::Source<'_>) -> String {
     let (exif, words) = (&photo.exif, source.words);
-    let taken = exif.taken.and_then(|at| format::naive(&at));
+    let taken = exif.taken.and_then(|at| crate::format::naive(&at));
     let date = taken.map(|at| {
         let day = words.format_spoken_date(at.date());
         format!("{day}, {}", words.format_time(at))
@@ -288,7 +288,7 @@ fn said(card: &Card, photo: &Photo, source: &format::Source<'_>) -> String {
     });
     let shutter = format::recorded(exif.exposure_time).map(|seconds| spoken(seconds, words));
     let camera = Some(card.camera.clone()).filter(|camera| !camera.is_empty());
-    let weight = format::size(photo.file_size, words);
+    let weight = crate::format::size(photo.file_size, words);
     let marks = (card.marks(words).into_iter()).map(|(label, value)| format!("{label}: {value}"));
     let mut parts = vec![card.name.value.clone(), date, camera];
     parts.extend(marks.map(Some));

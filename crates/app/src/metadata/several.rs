@@ -30,7 +30,8 @@ use apertrust_engine::session::facts::{FactSummary, FactValue, Key, Summary};
 use apertrust_ui::Translator;
 use apertrust_ui::i18n::Args;
 
-use super::format::{self, Of, Source, naive, say};
+use super::format::{self, Of, Source, say};
+use crate::format::{home_relative, naive, size};
 
 /// How long the rows stay blank before they show "…".
 pub const BLANK: Duration = Duration::from_millis(150);
@@ -214,7 +215,7 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
             value: Some(say(
                 words,
                 "metadata-size-total",
-                &[("size", format::size(*bytes, words))],
+                &[("size", size(*bytes, words))],
             )),
             tip: covers(summary.photos, 0, words),
         },
@@ -265,7 +266,7 @@ pub fn worded(id: &str, value: &FactValue, cx: &Words<'_>) -> String {
         return format::fact(id, &source).value.unwrap_or_default();
     }
     match &value.key {
-        Key::Text(text) if id == "folder" => crate::export::shown(Path::new(text), cx.home),
+        Key::Text(text) if id == "folder" => home_relative(Path::new(text), cx.home),
         Key::Text(text) => text.clone(),
         _ => String::new(),
     }

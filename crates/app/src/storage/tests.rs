@@ -224,7 +224,7 @@ fn a_long_path_is_cut_in_its_middle() {
     harness.event(Input::PointerGone);
     harness.run();
     // Its whole is still its name for screen readers.
-    let shown = crate::export::shown(Path::new(&long), Some(Path::new(HOME)));
+    let shown = crate::format::home_relative(Path::new(&long), Some(Path::new(HOME)));
     harness.get_by_label(&shown);
     harness.get_by_label("Chosen by APERTRUST_CACHE_DIR");
     // Its tooltip shows it whole, since it is cut (the readout's own tests say where).

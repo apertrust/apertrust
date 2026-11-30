@@ -35,10 +35,11 @@ use apertrust_ui::{Icon, theme, tr, translator};
 use eframe::egui::{self, Align, Layout, Rect, Sense, UiBuilder, pos2, vec2};
 
 use crate::folder::Folder;
+use crate::format::{home_relative, last_part};
 use crate::recents::OpenKind;
+use crate::reveal;
 use crate::tool_panel::header::{Head, Pressed};
 use crate::tool_panel::utility::{Context, UtilityTool};
-use crate::{export, reveal};
 
 /// Collections' id (decision 73), by which settings keep whether its section is open, and
 /// under which they keep its groups.
@@ -184,14 +185,6 @@ fn with_folder(ctx: &egui::Context, id: &str, folder: &str) -> String {
     let mut args = Args::new();
     args.set("folder", folder);
     translator(ctx).text_with(id, Some(&args))
-}
-
-/// A folder's last part, or the whole path where it has none.
-fn name(path: &Path) -> String {
-    path.file_name().map_or_else(
-        || path.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
 }
 
 /// What Collections draws from: the active folder and the tree's root, the recents, which
@@ -410,7 +403,7 @@ fn open_line(
             .get(*active)
             .map(|photo| photo.name.clone())
             .unwrap_or_default(),
-        _ => collections.root.map(name).unwrap_or_default(),
+        _ => collections.root.map(last_part).unwrap_or_default(),
     };
     let whole = line(&whole_name);
     // The name takes what the rest of the line leaves.
@@ -586,8 +579,8 @@ fn recents_menu(ctx: &egui::Context, collections: &Collections<'_>) -> (Vec<Entr
         .iter()
         .enumerate()
         .map(|(i, recent)| {
-            let label = recent.kind.label(&words, &name(recent.path));
-            let tip = export::shown(recent.path, collections.home);
+            let label = recent.kind.label(&words, &last_part(recent.path));
+            let tip = home_relative(recent.path, collections.home);
             let Some(why) = recent.missing else {
                 let item = Item::new(format!("open:{i}"), label).tip(tip);
                 return Entry::Item(item.checked(open == Some(recent.path)));
@@ -748,7 +741,7 @@ fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Acti
     // A photo alone has no tree: its folder is offered instead.
     if let Some((_, folder)) = alone(collections.folder) {
         let this = words.text("collections-open-this-folder");
-        let shown = export::shown(folder, collections.home);
+        let shown = home_relative(folder, collections.home);
         let response = open_this_row(ui, &this, &shown).on_hover_text(shown);
         if response.clicked() {
             actions.push(Action::Open(folder.to_owned()));
@@ -762,7 +755,7 @@ fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Acti
     let folders = words.text("collections-folders");
     let top = Branch {
         path: root,
-        name: &name(root),
+        name: &last_part(root),
         level: 1,
     };
     ui.scope_builder(
@@ -815,7 +808,7 @@ impl Branch<'_> {
             Some(Inside::Listed([])) => None,
             _ => Some(open),
         };
-        let shown = export::shown(self.path, collections.home);
+        let shown = home_relative(self.path, collections.home);
         let (response, on_chevron) = TreeRow {
             level: self.level,
             name: self.name,
@@ -981,7 +974,7 @@ pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) 
     let ctx = ui.ctx().clone();
     let heading = match what {
         Empty::Start => words.text("collections-no-folder"),
-        Empty::Reading(path) => with_folder(&ctx, "folder-reading", &name(path)),
+        Empty::Reading(path) => with_folder(&ctx, "folder-reading", &last_part(path)),
         Empty::Failed(path, reason) => {
             let shown = path.display().to_string();
             match reason {

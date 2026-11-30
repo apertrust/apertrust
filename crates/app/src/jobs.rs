@@ -60,6 +60,7 @@ use eframe::egui::os::OperatingSystem;
 
 use crate::actions::{self, Emit, Intent, JobItem, JobItems, Keymap};
 use crate::dialog_host::{AppDialogs, Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
+use crate::format::{home_relative, last_part};
 use crate::menus;
 use crate::reveal::{FILE_MANAGER, Reveal};
 use crate::settings::Position;
@@ -516,7 +517,7 @@ impl Row {
                 Destination::Folder(folder) => folder.as_path(),
                 Destination::File(file) => file.parent()?,
             };
-            Some(crate::export::shown(folder, home))
+            Some(home_relative(folder, home))
         });
         job.outcome = (self.outcome.as_ref()).map(|message| job_message(message, words));
         job.failure = self
@@ -543,7 +544,7 @@ fn job_message(message: &Message, words: &Translator) -> JobMessage {
                 out.text(name, crate::metadata::fields::label(t, words))
             }
             Argument::Text(t) => out.text(name, t),
-            Argument::Path(p) => out.text(name, file_name(p)),
+            Argument::Path(p) => out.text(name, last_part(p)),
         };
     }
     out
@@ -552,7 +553,7 @@ fn job_message(message: &Message, words: &Translator) -> JobMessage {
 /// A failure as the window words it: the item and file by their names, the cause in
 /// Fluent, else the reason the job gave.
 fn failure_words(words: &Translator, failure: &Failure) -> JobFailure {
-    let name = |path: &Option<PathBuf>| path.as_deref().map(file_name).unwrap_or_default();
+    let name = |path: &Option<PathBuf>| path.as_deref().map(last_part).unwrap_or_default();
     JobFailure {
         item: name(&failure.item),
         file: name(&failure.file),
@@ -569,14 +570,6 @@ fn cause_words(words: &Translator, code: &str, reason: &str) -> String {
         return text;
     }
     reason.trim_end_matches('.').to_owned()
-}
-
-/// `path`'s last component, `IMG_2047.ARW`.
-fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(
-        || path.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    )
 }
 
 /// The menu of the row `asked` for, holding what `items` allow, as the app builds every
