@@ -88,7 +88,7 @@ darktable params version 2 (`DT_MODULE_INTROSPECTION(2, dt_iop_flip_params_t)`, 
 | 1 | `orientation` an `int32` holding the user's flip relative to the image's orientation | to version 2 by `merge_two_orientations` (`flip.c:114`, `legacy_params` at 143): the image's orientation, its FLIP_X and FLIP_Y bits exchanged where the user's swaps the axes, XOR the user's |
 | 2 | the orientation itself, the image's included | current |
 
-The golden cases hold version 2; `ports.rs` refuses version 1, which needs the image's orientation as darktable loads it. The import of darktable's edits will need it (decision 51, planned).
+The golden cases hold version 2; `ports/flip.rs` refuses version 1, which needs the image's orientation as darktable loads it. The import of darktable's edits will need it (decision 51, planned).
 
 ## The photo's orientation
 

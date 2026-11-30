@@ -58,7 +58,7 @@ The defaults are darktable's introspection defaults (the module has no `init` or
 | 3 | adds `dithering` (int) | copied; clipped |
 | 4 | adds `unbound` | current |
 
-`ports.rs` reads version 4, the only one the cases contain; older versions wait for the import of darktable's edits (decision 51, planned).
+`ports/vignette.rs` reads version 4, the only one the cases contain; older versions wait for the import of darktable's edits (decision 51, planned).
 
 ## Setup on the CPU (`commit_params`, the start of `process`)
 
@@ -194,7 +194,7 @@ Its loss is the output's R + G + B, and the saturation step keeps the channels' 
 
 So no case's slots name the saturation, and `crates/golden/tests/vignette.rs` checks every parameter, the saturation included, with a loss that weights the channels unequally, `0.25 r + 0.5 g + b` (below). Planned: the harness gains a loss of that kind, unequal channel weights (0.25, 0.5, 1), or a second loss per parameter, so that it checks the saturation too.
 
-The cases' slots (`ports.rs`) cover every other parameter at least once on the test image and the sweep:
+The cases' slots (`ports/vignette.rs`) cover every other parameter at least once on the test image and the sweep:
 
 | Case | Slots |
 | --- | --- |
@@ -321,7 +321,7 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
     - a tiled export (after exposure, at its identity, in tiles of 37×33, 64×1000 and 1000×40 over 150×101) equals the whole one bit for bit, and the whole one the kernel's own output;
     - the viewport pipe at scales 0.5 and 0.3 (400×300 into 200×150 and 120×90) gives darktable's `process()` at that scale, with the full-resolution size as `buf_in`, for every case, the white one included.
   - On the CPU (`setup.rs`, `lib.rs`): dithering is `NotPorted`; the ratio is kept within [0.001, 1.999]; values that are not finite are `NotPorted`; the uniform's layout; a gradient slot moves its parameter; the schema's defaults are darktable's, and every parameter reaches the settings; the manifest agrees with the kernel about derivatives.
-  - In `ports.rs`: test 0045's stored params read as darktable stores them, but for dithering, which the case turns off; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every parameter but the saturation is checked on some case.
+  - In `ports/vignette.rs`: test 0045's stored params read as darktable stores them, but for dithering, which the case turns off; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every parameter but the saturation is checked on some case.
 
 ## Changes after the reference release
 

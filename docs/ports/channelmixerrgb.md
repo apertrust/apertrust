@@ -82,7 +82,7 @@ The GUI shows the custom illuminant as hue and chroma (CIE Luv relative to D50 a
 
 Both migrations set `V_1`, never `V_2`. New edits get `V_3`; `V_2` is reachable only from the GUI's "saturation algorithm" combobox, shown for edits not at `V_3`. `commit_params` swaps the two saturation coefficients back for `V_1`, so the migrated edit renders as before.
 
-Every darktable sidecar that holds this module stores version 3 (Golden cases), so `ports.rs` needs no migration. Apertrust's schema starts at version 1 with version 3's fields.
+Every darktable sidecar that holds this module stores version 3 (Golden cases), so `ports/channelmixerrgb.rs` needs no migration. Apertrust's schema starts at version 1 with version 3's fields.
 
 ## Defaults
 
@@ -240,7 +240,7 @@ None of these is per-pixel processing; each produces parameters.
 - **Decision 10:** nothing writes a local at a run-time index. darktable's channel loops become `float3` operations, gamut mapping's per-component clamp a `select(uv > D50, max(t, D50), min(t, D50))`, the grey output `float3(g)`. The fluorescent and LED tables and the CCT search stay in Rust.
 - **Derivative traps:** `pow0`, not `pow`, for `Δ^compression` (Δ is far below 1e-6 for near-neutral pixels) and for non-linear Bradford's power; the norms' `sqrt` caps its derivative near 0, and the norms are scaled by the largest component, whose own derivative cancels; no table, so no branch decides a table read.
 - **Cost:** one full-image pass, memory-bound like any per-pixel pass: 3.7 to 4.6 ms at 10 MP on the M4 (median per pass, `run`), 11 to 12 ms at 26 MP.
-- **Golden harness:** a `Case` per row of the test plan in `crates/golden/src/cases.rs`; `ports.rs` decodes version 3 (160 bytes) and resolves the illuminant with the crate's own setup, so the harness and `prepare` cannot disagree. Only the `camera` case needs the raw's metadata: `ports.rs` decodes the raw with rawler, takes the image context as the engine builds it, checks that the sidecar's temperature is "as shot to reference" at the as-shot multipliers, and passes the camera's D65 multipliers as what the image carries, as colorin leaves it.
+- **Golden harness:** a `Case` per row of the test plan in `crates/golden/src/cases.rs`; `ports/channelmixerrgb.rs` decodes version 3 (160 bytes) and resolves the illuminant with the crate's own setup, so the harness and `prepare` cannot disagree. Only the `camera` case needs the raw's metadata: `ports/channelmixerrgb.rs` decodes the raw with rawler, takes the image context as the engine builds it, checks that the sidecar's temperature is "as shot to reference" at the as-shot multipliers, and passes the camera's D65 multipliers as what the image carries, as colorin leaves it.
 
 ## Deliberate differences
 
@@ -292,7 +292,7 @@ As built. None changes a golden case's render beyond rounding (Results).
 - **Exports** (`channelmixerrgb_backward`, `channelmixerrgb_forward_diff`): `x`, `y`, in that order, for White balance matching; the binding turns them into gradients for temperature and tint with its model's 2×2 Jacobian. The interface returns at most four gradients per pixel, so the nine mixer coefficients and the three grey weights do not fit. Planned with reference matching in Phase 3: the derivative interface takes more than four parameters per pass.
 - **With respect to the input pixel:** the matching slice (decision 1) needs dLoss/dInput through every operation between its parameters and the output, and this one sits between exposure and AgX, so exposure's gradient passes through it. The per-pixel function is differentiable in its input as in its parameters (the same kinks), and per pixel, so reverse mode needs no scatter. As built, `channel_mixer` takes the pixel differentiable, not `no_diff`, and both entry points pass it as a differentiable pair whose derivative they do not export yet; `channelmixerrgb_backward` can write dLoss/dInput per pixel once the derivative interface has a binding for it. That binding is planned with reference matching in Phase 3, input-derivative entry points for per-pixel operations first (`docs/ports/agx.md`, Gradients).
 - **Non-smooth spots:** the six clips when clip is on; gamut mapping's clamp at D50, its `x + y ≥ 1` rescale, the `y` floor, the D50 fallback for a non-positive sum and the negative-`Δ` cases; colourfulness's `min(r, 0)` floor and brightness's `max(·, 0)`; the `ε` floors on the norms and the mean; non-linear Bradford's sign test and its `Y > ε` switch; grey's `max(·, 0)`; and the guards' clamps (Deliberate differences), each beyond any photo's values, where its derivative is 0 or the guarded value's. And one singular spot: at a neutral pixel `δ = 0`, and `Δ^(1/gamut)` with `Δ ∝ |δ|²` has a derivative with respect to the pixel's chromaticity, and so to `x` and `y`, that grows like `|δ|^(2/gamut − 1)`, unbounded when gamut exceeds 2. Per-pixel gradients there are large; the check's sum over the image should stay finite, but the synthetic sweep's grey column needs watching at gamut above 2.
-- **Results** (Apple M4, the sum of the output's RGB as the loss, step 1e-3): every case passes for both, the bypass case aside, where no adaptation runs and the illuminant reaches nothing, so both derivatives are 0 and `ports.rs` names no parameter for it.
+- **Results** (Apple M4, the sum of the output's RGB as the loss, step 1e-3): every case passes for both, the bypass case aside, where no adaptation runs and the illuminant reaches nothing, so both derivatives are 0 and `ports/channelmixerrgb.rs` names no parameter for it.
 
   | Case | x: relative error | y: relative error | Forward against reverse, per pixel | Synthetic sweep: x, y |
   | --- | --- | --- | --- | --- |
@@ -344,7 +344,7 @@ No test uses grey, adaptation none with `V_3`, clip off, gamut other than 1, `ca
 | `channelmixerrgb-unclipped` | 0085, edited: clip off, gamut 4 | the unclipped path, strong compression | `filmicrgb` |
 | `channelmixerrgb-camera` | 0165, edited: illuminant `camera`, and the stored x, y set to E's (1/3, 1/3), darktable's fallback, so that a fallback on either side would show | the camera's illuminant from the image context; the X-T4, whose matrices agree with darktable's (colorin: 2.9e-8), "as shot to reference" | `sigmoid` |
 
-The case `camera` is the only one where Apertrust's metadata enters: `ports.rs` computes the illuminant from rawler's decode as `prepare` does, so a difference there is the image context's or this maths', and mire1.cr2 is avoided because rawler's 40D matrix differs from darktable's in the fourth decimal.
+The case `camera` is the only one where Apertrust's metadata enters: `ports/channelmixerrgb.rs` computes the illuminant from rawler's decode as `prepare` does, so a difference there is the image context's or this maths', and mire1.cr2 is avoided because rawler's 40D matrix differs from darktable's in the fourth decimal.
 
 ### Results
 

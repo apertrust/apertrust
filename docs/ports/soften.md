@@ -81,7 +81,7 @@ darktable's sliders show size, saturation and mix as percentages and brightness 
 | --- | --- | --- |
 | 1 | `size`, `saturation`, `brightness`, `amount`, 16 bytes | current; darktable has no `legacy_params` for soften |
 
-Test 0051 is version 1. `ports.rs` reads it and refuses other versions and sizes.
+Test 0051 is version 1. `ports/soften.rs` reads it and refuses other versions and sizes.
 
 ## Setup on the CPU (`commit_params`, the start of `process`)
 
@@ -246,7 +246,7 @@ The tool is switched (decision 32): off until a control changes, then on with da
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15). Under decision 11 an operation's gradient slots are exact, equal to finite differences of whole renders, or not declared.
 
-- **The amount** (slot 0, `soften_backward` component 0, and `soften_forward_diff` direction component 0): only `main` reads it, and the mix is linear in it, `∂out/∂amount = (blur − in) / 100`, so `main`'s derivative is the whole render's. The kernel differentiates the per-pixel function with respect to the mix as a fraction, `amount / 100`, computed in `prepare` as darktable computes `amt`, and the entry points report a hundredth of it, the derivative with respect to darktable's amount in percent. The case names it (`ports.rs`).
+- **The amount** (slot 0, `soften_backward` component 0, and `soften_forward_diff` direction component 0): only `main` reads it, and the mix is linear in it, `∂out/∂amount = (blur − in) / 100`, so `main`'s derivative is the whole render's. The kernel differentiates the per-pixel function with respect to the mix as a fraction, `amount / 100`, computed in `prepare` as darktable computes `amt`, and the entry points report a hundredth of it, the derivative with respect to darktable's amount in percent. The case names it (`ports/soften.rs`).
 - **The saturation and the brightness** feed `overexpose`, a whole-image pass whose result `main` holds fixed, so `main`'s derivatives with respect to them are 0, not the whole render's; no slot. Their derivatives would need tangents through the sixteen box passes (decision 11's forward-mode tangents), which no fitted parameter asks for yet.
 - **The size** sets an integer radius: piecewise constant, its derivative 0.
 
@@ -393,7 +393,7 @@ Each logs under `-d memory` its held scratch with its tiles over the budget.
   - in a tile, the scratch and the box passes cover the whole image;
   - the manifest says the operation is differentiable, and the operations' own test that its kernel agrees;
   - darktable's HSL (`hsl.rs`): primaries, greys and a hue that wraps; the round trip within the unit cube; grey at a saturation of 0; the saturation's floors.
-- **In `ports.rs`:** test 0051 reads as version 1 with size 33, saturation 100, brightness 0.5 and amount 75, and names the amount as its gradient parameter; other versions and sizes are refused.
+- **In `ports/soften.rs`:** test 0051 reads as version 1 with size 33, saturation 100, brightness 0.5 and amount 75, and names the amount as its gradient parameter; other versions and sizes are refused.
 - **On the GPU** (`crates/golden/tests/soften.rs`, run in CI):
   - the operation equals its restatement on the CPU (darktable's HSL with its doubles, `apertrust_color::box_filter::box_mean` on each channel, the mix) on a 61×47 image of patches with hues, greys, colours past white and below black, from a raw whose readout makes `mrad` 72, at radii of 0, 2, 10 and 72, the last wider than the image, which checks the Slang box mean on `float3` against its Rust twin;
   - alpha passes through;

@@ -270,7 +270,7 @@ All nine run the operation where test 0060 does, at darktable's 42 on scene-refe
   - every interpolation passes through its nodes; the Hermite form equals darktable's `spline_cubic_val`; the natural spline's ends; Catmull-Rom's tangents; monotone Hermite stays monotone over a step; darktable's refusals;
   - the identity is exact at its nodes; compensated nodes become linear (0.5 to 0.1842); the extrapolation of y = x² has power 2;
   - the uniform's layout; the schema's defaults are darktable's, and every parameter reaches the settings; nodes out of order are `NotPorted`.
-- **In `ports.rs`:** test 0060's stored params read as darktable stores them; every case has kernel inputs and four gradient slots inside its curves.
+- **In `ports/rgbcurve.rs`:** test 0060's stored params read as darktable stores them; every case has kernel inputs and four gradient slots inside its curves.
 
 ## Changes after the reference release
 

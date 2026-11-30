@@ -86,7 +86,7 @@ Defaults are darktable's scene-referred defaults (`reload_defaults` calls `_set_
 
 | Version | Change | Migration |
 | --- | --- | --- |
-| 1 to 6 | Unreleased test versions from AgX's development | `legacy_params` discards them and returns the scene-referred defaults as version 7, whatever they held; so does `ports.rs`. Verified: test 0174's version 4 entry renders identically (ΔE2000 0) to the same sidecar with explicit version 7 defaults |
+| 1 to 6 | Unreleased test versions from AgX's development | `legacy_params` discards them and returns the scene-referred defaults as version 7, whatever they held; so does `ports/agx.rs`. Verified: test 0174's version 4 entry renders identically (ΔE2000 0) to the same sidecar with explicit version 7 defaults |
 | 7 | Current in the reference release, and the first released (5.4.0) | |
 | 8 | Not in the reference release: master (c10bf49424) appends `target_white_from_output` (i32) and `hdr_purity` (f32), 152 bytes | Master's 7 → 8 copies the fields, sets following off and purity 0.5. darktable cannot read version 8: it substitutes the module's default params, without a message in darktable-cli. Apertrust refuses version 8 |
 
@@ -267,7 +267,7 @@ Other non-smooth spots, where finite differences straddle a kink: the log encodi
 - **Invariants:**
   - On the GPU (`crates/golden/tests/agx.rs`, run in CI): with the pivot at mid-grey and a neutral look, grey 0.18 renders to 0.18 within 2e-4 for Rec2020, Adobe RGB, sRGB and Display P3 bases; output is finite for 0, ±1e6, 1e-30, negative and very saturated input, at the defaults, the narrow range, pivot target output 1 with toe and shoulder power 10 (where the reference release renders NaN), the sliders' extremes, and two outbound primaries on the white (master purity boost 2, red and green boosts 0.5).
   - On the CPU (`agx.rs`, `color.rs`): the curve is non-decreasing on [0, 1], starts at target black, ends at target white, passes through the pivot and joins its pieces with equal slope; mid-grey encodes to the pivot; the narrow range needs both fallbacks; the log-domain `_scale` matches darktable's where finite and stays finite where it is not; every matrix keeps white; unmodified primaries cancel; an outbound primary on the white (master purity boost 2 with boosts of 0.5, 1.25 with 0.8) gives the zero outbound matrix over every base; every corner of the outbound settings, and of the inbound ones under reverse all, gives finite matrices, zero exactly where a primary is on the white and with entries below 1e4 elsewhere; `checked_inverse_d` refuses a determinant under 1e-7; brightness maps to power; "export profile" is `NotPorted`; the D50 chromaticities rebuild lcms's matrices, with darktable's clamp of negative colorants.
-  - In `ports.rs`: test 0186's stored params equal `Settings::scene_referred_default` field for field, version 4 gives the defaults, version 8 is refused.
+  - In `ports/agx.rs`: test 0186's stored params equal `Settings::scene_referred_default` field for field, version 4 gives the defaults, version 8 is refused.
 
 ## Changes after the reference release
 

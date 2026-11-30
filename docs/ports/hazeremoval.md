@@ -78,7 +78,7 @@ darktable params version 3, 16 bytes: `strength`, `distance` (f32), `compatibili
 | 2 | adds `compatibility_mode` | to 3 with `adaptive` off |
 | 3 | adds `adaptive` | current |
 
-`ports.rs` reads all three; the golden cases hold versions 1 (test 0026) and 2 (test 0166). Neither flag is a setting of the port, which renders both cases as a new instance would (Deliberate differences, 1 and 2).
+`ports/hazeremoval.rs` reads all three; the golden cases hold versions 1 (test 0026) and 2 (test 0166). Neither flag is a setting of the port, which renders both cases as a new instance would (Deliberate differences, 1 and 2).
 
 ## Setup on the CPU
 

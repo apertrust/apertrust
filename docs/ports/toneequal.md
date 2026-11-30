@@ -90,7 +90,7 @@ Defaults are the introspection's; toneequal has no `reload_defaults()`, and dark
 | 1 | Older than darktable's repository: the module's first commit (5f78447450, 2018-12-16) already has version 2 and the migration from 1. 64 bytes: `noise` to `speculars`, `blending`, `feathering`, `contrast_boost`, `exposure_boost`, `details`, `iterations`, `method` | `legacy_params` copies every field, sets `quantization` to 0 and `smoothing` to √2, and moves `method` before `iterations` |
 | 2 | Current, unchanged since then | |
 
-Every integration test below stores version 2, so `ports.rs` needs only version 2; older versions wait for the import of darktable's edits (decision 51, planned).
+Every integration test below stores version 2, so `ports/toneequal.rs` needs only version 2; older versions wait for the import of darktable's edits (decision 51, planned).
 
 ## Setup on the CPU (`commit_params`, `modify_roi_in`)
 
@@ -683,7 +683,7 @@ Together they cover all seven estimators and all five filters, with and without 
 
 - each sidecar keeps the test's own module order (legacy, `iop_order_version` 1);
 - its colorin entry's input profile is linear Rec2020 (`DT_COLORSPACE_LIN_REC2020`, 4, in place of the enhanced matrix, 12), an identity in both renders, as `raw_stage.rs` already does;
-- so both renders, and the kernel's input, are camera RGB; `ports.rs`'s test holds the sidecars to both.
+- so both renders, and the kernel's input, are camera RGB; `ports/toneequal.rs`'s test holds the sidecars to both.
 
 **Edited cases** for what the tests lack, each saying in its comment what changed:
 

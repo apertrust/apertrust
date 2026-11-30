@@ -87,7 +87,7 @@ The embedded-metadata method reads `method`, `modify_flags`, `cor_dist_ft`, `cor
 | Steepness | `v_steepness` | f32 | 0 to 1 | 0.5 | steepness of the correction outside the radius | Lens correction, Manual vignette correction |
 | Algorithm version | `md_version` | enum | version 1 (0), version 2 (1) | version 2 for a photo with corrections (`reload_defaults`) | the embedded algorithm: version 1 for edits made before darktable 4.4 | fixed: version 2 (Deliberate differences, 1) |
 | Scale fine-tune | `scale_md_v1` | f32 | 0.9 to 1.1 | 1 | version 1's scale; outside its range an automatic scale | fixed: version 1 only |
-| Set | `has_been_set` | gboolean | | false | darktable's bookkeeping: until a control changes, `commit_params` renders `reload_defaults`' values with the history's method | fixed: resolved by `ports.rs` (Parameter versions) |
+| Set | `has_been_set` | gboolean | | false | darktable's bookkeeping: until a control changes, `commit_params` renders `reload_defaults`' values with the history's method | fixed: resolved by `ports/lens.rs` (Parameter versions) |
 | Lensfun's | `inverse`, `scale`, `crop`, `focal`, `aperture`, `distance`, `target_geom`, `camera`, `lens`, `tca_override`, `tca_r`, `tca_b` | | | from the EXIF and lensfun's database | the Lensfun method | Lens correction, the later part |
 | | `reserved[2]` | f32 | | 0 | padding | none |
 
@@ -125,7 +125,7 @@ A return of −1 makes `dt_iop_legacy_params` report "auto init", which `dev_rea
 - Both migrate to `md_version` 1 with `has_been_set` false. So `commit_params` ignores them and renders `reload_defaults`' values with the method kept: version 2, every correction, every fine-tune 1, `scale_md` 1, manual vignette off.
 - Edited sidecars are version 10 with `has_been_set` true.
 
-`ports.rs` decodes versions 6, 7 and 10 and applies the migration exactly. It resolves `has_been_set` false to the defaults with `_get_method`'s fallback (embedded metadata without corrections becomes Lensfun), so the kernel gets what darktable renders.
+`ports/lens.rs` decodes versions 6, 7 and 10 and applies the migration exactly. It resolves `has_been_set` false to the defaults with `_get_method`'s fallback (embedded metadata without corrections becomes Lensfun), so the kernel gets what darktable renders.
 
 ## The metadata
 
@@ -238,7 +238,7 @@ From the parameters and the image context's corrections, in `crates/op/lens/src/
 
 ### Defaults and the identity
 
-- **Defaults** (`commit_params`): `has_been_set` false renders the defaults with the method kept, `_get_method`: embedded metadata without corrections falls back to Lensfun. That is `ports.rs`'s job (Parameter versions); Apertrust's edits always hold their values.
+- **Defaults** (`commit_params`): `has_been_set` false renders the defaults with the method kept, `_get_method`: embedded metadata without corrections falls back to Lensfun. That is `ports/lens.rs`'s job (Parameter versions); Apertrust's edits always hold their values.
 - **Monochrome:** the TCA bit is cleared from the data's flags (`dt_image_is_monochrome`). The tables come from the parameters' flags, so a monochrome image whose parameters ask for TCA keeps it in the tables, as in darktable.
 - **No corrections or no flags:** `nc = 0` when the image has no corrections (`_have_embedded_metadata`), and `nc = 0` or `modify_flags` none copies the input to the output.
 
@@ -424,7 +424,7 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 
 From decision 25:
 
-1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2 and shows "use latest algorithm" only for an edit made with version 1, which Apertrust does not import (decision 51; `docs/tools/README.md`, rule 12). `ports.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
+1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2 and shows "use latest algorithm" only for an edit made with version 1, which Apertrust does not import (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
 2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until lensfun's port (decision 5). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed opcode list or tag gives no correction, or what was read before it, where darktable can read past its buffer.
@@ -509,7 +509,7 @@ In `crates/golden/cases/`, sidecars with the camera-RGB edit the tone equalizer'
   - no Fujifilm raw's vignetting reaches past its last knot (`cropf` times the last knot at least 1; decision 25);
   - a synthetic FixVignetteRadial list and an X-Trans I to III layout read as darktable reads them;
   - truncated and malformed tags give none without a panic.
-- **The setup:** each type's tables restated from darktable's arithmetic in f32 (the X-T3's automatic scale among them); fine-tunes 0 and `scale_md` 1 give tables of 1 for every type; `NotPorted` for version 1 and Lensfun; `ports.rs`' migrations of versions 6 and 7, `has_been_set` false resolving to the defaults, and `_get_method`'s fallback.
+- **The setup:** each type's tables restated from darktable's arithmetic in f32 (the X-T3's automatic scale among them); fine-tunes 0 and `scale_md` 1 give tables of 1 for every type; `NotPorted` for version 1 and Lensfun; `ports/lens.rs`' migrations of versions 6 and 7, `has_been_set` false resolving to the defaults, and `_get_method`'s fallback.
 - **The maps:**
   - `backward` equals the kernel's green positions on a grid;
   - `forward` then `backward` returns within 0.5 pixels;
@@ -566,12 +566,12 @@ flowchart TD
    - A timing at 26 and 61 MP on the M4. If one pass is slower than two would be (a per-pixel gain pass plus the warp with vignetting off), two passes become a decision of their own, weighing their 16 bytes a pixel of scratch.
 
    Files: `crates/op/lens/{slang/lens.slang, generated/lens.wgsl, src/lib.rs, tests/*.rs}`, `crates/operations/{Cargo.toml, src/lib.rs}`, `crates/operations/order.md`, `AGENTS.md`. Out of scope: golden cases.
-5. **Fujifilm's golden cases.** `lens-fuji`, `lens-fuji-v7`, `lens-fuji-finetune` and `lens-fuji-tca`; `ports.rs`' decoding of versions 6, 7 and 10 and `has_been_set`; `plan_values`, `perturbed_values` and `plan_context` with the raw's corrections and darktable's input size; `run`, `gradient`, `gradient --synthetic`; a timing at 26 MP on the M4; results into this spec. Files: `crates/golden/src/{cases.rs, ports.rs}`, `crates/golden/cases/lens-fuji*.xmp`, this spec.
+5. **Fujifilm's golden cases.** `lens-fuji`, `lens-fuji-v7`, `lens-fuji-finetune` and `lens-fuji-tca`; `ports/lens.rs`' decoding of versions 6, 7 and 10 and `has_been_set`; `plan_values`, `perturbed_values` and `plan_context` with the raw's corrections and darktable's input size; `run`, `gradient`, `gradient --synthetic`; a timing at 26 MP on the M4; results into this spec. Files: `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-fuji*.xmp`, this spec.
 6. **The harness: cases on corpus raws** (decision 25): `Case`'s image found in the raw.pixls.us corpus as well as darktable's test images, and the `golden-tests` skill's line for it. Files: `crates/golden/src/{cases.rs, main.rs}`, `.claude/skills/golden-tests/SKILL.md`. Out of scope: lens cases.
-7. **Sony:** the reader (first SubIFD, else IFD0, darktable's check), the setup's tables, the cases `lens-sony` and `lens-sony-11`, results. Files: `crates/raw/src/lens.rs`, `crates/raw/tests/corpus/expected.txt`, `crates/op/lens/src/setup.rs`, `crates/golden/src/{cases.rs, ports.rs}`, `crates/golden/cases/lens-sony*.xmp`, this spec.
+7. **Sony:** the reader (first SubIFD, else IFD0, darktable's check), the setup's tables, the cases `lens-sony` and `lens-sony-11`, results. Files: `crates/raw/src/lens.rs`, `crates/raw/tests/corpus/expected.txt`, `crates/op/lens/src/setup.rs`, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-sony*.xmp`, this spec.
 8. **DNG:** the opcode reader (OpcodeList3 from the first SubIFD, else IFD0), the setup's tables, `lens-dng` on the Leica Q2, the Pixel 4a's identity as a test, a synthetic FixVignetteRadial list as a unit test. Files as task 7's, `lens-dng.xmp`.
 9. **Olympus:** the reader through `orf::parse_makernote` inside `catch_unwind`, the setup's tables, `lens-olympus` on the OM-1 Mark II. Files as task 7's, `lens-olympus.xmp`.
-10. **The manual vignette and only manual vignette** (decision 25): the spline table, the gain in the kernel, the only-manual-vignette method as the gain then a copy, with no geometry, `lens-vignette`. Files: `crates/op/lens/{src/setup.rs, slang/lens.slang, generated/lens.wgsl}`, `crates/golden/src/{cases.rs, ports.rs}`, `crates/golden/cases/lens-vignette.xmp`, this spec.
+10. **The manual vignette and only manual vignette** (decision 25): the spline table, the gain in the kernel, the only-manual-vignette method as the gain then a copy, with no geometry, `lens-vignette`. Files: `crates/op/lens/{src/setup.rs, slang/lens.slang, generated/lens.wgsl}`, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-vignette.xmp`, this spec.
 
 **Later:**
 
