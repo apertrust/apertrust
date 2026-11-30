@@ -126,14 +126,6 @@ path = "crates/app/src/library.rs"
 reason = "Its tests to move into library/tests.rs by #872"
 
 [[inline-tests]]
-path = "crates/app/src/mirror.rs"
-reason = "Its tests to move into mirror/tests.rs by #872"
-
-[[inline-tests]]
-path = "crates/app/src/pickers.rs"
-reason = "Its tests to move into pickers/tests.rs by #872"
-
-[[inline-tests]]
 path = "crates/app/src/recovery.rs"
 reason = "Its tests to move into recovery/tests.rs; by #897"
 
@@ -144,10 +136,6 @@ reason = "Its tests to move into selection/tests.rs by #872"
 [[inline-tests]]
 path = "crates/app/src/settings.rs"
 reason = "Its tests to move into settings/tests.rs by #872"
-
-[[inline-tests]]
-path = "crates/app/src/settings_dialog.rs"
-reason = "Its tests to move into settings_dialog/tests.rs by #872"
 
 [[inline-tests]]
 path = "crates/app/src/task.rs"
