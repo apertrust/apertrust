@@ -39,7 +39,7 @@ use super::{Change, shown_as, track, widen};
 
 /// What the one page drawer ([`page`]) asks of a tool's page (decision 93; `docs/gui.md`,
 /// One tool model): a processing tool's ([`section`](super::section)) or a utility's
-/// ([`crate::utility::section`]). The drawer draws the rows any tool may hold itself,
+/// ([`crate::tool_panel::utility::section`]). The drawer draws the rows any tool may hold itself,
 /// labels, collapsible groups, rows following a value, settings and actions; its kind
 /// draws the rest ([`Rows::own`]): a processing tool's controls, pickers and computed
 /// values, and every custom row, a utility's by its `UtilityTool::body`.

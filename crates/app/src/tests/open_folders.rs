@@ -304,7 +304,7 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 // As the Photos tab draws it ([`photos_tool`]).
                 let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
-                let mut cx = utility::Context {
+                let mut cx = tool_panel::utility::Context {
                     mirror: Some(&mirror),
                     settings: &settings,
                     words: &words,
@@ -313,7 +313,8 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 let mut actions = Vec::new();
                 PanelBody::new().show(ui, |ui| {
                     let head = library::head(ui, &collections);
-                    let drawn = utility::section(ui, &mut collections, &mut cx, head, false);
+                    let drawn =
+                        tool_panel::utility::section(ui, &mut collections, &mut cx, head, false);
                     let pressed = drawn.pressed.iter();
                     actions.extend(pressed.filter_map(|p| library::pressed(&collections, p)));
                     actions.extend(drawn.actions);

@@ -175,7 +175,7 @@ fn tool_on(
                 // As the Photos tab gives every utility its context.
                 let mirror = crate::testing::mirror::mirror();
                 let (words, mut commands) = (apertrust_ui::translator(ui.ctx()), Vec::new());
-                let mut cx = crate::utility::Context {
+                let mut cx = crate::tool_panel::utility::Context {
                     mirror: Some(&mirror),
                     settings: &bench.settings,
                     words: &words,

@@ -2192,7 +2192,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
                 // As the History tab draws it, through its `UtilityTool`.
                 let settings = crate::settings::Settings::default();
                 let words = apertrust_ui::translator(ui.ctx());
-                let mut cx = crate::utility::Context {
+                let mut cx = crate::tool_panel::utility::Context {
                     mirror: Some(&scene.live.mirror),
                     settings: &settings,
                     words: &words,
@@ -2203,7 +2203,9 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
                     open: true,
                     ..crate::tool_panel::Head::default()
                 };
-                let rows = |ui: &mut eframe::egui::Ui| crate::utility::rows(ui, &mut tool, &mut cx);
+                let rows = |ui: &mut eframe::egui::Ui| {
+                    crate::tool_panel::utility::rows(ui, &mut tool, &mut cx)
+                };
                 let (_, (_, asked)) = crate::history::tab(ui, head, false, rows, |_| {});
                 scene.actions.extend(asked);
             },

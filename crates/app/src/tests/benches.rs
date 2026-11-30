@@ -211,7 +211,7 @@ pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static
                 let panels = tool_panel::Panels::default();
                 let (settings, words) = (shell.to_settings(&ctx), translator(&ctx));
                 let mut commands = Vec::new();
-                let mut cx = utility::Context {
+                let mut cx = tool_panel::utility::Context {
                     mirror: Some(&side.mirror),
                     settings: &settings,
                     words: &words,
@@ -1055,7 +1055,7 @@ pub(super) fn bench_in(
                         let (mirror, settings) =
                             (crate::testing::mirror::mirror(), Settings::default());
                         let (words, mut commands) = (translator(&ctx), Vec::new());
-                        let mut cx = utility::Context {
+                        let mut cx = tool_panel::utility::Context {
                             mirror: Some(&mirror),
                             settings: &settings,
                             words: &words,

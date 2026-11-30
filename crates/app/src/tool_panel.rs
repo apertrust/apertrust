@@ -95,6 +95,7 @@ pub use line_rows::{action_writes, icon, published};
 pub mod processing;
 pub(crate) use page::{follows_setting, tool_setting};
 pub use processing::section;
+pub mod utility;
 
 /// What the user did to a tool's section this frame.
 #[derive(Debug, Clone, PartialEq)]

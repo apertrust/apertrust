@@ -1832,7 +1832,7 @@ fn action_item(
     }
     if let Some(why) = actions::why_unavailable(id, state) {
         item = item.tip(match why {
-            actions::SET_BY_CONF => crate::utility::overridden(tr),
+            actions::SET_BY_CONF => crate::tool_panel::utility::overridden(tr),
             why => tr.text(why),
         });
     }

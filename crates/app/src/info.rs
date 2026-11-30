@@ -37,7 +37,7 @@ use eframe::egui::{self, FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, 
 
 use crate::metadata::{self, format};
 use crate::mirror::Mirror;
-use crate::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{Context, UtilityTool};
 
 /// The tool's id.
 pub const ID: &str = "info";

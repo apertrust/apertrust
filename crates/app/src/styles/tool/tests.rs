@@ -361,7 +361,8 @@ fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Dr
                 };
                 let mut actions = Vec::new();
                 apertrust_ui::components::PanelBody::new().show(ui, |ui| {
-                    let section = crate::utility::section(ui, &mut tool, &mut cx, head, false);
+                    let section =
+                        crate::tool_panel::utility::section(ui, &mut tool, &mut cx, head, false);
                     actions = section.actions;
                 });
                 state.actions.extend(actions);

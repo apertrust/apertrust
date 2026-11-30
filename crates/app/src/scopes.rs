@@ -40,7 +40,7 @@ use apertrust_ui::components::{
 use eframe::egui::{self, Color32};
 
 use crate::mirror::Shown;
-use crate::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.
 pub const ID: &str = "scopes";

@@ -102,7 +102,6 @@ mod thumbnails;
 mod tool_panel;
 mod toolbar;
 mod tree_row;
-mod utility;
 mod viewer;
 mod viewport;
 mod window;
@@ -154,8 +153,8 @@ use opening::{
 };
 use recents::Recents;
 use settings::{Keeper, Settings};
+use tool_panel::utility::UtilityTool;
 use tool_panel::{Change, Panels};
-use utility::UtilityTool;
 use window::{
     APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, RESIZE_BAND,
     System, TitleBar, WindowMin, button_room, frame_shadow, linux_desktop, place,
@@ -1650,7 +1649,9 @@ impl Shell {
     /// `--conf` sets the workspace for this run, each says so, as a Settings row does.
     fn workspace_items(&self, ctx: &egui::Context) -> Vec<menus::WorkspaceItem> {
         let tr = translator(ctx);
-        let tip = self.workspace_given.then(|| utility::overridden(&tr));
+        let tip = self
+            .workspace_given
+            .then(|| tool_panel::utility::overridden(&tr));
         let listed = self.workspaces.listed().iter();
         listed
             .map(|listed| menus::WorkspaceItem {
@@ -3482,7 +3483,9 @@ impl Shell {
         // Where `--conf` sets Show Hidden Tools for this run, its item says so, as a
         // Settings row does, in place of the dot's words. Then Workspace ▸, as View ›
         // Workspace lists it.
-        let given = self.show_hidden_given.then(|| utility::overridden(&words));
+        let given = self
+            .show_hidden_given
+            .then(|| tool_panel::utility::overridden(&words));
         let tip = given.as_deref().or(says.as_deref());
         let workspaces = self.workspace_items(&ctx);
         let add = (self.adding_to(None)).and_then(|tab| self.add_tool_entry(&ctx, tab));
@@ -6550,16 +6553,17 @@ impl App {
         };
         let export = &mut self.export;
         let metadata_tool = &mut self.metadata;
-        let mut others = |ui: &mut egui::Ui, id: &'static str, cx: &mut utility::Context<'_>| {
-            let shown = &mut photos_shown;
-            let tools = PhotosTools {
-                collections: &mut library,
-                styles: &mut styles_tool,
-                metadata: &mut *metadata_tool,
-                export,
+        let mut others =
+            |ui: &mut egui::Ui, id: &'static str, cx: &mut tool_panel::utility::Context<'_>| {
+                let shown = &mut photos_shown;
+                let tools = PhotosTools {
+                    collections: &mut library,
+                    styles: &mut styles_tool,
+                    metadata: &mut *metadata_tool,
+                    export,
+                };
+                photos_tool(ui, id, cx, tools, shown, &mut photos);
             };
-            photos_tool(ui, id, cx, tools, shown, &mut photos);
-        };
         let (mirror, panels) = (&self.mirror, &self.panels);
         let tab = edit_tab(
             ui,
@@ -8824,7 +8828,8 @@ struct EditTab {
 /// Draws the tools of the tab shown that need the app's own state, Collections and Export,
 /// in their place among the tab's tools ([`App::tools_panel`], [`photos_tool`]); the tests
 /// that draw no such tool pass one that draws nothing.
-type Others<'o> = dyn FnMut(&mut egui::Ui, &'static str, &mut utility::Context<'_>) + 'o;
+type Others<'o> =
+    dyn FnMut(&mut egui::Ui, &'static str, &mut tool_panel::utility::Context<'_>) + 'o;
 
 /// The tab shown's sections as the mirror's photo has them (`docs/gui.md`, The Tools
 /// panel), the workspace's layout giving the tools and their order (decision 96): the open
@@ -8859,7 +8864,7 @@ fn edit_tab(
     // Every control of a photo opening says why it is disabled.
     let words = translator(ui.ctx());
     let mut tab = EditTab::default();
-    let mut cx = utility::Context {
+    let mut cx = tool_panel::utility::Context {
         mirror: Some(mirror),
         settings,
         words: &words,
@@ -8877,8 +8882,8 @@ fn edit_tab(
             photo: mirror.photo.open(),
             ..head
         };
-        let resettable = utility::resettable(definition, state);
-        let rows = |ui: &mut egui::Ui| utility::rows(ui, &mut history, &mut cx);
+        let resettable = tool_panel::utility::resettable(definition, state);
+        let rows = |ui: &mut egui::Ui| tool_panel::utility::rows(ui, &mut history, &mut cx);
         let below = |ui: &mut egui::Ui| space_menu(ui, shell);
         let (pressed, (changes, actions)) = history::tab(ui, head, resettable, rows, below);
         tab.pressed = pressed;
@@ -9180,7 +9185,7 @@ fn utility_setting(
 fn photos_tool(
     ui: &mut egui::Ui,
     id: &str,
-    cx: &mut utility::Context<'_>,
+    cx: &mut tool_panel::utility::Context<'_>,
     tools: PhotosTools<'_, '_>,
     shown: &mut PhotosShown,
     out: &mut PhotosDrawn,
@@ -9202,7 +9207,7 @@ fn photos_tool(
     } else if id == styles::tool::ID
         && let Some(head) = shown.styles.take()
     {
-        let section = utility::section(ui, styles, cx, head, false);
+        let section = tool_panel::utility::section(ui, styles, cx, head, false);
         for pressed in &section.pressed {
             match pressed {
                 tool_panel::Pressed::Run(id) => out.run.push(*id),
@@ -9222,7 +9227,7 @@ fn photos_tool(
             ..library::head(ui, collections)
         }
         .with_layout(layout);
-        let section = utility::section(ui, collections, cx, head, false);
+        let section = tool_panel::utility::section(ui, collections, cx, head, false);
         for pressed in &section.pressed {
             match pressed {
                 tool_panel::Pressed::Run(id) => out.run.push(*id),
@@ -9256,7 +9261,7 @@ fn photos_tool(
 fn metadata_section(
     ui: &mut egui::Ui,
     metadata: &mut metadata::Metadata,
-    cx: &mut utility::Context<'_>,
+    cx: &mut tool_panel::utility::Context<'_>,
     head: tool_panel::Head,
     out: &mut PhotosDrawn,
 ) {
@@ -9267,7 +9272,7 @@ fn metadata_section(
     if !head.open {
         cx.commands.extend(metadata.drafts(ui.ctx(), cx.words));
     }
-    let section = utility::section(ui, metadata, cx, head, false);
+    let section = tool_panel::utility::section(ui, metadata, cx, head, false);
     for pressed in &section.pressed {
         match pressed {
             tool_panel::Pressed::Run(id) => out.run.push(*id),
@@ -9290,11 +9295,11 @@ fn metadata_section(
 /// header's registry actions, its toggle, what Copy Information copies and Show in Metadata.
 fn info_section(
     ui: &mut egui::Ui,
-    cx: &mut utility::Context<'_>,
+    cx: &mut tool_panel::utility::Context<'_>,
     head: tool_panel::Head,
     out: &mut PhotosDrawn,
 ) {
-    let section = utility::section(ui, &mut info::Info, cx, head, false);
+    let section = tool_panel::utility::section(ui, &mut info::Info, cx, head, false);
     for pressed in &section.pressed {
         match pressed {
             tool_panel::Pressed::Run(id) => out.run.push(*id),
@@ -9345,7 +9350,7 @@ fn declaration(id: &str) -> Option<&'static ToolDefinition> {
 fn panel_body(
     ui: &mut egui::Ui,
     shell: &Shell,
-    cx: &mut utility::Context<'_>,
+    cx: &mut tool_panel::utility::Context<'_>,
     state: &State,
     panels: &Panels,
     peek: bool,
@@ -9371,7 +9376,7 @@ fn panel_body(
                 let mut scopes = scopes::ScopesTool;
                 let definition = &scopes.definition().tool;
                 let head = shell.head(&ctx, definition, state, peek);
-                let drawn = utility::section(ui, &mut scopes, cx, head, false);
+                let drawn = tool_panel::utility::section(ui, &mut scopes, cx, head, false);
                 scopes_asked.extend(drawn.actions);
                 changes.extend(drawn.changes);
                 for header in drawn.pressed {
@@ -9392,8 +9397,8 @@ fn panel_body(
                     photo: mirror.photo.open(),
                     ..head
                 };
-                let resettable = utility::resettable(definition, state);
-                let drawn = utility::section(ui, &mut history, cx, head, resettable);
+                let resettable = tool_panel::utility::resettable(definition, state);
+                let drawn = tool_panel::utility::section(ui, &mut history, cx, head, resettable);
                 pressed.extend(drawn.pressed);
                 changes.extend(drawn.changes);
                 history_asked.extend(drawn.actions);
