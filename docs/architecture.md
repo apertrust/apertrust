@@ -100,6 +100,7 @@ flowchart LR
 - **Tools over operations** (decision 4). A tool is what people work with, a processing tool that edits the photo through operations or a utility that edits nothing of its own (decision 93); an operation is one engine algorithm and never appears in the interface; each operation parameter has at most one owning tool. A tool at its defaults, or off, leaves the render byte for byte as it was. Details: [engine.md, The tool layer](engine.md#the-tool-layer), [tools/README.md](tools/README.md).
 - **Sidecars are the truth** (decision 46). Edits, ratings and albums live in files people can see and copy; each folder tree's index is per computer and rebuilt from them. Details: [library.md](library.md).
 - **Widgets only emit commands** (decision 58). No client touches engine state; the engine never depends on UI code ([below](#the-engineui-boundary)).
+- **Code a person can read** (decision 119). One concept to a module, tests beside what they test, every rule written once, classifying matches exhaustive; a long file, function or struct split along its concepts or carrying its reason. Details: [AGENTS.md, Engineering rules](../AGENTS.md#engineering-rules).
 - **Data files in `data/`** (decision 45), darktable's verbatim, each embedded at build time by the one crate that parses it, never read from an installed folder. Details: [engine.md, Data files](engine.md#data-files).
 
 ## The engine–UI boundary
