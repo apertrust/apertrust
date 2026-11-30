@@ -98,11 +98,6 @@ fn rendered(
     (bytes, timings, chunks, turns, reading)
 }
 
-/// The bits of a reading's statistics, compared exactly.
-fn bits(stats: &Stats) -> [[u32; 4]; 3] {
-    [stats.mean, stats.min, stats.max].map(|v| v.map(f32::to_bits))
-}
-
 #[test]
 fn a_frame_in_chunks_equals_one_submission_s_each_chunk_a_turn_at_the_gate() {
     let (whole, whole_timings, one, turns, _) = rendered("chunks-whole", Chunking::Whole, false);

@@ -25,17 +25,6 @@ use apertrust_tools::processing::vignetting::Vignetting;
 use super::*;
 use crate::history::{AppliedStyle, Change, Log, StyleTool};
 
-/// The tools of these tests, each switched, so a style turns it on.
-const TOOLS: &[&dyn ProcessingTool] = &[&Grain, &Soften, &Vignetting];
-
-/// A switched tool on, with `control` at `value`.
-fn on(control: &str, value: f32) -> ToolValues {
-    let mut values = ToolValues::new();
-    values.set(control, ControlValue::Number(value));
-    values.set_enabled(true);
-    values
-}
-
 fn grain(strength: f32) -> (&'static str, ToolValues) {
     ("grain", on("strength", strength))
 }
@@ -81,10 +70,6 @@ fn set_tool((tool, values): (&str, ToolValues)) -> Command {
     }
 }
 
-fn edit(driven: &Driven) -> Edit {
-    driven.engine.open.as_ref().unwrap().edit.clone()
-}
-
 fn log(driven: &Driven) -> Log {
     driven.engine.open.as_ref().unwrap().history.log().clone()
 }
@@ -102,17 +87,6 @@ fn listed(events: &[Event]) -> Vec<&str> {
         .iter()
         .map(|style| style.name.as_str())
         .collect()
-}
-
-/// The one `History` among `events`.
-fn history(events: &[Event]) -> &History {
-    let mut histories = events.iter().filter_map(|event| match event {
-        Event::History(history) => Some(history),
-        _ => None,
-    });
-    let history = histories.next().expect("a History");
-    assert!(histories.next().is_none(), "one History in {events:?}");
-    history
 }
 
 /// The tool `tool`'s state in `style`, before and after it.
@@ -1300,9 +1274,6 @@ fn a_style_gives_the_same_log_on_a_photo_opened_or_not() {
     ];
     the_same_log_opened_or_not("styles-opened-or-not", cases);
 }
-
-/// The photo the tests' copied edits come from.
-const COPIED_FROM: &str = "IMG_2041.ARW";
 
 /// `ApplyEdit` of an edit copied from [`COPIED_FROM`], setting `tools`, on the active photo
 /// alone.

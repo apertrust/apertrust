@@ -17,6 +17,13 @@
 //! The session's tests' harness, `Driven`, a session started on the synthetic photo, and the
 //! helpers several of the tests' files use.
 
+use apertrust_tools::processing::colour_calibration::ColourCalibration;
+use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::grain::Grain;
+use apertrust_tools::processing::soften::Soften;
+use apertrust_tools::processing::vignetting::Vignetting;
+use apertrust_tools::processing::white_balance::WhiteBalance;
+
 use super::*;
 
 pub(super) fn gpu() -> GpuContext {
@@ -933,3 +940,72 @@ pub(super) fn library_of(events: &[Event], open: u64) -> Vec<&LibraryEvent> {
         })
         .collect()
 }
+
+/// The open photo's edit, as the session holds it.
+pub(super) fn edit(driven: &Driven) -> Edit {
+    driven.engine.open.as_ref().unwrap().edit.clone()
+}
+
+/// The one `History` among `events`.
+pub(super) fn history(events: &[Event]) -> &History {
+    let mut histories = events.iter().filter_map(|event| match event {
+        Event::History(history) => Some(history),
+        _ => None,
+    });
+    let history = histories.next().expect("a History");
+    assert!(histories.next().is_none(), "one History in {events:?}");
+    history
+}
+
+/// The photo's `.apxmp` as written, once the writer is done.
+pub(super) fn file(driven: &Driven, path: &Path) -> sidecar::Edits {
+    driven.writes();
+    let xml = std::fs::read_to_string(sidecar::path_for(path)).unwrap();
+    sidecar::Edits::parse(&xml, 0).unwrap()
+}
+
+/// What Undo would do, as the turn's `History` says.
+pub(super) fn undo(events: &[Event]) -> Option<Move> {
+    events.iter().rev().find_map(|event| match event {
+        Event::History(history) => Some(history.undo),
+        _ => None,
+    })?
+}
+
+pub(super) fn rated(stars: u8, rejected: bool, labels: u8) -> Rating {
+    Rating {
+        stars,
+        rejected,
+        labels,
+    }
+}
+
+/// A switched tool on, with `control` at `value`.
+pub(super) fn on(control: &str, value: f32) -> ToolValues {
+    let mut values = ToolValues::new();
+    values.set(control, ControlValue::Number(value));
+    values.set_enabled(true);
+    values
+}
+
+/// The bits of a reading's statistics, compared exactly.
+pub(super) fn bits(stats: &Stats) -> [[u32; 4]; 3] {
+    [stats.mean, stats.min, stats.max].map(|v| v.map(f32::to_bits))
+}
+
+pub(super) fn hide(tool: &str, hidden: bool) -> Command {
+    Command::Hide {
+        tool: tool.to_owned(),
+        hidden,
+    }
+}
+
+/// White balance, Exposure and Colour calibration: darktable has the first on by default and
+/// applies the other two to a new raw as its workflow's presets.
+pub(super) const DEFAULTS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure, &ColourCalibration];
+
+/// Grain, Soften and Vignetting, each switched, so a style turns it on.
+pub(super) const TOOLS: &[&dyn ProcessingTool] = &[&Grain, &Soften, &Vignetting];
+
+/// The photo the tests' copied edits come from, by its file name.
+pub(super) const COPIED_FROM: &str = "IMG_2041.ARW";

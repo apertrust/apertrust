@@ -623,11 +623,6 @@ fn moved(from: [f32; 2], to: [f32; 2], done: bool) -> Command {
     })
 }
 
-/// The bits of a tool reading's statistics, compared exactly.
-fn bits(stats: &Stats) -> [[u32; 4]; 3] {
-    [stats.mean, stats.min, stats.max].map(|v| v.map(f32::to_bits))
-}
-
 #[test]
 fn a_tool_picker_applies_its_first_reading_and_each_move_never_an_edit_upstream() {
     let path = scratch("picker-tool");
@@ -2340,13 +2335,6 @@ fn a_settled_pick_sends_its_history() {
         "{picked:?}"
     );
     remove(&path);
-}
-
-fn hide(tool: &str, hidden: bool) -> Command {
-    Command::Hide {
-        tool: tool.to_owned(),
-        hidden,
-    }
 }
 
 /// While `Hide` hides a tool, a tool's picker already on measures and
