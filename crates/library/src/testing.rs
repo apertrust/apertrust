@@ -28,7 +28,7 @@ static EVICTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// Each read of a raw's bytes, by its path.
 static READS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-/// Marks the raw at `path` as not on the disk: [`crate::ops::raw_state`] says so until
+/// Marks the raw at `path` as not on the disk: [`crate::thumbnails::raw_state`] says so until
 /// [`restore`].
 pub fn evict(path: &Path) {
     let mut evicted = EVICTED.lock().unwrap_or_else(PoisonError::into_inner);
@@ -58,4 +58,59 @@ pub(crate) fn read(path: &Path) {
 pub fn reads(path: &Path) -> usize {
     let reads = READS.lock().unwrap_or_else(PoisonError::into_inner);
     reads.iter().filter(|read| *read == path).count()
+}
+
+#[cfg(test)]
+pub(crate) use fixtures::{before_1970, folder};
+
+/// The fixtures the operations' and the thumbnails' tests share.
+#[cfg(test)]
+mod fixtures {
+    use std::fs;
+    use std::path::Path;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use tempfile::TempDir;
+
+    use crate::sidecar::{self, COPIES_VERSION, Document, Entry};
+
+    fn write_sidecar(dir: &Path, raw: &str, document: &Document) {
+        sidecar::write_xml(&sidecar::path_for(&dir.join(raw)), &document.to_xml()).unwrap();
+    }
+
+    fn edited() -> Document {
+        let mut document = Document::new("test");
+        document.entries.push(Entry::Operation {
+            operation: "exposure".to_owned(),
+            schema: Some(1),
+            params: vec![("exposure".to_owned(), "1".to_owned())],
+        });
+        document
+    }
+
+    /// A folder with a photo of each edit state, two other raws and subfolders.
+    pub(crate) fn folder() -> TempDir {
+        let dir = TempDir::new().unwrap();
+        for raw in ["A.RAF", "B.CR3", "C.NEF", "D.ARW", "E.DNG", "F.ORF"] {
+            fs::write(dir.path().join(raw), [0u8; 4]).unwrap();
+        }
+        write_sidecar(dir.path(), "B.CR3", &edited());
+        let mut newer = edited();
+        newer.version = COPIES_VERSION + 1;
+        write_sidecar(dir.path(), "C.NEF", &newer);
+        fs::write(sidecar::path_for(&dir.path().join("D.ARW")), "not xml").unwrap();
+        write_sidecar(dir.path(), "E.DNG", &Document::new("test"));
+        fs::write(dir.path().join("notes.txt"), "").unwrap();
+        for sub in ["Day 10", "day 2", ".hidden", "Archive"] {
+            fs::create_dir(dir.path().join(sub)).unwrap();
+        }
+        dir
+    }
+
+    /// Dates the file at `path` a day before 1970.
+    pub(crate) fn before_1970(path: &Path) {
+        let file = fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(UNIX_EPOCH - Duration::from_secs(86_400))
+            .unwrap();
+    }
 }
