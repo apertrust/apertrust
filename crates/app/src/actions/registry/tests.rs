@@ -178,7 +178,7 @@ fn undo_and_redo_run_with_a_step_to_take_or_a_text_field_and_on_the_main_window(
     state.text = true;
     assert!(undo.enabled(&state) && redo.enabled(&state));
     // Rest under a modal dialog, and while a dialog's own window has the focus, where
-    // the Mac's items hold no key for them (`menus::shown`).
+    // the Mac's items hold no key for them (`menus::bar::shown`).
     for rest in [
         State {
             modal: true,

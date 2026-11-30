@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Mac's menu bar ([`NativeMenus`]): [`super::MENUS`] built with muda once the window
-//! exists, updated each frame only where something changed, and its choices sent down a
-//! channel to run in `App::logic` (decision 39).
+//! The Mac's menu bar ([`NativeMenus`]): [`super::bar::MENUS`] built with muda once the
+//! window exists, updated each frame only where something changed, and its choices sent
+//! down a channel to run in `App::logic` (decision 39).
 
 use std::str::FromStr;
 use std::sync::{Arc, mpsc};
@@ -26,13 +26,13 @@ use eframe::egui::{self, Key, os::OperatingSystem};
 use muda::accelerator::{Key as Logical, KeyAccelerator, Modifiers as Held, NamedKey};
 use muda::{CheckMenuItem, IsMenuItem, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 
-use super::{
+use super::bar::{
     Entry, Listed, Lists, Role, Shown, Steps, System, groups, listed, lists, menus, names_a_step,
     runs, shown, words,
 };
 use crate::actions::{self, ActionId, Focus, Keymap, Shortcut, State};
 
-/// The Mac's menu bar, built from [`super::MENUS`] once the window exists, on the main
+/// The Mac's menu bar, built from [`super::bar::MENUS`] once the window exists, on the main
 /// thread, and handed to AppKit in place of winit's default menu.
 pub struct NativeMenus {
     /// Kept: dropping it would take the menu bar from AppKit.
@@ -106,7 +106,7 @@ impl ActionItem {
 /// A menu whose items follow what the app hands in, with what it shows now, none until
 /// it is first filled.
 struct Listing {
-    menu: &'static super::Menu,
+    menu: &'static super::bar::Menu,
     submenu: Submenu,
     shown: Option<Vec<Listed>>,
     /// Its check items, each with whether it is checked now: muda toggles one as it is
@@ -215,7 +215,11 @@ impl NativeMenus {
     }
 
     /// `menu` as a muda submenu, its entries in place, recorded for updates.
-    fn submenu(&mut self, menu: &'static super::Menu, tr: &Translator) -> muda::Result<Submenu> {
+    fn submenu(
+        &mut self,
+        menu: &'static super::bar::Menu,
+        tr: &Translator,
+    ) -> muda::Result<Submenu> {
         // muda leaves out the `&` of a top-level menu's access key on the Mac.
         let submenu = Submenu::new(tr.text(menu.title), true);
         // Filled by each update, as the lists change.

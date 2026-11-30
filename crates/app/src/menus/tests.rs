@@ -15,15 +15,18 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use apertrust_tools::{MenuEntry, MenuItem, Section};
-use apertrust_ui::{Locale, Translator};
-use eframe::egui::{Key, Modifiers};
+use apertrust_ui::components::RatingNotes;
+use apertrust_ui::{Locale, Translator, popup, translator};
+use eframe::egui::{self, Key, Modifiers, Rect, os::OperatingSystem};
 
+use super::bar::*;
 use super::context::*;
 use super::toolbar::*;
 use super::*;
-use crate::actions::{ACTIONS, Trigger, View};
+use crate::actions::{ACTIONS, Focus, Keymap, Shortcut, State, Trigger, View};
 
 const PLATFORMS: [OperatingSystem; 3] = [
     OperatingSystem::Mac,

@@ -26,10 +26,11 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, popup, translator};
 use eframe::egui::{self, Rect, os::OperatingSystem};
 
-use super::toolbar::{action_menu, toolbar_items};
-use super::{
-    BACKGROUND, COLOUR_LABEL, Lists, Menu, RATING, Role, Steps, action_item, chosen, drawn, item,
+use super::bar::{
+    BACKGROUND, COLOUR_LABEL, Lists, Menu, RATING, Role, Steps, action_item, drawn, item,
 };
+use super::chosen;
+use super::toolbar::{action_menu, toolbar_items};
 use crate::actions::{self, ActionId, Keymap, Platforms, State};
 
 /// A History step's menu (decision 91), the app's alone: Go to Step and Show Tool, then
@@ -83,7 +84,7 @@ pub enum Place {
     Toolbar,
     /// The Tools panel's tab bar, on a tab's icon or its empty end, and the Tools panel's
     /// empty space under a tab's last tool (decision 96): Add Tool ▸ for now, the app's
-    /// alone, listing the workspace's tools, which [`tab_bar`](super::tab_bar) builds it
+    /// alone, listing the workspace's tools, which [`tab_bar`](super::panel::tab_bar) builds it
     /// from.
     TabBar,
 }
@@ -121,7 +122,7 @@ pub enum Target {
 /// Background's items, a History step's its own ([`STEP`]), a job's row its own ([`JOB`]),
 /// and the Browser's empty space Select All, Select None and the browser bar's options
 /// ([`browser_items`]), the Toolbar the toolbar menu ([`toolbar_items`]). Each item is its
-/// action's, as the menu button's ([`shown`](super::shown)); in the photo's, a thumbnail's
+/// action's, as the menu button's ([`shown`](super::bar::shown)); in the photo's, a thumbnail's
 /// and a job's row's menus an item that cannot run is hidden, but in the first two shown
 /// disabled while only the photo's not yet being live stops it, and no item shows its key
 /// ([`pared`]). In ⋯ and a step's menu an item that cannot run is drawn disabled with its
