@@ -38,6 +38,7 @@ use egui::{Key, Modifiers, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
+use super::curves::equalizer_curve;
 use super::*;
 use crate::actions;
 use crate::mirror::pending::{Pending, control_mut};
