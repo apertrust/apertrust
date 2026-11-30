@@ -156,7 +156,7 @@ pub use apertrust_tools::{
 use crate::compute::{ComputeError, GpuImage, POLL_INTERVAL, Timings};
 use crate::detail::Results;
 use crate::edit::{self, Edit, EditError, Held, panic_message};
-use crate::export_job::{self, Live, Numbering, Stamp};
+use crate::export_job::{self, Live, Numbering};
 pub use crate::export_job::{Cause, ExportStatus, Failure, PhotoResult, Summary, Why};
 use crate::export_preview;
 pub use crate::export_preview::ExportPreview;
@@ -176,7 +176,7 @@ use crate::pipeline::{self, Kernels, Limits, Pipe, Pipeline, Plan, PlanError};
 use crate::raw_histogram;
 use crate::scopes::Meter;
 pub use crate::scopes::{Graphs, Reading};
-use crate::sidecar;
+use crate::sidecar::{self, Stamp};
 pub use crate::sidecar::{Entry, Parked, ViewOnly, tool_entry, tool_values};
 pub use crate::view::{FramePlace, Placement, View, ViewScale};
 pub use apertrust_library::Rating;

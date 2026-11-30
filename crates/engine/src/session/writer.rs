@@ -26,8 +26,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::{Event, Outbox, SessionError, history, library};
-use crate::export_job::{Snapshot, Stamp};
-use crate::sidecar;
+use crate::export_job::Snapshot;
+use crate::sidecar::{self, Stamp};
 
 /// Writes edits off the engine thread: only the latest of each file it has been handed,
 /// each through a temporary file renamed into place, then tells the client. It keeps, per
