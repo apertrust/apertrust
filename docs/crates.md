@@ -1316,7 +1316,7 @@ What every program sets up as it starts, nothing that decodes or processes image
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
-| (none) | `settings`, `wire` | |
+| (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
 ### Logging
 
