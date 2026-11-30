@@ -95,7 +95,8 @@ pub struct Context<'a> {
     /// Why no pick can be made on the photo now, in the interface's words: the photo
     /// still opening, or open for viewing only; None where picks are taken.
     pub why: Option<&'a str>,
-    /// The tool the History tab's eye hides while it is held, whose picks wait for it.
+    /// The tool the session reports hidden from the view (`Command::Hide`, for H's
+    /// planned peek), whose picks wait for it.
     pub hidden: Option<&'static str>,
     /// The tools' settings as the app keeps them, which a picker's readiness reads.
     pub settings: &'a ToolSettings,
@@ -658,8 +659,8 @@ pub enum Press {
 }
 
 /// Whether `entry` can act now, or why not (`docs/cursors.md`, A cursor): the app's own
-/// always; a tool's picker cursor while the photo takes picks, its tool is not hidden by
-/// the History tab's eye, its picker is ready with the tool's settings, as Exposure's
+/// always; a tool's picker cursor while the photo takes picks, its tool is not hidden from
+/// the view (`Command::Hide`), its picker is ready with the tool's settings, as Exposure's
 /// waits for a reference, and a reference row's picker while `--conf` gives none of the
 /// reference, which keeps the row's button disabled for the run (decision 43).
 pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
@@ -1187,7 +1188,7 @@ mod tests {
     }
 
     /// A picker cursor cannot act, saying why, while the photo takes no pick, while its
-    /// tool is hidden by the History tab's eye, for Exposure's, toward a reference with
+    /// tool is hidden from the view, for Exposure's, toward a reference with
     /// none set, and for its reference's, while `--conf` gives the reference; Select and
     /// Pan always can.
     #[test]

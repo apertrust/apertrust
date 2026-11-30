@@ -1547,6 +1547,7 @@ history-released = { $control }: відпущено
 history-auto = { $control }: встановлено Авто
 history-on = Увімк.
 history-off = Вимк.
+history-applied = Застосовано
 history-points =
     { $count ->
         [one] { $count } точка
@@ -1554,8 +1555,6 @@ history-points =
         [many] { $count } точок
        *[other] { $count } точки
     }
-history-peek = Утримуйте, щоб побачити знімок без інструмента: { $tool }
-history-peek-tip = Утримуйте, щоб побачити знімок без інструмента: { $tool }. Нічого не зберігається
 
 ## Крива
 

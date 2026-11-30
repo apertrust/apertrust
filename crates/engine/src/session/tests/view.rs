@@ -509,7 +509,7 @@ fn a_view_in_the_batch_that_leaves_the_photo_goes_on_as_asked() {
     remove(&path);
 }
 
-/// A photo saved flipped, whose Orientation the History tab's eye hides as it opens, goes
+/// A photo saved flipped, whose Orientation `Hide` hides as it opens, goes
 /// live in the orientation it then shows: no turn of the view, which stays as asked.
 #[test]
 fn an_opening_photo_s_orientation_is_no_turn() {
@@ -562,7 +562,7 @@ fn a_decode_s_own_orientation_is_no_turn() {
 }
 
 /// Every other way the orientation of a live photo changes is a turn of the view: an undo
-/// of a turn, its redo, the History tab's eye hiding Orientation and showing it again, and
+/// of a turn, its redo, `Hide` hiding Orientation and showing it again, and
 /// Orientation turned off, its turn left out (decision 115), and on again.
 /// Each case asks for 100% at (0.4, 0.6), inside the edges of the photo, 84 × 62, live in
 /// 40 × 40, and of its quarter turn, in the orientation shown just before the change, and
@@ -598,7 +598,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
             reoriented(at, none, cw_),
         ),
         (
-            "a flip the eye hides",
+            "a flip `Hide` hides",
             |driven, view, _, flip| {
                 driven.run([orient(flip)]);
                 driven.run([view]);
@@ -610,7 +610,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
             reoriented(at, flip_, none),
         ),
         (
-            "a flip the eye shows again",
+            "a flip `Hide` shows again",
             |driven, view, _, flip| {
                 driven.run([orient(flip)]);
                 driven.run([Command::Hide {

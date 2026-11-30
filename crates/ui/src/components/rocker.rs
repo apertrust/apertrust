@@ -49,7 +49,7 @@
 use egui::emath::GuiRounding as _;
 use egui::{
     Color32, CornerRadius, Id, Painter, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
-    UiBuilder, WidgetInfo, pos2, vec2,
+    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::icon_button;
@@ -76,6 +76,7 @@ pub struct Rocker<'a> {
     button: bool,
     state: Option<ButtonState>,
     id: Option<Id>,
+    size: Option<Vec2>,
 }
 
 impl<'a> Rocker<'a> {
@@ -89,6 +90,7 @@ impl<'a> Rocker<'a> {
             button: form != RockerForm::Fixed,
             state: None,
             id: None,
+            size: None,
         }
     }
 
@@ -128,6 +130,13 @@ impl<'a> Rocker<'a> {
         self
     }
 
+    /// Its slot's size, in place of the header's slot (`section_slot` × `section_header`),
+    /// as a History line's end gives it, the rocker centred in it.
+    pub fn size(mut self, size: Vec2) -> Self {
+        self.size = Some(size);
+        self
+    }
+
     /// What it shows, as given.
     pub fn form(&self) -> RockerForm {
         self.form
@@ -137,7 +146,7 @@ impl<'a> Rocker<'a> {
     /// to turn the tool on or off. A fixed rocker's, or one that is no button, never is.
     pub fn show(self, ui: &mut Ui) -> Response {
         let t = theme(ui.ctx());
-        let size = vec2(t.sizes.section_slot, t.sizes.section_header);
+        let size = (self.size).unwrap_or(vec2(t.sizes.section_slot, t.sizes.section_header));
         let inert = !self.button;
         let enabled =
             !inert && self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);

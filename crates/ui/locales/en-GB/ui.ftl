@@ -1944,16 +1944,13 @@ history-auto = { $control } set by Auto
 # A checkbox's value, and a curve's: how many points it has.
 history-on = On
 history-off = Off
+# The row of a step that turns its tool on or off (decision 115), its values On and Off.
+history-applied = Applied
 history-points =
     { $count ->
         [one] { $count } point
        *[other] { $count } points
     }
-# The eye at the end of a step's line, held to see the photo without its tool for that
-# moment, never saved: its name for screen readers, then its tooltip; $tool is the
-# tool's title.
-history-peek = Hold to see the photo without { $tool }
-history-peek-tip = Hold to see the photo without { $tool }; nothing is saved
 
 ## The curve; $control is its full name
 
