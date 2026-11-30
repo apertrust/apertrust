@@ -36,7 +36,8 @@ use apertrust_engine::sidecar;
 use apertrust_export::{Format, png};
 use apertrust_tools::ControlValue;
 
-use crate::{EXPOSURE, OPERATIONS, TOOLS, beside, write_file};
+use crate::preview::{EXPOSURE, write_file};
+use crate::{OPERATIONS, TOOLS, beside};
 
 /// What `preview --zoom` runs.
 pub(crate) struct Options {

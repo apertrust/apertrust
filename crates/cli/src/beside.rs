@@ -35,7 +35,8 @@ use apertrust_export::size::Request;
 use apertrust_export::{Format, Places};
 use apertrust_tools::ControlValue;
 
-use crate::{EXPOSURE, OPERATIONS, TOOLS};
+use crate::preview::EXPOSURE;
+use crate::{OPERATIONS, TOOLS};
 
 /// What `preview --beside-export` runs.
 pub(crate) struct Options {

@@ -17,15 +17,17 @@
 use apertrust_engine::edit::EditError;
 use apertrust_engine::settings::Source;
 use apertrust_export::disk::Error as DiskError;
-use apertrust_export::jpeg;
 use apertrust_export::settings::registry::EXPORT_FORMAT;
+use apertrust_export::{Format, jpeg, png};
 use apertrust_library::presets;
 use apertrust_plugin::Value;
+use apertrust_tools::ControlValue;
 use apertrust_tools::testing::Sample;
 
 use super::*;
 use crate::export::{destination, destination_failed, format_of};
 use crate::info::{adapter_lines, backends_line};
+use crate::preview::write_file;
 use crate::sidecar_edit::{saved_edit, stamp, write_if_unchanged};
 
 const WITH_SAMPLE: &[&dyn ProcessingTool] = &[&Sample];
