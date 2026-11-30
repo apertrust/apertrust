@@ -38,7 +38,7 @@ use apertrust_tools::{ControlValue, LabelValue, Mark, Range, Setting, ToolValues
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::{BatchEvent, Selection, SelectionCommand, facts, library};
+use super::{BatchEvent, Selection, SelectionCommand, TestCommand, facts, library};
 use crate::compute::{ComputeError, Timings};
 use crate::edit::EditError;
 use crate::export_job::ExportStatus;
@@ -507,50 +507,11 @@ pub enum Command {
     ///   kind ([`SessionError::CacheKept`]), for a kind a Clear is clearing already
     ///   ([`SessionError::CacheClearing`]) and with no cache ([`SessionError::NoCache`]).
     Cache(CacheCommand),
-    /// A test's synthetic GPU job, started as a command starts a job.
-    #[cfg(test)]
+    /// A test's own command ([`TestCommand`]), which no client sends: outside the engine's
+    /// tests it has no value. Never on the wire.
+    #[doc(hidden)]
     #[serde(skip)]
-    Synthetic(crate::jobs::testing::Synthetic),
-    /// Holds the first render step of each photo of the next export for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldExport(crate::testing::Hold),
-    /// Holds the next export preview before it looks, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldPreview(crate::testing::Hold),
-    /// Holds the next summary before it is built, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldSummary(crate::testing::Hold),
-    /// Holds the next folder's reading before it begins, or the job of the next photos opened
-    /// alone once it has sent their edit states, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldFolder(crate::testing::Hold),
-    /// Holds the next tree's walk once its root is listed, before it walks, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldWalk(crate::testing::Hold),
-    /// Holds each thumbnail the next [`LibraryCommand::Thumbnails`] or
-    /// [`LibraryCommand::PhotoThumbnails`] asks for before it is read, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldThumbnails(crate::testing::Hold),
-    /// Holds the next open's decode, the decode slot taken, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldDecode(crate::testing::Hold),
-    /// Cuts the next live frame at Fit before each pass and holds it once its first chunk
-    /// is submitted, before the next, for a test (decision 112).
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldChunks(crate::testing::Hold),
-    /// Holds the next [`CacheCommand::Clear`] at each progress it tells, before each
-    /// removal, for a test.
-    #[cfg(test)]
-    #[serde(skip)]
-    HoldClear(crate::testing::Hold),
+    Test(TestCommand),
 }
 
 /// What a client must be granted to send a command (decision 108): five scopes, each
@@ -621,19 +582,30 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Rate { .. }
         | Command::SetMetadata { .. }
         | Command::RenameCopy { .. }
-        | Command::Cache(_) => false,
-        #[cfg(test)]
-        Command::Synthetic(_)
-        | Command::HoldExport(_)
-        | Command::HoldPreview(_)
-        | Command::HoldSummary(_)
-        | Command::HoldFolder(_)
-        | Command::HoldWalk(_)
-        | Command::HoldThumbnails(_)
-        | Command::HoldDecode(_)
-        | Command::HoldChunks(_)
-        | Command::HoldClear(_) => false,
-        _ => true,
+        | Command::Cache(_)
+        | Command::Test(_) => false,
+        Command::SetControl { .. }
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Reset
+        | Command::Undo
+        | Command::Redo
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::RetrySave => true,
     }
 }
 
@@ -746,17 +718,7 @@ impl Command {
                 CacheCommand::Limit(_) | CacheCommand::Clear { .. } => Access::Organise,
             },
             // The tests' own start jobs; the top scope, so never the loosest case.
-            #[cfg(test)]
-            Command::Synthetic(_)
-            | Command::HoldExport(_)
-            | Command::HoldPreview(_)
-            | Command::HoldSummary(_)
-            | Command::HoldFolder(_)
-            | Command::HoldWalk(_)
-            | Command::HoldThumbnails(_)
-            | Command::HoldDecode(_)
-            | Command::HoldChunks(_)
-            | Command::HoldClear(_) => Access::Organise,
+            Command::Test(_) => Access::Organise,
         }
     }
 }

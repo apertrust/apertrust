@@ -26,7 +26,7 @@ fn a_change_to_the_live_photo_waits_for_one_step_of_a_gpu_task_at_most() {
     let (session, wakes) = beside_a_viewport(&gpu, &path);
     let (told, mut heard) = Heard::start();
     let (long, permit) = Synthetic::new("long", Queue::UserBackground, 50, &told).gated(50);
-    session.send(Command::Synthetic(long));
+    session.send(Command::Test(TestCommand::Synthetic(long)));
     for (step, value) in [(1, -0.5), (2, 1.0), (3, -1.0), (4, 0.25)] {
         // The engine thread is in the step, as in a long one, when the change comes.
         heard.until(&Told::Began("long", step));
@@ -52,7 +52,7 @@ fn a_cancel_takes_effect_before_the_task_s_next_step() {
     let (job, permit) = Synthetic::new("cancelled", Queue::UserBackground, 50, &told)
         .cancellable()
         .gated(50);
-    let started = session.send(Command::Synthetic(job));
+    let started = session.send(Command::Test(TestCommand::Synthetic(job)));
     heard.until(&Told::Began("cancelled", 1));
     let mut events = Vec::new();
     let (job, _) = follow(&session, &wakes, &mut events, started, |e| {
@@ -108,8 +108,8 @@ fn waiting_tasks_step_in_darktable_s_order() {
     let (told, mut heard) = Heard::start();
     let (foreground, go) = Synthetic::new("fg", Queue::UserForeground, 8, &told).held();
     let (background, permit) = Synthetic::new("bg", Queue::UserBackground, 3, &told).gated(1);
-    session.send(Command::Synthetic(foreground));
-    session.send(Command::Synthetic(background));
+    session.send(Command::Test(TestCommand::Synthetic(foreground)));
+    session.send(Command::Test(TestCommand::Synthetic(background)));
     // The background task's first step holds the engine thread while the foreground's
     // arrives, so both wait for the next turn.
     heard.until(&Told::Began("bg", 1));
@@ -176,7 +176,7 @@ fn a_job_s_events_reach_the_client_in_order_its_added_naming_its_command() {
         let job = Synthetic::new(label, queue, steps, &told);
         let job = if cancellable { job.cancellable() } else { job };
         let job = if reporting { job.reporting() } else { job };
-        session.send(Command::Synthetic(job))
+        session.send(Command::Test(TestCommand::Synthetic(job)))
     });
     let mut events = Vec::new();
     for ((label, queue, steps, cancellable, reporting), command) in jobs.into_iter().zip(started) {
@@ -333,7 +333,7 @@ fn a_job_that_panics_or_fails_ends_failed_and_the_session_goes_on() {
     let mut events = Vec::new();
     for (label, fault) in faults {
         let job = Synthetic::new(label, Queue::UserBackground, 3, &told).fault(fault);
-        let command = session.send(Command::Synthetic(job));
+        let command = session.send(Command::Test(TestCommand::Synthetic(job)));
         let (_, own) = follow(&session, &wakes, &mut events, command, ended);
         let Some(JobEvent::Ended {
             state: State::Finished,
@@ -367,7 +367,7 @@ fn a_job_that_panics_or_fails_ends_failed_and_the_session_goes_on() {
     let sent = session.send(set("brightness", ControlValue::Number(-0.5), false));
     until(&session, &wakes, frame_after(sent));
     let after = Synthetic::new("after", Queue::UserBackground, 3, &told);
-    session.send(Command::Synthetic(after));
+    session.send(Command::Test(TestCommand::Synthetic(after)));
     heard.until(&Told::Ended("after", Ok(3)));
     drop(session);
     remove(&path);
@@ -380,9 +380,11 @@ fn a_session_ends_with_a_gpu_job_that_cannot_be_cancelled_in_flight() {
     let (session, wakes) = beside_a_viewport(&gpu, &path);
     let (told, mut heard) = Heard::start();
     let (stubborn, go) = Synthetic::new("stubborn", Queue::UserBackground, 40, &told).held();
-    let stubborn = session.send(Command::Synthetic(stubborn));
+    let stubborn = session.send(Command::Test(TestCommand::Synthetic(stubborn)));
     let yielding = Synthetic::new("yielding", Queue::UserBackground, 100_000, &told);
-    session.send(Command::Synthetic(yielding.cancellable()));
+    session.send(Command::Test(TestCommand::Synthetic(
+        yielding.cancellable(),
+    )));
     heard.until(&Told::Began("yielding", 1));
     let mut events = Vec::new();
     let (job, _) = follow(&session, &wakes, &mut events, stubborn, |e| {
@@ -424,8 +426,8 @@ fn a_task_that_has_stepped_outlasts_the_stack_s_limit_of_thirty() {
     let newer = Synthetic::new("newer", Queue::SystemForeground, 1, &told).tasks(31);
     let (newer, go) = newer.held();
     let (started, permit) = Synthetic::new("started", Queue::SystemForeground, 2, &told).gated(1);
-    session.send(Command::Synthetic(newer));
-    session.send(Command::Synthetic(started));
+    session.send(Command::Test(TestCommand::Synthetic(newer)));
+    session.send(Command::Test(TestCommand::Synthetic(started)));
     // The first step holds the engine thread while 31 newer tasks arrive, so the stack
     // holds the stepped task under 31 that have not stepped.
     heard.until(&Told::Began("started", 1));
@@ -517,7 +519,7 @@ fn a_panic_ending_the_jobs_still_lets_the_session_end() {
     // It cannot be cancelled, so the control's end waits for its body, which waits
     // for a task no one has stepped yet.
     let waiting = Synthetic::new("waiting", Queue::UserBackground, 3, &told);
-    driven.run([Command::Synthetic(waiting)]);
+    driven.run([Command::Test(TestCommand::Synthetic(waiting))]);
     heard.until(&Told::Handed("waiting"));
     let Driven {
         mut engine, inbox, ..

@@ -399,7 +399,7 @@ fn fields_sent_as_the_client_drops_its_handle_are_saved() {
     open_live(&session, &wakes, &path);
     let (told, mut heard) = Heard::start();
     let (long, permit) = Synthetic::new("long", Queue::UserBackground, 1, &told).gated(1);
-    session.send(Command::Synthetic(long));
+    session.send(Command::Test(TestCommand::Synthetic(long)));
     heard.until(&Told::Began("long", 1));
     session.send(Command::SetMetadata {
         photos: Vec::new(),
@@ -448,7 +448,7 @@ fn commands_queued_when_the_client_drops_its_handle_are_saved() {
     // the handle drops, the step let go a moment after.
     let (told, mut heard) = Heard::start();
     let (long, permit) = Synthetic::new("long", Queue::UserBackground, 1, &told).gated(1);
-    session.send(Command::Synthetic(long));
+    session.send(Command::Test(TestCommand::Synthetic(long)));
     heard.until(&Told::Began("long", 1));
     session.send(set("grain", ControlValue::Number(25.0), false));
     session.send(set("brightness", ControlValue::Number(0.5), true));

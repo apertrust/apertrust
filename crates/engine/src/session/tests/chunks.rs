@@ -151,7 +151,7 @@ fn a_command_sent_between_a_frame_s_chunks_renders_in_the_next_frame() {
         until(&session, &wakes, |e| matches!(e, Event::Frame(_)));
     }
     let (hold, begun, permit) = crate::testing::Hold::new();
-    session.send(Command::HoldChunks(hold));
+    session.send(Command::Test(TestCommand::HoldChunks(hold)));
     let earlier = session.send(set("brightness", ControlValue::Number(0.5), false));
     begun
         .recv_timeout(TEST_WAIT)

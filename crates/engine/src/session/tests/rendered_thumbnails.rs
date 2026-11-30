@@ -1796,7 +1796,7 @@ fn a_photo_left_before_its_first_live_frame_gets_nothing() {
     let cache = with_cache(&mut driven, path.parent().unwrap());
     let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([
-        Command::HoldDecode(hold),
+        Command::Test(TestCommand::HoldDecode(hold)),
         Command::Resize {
             width: 40,
             height: 40,

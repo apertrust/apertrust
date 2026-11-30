@@ -618,7 +618,7 @@ mod tests {
     use crate::export_job::testing::path_in;
     use crate::gpu::{GpuContext, GpuOptions};
     use crate::session::open::{self, Metadata, Mosaic};
-    use crate::session::{Command, Session, SessionError, TEST_WAIT, ViewOptions};
+    use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
     use crate::testing::Hold;
 
     const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
@@ -1337,7 +1337,7 @@ mod tests {
 
         // The first preview is under way, held.
         let (hold, began, permit) = Hold::new();
-        session.send(Command::HoldPreview(hold));
+        session.send(Command::Test(TestCommand::HoldPreview(hold)));
         let old = path_in(&out, "old/$(FILE_NAME)");
         let first = session.send(command(&raws, &old));
         began
@@ -1368,7 +1368,7 @@ mod tests {
         let raws = photos(&out, &["a.ARW", "b.ARW"]);
         let (session, _wakes) = session(&gpu);
         let (hold, began, permit) = Hold::new();
-        session.send(Command::HoldPreview(hold));
+        session.send(Command::Test(TestCommand::HoldPreview(hold)));
         let path = path_in(&out, "export/$(FILE_NAME)");
         session.send(command(&raws, &path));
         began.recv_timeout(TEST_WAIT).expect("the preview begins");
