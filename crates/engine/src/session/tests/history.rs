@@ -66,14 +66,6 @@ fn histories(events: &[Event]) -> Vec<&History> {
         .collect()
 }
 
-/// The one `History` among `events`.
-fn history(events: &[Event]) -> &History {
-    match &histories(events)[..] {
-        [history] => history,
-        other => panic!("one History in {events:?}, not {}", other.len()),
-    }
-}
-
 /// The kinds of `events` the session's order rules name, in order.
 fn kinds(events: &[Event]) -> Vec<&'static str> {
     (events.iter())
@@ -102,11 +94,6 @@ fn amount(value: f32, done: bool) -> Command {
     }
 }
 
-/// The open photo's edit, as the session holds it.
-fn edit(driven: &Driven) -> Edit {
-    driven.engine.open.as_ref().unwrap().edit.clone()
-}
-
 /// The open photo's edit folded from its log, which is always the edit once its changes
 /// are steps.
 fn fold(driven: &Driven) -> Edit {
@@ -126,10 +113,6 @@ fn a_photo_opens_with_its_history_after_its_values_not_yet_live() {
     assert_eq!((history.undo, history.redo), (None, None));
     remove(&path);
 }
-
-/// White balance, Exposure and Colour calibration: darktable has the first on by default and
-/// applies the other two to a new raw as its workflow's presets.
-const DEFAULTS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure, &ColourCalibration];
 
 /// The tools of [`DEFAULTS`] the open photo's edit leaves not applied.
 fn unapplied(driven: &Driven) -> Vec<&'static str> {
@@ -3655,13 +3638,6 @@ fn state<'v>(events: &'v [Event], id: &str) -> &'v ToolState {
     (values(events).tools.iter())
         .find(|state| state.tool == id)
         .unwrap()
-}
-
-fn hide(tool: &str, hidden: bool) -> Command {
-    Command::Hide {
-        tool: tool.to_owned(),
-        hidden,
-    }
 }
 
 /// `Hide` shows the live frame as if the tool were reset, and is no more than

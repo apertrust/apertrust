@@ -19,15 +19,9 @@
 //! changes were made, and the write leaves the log as the file holds it.
 
 use apertrust_library::fields::{self, FieldValue};
-use apertrust_tools::processing::colour_calibration::ColourCalibration;
-use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
 use crate::session::history::MERGE_WITHIN;
-
-/// Tools with default steps, so a photo opened is given steps a write could drop in.
-const DEFAULTS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure, &ColourCalibration];
 
 const TITLE: &str = "dc:title";
 const CITY: &str = "photoshop:City";
@@ -57,21 +51,6 @@ fn shown(state: &MetadataState, field: &str) -> Option<FieldValue> {
     (state.fields.iter())
         .find(|(kept, _)| kept == field)
         .and_then(|(_, value)| value.clone())
-}
-
-/// What Undo would do, as the turn's `History` says.
-fn undo(events: &[Event]) -> Option<Move> {
-    events.iter().rev().find_map(|event| match event {
-        Event::History(history) => Some(history.undo),
-        _ => None,
-    })?
-}
-
-/// The photo's `.apxmp` as written, once the writer is done.
-fn file(driven: &Driven, path: &Path) -> sidecar::Edits {
-    driven.writes();
-    let xml = std::fs::read_to_string(sidecar::path_for(path)).unwrap();
-    sidecar::Edits::parse(&xml, 0).unwrap()
 }
 
 /// A title on a photo never edited writes `dc:title` with a clock in the copy's fields, the

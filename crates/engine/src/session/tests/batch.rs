@@ -18,22 +18,10 @@
 //! every photo it changes, the active one at once and the others by the `apply-style` job,
 //! each routed by the engine thread, which the tests stand in for by pumping its inbox.
 
-use apertrust_tools::processing::grain::Grain;
-use apertrust_tools::processing::soften::Soften;
 use apertrust_tools::processing::vignetting::Vignetting;
 
 use super::*;
 use crate::history::{BatchId, Log, StepSource};
-
-/// The tools of these tests, each switched, so a style turns it on.
-const TOOLS: &[&dyn ProcessingTool] = &[&Grain, &Soften, &Vignetting];
-
-fn on(control: &str, value: f32) -> ToolValues {
-    let mut values = ToolValues::new();
-    values.set(control, ControlValue::Number(value));
-    values.set_enabled(true);
-    values
-}
 
 /// `ApplyStyle` of Warm film, Grain at `strength`, on `photos`.
 fn warm(strength: f32, photos: &[PathBuf]) -> Command {
@@ -1491,14 +1479,6 @@ fn three_stars(photos: &[PathBuf]) -> Command {
     }
 }
 
-fn rated(stars: u8, rejected: bool, labels: u8) -> Rating {
-    Rating {
-        stars,
-        rejected,
-        labels,
-    }
-}
-
 /// The rating the sidecar beside `photo` holds, as saved: none where there is no sidecar.
 fn saved_rating(photo: &Path) -> Rating {
     let Ok(xml) = std::fs::read_to_string(sidecar::path_for(photo)) else {
@@ -2373,9 +2353,6 @@ fn undo_leaves_a_title_set_back_to_the_batch_s_value_since() {
     assert_eq!(saved_title(&others[1]), None);
     remove(&active);
 }
-
-/// The photo the tests' copied edits come from, by its file name.
-const COPIED_FROM: &str = "IMG_2041.ARW";
 
 /// `ApplyEdit` of an edit copied from [`COPIED_FROM`], Grain at `strength`, on `photos`.
 fn copied(strength: f32, photos: &[PathBuf]) -> Command {

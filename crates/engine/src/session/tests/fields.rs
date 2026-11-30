@@ -19,28 +19,14 @@
 //! as the file holds it.
 
 use apertrust_library::fields::{self, FieldValue};
-use apertrust_tools::processing::colour_calibration::ColourCalibration;
-use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
 use crate::session::history::MERGE_WITHIN;
-
-/// Tools with default steps, so a photo opened is given steps a write could drop in.
-const DEFAULTS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure, &ColourCalibration];
 
 fn rate(change: RatingChange) -> Command {
     Command::Rate {
         photos: Vec::new(),
         change,
-    }
-}
-
-fn rated(stars: u8, rejected: bool, labels: u8) -> Rating {
-    Rating {
-        stars,
-        rejected,
-        labels,
     }
 }
 
@@ -58,21 +44,6 @@ fn told(events: &[Event]) -> Option<Rating> {
         assert_eq!(fact, notice, "{events:?}");
     }
     fact
-}
-
-/// What Undo would do, as the turn's `History` says.
-fn undo(events: &[Event]) -> Option<Move> {
-    events.iter().rev().find_map(|event| match event {
-        Event::History(history) => Some(history.undo),
-        _ => None,
-    })?
-}
-
-/// The photo's `.apxmp` as written, once the writer is done.
-fn file(driven: &Driven, path: &Path) -> sidecar::Edits {
-    driven.writes();
-    let xml = std::fs::read_to_string(sidecar::path_for(path)).unwrap();
-    sidecar::Edits::parse(&xml, 0).unwrap()
 }
 
 /// Three stars on a photo never edited write `xmp:Rating` with a clock in the copy's

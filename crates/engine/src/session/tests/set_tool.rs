@@ -42,22 +42,6 @@ fn values_of(set: &[(&str, Option<ControlValue>, Option<Mark>)]) -> ToolValues {
     values
 }
 
-/// The open photo's edit, as the session holds it.
-fn edit(driven: &Driven) -> Edit {
-    driven.engine.open.as_ref().unwrap().edit.clone()
-}
-
-/// The one `History` among `events`.
-fn history(events: &[Event]) -> &History {
-    let mut histories = events.iter().filter_map(|event| match event {
-        Event::History(history) => Some(history),
-        _ => None,
-    });
-    let history = histories.next().expect("a History");
-    assert!(histories.next().is_none(), "one History in {events:?}");
-    history
-}
-
 /// Whether the tool `id` renders, as the values report it.
 fn enabled(events: &[Event], id: &str) -> bool {
     (values(events).tools.iter())
