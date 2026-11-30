@@ -131,6 +131,15 @@ fn a_photo_opens_with_its_history_after_its_values_not_yet_live() {
 /// applies the other two to a new raw as its workflow's presets.
 const DEFAULTS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure, &ColourCalibration];
 
+/// The tools of [`DEFAULTS`] the open photo's edit leaves not applied.
+fn unapplied(driven: &Driven) -> Vec<&'static str> {
+    let edit = edit(driven);
+    (DEFAULTS.iter())
+        .map(|tool| tool.definition().tool.id)
+        .filter(|id| edit.unapplied.contains(*id))
+        .collect()
+}
+
 /// The operations the open photo's edit plans, in order.
 fn planned(driven: &Driven) -> Vec<&'static str> {
     let open = driven.engine.open.as_ref().unwrap();
@@ -160,8 +169,9 @@ fn opened_with_defaults(driven: &mut Driven, path: &Path) -> (Vec<u8>, Vec<StepI
 /// A new photo is given a default step of each of darktable's default modules, writing
 /// nothing. `GoTo` one renders the photo with the default steps up to it applied: those
 /// after it darktable applies as its workflow's presets are left out of the plan, and
-/// reported off. Undo stops above them, and an edit with the end among them applies the
-/// rest, keeping their steps; Undo and Redo take it back and put it back.
+/// reported off. Undo stops above them, and an edit with the end among them drops the
+/// later ones but White balance's, which it keeps below it, as darktable does, so Colour
+/// calibration is then not applied; Undo and Redo take it back and put it back.
 #[test]
 fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     let path = scratch("history-default-steps");
@@ -218,8 +228,10 @@ fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     assert!(frame(&driven.gpu, &undone) == every);
     let nothing = driven.run([Command::Undo]);
     assert_eq!(kinds(&nothing), ["values"]);
-    // An edit at Original keeps the default steps, applied below it; Undo takes it back to
-    // Original and Redo puts it back.
+    // An edit at Original keeps White balance's default step, below it, and drops
+    // Exposure's and Colour calibration's: Exposure applied by its own step, Colour
+    // calibration not. Undo brings them back and takes it back to Original; Redo puts it
+    // back.
     driven.run([Command::GoTo { step: None }]);
     let edited = driven.run([Command::SetControl {
         tool: "exposure".to_owned(),
@@ -229,105 +241,118 @@ fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     }]);
     let after = history(&edited);
     let edited_ids: Vec<StepId> = after.steps.iter().map(|step| step.id).collect();
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    assert_eq!(edited_ids[..3], ids);
-    assert_eq!(after.steps[3].source, StepSource::You);
-    assert_eq!(after.undo, Some(single(edited_ids[3])));
-    assert_eq!(planned(&driven), all);
-    assert!(on(&edited, "channelmixerrgb"));
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(edited_ids[0], ids[0]);
+    assert_eq!(after.steps[1].source, StepSource::You);
+    assert_eq!(after.undo, Some(single(edited_ids[1])));
+    assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
+    assert!(on(&edited, "exposure") && !on(&edited, "channelmixerrgb"));
+    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
     assert_eq!(fold(&driven), edit(&driven));
     let edited = frame(&driven.gpu, &edited);
     let undone = driven.run([Command::Undo]);
     let back = history(&undone);
     assert_eq!((back.steps.len(), back.end), (3, 0));
-    assert_eq!(back.redo, Some(single(edited_ids[3])));
+    let back_ids: Vec<StepId> = back.steps.iter().map(|step| step.id).collect();
+    assert_eq!(back_ids, ids);
+    assert_eq!(back.redo, Some(single(edited_ids[1])));
     assert!(frame(&driven.gpu, &undone) == balanced);
     let redone = driven.run([Command::Redo]);
     let again = history(&redone);
     let sources: Vec<StepSource> = again.steps.iter().map(|step| step.source).collect();
-    assert_eq!(
-        sources,
-        [
-            StepSource::Default,
-            StepSource::Default,
-            StepSource::Default,
-            StepSource::You
-        ]
-    );
+    assert_eq!(sources, [StepSource::Default, StepSource::You]);
     let again_ids: Vec<StepId> = again.steps.iter().map(|step| step.id).collect();
-    assert_eq!((again_ids, again.end), (edited_ids, 4));
-    assert_eq!(planned(&driven), all);
+    assert_eq!((again_ids, again.end), (edited_ids, 2));
+    assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
     assert!(frame(&driven.gpu, &redone) == edited);
     assert_eq!(fold(&driven), edit(&driven));
     remove(&path);
 }
 
-/// Reset, or a tool's reset, with the end among the default steps moves no value but
-/// applies the default steps after the end: one step, every tool applied.
+/// Reset with the end among the default steps moves no value but is one step, dropping
+/// the later default steps but White balance's and applying every tool; a tool's reset
+/// there is a step of its tool, which applies it alone.
 #[test]
-fn a_reset_among_the_default_steps_applies_them_as_one_step() {
+fn a_reset_among_the_default_steps_is_one_step_applying_its_tools() {
     let path = scratch("history-default-reset");
     let mut driven = Driven::new(DEFAULTS);
     let (every, ids) = opened_with_defaults(&mut driven, &path);
     let all = planned(&driven);
     driven.run([Command::GoTo { step: None }]);
     let reset = driven.run([Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
     let after = history(&reset);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    let kept: Vec<StepId> = after.steps[..3].iter().map(|step| step.id).collect();
-    assert_eq!(kept, ids);
-    let step = &after.steps[3];
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[0].id, ids[0]);
+    let step = &after.steps[1];
     assert_eq!(
         (step.source, &step.note),
         (StepSource::You, &Some(Note::reset()))
     );
     assert_eq!(planned(&driven), all);
     assert!(frame(&driven.gpu, &reset) == every);
-    assert!(edit(&driven).unapplied.is_empty());
+    assert!(unapplied(&driven).is_empty());
     assert_eq!(fold(&driven), edit(&driven));
-    // Saved, though it moved no value: the file holds the default steps and the Reset.
+    // Saved, though it moved no value: the file holds White balance's default step and
+    // the Reset.
     let sidecar = sidecar::path_for(&path);
     driven.writes();
     let read = sidecar::read(&sidecar, OPERATIONS, DEFAULTS, &[]).unwrap();
-    assert_eq!((read.log.steps().len(), read.log.end()), (4, 4));
-    assert!(read.edit.unapplied.is_empty());
-    // Undo takes it back to Original; a tool's reset there is one step of that tool.
+    assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
+    assert_eq!(read.edit, edit(&driven));
+    // Undo takes it back to Original; Exposure's reset there is one step of Exposure,
+    // which applies it and leaves Colour calibration not applied.
+    let without = |left: &[&str]| -> Vec<&str> {
+        (all.iter().copied())
+            .filter(|id| !left.contains(id))
+            .collect()
+    };
     driven.run([Command::Undo]);
-    assert!(!edit(&driven).unapplied.is_empty());
+    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
     let reset = driven.run([Command::ResetTool {
-        tool: "temperature".to_owned(),
+        tool: "exposure".to_owned(),
     }]);
     let after = history(&reset);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    assert_eq!(after.steps[3].changes[0].tool, "temperature");
-    assert_eq!(planned(&driven), all);
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[1].changes[0].tool, "exposure");
+    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
     assert_eq!(fold(&driven), edit(&driven));
     // Saved too, though it moved no value.
     driven.writes();
     let read = sidecar::read(&sidecar, OPERATIONS, DEFAULTS, &[]).unwrap();
-    assert_eq!((read.log.steps().len(), read.log.end()), (4, 4));
-    assert_eq!(read.log.steps()[3].change.entries().len(), 1);
+    assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
+    assert_eq!(read.log.steps()[1].change.entries().len(), 1);
+    assert_eq!(read.edit, edit(&driven));
     // And inside a `Step`, its reset a write of its own though it moves no value.
     driven.run([Command::Undo]);
-    assert!(!edit(&driven).unapplied.is_empty());
+    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
     let stepped = driven.run([Command::Step {
         source: StepSource::You,
         note: None,
         commands: vec![Command::ResetTool {
-            tool: "temperature".to_owned(),
+            tool: "exposure".to_owned(),
         }],
     }]);
     let after = history(&stepped);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    assert_eq!(after.steps[3].changes[0].tool, "temperature");
-    assert_eq!(planned(&driven), all);
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[1].changes[0].tool, "exposure");
+    assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
     assert_eq!(fold(&driven), edit(&driven));
+    // White balance's reset there moves nothing and applies nothing: no step.
+    driven.run([Command::Undo]);
+    let nothing = driven.run([Command::ResetTool {
+        tool: "temperature".to_owned(),
+    }]);
+    assert!(histories(&nothing).is_empty(), "{nothing:?}");
     remove(&path);
 }
 
 /// `Enable` on a tool on by default the history leaves not applied (decision 115): off
 /// changes nothing and makes no step, as the tool is off already; on is a change as any
-/// other there, one step of the tool, which applies every tool not applied.
+/// other there, one step of the tool, which drops the later default steps but White
+/// balance's and applies that tool alone, its tooltip's row Off → On; Undo brings the
+/// dropped steps back and Redo drops them again.
 #[test]
 fn enable_on_a_tool_the_history_leaves_not_applied() {
     let path = scratch("history-default-enable");
@@ -336,6 +361,7 @@ fn enable_on_a_tool_the_history_leaves_not_applied() {
     let all = planned(&driven);
     let original = driven.run([Command::GoTo { step: None }]);
     assert!(!on(&original, "exposure"));
+    let at_original = frame(&driven.gpu, &original);
     let enable = |on| Command::Enable {
         tool: "exposure".to_owned(),
         on,
@@ -343,22 +369,91 @@ fn enable_on_a_tool_the_history_leaves_not_applied() {
     let off = driven.run([enable(false)]);
     assert!(failures(&off).is_empty(), "{off:?}");
     assert!(histories(&off).is_empty(), "{off:?}");
-    assert!(!edit(&driven).unapplied.is_empty());
+    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
     assert!(edit(&driven).tool("exposure").is_none());
     let on_again = driven.run([enable(true)]);
     assert!(failures(&on_again).is_empty(), "{on_again:?}");
     let after = history(&on_again);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    let kept: Vec<StepId> = after.steps[..3].iter().map(|step| step.id).collect();
-    assert_eq!(kept, ids);
-    let step = &after.steps[3];
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[0].id, ids[0]);
+    let step = &after.steps[1];
     assert_eq!((step.source, step.changes.len()), (StepSource::You, 1));
     assert_eq!(step.changes[0].tool, "exposure");
-    assert!(on(&on_again, "exposure") && on(&on_again, "channelmixerrgb"));
-    assert!(edit(&driven).unapplied.is_empty());
-    assert_eq!(planned(&driven), all);
-    assert!(frame(&driven.gpu, &on_again) == every);
+    // Not applied before it, applied after: the History tooltip's on/off row.
+    assert_eq!(step.changes[0].enabled, Some([false, true]));
+    assert!(step.changes[0].controls.is_empty());
+    assert!(on(&on_again, "exposure") && !on(&on_again, "channelmixerrgb"));
+    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    let applied: Vec<&str> = (all.iter().copied())
+        .filter(|id| *id != "channelmixerrgb")
+        .collect();
+    assert_eq!(planned(&driven), applied);
+    let exposed = frame(&driven.gpu, &on_again);
+    assert!(exposed != every && exposed != at_original);
     assert_eq!(fold(&driven), edit(&driven));
+    // Undo brings the default steps back, at Original; Redo drops them again.
+    let undone = driven.run([Command::Undo]);
+    let back = history(&undone);
+    let back_ids: Vec<StepId> = back.steps.iter().map(|step| step.id).collect();
+    assert_eq!((back_ids, back.end), (ids.clone(), 0));
+    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert!(frame(&driven.gpu, &undone) == at_original);
+    let redone = driven.run([Command::Redo]);
+    assert_eq!(history(&redone).steps.len(), 2);
+    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert!(frame(&driven.gpu, &redone) == exposed);
+    // Saved so: reopened, Colour calibration still not applied.
+    driven.writes();
+    let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
+    assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
+    assert_eq!(read.edit, edit(&driven));
+    remove(&path);
+}
+
+/// A change below the end keeps a person's step of a tool on by default after it with no
+/// step of that tool up to the end, moved below the change, as darktable keeps such an
+/// item: the edit takes it, so the edit is the log's fold, White balance off.
+#[test]
+fn a_change_below_the_end_takes_the_kept_step_of_a_tool_on_by_default() {
+    let path = scratch("history-default-kept");
+    let mut driven = Driven::new(DEFAULTS);
+    opened_with_defaults(&mut driven, &path);
+    let off = driven.run([Command::Enable {
+        tool: "temperature".to_owned(),
+        on: false,
+    }]);
+    assert!(!on(&off, "temperature"));
+    let original = driven.run([Command::GoTo { step: None }]);
+    assert!(on(&original, "temperature"));
+    let changed = driven.run([Command::SetControl {
+        tool: "exposure".to_owned(),
+        control: "exposure".to_owned(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    }]);
+    let after = history(&changed);
+    let tools: Vec<&str> = (after.steps.iter())
+        .map(|step| step.changes[0].tool.as_ref())
+        .collect();
+    assert_eq!(tools, ["temperature", "temperature", "exposure"]);
+    assert_eq!(fold(&driven), edit(&driven));
+    assert!(edit(&driven).tool("temperature").unwrap().disabled());
+    assert!(!on(&changed, "temperature") && on(&changed, "exposure"));
+    // Saved so, and the live export's edit is the file's.
+    driven.writes();
+    let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
+    assert_eq!(read.edit, edit(&driven));
+    // Reset there resets the kept step too: White balance on, at its defaults, the edit
+    // the log's fold.
+    driven.run([Command::GoTo { step: None }]);
+    let reset = driven.run([Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
+    assert!(on(&reset, "temperature") && on(&reset, "exposure"));
+    assert!(edit(&driven).tool("temperature").is_none());
+    assert_eq!(fold(&driven), edit(&driven));
+    driven.writes();
+    let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
+    assert_eq!(read.edit, edit(&driven));
     remove(&path);
 }
 
@@ -406,8 +501,9 @@ fn a_tool_on_by_default_turned_off_is_a_step_and_saved() {
     remove(&path);
 }
 
-/// A tool's picker turned on with the end among the default steps is the first change:
-/// the tools not applied are applied, so its operation is planned and it is on.
+/// A tool's picker turned on with the end among the default steps is a change of its
+/// tool: it applies that tool, so its operation is planned and it is on, and drops the
+/// later default steps but White balance's, leaving Colour calibration not applied.
 #[test]
 fn a_picker_turned_on_among_the_default_steps_applies_them() {
     let path = scratch("history-default-picker");
@@ -427,23 +523,26 @@ fn a_picker_turned_on_among_the_default_steps_applies_them() {
         channel: None,
     })]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(on(&events, "exposure"));
-    assert_eq!(planned(&driven), all);
+    assert!(on(&events, "exposure") && !on(&events, "channelmixerrgb"));
+    let applied: Vec<&str> = (all.iter().copied())
+        .filter(|id| *id != "channelmixerrgb")
+        .collect();
+    assert_eq!(planned(&driven), applied);
     // A step of its tool, as darktable's picker turning its module on is an item, after
-    // the default steps, saved: reopened, the photo shows them applied.
+    // White balance's default step, saved: reopened, the photo shows Exposure applied.
     let after = history(&events);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    assert_eq!(after.steps[3].changes[0].tool, "exposure");
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[1].changes[0].tool, "exposure");
     assert_eq!(fold(&driven), edit(&driven));
     driven.run([Command::Picker(PickerCommand::Off)]);
     driven.writes();
     let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
-    assert_eq!((read.log.steps().len(), read.log.end()), (4, 4));
-    assert!(read.edit.unapplied.is_empty());
+    assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
+    assert_eq!(read.edit, edit(&driven));
     remove(&path);
 }
 
-/// A one-shot pick with the end among the default steps applies them as `On` does, the
+/// A one-shot pick with the end among the default steps applies its tool as `On` does, the
 /// turning on and the pick's writes one step of its tool, of source Auto, not two.
 #[test]
 fn a_one_shot_pick_among_the_default_steps_is_one_step() {
@@ -464,7 +563,7 @@ fn a_one_shot_pick_among_the_default_steps_is_one_step() {
     })]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(on(&events, "exposure"));
-    assert_eq!(planned(&driven), all);
+    assert!(planned(&driven).contains(&"exposure"));
     // Its reading, applied, then the picker off.
     let (start, mut picked) = (Instant::now(), Vec::new());
     while driven.engine.pickers.on() || driven.engine.pickers.pending() {
@@ -473,14 +572,17 @@ fn a_one_shot_pick_among_the_default_steps_is_one_step() {
         std::thread::sleep(POLL_INTERVAL);
     }
     let after = history(&picked);
-    assert_eq!((after.steps.len(), after.end), (4, 4));
-    assert_eq!(after.steps[3].source, StepSource::Auto);
-    assert_eq!(after.steps[3].changes[0].tool, "exposure");
+    assert_eq!((after.steps.len(), after.end), (2, 2));
+    assert_eq!(after.steps[1].source, StepSource::Auto);
+    assert_eq!(after.steps[1].changes[0].tool, "exposure");
     assert_eq!(fold(&driven), edit(&driven));
+    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert!(!planned(&driven).contains(&"channelmixerrgb"));
+    assert!(all.contains(&"channelmixerrgb"));
     driven.writes();
     let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
-    assert_eq!((read.log.steps().len(), read.log.end()), (4, 4));
-    assert!(read.edit.unapplied.is_empty());
+    assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
+    assert_eq!(read.edit, edit(&driven));
     remove(&path);
 }
 
@@ -585,9 +687,7 @@ fn the_default_steps_are_saved_with_the_first_change_and_read_again() {
     let read = sidecar::read(&sidecar, OPERATIONS, DEFAULTS, &[]).unwrap();
     assert!(read.problems.is_empty(), "{:?}", read.problems);
     assert_eq!(read.edit, edit(&driven));
-    let unapplied: std::collections::BTreeSet<String> =
-        ["channelmixerrgb", "exposure"].map(str::to_owned).into();
-    assert_eq!(read.edit.unapplied, unapplied);
+    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
     let live = driven
         .engine
         .live_among(std::slice::from_ref(&path))
@@ -802,6 +902,7 @@ fn reset_is_a_step_and_its_undo_brings_each_tool_back() {
     let edited = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     let before = edit(&driven);
     let reset = driven.run([Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
     let soften = |events: &[Event]| values(events).tools[1].clone();
     assert!(!soften(&reset).enabled);
     assert_eq!(brightness(&reset), ControlValue::Number(0.0));
@@ -820,6 +921,7 @@ fn reset_is_a_step_and_its_undo_brings_each_tool_back() {
     // A reset of an untouched edit changes nothing, so it is no step.
     driven.run([Command::Undo, Command::Undo, Command::Undo]);
     let nothing = driven.run([Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert!(histories(&nothing).is_empty(), "{nothing:?}");
     remove(&path);
 }
@@ -1452,6 +1554,7 @@ fn a_step_of_a_gesture_s_changes_alone_is_a_gesture_of_its_source() {
     // not merge into the step before it.
     driven.run_at(times.apart(), [auto(0.8, false)]);
     let events = driven.run_at(times.apart(), [Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
     let sources: Vec<_> = (history(&events).steps.iter())
         .map(|step| step.source)
         .collect();
@@ -3026,6 +3129,7 @@ fn compress_keeps_each_tool_s_last_step_and_undo_brings_the_log_back() {
     let edited = edit(&driven);
     let clock = saved(&path).clocks()[0];
     let compressed = driven.run([Command::Compress { up_to: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert_eq!(kinds(&compressed), ["values", "history"]);
     let after = history(&compressed);
     assert_eq!(shown(after), (vec![ids[1], ids[2]], 2));
@@ -3048,6 +3152,7 @@ fn compress_keeps_each_tool_s_last_step_and_undo_brings_the_log_back() {
     assert_saved(&driven, &path, SAVING);
     // Nothing more to compress: no record, nothing written.
     let again = driven.run([Command::Compress { up_to: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert!(histories(&again).is_empty(), "{again:?}");
     assert!(driven.writes().is_empty());
     remove(&path);
@@ -3068,6 +3173,7 @@ fn truncate_drops_the_steps_after_the_end_and_undo_brings_them_back() {
     let ids = fold_ids(&driven);
     driven.run([Command::GoTo { step: Some(ids[0]) }]);
     let truncated = driven.run([Command::Truncate { after: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     let after = history(&truncated);
     assert_eq!(shown(after), (vec![ids[0]], 1));
     assert_eq!(after.undo, Some(Move::Truncate));
@@ -3082,6 +3188,7 @@ fn truncate_drops_the_steps_after_the_end_and_undo_brings_them_back() {
     // At Original, every step.
     driven.run([Command::GoTo { step: None }]);
     let emptied = driven.run([Command::Truncate { after: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert_eq!(shown(history(&emptied)), (vec![], 0));
     assert_eq!(edit(&driven), Edit::default());
     let read = assert_saved(&driven, &path, SAVING);
@@ -3114,6 +3221,7 @@ fn compress_and_truncate_at_a_step_are_one_move_that_one_undo_takes_back() {
     let compressed = driven.run([Command::Compress {
         up_to: Some(ids[2]),
     }]);
+    assert_eq!(fold(&driven), edit(&driven));
     let after = history(&compressed);
     assert_eq!(shown(after), (vec![ids[1], ids[2]], 2));
     assert_eq!((after.undo, after.redo), (Some(Move::Compress), None));
@@ -3134,6 +3242,7 @@ fn compress_and_truncate_at_a_step_are_one_move_that_one_undo_takes_back() {
     let truncated = driven.run([Command::Truncate {
         after: Some(ids[0]),
     }]);
+    assert_eq!(fold(&driven), edit(&driven));
     let after = history(&truncated);
     assert_eq!(shown(after), (vec![ids[0]], 1));
     assert_eq!(after.undo, Some(Move::Truncate));
@@ -3197,7 +3306,9 @@ fn compress_right_after_reset_leaves_an_empty_history() {
     driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     driven.run([amount(30.0, true)]);
     driven.run([Command::Reset]);
+    assert_eq!(fold(&driven), edit(&driven));
     let compressed = driven.run([Command::Compress { up_to: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert_eq!(shown(history(&compressed)), (vec![], 0));
     assert_eq!(edit(&driven), Edit::default());
     let read = assert_saved(&driven, &path, SAVING);
@@ -3359,6 +3470,7 @@ fn a_compress_not_yet_saved_over_another_program_s_step_is_not_kept_and_told() {
     two_steps(&mut driven);
     add_elsewhere(&path, 40.0);
     let compressed = driven.run([Command::Compress { up_to: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     assert_eq!(history(&compressed).steps.len(), 1);
     assert!(driven.writes().is_empty());
     let taken = driven.engine.newer_file(false);
@@ -3372,9 +3484,10 @@ fn a_compress_not_yet_saved_over_another_program_s_step_is_not_kept_and_told() {
     remove(&path);
 }
 
-/// Compress and Truncate with the end among the default steps keep those after it, so the
-/// tools darktable leaves off until its workflow applies them stay not applied: nothing
-/// is rendered, and the file holds the default steps at that end.
+/// Compress and Truncate with the end among the default steps drop every step after it,
+/// the default ones among them, and the tools darktable leaves off until its workflow
+/// applies them stay not applied: nothing is rendered, and the file holds the default
+/// steps up to that end.
 #[test]
 fn compress_and_truncate_among_the_default_steps_change_nothing_shown() {
     let path = scratch("history-compress-defaults");
@@ -3391,14 +3504,15 @@ fn compress_and_truncate_among_the_default_steps_change_nothing_shown() {
         Command::Truncate { after: None },
     ] {
         let rewritten = driven.run([command]);
+        assert_eq!(fold(&driven), edit(&driven));
         assert_eq!(kinds(&rewritten), ["values", "history"], "{rewritten:?}");
         assert!(!on(&rewritten, "exposure") && !on(&rewritten, "channelmixerrgb"));
-        assert_eq!(shown(history(&rewritten)), (defaults.clone(), 1));
+        assert_eq!(shown(history(&rewritten)), (defaults[..1].to_vec(), 1));
         driven.run([Command::Undo]);
     }
     driven.run([Command::Redo]);
     let read = assert_saved(&driven, &path, DISCARDING);
-    assert_eq!((read.log.steps().len(), read.log.end()), (3, 1));
+    assert_eq!((read.log.steps().len(), read.log.end()), (1, 1));
     assert_eq!(read.edit, edit(&driven));
     remove(&path);
 }
@@ -3465,6 +3579,7 @@ fn a_compress_undone_is_not_told_when_a_newer_file_is_taken_in() {
     }
     let ids = fold_ids(&driven);
     driven.run([Command::Compress { up_to: None }]);
+    assert_eq!(fold(&driven), edit(&driven));
     driven.run([Command::Undo]);
     driven.run([Command::GoTo { step: Some(ids[0]) }]);
     driven.writes();

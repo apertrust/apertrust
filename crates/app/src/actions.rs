@@ -544,7 +544,7 @@ pub struct Stepping {
     pub end: bool,
     /// Whether it has a tool the app knows, which Show Tool opens.
     pub tool: bool,
-    /// Whether a step after it is the person's own, which Truncate after Here drops.
+    /// Whether a step follows it, which Truncate after Here drops, a default one among them.
     pub truncate: bool,
 }
 

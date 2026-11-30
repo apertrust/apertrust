@@ -150,16 +150,15 @@ pub struct StepMenu {
 
 /// What a step's menu's items can do on `step` of `history`, the open photo's, `tool`
 /// whether it has one Show Tool opens (`actions::Stepping`): Go to Step anywhere but the
-/// end, Truncate after Here where a step after it is the person's own, which it drops.
-/// None where the history no longer holds the step, and nothing runs.
+/// end, Truncate after Here where a step follows it, which it drops, a default one among
+/// them (decision 78). None where the history no longer holds the step, and nothing runs.
 pub fn stepping(history: Option<&History>, step: StepId, tool: bool) -> Option<Stepping> {
     let history = history?;
     let at = history.steps.iter().position(|s| s.id == step)?;
-    let after = &history.steps[at + 1..];
     Some(Stepping {
         end: at + 1 == history.end,
         tool,
-        truncate: after.iter().any(|s| s.source != StepSource::Default),
+        truncate: at + 1 < history.steps.len(),
     })
 }
 
@@ -196,13 +195,13 @@ pub fn discard_why(options: Options) -> Option<&'static str> {
 /// Discard History alone is taken on, starting it afresh (decision 78). Each is offered
 /// only where the history shows it has something to do, from what `History` tells:
 ///
-/// - Compress History where a step is not a default one, since Compress keeps every default
-///   step, and at end 0, where it drops every step, the photo is given them again: a
-///   history of default steps alone is compressed already. It may still find nothing to
-///   do, each tool's step up to the end its last and none empty, which `History` does
-///   not tell; the session then records nothing.
-/// - Truncate History where a step after the end is not a default one, which it would
-///   drop.
+/// - Compress History where a step follows the end, which it drops, a default one among
+///   them, or a step is not a default one: a history of default steps alone with the end
+///   after them is compressed already. It may still find nothing to do, each tool's step
+///   up to the end its last and none empty, which `History` does not tell; the session
+///   then records nothing.
+/// - Truncate History where a step follows the end, which it would drop, a default one
+///   among them.
 /// - Discard History where the end lies before a step, or a step is not a default one: a
 ///   history of default steps alone with the end after them is a new photo's, which it
 ///   leaves as it is. Always on an `unreadable` edit.
@@ -216,11 +215,12 @@ pub fn options(history: Option<&History>, takes: bool, unreadable: bool) -> Opti
     };
     let own = |step: &Arc<HistoryStep>| step.source != StepSource::Default;
     let end = history.end.min(history.steps.len());
-    let compress = takes && history.steps.iter().any(own);
+    let after = end < history.steps.len();
+    let compress = takes && (after || history.steps.iter().any(own));
     Options {
         compress,
-        truncate: takes && history.steps[end..].iter().any(own),
-        discard: unreadable || (takes && (compress || end < history.steps.len())),
+        truncate: takes && after,
+        discard: unreadable || (takes && compress),
         unreadable,
         no_alert: false,
     }
@@ -3951,10 +3951,10 @@ pub(crate) mod tests {
         assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xa1)))]);
     }
 
-    /// What the options offer, from what `History` tells: Compress where a step is not a
-    /// default one, Truncate where one lies after the end, Discard where the history is not
-    /// a new photo's; none where the photo takes no edits, Discard alone where its history
-    /// cannot be read.
+    /// What the options offer, from what `History` tells: Compress where a step follows the
+    /// end or is not a default one, Truncate where one lies after the end, a default one
+    /// among them, Discard where the history is not a new photo's; none where the photo
+    /// takes no edits, Discard alone where its history cannot be read.
     #[test]
     fn the_options_offer_only_what_the_history_shows_they_can_do() {
         let options = |history: &History, takes, unreadable| {
@@ -3976,7 +3976,8 @@ pub(crate) mod tests {
             (true, true, true)
         );
         // A new photo's default steps alone, the end after them: nothing to do. The end
-        // among them: Discard applies them all again.
+        // among them: Compress and Truncate drop the later ones, and Discard applies them
+        // all again.
         let defaults = |end| History {
             steps: with_defaults(photo_s(0), 0).steps[..DEFAULT_STEPS].to_vec(),
             end,
@@ -3986,7 +3987,7 @@ pub(crate) mod tests {
             options(&defaults(DEFAULT_STEPS), true, false),
             (false, false, false)
         );
-        assert_eq!(options(&defaults(4), true, false), (false, false, true));
+        assert_eq!(options(&defaults(4), true, false), (true, true, true));
         // Not live, or open for viewing only: nothing, but Discard on an unreadable one.
         assert_eq!(options(&steps, false, false), (false, false, false));
         assert_eq!(options(&steps, false, true), (false, false, true));
@@ -3999,8 +4000,8 @@ pub(crate) mod tests {
     }
 
     /// What a step's menu's items can do on a step (decision 91): Go to Step anywhere but
-    /// the end; Truncate after Here where a step of the person's lies after it, never a
-    /// default step alone; nothing on a step the history no longer holds.
+    /// the end; Truncate after Here where a step lies after it, a default step alone among
+    /// them; nothing on a step the history no longer holds.
     #[test]
     fn a_step_s_menu_offers_what_its_step_can_do() {
         let history = with_defaults(photo_s(0), DEFAULT_STEPS + 3);
@@ -4018,14 +4019,14 @@ pub(crate) mod tests {
         assert_eq!(at(0xa5, false), stepped(false, false, false));
         // A default step, the person's steps after it.
         assert_eq!(at(0xd0, true), stepped(false, true, true));
-        // Default steps alone after it: nothing of the person's to drop.
+        // Default steps alone after it, which it drops too.
         let defaults = History {
             steps: history.steps[..DEFAULT_STEPS].to_vec(),
             end: 2,
             ..history.clone()
         };
         let first = stepping(Some(&defaults), StepId(0xd0), true);
-        assert_eq!(first, stepped(false, true, false));
+        assert_eq!(first, stepped(false, true, true));
         assert_eq!(at(0xff, true), None);
         assert_eq!(stepping(None, StepId(0xa1), true), None);
     }

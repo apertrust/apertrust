@@ -46,9 +46,16 @@
 //! is not written, so they go into the file with the first change. Undo's fallback stops
 //! above them, as darktable's auto-applied items are no undo records; `GoTo` reaches each.
 //!
-//! `Compress` keeps the default steps and each tool's last step up to the end, `Truncate`
-//! drops the person's steps after the end, neither changing what the photo shows but at
-//! end 0, and `DiscardHistory` goes to Original and compresses, so the log holds no step:
+//! A change with the end among the default steps drops the later steps, the default ones
+//! among them, as any change below the end does, but for those of tools darktable has on
+//! by default with no step up to the end, as darktable's `_dev_add_history_item_ext`
+//! (`src/develop/develop.c:1191-1229`): Exposure, Colour calibration and the tone mapper
+//! are then not applied but where the change applies them.
+//!
+//! `Compress` keeps each tool's last step up to the end, `Truncate` every step up to it,
+//! both dropping every step after it, the default ones among them, neither changing what
+//! the photo shows but at end 0, and `DiscardHistory` goes to Original and compresses, so
+//! the log holds no step:
 //! each one undo record holding the log as it was, as darktable records its compress,
 //! truncate and discard (`_lib_history_truncate`, `src/libs/history.c:1189-1235`). A log
 //! they leave with no step is given the default steps again, as a new photo is, and the
@@ -151,6 +158,10 @@ pub(super) struct PhotoHistory {
     /// When the field record on top of the done records began, while a quick repeat of its
     /// change may merge into it: no other change, of the edit or of a field, since.
     field_merge: Option<Instant>,
+    /// The entries of the steps after the end the last change kept, moved below it
+    /// ([`Log::add`]): the edit takes their tools' and operations' state from the log's
+    /// fold ([`Self::lay_kept`]).
+    kept: Vec<Entry>,
 }
 
 /// What the sidecar holds of the log as the session last read it or the writer last wrote
@@ -228,6 +239,10 @@ struct Written {
     wrote: Vec<Wrote>,
     /// When the first frame including the last of them was published; `None` until then.
     published: Option<Instant>,
+    /// The tools they applied that the last step left not applied, as an `Enable`, a
+    /// tool's reset or a picker turned on does though it may move no value (decision 78):
+    /// each a step of its tool.
+    applied: BTreeSet<String>,
 }
 
 /// The step a change may merge into, and its two times.
@@ -327,6 +342,7 @@ impl PhotoHistory {
             reset: false,
             replace: false,
             field_merge: None,
+            kept: Vec::new(),
         }
     }
 
@@ -719,6 +735,7 @@ impl PhotoHistory {
         batch: Option<BatchId>,
         wall: u64,
     ) -> bool {
+        self.kept.clear();
         let written = self.written.take();
         let styles = self.styles.take();
         let reset = std::mem::take(&mut self.reset);
@@ -727,10 +744,31 @@ impl PhotoHistory {
             .as_ref()
             .map_or(&[][..], |written| &written.wrote[..]);
         let mut changes = Change::between(&self.measured_from(edit, wrote), edit, wrote);
-        // A Reset or a tool's reset with the end among the default steps moves no value,
-        // but applies the tools not applied: a step of what it reset.
-        if changes.is_empty() && edit.unapplied.is_empty() && !self.stepped.unapplied.is_empty() {
-            changes = applied_by(wrote, &self.stepped.unapplied);
+        // A tool applied that the last step left not applied, though no value of it moved:
+        // a step of it, in Reset's where the change reset the edit.
+        if let Some(written) = &written {
+            let moved: BTreeSet<&str> = (changes.iter().flat_map(Change::entries))
+                .filter_map(|entry| match entry {
+                    Entry::Tool { tool, .. } => Some(tool.as_str()),
+                    Entry::Operation { .. } => None,
+                })
+                .collect();
+            let applied: Vec<Entry> = (written.applied.iter())
+                .filter(|tool| {
+                    self.stepped.unapplied.contains(*tool) && !moved.contains(tool.as_str())
+                })
+                .map(|tool| Entry::Tool {
+                    tool: tool.clone(),
+                    values: ToolValues::new(),
+                })
+                .collect();
+            if !applied.is_empty() {
+                match changes.iter_mut().find(|c| matches!(c, Change::Reset(_))) {
+                    Some(Change::Reset(entries)) => entries.extend(applied),
+                    _ if wrote.contains(&Wrote::All) => changes.insert(0, Change::Reset(applied)),
+                    _ => changes.extend(applied.into_iter().map(Change::Entry)),
+                }
+            }
         }
         // A change that resets the whole edit records its Reset step, empty where it reset no
         // tool, so the log says the edit was reset, as a Replace's style laid on a newer file
@@ -808,6 +846,10 @@ impl PhotoHistory {
                 self.log.hold_styles(styles);
             }
             let kept = self.log.end() - at - count;
+            self.kept = (self.log.steps()[at..at + kept].iter())
+                .flat_map(|step| step.change.entries())
+                .cloned()
+                .collect();
             self.done.push(Record::Added {
                 at,
                 kept,
@@ -827,7 +869,8 @@ impl PhotoHistory {
         advance(&mut self.clocks, clock);
         self.field_merge = None;
         // The fold the steps leave: a clamp or a redraw of a tool they did not touch is
-        // still to come.
+        // still to come. A tool whose step after the end the change kept takes the fold's
+        // state, its step now below the end.
         let mut stepped = edit.clone();
         stepped.unapplied = self.log.unapplied(self.log.end());
         for tool in (self.stepped.tools.keys()).chain(edit.tools.keys()) {
@@ -838,9 +881,23 @@ impl PhotoHistory {
                 };
             }
         }
+        if !self.kept.is_empty() {
+            take_state(&mut stepped, &self.log.fold(), &self.kept);
+        }
         self.set_stepped(stepped);
         self.changed = true;
         true
+    }
+
+    /// Lays on `edit`, the edit the last change was made of, the state of each tool whose
+    /// step after the end that change kept, moved below it ([`Log::add`]), as darktable
+    /// keeps an always-on or default-enabled module's item: so the edit is the log's fold.
+    /// Whether it changed `edit`.
+    pub(super) fn lay_kept(&mut self, edit: &mut Edit) -> bool {
+        let kept = std::mem::take(&mut self.kept);
+        let before = edit.clone();
+        take_state(edit, &self.stepped, &kept);
+        *edit != before
     }
 
     /// Whether the last step applied, merged to hold `entry`, holds what its tool held
@@ -891,13 +948,33 @@ impl PhotoHistory {
     }
 
     /// The tools not applied in `edit`, the edit as it stands: those the last step left
-    /// unapplied while its values are the last step's, and none once they move away, as a
-    /// change keeps the default steps after the end and applies them ([`Log::add`]).
+    /// unapplied while it holds no change not yet a step, else those the log leaves not
+    /// applied once the changes not yet a step are steps of the tools they move or apply,
+    /// as a change drops the default steps after the end ([`Log::unapplied_after`]). So a
+    /// gesture's first change drops them already, and one that goes back to the last
+    /// step's values leaves the tools as the step left them.
     pub(super) fn unapplied(&self, edit: &Edit) -> BTreeSet<String> {
-        if self.holds(edit) {
+        let moved = Entry::between(&self.baseline(edit), edit);
+        let applied = (self.written.iter()).flat_map(|written| &written.applied);
+        let touched: BTreeSet<&str> = (moved.iter())
+            .filter_map(|entry| match entry {
+                Entry::Tool { tool, .. } => Some(tool.as_str()),
+                Entry::Operation { .. } => None,
+            })
+            .chain(applied.map(String::as_str))
+            .collect();
+        if moved.is_empty() && touched.is_empty() {
             self.stepped.unapplied.clone()
         } else {
-            BTreeSet::new()
+            self.log.unapplied_after(&touched)
+        }
+    }
+
+    /// The changes not yet a step applied `tools`, which the last step left not applied
+    /// ([`Self::unapplied`]): each a step of its own where no value of it moves.
+    pub(super) fn applied(&mut self, tools: impl IntoIterator<Item = String>) {
+        if let Some(written) = &mut self.written {
+            written.applied.extend(tools);
         }
     }
 
@@ -912,6 +989,7 @@ impl PhotoHistory {
                 target,
                 wrote,
                 published: None,
+                applied: BTreeSet::new(),
             },
             Some(mut written) => {
                 written.wrote.extend(wrote);
@@ -1072,8 +1150,8 @@ impl PhotoHistory {
     }
 
     /// Compress, `edit` the edit as it stands, a change not yet a step made one first, as for
-    /// Undo: the log keeps the default steps and each tool's last step up to the end
-    /// ([`Log::compressed`]), a log left with no step given a default step of each of
+    /// Undo: the log keeps each tool's last step up to the end and drops every step after
+    /// it, the default ones among them ([`Log::compressed`]), a log left with no step given a default step of each of
     /// `defaults` again. With `up_to`, the end first just after that step, in the same
     /// record, so one Undo puts back the log and the end together. The edit it leaves, or
     /// `None` where it leaves the log as it is; `Err` with a step not in the log, as
@@ -1091,8 +1169,8 @@ impl PhotoHistory {
         Ok(self.rewrite_at(log, Move::Compress, defaults, clock))
     }
 
-    /// Truncate, as [`Self::compress`]: the person's steps after the end, or after `after`,
-    /// dropped ([`Log::truncated`]).
+    /// Truncate, as [`Self::compress`]: every step after the end, or after `after`, the
+    /// default ones among them, dropped ([`Log::truncated`]).
     pub(super) fn truncate(
         &mut self,
         edit: &Edit,
@@ -1418,34 +1496,25 @@ fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
     }
 }
 
-/// The step of a change that moved no value but applied the tools `unapplied`, a Reset or
-/// a tool's reset with the end among the default steps, by what it wrote: a Reset holding
-/// an empty entry for each, where it was a `Reset`, else the first tool it reset, empty.
-fn applied_by(wrote: &[Wrote], unapplied: &BTreeSet<String>) -> Vec<Change> {
-    if wrote.contains(&Wrote::All) {
-        let entries = (unapplied.iter())
-            .map(|tool| Entry::Tool {
-                tool: tool.clone(),
-                values: ToolValues::new(),
-            })
-            .collect();
-        return vec![Change::Reset(entries)];
+/// Lays on `edit` the state `from` holds of the tool or operation of each of `entries`.
+fn take_state(edit: &mut Edit, from: &Edit, entries: &[Entry]) {
+    for entry in entries {
+        match entry {
+            Entry::Tool { tool, .. } => match from.tools.get(tool) {
+                Some(values) => _ = edit.tools.insert(tool.clone(), values.clone()),
+                None => _ = edit.tools.remove(tool),
+            },
+            Entry::Operation { operation, .. } => match from.params.get(operation) {
+                Some(params) => _ = edit.params.insert(operation.clone(), params.clone()),
+                None => _ = edit.params.remove(operation),
+            },
+        }
     }
-    (wrote.iter())
-        .find_map(|wrote| match wrote {
-            Wrote::Tool(tool) => Some(Change::Entry(Entry::Tool {
-                tool: tool.clone(),
-                values: ToolValues::new(),
-            })),
-            _ => None,
-        })
-        .into_iter()
-        .collect()
 }
 
-/// What `command` resets, the edit or a tool, or a `Step`'s commands in turn: with the end
-/// among the default steps it applies the tools not applied (decision 78), and is a step
-/// though it moves no value.
+/// What `command` resets, the edit or a tool, or a `Step`'s commands in turn: a tool the
+/// history leaves not applied it applies, the edit's every tool (decision 78), and is a
+/// step though it moves no value.
 fn resets(command: &Command) -> Vec<Wrote> {
     match command {
         Command::Reset => vec![Wrote::All],
@@ -1661,19 +1730,25 @@ impl Engine {
         let resets = resets(&command);
         let before = self.open.as_ref().map(|open| open.edit.clone());
         let mut applied = self.edit_command(command);
-        // A Reset or a tool's reset applies the tools not applied, though it may move no
-        // value: the edit at the photo's defaults with every tool applied, a step to save.
-        // Inside a `Step` it is a write of its own, which its commands report only where a
-        // value moved.
-        if !resets.is_empty()
-            && let (Ok(effect), Some(open)) = (&mut applied, &mut self.open)
-            && !open.edit.unapplied.is_empty()
-        {
-            open.edit.unapplied.clear();
-            open.unsaved = true;
-            effect.render = true;
-            if is_step {
-                effect.wrote.extend(resets.iter().cloned());
+        // A Reset or a tool's reset applies what it reset that the history leaves not
+        // applied, though it may move no value: the edit at the photo's defaults with every
+        // tool applied, or its tool, a step to save. Inside a `Step` it is a write of its
+        // own, which its commands report only where a value moved.
+        if let (Ok(effect), Some(open)) = (&mut applied, &mut self.open) {
+            let was = open.edit.unapplied.len();
+            for reset in &resets {
+                match reset {
+                    Wrote::All => open.edit.unapplied.clear(),
+                    Wrote::Tool(tool) => _ = open.edit.unapplied.remove(tool),
+                    Wrote::Operation(_) => {}
+                }
+            }
+            if open.edit.unapplied.len() != was {
+                open.unsaved = true;
+                effect.render = true;
+                if is_step {
+                    effect.wrote.extend(resets.iter().cloned());
+                }
             }
         }
         // A reset of the whole edit empties the styles applied, though it may move no tool.
@@ -1692,6 +1767,14 @@ impl Engine {
                     // A `Step`'s, from its commands that changed the edit.
                     wrote.extend_from_slice(&effect.wrote);
                     open.history.wrote(target, wrote, at);
+                    // What it applied that the history left not applied, a step of each
+                    // tool this build has.
+                    let unapplied = (before.iter()).flat_map(|edit| &edit.unapplied);
+                    let applied = unapplied.filter(|tool| {
+                        !open.edit.unapplied.contains(*tool)
+                            && (self.tools.iter()).any(|t| t.definition().tool.id == *tool)
+                    });
+                    open.history.applied(applied.cloned().collect::<Vec<_>>());
                 }
                 (Ok(_), Some(_)) => {}
                 _ if !retry => open.history.interrupted(&open.edit),
@@ -1700,8 +1783,17 @@ impl Engine {
         }
         let refused_ended = applied.is_err() && ends_gesture;
         match (&applied, completes, ended) {
-            (Ok(_), Some((source, note)), _) => self.step(source, note),
-            (Err(_), _, Some((source, note))) if releases => self.step(source, note),
+            (Ok(_), Some((source, note)), _) => {
+                // A kept step of a tool on by default changes what renders.
+                if self.step(source, note)
+                    && let Ok(effect) = &mut applied
+                {
+                    effect.render = true;
+                }
+            }
+            (Err(_), _, Some((source, note))) if releases => {
+                self.step(source, note);
+            }
             _ => {}
         }
         // A `Step` refused begins no gesture: one it would have begun is dropped, the
@@ -1732,13 +1824,16 @@ impl Engine {
 
     /// Makes what changed of the open photo's edit since its last step one step, of
     /// `source` with `note`; nothing on a photo open for viewing only.
-    pub(super) fn step(&mut self, source: StepSource, note: Option<Note>) {
+    pub(super) fn step(&mut self, source: StepSource, note: Option<Note>) -> bool {
         if let Some(open) = &mut self.open
             && open.view_only.is_none()
         {
             open.history
                 .complete(&open.edit, (source, note), None, wall_clock());
+            // The steps after the end it kept, of tools on by default, apply to the edit.
+            return open.history.lay_kept(&mut open.edit);
         }
+        false
     }
 
     /// Ends the gesture under way as a step of its own, of the source and note of the change

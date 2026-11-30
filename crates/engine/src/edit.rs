@@ -45,10 +45,10 @@ pub struct Edit {
     pub(crate) tools: BTreeMap<String, ToolValues>,
     /// Parameters no tool owns, of operations an unedited photo runs, by operation id.
     pub(crate) params: BTreeMap<String, ParamValues>,
-    /// The default tools not applied: the history's end lies before
-    /// their default step, and darktable leaves them off until its workflow applies them
-    /// (decision 78). Left out of the plan and reported off; derived from the log, never
-    /// stored, and none once the edit's values move away from the end's.
+    /// The default tools not applied: no step up to the history's end holds them in a log
+    /// holding a default step, and darktable leaves them off until its workflow applies
+    /// them (decision 78). Left out of the plan and reported off; derived from the log,
+    /// never stored, and a tool leaves it once a change moves or applies it.
     pub(crate) unapplied: BTreeSet<String>,
 }
 
@@ -221,11 +221,11 @@ impl Edit {
             && self.params.values().all(|p| p.iter().next().is_none())
     }
 
-    /// Applies every tool the history's end leaves not applied, as a change made there
+    /// Applies the tool `id` where the history leaves it not applied, as a change of it
     /// does (decision 78): an override `apertrust-cli` applies to a saved edit, as
     /// `export --set`, is such a change.
-    pub fn apply_all(&mut self) {
-        self.unapplied.clear();
+    pub fn apply(&mut self, id: &str) {
+        self.unapplied.remove(id);
     }
 
     /// The values of the tool called `id`, if the edit touches it.
@@ -309,9 +309,8 @@ impl Edit {
     /// what it kept, darktable's defaults for every control it holds no value for; off, a
     /// switched tool renders nothing and one on by default leaves its operations out of
     /// the plan. A tool already so, as [`Self::is_on`] says, is left as it is, so off
-    /// changes nothing on a tool the history leaves not applied; on, it applies every
-    /// tool not applied, as a change there does (decision 78). An always-on tool is
-    /// refused.
+    /// changes nothing on a tool the history leaves not applied; on, it applies it, a
+    /// change of it as any other (decision 78). An always-on tool is refused.
     pub fn enable(&mut self, tool: &dyn ProcessingTool, on: bool) -> Result<(), EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
@@ -321,8 +320,8 @@ impl Edit {
         if self.is_on(tool) == on {
             return Ok(());
         }
-        if on && self.unapplied.contains(id) {
-            self.apply_all();
+        if on {
+            self.apply(id);
         }
         let values = self.tools.entry(id.to_owned()).or_default();
         values.set_on(definition, on);

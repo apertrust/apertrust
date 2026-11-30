@@ -682,16 +682,19 @@ fn a_new_photo_s_log_is_given_a_default_step_of_each_tool_every_photo_runs() {
 #[test]
 fn a_later_build_s_new_default_tool_adds_no_step() {
     let defaults = defaults();
-    let (earlier, added) = defaults.split_at(defaults.len() - 1);
+    let added = "flip";
+    let earlier: Vec<&str> = (defaults.iter().copied())
+        .filter(|tool| *tool != added)
+        .collect();
     let mut log = Log::default();
-    log.add_defaults(earlier, Clock::at(1, None, MachineId::UNKNOWN));
+    log.add_defaults(&earlier, Clock::at(1, None, MachineId::UNKNOWN));
     let ids: Vec<StepId> = log.steps().iter().map(|step| step.id).collect();
     log.add_defaults(&defaults, Clock::at(2, None, MachineId::UNKNOWN));
     let again: Vec<StepId> = log.steps().iter().map(|step| step.id).collect();
     assert_eq!(again, ids);
-    // Applied wherever the end is, having no default step to lie before.
+    // Applied wherever the end is, darktable having it on by default.
     for end in 0..=log.steps().len() {
-        assert!(!log.unapplied(end).contains(added[0]), "{end}");
+        assert!(!log.unapplied(end).contains(added), "{end}");
     }
     // A log of a person's steps, as an older build's version 2 file or a version 1 file
     // holding an edit reads, is given none either.
@@ -699,6 +702,20 @@ fn a_later_build_s_new_default_tool_adds_no_step() {
     add(&mut read, 7, &Edit::default(), &brightened(0.5), &[]);
     read.add_defaults(&defaults, Clock::at(3, None, MachineId::UNKNOWN));
     assert_eq!((read.steps().len(), read.defaults()), (1, 0));
+    // A tool darktable's workflow applies is never one a later build adds: every log
+    // given default steps holds one of each, so a change at Original that drops AgX's
+    // leaves it not applied, and given them again a log that has steps adds none of it.
+    let mut log = Log::default();
+    log.add_defaults(&defaults, Clock::at(1, None, MachineId::UNKNOWN));
+    assert!(tools_of(&log).contains(&"agx"));
+    log.set_end(0);
+    log.add(step(9, changed(&Edit::default(), &brightened(0.5))));
+    assert!(!tools_of(&log).contains(&"agx"));
+    assert!(log.unapplied(log.end()).contains("agx"));
+    let steps = log.steps().len();
+    log.add_defaults(&defaults, Clock::at(2, None, MachineId::UNKNOWN));
+    assert_eq!(log.steps().len(), steps);
+    assert!(log.fold().unapplied.contains("agx"));
 }
 
 /// Below its default step, a tool darktable leaves off until its workflow applies it is
@@ -731,30 +748,105 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
     assert!(log.fold().unapplied.is_empty());
 }
 
-/// A change made with the end within the default steps keeps those after it, moved below
-/// it, as darktable keeps an always-on module's item, so every tool is applied again;
-/// the steps after the end that are not default steps are dropped.
+/// The three tools darktable's workflow applies, which a log holding a default step leaves
+/// not applied while no step up to the end holds them.
+fn auto_applied() -> BTreeSet<String> {
+    ["agx", "channelmixerrgb", "exposure"]
+        .map(str::to_owned)
+        .into()
+}
+
+/// A change made with the end within the default steps drops the steps after it, the
+/// default ones among them, as darktable's `_dev_add_history_item_ext` does, but for a
+/// step of a tool darktable has on by default with no step up to the end, a default one
+/// or the person's, which it keeps, moved below it: Exposure's and AgX's default steps
+/// go, and those tools are then not applied.
 #[test]
-fn a_change_within_the_default_steps_keeps_the_later_ones() {
+fn a_change_within_the_default_steps_drops_the_later_ones() {
+    let mut log = Log::default();
+    log.add_defaults(
+        &["temperature", "highlights", "exposure", "agx"],
+        Clock::at(1, None, MachineId::UNKNOWN),
+    );
+    // The person's change of Highlight reconstruction, which no step up to the end holds.
+    let highlights = Step {
+        change: Change::Entry(Entry::Tool {
+            tool: "highlights".to_owned(),
+            values: brightened(0.2).tools["sample"].clone(),
+        }),
+        ..step(10, Change::None)
+    };
+    log.add(highlights);
+    add(&mut log, 11, &Edit::default(), &brightened(0.5), &[]);
+    log.set_end(1);
+    let after: Vec<StepId> = log.steps()[1..].iter().map(|step| step.id).collect();
+    let folded = log.fold();
+    assert_eq!(folded.unapplied, auto_applied());
+    let back = log.add(step(12, changed(&folded, &grained(&folded, 5.0))));
+    // Every step that was after the end, which Undo puts back.
+    assert_eq!(back.iter().map(|step| step.id).collect::<Vec<_>>(), after);
+    // Highlight reconstruction's default step and the person's kept, moved below it;
+    // Exposure's, AgX's and Sample's dropped.
+    assert_eq!(
+        tools_of(&log),
+        ["temperature", "highlights", "highlights", "grain"]
+    );
+    assert_eq!((log.end(), log.defaults()), (4, 2));
+    assert_eq!(log.fold().unapplied, auto_applied());
+    // At Original, Temperature's default step is kept too, having no step up to the end.
     let mut log = Log::default();
     log.add_defaults(
         &["temperature", "exposure", "agx"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
-    add(&mut log, 10, &Edit::default(), &brightened(0.5), &[]);
-    log.set_end(1);
-    let after: Vec<StepId> = log.steps()[1..].iter().map(|step| step.id).collect();
-    let folded = log.fold();
-    assert_eq!(
-        folded.unapplied,
-        ["agx", "exposure"].map(str::to_owned).into()
+    log.set_end(0);
+    log.add(step(13, changed(&Edit::default(), &brightened(0.5))));
+    assert_eq!(tools_of(&log), ["temperature", "sample"]);
+    assert_eq!(log.fold().unapplied, auto_applied());
+    // A change of Exposure there applies it alone.
+    log.set_end(0);
+    let exposure = Step {
+        change: Change::Entry(Entry::Tool {
+            tool: "exposure".to_owned(),
+            values: ToolValues::new(),
+        }),
+        ..step(14, Change::None)
+    };
+    log.add(exposure);
+    assert_eq!(tools_of(&log), ["temperature", "exposure"]);
+    let rest: BTreeSet<String> = ["agx", "channelmixerrgb"].map(str::to_owned).into();
+    assert_eq!(log.fold().unapplied, rest);
+}
+
+/// darktable's item is its module's, so an operation's unowned parameters of a module on
+/// by default after the end are kept as its tool's step would be, and one with a step up
+/// to the end, by its tool or its parameters, is dropped.
+#[test]
+fn a_change_keeps_an_on_by_default_module_s_parameters_after_the_end() {
+    let mut log = Log::default();
+    log.add_defaults(
+        &["temperature", "exposure"],
+        Clock::at(1, None, MachineId::UNKNOWN),
     );
-    let back = log.add(step(11, changed(&folded, &grained(&folded, 5.0))));
-    // Every step that was after the end, which Undo puts back.
-    assert_eq!(back.iter().map(|step| step.id).collect::<Vec<_>>(), after);
-    assert_eq!(tools_of(&log), ["temperature", "exposure", "agx", "grain"]);
-    assert_eq!((log.end(), log.defaults()), (4, 3));
-    assert!(log.fold().unapplied.is_empty());
+    let params = |id: u64, operation: &str| Step {
+        change: Change::Entry(Entry::Operation {
+            operation: operation.to_owned(),
+            params: ParamValues::default(),
+        }),
+        ..step(id, Change::None)
+    };
+    log.add(params(10, "flip"));
+    log.add(params(11, "temperature"));
+    log.set_end(0);
+    assert_eq!(log.kept_after_end().count(), 3);
+    log.add(step(12, changed(&Edit::default(), &brightened(0.5))));
+    assert_eq!(
+        tools_of(&log),
+        ["temperature", "flip", "temperature", "sample"]
+    );
+    // With White balance's default step up to the end, its parameters' step goes.
+    log.set_end(1);
+    assert_eq!(log.kept_after_end().count(), 1);
 }
 
 /// The ids of `log`'s steps, and its end.
@@ -812,25 +904,117 @@ fn compress_keeps_each_tool_s_last_entry_drops_empty_ones_and_every_step_after_t
     assert_eq!(compressed.compressed(compressing()), compressed);
 }
 
-/// Compress keeps every default step, the end's or Original's photo needing them, though a
-/// later step of its tool follows, so the Defaults stay whole.
+/// Compress keeps a default step where it is its tool's last up to the end, as darktable
+/// keeps its module's item, and drops one a later step of its tool follows.
 #[test]
-fn compress_keeps_every_default_step() {
+fn compress_keeps_a_default_step_where_it_is_its_tool_s_last() {
     let mut log = Log::default();
     log.add_defaults(&["sample", "grain"], Clock::at(1, None, MachineId::UNKNOWN));
     let defaults: Vec<u64> = log.steps().iter().map(|step| step.id.0).collect();
     let one = brightened(0.5);
     log.add(step(1, changed(&Edit::default(), &one)));
     let compressed = log.compressed(compressing());
-    assert_eq!(
-        ids_and_end(&compressed),
-        (vec![defaults[0], defaults[1], 1], 3)
-    );
-    assert_eq!(compressed.defaults(), 2);
+    assert_eq!(ids_and_end(&compressed), (vec![defaults[1], 1], 2));
+    assert_eq!(compressed.defaults(), 1);
     assert_eq!(compressed.fold(), log.fold());
-    // Sample reset after: its last step empty, no step of the person's kept for it.
+    // Sample reset after: its last step empty, neither of its steps kept.
     log.add(step(2, changed(&one, &Edit::default())));
-    assert_eq!(ids_and_end(&log.compressed(compressing())), (defaults, 2));
+    let compressed = log.compressed(compressing());
+    assert_eq!(ids_and_end(&compressed), (vec![defaults[1]], 1));
+    assert_eq!(compressed.fold(), log.fold());
+}
+
+/// Compress never changes what the photo shows: truncated at the first default step and
+/// that tool changed, the default step a later one follows stays, the log's one default
+/// step, which leaves Exposure, Colour calibration and AgX not applied.
+#[test]
+fn compress_keeps_a_default_step_where_the_tools_not_applied_need_one() {
+    let mut log = Log::default();
+    log.add_defaults(
+        &["sample", "exposure"],
+        Clock::at(1, None, MachineId::UNKNOWN),
+    );
+    log.set_end(1);
+    let mut log = log.truncated();
+    log.add(step(1, changed(&Edit::default(), &brightened(0.5))));
+    assert_eq!(log.fold().unapplied, auto_applied());
+    let compressed = log.compressed(compressing());
+    assert_eq!(compressed.fold(), log.fold());
+    assert_eq!(tools_of(&compressed), ["sample", "sample"]);
+    assert_eq!(compressed.defaults(), 1);
+    assert_eq!(compressed.compressed(compressing()), compressed);
+    // With nothing left not applied, the default step a later one follows goes.
+    let mut applied = Log::default();
+    applied.add_defaults(&["sample"], Clock::at(1, None, MachineId::UNKNOWN));
+    applied.add(step(2, changed(&Edit::default(), &brightened(0.5))));
+    let mut exposed = applied.clone();
+    for tool in ["exposure", "channelmixerrgb", "agx"] {
+        exposed.add(Step {
+            change: Change::Entry(Entry::Tool {
+                tool: tool.to_owned(),
+                values: ToolValues::new(),
+            }),
+            ..step(3, Change::None)
+        });
+    }
+    let compressed = exposed.compressed(compressing());
+    assert_eq!(compressed.fold(), exposed.fold());
+    assert_eq!(compressed.defaults(), 0);
+}
+
+/// A Reset below the end resets what the steps the change keeps hold too: White balance
+/// turned off after the end, kept as darktable keeps a module on by default with no earlier
+/// item, is on again, at its defaults, after it.
+#[test]
+fn a_reset_below_the_end_resets_the_steps_it_keeps() {
+    let mut log = Log::default();
+    log.add_defaults(
+        &["temperature", "exposure"],
+        Clock::at(1, None, MachineId::UNKNOWN),
+    );
+    let off = Step {
+        change: Change::Entry(Entry::Tool {
+            tool: "temperature".to_owned(),
+            values: brightened(0.2).tools["sample"].clone(),
+        }),
+        ..step(10, Change::None)
+    };
+    log.add(off);
+    log.set_end(0);
+    let reset = Step {
+        change: Change::Reset(Vec::new()),
+        ..step(11, Change::None)
+    };
+    log.add(reset);
+    assert_eq!(
+        tools_of(&log),
+        ["temperature", "temperature", "temperature"]
+    );
+    assert!(log.fold().tool("temperature").is_none());
+}
+
+/// The last step of a tool darktable's workflow applies is kept, empty or not, as it is
+/// what applies its tool; its default step goes where a later step of it follows.
+#[test]
+fn compress_keeps_the_last_step_of_a_tool_the_workflow_applies() {
+    let mut log = Log::default();
+    log.add_defaults(
+        &["temperature", "exposure"],
+        Clock::at(1, None, MachineId::UNKNOWN),
+    );
+    let reset = Step {
+        change: Change::Entry(Entry::Tool {
+            tool: "exposure".to_owned(),
+            values: ToolValues::new(),
+        }),
+        ..step(1, Change::None)
+    };
+    log.add(reset);
+    let compressed = log.compressed(compressing());
+    assert_eq!(ids_and_end(&compressed).0[1], 1);
+    assert_eq!(tools_of(&compressed), ["temperature", "exposure"]);
+    assert_eq!(compressed.fold(), log.fold());
+    assert!(!compressed.fold().unapplied.contains("exposure"));
 }
 
 /// A log of darktable's default steps, those darktable has off until its workflow applies
@@ -851,11 +1035,12 @@ fn defaults_then_steps() -> Log {
     log
 }
 
-/// Compress and Truncate never change what the photo shows, at the end or at Original,
-/// wherever the end is past Original, among the default steps too, where those after it
-/// stay after it, their tools not applied; at end 0 both drop every step.
+/// Compress and Truncate never change what the photo shows at the end, wherever it is past
+/// Original, among the default steps too; both drop every step after it, the default
+/// ones among them, the tools whose default step goes staying not applied; at end 0 both
+/// drop every step.
 #[test]
-fn compress_and_truncate_leave_the_photo_as_it_shows_at_the_end_and_at_original() {
+fn compress_and_truncate_leave_the_photo_as_it_shows_at_the_end() {
     let log = defaults_then_steps();
     for end in 1..=log.steps().len() {
         let mut at = log.clone();
@@ -866,18 +1051,15 @@ fn compress_and_truncate_leave_the_photo_as_it_shows_at_the_end_and_at_original(
         ] {
             assert_eq!(rewritten.fold(), at.fold_to(end), "{name} at {end}");
             assert_eq!(rewritten.fold_to(0), at.fold_to(0), "{name} at {end}");
-            assert_eq!(rewritten.defaults(), 3, "{name} at {end}");
-            // The person's steps after the end gone.
-            let after = &rewritten.steps()[rewritten.end()..];
-            assert!(after.iter().all(|step| step.source == StepSource::Default));
+            assert_eq!(rewritten.end(), rewritten.steps().len(), "{name} at {end}");
+            assert_eq!(rewritten.defaults(), end.min(3), "{name} at {end}");
         }
     }
     let mut among = log.clone();
     among.set_end(1);
     let compressed = among.compressed(compressing());
-    assert_eq!((compressed.steps().len(), compressed.end()), (3, 1));
-    let unapplied: BTreeSet<String> = ["agx", "exposure"].map(str::to_owned).into();
-    assert_eq!(compressed.fold().unapplied, unapplied);
+    assert_eq!((compressed.steps().len(), compressed.end()), (1, 1));
+    assert_eq!(compressed.fold().unapplied, auto_applied());
     assert_eq!(among.truncated(), compressed);
     let mut original = log;
     original.set_end(0);
@@ -918,31 +1100,31 @@ fn an_edit_started_afresh_is_the_default_steps_and_a_step_of_each_tool_it_holds(
         .or_default()
         .set("p", param);
     let clock = Clock::at(5, None, MachineId::UNKNOWN);
-    let defaults = ["temperature", "exposure"];
+    let defaults = ["temperature", "exposure", "channelmixerrgb", "agx"];
     let log = Log::afresh(&edit, &defaults, clock);
     assert_eq!(
         tools_of(&log),
-        ["temperature", "exposure", "grain", "sample", "op"]
+        [&defaults[..], &["grain", "sample", "op"]].concat()
     );
-    assert_eq!((log.end(), log.defaults()), (5, 2));
-    let batch = log.steps()[2].batch;
+    assert_eq!((log.end(), log.defaults()), (7, 4));
+    let batch = log.steps()[4].batch;
     assert!(batch.is_some());
-    assert!(log.steps()[2..].iter().all(|step| {
+    assert!(log.steps()[4..].iter().all(|step| {
         step.source == StepSource::You
             && step.note == Some(Note::discard())
             && step.batch == batch
             && step.clock == clock
     }));
     assert_eq!(log.fold(), edit);
-    let untouched: BTreeSet<String> = ["exposure".to_owned()].into();
-    assert_eq!(log.fold_to(0).unapplied, untouched);
-    // Exposure and AgX not applied in the edit as read: their default steps after the end.
+    assert_eq!(log.fold_to(0).unapplied, auto_applied());
+    // Exposure, Colour calibration and AgX not applied in the edit as read: their default
+    // steps after the end.
     let unapplied = Edit {
-        unapplied: ["agx", "exposure"].map(str::to_owned).into(),
+        unapplied: auto_applied(),
         ..Edit::default()
     };
-    let log = Log::afresh(&unapplied, &["temperature", "exposure", "agx"], clock);
-    assert_eq!(tools_of(&log), ["temperature", "exposure", "agx"]);
+    let log = Log::afresh(&unapplied, &defaults, clock);
+    assert_eq!(tools_of(&log), defaults);
     assert_eq!(log.end(), 1);
     assert_eq!(log.fold(), unapplied);
     assert_eq!(Log::afresh(&Edit::default(), &[], clock), Log::default());
@@ -950,7 +1132,7 @@ fn an_edit_started_afresh_is_the_default_steps_and_a_step_of_each_tool_it_holds(
 
 /// Undo's fallback never moves the end back over a default step, wherever it lies: not
 /// over one an edit started afresh leaves after the end once Redo applies it, nor, after
-/// an edit there, over those the edit kept and moved below it.
+/// an edit there, which drops AgX's after it, over it.
 #[test]
 fn undo_s_fallback_stops_above_a_default_step_after_the_person_s() {
     let unapplied = Edit {
@@ -965,15 +1147,15 @@ fn undo_s_fallback_stops_above_a_default_step_after_the_person_s() {
     log.set_end(log.redo_end().unwrap());
     assert_eq!(log.end(), 3);
     assert_eq!(log.undo_end(), None);
-    // An edit after it keeps AgX's default step, moved below it; Undo takes the edit back
-    // and stops above AgX's.
+    // An edit after it drops AgX's default step; Undo takes the edit back and stops above
+    // Exposure's.
     log.add(step(9, changed(&log.fold(), &brightened(1.0))));
     assert_eq!(
         tools_of(&log),
-        ["temperature", "sample", "exposure", "agx", "sample"]
+        ["temperature", "sample", "exposure", "sample"]
     );
-    assert_eq!(log.undo_end(), Some(4));
-    log.set_end(4);
+    assert_eq!(log.undo_end(), Some(3));
+    log.set_end(3);
     assert_eq!(log.undo_end(), None);
 }
 

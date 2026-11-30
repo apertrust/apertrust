@@ -194,10 +194,17 @@ pub(super) fn style_photo(
     // noted step never makes.
     if styled != *edit {
         history.wrote(None, wrote.clone(), Instant::now());
+        // A Replace's reset applies every tool the history left not applied, as Reset
+        // does there (decision 78): a step of each this build has.
+        let applied = (edit.unapplied.iter())
+            .filter(|tool| !styled.unapplied.contains(*tool))
+            .filter(|tool| (tools.iter()).any(|t| t.definition().tool.id == tool.as_str()));
+        history.applied(applied.cloned().collect::<Vec<_>>());
     }
     *edit = styled;
     let note = Some(style.applied.note());
     let stepped = history.complete(edit, (StepSource::Style, note), Some(batch.id), batch.wall);
+    history.lay_kept(edit);
     edit.unapplied = history.unapplied(edit);
     Ok((wrote, stepped))
 }

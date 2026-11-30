@@ -30,7 +30,8 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::history::{
-    Clock, Described, HistoryStep, Log, MachineId, Note, StepSource, advance, default_tools, latest,
+    Clock, Described, HistoryStep, Log, MachineId, Note, StepSource, advance, default_tools,
+    latest, on_by_default,
 };
 use apertrust_engine::sidecar::{self, Reason, ViewOnly};
 use apertrust_engine::{edit::Edit, raw};
@@ -571,26 +572,35 @@ fn rows(steps: &[Arc<HistoryStep>], end: usize) -> Vec<Row> {
     rows
 }
 
-/// The mark under the steps after the end: how many the next edit drops, and how many
-/// default steps after the end it applies, which it keeps.
+/// The mark under the steps after the end: how many there are, which the next edit drops,
+/// default steps among them, but those of modules darktable has on by default with no step
+/// up to the end, which it keeps, moved below it (`Log::add`, decision 78). A step is its
+/// module's by name, a tool's or an operation's, as `Log::kept_after_end` matches it.
 fn undone(steps: &[Arc<HistoryStep>], end: usize) -> String {
-    let after = &steps[end..];
-    let defaults = (after.iter())
-        .filter(|step| step.source == StepSource::Default)
+    let (before, after) = steps.split_at(end);
+    let held: Vec<&str> = (before.iter().flat_map(|step| &step.changes))
+        .map(|change| change.tool.as_ref())
+        .collect();
+    let kept = (after.iter())
+        .filter(|step| {
+            !step.changes.is_empty()
+                && (step.changes.iter()).all(|change| {
+                    on_by_default(&change.tool) && !held.contains(&change.tool.as_ref())
+                })
+        })
         .count();
-    let dropped = after.len() - defaults;
-    let them = |count: usize| if count == 1 { "it" } else { "them" };
-    let mut said = Vec::new();
-    if dropped > 0 {
-        let them = them(dropped);
-        said.push(format!("{dropped} undone: the next edit drops {them}"));
+    let count = after.len();
+    let them = if count == 1 { "it" } else { "them" };
+    match (count - kept, kept) {
+        (_, 0) => format!("{count} undone: the next edit drops {them}"),
+        (0, _) => {
+            format!("{count} undone: the next edit keeps {them} below it, of tools on by default")
+        }
+        (dropped, kept) => format!(
+            "{count} undone: the next edit drops {dropped} and keeps {kept} below it, of tools \
+             on by default"
+        ),
     }
-    if defaults > 0 {
-        let what = counted(defaults, "default step");
-        let them = them(defaults);
-        said.push(format!("{what} not applied: the next edit applies {them}"));
-    }
-    said.join("; ")
 }
 
 /// A step's tool and what changed, as the History tab's line says it: Reset for Reset's
