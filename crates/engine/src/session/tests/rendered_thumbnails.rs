@@ -951,6 +951,36 @@ fn a_refused_thumbnail_is_not_tried_again_for_the_same_edit() {
     }
 }
 
+/// A still past what the GPU's measured ceiling leaves beside the live pipeline, which
+/// gives memory back as the detail goes or the photo leaves, is tried again, never
+/// marked done: it waits for its retry, and as the photo leaves, with room again, it is
+/// made and written.
+#[test]
+fn a_still_past_the_ceiling_is_tried_again() {
+    let (mut driven, cache, path) = cached("rendered-past-ceiling");
+    driven.run([set("brightness", ControlValue::Number(0.8), true)]);
+    driven.engine.writer.flush(None);
+    let hash = library_hash(&sidecar::path_for(&path));
+    settled(&mut driven, &path);
+    let open = driven.engine.open.as_ref().unwrap();
+    let live = open.viewport.pipeline.as_ref().unwrap().bytes();
+    driven.engine.view.ceiling = Some(live);
+    driven.engine.thumbnail_tick(false);
+    assert_eq!(driven.engine.jobs.control.pending(), 0);
+    assert!(
+        driven
+            .engine
+            .thumbnail_wait()
+            .is_some_and(|wait| wait > Duration::ZERO),
+        "waits for its retry"
+    );
+    driven.engine.view.ceiling = None;
+    driven.engine.thumbnail_tick(true);
+    written(&mut driven, &cache, &path, &hash);
+    drop(driven);
+    remove(&path);
+}
+
 /// No idle wake while the thumbnail waits for something else: a failed write, and
 /// a write under way, which wakes the engine as it ends.
 #[test]
