@@ -21,8 +21,9 @@ use apertrust_engine::history::{ControlChange, Entry, StepId, ToolChange};
 use apertrust_library::sidecar as text;
 
 use super::*;
+use crate::edit::{EditArgs, FlagOrder};
 use crate::set_flags::SetFlags;
-use crate::{EditArgs, FlagOrder, OPERATIONS, TOOLS};
+use crate::{OPERATIONS, TOOLS};
 
 /// A folder of a test's own holding a photo, `IMG.ARW`, which is no raw, removed when the
 /// test ends.
@@ -67,7 +68,7 @@ impl Photo {
 
     /// `edit FILE --set …`, with `--note TEXT` where given.
     fn edit(&self, sets: &[&str], note: Option<&str>) {
-        crate::edit(
+        crate::edit::edit(
             &self.path(),
             EditArgs {
                 flags: &SetFlags {
@@ -191,7 +192,7 @@ fn the_listing_counts_the_steps_the_next_edit_keeps_as_the_log_does() {
 fn clear_at_original_applies_the_tools_not_applied() {
     let photo = Photo::edited("clear");
     make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
-    crate::edit(
+    crate::edit::edit(
         &photo.path(),
         EditArgs {
             flags: &SetFlags::default(),
@@ -247,7 +248,7 @@ fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
     let temperature = ["temperature".to_owned()];
     let none = SetFlags::default();
     let off = toggling(&none, &[], &temperature);
-    crate::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
+    crate::edit::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
@@ -256,7 +257,7 @@ fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
         params: Vec::new(),
     };
     let set = toggling(&exposure, &[], &[]);
-    let shown = crate::edit_once(&photo.path(), &set, OPERATIONS, TOOLS)
+    let shown = crate::edit::edit_once(&photo.path(), &set, OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     let log = photo.log();
@@ -274,7 +275,7 @@ fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
     let temperature = ["temperature".to_owned()];
     let none = SetFlags::default();
     let off = toggling(&none, &[], &temperature);
-    crate::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
+    crate::edit::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
@@ -282,7 +283,7 @@ fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
         clear: true,
         ..toggling(&none, &[], &[])
     };
-    let shown = crate::edit_once(&photo.path(), &clear, OPERATIONS, TOOLS)
+    let shown = crate::edit::edit_once(&photo.path(), &clear, OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     let log = photo.log();
@@ -311,7 +312,7 @@ fn enable_s_step_goes_at_its_place_on_the_command_line() {
         },
         ..toggling(&grain, &exposure, &[])
     };
-    crate::edit_once(&photo.path(), &args, OPERATIONS, TOOLS)
+    crate::edit::edit_once(&photo.path(), &args, OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     let log = photo.log();
@@ -328,7 +329,7 @@ fn enable_at_original_is_one_step_of_its_tool() {
     let photo = Photo::edited("enable");
     make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
     let exposure = ["exposure".to_owned()];
-    crate::edit(
+    crate::edit::edit(
         &photo.path(),
         EditArgs {
             flags: &SetFlags::default(),
