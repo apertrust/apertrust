@@ -20,7 +20,7 @@
 use eframe::egui::{self, os::OperatingSystem};
 use egui_winit::winit::raw_window_handle as rwh;
 
-use crate::{dialog_host, hardware, jobs, log_window, settings, settings_dialog, storage, task};
+use crate::{dialog_host, jobs, log_window, settings, settings_dialog, task};
 
 /// A dialog host the tests answer as a person would: what it shows, in the form its
 /// platform gives it where the test names one (`os`), else in the form it is given (a
@@ -182,8 +182,9 @@ impl dialog_host::Dialogs for FakeHost {
 
     fn hand(&mut self, handed: task::Handed) {
         let mut hosted = self.0.borrow_mut();
-        if let Some(dialog) = &mut hosted.dialog {
-            dialog.hand(handed);
+        if let Some(dialog) = &mut hosted.dialog
+            && dialog.hand(handed)
+        {
             hosted.frames += 1;
         }
     }
@@ -191,10 +192,6 @@ impl dialog_host::Dialogs for FakeHost {
     fn parent(&self) -> Option<std::sync::Arc<dyn dialog_host::Parent>> {
         self.0.borrow().window.clone()
     }
-
-    fn storage(&mut self, _view: storage::View) {}
-
-    fn hardware(&mut self, _: hardware::Running, _: Vec<settings_dialog::Change>) {}
 
     fn open_jobs(
         &mut self,

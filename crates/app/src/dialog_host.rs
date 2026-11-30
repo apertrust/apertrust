@@ -66,12 +66,14 @@
 //! with the sheet still on it. The app reaches the host through [`Dialogs`], with
 //! [`AppDialogs`] over it.
 //!
-//! A task window (decision 113; `docs/gui.md`, Task windows; `task::TaskWindow`) is a
-//! dialog with three more hooks, each doing nothing for any other: what the app hands it
-//! ([`Dialog::hand`], through [`Dialogs::hand`]), its being told once that its window goes
-//! ([`Dialog::closing`]), and what it asks of the app ([`Output::Task`]), the jobs it
-//! started taken before the rest ([`AppDialogs::started`]). The system's choosers rise
-//! from the modal dialog's window while one is open ([`AppDialogs::parent`]).
+//! What the app hands the dialog open or asked for, a task window's library events and
+//! folder, Settings' Storage view and Hardware acceleration group, it takes in
+//! [`Dialog::hand`], through [`Dialogs::hand`]. A task window (decision 113; `docs/gui.md`,
+//! Task windows; `task::TaskWindow`) is a dialog with two more hooks, each doing nothing
+//! for any other: its being told once that its window goes ([`Dialog::closing`]), and what
+//! it asks of the app ([`Output::Task`]), the jobs it started taken before the rest
+//! ([`AppDialogs::started`]). The system's choosers rise from the modal dialog's window
+//! while one is open ([`AppDialogs::parent`]).
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
@@ -306,10 +308,13 @@ pub trait Dialog: Any + std::fmt::Debug {
         let _ = size;
         None
     }
-    /// Takes what the app hands the dialog open ([`Dialogs::hand`]): a task window's
-    /// library events and the folder chooser's answer; nothing for any other.
-    fn hand(&mut self, handed: task::Handed) {
+    /// Takes what the app hands the dialog open or asked for ([`Dialogs::hand`]): a task
+    /// window's library events and the folder chooser's answer, Settings' Storage view and
+    /// Hardware acceleration group; nothing for any other. Says whether it took it, so its
+    /// window is drawn again.
+    fn hand(&mut self, handed: task::Handed) -> bool {
         let _ = handed;
+        false
     }
     /// Called once by the host as its window goes, however it goes: its own Close, Escape,
     /// the host's strip's close, Close Window or Quit. For a task window to send what it
@@ -824,22 +829,12 @@ pub trait Dialogs {
     /// sheet once AppKit has animated it away. While an alert the host draws is open or
     /// asked, that alert closes instead, answering dismissed, and the dialog under it stays.
     fn close(&mut self);
-    /// Hands `handed` to the dialog open ([`Dialog::hand`]) and asks its window for a frame;
-    /// nothing while none is open.
+    /// Hands `handed` to the dialog open ([`Dialog::hand`]), and to one asked for and not
+    /// yet made, and asks the open one's window for a frame where it took it; nothing while
+    /// none is open or asked.
     fn hand(&mut self, handed: task::Handed);
     /// The modal dialog's window, a sheet or a modal window shown, if one is open.
     fn parent(&self) -> Option<Arc<dyn Parent>>;
-    /// Hands Settings open what its Storage page shows; any other dialog, or none, takes
-    /// nothing.
-    fn storage(&mut self, view: crate::storage::View);
-    /// Hands Settings open its Hardware acceleration group again, `running`, and the changes
-    /// the app made to its settings meanwhile, as the start notice's Keep; any other dialog,
-    /// or none, takes nothing (decision 82).
-    fn hardware(
-        &mut self,
-        running: crate::hardware::Running,
-        changes: Vec<settings_dialog::Change>,
-    );
     /// Opens the jobs window, a window of its own beside any dialog, at `place`, where it
     /// was last left, if that is on a screen still, else centred on the main window, whose
     /// context is `main`. Where it is open already, its window comes to the front if `focus`
@@ -933,7 +928,8 @@ impl AppDialogs {
         }
     }
 
-    /// Hands `handed` to the dialog open, a task window's ([`Dialogs::hand`]).
+    /// Hands `handed` to the dialog open or asked for, a task window's or Settings'
+    /// ([`Dialogs::hand`]).
     pub fn hand(&mut self, handed: task::Handed) {
         self.host.hand(handed);
     }
@@ -1034,20 +1030,6 @@ impl AppDialogs {
         } else {
             self.host.close_log();
         }
-    }
-
-    /// Hands Settings open what its Storage page shows ([`Dialogs::storage`]).
-    pub fn storage(&mut self, view: crate::storage::View) {
-        self.host.storage(view);
-    }
-
-    /// Hands Settings open its Hardware acceleration group again ([`Dialogs::hardware`]).
-    pub fn hardware(
-        &mut self,
-        running: crate::hardware::Running,
-        changes: Vec<settings_dialog::Change>,
-    ) {
-        self.host.hardware(running, changes);
     }
 
     /// Asks `request` as the system's alert ([`Dialogs::ask`]).
@@ -1500,8 +1482,14 @@ impl Dialogs for Host {
 
     fn hand(&mut self, handed: task::Handed) {
         let mut inner = self.0.borrow_mut();
-        if let Some(open) = inner.open[Slot::Dialog.index()].as_mut() {
-            open.dialog.hand(handed);
+        let slot = Slot::Dialog.index();
+        // Asked for and not yet made, it takes it too, as the jobs window its rows.
+        if let Some(asked) = inner.asked[slot].as_mut() {
+            asked.dialog.hand(handed.clone());
+        }
+        if let Some(open) = inner.open[slot].as_mut()
+            && open.dialog.hand(handed)
+        {
             open.window.request_redraw();
         }
     }
@@ -1509,42 +1497,6 @@ impl Dialogs for Host {
     fn parent(&self) -> Option<Arc<dyn Parent>> {
         let parent = self.0.borrow().alert_parent()?;
         Some(parent)
-    }
-
-    fn storage(&mut self, view: crate::storage::View) {
-        let mut inner = self.0.borrow_mut();
-        let slot = Slot::Dialog.index();
-        // Asked for and not yet made, it takes the view too, as the jobs window its rows.
-        if let Some(asked) = inner.asked[slot].as_mut() {
-            hand_storage(&mut asked.dialog, &view);
-        }
-        if let Some(open) = inner.open[slot].as_mut()
-            && hand_storage(&mut open.dialog, &view)
-        {
-            open.window.request_redraw();
-        }
-    }
-
-    fn hardware(
-        &mut self,
-        running: crate::hardware::Running,
-        changes: Vec<settings_dialog::Change>,
-    ) {
-        let mut inner = self.0.borrow_mut();
-        let slot = Slot::Dialog.index();
-        let hand =
-            |dialog: &mut Box<dyn Dialog>| match dialog_mut::<settings_dialog::Settings>(dialog) {
-                Some(settings) => settings.set_hardware(running.clone(), &changes),
-                None => false,
-            };
-        if let Some(asked) = inner.asked[slot].as_mut() {
-            hand(&mut asked.dialog);
-        }
-        if let Some(open) = inner.open[slot].as_mut()
-            && hand(&mut open.dialog)
-        {
-            open.window.request_redraw();
-        }
     }
 
     fn open_jobs(
@@ -2386,22 +2338,10 @@ fn given_back(form: Form, opener: Option<egui::Id>, now: Option<egui::Id>) -> Op
     }
 }
 
-/// `dialog` as the dialog type `T` it is, if it is: for the messages the app hands one
-/// dialog, Export's preview and the jobs window's rows.
+/// `dialog` as the dialog type `T` it is, if it is: the jobs window in its own slot, for
+/// its rows and a row's menu.
 fn dialog_mut<T: Dialog>(dialog: &mut Box<dyn Dialog>) -> Option<&mut T> {
     (dialog.as_mut() as &mut dyn Any).downcast_mut()
-}
-
-/// Hands `dialog` Storage's `view` if it is Settings and shows another; whether it took it,
-/// so its window is drawn again.
-fn hand_storage(dialog: &mut Box<dyn Dialog>, view: &crate::storage::View) -> bool {
-    match dialog_mut::<settings_dialog::Settings>(dialog) {
-        Some(settings) if settings.storage() != view => {
-            settings.set_storage(view.clone());
-            true
-        }
-        _ => false,
-    }
 }
 
 /// The waker a dialog is handed ([`Dialog::wake_with`]): it asks for its window's frame
@@ -2507,27 +2447,6 @@ mod tests {
     use apertrust_ui::{Builtin, Theme};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
-
-    /// Settings takes Storage's view whether its window is open or only asked for and not
-    /// yet made, the host holding it in either slot the same way; another dialog takes
-    /// nothing, and the same view again changes nothing.
-    #[test]
-    fn settings_takes_storage_s_view_open_or_asked_for() {
-        let view = crate::testing::storage::sample();
-        let (keeper, _) = Keeper::nowhere();
-        let settings =
-            || -> Box<dyn Dialog> { Box::new(settings_dialog::Settings::new(&keeper, false)) };
-        // The one open, then the one asked for: both are the host's boxed dialog.
-        let (mut open, mut asked) = (settings(), settings());
-        for dialog in [&mut open, &mut asked] {
-            assert!(hand_storage(dialog, &view));
-            let shown = dialog_mut::<settings_dialog::Settings>(dialog).unwrap();
-            assert_eq!(shown.storage(), &view);
-            assert!(!hand_storage(dialog, &view), "the same view again");
-        }
-        let mut other: Box<dyn Dialog> = Box::new(jobs::Window::new(Vec::new()));
-        assert!(!hand_storage(&mut other, &view));
-    }
 
     #[test]
     fn an_alert_s_answer_is_the_button_and_whether_the_box_was_ticked() {

@@ -4633,7 +4633,7 @@ impl App {
     fn show_storage(&mut self) {
         let view = self.mirror.cache.view(&self.storage_folders);
         if view != self.storage_shown {
-            self.dialogs.storage(view.clone());
+            self.dialogs.hand(task::Handed::Storage(view.clone()));
             self.storage_shown = view;
         }
     }
@@ -7411,7 +7411,10 @@ impl App {
         args.set("error", error.to_string());
         let said = translator(ctx).text_with("settings-restart-failed", Some(&args));
         self.hardware.restart_failed = Some(said);
-        self.dialogs.hardware(self.hardware.clone(), Vec::new());
+        self.dialogs.hand(task::Handed::Hardware {
+            running: self.hardware.clone(),
+            changes: Vec::new(),
+        });
     }
 
     /// The notice of a start that did not finish, under the Toolbar or the start window's
@@ -7445,7 +7448,10 @@ impl App {
                     self.hardware.started.keep(setting.id(), kept);
                 }
                 // Settings open beside it, as the Mac's modeless window, takes them too.
-                self.dialogs.hardware(self.hardware.clone(), notice.kept());
+                self.dialogs.hand(task::Handed::Hardware {
+                    running: self.hardware.clone(),
+                    changes: notice.kept(),
+                });
                 self.notice = None;
             }
             Some(recovery::Pressed::Retry) => match self.restart.ask(false) {

@@ -416,8 +416,9 @@ impl dialog_host::Dialog for Task {
             ..Default::default()
         }
     }
-    fn hand(&mut self, handed: task::Handed) {
+    fn hand(&mut self, handed: task::Handed) -> bool {
         self.handed.borrow_mut().push(handed);
+        true
     }
     fn closing(&mut self) {
         self.closings.set(self.closings.get() + 1);
