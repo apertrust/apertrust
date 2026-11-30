@@ -36,7 +36,7 @@ The wireframe's board for the Exposure tool designs a page that explains itself.
 
 **Settings, none in an edit** ([0043](0043-settings-and-apertrusts-folders.md)), each `owner = "tool:exposure"`:
 
-- `tools.exposure.target`, a choice of `apertrust_tools::exposure::PickerTarget` (`middle_grey`, `lightness`, `reference`), `middle_grey` by default;
+- `tools.exposure.target`, a choice of `apertrust_tools::processing::exposure::PickerTarget` (`middle_grey`, `lightness`, `reference`), `middle_grey` by default;
 - `tools.exposure.lightness`, as it is;
 - `tools.exposure.reference_lightness`, a number, 0 to 100 %, one decimal, optional, and `tools.exposure.reference_photo`, text, optional, the source photo's path: the reference, two settings set and cleared together, since the schema has no record kind;
 - `tools.exposure.area_mode` removed; an old key in a settings file stays an unknown key.

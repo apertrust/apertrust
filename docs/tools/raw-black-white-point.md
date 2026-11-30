@@ -8,7 +8,7 @@ It is darktable's raw black/white point in the first pass (decision 2). darktabl
 
 It drives one operation, `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation: it has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 
-**Status:** built, in `crates/tools/src/raw_black_white_point.rs`, first in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Raw, first, before Highlight reconstruction (decision 38).
+**Status:** built, in `crates/tools/src/processing/raw_black_white_point.rs`, first in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Raw, first, before Highlight reconstruction (decision 38).
 
 - Its rows are tests in `crates/tools/tests/raw_black_white_point.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own match, so none has a proposed tolerance.
@@ -61,7 +61,7 @@ The words are darktable's labels and tooltips from its `en@truecase` catalogue, 
 
 Audited against darktable's `src/iop/rawprepare.c`, its params and `gui_init`, and against darktable's panel as it draws them for a Fujifilm X-T5 raw: "black level 0" to "black level 3" at 1020 and "white point" at 16383, whole numbers ([README.md](README.md), Sliders against darktable).
 
-`its_sliders_are_darktable_s`, in `crates/tools/src/raw_black_white_point.rs`, holds the definition to this table.
+`its_sliders_are_darktable_s`, in `crates/tools/src/processing/raw_black_white_point.rs`, holds the definition to this table.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

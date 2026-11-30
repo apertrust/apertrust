@@ -8,7 +8,7 @@ It is darktable's grain in the first pass (decision 2). darktable's page has no 
 
 It drives one operation, `grain` ([../ports/grain.md](../ports/grain.md)), which an unedited photo does not run. It is planned while the tool is on. The tool owns all three of the operation's parameters. darktable's `channel`, which its GUI does not show and its `process()` ignores, is not ported ([README.md](README.md), Effect).
 
-**Status:** built, in `crates/tools/src/grain.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Effects, after Vignetting and before Soften and Bloom, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/grain.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Effects, after Vignetting and before Soften and Bloom, in [README.md](README.md)'s order (decision 38).
 
 - Its rows are tests in `crates/tools/tests/grain.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -44,7 +44,7 @@ A script sends `SetControl { tool: "grain", control: "strength", value: 25, done
 
 Audited against darktable's `src/iop/grain.c`, its params and `gui_init`, and against darktable's panel as it draws them ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor its slider shows them by; Apertrust's is the table above, in the units shown.
 
-`its_sliders_are_darktable_s`, in `crates/tools/src/grain.rs`, holds the definition to this table, and the binding's factor to darktable's.
+`its_sliders_are_darktable_s`, in `crates/tools/src/processing/grain.rs`, holds the definition to this table, and the binding's factor to darktable's.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

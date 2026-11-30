@@ -131,7 +131,7 @@ The OpenCL path rounds the masks' size to 4, not 8, keeps only the three dilated
 
 In the first pass (decision 2) the Highlight reconstruction tool is darktable's: method and clipping threshold, the other methods' controls coming with their methods (`docs/tools/README.md`).
 
-The tool is built (`crates/tools/src/highlight_reconstruction.rs`, [../tools/highlight-reconstruction.md](../tools/highlight-reconstruction.md)). It owns both parameters:
+The tool is built (`crates/tools/src/processing/highlight_reconstruction.rs`, [../tools/highlight-reconstruction.md](../tools/highlight-reconstruction.md)). It owns both parameters:
 
 - the method takes only inpaint opposed;
 - the threshold starts at this operation's default for the photo, which the tool restates from the image context, its tests holding the two together, and it sets `clip` only off it.

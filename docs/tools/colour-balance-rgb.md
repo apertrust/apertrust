@@ -8,7 +8,7 @@ It is darktable's color balance rgb in the first pass (decision 2). It has darkt
 
 It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../ports/colorbalancergb.md)). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where color balance rgb is off until the user turns it on (decision 32). The tool owns every one of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/colour_balance_rgb.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after RGB levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_balance_rgb.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after RGB levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_balance_rgb.rs`; [Results](#results) gives what they measured.
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10).
@@ -82,7 +82,7 @@ Audited against darktable's `src/iop/colorbalancergb.c`, its params and `gui_ini
 - A percentage is shown by the "%" format, whose factor of 100 takes two of the four digits `gui_init` sets, so it shows two.
 - A hue, the hue shift and White fulcrum show their parameter as it is, with the two digits `dt_bauhaus_slider_from_params` gives.
 
-Apertrust's side is the Controls table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/colour_balance_rgb.rs`, holds the definition to this table.
+Apertrust's side is the Controls table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_balance_rgb.rs`, holds the definition to this table.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_balance_rgb.rs`. 
 | B8 | Holds: Global offset hue within 4.0e-5° of darktable's, wrapped, and Contrast grey fulcrum within 6.4e-8 relative; the blue's own −94.8° held as 265.2°, the cyan's opposite 373.7° as 13.7° |
 | By hand | To be filled by the maintainer: the reference release's GUI on the 7R V and the X-T5 at the same areas, each picker's written values, against Apertrust's |
 
-The pickers against darktable's arithmetic restated in f64, on readings made for the test (`crates/tools/src/colour_balance_rgb.rs`): each hue picker's hue within 4.0e-5° and its chroma within 8.6e-7 relative, on red, green, blue, a skin tone and a cyan, with Ctrl and without; White fulcrum within 3.5e-7 relative, Contrast grey fulcrum within 4.6e-8. The gap is f32 against f64, the same arithmetic: Yrg's r and g lose their f32 rounding as the white is taken off them, which the hue's angle feels most on colours of little chroma. A neutral area picks a chroma within 1e-5 % of 0.
+The pickers against darktable's arithmetic restated in f64, on readings made for the test (`crates/tools/src/processing/colour_balance_rgb.rs`): each hue picker's hue within 4.0e-5° and its chroma within 8.6e-7 relative, on red, green, blue, a skin tone and a cyan, with Ctrl and without; White fulcrum within 3.5e-7 relative, Contrast grey fulcrum within 4.6e-8. The gap is f32 against f64, the same arithmetic: Yrg's r and g lose their f32 rounding as the white is taken off them, which the hue's angle feels most on colours of little chroma. A neutral area picks a chroma within 1e-5 % of 0.
 
 B1 in detail, with darktable UCS, the default. Colour calibration runs on every colour raw (decision 27) from darktable's own defaults, As shot snapped to daylight or Planckian where darktable snaps, and compresses the gamut before colour balance rgb does.
 
