@@ -150,11 +150,9 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
-use apertrust_base::folders::Folders;
 use apertrust_base::settings::{
-    CONF_FLAG, Declared, FileStorage, OverrideError, Overrides, Setting, Storage, Store, Stored,
+    CONF_FLAG, Declared, OverrideError, Overrides, Setting, Store, Stored,
 };
 use apertrust_engine::session::StyleMode;
 use apertrust_engine::session::library::ImportSettings;
@@ -171,8 +169,10 @@ use crate::export::Values;
 use crate::import::cards::CardConnected;
 use registry::*;
 
+mod keeper;
 mod tool;
 
+pub use keeper::Keeper;
 pub use tool::ToolSettings;
 
 /// The app's settings as the settings schema declares them, generated from it by
@@ -1044,192 +1044,6 @@ pub fn shown() -> Vec<&'static dyn Declared> {
 /// start.
 pub fn overrides(given: &[String]) -> Result<Overrides, OverrideError> {
     Overrides::read(given, &registries())
-}
-
-/// Keeps the app's settings in the store: reads them once, then hands each frame's to it,
-/// which writes them on a thread of its own once they have stood still, and on exit.
-pub struct Keeper {
-    store: Store,
-}
-
-impl Keeper {
-    /// Reads the settings from `storage`, `overrides` over them for this run, logging what
-    /// it could not use, and starts the store's writer unless the storage must not be
-    /// written.
-    pub fn open_with(storage: Box<dyn Storage>, overrides: &Overrides) -> (Keeper, Settings) {
-        Keeper::keep(Store::open(storage, &registries()), overrides)
-    }
-
-    /// Reads the settings from `settings.toml` in the user data folder of `folders`, as
-    /// [`open_with`](Keeper::open_with) does, or keeps nothing where there is none
-    /// ([`Folders::find`]), `overrides` over them either way.
-    pub fn open_in(folders: Option<&Folders>, overrides: &Overrides) -> (Keeper, Settings) {
-        match folders {
-            Some(folders) => {
-                let storage = Box::new(FileStorage::new(folders.settings()));
-                Keeper::open_with(storage, overrides)
-            }
-            None => Keeper::keep(Store::nowhere(&registries()), overrides),
-        }
-    }
-
-    /// [`open_with`](Keeper::open_with) with nothing set for the run, as tests open them.
-    #[cfg(test)]
-    pub fn open(storage: Box<dyn Storage>) -> (Keeper, Settings) {
-        Keeper::open_with(storage, &Overrides::default())
-    }
-
-    /// A keeper with nowhere to keep anything, for a system that gives no folder for
-    /// settings: the defaults, never written.
-    #[cfg(test)]
-    pub fn nowhere() -> (Keeper, Settings) {
-        Keeper::open_in(None, &Overrides::default())
-    }
-
-    /// Keeps `store`'s settings with `overrides` over them, logging what it could not use
-    /// and each of the app's own settings `overrides` give, under `-d settings`; the
-    /// engine's are logged as [`engine`](Keeper::engine) reads them.
-    fn keep(store: Store, overrides: &Overrides) -> (Keeper, Settings) {
-        let store = store.with_overrides(overrides);
-        for (from, warning) in warnings(&store) {
-            tracing::warn!(target: "settings", "{from}: {warning}");
-        }
-        for &setting in registry::ALL {
-            if let Some(value) = overrides.value(setting) {
-                let id = setting.id();
-                tracing::debug!(target: "settings", "{id}: {value}, from: {CONF_FLAG}");
-            }
-        }
-        let settings = Settings::read(&store);
-        (Keeper { store }, settings)
-    }
-
-    /// Whether `--conf` sets `setting` for this run, so the Settings dialog draws its row
-    /// disabled, saying why (decision 43).
-    pub fn overridden(&self, setting: &dyn Declared) -> bool {
-        self.store.overridden(setting)
-    }
-
-    /// `setting`'s value, as `settings.toml` keeps it, for the Settings dialog's row.
-    pub fn value(&self, setting: &dyn Declared) -> Option<toml::Value> {
-        self.store.value(setting)
-    }
-
-    /// The recent folders an earlier build kept in settings, `library.recent_folders`,
-    /// newest first: read only for their move into `state.toml`, where it has no list yet
-    /// ([`crate::recents`]), and never written.
-    pub fn old_recent_folders(&self) -> Vec<PathBuf> {
-        let folders = self.store.get(&LIBRARY_RECENT_FOLDERS).into_iter();
-        folders.map(PathBuf::from).collect()
-    }
-
-    /// The Tools panel's tab an earlier build kept in settings, `edit.tab`: read only for
-    /// its move into `state.toml`, where it holds no tab for the Default workspace
-    /// (`Recents::move_tab`), and never written: the file's own, never a `--conf` value for
-    /// one run.
-    pub fn old_tab(&self) -> Option<String> {
-        self.store.kept_in_file(&EDIT_TAB)
-    }
-
-    /// Whether the start reopens what was open last, `library.reopen_last`, read once as
-    /// the app starts (`docs/gui.md`, The start window).
-    pub fn reopen_last(&self) -> bool {
-        self.store.get(&LIBRARY_REOPEN_LAST)
-    }
-
-    /// The Settings dialog's page last shown.
-    pub fn page(&self) -> apertrust_base::settings::Page {
-        self.store.get(&SETTINGS_WINDOW_PAGE)
-    }
-
-    /// Takes in what the user changed in the Settings dialog: the setting `id` set to
-    /// `value`, as `settings.toml` keeps it, or reset for none, after a frame's `settings`,
-    /// so nothing the shell changed meanwhile is lost. Returns the settings as they are
-    /// then, for the shell to show. A setting no registry of the store's has, or a value its
-    /// kind cannot read, changes nothing, with a warning; one `--conf` gives is refused, as
-    /// the store refuses every set of it.
-    pub fn apply(
-        &mut self,
-        settings: &Settings,
-        id: &str,
-        value: Option<&toml::Value>,
-    ) -> Settings {
-        settings.write(&mut self.store);
-        match (registries().into_iter().find(|s| s.id() == id), value) {
-            (Some(setting), Some(value)) => {
-                if !self.store.set_value(setting, value) {
-                    tracing::warn!(target: "settings", "{id} cannot be {value}; not kept");
-                }
-            }
-            (Some(setting), None) => self.store.reset_value(setting),
-            (None, _) => tracing::warn!(target: "settings", "no setting {id}; not kept"),
-        }
-        let mut updated = Settings::read(&self.store);
-        // Zoom keys and the panel edge remain usable when --conf chose their initial
-        // geometry. An unrelated dialog row must not restore that initial value.
-        if self.store.overridden(&SCALE) {
-            updated.scale = settings.scale;
-        }
-        if self.store.overridden(&TOOLS_PANEL_WIDTH) {
-            updated.panel_width = settings.panel_width;
-        }
-        updated
-    }
-
-    /// The engine's settings as `--conf` and the file give them, as the plain options the
-    /// engine takes, each logged under `-d settings` with where it came from: `--conf`,
-    /// the file or the default, since the app has no flag over them; wgpu's `WGPU_BACKEND`
-    /// before `engine.backend`.
-    pub fn engine(&self) -> engine::Options {
-        engine::Options::read(&self.store, &engine::Flags::default())
-    }
-
-    /// The engine's settings as [`Keeper::engine`] gives them, but for the graphics card,
-    /// `adapter`, and the graphics API, `api`, for this run, the file and `--conf` keeping
-    /// theirs: `--safe-mode`, or a start after one that did not finish, `by` saying which
-    /// (decision 82; `recovery`).
-    pub fn engine_instead(
-        &self,
-        adapter: &str,
-        api: apertrust_engine::gpu::Backend,
-        by: &'static str,
-    ) -> engine::Options {
-        engine::Options::instead(&self.store, adapter, api, by)
-    }
-
-    /// The graphics card and graphics API settings as `--conf` and the file give them,
-    /// unchecked: what a start tries to open its device with (`recovery`).
-    pub fn graphics(&self) -> (String, apertrust_engine::gpu::Backend) {
-        let adapter = self.store.get(&engine::registry::ENGINE_ADAPTER);
-        let backend = self.store.get(&engine::registry::ENGINE_BACKEND);
-        (adapter, backend)
-    }
-
-    /// The disk cache's limit as `cache.limited` and `cache.limit` give it now, which the
-    /// session takes as it starts and again each time it changes (decision 76).
-    pub fn cache_limit(&self) -> apertrust_base::cache::Limit {
-        engine::cache_limit(&self.store)
-    }
-
-    /// From which size a photo with no edit shows a render of its raw, as
-    /// `library.raw_thumbnails_from` gives it now, which the session is given as it starts
-    /// and again each time it changes.
-    pub fn raw_thumbnails(&self) -> apertrust_engine::session::library::RawThumbnails {
-        self.store
-            .get(&engine::registry::LIBRARY_RAW_THUMBNAILS_FROM)
-    }
-
-    /// Takes in a frame's settings at `now`, which the store writes once they have stood
-    /// still for a second. Returns how long until they will have, for a frame then.
-    pub fn frame(&mut self, now: Instant, settings: &Settings) -> Option<Duration> {
-        settings.write(&mut self.store);
-        self.store.poll(now)
-    }
-
-    /// On exit: has what changed since the last write written, and waits for it.
-    pub fn flush(&mut self) {
-        self.store.flush();
-    }
 }
 
 #[cfg(test)]
