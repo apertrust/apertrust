@@ -1,0 +1,221 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The Toolbar's menus (decision 92): an action's own menu, Guides' alone, and what » holds
+//! for it ([`ACTION_MENUS`]); the toolbar menu a right-click on the Toolbar opens
+//! ([`toolbar_items`]); and the customise mode's menu with its Add ▸ ([`customise`]).
+
+use apertrust_ui::{Translator, popup};
+use eframe::egui::{Rect, os::OperatingSystem};
+
+use super::{
+    ADDED, Entry, GUIDE_TYPES, GUIDES, GUIDES_FLIP, Lists, Menu, Role, Steps, action_item, drawn,
+};
+use crate::actions::{ActionId, Keymap, Platforms, State};
+
+/// Guides' own menu on the Toolbar (decision 92): darktable's types, then Flip, View ›
+/// Guides' items but Guides itself, which the button's click is.
+static GUIDES_OWN: Menu = Menu {
+    title: "menu-guides",
+    role: Role::Plain,
+    on: Platforms::All,
+    groups: &[GUIDE_TYPES, &[Entry::Submenu(&GUIDES_FLIP)]],
+};
+
+/// A Toolbar action's own menu (decision 92, An action's own menu), declared as data, as
+/// decision 91's menus are: its items, registry actions, a setting's choices among them
+/// as a checked list; the menu » shows it as, the action first; and the line its tooltip
+/// names it with, a message id.
+pub struct ActionMenu {
+    pub action: ActionId,
+    /// What its right-click, Shift+F10 and the Menu key open, before the toolbar menu's
+    /// entries.
+    pub own: &'static Menu,
+    /// What » holds for it, as a submenu.
+    pub folded: &'static Menu,
+    pub tip: &'static str,
+}
+
+/// The Toolbar's actions with a menu of their own: Guides' alone.
+pub static ACTION_MENUS: [ActionMenu; 1] = [ActionMenu {
+    action: ActionId::GUIDES,
+    own: &GUIDES_OWN,
+    folded: &GUIDES,
+    tip: "toolbar-guides-menu",
+}];
+
+/// The menu of its own the Toolbar's item `id` has, if any.
+pub fn action_menu(id: &str) -> Option<&'static ActionMenu> {
+    ACTION_MENUS.iter().find(|menu| menu.action.0 == id)
+}
+
+/// Every registry action `menu` holds, its submenus' too, in order: the ids an item's
+/// own menu may answer with under ».
+pub fn held(menu: &'static Menu) -> Vec<ActionId> {
+    let entries = menu.groups.iter().flat_map(|group| group.iter());
+    entries
+        .flat_map(|entry| match entry {
+            Entry::Action(id, _) => vec![*id],
+            Entry::Submenu(inner) => held(inner),
+            Entry::System(_) | Entry::Recents | Entry::Workspaces => Vec::new(),
+        })
+        .collect()
+}
+
+/// The entries » holds for the Toolbar's item with `menu`, as the menu button's menu draws
+/// them, with their keys ([`drawn`]).
+pub fn folded(
+    menu: &ActionMenu,
+    os: OperatingSystem,
+    keymap: &Keymap,
+    state: &State,
+    tr: &Translator,
+) -> Vec<popup::Entry> {
+    let (lists, steps) = (Lists::default(), Steps::default());
+    drawn(menu.folded, os, keymap, state, lists, &steps, tr).entries
+}
+
+/// The customise menu's Add ▸, its id, and what its items' ids start with before the item
+/// they add ([`customise`], [`toolbar_added`]).
+pub const TOOLBAR_ADD: &str = "toolbar-add";
+
+/// The customise menu (decision 92; `docs/gui.md`, The customise mode), hung from `anchor`:
+/// on an item, `state.toolbar_place`, Move Left, Move Right and Remove from Toolbar, a line;
+/// then Add ▸, a line, Reset Toolbar, Toolbar Labels, checked while on, a line, and Done.
+/// Every item is its registry action's, but Add ▸'s, each the mode's own id ([`add_entry`]);
+/// none shows its keys, as context menus show none.
+pub fn customise(
+    keymap: &Keymap,
+    state: &State,
+    os: OperatingSystem,
+    tr: &Translator,
+    placed: &[&str],
+    anchor: Rect,
+) -> popup::Request {
+    let steps = Steps::default();
+    let item = |id: ActionId| -> Option<popup::Entry> {
+        let item = action_item(id, keymap, state, &steps, os, tr)?;
+        let item = popup::Item {
+            shortcut: None,
+            ..item
+        };
+        Some(item.into())
+    };
+    let mut entries: Vec<popup::Entry> = Vec::new();
+    if state.toolbar_place.is_some() {
+        let moves = [
+            ActionId::TOOLBAR_MOVE_LEFT,
+            ActionId::TOOLBAR_MOVE_RIGHT,
+            ActionId::TOOLBAR_REMOVE,
+        ];
+        entries.extend(moves.into_iter().filter_map(item));
+        entries.push(popup::Entry::Separator);
+    }
+    entries.push(add_entry(tr, placed));
+    entries.push(popup::Entry::Separator);
+    let rest = [ActionId::RESET_TOOLBAR, ActionId::TOOLBAR_LABELS];
+    entries.extend(rest.into_iter().filter_map(item));
+    entries.push(popup::Entry::Separator);
+    entries.extend(item(ActionId::TOOLBAR_DONE));
+    popup::Request::pull_down(anchor, tr.text("action-customise-toolbar"), entries)
+}
+
+/// Add ▸ (decision 92): what `placed`, the draft, does not hold of what can be placed, in
+/// its order: the parts, a line, the app's own actions; a line, then a submenu for each tool
+/// with an item not placed, titled by the tool's title; a line, then Space and Flexible
+/// Space, always. A group left empty is left out with its line.
+pub fn add_entry(tr: &Translator, placed: &[&str]) -> popup::Entry {
+    use crate::toolbar::{self, Kind, Placeable};
+    let open = |item: &&Placeable| item.kind == Kind::Spacing || !placed.contains(&item.id);
+    let add = |item: &Placeable| -> popup::Entry {
+        let id = format!("{TOOLBAR_ADD}{ADDED}{}", item.id);
+        popup::Item::new(id, add_words(tr, item.id)).into()
+    };
+    let of = |kind: Kind| -> Vec<popup::Entry> {
+        let items = toolbar::set().iter().filter(open);
+        items.filter(|item| item.kind == kind).map(add).collect()
+    };
+    // A submenu per tool with an item left, in the set's order.
+    let mut tools: Vec<&'static str> = Vec::new();
+    for item in toolbar::set().iter().filter(open) {
+        if let Kind::Tool(tool) = item.kind
+            && !tools.contains(&tool)
+        {
+            tools.push(tool);
+        }
+    }
+    let tools: Vec<popup::Entry> = (tools.into_iter())
+        .map(|tool| {
+            let id = format!("{TOOLBAR_ADD}{ADDED}tool-{tool}");
+            let title = crate::tool_panel::header::title(tr, tool);
+            popup::Submenu::new(id, title, of(Kind::Tool(tool))).into()
+        })
+        .collect();
+    let groups = [of(Kind::Part), of(Kind::App), tools, of(Kind::Spacing)];
+    let mut entries: Vec<popup::Entry> = Vec::new();
+    for group in groups.into_iter().filter(|group| !group.is_empty()) {
+        if !entries.is_empty() {
+            entries.push(popup::Entry::Separator);
+        }
+        entries.extend(group);
+    }
+    popup::Submenu::new(TOOLBAR_ADD, tr.text("toolbar-add"), entries).into()
+}
+
+/// What Add ▸ calls the item `id`: a part or a spacing by its own words, Jobs Progress for
+/// the jobs, since Jobs is View › Jobs's; an action by its message.
+pub fn add_words(tr: &Translator, id: &str) -> String {
+    match id {
+        "jobs" => tr.text("toolbar-jobs-progress"),
+        "save-state" => tr.text("toolbar-save-state"),
+        "space" => tr.text("toolbar-space"),
+        "flexible-space" => tr.text("toolbar-flexible-space"),
+        id => crate::toolbar::words(id).map_or_else(|| id.to_owned(), |w| tr.text(w)),
+    }
+}
+
+/// The item the Add ▸ item `id` adds ([`add_entry`]); none for any other item, or one
+/// naming what cannot be placed.
+pub fn toolbar_added(id: &str) -> Option<&'static str> {
+    let (action, item) = id.split_once(ADDED)?;
+    if action != TOOLBAR_ADD {
+        return None;
+    }
+    let set = crate::toolbar::set().iter();
+    set.map(|placed| placed.id).find(|placed| *placed == item)
+}
+
+/// The toolbar menu (decision 92), on a right-click anywhere on the Toolbar: Toolbar Labels,
+/// checked while on, and Customise Toolbar…. Nothing in it changes the arrangement, which,
+/// Reset Toolbar included, is the customise mode's alone. Each item is its registry
+/// action's; none shows its keys, as context menus show none.
+pub(super) fn toolbar_items(
+    keymap: &Keymap,
+    state: &State,
+    os: OperatingSystem,
+    tr: &Translator,
+) -> Vec<popup::Entry> {
+    let steps = Steps::default();
+    let item = |id: ActionId| {
+        let item = action_item(id, keymap, state, &steps, os, tr)?;
+        Some(popup::Item {
+            shortcut: None,
+            ..item
+        })
+    };
+    let items = [ActionId::TOOLBAR_LABELS, ActionId::CUSTOMISE_TOOLBAR];
+    items.into_iter().filter_map(item).map(Into::into).collect()
+}
