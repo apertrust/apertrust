@@ -651,7 +651,7 @@ fn w5_settings_writes_darktable_s_values_and_names_them() {
 /// `preset` user modified, kept, in the same change, so the operation renders no late
 /// correction. The session's own test is
 /// `a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none` in
-/// `crates/engine/src/session.rs`.
+/// `crates/engine/src/session/tests/gestures.rs`.
 #[test]
 fn w6_a_coefficient_temperature_or_tint_writes_user_modified() {
     let image = raw_context(8, 8, 0.0);

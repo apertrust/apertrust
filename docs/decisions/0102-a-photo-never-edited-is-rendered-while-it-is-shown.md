@@ -27,7 +27,7 @@ So on an integrated GPU, any GPU work that runs beside an open slows it, however
 - **The pass mark,** restated:
   - **Gated.** In a back-to-back flip (each photo opened as soon as the one before is live, a dwell of 0), the slowest `Open` to first live frame is within the runs' spread of the same flip with no thumbnail work. It is measured on the Radeon 780M and on the M4.
   - **Reported, not gated.** The same flip with a dwell just past `UNEDITED_SETTLE`. A photo left while its still runs pays part of the still there.
-- **Built** in `session/thumbnail/rendered.rs` (`UNEDITED_SETTLE`, `Open::unedited`, `Open::shown_at`), with its tests and a dwell in the ignored test `time_flipping_photos` (`APERTRUST_FLIP_DWELL_MS`). On the Radeon 780M the back-to-back flip renders nothing and is within the spread of the flip with no thumbnail work at 24 and 61 MP; with a 350 ms dwell, 19 of 20 photos are rendered and a 61 MP flip is about 10 ms slower in the median. The gate passed on the Radeon 780M and on the Apple M4, for both raws (engine.md).
+- **Built** in `session/thumbnail/rendered.rs` (`UNEDITED_SETTLE`, `Open::unedited`, `Open::shown_at`), with its tests in `session/tests/rendered_thumbnails.rs` and a dwell in the ignored test `time_flipping_photos` (`APERTRUST_FLIP_DWELL_MS`). On the Radeon 780M the back-to-back flip renders nothing and is within the spread of the flip with no thumbnail work at 24 and 61 MP; with a 350 ms dwell, 19 of 20 photos are rendered and a 61 MP flip is about 10 ms slower in the median. The gate passed on the Radeon 780M and on the Apple M4, for both raws (engine.md).
 
 ## Options considered
 
