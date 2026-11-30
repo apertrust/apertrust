@@ -1471,6 +1471,10 @@ impl PhotoHistory {
 /// source and note (`docs/history.md`, What makes a step): a client's plain commands are
 /// of source You, and a `Step` holding any command but `SetControl { done: false }` is of
 /// its own.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
     match command {
         Command::SetControl { done, .. } => done.then_some((StepSource::You, None)),
@@ -1547,6 +1551,10 @@ fn take_state(edit: &mut Edit, from: &Edit, entries: &[Entry]) {
 /// What `command` resets, the edit or a tool, or a `Step`'s commands in turn: a tool the
 /// history leaves not applied it applies, the edit's every tool (decision 78), and is a
 /// step though it moves no value.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn resets(command: &Command) -> Vec<Wrote> {
     match command {
         Command::Reset => vec![Wrote::All],
@@ -1601,6 +1609,10 @@ fn goes_on(command: &Command) -> bool {
 /// The gesture `command` goes on with, or begins (decision 42): its tool, and the
 /// source and note of its step. A `SetControl { done: false }`'s, of source You, or a
 /// `Step`'s holding such changes alone, of its own, on the tool of the last of them.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<&Note>)> {
     match command {
         Command::SetControl {
@@ -1663,6 +1675,10 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
 
 /// Whether `command`, no change of a gesture ([`gesture_of`]), leaves the gesture under way
 /// as it was: a cancel, which puts it back itself, and a retried save.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn keeps_gesture(command: &Command) -> bool {
     match command {
         Command::CancelGesture { .. } | Command::RetrySave => true,
@@ -1711,6 +1727,10 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
 /// Whether `command` writes `tool`: names it, or, as `Reset`, writes every tool. An
 /// `Enable` is left out, so a `Step` turning a tool on or off never takes in a gesture on
 /// it: it never merges with a control's change (decision 115).
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn writes(command: &Command, tool: &str) -> bool {
     match command {
         Command::SetControl { tool: named, .. }
@@ -1760,6 +1780,10 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
 /// What `command` writes: the tool it names, the operation a `Set` names, or every tool
 /// and operation for `Reset`; nothing for any other, a `Step`'s left to
 /// [`Engine::apply_step`], which knows which of its commands changed the edit.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
     match command {
         Command::SetControl { tool, .. }
@@ -1811,6 +1835,10 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
 /// names, or a `Step`'s one command's; `None` for a change of several, as a `Step` of
 /// several commands, or of none, as a tool reset, a tool's values set whole, a keep, a
 /// `Set` or `Reset`.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn target(command: &Command) -> Option<Target> {
     match command {
         Command::SetControl { tool, control, .. } | Command::ResetControl { tool, control } => {
@@ -1868,6 +1896,10 @@ pub(super) fn target(command: &Command) -> Option<Target> {
 }
 
 /// Whether a `Step` may hold `command`: the edit's own commands alone.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command decided here by name (decision 119)"
+)]
 pub(super) fn in_step(command: &Command) -> bool {
     match command {
         Command::SetControl { .. }
@@ -1928,6 +1960,10 @@ impl Engine {
     /// target then, which the next step may merge by, and one that changes nothing counts
     /// as none; a command on the edit that writes nothing, or is refused, keeps what came
     /// before it from merging with what follows, but a retried save.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
+    )]
     pub(super) fn apply_edit(
         &mut self,
         command: Command,
