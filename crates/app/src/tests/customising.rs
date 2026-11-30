@@ -1,0 +1,636 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Customise Toolbar's mode and the Toolbar's own menu.
+
+use super::*;
+
+/// A right-click at `at` on the bench, its press and its release in one frame.
+fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
+    let right = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.run_steps(30);
+    frame(
+        harness,
+        [egui::Event::PointerMoved(at), right(true), right(false)],
+    );
+    harness.run();
+}
+
+/// The bench with a person's own Default workspace written into `folder`, Undo's place
+/// right-clicked and Customise Toolbar… chosen: the mode on, Undo selected.
+fn customising_bench(folder: &settings::testing::Folder) -> Harness<'static, Bench> {
+    let files = folder.0.join("workspaces");
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.workspace_files = layout::Files::new(files);
+    harness.run();
+    let undo = harness
+        .get_by_role_and_label(Role::Button, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Customise toolbar…")
+        .click();
+    harness.run();
+    harness
+}
+
+/// The Toolbar list the workspace's own file holds as the writer left it, flushed, which
+/// ends the writer; none where it holds none.
+fn written(
+    harness: &mut Harness<'_, Bench>,
+    folder: &settings::testing::Folder,
+) -> Option<Vec<String>> {
+    harness.state_mut().shell.workspace_files.flush();
+    let files = folder.0.join("workspaces");
+    let (read, _) = layout::Workspace::open(Some(&files), layout::DEFAULT);
+    read.keeps_toolbar().then(|| read.toolbar().to_vec())
+}
+
+/// Decision 92: Customise Toolbar… from the toolbar menu on Undo enters the mode with
+/// Undo selected: a modal dialog named with the workspace, holding the Toolbar as a list
+/// box; the photo's Undo, Open… and View › Workspace rest. Esc leaves it, its Toolbar role
+/// back, nothing written.
+#[test]
+fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
+    let folder = settings::testing::Folder::new("customise-enter");
+    let mut harness = customising_bench(&folder);
+    assert!(harness.state().shell.customising.is_some());
+    let dialog = harness.get_by_role(Role::Dialog);
+    assert_eq!(
+        dialog.accesskit_node().label().as_deref(),
+        Some("Customise Toolbar — Default")
+    );
+    let undo = harness.get_by_role_and_label(Role::ListBoxOption, "Undo");
+    assert_eq!(undo.accesskit_node().is_selected(), Some(true));
+    let state = harness.state().shell.state(&harness.ctx, true, true);
+    for id in [ActionId::UNDO, ActionId::OPEN, ActionId::CUSTOMISE_TOOLBAR] {
+        let action = actions::action(id).unwrap();
+        assert!(!action.enabled(&state), "{} runs in the mode", id.0);
+    }
+    let workspace = actions::workspace(layout::DEFAULT);
+    assert!(!actions::action(workspace).unwrap().enabled(&state));
+    assert!(
+        harness
+            .state()
+            .shell
+            .announced
+            .starts_with("Customise Toolbar, Default.")
+    );
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().shell.customising.is_none());
+    harness.get_by_role(Role::Toolbar);
+    assert!(harness.query_by_role(Role::ListBox).is_none());
+    assert_eq!(written(&mut harness, &folder), None);
+}
+
+/// Decision 92: Alt+→ moves the selected item in the draft; Esc restores the list and
+/// writes nothing; the same then Done writes `Move::Toolbar` once, the whole list.
+#[test]
+fn done_writes_the_draft_once_and_esc_writes_nothing() {
+    let folder = settings::testing::Folder::new("customise-done");
+    let mut harness = customising_bench(&folder);
+    let before = harness.state().shell.workspace.toolbar().to_vec();
+    harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
+    harness.run();
+    let draft = harness.state().shell.customising.clone().unwrap();
+    let at = before.iter().position(|id| id == "undo").unwrap();
+    assert_eq!(draft.list()[at + 1], "undo");
+    assert_eq!(harness.state().shell.workspace.toolbar(), before);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().shell.workspace.toolbar(), before);
+    assert!(!harness.state().shell.workspace.keeps_toolbar());
+    // Again, then Done.
+    let undo = harness
+        .get_by_role_and_label(Role::Button, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Customise toolbar…")
+        .click();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::DefaultButton, "Done")
+        .click();
+    harness.run();
+    assert!(harness.state().shell.customising.is_none());
+    let mut after = before.clone();
+    after.swap(at, at + 1);
+    assert_eq!(harness.state().shell.workspace.toolbar(), after.as_slice());
+    assert_eq!(written(&mut harness, &folder), Some(after));
+    assert_eq!(harness.state().shell.announced, "Toolbar saved");
+}
+
+/// Decision 92: Toolbar Labels in the mode flips the draft's labels, the Toolbar at once;
+/// Esc puts them back and Done writes them; Reset then Done on a file with no list
+/// writes nothing.
+#[test]
+fn the_labels_are_the_draft_s_until_done() {
+    let folder = settings::testing::Folder::new("customise-labels");
+    let mut harness = customising_bench(&folder);
+    assert!(harness.state().shell.toolbar_labels);
+    let customise = |harness: &mut Harness<'_, Bench>, id: ActionId| {
+        let state = harness.state().shell.state(&harness.ctx, false, false);
+        let ctx = harness.ctx.clone();
+        let shell = &mut harness.state_mut().shell;
+        shell.run(id, &state, &ctx, &[]);
+        harness.run();
+    };
+    customise(&mut harness, ActionId::TOOLBAR_LABELS);
+    assert!(!harness.state().shell.labels_shown());
+    assert!(harness.state().shell.toolbar_labels, "not written yet");
+    let bar = harness.get_by_role(Role::ListBox).rect();
+    assert_eq!(Toolbar::height(&theme(&harness.ctx), false), bar.height());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().shell.labels_shown());
+    customise(&mut harness, ActionId::CUSTOMISE_TOOLBAR);
+    customise(&mut harness, ActionId::TOOLBAR_LABELS);
+    customise(&mut harness, ActionId::RESET_TOOLBAR);
+    customise(&mut harness, ActionId::TOOLBAR_DONE);
+    assert!(!harness.state().shell.toolbar_labels);
+    assert_eq!(written(&mut harness, &folder), None);
+}
+
+/// Decision 92: the window under the scrim takes no input in the mode: a click on the
+/// Tools panel's tabs chooses none.
+#[test]
+fn the_dimmed_window_takes_no_input() {
+    let folder = settings::testing::Folder::new("customise-scrim");
+    let mut harness = customising_bench(&folder);
+    let tab = harness.state().shell.panel_tab;
+    let other = (harness.query_all_by_role(Role::Tab))
+        .find(|node| node.accesskit_node().is_selected() != Some(true))
+        .map(|node| node.rect().center())
+        .expect("another tab");
+    harness.hover_at(other);
+    harness.event(egui::Event::PointerButton {
+        pos: other,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.event(egui::Event::PointerButton {
+        pos: other,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, tab);
+    assert!(harness.state().shell.customising.is_some());
+}
+
+/// Decision 92: Add ▸ adds after the item its menu opened on and selects it; Remove from
+/// Toolbar takes the selected item out, the next selected; Quit cancels the mode and
+/// writes nothing.
+#[test]
+fn add_and_remove_change_the_draft_and_quit_cancels() {
+    let folder = settings::testing::Folder::new("customise-add");
+    let mut harness = customising_bench(&folder);
+    let undo = harness
+        .get_by_role_and_label(Role::ListBoxOption, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    harness.get_by_label("Add").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Open…")
+        .click();
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let draft = harness.state().shell.customising.clone().unwrap();
+    let at = draft.list().iter().position(|id| *id == "undo").unwrap();
+    assert_eq!(draft.list()[at + 1], "open");
+    assert_eq!(draft.selected(), Some(at + 1));
+    assert!(
+        harness.state().shell.announced.starts_with("Open"),
+        "{}",
+        harness.state().shell.announced
+    );
+    harness.key_press(Key::Delete);
+    harness.run();
+    let draft = harness.state().shell.customising.clone().unwrap();
+    assert!(!draft.list().contains(&"open"));
+    assert_eq!(draft.selected(), Some(at + 1));
+    let shell = &mut harness.state_mut().shell;
+    shell.apply(Intent::Quit, &ctx, &[]);
+    assert!(harness.state().shell.customising.is_none());
+    assert_eq!(written(&mut harness, &folder), None);
+}
+
+/// The customise mode photographed, the window dimmed under the Toolbar, its customise
+/// menu open on Undo with Add ▸ open: on Linux's frame, with the menu button and the
+/// caption buttons, and on the Mac's, with room for the traffic lights; in the dark and
+/// light themes; 1440 and 960 points wide; and at 200% in the dark theme.
+#[test]
+fn the_customise_mode_is_photographed() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    let frames = [
+        ("linux", OperatingSystem::Nix),
+        ("mac", OperatingSystem::Mac),
+    ];
+    let looks = [
+        (Builtin::Dark, "dark", 1440.0, 1.0),
+        (Builtin::Light, "light", 1440.0, 1.0),
+        (Builtin::Dark, "dark", 960.0, 1.0),
+        (Builtin::Light, "light", 960.0, 1.0),
+        (Builtin::Dark, "dark", 1440.0, 2.0),
+    ];
+    for (frame, os) in frames {
+        for (which, theme_name, width, scale) in looks {
+            let folder = settings::testing::Folder::new("customise-snapshot");
+            let size = egui::vec2(width, 600.0);
+            let settings = Settings::default();
+            let mut harness = bench_in(os, &settings, size, Theme::builtin(which), scale);
+            let bench = harness.state_mut();
+            if os == OperatingSystem::Mac {
+                bench.title_bar = Some(78.0);
+            } else {
+                // Linux's frame on whatever machine draws it, libadwaita's buttons too.
+                bench.title_bar = Some(0.0);
+                bench.caption = Some(false);
+                bench.shell.caption_style = CaptionStyle::Linux;
+            }
+            bench.shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
+            harness.run();
+            let ctx = harness.ctx.clone();
+            let state = harness.state().shell.state(&ctx, false, false);
+            let shell = &mut harness.state_mut().shell;
+            shell.run(ActionId::CUSTOMISE_TOOLBAR, &state, &ctx, &[]);
+            harness.run_steps(30);
+            let undo = harness
+                .get_by_role_and_label(Role::ListBoxOption, "Undo")
+                .rect()
+                .center();
+            right_click_bench(&mut harness, undo);
+            harness.get_by_label("Add").click();
+            harness.run();
+            let at = if scale > 1.0 { "-200" } else { "" };
+            harness.snapshot(format!(
+                "customise-toolbar-{frame}-{theme_name}-{width}{at}"
+            ));
+            results.extend_harness(&mut harness);
+        }
+    }
+}
+
+/// Decision 92: the Tools panel's keys rest while customising, the panel dimmed: Ctrl+1
+/// and L choose no tab, Ctrl+Shift+F opens no search, and the tab kept is unchanged;
+/// at rest Ctrl+1 still chooses Photos.
+#[test]
+fn the_tools_panel_s_keys_rest_while_customising() {
+    let folder = settings::testing::Folder::new("customise-panel-keys");
+    let mut harness = customising_bench(&folder);
+    let tab = harness.state().shell.panel_tab;
+    assert_ne!(tab, PHOTOS, "Photos chosen already");
+    for (modifiers, key) in [
+        (Modifiers::COMMAND, Key::Num1),
+        (Modifiers::NONE, Key::L),
+        (Modifiers::COMMAND | Modifiers::SHIFT, Key::F),
+    ] {
+        harness.key_press_modifiers(modifiers, key);
+        harness.run();
+        assert_eq!(
+            harness.state().shell.panel_tab,
+            tab,
+            "{modifiers:?} {key:?}"
+        );
+        assert!(
+            harness.state().shell.find.is_none(),
+            "{modifiers:?} {key:?}"
+        );
+        assert!(harness.state().shell.customising.is_some());
+    }
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+}
+
+/// Decision 92: the toolbar menu at rest holds Toolbar Labels and Customise Toolbar…,
+/// enabled, and no Hide or Reset Toolbar, on an item and on the menu button alike:
+/// arranging and its reset are the customise mode's alone.
+#[test]
+fn the_toolbar_menu_at_rest_holds_no_hide() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.run();
+    let labels = |harness: &Harness<'_, Bench>| -> Vec<String> {
+        let items = (harness.query_all_by_role(Role::MenuItem))
+            .chain(harness.query_all_by_role(Role::MenuItemCheckBox));
+        let mut labels: Vec<String> = (items.filter_map(|item| item.accesskit_node().label()))
+            .map(|label| label.to_string())
+            .collect();
+        labels.sort();
+        labels
+    };
+    let undo = harness
+        .get_by_role_and_label(Role::Button, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    let on_undo = labels(&harness);
+    assert_eq!(on_undo, ["Customise toolbar…", "Toolbar labels"]);
+    assert!(
+        on_undo.iter().all(|l| !l.starts_with("Hide")),
+        "{on_undo:?}"
+    );
+    let customise = harness.get_by_role_and_label(Role::MenuItem, "Customise toolbar…");
+    assert!(!customise.accesskit_node().is_disabled());
+    harness.key_press(Key::Escape);
+    harness.run();
+    // Shift+F10 on the menu button: the same two.
+    harness.get_by_role_and_label(Role::Button, "Menu").focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
+    harness.run();
+    let on_menu = labels(&harness);
+    assert!(
+        on_menu.iter().all(|l| !l.starts_with("Hide")),
+        "{on_menu:?}"
+    );
+    assert_eq!(on_menu, ["Customise toolbar…", "Toolbar labels"]);
+}
+
+/// Decision 92: the customise menu's Reset Toolbar is drawn disabled while the draft is
+/// the default and the workspace's file holds no `toolbar` list; once the mode has
+/// written one it is enabled, and Reset then Done shows the default Toolbar again, the
+/// removed item back, and takes the list out of the file, its tabs kept.
+#[test]
+fn reset_toolbar_brings_the_default_toolbar_back() {
+    let folder = settings::testing::Folder::new("toolbar-menu-reset");
+    let files = folder.0.join("workspaces");
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.workspace_files = layout::Files::new(files.clone());
+    harness.run();
+    let before = harness.state().shell.workspace.toolbar().to_vec();
+    // The customise menu, from the keys on the line, nothing selected.
+    let customise = |harness: &mut Harness<'_, Bench>| {
+        let ctx = harness.ctx.clone();
+        let state = harness.state().shell.state(&ctx, false, false);
+        let shell = &mut harness.state_mut().shell;
+        shell.run(ActionId::CUSTOMISE_TOOLBAR, &state, &ctx, &[]);
+        harness.run();
+    };
+    let reset_disabled = |harness: &mut Harness<'_, Bench>| {
+        harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
+        harness.run();
+        let reset = harness.get_by_role_and_label(Role::MenuItem, "Reset toolbar");
+        reset.accesskit_node().is_disabled()
+    };
+    customise(&mut harness);
+    assert!(reset_disabled(&mut harness));
+    harness.key_press(Key::Escape);
+    harness.run();
+    // Undo removed, and Done.
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().shell.customising.is_none());
+    customise(&mut harness);
+    let undo = harness
+        .get_by_role_and_label(Role::ListBoxOption, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Remove from toolbar")
+        .click();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.query_by_label("Undo").is_none());
+    // Reset in the mode, then Done.
+    customise(&mut harness);
+    assert!(!reset_disabled(&mut harness));
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Reset toolbar")
+        .click();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(harness.state().shell.customising.is_none());
+    assert_eq!(harness.state().shell.workspace.toolbar(), before);
+    harness.get_by_role_and_label(Role::Button, "Undo");
+    harness.state_mut().shell.workspace_files.flush();
+    let text = std::fs::read_to_string(files.join("default.toml")).expect("written");
+    let table: toml::Table = text.parse().expect("TOML");
+    assert!(table.get("toolbar").is_none(), "{text}");
+    assert!(table.get("tabs").is_some(), "{text}");
+    let (read, _) = layout::Workspace::open(Some(&files), layout::DEFAULT);
+    assert_eq!(read.toolbar(), before);
+}
+
+/// Decision 92: Guides is on the Toolbar, after the cursors' well, a toggle pressed
+/// while the guides are on: its click and G turn them on and off, and with no photo it is
+/// drawn disabled. The viewer bar has none.
+#[test]
+fn guides_on_the_toolbar_is_a_toggle_pressed_while_on() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state_mut().photo = false;
+    harness.run();
+    let guides = |harness: &Harness<'_, Bench>| {
+        let node = harness.get_by_role_and_label(Role::Button, "Guides");
+        let node = node.accesskit_node();
+        (node.is_disabled(), node.toggled())
+    };
+    assert_eq!(guides(&harness), (true, Some(Toggled::False)));
+    harness.state_mut().photo = true;
+    harness.run();
+    assert_eq!(guides(&harness), (false, Some(Toggled::False)));
+    let well = harness.get_by_role(Role::RadioGroup).rect();
+    let button = harness.get_by_role_and_label(Role::Button, "Guides").rect();
+    assert!(button.left() > well.right(), "{button:?}, {well:?}");
+    harness
+        .get_by_role_and_label(Role::Button, "Guides")
+        .click();
+    harness.run();
+    assert!(harness.state().shell.guides);
+    harness.run();
+    assert_eq!(guides(&harness), (false, Some(Toggled::True)));
+    harness.key_press(Key::G);
+    harness.run();
+    assert!(!harness.state().shell.guides);
+    assert_eq!(
+        harness
+            .query_all_by_role_and_label(Role::Button, "Guides")
+            .count(),
+        1
+    );
+}
+
+/// Decision 92: Shift+F10 on the focused Guides, as its right-click, opens its own menu,
+/// named Guides, its types and Flip before the toolbar menu's entries; a type chosen
+/// there turns the guides on, and the focus goes back to Guides. Its tooltip says what
+/// its right-click opens.
+#[test]
+fn the_keys_on_guides_open_its_own_menu_whose_type_turns_the_guides_on() {
+    use apertrust_ui::guides::Guide;
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().photo = true;
+    harness.run();
+    let guides = harness.get_by_role_and_label(Role::Button, "Guides");
+    guides.hover();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label("Guides (G)\nRight-click for the guide type")
+            .is_some()
+    );
+    harness
+        .get_by_role_and_label(Role::Button, "Guides")
+        .focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
+    harness.run();
+    let menu = harness.get_by_role_and_label(Role::Menu, "Guides");
+    let first = menu
+        .query_all_by(|node| matches!(node.role(), Role::MenuItem | Role::MenuItemCheckBox))
+        .next()
+        .and_then(|node| node.accesskit_node().label());
+    assert_eq!(first.as_deref(), Some("Grid"));
+    assert!(harness.query_by_label("Customise toolbar…").is_some());
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden spiral")
+        .click();
+    harness.run();
+    let shell = &harness.state().shell;
+    assert!(shell.guides);
+    assert_eq!(shell.guide.kind, Guide::GoldenSpiral);
+    let focused = harness.ctx.memory(|m| m.focused()).expect("the focus back");
+    let rect = harness.ctx.read_response(focused).expect("drawn").rect;
+    let button = harness.get_by_role_and_label(Role::Button, "Guides").rect();
+    assert!(button.contains(rect.center()), "{rect:?} not on {button:?}");
+}
+
+/// Decision 92: a right-click on the Toolbar's empty area opens the toolbar menu, never
+/// the window's, which stays on the system's own key; its Toolbar Labels turns the
+/// labels off, and on again, at once, the Toolbar 44 points tall without them and 62
+/// with, and Customise Toolbar… is enabled.
+#[test]
+fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().caption = Some(false);
+    harness.run();
+    assert!(harness.state().shell.toolbar_labels);
+    for on in [false, true] {
+        let empty = empty_point(&harness);
+        let right = |pressed| egui::Event::PointerButton {
+            pos: empty,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        harness.run_steps(30);
+        frame(
+            &mut harness,
+            [egui::Event::PointerMoved(empty), right(true), right(false)],
+        );
+        harness.run();
+        assert!(harness.state().system.menus.is_empty());
+        let customise = harness.get_by_label("Customise toolbar…");
+        assert!(!customise.accesskit_node().is_disabled());
+        harness
+            .get_by_role_and_label(Role::MenuItemCheckBox, "Toolbar labels")
+            .click();
+        harness.run();
+        assert_eq!(harness.state().shell.toolbar_labels, on);
+        let bar = harness.get_by_role(Role::Toolbar).rect();
+        assert_eq!(bar.height(), if on { 62.0 } else { 44.0 });
+        assert_eq!(Toolbar::height(&theme(&harness.ctx), on), bar.height());
+    }
+}
+
+/// Decision 92: a right-click on the menu button opens the window's menu where it was
+/// let go, in physical pixels, as a title bar's icon does, never the toolbar menu.
+#[test]
+fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.run();
+    let menu = harness
+        .get_by_role_and_label(Role::Button, "Menu")
+        .rect()
+        .center();
+    let right = |pressed| egui::Event::PointerButton {
+        pos: menu,
+        button: egui::PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.run_steps(30);
+    frame(
+        &mut harness,
+        [egui::Event::PointerMoved(menu), right(true), right(false)],
+    );
+    harness.run();
+    let ppp = harness.ctx.pixels_per_point();
+    assert_eq!(harness.state().system.menus, vec![menu * ppp]);
+    assert!(harness.query_by_label("Customise toolbar…").is_none());
+}
+
+/// The toolbar menu is an open list to Esc while a picker is on (decision 104): the
+/// first Esc closes the menu and leaves the picker on, the next ends it.
+#[test]
+fn esc_closes_the_toolbar_menu_before_it_ends_a_picker() {
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().caption = Some(false);
+    harness.run();
+    spot_on(&mut harness);
+    offs(&mut harness);
+    let empty = empty_point(&harness);
+    let right = |pressed| egui::Event::PointerButton {
+        pos: empty,
+        button: egui::PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.run_steps(30);
+    frame(
+        &mut harness,
+        [egui::Event::PointerMoved(empty), right(true), right(false)],
+    );
+    harness.run();
+    assert!(harness.query_by_label("Customise toolbar…").is_some());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Customise toolbar…").is_none());
+    assert_eq!(offs(&mut harness), 0);
+    assert_eq!(chosen(&harness), SPOT);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(offs(&mut harness), 1);
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
+}

@@ -104,6 +104,8 @@ use crate::task;
 
 mod alert_dialog;
 pub mod platform;
+#[cfg(test)]
+pub(crate) mod testing;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
 /// host. Each dialog's context has its own root viewport; this one names it to eframe's

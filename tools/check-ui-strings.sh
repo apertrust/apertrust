@@ -16,8 +16,9 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 # Fails if interface code passes an English literal to a label, button, heading or
-# tooltip, instead of a translated message (docs/gui.md, Translation). Test modules are
-# skipped, from their `#[cfg(test)]` on.
+# tooltip, instead of a translated message (docs/gui.md, Translation). An inline test
+# module is skipped from its `#[cfg(test)]` on, and test files named `tests.rs` or under a
+# `tests/` folder are skipped whole.
 #   tools/check-ui-strings.sh FILE...   paths from the repository's root
 # pre-commit's `ui-strings` hook gives it the interface sources, the design system's and
 # the app's; every one of them:
@@ -33,6 +34,9 @@ pattern='\.(label|button|small_button|heading|small|monospace|strong|weak|select
 
 found=0
 for file in "$@"; do
+  case "$file" in
+    tests.rs | */tests.rs | tests/* | */tests/*) continue ;;
+  esac
   hits=$(awk '/^ *#\[cfg\(test\)\]/ { exit } { print FILENAME ":" FNR ": " $0 }' "$file" | grep -E "$pattern" || true)
   if [[ -n "$hits" ]]; then
     echo "$hits"

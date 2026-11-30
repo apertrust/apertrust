@@ -1,0 +1,518 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Reveals: View › Collections, Export… and the sections they close.
+
+use super::*;
+
+/// A workspace with Collections in no tab shown keeps View › Collections and L: they
+/// reveal it in the Hidden tab, shown for the moment while Show Hidden Tools is off, and
+/// gone again once another tab is chosen (decision 96).
+#[test]
+fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it() {
+    let folder = settings::testing::Folder::new("no-collections");
+    // Every tool seen, so none is placed as new: Collections is in no tab.
+    let seen: Vec<String> = layout::known()
+        .iter()
+        .map(|id| format!("\"{id}\""))
+        .collect();
+    let seen = seen.join(", ");
+    let text =
+        format!("seen = [{seen}]\n[[tabs]]\nid = \"skin\"\n[order]\nskin = [\"exposure\"]\n");
+    std::fs::write(folder.0.join("own.toml"), text).unwrap();
+    let (workspace, _) = layout::Workspace::open(Some(&folder.0), "own");
+    assert_eq!(workspace.holding(library::ID), None);
+    assert!(workspace.hides(library::ID));
+    let ctx = egui::Context::default();
+    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+    shell.open_workspace(workspace);
+    let state = shell.state(&ctx, false, false);
+    assert_eq!(state.hidden_tab, None);
+    let collections = actions::action(ActionId::SHOW_COLLECTIONS).unwrap();
+    assert!(collections.enabled(&state));
+    // Closed, it is opened, and scrolled to as the Hidden tab shows, as any reveal.
+    shell.set_section_open(library::ID, false);
+    shell.run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
+    assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("hidden"));
+    assert!(shell.shown_tab().unwrap().holds(library::ID));
+    assert!(shell.collections_open().collections);
+    assert_eq!(shell.reveal, Some(library::ID));
+    assert!(shell.revealing());
+    let state = shell.state(&ctx, false, false);
+    assert_eq!(state.hidden_tab, Some(true));
+    assert!(!state.show_hidden);
+    // Another tab chosen: the Hidden tab goes, as it was there only for the moment.
+    shell.run(ActionId::PANEL_TABS[0], &state, &ctx, &[]);
+    assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("skin"));
+    assert_eq!(shell.state(&ctx, false, false).hidden_tab, None);
+}
+
+#[test]
+fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_nothing() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.state_mut().shell.panel_tab = 3;
+    harness.run();
+    harness.key_press(Key::L);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    assert_eq!(COLLECTIONS, PHOTOS);
+    // Kept as the tab last shown, as a click on a tab keeps it.
+    assert_eq!(
+        harness.state().shell.recents.tab(layout::DEFAULT),
+        Some("photos")
+    );
+    harness.key_press(Key::L);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS; 2]);
+    // From the menu button's menu too, View › Collections, with its key.
+    harness.state_mut().shell.panel_tab = 3;
+    alt(&mut harness, Key::V, Some("v"));
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Collections");
+    assert_eq!(item.accesskit_node().data().keyboard_shortcut(), Some("L"));
+    item.click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+}
+
+/// `Shell::reveal` on the Metadata tool, which `App::tools_panel` runs for the Info
+/// tool's Show in Metadata, opens it in its tab from another, as Add Tool ▸ shows a tool:
+/// the Photos tab in the Default workspace, the Hidden tab in Essentials, which places it
+/// in none.
+#[test]
+fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
+    let metadata = &metadata::definition().tool;
+    let mut shell = opened_on("adjust");
+    assert!(!shell.section_open(metadata));
+    shell.reveal(metadata::ID);
+    assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("photos"));
+    assert!(shell.section_open(metadata));
+    assert_eq!(shell.reveal, Some(metadata::ID));
+    let folder = settings::testing::Folder::new("show-in-metadata");
+    let mut shell = essentials(&folder, false);
+    shell.reveal(metadata::ID);
+    assert_eq!(
+        shell.shown_tab().map(|tab| tab.id.as_str()),
+        Some(layout::HIDDEN)
+    );
+    assert!(shell.section_open(metadata));
+}
+
+/// Ctrl+E (Cmd+E on the Mac) reveals the Export tool from another tab: it chooses the
+/// Photos tab, opens the section and scrolls it into view, and opens no dialog.
+#[test]
+fn ctrl_e_reveals_the_export_tool_from_another_tab() {
+    for (os, modifiers) in [
+        (OperatingSystem::Mac, Modifiers::COMMAND),
+        (OperatingSystem::Windows, Modifiers::COMMAND),
+        (OperatingSystem::Nix, Modifiers::COMMAND),
+    ] {
+        let mut harness = bench(os);
+        harness.run();
+        assert_eq!(harness.state().shell.panel_tab, ADJUST, "{os:?}");
+        assert!(harness.query_by_label("Export 1 photo").is_none());
+        harness.key_press_modifiers(modifiers, Key::E);
+        harness.run_steps(4);
+        let state = harness.state();
+        assert_eq!(state.pressed, [ActionId::EXPORT], "{os:?}");
+        assert_eq!(state.shell.panel_tab, PHOTOS, "{os:?}");
+        assert!(
+            state.shell.section_open(&export::definition().tool),
+            "{os:?}"
+        );
+        assert_eq!(state.shell.reveal, None, "{os:?}: scrolled to once");
+        assert!(state.host.0.borrow().shown.is_none(), "{os:?}: no dialog");
+        // Its header is scrolled to the top of the panel, Collections' above it, out of
+        // view.
+        let header = harness.get_by_role_and_label(Role::Button, "Export").rect();
+        let tabs = harness.get_by_role_and_label(Role::Tab, "Photos").rect();
+        let collections = harness
+            .get_by_role_and_label(Role::Button, "Collections")
+            .rect();
+        assert!(
+            header.top() < tabs.bottom() + 40.0,
+            "{os:?} {header:?} {tabs:?}"
+        );
+        assert!(collections.bottom() <= header.top(), "{os:?}");
+    }
+}
+
+/// Ctrl+E's reveal leaves the focus on the Export button, so Return exports; Esc gives
+/// it back. Ctrl+Shift+E (Cmd+Shift+E) runs Export Again, its key shown in File.
+#[test]
+fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
+    for os in [
+        OperatingSystem::Mac,
+        OperatingSystem::Windows,
+        OperatingSystem::Nix,
+    ] {
+        let mut harness = bench(os);
+        harness.run();
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+        harness.run_steps(4);
+        let button = harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+        assert!(button.is_focused(), "{os:?}");
+        harness.key_press(Key::Escape);
+        harness.run_steps(4);
+        assert_eq!(harness.ctx.memory(|m| m.focused()), None, "{os:?}");
+        harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
+        harness.run_steps(4);
+        let state = harness.state();
+        assert_eq!(
+            state.pressed.last(),
+            Some(&ActionId::EXPORT_AGAIN),
+            "{os:?}"
+        );
+        assert!(state.shell.export_again, "{os:?}");
+    }
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    alt(&mut harness, Key::F, Some("f"));
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Export Again");
+    assert_eq!(
+        item.accesskit_node().data().keyboard_shortcut(),
+        Some("Ctrl+Shift+E")
+    );
+}
+
+/// File › Export… does the same from the menu button's menu, with its key shown, and
+/// closed it leaves the tool open for the next time.
+#[test]
+fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_closed() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().shell.panel_tab = 3;
+    harness.run();
+    alt(&mut harness, Key::F, Some("f"));
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Export…");
+    assert_eq!(
+        item.accesskit_node().data().keyboard_shortcut(),
+        Some("Ctrl+E")
+    );
+    item.click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().chosen, [ActionId::EXPORT]);
+    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert!(
+        harness
+            .state()
+            .shell
+            .section_open(&export::definition().tool)
+    );
+    harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+    // A click on its header closes it, kept as `export` in `edit.sections`.
+    harness
+        .get_by_role_and_label(Role::Button, "Export")
+        .click();
+    harness.run_steps(4);
+    assert!(
+        !harness
+            .state()
+            .shell
+            .section_open(&export::definition().tool)
+    );
+    assert!(harness.query_by_label("Export 1 photo").is_none());
+    let kept = harness.state().shell.to_settings(&harness.ctx).edit;
+    assert_eq!(kept.sections.get(export::ID), Some(&false));
+    // Asked for again, it opens.
+    harness.state_mut().shell.panel_tab = 3;
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+    harness.run_steps(4);
+    assert!(
+        harness
+            .state()
+            .shell
+            .section_open(&export::definition().tool)
+    );
+    harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+}
+
+/// The Export tool is the Photos tab's last section, after Collections, and the tab
+/// lists it last.
+#[test]
+fn the_export_tool_is_last_in_the_photos_tab() {
+    assert_eq!(default_tools(PHOTOS).last(), Some(&export::ID));
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state_mut().shell.panel_tab = PHOTOS;
+    harness.state_mut().shell.set_section_open(export::ID, true);
+    harness.run_steps(4);
+    let collections = harness
+        .get_by_role_and_label(Role::Button, "Collections")
+        .rect();
+    let export = harness.get_by_role_and_label(Role::Button, "Export").rect();
+    assert!(
+        collections.top() < export.top(),
+        "{collections:?} {export:?}"
+    );
+    // Every row of the tool is under its header, and its button under them all.
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Export 1 photo")
+        .rect();
+    for row in ["Target storage", "On conflict", "File format", "Profile"] {
+        let at = harness.get_by_role_and_label(Role::ComboBox, row).rect();
+        assert!(
+            export.bottom() <= at.top() && at.bottom() <= button.top(),
+            "{row}"
+        );
+    }
+}
+
+/// The Photos tab's shell and its Export tool, kept from frame to frame.
+struct Photos {
+    shell: Shell,
+    export: export::Export,
+}
+
+/// The Photos tab as `App::tools_panel` draws it, `height` points tall, in the Default
+/// workspace: Collections pinned and open, as declared, over Metadata, Styles and
+/// Export, all drawn by [`photos_tool`], Export on a photo ready; the reveal ended as
+/// the app ends it, and Export's header opening or closing it.
+fn photos_panel(height: f32) -> Harness<'static, Photos> {
+    Harness::builder()
+        .with_size(egui::vec2(320.0, height))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, photos: &mut Photos| {
+                let ctx = ui.ctx().clone();
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let shell = &photos.shell;
+                let mirror = crate::mirror::tests::mirror();
+                let (settings, state) = editing_state(&ctx, shell, &mirror);
+                let revealed = shell.revealing();
+                let declared = &export::definition().tool;
+                let mut shown = PhotosShown {
+                    collections: shell.layout_head(&ctx, library::ID, &state),
+                    export: Some(ExportShown {
+                        head: shell.head(&ctx, declared, &state, false),
+                        shown: export::Shown {
+                            summary: export::SUMMARY_OPEN,
+                            photo: export::Photo::Ready {
+                                name: "IMG_2041.ARW".to_owned(),
+                            },
+                            others: export::Others::default(),
+                            jobs: export::Jobs::default(),
+                        },
+                        reveal: revealed && shell.reveal == Some(export::ID),
+                    }),
+                    styles: Some(shell.styles_head(&ctx, &state)),
+                    metadata: Some(shell.head(&ctx, &metadata::definition().tool, &state, false)),
+                    ..PhotosShown::default()
+                };
+                let keys = library::Keys::default();
+                let mut collections = library::Collections {
+                    folder: &folder::Folder::None,
+                    root: None,
+                    counts: &HashMap::new(),
+                    recent: &[],
+                    open: shell.collections_open(),
+                    tree: &shell.tree,
+                    inside: &HashMap::new(),
+                    keys: &keys,
+                    home: None,
+                    import: true,
+                    card: None,
+                };
+                let no_titles = |id: &str| id.to_owned();
+                let kept = styles::tool::Kept::default();
+                let mut styles = styles::tool::StylesTool {
+                    listed: &[],
+                    applied: None,
+                    kept: &kept,
+                    unavailable: None,
+                    titles: &no_titles,
+                    alerts: true,
+                    photos: 1,
+                    clearable: true,
+                    custom: true,
+                };
+                let mut metadata = metadata::Metadata::new(metadata::View::default());
+                let mut drawn = PhotosDrawn::default();
+                let export = &mut photos.export;
+                let mut others = |ui: &mut egui::Ui, id, cx: &mut utility::Context<'_>| {
+                    let tools = PhotosTools {
+                        collections: &mut collections,
+                        styles: &mut styles,
+                        metadata: &mut metadata,
+                        export: &mut *export,
+                    };
+                    photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
+                };
+                let panels = tools::Panels::default();
+                edit_tab(
+                    ui,
+                    shell,
+                    &mirror,
+                    &settings,
+                    &state,
+                    &panels,
+                    false,
+                    &mut others,
+                );
+                if revealed {
+                    photos.shell.reveal = None;
+                }
+                if drawn.export.toggle {
+                    photos.shell.toggle_section(declared, false);
+                }
+            },
+            Photos {
+                shell: opened_on("photos"),
+                export: export::Export::new(export::Values::default()),
+            },
+        )
+}
+
+/// Where Collections' and Export's headers are drawn.
+fn photos_drawn(harness: &Harness<'_, Photos>) -> (egui::Rect, egui::Rect) {
+    let header = |name| harness.get_by_role_and_label(Role::Button, name).rect();
+    (header("Collections"), header("Export"))
+}
+
+/// Export…'s reveal with Collections, Metadata and Styles open in the Photos tab: Export
+/// is the only section left open there, its header at the top of the scrolling part,
+/// under Collections' header and the band, its button taking the focus; the others are
+/// kept closed as their headers' close keeps them, Collections still pinned.
+#[test]
+fn revealing_export_collapses_every_other_section_of_its_tab() {
+    let mut harness = photos_panel(560.0);
+    let others = [library::ID, metadata::ID, styles::tool::ID];
+    for id in others {
+        harness.state_mut().shell.set_section_open(id, true);
+    }
+    harness.run();
+    harness.state_mut().shell.reveal(export::ID);
+    harness.run_steps(4);
+    let shell = &harness.state().shell;
+    assert_eq!(shell.reveal, None);
+    assert!(shell.section_open(&export::definition().tool));
+    let kept = shell.to_settings(&harness.ctx).edit;
+    for id in others {
+        assert_eq!(kept.sections.get(id), Some(&false), "{id}");
+    }
+    let pinned = shell.shown_tab().map(|tab| tab.pinned.clone());
+    assert_eq!(pinned, Some(vec![library::ID]));
+    let (collections, export) = photos_drawn(&harness);
+    let band = 4.0;
+    assert!(
+        (export.top() - (collections.bottom() + band)).abs() < 1.0,
+        "{collections:?} {export:?}"
+    );
+    let button = harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+    assert!(button.is_focused());
+}
+
+/// View › Collections (`show-collections`, L, the Toolbar's Collections) with Metadata,
+/// Styles and Export open in the Photos tab and Collections closed: Collections opens,
+/// the only section open there, at the top of the panel, the others kept closed.
+#[test]
+fn revealing_collections_collapses_every_other_section_of_its_tab() {
+    let mut harness = photos_panel(560.0);
+    let others = [metadata::ID, styles::tool::ID, export::ID];
+    {
+        let shell = &mut harness.state_mut().shell;
+        shell.set_section_open(library::ID, false);
+        for id in others {
+            shell.set_section_open(id, true);
+        }
+    }
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+    let (closed, _) = photos_drawn(&harness);
+    let ctx = harness.ctx.clone();
+    let state = harness.state().shell.state(&ctx, false, false);
+    let shell = &mut harness.state_mut().shell;
+    shell.run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
+    harness.run_steps(4);
+    let shell = &harness.state().shell;
+    assert_eq!(shell.reveal, None);
+    assert_eq!(shell.panel_tab, PHOTOS);
+    assert!(shell.section_open(&library::declared().tool));
+    let kept = shell.to_settings(&harness.ctx).edit;
+    assert_eq!(kept.sections.get(library::ID), Some(&true));
+    for id in others {
+        assert_eq!(kept.sections.get(id), Some(&false), "{id}");
+    }
+    let (collections, export) = photos_drawn(&harness);
+    assert_eq!(collections.top(), closed.top());
+    assert!(
+        collections.bottom() < export.top(),
+        "{collections:?} {export:?}"
+    );
+    assert!(harness.query_by_label("Export 1 photo").is_none());
+}
+
+/// A reveal closes sections of its own tab alone: Export revealed in the Photos tab
+/// leaves Adjust's open sections open, Scopes, pinned there, among them.
+#[test]
+fn a_reveal_never_touches_other_tabs() {
+    let mut shell = opened_on("adjust");
+    shell.single_tool = false;
+    let open = ["temperature", "channelmixerrgb", "exposure"];
+    for tool in open {
+        shell.set_section_open(tool, true);
+    }
+    let scopes = &scopes::declared().tool;
+    assert!(shell.section_open(scopes));
+    shell.reveal(export::ID);
+    assert_eq!(shell.panel_tab, PHOTOS);
+    assert!(shell.section_open(&export::definition().tool));
+    for tool in open {
+        assert!(shell.section_open(processing(tool)), "{tool}");
+    }
+    assert!(shell.section_open(scopes));
+}
+
+/// A click on a header inside the panel opens its section alone, as it always has:
+/// Export opened by its header leaves Collections and Metadata open, in a panel tall
+/// enough to show its header under them.
+#[test]
+fn a_click_on_a_header_never_collapses_another_section() {
+    let mut harness = photos_panel(3000.0);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open(metadata::ID, true);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Export")
+        .click();
+    harness.run_steps(4);
+    let shell = &harness.state().shell;
+    assert!(shell.section_open(&export::definition().tool));
+    assert!(shell.section_open(&library::declared().tool));
+    assert!(shell.section_open(&metadata::definition().tool));
+}
+
+/// White balance's picker on, Exposure revealed in its tab with Open one processing
+/// tool at a time off closes White balance and turns its picker off, once, as its
+/// header's close would (decision 104); the revealed tool's own picker stays on.
+#[test]
+fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
+    let mut shell = one_tool_at_a_time(false);
+    shell.reveal("exposure");
+    assert!(!shell.section_open(processing("temperature")));
+    assert_eq!(
+        shell.closed_picker(Some(SPOT_PICKER)),
+        Some(cursors::Ended::Closed("temperature".to_owned()))
+    );
+    assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
+    let exposure_picker = PickerRef::Tool {
+        tool: "exposure",
+        picker: "spot",
+    };
+    let mut shell = one_tool_at_a_time(false);
+    shell.reveal("exposure");
+    assert_eq!(shell.closed_picker(Some(exposure_picker)), None);
+}
