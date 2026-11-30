@@ -409,7 +409,7 @@ fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Ite
 
 #[expect(
     clippy::too_many_lines,
-    reason = "the CLI's start and dispatch; shorter once #886 gives each command its module"
+    reason = "the CLI's start, then one arm per command, each handing its flags to the command's module"
 )]
 fn main() -> Result<()> {
     if apertrust_base::log::version_asked() {
