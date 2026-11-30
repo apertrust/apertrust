@@ -31,7 +31,7 @@ use crate::edit::{describe, enable, reset_control, reset_param, wrote};
 use crate::export::{destination, destination_failed, format_of};
 use crate::info::{adapter_lines, backends_line};
 use crate::preview::write_file;
-use crate::set_flags::{read_sets, set_controls, set_params};
+use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{saved_edit, stamp, write_if_unchanged};
 
 const WITH_SAMPLE: &[&dyn ProcessingTool] = &[&Sample];
@@ -854,7 +854,7 @@ fn export_takes_several_files_and_an_optional_output() {
     let parsed = |args: &[&str]| {
         let args = [&["apertrust-cli", "export"], args].concat();
         match Cli::try_parse_from(args).map(|cli| cli.command) {
-            Ok(Command::Export { files, output, .. }) => Ok((files.len(), output)),
+            Ok(Command::Export(export::Args { files, output, .. })) => Ok((files.len(), output)),
             Ok(other) => panic!("{other:?}"),
             Err(error) => Err(error.kind()),
         }
@@ -1020,13 +1020,13 @@ fn sizes(args: &[&str]) -> Result<Sizes, clap::error::ErrorKind> {
     ]
     .concat();
     match Cli::try_parse_from(args).map(|cli| cli.command) {
-        Ok(Command::Export {
+        Ok(Command::Export(export::Args {
             width,
             height,
             hq,
             upscale,
             ..
-        }) => Ok(Sizes {
+        })) => Ok(Sizes {
             width,
             height,
             hq,
