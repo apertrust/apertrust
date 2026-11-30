@@ -21,13 +21,13 @@
 //! `--beside-export` in `beside`.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::compute::{GpuImage, Timings};
 use apertrust_engine::edit;
-use apertrust_engine::gpu::GpuContext;
+use apertrust_engine::gpu::{self, GpuContext};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline};
 use apertrust_engine::raw;
 use apertrust_engine::raw_histogram;
@@ -38,7 +38,115 @@ use apertrust_plugin::{Operation, ParamValues};
 use apertrust_tools::ControlValue;
 
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
-use crate::{OPERATIONS, TOOLS};
+use crate::{OPERATIONS, TOOLS, backend_named};
+
+/// `preview FILE` and its flags, those of its other modes among them.
+#[derive(Debug, clap::Args)]
+pub struct Args {
+    pub file: PathBuf,
+    /// Viewport bounds in pixels; the image is fitted inside.
+    #[arg(long, default_value_t = 2560)]
+    pub width: u32,
+    #[arg(long, default_value_t = 1600)]
+    pub height: u32,
+    /// The Exposure tool's Exposure, in EV as darktable's slider shows it, −18 to
+    /// +18 (+0.7 for a colour raw as first shown); the saved edit's when left out.
+    #[arg(long, allow_negative_numbers = true)]
+    pub exposure: Option<f32>,
+    /// Exposure changes to time.
+    #[arg(long, default_value_t = 30)]
+    pub changes: u32,
+    /// Save the viewport image here, as export writes a PNG.
+    #[arg(long)]
+    pub png: Option<PathBuf>,
+    /// Then time an operation an unedited photo does not run joining the plan at its
+    /// defaults, as a tool adds it, leaving, and joining again: each rebuild keeps
+    /// the compiled kernels and the cache points that still hold (decision 28), and
+    /// the first is compared with a pipeline built from nothing. Any operation
+    /// whose manifest leaves `default_enabled` off, such as colorbalancergb or grain.
+    #[arg(long, value_name = "OPERATION")]
+    pub join: Option<String>,
+    /// Then time the same exposure changes with each frame counted for the scopes as
+    /// the app's session counts it, the count and its readback submitted after the
+    /// frame and picked up without waiting, and print what the last frame clips:
+    /// `--scopes=totals` alone, as with the Scopes section closed, or with the graph
+    /// shown, `--scopes=histogram` (`--scopes` alone), `--scopes=waveform` or
+    /// `--scopes=vectorscope`.
+    #[arg(
+        long,
+        value_name = "GRAPH",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "histogram"
+    )]
+    pub scopes: Option<ScopesGraph>,
+    /// In place of the timings above, zoom the view to this factor, 1 being 100%, one
+    /// photo pixel a pixel, through an in-process session as the app sends it: a
+    /// Resize to --width and --height, then a View. The engine renders the visible
+    /// region at the zoom's scale, at most 100%, beside the fitted frame (decision 99),
+    /// or at Fit and below the fitted frame alone. Times entering the zoom
+    /// and the --changes exposure changes there, a drag's, the detail's frame first and
+    /// the fitted frame after it, each timed, or where a change would rerun a
+    /// whole-image round the fitted frame alone, the detail pending until the drag's
+    /// end, which renders it after the round's tiles, timed;
+    /// --png writes the zoomed frame.
+    #[arg(
+        long,
+        value_name = "FACTOR",
+        value_parser = factor,
+        conflicts_with_all = ["join", "scopes"]
+    )]
+    pub zoom: Option<f32>,
+    /// With --zoom, the point shown at the bounds' centre, in the photo's coordinates:
+    /// 0 to 1 across and down the photo as export renders it; 0.5,0.5 when left out.
+    #[arg(long, value_name = "X,Y", value_parser = point, requires = "zoom")]
+    pub at: Option<[f32; 2]>,
+    /// With --zoom, once zoomed, move the centre across by a tenth of the view this
+    /// many times, back at the photo's edge, each waited for, then print how many
+    /// rendered and each render's time: a pan inside the rendered region's margin
+    /// renders nothing (viewer.anticipate_move; decision 99).
+    #[arg(long, value_name = "N", default_value_t = 0, requires = "zoom")]
+    pub pans: u32,
+    /// With --zoom at 100% or below, after any --pans, step the zoom this many times by
+    /// 2% between Fit and 100%, towards 100% and back from it, as a pinch sends it, each
+    /// waited for, then print each step's time to its frame: every new scale renders the
+    /// detail.
+    #[arg(long, value_name = "N", default_value_t = 0, requires = "zoom")]
+    pub pinch: u32,
+    /// Spike X1: in place of the timings
+    /// above, time the changes through an in-process session, as the app sends them,
+    /// one every --interval, with nothing else to do and while the session's export
+    /// job exports the photo as a JPEG at full size, in this many rounds of --changes
+    /// changes alone, an export alone and an export beside changes. The export tiles
+    /// as the session's budget says, engine.memory_budget.
+    #[arg(
+        long,
+        value_name = "ROUNDS",
+        conflicts_with_all = ["png", "join", "scopes", "exposure", "zoom"]
+    )]
+    pub beside_export: Option<u32>,
+    /// With --beside-export, the milliseconds between two changes, as a drag sends one
+    /// a display frame.
+    #[arg(
+        long,
+        value_name = "MS",
+        default_value_t = 16.7,
+        value_parser = interval_ms,
+        requires = "beside_export"
+    )]
+    pub interval: f64,
+    /// Use the adapter of exactly this name, else the first whose name contains it,
+    /// ignoring case, or cpu for the software adapter (WARP, lavapipe); one that
+    /// names none is an error. Before the settings' engine.adapter; empty for wgpu's
+    /// choice.
+    #[arg(long)]
+    pub adapter: Option<String>,
+    /// The graphics API: auto (wgpu's primary ones, Metal on macOS), dx12 or vulkan;
+    /// one this build lacks, or that finds no adapter, is an error. Before --conf and
+    /// the settings' engine.backend, after WGPU_BACKEND.
+    #[arg(long, value_name = "NAME", value_parser = backend_named)]
+    pub backend: Option<gpu::Backend>,
+}
 
 /// The control `preview` times: the Exposure tool's Exposure.
 pub(crate) const EXPOSURE: (&str, &str) = ("exposure", "exposure");
@@ -470,4 +578,36 @@ fn gpu_times(timings: &Timings) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// `--interval`: milliseconds above 0, a finite number.
+/// `preview --zoom`'s factor: a number above 0, 1 being 100%.
+fn factor(value: &str) -> Result<f32, String> {
+    match value.parse::<f32>() {
+        Ok(factor) if factor.is_finite() && factor > 0.0 => Ok(factor),
+        _ => Err(format!("a number above 0, 1 being 100%, not '{value}'")),
+    }
+}
+
+/// `preview --at`'s point: two numbers, X and Y, separated by a comma.
+fn point(value: &str) -> Result<[f32; 2], String> {
+    let refuse = || format!("X,Y: two numbers separated by a comma, not '{value}'");
+    let (x, y) = value.split_once(',').ok_or_else(refuse)?;
+    let number = |text: &str| text.trim().parse::<f32>().ok().filter(|v| v.is_finite());
+    match (number(x), number(y)) {
+        (Some(x), Some(y)) => Ok([x, y]),
+        _ => Err(refuse()),
+    }
+}
+
+pub(crate) fn interval_ms(value: &str) -> Result<f64, String> {
+    match value.parse::<f64>() {
+        Ok(ms)
+            if std::time::Duration::try_from_secs_f64(ms / 1000.0)
+                .is_ok_and(|duration| !duration.is_zero()) =>
+        {
+            Ok(ms)
+        }
+        _ => Err(format!("milliseconds above 0, not '{value}'")),
+    }
 }

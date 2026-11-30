@@ -30,7 +30,7 @@ use super::*;
 use crate::edit::{describe, enable, reset_control, reset_param, wrote};
 use crate::export::{destination, destination_failed, format_of};
 use crate::info::{adapter_lines, backends_line};
-use crate::preview::write_file;
+use crate::preview::{ScopesGraph, interval_ms, write_file};
 use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{saved_edit, stamp, write_if_unchanged};
 
@@ -899,13 +899,13 @@ fn preview_parses_zoom_and_at() {
             .into_iter()
             .chain(flags.split_whitespace());
         match Cli::try_parse_from(args).map(|cli| cli.command) {
-            Ok(Command::Preview {
+            Ok(Command::Preview(preview::Args {
                 zoom,
                 at,
                 pans,
                 pinch,
                 ..
-            }) => Ok((zoom, at, pans, pinch)),
+            })) => Ok((zoom, at, pans, pinch)),
             Ok(other) => panic!("{other:?}"),
             Err(error) => Err(error.kind()),
         }
@@ -950,7 +950,9 @@ fn preview_parses_zoom_and_at() {
 #[test]
 fn scopes_takes_its_graph_only_after_an_equals_sign() {
     let scopes = |args: &[&str]| match Cli::try_parse_from(args).map(|cli| cli.command) {
-        Ok(Command::Preview { file, scopes, .. }) => Ok((file, scopes.map(ScopesGraph::graphs))),
+        Ok(Command::Preview(preview::Args { file, scopes, .. })) => {
+            Ok((file, scopes.map(ScopesGraph::graphs)))
+        }
         Ok(other) => panic!("{other:?}"),
         Err(error) => Err(error.kind()),
     };
