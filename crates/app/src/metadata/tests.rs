@@ -32,7 +32,7 @@ use super::*;
 use crate::folder::{Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
 use crate::settings::Settings;
-use crate::testing::metadata::{FOLDER, photo};
+use crate::testing::metadata::{FOLDER, photo, twelve_paths};
 use crate::tool_panel::header::Head;
 
 const HOME: &str = "/Users/ana";
@@ -1677,13 +1677,6 @@ fn a_draft_is_sent_as_export_s_reveal_closes_the_tool() {
     );
 }
 
-/// The twelve photos, each by its path.
-fn twelve_paths() -> Vec<PathBuf> {
-    (0..12)
-        .map(|n| PathBuf::from(format!("{FOLDER}/R00012{n:02}.DNG")))
-        .collect()
-}
-
 /// The twelve photos' summary of their fields: seven titled "Morning market", four
 /// "Alfama", one with none; a creator on all of them; Notes on the first alone.
 fn twelve_titled() -> Arc<Summary> {
@@ -1950,39 +1943,6 @@ fn clear_metadata_fields_asks_then_clears_and_keeps_notes() {
     cleared.sort();
     assert_eq!(cleared, ["dc:creator", "dc:title"]);
     assert!(fields.iter().all(|(_, typed)| typed.is_none()));
-}
-
-/// The notice of a title written to twelve photos, three skipped, and its take-back.
-#[test]
-fn a_field_s_batch_notice_names_the_field() {
-    use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, Skip};
-    let words = Translator::new(Locale::EnGb);
-    let photos = twelve_paths();
-    let ended = |action, changed: &[PathBuf], skipped: Vec<(PathBuf, Skip)>| BatchEvent::Ended {
-        command: 1,
-        batch: BatchId(9),
-        action,
-        what: Batched::Metadata(vec!["dc:title".to_owned()]),
-        named: 12,
-        changed: changed.to_vec(),
-        skipped,
-        cancelled: false,
-    };
-    let all = ended(BatchAction::Applied, &photos, Vec::new());
-    let (said, undo) = crate::styles::tool::batch_notice(&all, &words).unwrap();
-    assert_eq!(said, "Title written to 12 photos");
-    assert!(undo.is_some());
-    let view_only = Skip::Unreadable("not XMP".to_owned());
-    let some = ended(
-        BatchAction::Applied,
-        &photos[..11],
-        vec![(photos[11].clone(), view_only)],
-    );
-    let (said, _) = crate::styles::tool::batch_notice(&some, &words).unwrap();
-    assert!(
-        said.starts_with("Title written to 11 of 12 photos; "),
-        "{said}"
-    );
 }
 
 /// The board's "Twelve photos selected", Title's values list open.

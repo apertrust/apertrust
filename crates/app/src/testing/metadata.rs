@@ -76,3 +76,10 @@ pub(crate) fn photo() -> Photo {
         image: Box::new(image),
     }
 }
+
+/// The twelve photos, each by its path.
+pub(crate) fn twelve_paths() -> Vec<PathBuf> {
+    (0..12)
+        .map(|n| PathBuf::from(format!("{FOLDER}/R00012{n:02}.DNG")))
+        .collect()
+}
