@@ -410,7 +410,7 @@ impl Pipeline {
     /// buffers it keeps and making every other buffer.
     #[expect(
         clippy::too_many_lines,
-        reason = "one plan's passes and buffers compiled in order; #877 keeps it in pipeline.rs with impl Pipeline"
+        reason = "one plan's passes and buffers compiled in order"
     )]
     async fn build(gpu: &GpuContext, plan: Plan, kept: Kept) -> Result<Self, ComputeError> {
         let kept_bytes = kept.bytes();

@@ -47,7 +47,7 @@ pub(super) struct Planning<'a> {
 /// to log, each with whether it is detail.
 #[expect(
     clippy::too_many_lines,
-    reason = "planning in one pass over the ordered instances; #877 moves it to pipeline/plan.rs"
+    reason = "planning in one pass over the ordered instances"
 )]
 pub(super) fn build(
     at: &Planning,

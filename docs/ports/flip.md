@@ -98,7 +98,7 @@ Apertrust reads the same tag through rawler's EXIF metadata, which reads tag 0x1
 
 ## Setup on the CPU (`commit_params`)
 
-`flip.c:410`: auto takes the photo's orientation (`dt_image_orientation`), any other value is its own; and where the result is none, the piece is disabled (`piece->enabled = FALSE`). `apertrust_op_flip::orientation` restates the first part. For the second, `prepare` returns no pass, its output its input, and the planner leaves an operation that moves no pixel and runs no pass, keeping its input as it is, out of the plan (`pipeline.rs`, `add`). So a photo the right way up has no orientation in its plan, its bytes and cache keys those it had before, as the geometry tests' fingerprints of six plans without geometry hold.
+`flip.c:410`: auto takes the photo's orientation (`dt_image_orientation`), any other value is its own; and where the result is none, the piece is disabled (`piece->enabled = FALSE`). `apertrust_op_flip::orientation` restates the first part. For the second, `prepare` returns no pass, its output its input, and the planner leaves an operation that moves no pixel and runs no pass, keeping its input as it is, out of the plan (`pipeline/builder.rs`, `add`). So a photo the right way up has no orientation in its plan, its bytes and cache keys those it had before, as the geometry tests' fingerprints of six plans without geometry hold.
 
 Otherwise `prepare` returns one pass, the kernel's `main`, with the input region's width and height and the flip bits (`FlipParams`, 16 bytes after the header), and an output of the output region's size: the input's sides swapped where the axes swap.
 
