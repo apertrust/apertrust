@@ -4,7 +4,7 @@
 
 Import ([0086](0086-import-in-a-window-of-the-dialog-host.md)) and, later, Print are places to work that need more room than a dialog: Import a grid of a card's thumbnails beside its tool, Print a page preview beside its settings. Each opens from the main window and is modal to it. The dialog host ([0041](0041-dialogs-as-native-modal-windows.md), [0069](0069-dialogs-on-windows-and-linux-framed-by-the-host.md)) already makes native modal windows on every platform, and one window the person resizes, the log window (`Dialog::resize`, `Dialog::sized`).
 
-What a dialog cannot do today is what a task does: send the session commands and match their events by number, take in the library's events while it is open, write settings as they change, start a job the app waits for at Quit, ask for the system's folder chooser from its own window, and send something as it closes, however it closes. A dialog is drawn in the host's callbacks, outside the app's frame, so it borrows nothing of the app's state: Settings is handed what it shows (`Dialogs::storage`, `Dialogs::hardware`) and hands back `Output`s. The question is how a task gets those with the least new surface, so that Import is the first and Print follows with no change to the host.
+What a dialog cannot do today is what a task does: send the session commands and match their events by number, take in the library's events while it is open, write settings as they change, start a job the app waits for at Quit, ask for the system's folder chooser from its own window, and send something as it closes, however it closes. A dialog is drawn in the host's callbacks, outside the app's frame, so it borrows nothing of the app's state: Settings is handed what it shows, its Storage view and Hardware acceleration group, and hands back `Output`s. The question is how a task gets those with the least new surface, so that Import is the first and Print follows with no change to the host.
 
 ## Decision
 
@@ -42,9 +42,9 @@ Each addition has a default, so every other dialog is unchanged.
 | Where | What | For |
 | --- | --- | --- |
 | `apertrust_engine::session::Sender` | `Session::sender()`: a handle that can be cloned, `send(&self, Command) -> u64`, numbered on the session's one counter with `Session::send`, the number taken and the command queued under one lock, so the engine's order is the numbers' from any thread | A window drawn outside the app's frame sends commands and keeps their numbers, as a sheet's `send` does today |
-| `Dialog::hand(&mut self, handed: task::Handed)` | Nothing by default | What the app hands the dialog open: `Handed::Library(LibraryEvent)`, the library's events for its commands (`Reaction::Import` today); `Handed::Folder(PathBuf)`, the folder chooser's answer |
+| `Dialog::hand(&mut self, handed: dialog_host::Handed) -> bool` | Nothing, `false`, by default | What the app hands the dialog open or asked for, and whether it took it, so its window is drawn again: `Handed::Library(LibraryEvent)`, the library's events for its commands (`Reaction::Import` today); `Handed::Folder(PathBuf)`, the folder chooser's answer; Settings' `Handed::Storage` and `Handed::Hardware` |
 | `Dialog::closing(&mut self)` | Nothing by default; the host calls it once as the window goes, however it goes: its Close, Esc, the strip's close, Close Window, Quit | A task sends what it must as it closes, Import's `CancelListing` |
-| `Dialogs::hand(handed)` | Hands it to the dialog open and asks its window for a frame; nothing while none is open | The app's side of `Dialog::hand` |
+| `Dialogs::hand(handed)` | Hands it to the dialog open, and to one asked for and not yet made, and asks the open one's window for a frame where it took it; nothing while none is open or asked | The app's side of `Dialog::hand` |
 | `AppDialogs::parent()` | The open modal dialog's window, if one is open | The choosers' parent |
 | `Output::Task(&'static str, task::Asked)` | The task's id and what it asked | Taken in `take_dialogs` |
 
@@ -92,7 +92,7 @@ Each addition has a default, so every other dialog is unchanged.
 
 - `apertrust-engine` gains `session::Sender` ([session-protocol.md](../session-protocol.md)).
 - `apertrust-display` gains `full_screen_auxiliary`, the Mac's full-screen auxiliary window.
-- `crates/app` gains `task.rs`: `Content`, `TaskWindow`, `Asked`, `Handed`, `Given`, `Place` and `opening_size`; `dialog_host` gains `Dialog::hand`, `Dialog::closing`, `Dialogs::hand`, `AppDialogs::parent` and `Output::Task`, and a modal dialog asked under the Mac's modeless Settings closes it first. Once Import has moved, the shell's sheet state goes: `Shell::sheet`, `open_sheet`, `show_sheet`, `close_sheet`, `close_sheet_first` and `sheet.rs`'s `Area`; Import's form inside the main window holds its content in `Shell::inside` instead ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
+- `crates/app` gains `task.rs`: `Content`, `TaskWindow`, `Asked`, `Given`, `Place` and `opening_size`; `dialog_host` gains `Handed`, `Dialog::hand`, `Dialog::closing`, `Dialogs::hand`, `AppDialogs::parent` and `Output::Task`, and a modal dialog asked under the Mac's modeless Settings closes it first. Once Import has moved, the shell's sheet state goes: `Shell::sheet`, `open_sheet`, `show_sheet`, `close_sheet`, `close_sheet_first` and `sheet.rs`'s `Area`; Import's form inside the main window holds its content in `Shell::inside` instead ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)).
 - The settings schema gains `import.window_size`; each later task gains its own.
 - Print's page preview, an engine render, would be drawn in its window by a paint callback on the engine's one device, as the Viewer draws in the main window; that is settled when Print is designed.
 - [0041](0041-dialogs-as-native-modal-windows.md) and [0037](0037-one-view-the-photos-tab.md) list Import and Print as task windows.
