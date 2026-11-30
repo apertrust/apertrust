@@ -1,6 +1,8 @@
 # The tools' words in British English, the source language (docs/gui.md, Tool panels
 # from definitions). Each id follows from the tool's definition in apertrust-tools:
-#   tool-<tool>-title, tool-<tool>-description, tool-<tool>-auto, tool-<tool>-tab-<tab>,
+#   tool-<tool>-title, tool-<tool>-description, a switched tool's tool-<tool>-enable,
+#   the name of its action turning it on or off, its title by reference so that American
+#   English spells it its way, tool-<tool>-auto, tool-<tool>-tab-<tab>,
 #   tool-<tool>-group-<group>, tool-<tool>-collapsible-<group>,
 #   tool-<tool>-control-<control>-label, -full and -promise,
 #   tool-<tool>-control-<control>-label-value where the tool gives a value of the
@@ -838,6 +840,7 @@ tool-channelmixerrgb-setting-patch_scale-promise = How much of each patch is rea
 tool-toneequal-title = Tone equalizer
     .search = tone equalizer|tone curve|tone mapping|relight|background light|shadows highlights
 tool-toneequal-description = Relights the scene: brightens or darkens areas by how bright they are, as if you had lit it differently. Reach for it to open shadows or hold back a bright sky.
+tool-toneequal-enable = Turn { tool-toneequal-title } on or off
 tool-toneequal-tab-simple = Simple
 tool-toneequal-tab-advanced = Advanced
 tool-toneequal-tab-masking = Masking
@@ -920,6 +923,7 @@ tool-toneequal-setting-display_exposure_mask-promise = Shows the mask the bands 
 tool-colorbalancergb-title = Colour balance RGB
     .search = color balance rgb|offset power slope|cdl|color grading|contrast|chroma_highlights|hue|vibrance|saturation
 tool-colorbalancergb-description = Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its colour mood.
+tool-colorbalancergb-enable = Turn { tool-colorbalancergb-title } on or off
 tool-colorbalancergb-tab-master = Master
 tool-colorbalancergb-tab-four_ways = 4 ways
 tool-colorbalancergb-tab-masks = Masks
@@ -1089,6 +1093,7 @@ tool-tone_curve-control-preserve_colour-option-basic_power = Basic power
 tool-hazeremoval-title = Haze removal
     .search = haze removal|dehaze|defog|smoke|smog
 tool-hazeremoval-description = Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out.
+tool-hazeremoval-enable = Turn { tool-hazeremoval-title } on or off
 tool-hazeremoval-control-strength-label = Strength
 tool-hazeremoval-control-strength-full = Strength
 tool-hazeremoval-control-strength-promise = Amount of haze reduction.
@@ -1103,6 +1108,7 @@ tool-hazeremoval-control-distance-promise = Limit haze removal up to a specific 
 tool-colorequal-title = Colour equalizer
     .search = color equalizer|color zones|hsl
 tool-colorequal-description = Changes the hue, saturation and brightness of each range of hues on its own. Reach for it to turn greens towards yellow, deepen blues or brighten skin.
+tool-colorequal-enable = Turn { tool-colorequal-title } on or off
 tool-colorequal-tab-hue = Hue
 tool-colorequal-tab-saturation = Saturation
 tool-colorequal-tab-brightness = Brightness
@@ -1212,6 +1218,7 @@ tool-colorequal-picker-white_level-promise = Pick colour from the photo
 tool-primaries-title = RGB primaries
     .search = rgb primaries
 tool-primaries-description = Moves the red, green and blue primaries, shifting every colour made of them. Reach for it for broad, smooth colour grading.
+tool-primaries-enable = Turn { tool-primaries-title } on or off
 tool-primaries-control-red_hue-label = Red hue
 tool-primaries-control-red_hue-full = Red hue
 tool-primaries-control-red_hue-promise = Shifts red towards yellow or magenta.
@@ -1243,6 +1250,7 @@ tool-primaries-control-achromatic_tint_purity-promise = Tint purity.
 tool-grain-title = Grain
     .search = grain
 tool-grain-description = Adds grain like that of film, fine or coarse. Reach for it to give a photo the texture of film.
+tool-grain-enable = Turn { tool-grain-title } on or off
 tool-grain-control-scale-label = Coarseness
 tool-grain-control-scale-full = Coarseness
 tool-grain-control-scale-promise = The grain size (~ISO of the film).
@@ -1259,6 +1267,7 @@ tool-grain-control-midtones_bias-promise = Amount of mid-tones bias from the pho
 tool-soften-title = Soften
     .search = soften
 tool-soften-description = Adds a soft glow by blending a blurred, brighter copy over the photo. Reach for it for a dreamy look.
+tool-soften-enable = Turn { tool-soften-title } on or off
 tool-soften-control-size-label = Size
 tool-soften-control-size-full = Size
 tool-soften-control-size-promise = The size of blur.
@@ -1278,6 +1287,7 @@ tool-soften-control-amount-promise = The mix of effect.
 tool-vignette-title = Vignetting
     .search = vignetting
 tool-vignette-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the centre.
+tool-vignette-enable = Turn { tool-vignette-title } on or off
 tool-vignette-control-scale-label = Fall-off start
 tool-vignette-control-scale-full = Fall-off start
 tool-vignette-control-scale-promise = The radii scale of vignette for start of fall-off.

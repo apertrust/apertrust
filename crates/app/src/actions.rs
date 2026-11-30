@@ -509,6 +509,9 @@ pub enum Intent {
         tool: &'static str,
         action: &'static str,
     },
+    /// A switched tool turned on or off, its values kept, as its header's rocker turns it
+    /// ([`enable_actions`]; decision 115).
+    Enable(&'static str),
     /// View › Workspace's item for the workspace of this id: it shown in the Tools panel,
     /// on the tab last shown in it, and kept in settings ([`workspace`]; decision 96).
     Workspace(&'static str),
@@ -2606,12 +2609,14 @@ pub fn named(id: &str) -> Option<&'static Action> {
     all().find(|a| a.id.0 == id)
 }
 
-/// Every action: [`ACTIONS`], then the tools' own ([`tool_actions`]), then the tools'
-/// cursors' ([`cursor_actions`]), then the workspaces' ([`workspace_actions`]).
+/// Every action: [`ACTIONS`], then the tools' own ([`tool_actions`]), then the switched
+/// tools' turning them on or off ([`enable_actions`]), then the tools' cursors'
+/// ([`cursor_actions`]), then the workspaces' ([`workspace_actions`]).
 pub fn all() -> impl Iterator<Item = &'static Action> {
     ACTIONS
         .iter()
         .chain(tool_actions())
+        .chain(enable_actions())
         .chain(cursor_actions())
         .chain(workspace_actions())
 }
@@ -2690,6 +2695,35 @@ pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
         }
     }
     bits
+}
+
+/// The switched tools' actions turning them on or off (decision 115), made once as the app
+/// starts from their definitions: `tool-<tool>-enable`, its words its id's message
+/// ("Turn Vignetting on or off"), no default keys, in the view's scope. Each turns its tool
+/// on with the values it kept, or off keeping them, as the header's rocker does
+/// ([`Intent::Enable`]), while the photo takes edits and no modal dialog is open. A tool
+/// every photo runs, whose rocker is fixed, has none.
+pub fn enable_actions() -> &'static [Action] {
+    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| {
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        (apertrust_tools::TOOLS.iter())
+            .map(|tool| tool.definition())
+            .filter(|definition| definition.switched)
+            .map(|definition| {
+                let id = leak(apertrust_tools::messages::enable(definition.tool.id));
+                Action {
+                    id: ActionId(id),
+                    message: id,
+                    keys: &[],
+                    scope: Scope::View(View::Edit),
+                    trigger: Trigger::Press,
+                    available: tool_action_available,
+                    emits: Emit::Intent(Intent::Enable(definition.tool.id)),
+                }
+            })
+            .collect()
+    })
 }
 
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
@@ -5364,6 +5398,88 @@ pub(crate) mod tests {
             for action in tool_actions() {
                 assert!(tr.has(action.message), "{locale:?}: {}", action.message);
             }
+        }
+    }
+
+    /// Decision 115: every switched tool has `tool-<tool>-enable`, generated from its
+    /// definition, a registry action found by id with no default keys, in the view's
+    /// scope, turning it on or off as its rocker does; a tool every photo runs has none.
+    /// It runs only while the photo takes edits, with no modal dialog.
+    #[test]
+    fn every_switched_tool_has_an_action_turning_it_on_or_off_and_no_other_tool_does() {
+        for tool in apertrust_tools::TOOLS {
+            let definition = tool.definition();
+            let id = definition.tool.id;
+            let found = named(&format!("tool-{id}-enable"));
+            assert_eq!(found.is_some(), definition.switched, "{id}");
+            let Some(found) = found else {
+                continue;
+            };
+            assert!(enable_actions().iter().any(|a| a.id == found.id), "{id}");
+            assert_eq!(found.message, found.id.0);
+            assert!(found.keys.is_empty(), "{id}");
+            assert_eq!(found.scope, Scope::View(View::Edit));
+            assert_eq!(found.trigger, Trigger::Press);
+            assert_eq!(found.emits, Emit::Intent(Intent::Enable(id)));
+        }
+        assert_eq!(
+            enable_actions().len(),
+            (apertrust_tools::TOOLS.iter())
+                .filter(|tool| tool.definition().switched)
+                .count()
+        );
+        assert!(named("tool-exposure-enable").is_none());
+        let vignetting = named("tool-vignette-enable").expect("Turn Vignetting on or off");
+        assert!(vignetting.enabled(&everything()));
+        for rest in [
+            State {
+                editable: false,
+                ..everything()
+            },
+            State {
+                modal: true,
+                ..everything()
+            },
+            State {
+                dialog_window: true,
+                ..everything()
+            },
+        ] {
+            assert!(!vignetting.enabled(&rest), "{rest:?}");
+        }
+    }
+
+    /// Each switched tool's `tool-<tool>-enable` is named in every language, after the
+    /// tool's title as the language spells it.
+    #[test]
+    fn every_enable_action_has_its_words_in_every_language() {
+        for locale in Locale::ALL {
+            let tr = Translator::new(locale);
+            for action in enable_actions() {
+                assert!(tr.has(action.message), "{locale:?}: {}", action.message);
+            }
+        }
+        for (locale, tool, said) in [
+            (Locale::EnGb, "vignette", "Turn Vignetting on or off"),
+            (
+                Locale::EnGb,
+                "colorbalancergb",
+                "Turn Colour balance RGB on or off",
+            ),
+            (
+                Locale::EnUs,
+                "colorbalancergb",
+                "Turn Color balance RGB on or off",
+            ),
+            (
+                Locale::Uk,
+                "vignette",
+                "Увімкнути або вимкнути: Віньєтування",
+            ),
+            (Locale::Pl, "vignette", "Włącz lub wyłącz: Winietowanie"),
+        ] {
+            let action = named(&format!("tool-{tool}-enable")).unwrap();
+            assert_eq!(Translator::new(locale).text(action.message), said);
         }
     }
 

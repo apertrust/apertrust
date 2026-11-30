@@ -2262,6 +2262,9 @@ struct Shell {
     /// A tool's own action that ran, by its tool and action, for the app to run as its
     /// button does ([`App::tool_action`]).
     tool_action: Option<(&'static str, &'static str)>,
+    /// The switched tool whose `tool-<tool>-enable` ran, for the app to turn on or off as
+    /// its rocker does ([`App::enable`]; decision 115).
+    enable: Option<&'static str>,
     /// Whether the menus are the menu button's, drawn: on Windows and Linux (decision 39),
     /// where the frameless window has no menu bar. The Mac has its own.
     drawn_menus: bool,
@@ -2453,6 +2456,7 @@ impl Shell {
             apply_edit: false,
             copied: None,
             tool_action: None,
+            enable: None,
             drawn_menus: os != OperatingSystem::Mac,
             caption_style: CAPTION_STYLE,
             caption_buttons: CAPTION_BUTTONS,
@@ -5016,6 +5020,7 @@ impl Shell {
             Intent::CopyEdit => self.copy_edit = true,
             Intent::ApplyEdit => self.apply_edit = true,
             Intent::ToolAction { tool, action } => self.tool_action = Some((tool, action)),
+            Intent::Enable(tool) => self.enable = Some(tool),
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
             Intent::ToolbarLabels => match &mut self.customising {
@@ -7376,6 +7381,15 @@ impl App {
         self.change(change, ctx);
     }
 
+    /// Turns the switched `tool` on or off from its `tool-<tool>-enable` (decision 115), as
+    /// its rocker does: the same change from the on state the mirror shows, its pending
+    /// changes included, said politely and one history step.
+    fn enable(&mut self, tool: &'static str, ctx: &egui::Context) {
+        if let Some(change) = enable_change(&self.mirror.values, tool) {
+            self.change(change, ctx);
+        }
+    }
+
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame
     /// (decision 104): why no pick can be made, the photo still opening or open for
     /// viewing only, as a tool's picker button says, and the photo open.
@@ -7603,6 +7617,9 @@ impl App {
             }
             if let Some((tool, action)) = self.shell.tool_action.take() {
                 self.tool_action(tool, action, ctx);
+            }
+            if let Some(tool) = self.shell.enable.take() {
+                self.enable(tool, ctx);
             }
             if let Some(path) = self.shell.open_recent.take() {
                 self.open_folder(path);
@@ -9820,6 +9837,17 @@ fn tool_action_change(values: &Values, tool: &'static str, action: &'static str)
         action,
         values: controls,
     }
+}
+
+/// What `tool`'s `tool-<tool>-enable` asks of the session (decision 115): the change its
+/// rocker's click makes from the on state in `values`, the tool turned on where it is off
+/// and off where it is on; none for a tool the photo does not switch.
+fn enable_change(values: &Values, tool: &'static str) -> Option<Change> {
+    let state = values.tools.iter().find(|state| state.tool == tool)?;
+    state.switched.then_some(Change::Enable {
+        tool,
+        on: !state.enabled,
+    })
 }
 
 /// The photo a thumbnail's menu makes active as it opens, by a right-click or its keys
@@ -23152,6 +23180,52 @@ mod tests {
             tools::action_writes(mirror.tools(), tool, action, &values, &read, &image, false);
         assert_eq!(writes.len(), 1, "{writes:?}");
         assert_eq!((writes[0].0, writes[0].2), ("orientation", true));
+    }
+
+    /// Decision 115: a switched tool's `tool-<tool>-enable` runs as its rocker's click does:
+    /// the shell notes it while the photo takes edits, and the app sends the rocker's
+    /// `Enable` from the on state shown, a completed change and so one history step, the
+    /// tool turned on, then, its change shown, off again. A tool every photo runs gets none.
+    #[test]
+    fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+        let enable = actions::named("tool-vignette-enable").unwrap().id;
+        // Not while the photo takes no edits.
+        let state = shell.state(&ctx, true, true);
+        shell.run(enable, &state, &ctx, &[]);
+        assert_eq!(shell.enable, None);
+        let state = State {
+            editable: true,
+            ..state
+        };
+        assert_eq!(shell.run(enable, &state, &ctx, &[]), None);
+        assert_eq!(shell.enable, Some("vignette"));
+
+        let mut mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
+        for (number, on) in [(1, true), (2, false)] {
+            let change = enable_change(&mirror.values, "vignette");
+            let rocker = Change::Enable {
+                tool: "vignette",
+                on,
+            };
+            assert_eq!(change, Some(rocker.clone()));
+            let (command, shown) = sent(rocker).unwrap();
+            assert_eq!(
+                command,
+                Command::Enable {
+                    tool: "vignette".to_owned(),
+                    on
+                }
+            );
+            assert!(completes(&command));
+            for pending in shown {
+                mirror.pend(number, pending);
+            }
+            let tool = mirror.values.tools.iter().find(|t| t.tool == "vignette");
+            assert_eq!(tool.map(|t| t.enabled), Some(on));
+        }
+        assert_eq!(enable_change(&mirror.values, "exposure"), None);
     }
 
     /// A thumbnail's menu makes its cell's photo active first, unless it is already: the

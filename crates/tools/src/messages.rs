@@ -423,6 +423,13 @@ pub fn picker_words(definition: &ProcessingDefinition, picker: &crate::Picker) -
     words
 }
 
+/// A switched tool's action turning it on or off as its header's rocker does (decision
+/// 115): `tool-<tool>-enable`, the action's id and its name, as Vignetting's "Turn
+/// Vignetting on or off".
+pub fn enable(tool: &str) -> String {
+    format!("tool-{tool}-enable")
+}
+
 /// A tool's cursor's name, its face's and its item's in the well's list (decision 104;
 /// `docs/cursors.md`, Actions and words): `tool-<tool>-cursor-<cursor>`, as White
 /// balance's "White balance picker".
@@ -465,7 +472,8 @@ pub fn unit_value(unit: Unit) -> String {
     format!("unit-{}-value", unit.id())
 }
 
-/// Every message the definition implies, each once: its title, its description, Auto's
+/// Every message the definition implies, each once: its title, its description, its
+/// action turning it on or off if it is switched ([`enable`]), Auto's
 /// tooltip if it has Auto, each titled tab, each group's title, plain or collapsible, a row
 /// of pickers' label among the plain ones', or its readout's texts with their tooltips and
 /// its swatch's, the words of each row that has its own, each
@@ -481,6 +489,9 @@ pub fn unit_value(unit: Unit) -> String {
 pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     let tool = definition.tool.id;
     let mut ids = vec![title(tool), description(tool)];
+    if definition.switched {
+        ids.push(enable(tool));
+    }
     if definition.auto {
         ids.push(auto(tool));
     }
