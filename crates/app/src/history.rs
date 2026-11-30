@@ -111,8 +111,8 @@ use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetI
 
 use crate::actions::Stepping;
 use crate::menus::Steps;
+use crate::tool_panel::utility::{Context, UtilityTool};
 use crate::tool_panel::{Applied, Head, Pressed};
-use crate::utility::{Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.
 pub const ID: &str = "history";
@@ -973,7 +973,7 @@ pub fn tab<R: Default>(
     let open = head.open;
     let (mut pressed, mut asked) = (Vec::new(), R::default());
     PanelBody::new()
-        .header(|ui| pressed = crate::utility::header(ui, declared(), head, resettable))
+        .header(|ui| pressed = crate::tool_panel::utility::header(ui, declared(), head, resettable))
         .show(ui, |ui| {
             if open {
                 asked = section_body(ui, page);

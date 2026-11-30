@@ -29,7 +29,7 @@ fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
         commands: &mut commands,
     };
     let head = head(ui, collections);
-    let section = crate::utility::section(ui, collections, &mut cx, head, false);
+    let section = crate::tool_panel::utility::section(ui, collections, &mut cx, head, false);
     let mut actions: Vec<Action> = (section.pressed.iter())
         .filter_map(|asked| pressed(collections, asked))
         .collect();

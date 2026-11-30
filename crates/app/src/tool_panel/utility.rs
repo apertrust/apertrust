@@ -650,7 +650,7 @@ mod tests {
         assert!(toolbar("collections").contains(&Some("library")));
         assert!(toolbar("export").contains(&Some("export")));
         assert_eq!(crate::actions::ICONS[0].1, Icon::Import);
-        let default = include_str!("../../../data/workspaces/default.toml");
+        let default = include_str!("../../../../data/workspaces/default.toml");
         assert!(default.contains("id = \"history\"\nicon = \"history\""));
     }
 

@@ -65,7 +65,7 @@ use eframe::egui;
 use super::source::Places;
 use super::{Source, common, problem_words};
 use crate::library::{Missing, missing_words};
-use crate::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{Context, UtilityTool};
 
 /// What the tool asks the sheet for, beyond its settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -546,7 +546,8 @@ impl Drawn<'_> {
         let subfolder_empty = settings.subfolder.trim().is_empty();
         let held = |item: Item, changes_subfolder: bool| {
             if subfolder_given && changes_subfolder {
-                item.enabled(false).tip(crate::utility::overridden(words))
+                item.enabled(false)
+                    .tip(crate::tool_panel::utility::overridden(words))
             } else {
                 item
             }
@@ -639,7 +640,7 @@ impl Drawn<'_> {
     fn given(&self, key: &str, words: &Translator) -> Option<String> {
         self.tool
             .is_given(key)
-            .then(|| crate::utility::overridden(words))
+            .then(|| crate::tool_panel::utility::overridden(words))
     }
 
     /// Import name's row.

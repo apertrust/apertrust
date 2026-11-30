@@ -57,7 +57,7 @@ use eframe::egui;
 use crate::actions::ActionId;
 use crate::mirror::Mirror;
 use crate::presets::{self, Item as PresetItem, Line, Menu, Settings};
-use crate::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{Context, UtilityTool};
 use crate::{library, reveal};
 use apertrust_engine::session::facts::FieldSummary;
 use apertrust_engine::session::facts::{FactSummary, Summary};
@@ -1473,7 +1473,7 @@ impl UtilityTool for Metadata {
 
     /// Its presets' pull-down ([`presets::pull_down`]): Default settings, then Essentials,
     /// Everything and IPTC for agencies, then the person's, ✓ on each whose view this is.
-    fn presets(&self, menu: &Menu) -> Option<crate::utility::Presets> {
+    fn presets(&self, menu: &Menu) -> Option<crate::tool_panel::utility::Presets> {
         let (menu, view, given) = (menu.clone(), self.view.clone(), self.given.clone());
         let builtins = self.builtins.clone();
         Some(Box::new(move |words: &Translator| {

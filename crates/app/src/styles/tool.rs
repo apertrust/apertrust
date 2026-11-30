@@ -58,8 +58,8 @@ use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
 use crate::tool_panel::Pressed;
+use crate::tool_panel::utility::{Context, UtilityTool};
 use crate::tree_row::{LEVEL_INDENT, TreeRow};
-use crate::utility::{Context, UtilityTool};
 
 /// The tool's id, and its declaration's.
 pub const ID: &str = "styles";
@@ -1025,7 +1025,9 @@ pub fn options(words: &Translator, mode: StyleMode, given: bool) -> Vec<Entry> {
     let mode_item = |id: &str, message: &str, of: StyleMode| {
         let item = Item::new(id, words.text(message)).checked(mode == of);
         Entry::Item(match given {
-            true => item.enabled(false).tip(crate::utility::overridden(words)),
+            true => item
+                .enabled(false)
+                .tip(crate::tool_panel::utility::overridden(words)),
             false => item,
         })
     };

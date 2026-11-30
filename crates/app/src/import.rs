@@ -67,7 +67,7 @@ use crate::SendCommand;
 use crate::metadata::format::{naive, size};
 use crate::task::{self, Place, Shown};
 use crate::tool_panel::Head;
-use crate::utility;
+use crate::tool_panel::utility;
 
 pub mod cards;
 pub mod source;

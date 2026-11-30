@@ -340,15 +340,16 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                 let mut metadata = metadata::Metadata::new(metadata::View::default());
                 let mut drawn = PhotosDrawn::default();
                 let export = &mut photos.export;
-                let mut others = |ui: &mut egui::Ui, id, cx: &mut utility::Context<'_>| {
-                    let tools = PhotosTools {
-                        collections: &mut collections,
-                        styles: &mut styles,
-                        metadata: &mut metadata,
-                        export: &mut *export,
+                let mut others =
+                    |ui: &mut egui::Ui, id, cx: &mut tool_panel::utility::Context<'_>| {
+                        let tools = PhotosTools {
+                            collections: &mut collections,
+                            styles: &mut styles,
+                            metadata: &mut metadata,
+                            export: &mut *export,
+                        };
+                        photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
                     };
-                    photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
-                };
                 let panels = tool_panel::Panels::default();
                 edit_tab(
                     ui,

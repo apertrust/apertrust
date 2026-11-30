@@ -90,8 +90,8 @@ use apertrust_ui::{Icon, Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, RichText, Ui, vec2};
 
 use crate::presets::{self, Item, Line, Listed, Menu, Settings};
+use crate::tool_panel::utility::{Context, UtilityTool};
 use crate::tool_panel::{Change, Head, Note, Pressed};
-use crate::utility::{Context, UtilityTool};
 
 mod end;
 pub mod folder;
@@ -748,7 +748,7 @@ impl UtilityTool for Export {
     /// Its presets' pull-down ([`presets::pull_down`]): Default settings, then For sharing
     /// and Full size JPEG, then the person's presets, the folder read as it opens, ✓ on each
     /// whose settings these are.
-    fn presets(&self, menu: &Menu) -> Option<crate::utility::Presets> {
+    fn presets(&self, menu: &Menu) -> Option<crate::tool_panel::utility::Presets> {
         let (menu, values, given) = (menu.clone(), self.values.clone(), self.given.clone());
         let builtins = self.builtins.clone();
         Some(Box::new(move |words: &Translator| {
@@ -1134,7 +1134,7 @@ impl Export {
         let resettable = self.values != self.defaults();
         self.keys(&ctx);
         let top = ui.cursor().top();
-        let mut drawn = crate::utility::section(ui, self, cx, head, resettable);
+        let mut drawn = crate::tool_panel::utility::section(ui, self, cx, head, resettable);
         let area = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
         self.holds = Holds::now(&ctx, area);
         // The focus gone elsewhere: Esc has nothing to give back to.
@@ -1313,7 +1313,7 @@ impl Export {
         // A path `--conf` gives says so, after the preview where there is one, its field
         // disabled.
         let tip = if given {
-            let said = crate::utility::overridden(&words);
+            let said = crate::tool_panel::utility::overridden(&words);
             Some(tip.map_or_else(|| said.clone(), |tip| format!("{tip}\n{said}")))
         } else {
             tip
@@ -1421,7 +1421,7 @@ impl Export {
     /// line in pixels ([`UtilityTool::note`]).
     fn size_line(&mut self, ui: &mut Ui, t: &Theme) {
         let ctx = ui.ctx().clone();
-        let overridden = crate::utility::overridden(&translator(&ctx));
+        let overridden = crate::tool_panel::utility::overridden(&translator(&ctx));
         let given = ["export.size.width", "export.size.height", "export.size.dpi"]
             .map(|key| self.given.contains(key));
         let scale_given = self.given.contains("export.size.scale");
