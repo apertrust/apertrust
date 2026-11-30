@@ -26,6 +26,8 @@ use std::sync::mpsc;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use thiserror::Error;
+
 use super::*;
 use crate::jobs::{GpuTask, Step};
 
