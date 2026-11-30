@@ -1,0 +1,151 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The widgets a control or a setting is drawn with.
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(doc)]
+use super::Row;
+
+/// A slider's track: a plain line, or a colour band where colour is the point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Track {
+    Plain,
+    Temperature,
+    Tint,
+    Hue,
+    Saturation,
+    Luminance,
+    /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
+    /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
+    Lightness,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChoiceStyle {
+    /// A drop-down list.
+    List,
+    /// Segments, for a few short options.
+    Segmented,
+}
+
+/// The design system's painted widgets a definition can name; a third-party tool
+/// chooses among them and ships no UI code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Widget {
+    Curve,
+    ColourWheels,
+    /// darktable's tone equalizer graph: its controls are bands in EV, numbers 1 EV apart
+    /// up to +0 EV, the darkest first; it draws the tool's curve through them
+    /// ([`crate::ProcessingTool::curve`] of the first), and a drag reaches as far as the
+    /// curve is wide ([`crate::ProcessingTool::curve_width`]).
+    Equalizer,
+    /// darktable's colour equalizer graph: its controls are a curve's nodes, numbers
+    /// evenly spaced around the hue circle, red first; it draws them over their range,
+    /// the tool's curve through them ([`crate::ProcessingTool::curve`] of the first) from
+    /// where the first sits ([`crate::ProcessingTool::curve_offset`]), and what the tool
+    /// paints behind it ([`crate::ProcessingTool::curve_paint`]).
+    HueCurve,
+    Swatches,
+    /// History's steps, the edit's history as a list (decision 93).
+    History,
+    /// Scopes' graph with its buttons (decision 93): which graph, the scale, the channels
+    /// and the clipping toggles are the graph's own state, kept in the app's settings.
+    Scopes,
+    /// Collections' top line: what is open, the recents to choose from, and ＋ (decision
+    /// 93).
+    CollectionsTopLine,
+    /// Collections' Folders: its group, holding the open folder's tree in a list that
+    /// grows with it up to a cap, then scrolls under the top line (decision 93).
+    CollectionsGroups,
+    /// The Styles tool's page (decision 106): the styles applied to the active photo, Find
+    /// style, and the tree of the person's styles.
+    Styles,
+    /// Export's Target storage, File on disk the one that can be chosen until the other
+    /// storages come, with no setting yet (decision 93).
+    ExportStorage,
+    /// Export's path line: the path field on one line with the folder button at its end
+    /// and no visible label, the resolved file name its tooltip.
+    ExportPath,
+    /// Export's print and scale lines for Set size's mode, `[w] × [h] cm @ [dpi] dpi` with
+    /// no label, or the scale's field; its line in pixels is a [`Row::Fields`].
+    ExportSize,
+    /// Export's groups still to come, Metadata and Multi-preset export, drawn disabled.
+    ExportLater,
+    /// Export's end: the Summary, the warnings, the Export button and its job's line.
+    ExportEnd,
+    /// The Metadata tool's Rating row in Basic, its five stars, drawn disabled until the
+    /// global rating actions are built (decision 110).
+    MetadataRating,
+    /// Its Colour labels row in Basic, darktable's five label dots, drawn disabled the same
+    /// way.
+    MetadataLabels,
+    /// Show on Map after its GPS group's facts, drawn disabled until the map comes.
+    MetadataMap,
+    /// The Info tool's card: the active photo's name, date, camera, lens, size and its five
+    /// exposure values.
+    Info,
+    /// The Import tool's Places (decision 85): the cards and drives mounted as the sheet
+    /// opened, then Pictures and Home.
+    ImportPlaces,
+    /// Its Folders: Collections' tree of the place chosen.
+    ImportFolders,
+    /// Its Import name, `import.job_code`: the text field row.
+    ImportName,
+    /// Its Folder, `import.base_folder`: the path row, its label above the field, its ⌄
+    /// and the folder button.
+    ImportFolder,
+    /// Its Subfolder, `import.subfolder`: the path row, its label above the field, its ⌄.
+    ImportSubfolder,
+    /// Its File name, a path row drawn disabled while the original name is kept.
+    ImportFileName,
+}
+
+impl Widget {
+    /// Whether it is a utility's own widget, drawn by its `UtilityTool::body`, which only a
+    /// utility's page shows; the others are a processing tool's, drawn over its controls
+    /// (decision 93).
+    pub fn is_utility(self) -> bool {
+        match self {
+            Widget::History
+            | Widget::Scopes
+            | Widget::CollectionsTopLine
+            | Widget::CollectionsGroups
+            | Widget::Styles
+            | Widget::ExportStorage
+            | Widget::ExportPath
+            | Widget::ExportSize
+            | Widget::ExportLater
+            | Widget::ExportEnd
+            | Widget::MetadataRating
+            | Widget::MetadataLabels
+            | Widget::MetadataMap
+            | Widget::Info
+            | Widget::ImportPlaces
+            | Widget::ImportFolders
+            | Widget::ImportName
+            | Widget::ImportFolder
+            | Widget::ImportSubfolder
+            | Widget::ImportFileName => true,
+            Widget::Curve
+            | Widget::ColourWheels
+            | Widget::Equalizer
+            | Widget::HueCurve
+            | Widget::Swatches => false,
+        }
+    }
+}

@@ -1,0 +1,419 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! What every tool declares ([`ToolDefinition`]) and a processing tool's definition
+//! ([`ProcessingDefinition`]), with where it lives, its reset, its pickers and the facts it
+//! publishes.
+
+use super::consistent::Placed;
+use super::{
+    ActionEnd, Computed, Control, ControlKind, End, MenuItem, PickerKind, PresetRow, Range,
+    ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
+};
+#[cfg(doc)]
+use super::{MOST_ON_TOOLBAR, Place, Section};
+use crate::values::Controls;
+
+/// What every tool declares, a processing tool's and a utility tool's alike (decision 93):
+/// the parent each kind's definition embeds, as darktable's `dt_action_t` begins both its
+/// processing and its utility modules. Its words are message ids that follow from its id
+/// ([`crate::messages`]), so it holds no text.
+#[derive(Debug, Clone, Copy)]
+pub struct ToolDefinition {
+    /// snake_case ASCII and permanent: every saved edit, the CLI and scripts name it.
+    pub id: &'static str,
+    /// One untitled tab draws no tab strip.
+    pub tabs: &'static [Tab],
+    /// Rows darktable draws outside its notebook, shown whichever tab is open: these
+    /// before the tab's rows, as the colour equalizer's node placement.
+    pub before: &'static [Row],
+    /// And these after them, as the tone equalizer's mask display.
+    pub after: &'static [Row],
+    /// What its header's ↺ does, or none for a header with no ↺.
+    pub reset: Reset,
+    /// Whether its header has the presets button, opening its presets (decision 106):
+    /// every processing tool's; a utility's only where it has presets of the settings its
+    /// page stores, as Export's, named `<id>-presets`.
+    pub presets: bool,
+    /// Whether its section is open at first, until the person opens or closes it, which the
+    /// app then keeps in `[edit.sections]` and which wins over this (decision 93): false
+    /// for every processing tool, as darktable's processing modules start collapsed, and
+    /// for Export, which Export… and Ctrl+E open; true for Collections, the way to the
+    /// photos, Scopes and History.
+    pub open_at_first: bool,
+    /// The items it adds to context menus (decision 91; `docs/gui.md`, Context menus), each
+    /// one of its own actions at a place; none for a tool with nothing to add. The app
+    /// builds the menus, every item, the app's included, where its section and order put
+    /// it ([`Section`]).
+    pub menus: &'static [MenuItem],
+    /// The actions it offers for the Toolbar (decision 92; `docs/gui.md`, Customising the
+    /// Toolbar), each one of its own, on the toolbar only where a person places it;
+    /// none for a tool with nothing to offer. A processing tool offers two at most
+    /// ([`MOST_ON_TOOLBAR`]), a utility any number.
+    pub toolbar: &'static [ToolbarItem],
+    /// Its picker cursors (decision 104; `docs/cursors.md`, The API), each the second door
+    /// to one of its pickers, which the app's well offers in Pick; none for a tool with none,
+    /// and for every utility until the Colour readout's design.
+    pub cursors: &'static [ToolCursor],
+    /// Where it lives (decisions 86 and 90): the Tools panel, every processing tool's and
+    /// utility's but Import's, or the Import sheet, whose one tool Import is.
+    pub lives: Lives,
+}
+
+/// Where a tool lives (decisions 86 and 90; `docs/gui.md`, The column), declared with it:
+/// each list of tools holds only its place's, so no workspace, drag or move puts a tool of
+/// one in the other. Not [`Place`], which names the context menus' places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lives {
+    /// The Tools panel's tabs, the Hidden tab and Find Tool…'s list.
+    ToolsPanel,
+    /// The Import sheet's column, its one tool, Import.
+    ImportSheet,
+}
+
+impl ToolDefinition {
+    /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
+    /// and no rows before or after them, its own reset, the presets button, no context menu
+    /// items, toolbar items or cursors, and closed at first, as every processing tool is
+    /// unless it sets `open_at_first` (decision 93). A tool that differs writes the fields
+    /// it changes over it,
+    /// `ToolDefinition { menus: MENUS, ..ToolDefinition::processing(id, TABS) }`.
+    pub const fn processing(id: &'static str, tabs: &'static [Tab]) -> ToolDefinition {
+        ToolDefinition {
+            id,
+            tabs,
+            before: &[],
+            after: &[],
+            reset: Reset::Tool,
+            presets: true,
+            open_at_first: false,
+            menus: &[],
+            toolbar: &[],
+            cursors: &[],
+            lives: Lives::ToolsPanel,
+        }
+    }
+
+    /// Its setting row `id` ([`Row::Setting`]), wherever its page shows it: before its tabs,
+    /// on one of them or after them, in a group or among rows following a value.
+    pub fn setting(&self, id: &str) -> Option<&'static SettingRow> {
+        fn find(rows: &'static [Row], id: &str) -> Option<&'static SettingRow> {
+            rows.iter().find_map(|row| match row {
+                Row::Setting(found) if found.id == id => Some(found),
+                _ => find(row.rows(), id),
+            })
+        }
+        let tabs = self.tabs.iter().map(|tab| tab.rows);
+        std::iter::once(self.before)
+            .chain(tabs)
+            .chain(std::iter::once(self.after))
+            .find_map(|rows| find(rows, id))
+    }
+}
+
+/// What a tool's header's ↺ does (decision 93).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reset {
+    /// A processing tool's own reset, `ResetTool`.
+    Tool,
+    /// A registry action of the app's, by its id, as History's `reset`, Reset Edit, which
+    /// Edit › Reset Edit runs too.
+    Action(&'static str),
+    /// The utility's own, `UtilityTool::reset` in the app, named `<id>-reset`, as Export's
+    /// Default settings.
+    Own,
+    /// No ↺, as Scopes' and Collections' headers have none.
+    None,
+}
+
+/// A processing tool, as data: the shared [`ToolDefinition`] and what editing needs.
+#[derive(Debug)]
+pub struct ProcessingDefinition {
+    /// Its id, page and context menu items, as every tool's.
+    pub tool: ToolDefinition,
+    /// From 1, raised whenever a control's meaning or the binding changes, with a
+    /// migration ([`crate::ProcessingTool::migrate`]).
+    pub version: u32,
+    /// Whether the tool works on a masked layer.
+    pub layers: bool,
+    /// Whether the tool has an Auto. The header draws no button for it.
+    pub auto: bool,
+    /// Whether the tool is switched (decision 32): one darktable leaves off on a new
+    /// photo, off until a command writes one of its controls, then on with darktable's
+    /// defaults for the rest until its reset turns it off. It owns no parameter of an
+    /// operation every photo runs ([`crate::check::accept`]), and its defaults bind its
+    /// operations' own ([`crate::check::switched_defaults`]).
+    pub switched: bool,
+    /// Whether the tool is always on (decision 115): one darktable gives no on/off button
+    /// (`hide_enable_button`), as Raw black/white point, Demosaic and the colour
+    /// profiles, never turned off. A tool neither switched nor always on is on by default
+    /// ([`Self::on_by_default`]). [`crate::check::accept`] refuses one that is both.
+    pub always_on: bool,
+    pub controls: &'static [Control],
+    /// The preset rows its [`Row::Preset`]s draw (decision 2): options that each write
+    /// several of its controls, as White balance's Mode. Nothing is stored under them.
+    pub preset_rows: &'static [PresetRow],
+    /// Its lossless views (decision 2): second views of some of its controls, as White
+    /// balance shows its light as temperature and tint, and as hue and chroma. Nothing is
+    /// stored under them.
+    pub views: &'static [View],
+    /// Its colour pickers (decision 79), each darktable's `dt_color_picker_new` call, shown
+    /// by a slider's end item ([`End::Picker`]), a line's ([`Row::Line`]), a reference row
+    /// ([`Row::Reference`]) or a preset row's option that turns it on
+    /// ([`PresetRow::pickers`]), as White balance's Settings' from image area.
+    /// Nothing is stored under them: the session measures the photo and the tool's
+    /// [`crate::ProcessingTool::pick`] writes its controls.
+    pub pickers: &'static [Picker],
+    /// darktable's facts about the module the tool is, from its `description()` at the
+    /// reference release (`docs/gui.md`, The header's tooltip): what its header's tooltip
+    /// says after the tool's sentence, `tool-<tool>-description`. `None` for a tool that
+    /// is not one of darktable's.
+    pub facts: Option<crate::about::Facts>,
+    /// Whether Copy Edit takes it (decision 106): false for the tools darktable flags
+    /// `IOP_FLAGS_UNSAFE_COPY` at the reference release, settings that belong to one
+    /// photo; true for every other.
+    pub copy_safe: bool,
+    /// Whether Create a Style… starts with it checked (decision 106): true for the tools
+    /// darktable flags `IOP_FLAGS_INCLUDE_IN_STYLES` at the reference release, those that
+    /// make a look rather than correct one photo; false for every other.
+    pub in_styles: bool,
+    /// The facts it publishes for other tools' actions to read, each snake_case and once
+    /// (decision 107), each given by its [`crate::ProcessingTool::publish`]: Exposure's
+    /// `effective_exposure`; none for every other tool.
+    pub publishes: &'static [&'static str],
+}
+
+/// A fact another tool publishes, which an action reads ([`ActionEnd::reads`]; decision
+/// 107): the publishing tool's id and the fact's, one of its
+/// [`ProcessingDefinition::publishes`]. Named apart from the header tooltip's facts
+/// ([`crate::about::Fact`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Published {
+    pub tool: &'static str,
+    pub id: &'static str,
+}
+
+/// One of the tool's colour pickers (decision 79; `docs/pickers.md`, Declaring
+/// pickers): darktable's `dt_color_picker_new` call, its flags and colour space, and what
+/// its pick may write and read. It is in exactly one place: a slider's end item, a line's,
+/// a reference row, or a preset row's option that turns it on
+/// ([`PresetRow::pickers`]).
+///
+/// Its words come with its button and the viewer bar (`docs/pickers.md`, The picker
+/// button, On the photo), in the controls' and actions' scheme:
+/// `tool-<tool>-picker-<id>-label`, its name; `-full`, what screen readers say;
+/// `-promise`, its tooltip; and, for a point picker, `-what`, the viewer bar's sentence
+/// ([`crate::messages::picker`]). A picker whose words follow a setting
+/// ([`Picker::words_by`]) has, in place of `-promise`, `-promise-<option>` and
+/// `-hint-<option>` for each of its options. [`crate::messages::of`] implies them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Picker {
+    /// snake_case ASCII and permanent, unique among the tool's pickers: clients name it
+    /// with the tool's id. Pickers are a namespace of their own, as a picker at a
+    /// slider's end takes its control's id (Exposure's `exposure`).
+    pub id: &'static str,
+    /// The operation whose input, and with `output` output, it reads: one the tool owns
+    /// a parameter of ([`crate::check::accept`]).
+    pub operation: &'static str,
+    /// darktable's `DT_COLOR_PICKER_POINT`, `_AREA` or `_POINT_AREA`.
+    pub kind: PickerKind,
+    /// darktable's `DT_COLOR_PICKER_DENOISE`: a B-spline blur before the statistics, never
+    /// on a mosaic.
+    pub denoise: bool,
+    /// darktable's `DT_COLOR_PICKER_IO`: the operation's output read as well as its input.
+    pub output: bool,
+    /// darktable's `picker_cst`: the space each pixel is read in.
+    pub space: Space,
+    /// darktable's "keep-active": it stays on when its tool changes, as RGB curve's
+    /// show colour does.
+    pub keep: bool,
+    /// The controls its pick may write, each once; none for a picker that only shows.
+    pub writes: &'static [&'static str],
+    /// The tool's settings its pick reads ([`Row::Setting`]), each once.
+    pub settings: &'static [&'static str],
+    /// The choice setting of the tool ([`Row::Setting`]) whose option says what a pick will
+    /// do, and so chooses the picker's tooltip and its hint over the photo (decision 88):
+    /// `tool-<tool>-picker-<picker>-promise-<option>` and `-hint-<option>`
+    /// ([`crate::messages::picker_option`]), as Exposure's Picker target does. Each
+    /// option of that setting has a tooltip of its own in the list
+    /// ([`crate::messages::setting_option_promise`]). `None` for a picker with one
+    /// promise.
+    pub words_by: Option<&'static str>,
+}
+
+impl ProcessingDefinition {
+    /// Whether the tool is on by default (decision 115): neither switched nor always on,
+    /// one darktable has on for a new photo, or its workflow turns on, with an on/off
+    /// button. Off, its operations are left out of the plan.
+    pub fn on_by_default(&self) -> bool {
+        !self.switched && !self.always_on
+    }
+
+    pub fn control(&self, id: &str) -> Option<&Control> {
+        self.controls.iter().find(|control| control.id == id)
+    }
+
+    pub fn preset(&self, id: &str) -> Option<&PresetRow> {
+        self.preset_rows.iter().find(|preset| preset.id == id)
+    }
+
+    pub fn view(&self, id: &str) -> Option<&'static View> {
+        self.views.iter().find(|view| view.id == id)
+    }
+
+    pub fn picker(&self, id: &str) -> Option<&'static Picker> {
+        self.pickers.iter().find(|picker| picker.id == id)
+    }
+
+    /// The readouts of its lines ([`Row::Line`]), in the rows' order.
+    pub fn readouts(&self) -> impl Iterator<Item = &ReadoutDef> {
+        self.rows().filter_map(|row| match row {
+            Row::Line {
+                readout: Some(readout),
+                ..
+            } => Some(readout),
+            _ => None,
+        })
+    }
+
+    /// The coordinate called `id`: its view, and its place among the view's coordinates.
+    pub fn coordinate(&self, id: &str) -> Option<(&'static View, usize)> {
+        self.views.iter().find_map(|view| {
+            let at = view.coordinates.iter().position(|c| c.id == id)?;
+            Some((view, at))
+        })
+    }
+
+    /// A number control's range as the definition gives it (decision 30): its range and
+    /// step, and the soft range of the first slider row showing it, else its range, so its
+    /// track. `None` for a control that is no number, or that the tool lacks.
+    pub fn range(&self, control: &str) -> Option<Range> {
+        let ControlKind::Number { min, max, step, .. } = self.control(control)?.kind else {
+            return None;
+        };
+        let soft = self.rows().find_map(|row| match row {
+            Row::Slider(slider) if slider.control == control => Some(slider.soft),
+            _ => None,
+        });
+        Some(Range {
+            min,
+            max,
+            soft: soft.flatten().unwrap_or((min, max)),
+            step,
+        })
+    }
+
+    /// Every control at the definition's default.
+    pub fn defaults(&self) -> Controls {
+        let mut defaults = Controls::new();
+        for control in self.controls {
+            defaults.set(control.id, control.default());
+        }
+        defaults
+    }
+
+    /// Every computed value's row, in the panel's order, with whether it shows while the
+    /// controls hold `values`: each mode it is in holding one of the values it shows for,
+    /// as [`Control::text`] writes them.
+    pub fn computed(&self, values: &Controls) -> Vec<(&Computed, bool)> {
+        self.placed()
+            .into_iter()
+            .filter_map(|placed| match placed.row {
+                Row::Computed(computed) => {
+                    let shown = placed.at.modes.iter().all(|(control, is)| {
+                        let text = self
+                            .control(control)
+                            .zip(values.get(control))
+                            .map(|(control, value)| control.text(value));
+                        text.is_some_and(|text| is.contains(&text.as_str()))
+                    });
+                    Some((computed, shown))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Every row in the order the panel lists them, each before the rows inside it: those
+    /// before every tab's, the tabs', then those after, with the rows of groups and modes.
+    pub fn rows(&self) -> impl Iterator<Item = &Row> {
+        self.placed().into_iter().map(|placed| placed.row)
+    }
+
+    /// Every row, as [`Self::rows`], with where it shows: its tab, its group, its modes.
+    pub(super) fn placed(&self) -> Vec<Placed<'_>> {
+        self.tool.placed()
+    }
+
+    /// Every action at its rows' ends, in the page's order (decision 107).
+    pub fn action_ends(&self) -> impl Iterator<Item = &ActionEnd> {
+        self.rows()
+            .flat_map(|row| row.end().iter().filter_map(End::action))
+    }
+
+    /// Every warning at its sliders' ends, in the page's order (decision 107).
+    pub fn warnings(&self) -> Vec<&'static str> {
+        (self.rows())
+            .flat_map(|row| row.end().iter().filter_map(End::warning))
+            .collect()
+    }
+
+    /// Every action of the tool with whether it is not ported, in the page's order: each
+    /// action at its rows' ends, a menu button's own and then each of its menu's, which is
+    /// as ported as its button (decision 107).
+    pub fn action_ids(&self) -> Vec<(&'static str, bool)> {
+        let mut ids = Vec::new();
+        for end in self.action_ends() {
+            ids.push((end.id, end.unported));
+            ids.extend(end.menu.iter().map(|item| (*item, end.unported)));
+        }
+        ids
+    }
+
+    /// The facts the action `id`, at a row's end or in a menu, reads ([`ActionEnd::reads`]).
+    pub fn reads(&self, id: &str) -> &'static [Published] {
+        let found = self
+            .action_ends()
+            .find(|end| end.id == id || end.menu.contains(&id));
+        found.map_or(&[], |end| end.reads)
+    }
+
+    /// The tool's actions that run, with whether each is not ported, in the page's order:
+    /// each action at its rows' ends with no menu, and each item of a menu in its button's
+    /// place, the button running nothing (decision 107).
+    pub fn own_actions(&self) -> Vec<(&'static str, bool)> {
+        let mut ids = Vec::new();
+        for end in self.action_ends() {
+            match end.menu {
+                [] => ids.push((end.id, end.unported)),
+                items => ids.extend(items.iter().map(|item| (*item, end.unported))),
+            }
+        }
+        ids
+    }
+
+    /// The options of the tool's choice setting `id` ([`Row::Setting`]), if it has one.
+    pub fn choice_setting(&self, id: &str) -> Option<&'static [&'static str]> {
+        self.rows().find_map(|row| match row {
+            Row::Setting(SettingRow {
+                id: found,
+                kind: ControlKind::Choice { options, .. },
+                ..
+            }) if *found == id => Some(*options),
+            _ => None,
+        })
+    }
+}

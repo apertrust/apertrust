@@ -1,0 +1,431 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Controls, what an edit stores, and the sliders that show numbers.
+
+use serde::{Deserialize, Serialize};
+
+use super::{ControlError, End, Track};
+#[cfg(doc)]
+use super::{DefinitionError, ProcessingDefinition, Row};
+use crate::values::ControlValue;
+
+/// What an edit stores for a tool: one value of one kind.
+#[derive(Debug)]
+pub struct Control {
+    /// snake_case ASCII and permanent, as the tool's.
+    pub id: &'static str,
+    pub kind: ControlKind,
+    /// A number's unit; `None` for a plain number and every other kind.
+    pub unit: Option<Unit>,
+    /// Whether its parameter is not ported (decision 29). darktable shows it, so it is a
+    /// control, but it takes only its default, as a choice takes no option not ported:
+    /// any other value is refused, so no edit stores a value the render ignores and
+    /// nothing needs migrating once it is ported. The session reports it unavailable, so
+    /// a panel draws it disabled.
+    pub unported: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ControlKind {
+    /// A number in `min..=max`. `step` is what a key or a scroll step moves it by; a
+    /// command may set any value in the range.
+    Number {
+        min: f32,
+        max: f32,
+        step: f32,
+        default: f32,
+    },
+    /// One of `options`, snake_case ids, by index: every option darktable lists
+    /// (decision 29). Those its operation does not port are `unported`, by id: the panel
+    /// draws them disabled and a value naming one is refused, so the default is never
+    /// one.
+    Choice {
+        options: &'static [&'static str],
+        default: u32,
+        unported: &'static [&'static str],
+    },
+    Bool {
+        default: bool,
+    },
+    /// A curve's points between its ends, (0, 0) and (1, 1), which the curve holds and
+    /// the control does not store: up to [`MAX_POINTS`] of them, each coordinate from 0 to
+    /// 1, x increasing from left to right by at least [`MIN_GAP`], from the ends too. None
+    /// is the straight curve.
+    Points {
+        default: &'static [[f32; 2]],
+    },
+}
+
+/// The most points a curve takes between its ends: darktable's RGB curve's 20 nodes
+/// (`DT_IOP_RGBCURVE_MAXNODES`), less the two ends.
+pub const MAX_POINTS: usize = 18;
+
+/// How close in x two of a curve's points may come: darktable's RGB curve keeps its nodes
+/// this far apart (`DT_IOP_RGBCURVE_MIN_X_DISTANCE`), and so does the design system's
+/// curve, measuring in f32 as [`ControlKind::Points`] does.
+pub const MIN_GAP: f32 = 0.0025;
+
+/// A number's unit, from the closed list the translator has messages for: `unit-<id>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Unit {
+    Ev,
+    Percent,
+    Degrees,
+    Kelvin,
+    Pixels,
+    /// A film's speed, as darktable's grain shows its coarseness.
+    Iso,
+}
+
+impl Unit {
+    pub const ALL: [Unit; 6] = [
+        Unit::Ev,
+        Unit::Percent,
+        Unit::Degrees,
+        Unit::Kelvin,
+        Unit::Pixels,
+        Unit::Iso,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Unit::Ev => "ev",
+            Unit::Percent => "percent",
+            Unit::Degrees => "degrees",
+            Unit::Kelvin => "kelvin",
+            Unit::Pixels => "pixels",
+            Unit::Iso => "iso",
+        }
+    }
+}
+
+/// A number control, or a view's coordinate, as a slider row
+/// (`apertrust_ui::components::SliderRow`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slider {
+    /// A number control's id, or a coordinate's.
+    pub control: &'static str,
+    /// Decimals the value shows.
+    pub decimals: u8,
+    /// darktable's soft range (`dt_bauhaus_slider_set_soft_range`), `(min, max)` in the
+    /// control's units, inside its range: what the track spans at rest. The control's
+    /// range stays what a value may hold, so a typed value, a script or a preset goes
+    /// beyond it, and the track widens to show it, as darktable's does. `None` where
+    /// darktable sets none: the track spans the whole range.
+    pub soft: Option<(f32, f32)>,
+    pub track: Track,
+    /// Whether the track fills from 0, held to its ends, to the value, as darktable's.
+    pub fill: bool,
+    /// The item at the row's end, if any, darktable's quad (decision 107): one, as
+    /// darktable's is, and a picker until the other kinds are drawn there
+    /// ([`DefinitionError::EndNotDrawn`]).
+    pub end: Option<End>,
+    /// The row's own words, by an id, where darktable labels the control otherwise in
+    /// the mode the row shows for; `None` for the control's own.
+    pub label: Option<&'static str>,
+}
+
+impl Slider {
+    /// Two decimals, the track over the whole range, plain, with its fill, no end item, the
+    /// control's own words.
+    pub const fn new(control: &'static str) -> Self {
+        Self {
+            control,
+            decimals: 2,
+            soft: None,
+            track: Track::Plain,
+            fill: true,
+            end: None,
+            label: None,
+        }
+    }
+
+    /// Words of the row's own, `words` a snake_case id: one row per mode where darktable
+    /// shows one parameter under two labels, as local contrast's `sigma_r` is Contrast
+    /// with the bilateral grid and Highlights with the local Laplacian filter, each row
+    /// in a [`Row::When`] of its mode ([`crate::messages::row_words`]).
+    pub const fn label(mut self, words: &'static str) -> Self {
+        self.label = Some(words);
+        self
+    }
+
+    pub const fn decimals(mut self, decimals: u8) -> Self {
+        self.decimals = decimals;
+        self
+    }
+
+    /// darktable's soft range, in the control's units ([`Self::soft`]).
+    pub const fn soft(mut self, min: f32, max: f32) -> Self {
+        self.soft = Some((min, max));
+        self
+    }
+
+    pub const fn track(mut self, track: Track) -> Self {
+        self.track = track;
+        self
+    }
+
+    pub const fn no_fill(mut self) -> Self {
+        self.fill = false;
+        self
+    }
+
+    /// The item at the row's end ([`Self::end`]).
+    pub const fn end(mut self, end: End) -> Self {
+        self.end = Some(end);
+        self
+    }
+}
+
+/// A number control's range for the tool's values (decision 30), as darktable's slider
+/// has them: what a value may hold, `min..=max`; what the track spans at rest, `soft`,
+/// inside it; and what a key moves, `step`. Most are the definition's
+/// ([`ProcessingDefinition::range`]); where darktable's `gui_changed` moves a slider's
+/// range with other controls, as AgX's pivot spans black to white relative exposure, the
+/// tool gives it ([`crate::ProcessingTool::range`]).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Range {
+    pub min: f32,
+    pub max: f32,
+    pub soft: (f32, f32),
+    pub step: f32,
+}
+
+impl Range {
+    /// Whether `value` lies in `min..=max`.
+    pub fn contains(&self, value: f32) -> bool {
+        (self.min..=self.max).contains(&value)
+    }
+
+    /// `value` at the range's nearer end, if it lies outside it.
+    pub fn clamp(&self, value: f32) -> f32 {
+        value.clamp(self.min, self.max)
+    }
+
+    /// Whether it holds together inside `within`, the definition's range: finite, `min`
+    /// below `max`, inside `within`'s `min..=max`, its track in order inside its own, and
+    /// its step above 0.
+    pub fn holds_inside(&self, within: &Range) -> bool {
+        let (low, high) = self.soft;
+        [self.min, self.max, low, high, self.step]
+            .iter()
+            .all(|v| v.is_finite())
+            && self.min < self.max
+            && within.min <= self.min
+            && self.max <= within.max
+            && self.min <= low
+            && low < high
+            && high <= self.max
+            && self.step > 0.0
+    }
+}
+
+/// darktable's step for a slider given none (`dt_bauhaus_slider_get_step`), in the units
+/// it shows: from `min` to `max`, the span at rest in the parameter's units, and `factor`,
+/// what it shows a parameter by. 1 in the parameter's units where the span's top reaches
+/// 100, else a hundredth of it in the units shown, taken to the power of ten at or just
+/// below it (within a tenth of a decade above), times 5 where it lies more than half a
+/// decade above that power: 0.04 EV gives 0.05, 0.2 % gives 0.1 %. In f32, as darktable
+/// computes it.
+pub fn slider_step(min: f32, max: f32, factor: f32) -> f32 {
+    let top = (max - min).min(min.abs().max(max.abs()));
+    let factor = factor.abs();
+    if top >= 100.0 {
+        return factor;
+    }
+    let log10step = (top * factor / 100.0).log10();
+    let digits = (log10step + 0.1).floor();
+    let step = 10f32.powf(digits);
+    if log10step - digits > 0.5 {
+        step * 5.0
+    } else {
+        step
+    }
+}
+
+/// Whether `points` lie between a curve's ends: up to [`MAX_POINTS`], each coordinate
+/// from 0 to 1, x increasing by at least [`MIN_GAP`] from the end at 0, through the
+/// points, to the end at 1, measured in f32 as the curve widget measures it.
+pub(super) fn points_hold(points: &[[f32; 2]]) -> bool {
+    let xs: Vec<f32> = std::iter::once(0.0)
+        .chain(points.iter().map(|point| point[0]))
+        .chain(std::iter::once(1.0))
+        .collect();
+    points.len() <= MAX_POINTS
+        && points
+            .iter()
+            .flatten()
+            .all(|coordinate| (0.0..=1.0).contains(coordinate))
+        && xs.windows(2).all(|pair| pair[1] - pair[0] >= MIN_GAP)
+}
+
+impl Control {
+    pub fn default(&self) -> ControlValue {
+        match self.kind {
+            ControlKind::Number { default, .. } => ControlValue::Number(default),
+            ControlKind::Choice { default, .. } => ControlValue::Choice(default),
+            ControlKind::Bool { default } => ControlValue::Bool(default),
+            ControlKind::Points { default } => ControlValue::Points(default.to_vec()),
+        }
+    }
+
+    /// Whether `value` has this control's kind and lies in its range: for a choice, one
+    /// of its options that is ported; for a control that is not ported, its default.
+    pub fn check(&self, value: &ControlValue) -> Result<(), ControlError> {
+        self.check_kind_of(value)?;
+        if self.unported && *value != self.default() {
+            return Err(ControlError::NotPorted { control: self.id });
+        }
+        Ok(())
+    }
+
+    /// Whether `value` has this control's kind and lies in its range: for a choice, one
+    /// of its options that is ported.
+    fn check_kind_of(&self, value: &ControlValue) -> Result<(), ControlError> {
+        let control = self.id;
+        match (self.kind, value) {
+            (ControlKind::Number { min, max, .. }, ControlValue::Number(value)) => {
+                // Also refuses NaN, which no range contains.
+                if (min..=max).contains(value) {
+                    Ok(())
+                } else {
+                    Err(ControlError::OutOfRange {
+                        control,
+                        value: f64::from(*value),
+                        min: f64::from(min),
+                        max: f64::from(max),
+                    })
+                }
+            }
+            (
+                ControlKind::Choice {
+                    options, unported, ..
+                },
+                ControlValue::Choice(index),
+            ) => match options.get(*index as usize) {
+                Some(option) if unported.contains(option) => {
+                    Err(ControlError::Unported { control, option })
+                }
+                Some(_) => Ok(()),
+                None => Err(ControlError::NoOption {
+                    control,
+                    option: index.to_string(),
+                }),
+            },
+            (ControlKind::Bool { .. }, ControlValue::Bool(_)) => Ok(()),
+            (ControlKind::Points { .. }, ControlValue::Points(points)) => {
+                if points_hold(points) {
+                    Ok(())
+                } else {
+                    Err(ControlError::Points { control })
+                }
+            }
+            (kind, _) => Err(ControlError::WrongKind {
+                control,
+                expected: match kind {
+                    ControlKind::Number { .. } => "a number",
+                    ControlKind::Choice { .. } => "one of its options",
+                    ControlKind::Bool { .. } => "true or false",
+                    ControlKind::Points { .. } => "points",
+                },
+            }),
+        }
+    }
+
+    /// Reads a value from text, as edits and the CLI write it: a number, an option by id
+    /// or index, `true` or `false`, or points as `x,y` pairs separated by spaces. The
+    /// result still needs [`Self::check`].
+    pub fn parse(&self, text: &str) -> Result<ControlValue, ControlError> {
+        let control = self.id;
+        let invalid = || ControlError::Invalid {
+            control,
+            text: text.to_owned(),
+        };
+        let text = text.trim();
+        match self.kind {
+            ControlKind::Number { .. } => text
+                .parse()
+                .map(ControlValue::Number)
+                .map_err(|_| invalid()),
+            ControlKind::Choice { options, .. } => options
+                .iter()
+                .position(|option| option.eq_ignore_ascii_case(text))
+                .map(|index| index as u32)
+                .or_else(|| text.parse().ok())
+                .map(ControlValue::Choice)
+                .ok_or_else(|| ControlError::NoOption {
+                    control,
+                    option: text.to_owned(),
+                }),
+            ControlKind::Bool { .. } => text.parse().map(ControlValue::Bool).map_err(|_| invalid()),
+            ControlKind::Points { .. } => text
+                .split_whitespace()
+                .map(|pair| {
+                    let (x, y) = pair.split_once(',')?;
+                    Some([x.parse().ok()?, y.parse().ok()?])
+                })
+                .collect::<Option<Vec<_>>>()
+                .map(ControlValue::Points)
+                .ok_or_else(invalid),
+        }
+    }
+
+    /// The value as text that [`Self::parse`] reads back exactly: a number in its
+    /// shortest exact form, an option by its id, `true` or `false`, points as `x,y`
+    /// pairs.
+    pub fn text(&self, value: &ControlValue) -> String {
+        match (self.kind, value) {
+            (ControlKind::Choice { options, .. }, ControlValue::Choice(index)) => options
+                .get(*index as usize)
+                .map_or_else(|| index.to_string(), |option| (*option).to_owned()),
+            (_, ControlValue::Number(value)) => value.to_string(),
+            (_, ControlValue::Choice(index)) => index.to_string(),
+            (_, ControlValue::Bool(value)) => value.to_string(),
+            (_, ControlValue::Points(points)) => points
+                .iter()
+                .map(|[x, y]| format!("{x},{y}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
+    }
+
+    /// Whether `value` is one of `values`, as this control writes them ([`Self::text`]):
+    /// whether the rows of a [`Row::When`] following this control show.
+    pub fn is_one_of(&self, value: &ControlValue, values: &[&str]) -> bool {
+        values.contains(&self.text(value).as_str())
+    }
+
+    /// A value read from a saved edit, made usable as decision 21 asks: a number or a
+    /// point's coordinate outside its range is brought to its nearer end. An option the
+    /// control lacks or does not port, a value of the wrong kind, NaN and points out of
+    /// order stay refused.
+    pub fn clamp(&self, value: ControlValue) -> Result<ControlValue, ControlError> {
+        let value = match (self.kind, value) {
+            (ControlKind::Number { min, max, .. }, ControlValue::Number(v)) if !v.is_nan() => {
+                ControlValue::Number(v.clamp(min, max))
+            }
+            (ControlKind::Points { .. }, ControlValue::Points(points)) => ControlValue::Points(
+                points
+                    .into_iter()
+                    .map(|point| point.map(|v| if v.is_nan() { v } else { v.clamp(0.0, 1.0) }))
+                    .collect(),
+            ),
+            (_, value) => value,
+        };
+        self.check(&value).map(|()| value)
+    }
+}

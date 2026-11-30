@@ -1,0 +1,129 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Rows that store nothing: preset rows and a lossless view's coordinates.
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(doc)]
+use super::ProcessingDefinition;
+use super::{ControlError, Unit};
+use crate::values::ControlValue;
+
+/// Whether a picker takes a point, an area or either: darktable's
+/// `DT_COLOR_PICKER_POINT`, `_AREA` and `_POINT_AREA`. One with both turns on as an area
+/// with a right-click or Ctrl-click, else as a point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PickerKind {
+    Point,
+    Area,
+    PointArea,
+}
+
+/// The space a picker reads each pixel in, darktable's `picker_cst`
+/// (`dt_color_picker_helper`). In a space with a hue the fourth channel is the third moved
+/// half a turn, so a hue round 0 has a minimum and a maximum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Space {
+    /// The stage's own values: the mosaic in the raw stage, per CFA colour, camera RGB,
+    /// the working space.
+    Operation,
+    /// LCh, for a Lab stage (`dt_Lab_2_LCH`).
+    Lch,
+    /// HSL, for an RGB stage (`dt_RGB_2_HSL`).
+    Hsl,
+    /// JzCzhz, through the working profile's matrix.
+    Jzczhz,
+}
+
+/// Options that each write several of the tool's controls, as White balance's Mode
+/// writes its light (decision 2). Nothing is stored under it: the tool gives each
+/// option's values for a photo ([`crate::ProcessingTool::preset`]) and says which option
+/// the values hold ([`crate::ProcessingTool::matching`]), and the session applies one as
+/// one change.
+#[derive(Debug)]
+pub struct PresetRow {
+    /// snake_case ASCII and permanent, as a control's, and unique among the tool's
+    /// controls and preset rows.
+    pub id: &'static str,
+    /// Option ids, snake_case, in the row's order.
+    pub options: &'static [&'static str],
+    /// The controls every option writes.
+    pub controls: &'static [&'static str],
+    /// The options that turn a picker of [`ProcessingDefinition::pickers`] on instead of writing
+    /// values, each an option of the row and a picker's id, as White balance's Settings'
+    /// from image area turns its `spot` picker on, as darktable's `_preset_tune_callback`
+    /// presses the picker's button. Such an option is its picker's one place where the
+    /// row is drawn, and its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
+    /// for it, so it is never applied.
+    pub pickers: &'static [(&'static str, &'static str)],
+}
+
+/// A lossless view of some of the tool's controls, every one a number (decision 2):
+/// coordinates that are an exact, invertible change of coordinates of them, or fewer
+/// coordinates than controls where the tool's model drops a scale of them, as White
+/// balance's temperature and tint drop its three coefficients' (decision 27), `unview`
+/// then the inverse up to that scale. Nothing is stored under it: the tool gives the
+/// coordinates for the controls' values ([`crate::ProcessingTool::view`]) and the values
+/// for coordinates ([`crate::ProcessingTool::unview`]), and the session writes the controls
+/// when a coordinate is set, holding the view's other coordinates through the gesture.
+#[derive(Debug)]
+pub struct View {
+    /// snake_case ASCII and permanent, unique among the tool's views.
+    pub id: &'static str,
+    /// The stored controls it covers, each a number of the tool, each once.
+    pub controls: &'static [&'static str],
+    /// As many as the controls it covers, or fewer for a model of them, at least one, in
+    /// the order [`crate::ProcessingTool::view`] gives them.
+    pub coordinates: &'static [Coordinate],
+}
+
+/// One coordinate of a [`View`], addressed like a control: its id names it in a tool
+/// command, and its words are a control's ([`crate::messages`]).
+#[derive(Debug)]
+pub struct Coordinate {
+    /// snake_case ASCII and permanent, unique among the tool's controls, preset rows
+    /// and coordinates.
+    pub id: &'static str,
+    /// What a command may set it to, `min..=max`. The controls' values may give it one
+    /// outside, which a slider shows at its end.
+    pub min: f32,
+    pub max: f32,
+    /// What a key or a scroll step moves it by.
+    pub step: f32,
+    pub unit: Option<Unit>,
+}
+
+impl Coordinate {
+    /// `value` as this coordinate's number, if it is a number in its range.
+    pub fn check(&self, value: &ControlValue) -> Result<f32, ControlError> {
+        let control = self.id;
+        match *value {
+            // Also refuses NaN, which no range contains.
+            ControlValue::Number(number) if (self.min..=self.max).contains(&number) => Ok(number),
+            ControlValue::Number(number) => Err(ControlError::OutOfRange {
+                control,
+                value: f64::from(number),
+                min: f64::from(self.min),
+                max: f64::from(self.max),
+            }),
+            _ => Err(ControlError::WrongKind {
+                control,
+                expected: "a number",
+            }),
+        }
+    }
+}
