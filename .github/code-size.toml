@@ -27,7 +27,7 @@ reason = "Split by #879 into tool_panel/ (header, page, processing rows, curves,
 
 [[file]]
 path = "crates/engine/src/session.rs"
-reason = "Split by #876 (protocol, handle, edit writer) and #887 (each concept's impl Engine in session/<concept>.rs)"
+reason = "Split by #887 (each concept's impl Engine in session/<concept>.rs)"
 
 # Structs.
 
