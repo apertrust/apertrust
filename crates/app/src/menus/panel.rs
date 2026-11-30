@@ -22,20 +22,22 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{popup, translator};
 use eframe::egui::{self, Rect};
 
+use super::context::name;
 use super::{
     ADDED, Lists, Place, Steps, TOOLS_PANEL_POSITION, Target, WORKSPACE, WorkspaceItem,
-    action_item, context, drawn, name,
+    action_item, context, drawn,
 };
 use crate::actions::{self, ActionId, Keymap, State};
 
 /// The entries of `tool`'s ⋯, its header's options (decisions 91 and 93): the app's editing
 /// items first, Reset where it has ↺, then Copy Settings and Paste Settings on a processing
-/// tool ([`APP_ITEMS`](super::APP_ITEMS)), and the items it declares at `Place::Options`
-/// after them, each its registry action's, built as [`context`] builds every menu, enabled
-/// from `state`, an item that cannot run drawn disabled with its tip, each saying in its
-/// tip what it does where the registry words it ([`actions::options_tip`]). Reset is
-/// enabled as ↺ is by the header (`tool_panel::header::header`). None for a utility with no
-/// ↺ that declares none; the shell adds the layout's items after them ([`layout_items`]).
+/// tool ([`APP_ITEMS`](super::context::APP_ITEMS)), and the items it declares at
+/// `Place::Options` after them, each its registry action's, built as [`context()`] builds
+/// every menu, enabled from `state`, an item that cannot run drawn disabled with its tip,
+/// each saying in its tip what it does where the registry words it
+/// ([`actions::options_tip`]). Reset is enabled as ↺ is by the header
+/// (`tool_panel::header::header`). None for a utility with no ↺ that declares none; the
+/// shell adds the layout's items after them ([`layout_items`]).
 pub fn options(
     ctx: &egui::Context,
     tool: &'static str,
