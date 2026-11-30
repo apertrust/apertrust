@@ -17,6 +17,8 @@
 //! A tool's values as the session reports them: choices, rows, availability, ranges, and
 //! tools that fail.
 
+use apertrust_tools::check::ToolError;
+
 use super::*;
 
 /// Owns exposure's exposure too, which [`Sample`] has.

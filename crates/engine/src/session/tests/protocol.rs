@@ -48,8 +48,10 @@ use apertrust_library::summary::{Facts, Summed};
 use apertrust_library::walk::WalkedFolder;
 use apertrust_plugin::{NotPorted, ParamError, RAW_HISTOGRAM_BINS, RawHistogram};
 use apertrust_raw::DateTime;
+use apertrust_tools::check::ToolError;
 use apertrust_tools::pick::{LastPick, Patch, PickWarnings, Readout, Short};
 use apertrust_tools::{ControlError, DefinitionError, PickerKind, Unit};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
