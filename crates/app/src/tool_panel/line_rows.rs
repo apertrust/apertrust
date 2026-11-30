@@ -34,8 +34,9 @@ use eframe::egui;
 
 use crate::mirror::pending::{control, values};
 
+use super::Change;
 use super::picker_rows::{PickerWords, readout_words};
-use super::{Change, Page, words_of};
+use super::processing::{Page, words_of};
 
 /// A control's line of darktable's buttons, orientation's transform: the control's label,
 /// a double-click resetting it, and its icon actions, by id and icon, each run on the
