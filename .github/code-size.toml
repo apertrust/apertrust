@@ -254,10 +254,6 @@ path = "crates/export/src/settings.rs"
 reason = "Its tests to move into settings/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/golden/src/ports.rs"
-reason = "Its tests to move out with its decoders when #875 splits it into ports/<op>.rs"
-
-[[inline-tests]]
 path = "crates/golden/src/raw_stage.rs"
 reason = "Its tests to move into raw_stage/tests.rs; by #897"
 
