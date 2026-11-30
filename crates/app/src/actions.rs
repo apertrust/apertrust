@@ -206,7 +206,7 @@ impl ActionId {
     /// shown.
     pub const SECTION_SHOW: ActionId = ActionId("section-show");
     /// A tool's ⋯'s Reset (decision 91): its header's ↺, run there by the header
-    /// (`tools::pressed`) and enabled as ↺ is, never by the registry, so no key runs it; a
+    /// (`tool_panel::pressed`) and enabled as ↺ is, never by the registry, so no key runs it; a
     /// tool's reset from the keys is decision 98's.
     pub const SECTION_RESET: ActionId = ActionId("section-reset");
     /// A processing tool's ⋯'s Copy Settings and Paste Settings (decision 91), drawn

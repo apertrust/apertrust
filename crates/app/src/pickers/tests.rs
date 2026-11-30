@@ -30,7 +30,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-use crate::tools::{self, Change, Panels};
+use crate::tool_panel::{self, Change, Panels};
 
 static TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
@@ -151,23 +151,23 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                 let colours = &t.colors;
                 (ui.painter()).rect_filled(ctx.content_rect(), 0.0, colours.photo_surround);
                 ui.painter().rect_filled(PANEL, 0.0, colours.panel);
-                let pickers = tools::Pickers {
+                let pickers = tool_panel::Pickers {
                     drawn: &["sample"],
                     on: scene.mirror.active(),
                     enabled: true,
                     why: None,
-                    ..tools::Pickers::NONE
+                    ..tool_panel::Pickers::NONE
                 };
                 let state = &scene.values.tools[0];
                 let changes = ui
                     .scope_builder(UiBuilder::new().max_rect(PANEL), |ui| {
-                        tools::section(
+                        tool_panel::section(
                             ui,
                             &Sample,
                             state,
-                            tools::Head {
+                            tool_panel::Head {
                                 open: true,
-                                ..tools::Head::default()
+                                ..tool_panel::Head::default()
                             },
                             &Panels::default(),
                             &|_: &str| false,

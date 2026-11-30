@@ -208,7 +208,7 @@ pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static
                 }
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let shell = &side.shell;
-                let panels = tools::Panels::default();
+                let panels = tool_panel::Panels::default();
                 let (settings, words) = (shell.to_settings(&ctx), translator(&ctx));
                 let mut commands = Vec::new();
                 let mut cx = utility::Context {
@@ -226,7 +226,7 @@ pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static
                     false,
                     true,
                     None,
-                    &tools::Pickers::NONE,
+                    &tool_panel::Pickers::NONE,
                     &mut |_, _, _| {},
                 );
                 for change in scopes {
@@ -306,7 +306,7 @@ pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'sta
         .build_ui_state(
             |ui, editing: &mut Editing| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let panels = tools::Panels::default();
+                let panels = tool_panel::Panels::default();
                 let (shell, mirror) = (&editing.shell, &editing.mirror);
                 let (settings, state) = editing_state(ui.ctx(), shell, mirror);
                 let tab = edit_tab(
@@ -440,7 +440,7 @@ pub(super) fn tools_panel_in(
                 }
                 ui.spacing_mut().item_spacing.y = 0.0;
                 editing.shell.announce(ui);
-                let panels = tools::Panels::default();
+                let panels = tool_panel::Panels::default();
                 let (shell, mirror) = (&editing.shell, &editing.mirror);
                 let revealed = shell.revealing();
                 let (settings, state) = editing_state(&ctx, shell, mirror);
@@ -1018,9 +1018,9 @@ pub(super) fn bench_in(
                         // tool.
                         let revealed = bench.shell.revealing();
                         let shown = ExportShown {
-                            head: tools::Head {
+                            head: tool_panel::Head {
                                 open: bench.shell.section_open(&export::definition().tool),
-                                ..tools::Head::default()
+                                ..tool_panel::Head::default()
                             },
                             shown: export::Shown {
                                 summary: export::SUMMARY_OPEN,
@@ -1063,7 +1063,7 @@ pub(super) fn bench_in(
                         };
                         let export = &mut bench.export;
                         let mut shown = PhotosShown {
-                            collections: tools::Head::default(),
+                            collections: tool_panel::Head::default(),
                             styles: None,
                             metadata: None,
                             info: None,

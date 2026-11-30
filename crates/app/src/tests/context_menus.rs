@@ -186,8 +186,9 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
     };
     assert_eq!((tool, action), ("flip", "rotate_cw"));
     let image = mirror.photo.image();
-    let read = tools::published(mirror.tools(), &mirror.values.tools, tool, action, &image);
-    let writes = tools::action_writes(mirror.tools(), tool, action, &values, &read, &image, false);
+    let read = tool_panel::published(mirror.tools(), &mirror.values.tools, tool, action, &image);
+    let writes =
+        tool_panel::action_writes(mirror.tools(), tool, action, &values, &read, &image, false);
     assert_eq!(writes.len(), 1, "{writes:?}");
     assert_eq!((writes[0].0, writes[0].2), ("orientation", true));
 }

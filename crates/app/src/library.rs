@@ -36,7 +36,7 @@ use eframe::egui::{self, Align, Layout, Rect, Sense, UiBuilder, pos2, vec2};
 
 use crate::folder::Folder;
 use crate::recents::OpenKind;
-use crate::tools::{Head, Pressed};
+use crate::tool_panel::{Head, Pressed};
 use crate::utility::{Context, UtilityTool};
 use crate::{export, reveal};
 

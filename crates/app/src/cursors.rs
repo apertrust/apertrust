@@ -383,7 +383,7 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
 /// tool's section closing ([`closed`]), `open` saying whether a tool's section is open as
 /// it is toggled. The Colour picker's stays on as built.
 pub fn ended_by(
-    change: &crate::tools::Change,
+    change: &crate::tool_panel::Change,
     active: Option<PickerRef>,
     open: impl Fn(&str) -> bool,
 ) -> Option<Ended> {
@@ -391,7 +391,7 @@ pub fn ended_by(
         return None;
     };
     match change {
-        crate::tools::Change::Toggle { tool, .. } if open(tool) => closed(tool, active),
+        crate::tool_panel::Change::Toggle { tool, .. } if open(tool) => closed(tool, active),
         change => changed_by(change)
             .filter(|tool| *tool != on)
             .map(|tool| Ended::Tool(tool.to_owned())),
@@ -425,8 +425,8 @@ pub fn closed(tool: &str, active: Option<PickerRef>) -> Option<Ended> {
 }
 
 /// The tool whose control `change` changes.
-fn changed_by(change: &crate::tools::Change) -> Option<&'static str> {
-    use crate::tools::Change;
+fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
+    use crate::tool_panel::Change;
     match change {
         Change::Set { tool, .. }
         | Change::Reset { tool, .. }
@@ -1613,7 +1613,7 @@ mod tests {
         );
         assert_eq!(ending_of(&preset, "temperature"), None);
 
-        use crate::tools::Change;
+        use crate::tool_panel::Change;
         let change = |tool| Change::Reset {
             tool,
             control: "exposure",

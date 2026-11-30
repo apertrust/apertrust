@@ -2199,9 +2199,9 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
                     commands: &mut scene.commands,
                 };
                 let mut tool = crate::history::HistoryTool { alone: true };
-                let head = crate::tools::Head {
+                let head = crate::tool_panel::Head {
                     open: true,
-                    ..crate::tools::Head::default()
+                    ..crate::tool_panel::Head::default()
                 };
                 let rows = |ui: &mut eframe::egui::Ui| crate::utility::rows(ui, &mut tool, &mut cx);
                 let (_, (_, asked)) = crate::history::tab(ui, head, false, rows, |_| {});

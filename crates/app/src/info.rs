@@ -369,7 +369,7 @@ fn show(ui: &mut Ui, card: Option<&Card>, words: &Translator) {
     let height = 2.0 * LINE + gap + well_top + 3.0 * LINE + t.spacing.s + t.sizes.panel_line;
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
-    let title = crate::tools::title(words, ID);
+    let title = crate::tool_panel::title(words, ID);
     response.widget_info(|| WidgetInfo::labeled(Role::Region, true, &title));
     let said = card.said.clone();
     ui.ctx()
