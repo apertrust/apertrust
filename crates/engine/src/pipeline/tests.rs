@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_plugin::{
-    Binding, Domain, Extent, Geometry, Kind, Manifest, Param, PassKind, Prepared, Schema, Scratch,
-    Slot, Value,
+    Binding, Domain, Extent, Geometry, ImageContext, Kind, Manifest, NotPorted, Operation, Param,
+    PassKind, Prepared, Schema, Scratch, Slot, Stage, Strips, Value,
 };
 
 use super::*;

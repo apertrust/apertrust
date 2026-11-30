@@ -125,6 +125,8 @@ fn has_whole_image_passes(op: &PlannedOperation) -> bool {
 /// passes first, then those that read only scratch, then the rest, so every tile runs
 /// the first, the last tile the second, and the last round the rest. Otherwise it runs
 /// over the whole image, with every operation before it.
+///
+/// [`Operation::tiles_whole_image_passes`]: apertrust_plugin::Operation::tiles_whole_image_passes
 pub(crate) fn takes_a_first_round(op: &PlannedOperation) -> bool {
     let order = |pass: &Pass| match pass.kind {
         PassKind::Reduction if reads_the_whole_image(pass) => 0,
@@ -660,6 +662,8 @@ pub(crate) fn at_scale(extent: [u32; 2], scale: f64) -> [u32; 2] {
 /// operation whose results they are, take their region's (`as_region`), whose output
 /// is after them all; `regions` gives it every stage, a detail's start and its tiles
 /// take it from there ([`DetailStart::scale`]).
+///
+/// [`DetailStart::scale`]: super::builder::DetailStart::scale
 pub(super) fn detail_scale(extent: [u32; 2], scale: f64, as_region: Option<AsRegion>) -> f32 {
     match as_region {
         Some(region) => region.scale,
