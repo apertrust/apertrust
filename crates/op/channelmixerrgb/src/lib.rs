@@ -76,24 +76,10 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// darktable's `COLOR_MIN` to `COLOR_MAX` for the mixer, and the range of colourfulness,
 /// brightness and grey.
 const fn coefficient(name: &'static str, default: f32) -> Param {
-    float(name, default, -2.0, 2.0)
-}
-
-const fn flag(name: &'static str, default: bool) -> Param {
-    Param {
-        name,
-        kind: Kind::Bool { default },
-    }
+    Param::float(name, default, -2.0, 2.0)
 }
 
 const fn choice(name: &'static str, default: u32, choices: &'static [&'static str]) -> Param {
@@ -146,12 +132,12 @@ static SCHEMA: Schema = Schema {
         coefficient("grey_0", 0.0),
         coefficient("grey_1", 0.0),
         coefficient("grey_2", 0.0),
-        flag("normalize_R", false),
-        flag("normalize_G", false),
-        flag("normalize_B", false),
-        flag("normalize_sat", false),
-        flag("normalize_light", false),
-        flag("normalize_grey", false),
+        Param::flag("normalize_R", false),
+        Param::flag("normalize_G", false),
+        Param::flag("normalize_B", false),
+        Param::flag("normalize_sat", false),
+        Param::flag("normalize_light", false),
+        Param::flag("normalize_grey", false),
         choice("illuminant", 2, ILLUMINANTS),
         choice(
             "illum_fluo",
@@ -170,11 +156,11 @@ static SCHEMA: Schema = Schema {
             1,
             &["linear_bradford", "cat16", "full_bradford", "xyz", "rgb"],
         ),
-        float("x", 0.333, -0.1, 1.2),
-        float("y", 0.333, 0.0001, 2.0),
-        float("temperature", 5003.0, 1667.0, 25000.0),
-        float("gamut", 1.0, 0.0, 12.0),
-        flag("clip", true),
+        Param::float("x", 0.333, -0.1, 1.2),
+        Param::float("y", 0.333, 0.0001, 2.0),
+        Param::float("temperature", 5003.0, 1667.0, 25000.0),
+        Param::float("gamut", 1.0, 0.0, 12.0),
+        Param::flag("clip", true),
         choice("version", 2, &["v1", "v2", "v3"]),
     ],
 };

@@ -77,25 +77,18 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// A luminance or chroma offset, darktable's -1 to 1, default 0.
 const fn offset(name: &'static str) -> Param {
-    float(name, 0.0, -1.0, 1.0)
+    Param::float(name, 0.0, -1.0, 1.0)
 }
 
 /// A colour wheel's chroma, 0 to 1, and hue, 0° to 360°.
 const fn chroma(name: &'static str) -> Param {
-    float(name, 0.0, 0.0, 1.0)
+    Param::float(name, 0.0, 0.0, 1.0)
 }
 
 const fn hue(name: &'static str) -> Param {
-    float(name, 0.0, 0.0, 360.0)
+    Param::float(name, 0.0, 0.0, 360.0)
 }
 
 /// darktable `dt_iop_colorbalancergb_params_t` version 5, by its field names, in its
@@ -116,9 +109,9 @@ static SCHEMA: Schema = Schema {
         offset("global_Y"),
         chroma("global_C"),
         hue("global_H"),
-        float("shadows_weight", 1.0, 0.0, 3.0),
-        float("white_fulcrum", 0.0, -16.0, 16.0),
-        float("highlights_weight", 1.0, 0.0, 3.0),
+        Param::float("shadows_weight", 1.0, 0.0, 3.0),
+        Param::float("white_fulcrum", 0.0, -16.0, 16.0),
+        Param::float("highlights_weight", 1.0, 0.0, 3.0),
         offset("chroma_shadows"),
         offset("chroma_highlights"),
         offset("chroma_global"),
@@ -127,14 +120,14 @@ static SCHEMA: Schema = Schema {
         offset("saturation_highlights"),
         offset("saturation_midtones"),
         offset("saturation_shadows"),
-        float("hue_angle", 0.0, -180.0, 180.0),
+        Param::float("hue_angle", 0.0, -180.0, 180.0),
         offset("brilliance_global"),
         offset("brilliance_highlights"),
         offset("brilliance_midtones"),
         offset("brilliance_shadows"),
-        float("mask_grey_fulcrum", 0.1845, 0.0, 1.0),
+        Param::float("mask_grey_fulcrum", 0.1845, 0.0, 1.0),
         offset("vibrance"),
-        float("grey_fulcrum", 0.1845, 0.0, 1.0),
+        Param::float("grey_fulcrum", 0.1845, 0.0, 1.0),
         offset("contrast"),
         Param {
             name: "saturation_formula",

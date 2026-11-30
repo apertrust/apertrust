@@ -216,6 +216,22 @@ impl Schema {
 }
 
 impl Param {
+    /// A number in `min..=max`, `default` at first.
+    pub const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Self {
+        Self {
+            name,
+            kind: Kind::Float { default, min, max },
+        }
+    }
+
+    /// An on or off switch, `default` at first.
+    pub const fn flag(name: &'static str, default: bool) -> Self {
+        Self {
+            name,
+            kind: Kind::Bool { default },
+        }
+    }
+
     pub fn default(&self) -> Value {
         match self.kind {
             Kind::Float { default, .. } => Value::Float(default),

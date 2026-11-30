@@ -74,17 +74,6 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float {
-            default,
-            min: 0.0,
-            max: 1.0,
-        },
-    }
-}
-
 const fn nodes(name: &'static str) -> Param {
     Param {
         name,
@@ -112,8 +101,8 @@ macro_rules! schema_params {
     ($(($c:literal, $k:literal, $default:literal)),* ; $($rest:expr),* $(,)?) => {
         [
             $(
-                float(concat!("curve_nodes_", $c, "_", $k, "_x"), $default),
-                float(concat!("curve_nodes_", $c, "_", $k, "_y"), $default),
+                Param::float(concat!("curve_nodes_", $c, "_", $k, "_x"), $default, 0.0, 1.0),
+                Param::float(concat!("curve_nodes_", $c, "_", $k, "_y"), $default, 0.0, 1.0),
             )*
             $($rest),*
         ]

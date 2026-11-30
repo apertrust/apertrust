@@ -63,20 +63,13 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// A primary's attenuation, 0 to 0.99, and rotation, ±0.4 radians.
 const fn inset(name: &'static str) -> Param {
-    float(name, 0.0, 0.0, 0.99)
+    Param::float(name, 0.0, 0.0, 0.99)
 }
 
 const fn rotation(name: &'static str) -> Param {
-    float(name, 0.0, -0.4, 0.4)
+    Param::float(name, 0.0, -0.4, 0.4)
 }
 
 /// darktable `dt_iop_sigmoid_params_t` version 3, by its field names, in its order, with
@@ -84,10 +77,10 @@ const fn rotation(name: &'static str) -> Param {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("middle_grey_contrast", 1.5, 0.1, 10.0),
-        float("contrast_skewness", 0.0, -1.0, 1.0),
-        float("display_white_target", 100.0, 20.0, 1600.0),
-        float("display_black_target", 0.0152, 0.0, 15.0),
+        Param::float("middle_grey_contrast", 1.5, 0.1, 10.0),
+        Param::float("contrast_skewness", 0.0, -1.0, 1.0),
+        Param::float("display_white_target", 100.0, 20.0, 1600.0),
+        Param::float("display_black_target", 0.0152, 0.0, 15.0),
         Param {
             name: "color_processing",
             kind: Kind::Choice {
@@ -95,14 +88,14 @@ static SCHEMA: Schema = Schema {
                 choices: &["per_channel", "rgb_ratio"],
             },
         },
-        float("hue_preservation", 100.0, 0.0, 100.0),
+        Param::float("hue_preservation", 100.0, 0.0, 100.0),
         inset("red_inset"),
         rotation("red_rotation"),
         inset("green_inset"),
         rotation("green_rotation"),
         inset("blue_inset"),
         rotation("blue_rotation"),
-        float("purity", 0.0, 0.0, 1.0),
+        Param::float("purity", 0.0, 0.0, 1.0),
         Param {
             name: "base_primaries",
             kind: Kind::Choice {

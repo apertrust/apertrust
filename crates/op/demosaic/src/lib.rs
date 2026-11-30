@@ -120,13 +120,6 @@ fn method(name: &str) -> u32 {
         .expect("a method of METHODS") as u32
 }
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// darktable `dt_iop_demosaic_params_t` version 6, with its ranges and defaults.
 static SCHEMA: Schema = Schema {
     version: 1,
@@ -138,7 +131,7 @@ static SCHEMA: Schema = Schema {
                 choices: &["no", "local", "full", "both"],
             },
         },
-        float("median_thrs", 0.0, 0.0, 1.0),
+        Param::float("median_thrs", 0.0, 0.0, 1.0),
         Param {
             name: "color_smoothing",
             kind: Kind::Choice {
@@ -166,10 +159,10 @@ static SCHEMA: Schema = Schema {
                 ],
             },
         },
-        float("dual_thrs", 0.2, 0.0, 1.0),
-        float("cs_radius", 0.0, 0.0, 1.5),
-        float("cs_thrs", 0.4, 0.0, 1.0),
-        float("cs_boost", 0.0, 0.0, 1.5),
+        Param::float("dual_thrs", 0.2, 0.0, 1.0),
+        Param::float("cs_radius", 0.0, 0.0, 1.5),
+        Param::float("cs_thrs", 0.4, 0.0, 1.0),
+        Param::float("cs_boost", 0.0, 0.0, 1.5),
         Param {
             name: "cs_iter",
             kind: Kind::Int {
@@ -178,7 +171,7 @@ static SCHEMA: Schema = Schema {
                 max: 25,
             },
         },
-        float("cs_center", 0.0, 0.0, 1.0),
+        Param::float("cs_center", 0.0, 0.0, 1.0),
         Param {
             name: "cs_enabled",
             kind: Kind::Bool { default: false },

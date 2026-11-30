@@ -88,19 +88,12 @@ pub const COLOURS: [&str; NODES] = [
     "red", "orange", "yellow", "green", "cyan", "blue", "lavender", "magenta",
 ];
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 const fn saturation(name: &'static str) -> Param {
-    float(name, 1.0, 0.0, 2.0)
+    Param::float(name, 1.0, 0.0, 2.0)
 }
 
 const fn hue(name: &'static str) -> Param {
-    float(name, 0.0, -180.0, 180.0)
+    Param::float(name, 0.0, -180.0, 180.0)
 }
 
 /// darktable `dt_iop_colorequal_params_t` version 4, by its field names, in its order,
@@ -108,12 +101,12 @@ const fn hue(name: &'static str) -> Param {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("threshold", 0.1, 0.0, 0.3),
-        float("smoothing_hue", 1.0, 0.05, 2.0),
-        float("contrast", 0.0, -1.0, 1.0),
-        float("white_level", 1.0, -2.0, 16.0),
-        float("chroma_size", 1.5, 1.0, 10.0),
-        float("param_size", 1.0, 1.0, 128.0),
+        Param::float("threshold", 0.1, 0.0, 0.3),
+        Param::float("smoothing_hue", 1.0, 0.05, 2.0),
+        Param::float("contrast", 0.0, -1.0, 1.0),
+        Param::float("white_level", 1.0, -2.0, 16.0),
+        Param::float("chroma_size", 1.5, 1.0, 10.0),
+        Param::float("param_size", 1.0, 1.0, 128.0),
         Param {
             name: "use_filter",
             kind: Kind::Bool { default: true },
@@ -142,7 +135,7 @@ static SCHEMA: Schema = Schema {
         saturation("bright_blue"),
         saturation("bright_lavender"),
         saturation("bright_magenta"),
-        float("hue_shift", 0.0, -23.0, 23.0),
+        Param::float("hue_shift", 0.0, -23.0, 23.0),
     ],
 };
 

@@ -30,8 +30,8 @@ use std::f32::consts::PI;
 
 use apertrust_color::RgbSpace;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -75,21 +75,14 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// A hue, in radians, darktable's -π to π (as f32), default 0.
 const fn hue(name: &'static str) -> Param {
-    float(name, 0.0, -PI, PI)
+    Param::float(name, 0.0, -PI, PI)
 }
 
 /// A primary's purity, darktable's 0.01 to 5, default 1.
 const fn purity(name: &'static str) -> Param {
-    float(name, 1.0, 0.01, 5.0)
+    Param::float(name, 1.0, 0.01, 5.0)
 }
 
 /// darktable `dt_iop_primaries_params_t` version 1, by its field names, in its order,
@@ -98,7 +91,7 @@ static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
         hue("achromatic_tint_hue"),
-        float("achromatic_tint_purity", 0.0, 0.0, 0.99),
+        Param::float("achromatic_tint_purity", 0.0, 0.0, 0.99),
         hue("red_hue"),
         purity("red_purity"),
         hue("green_hue"),
@@ -159,6 +152,8 @@ impl Operation for Primaries {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_plugin::Kind;
+
     use super::*;
 
     #[test]
