@@ -520,8 +520,8 @@ pub enum Command {
     /// still runs cancelled first. Told by [`Event::Batch`]. A batch the session does not
     /// remember, of the latest 64, refused ([`SessionError::UnknownBatch`]).
     UndoBatch { batch: BatchId },
-    /// The History tab's eye, held (decision 78): the live frame shows the tool as if it
-    /// were reset while `hidden`, off for a switched tool and at its defaults for one
+    /// A view-only peek, for H's planned peek (decision 78; the History tab's rocker sends
+    /// [`Command::Enable`]): the live frame shows the tool as if it were reset while `hidden`, off for a switched tool and at its defaults for one
     /// every photo runs, whose operation is never skipped; with `hidden` false, as the edit
     /// has it again. View state, as [`Command::Resize`] is, never a command on the edit: no
     /// history step, nothing written, no export, still or thumbnail changed, a gesture
@@ -550,7 +550,7 @@ pub enum Command {
     /// after it turns on and each after its region moves, a drag's one gesture. Answered by
     /// [`Event::Picker`]; `On` refused before the photo is live ([`SessionError::NotLive`]),
     /// for a tool's picker on a photo open for viewing only ([`SessionError::ViewOnly`]) or
-    /// while the History tab's eye hides a tool ([`SessionError::Hidden`]),
+    /// while `Hide` hides a tool ([`SessionError::Hidden`]),
     /// and for a picker no tool declares ([`SessionError::UnknownPicker`]); a point, an
     /// area, a switch or a reset with no picker on ([`SessionError::NoPicker`]); a
     /// switch, a point for an area picker or an area for a point picker, of a tool's
@@ -1375,7 +1375,7 @@ pub struct Values {
     pub through: u64,
     /// The photo as the edit shows it in the live frame, at full resolution: the developed
     /// image, turned and mirrored where its orientation says (decision 16), unless the
-    /// History tab's eye hides Orientation, which the viewport fits.
+    /// `Hide` hides Orientation, which the viewport fits.
     pub extent: [u32; 2],
     /// Whether the photo is live (decision 77): false from its `Opened` until its raw is
     /// decoded and uploaded, while every command on the edit is refused
@@ -1433,7 +1433,7 @@ pub struct ToolState {
     /// (decision 115): a tool turned off holding the person's changes is not
     /// `always_on`, not `enabled`, and `edited`; one on at its defaults is not `edited`.
     pub edited: bool,
-    /// Whether the History tab's eye hides it from the view ([`Command::Hide`]): the live
+    /// Whether `Hide` hides it from the view ([`Command::Hide`]): the live
     /// frame shows it as if it were reset, while its controls, `enabled` and `edited` stay
     /// the edit's.
     pub hidden: bool,
@@ -1793,7 +1793,7 @@ pub enum SessionError {
     #[error("the colour picker takes only {}", kind_words(.takes))]
     OneKind { takes: apertrust_tools::PickerKind },
     /// [`PickerCommand::On`] or [`PickerCommand::Once`] named a tool's picker while the
-    /// History tab's eye hides a tool ([`Command::Hide`]): its reading would be the view's,
+    /// `Hide` hides a tool ([`Command::Hide`]): its reading would be the view's,
     /// not the edit's, and what it wrote would reach the edit and its exports (decision 78).
     #[error("a tool is hidden in the view")]
     Hidden,
@@ -3661,7 +3661,7 @@ struct Open {
     /// stores (`ProcessingTool::remember`, decision 27): White balance's user-modified
     /// coefficients. Gone with the photo.
     memories: BTreeMap<&'static str, Controls>,
-    /// The tools the History tab's eye hides from the live frame ([`Command::Hide`]):
+    /// The tools `Hide` hides from the live frame ([`Command::Hide`]):
     /// view state, never in the edit, gone with the photo.
     hidden: BTreeSet<&'static str>,
     /// Whether counting the raw's histogram failed, reported once for the photo
@@ -4838,14 +4838,14 @@ impl Engine {
             .is_some_and(|detail| detail.pending)
     }
 
-    /// Whether the History tab's eye hides any tool of the open photo, while which a
-    /// tool's picker measures and applies nothing (decision 78).
+    /// Whether `Hide` hides any tool of the open photo, while which a tool's picker measures
+    /// and applies nothing (decision 78).
     fn hiding(&self) -> bool {
         (self.open.as_ref()).is_some_and(|open| !open.hidden.is_empty())
     }
 
-    /// The History tab's eye on `tool` ([`Command::Hide`]): whether the open photo's
-    /// hidden tools changed; none with no photo open. A tool the session lacks is
+    /// [`Command::Hide`] on `tool`: whether the open photo's hidden tools changed; none
+    /// with no photo open. A tool the session lacks is
     /// refused.
     fn hide(&mut self, tool: &str, hidden: bool) -> Result<bool, SessionError> {
         let id = edit::tool(&self.tools, tool)?.definition().tool.id;
@@ -4916,7 +4916,7 @@ impl Engine {
             return;
         };
         let now = open.orientation();
-        // An opening photo's orientation, the eye hiding Orientation as it opens, is the one
+        // An opening photo's orientation, `Hide` hiding Orientation as it opens, is the one
         // it goes live in: no turn of the view, which a failed open leaves as asked.
         if now != open.oriented && open.input.is_some() {
             let centre = crate::view::reoriented(self.view.centre, open.oriented, now);
@@ -7073,7 +7073,7 @@ impl Engine {
         events: &mut Vec<Event>,
     ) -> Result<Option<Frame>, SessionError> {
         let mut reduced = false;
-        // A tool's picker measures nothing while the eye hides a tool (decision 78).
+        // A tool's picker measures nothing while `Hide` hides a tool (decision 78).
         if !self.pickers.probing() || self.hiding() {
             return self.render_frame(since, dragging, events, false, &mut reduced);
         }
@@ -7274,7 +7274,7 @@ impl Engine {
             return Ok(None);
         };
         let pipe = Pipe::Viewport { width, height };
-        // The edit as shown, the tools the eye hides as if reset.
+        // The edit as shown, the tools `Hide` hides as if reset.
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
         let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
         for (tool, source) in bound.failed {
@@ -7839,7 +7839,7 @@ fn frame_line(wall: Duration, timings: &Timings, submissions: Submissions) -> St
 
 impl Open {
     /// The orientation the live frame shows the photo in: Orientation's option in its edit,
-    /// a tool the eye hides as if reset, the photo's own at auto (decision 99); not turned
+    /// a tool `Hide` hides as if reset, the photo's own at auto (decision 99); not turned
     /// at all while the tool is off, its operation left out (decision 115).
     fn orientation(&self) -> crate::view::Orientation {
         use apertrust_tools::orientation::{FLIP, ORIENTATION, Orientation};
@@ -7876,7 +7876,7 @@ impl Open {
         edit
     }
 
-    /// The edit as the live frame shows it: each tool the History tab's eye hides as if
+    /// The edit as the live frame shows it: each tool `Hide` hides as if
     /// it were reset, off where switched and at its defaults where every photo runs it, its
     /// operation still planned (decision 78); the edit itself where none is hidden.
     fn shown(&self) -> Cow<'_, Edit> {
@@ -8125,7 +8125,7 @@ impl Open {
             }
         }
         // The edit's instances as the live frame shows them, every tool's that binds and
-        // the eye does not hide, as the render plans them.
+        // `Hide` does not hide, as the render plans them.
         let instances = edit::instances(&self.shown(), operations, tools, &self.image).instances;
         let extent = pipeline::extent(&instances, &self.image)
             .unwrap_or([self.image.width, self.image.height]);
@@ -10695,7 +10695,7 @@ mod tests {
     }
 
     /// The rendered thumbnail renders the edit as its file holds it: with Exposure hidden
-    /// by the History tab's eye, so the frame shows manual mode, automatic mode set still
+    /// by `Hide`, so the frame shows manual mode, automatic mode set still
     /// counts the raw's histogram, and the thumbnail's plan applies it (decision 87).
     #[test]
     fn automatic_mode_on_a_hidden_tool_still_counts_for_the_thumbnail() {

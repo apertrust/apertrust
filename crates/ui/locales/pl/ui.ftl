@@ -1550,6 +1550,7 @@ history-released = { $control }: zwolniono
 history-auto = { $control }: ustawione przez Auto
 history-on = Wł.
 history-off = Wył.
+history-applied = Zastosowano
 history-points =
     { $count ->
         [one] { $count } punkt
@@ -1557,8 +1558,6 @@ history-points =
         [many] { $count } punktów
        *[other] { $count } punktu
     }
-history-peek = Przytrzymaj, aby zobaczyć zdjęcie bez narzędzia: { $tool }
-history-peek-tip = Przytrzymaj, aby zobaczyć zdjęcie bez narzędzia: { $tool }. Nic nie jest zapisywane
 
 ## Krzywa
 

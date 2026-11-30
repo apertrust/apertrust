@@ -1276,7 +1276,7 @@ impl Applied {
     /// What screen readers hear of it: its rocker's description, and the header's of an
     /// always-on tool, whose rocker is no button, "Always applied"; the header says "Not
     /// applied" itself for one the photo does not run (`Section::not_applied`).
-    fn words(self) -> Option<&'static str> {
+    pub(crate) fn words(self) -> Option<&'static str> {
         match self {
             Applied::AtDefaults => Some("section-rocker-at-defaults"),
             Applied::WithChanges => Some("section-rocker-with-changes"),

@@ -576,7 +576,7 @@ pub fn chosen(action: ViewerBarAction) -> Option<ZoomStep> {
 }
 
 /// The orientation the live frame shows the photo of `image` in, from its `values`:
-/// Orientation's, the photo's own at auto and while the History tab's eye hides the tool,
+/// Orientation's, the photo's own at auto and while `Hide` hides the tool,
 /// which then renders as if reset (decision 78), and not turned at all while the tool is
 /// off, its operation left out (decision 115). The session maps its view through a change
 /// of it with the same [`reoriented`] (decision 99).

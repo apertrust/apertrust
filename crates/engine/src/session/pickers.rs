@@ -366,7 +366,7 @@ impl Pickers {
         }
     }
 
-    /// A tool picker's reading that arrived while the History tab's eye hides a tool,
+    /// A tool picker's reading that arrived while `Hide` hides a tool,
     /// not applied: its application, `due`, waits, the newest of it and any due already
     /// kept, and what it read is measured again (decision 78).
     fn wait(&mut self, due: Option<Due>) {
@@ -789,7 +789,7 @@ impl Engine {
             if let Some(view_only) = &open.view_only {
                 return Err(SessionError::ViewOnly(view_only.clone()));
             }
-            // What it would read is the view's while the eye hides a tool, and it writes
+            // What it would read is the view's while `Hide` hides a tool, and it writes
             // the edit (decision 78).
             if !open.hidden.is_empty() {
                 return Err(SessionError::Hidden);
@@ -970,7 +970,7 @@ impl Engine {
             self.picker_off(events);
             return Ok(unapplied);
         }
-        // No reading applies while the History tab's eye hides a tool (decision 78).
+        // No reading applies while `Hide` hides a tool (decision 78).
         if self.hiding() {
             return Ok(unapplied);
         }
@@ -1228,7 +1228,7 @@ impl Engine {
     /// Where it reads what it read last, a reading due is not, and a release completes
     /// the gesture with the values already written.
     pub(super) fn probe_alone(&mut self, events: &mut Vec<Event>) {
-        // Nothing measured while the eye hides a tool: its reading would be the view's.
+        // Nothing measured while `Hide` hides a tool: its reading would be the view's.
         if !self.pickers.probing() || self.hiding() {
             return;
         }
@@ -1714,7 +1714,7 @@ impl Engine {
     }
 
     /// The maps between the open photo's coordinates and its original image's, as its
-    /// edit gives them in the live frame, the tools the eye hides as if reset.
+    /// edit gives them in the live frame, the tools `Hide` hides as if reset.
     fn geometries(&self) -> Result<Geometries, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);

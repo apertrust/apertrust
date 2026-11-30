@@ -2325,13 +2325,12 @@ struct Shell {
     /// ([`App::follow_cursors`]).
     pick_why: Option<String>,
     pick_photo: Option<PathBuf>,
+    /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
+    /// peek), whose picks wait for it, kept up to date as `pick_why` is.
+    pick_hidden: Option<&'static str>,
     /// Whether a widget had the keys as the last frame ended, whose Escape this frame's is
     /// ([`Shell::find_keys`]).
     escape_kept: bool,
-    /// The tool the History tab's eye has hidden while it is held ([`Shell::peek`]), and
-    /// the open of the photo it hid it on.
-    peeking: Option<&'static str>,
-    peeked_on: Option<u64>,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -2481,9 +2480,8 @@ impl Shell {
             cursors: cursors::Mode::new(),
             pick_why: None,
             pick_photo: None,
+            pick_hidden: None,
             escape_kept: false,
-            peeking: None,
-            peeked_on: None,
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
@@ -3441,7 +3439,8 @@ impl Shell {
     /// Carries out what the History section's header and list asked for beyond the
     /// session's commands: its header's toggle, and a tool's section opened ([`Shell::reveal`]),
     /// as Shift-click on a step asks; returns the registry action its ↺ or ⋯ ran, Reset Edit
-    /// or one of its items, run as its button runs it. The eye held is [`Shell::peek`]'s.
+    /// or one of its items, run as its button runs it. The rocker's toggle is sent as its
+    /// tool's rocker's change ([`edit_tab`]).
     fn history_asked(
         &mut self,
         pressed: Vec<tools::Pressed>,
@@ -3527,33 +3526,6 @@ impl Shell {
             StepItem::Compress => Some(Command::Compress { up_to: step }),
             StepItem::Truncate => Some(Command::Truncate { after: step }),
         }
-    }
-
-    /// What the History tab's eye holds this frame, `held`, the tool it shows the photo
-    /// without (`history::Action::Peek`), none where it is let go, its line or tab gone, or
-    /// the window lost the focus: the `Hide` commands that show the tool hidden until now
-    /// and hide the one held, view state with nothing to save; none where it is the same.
-    /// So nothing stays hidden once the eye is let go. `photo` is the open of the mirror's
-    /// photo: another, or none, hides nothing, as the session shows every tool of a photo
-    /// as it opens, so the first hold there sends `Hide`.
-    fn peek(&mut self, held: Option<&'static str>, photo: Option<u64>) -> Vec<Command> {
-        if self.peeked_on != photo {
-            self.peeking = None;
-            self.peeked_on = photo;
-        }
-        if held == self.peeking {
-            return Vec::new();
-        }
-        let hide = |tool: &str, hidden| Command::Hide {
-            tool: tool.to_owned(),
-            hidden,
-        };
-        let shown = self.peeking.take().map(|tool| hide(tool, false));
-        self.peeking = held;
-        shown
-            .into_iter()
-            .chain(held.map(|tool| hide(tool, true)))
-            .collect()
     }
 
     /// Whether the tab shown lists the tool a History line opened, which its sections
@@ -4662,7 +4634,7 @@ impl Shell {
         let words = translator(ctx);
         let cx = cursors::Context {
             why: self.pick_why.as_deref(),
-            hidden: self.peeking,
+            hidden: self.pick_hidden,
             settings: &self.tool_settings,
             photo: self.pick_photo.as_deref(),
             words: &words,
@@ -4697,7 +4669,7 @@ impl Shell {
         let words = translator(ctx);
         let cx = cursors::Context {
             why: self.pick_why.as_deref(),
-            hidden: self.peeking,
+            hidden: self.pick_hidden,
             settings: &self.tool_settings,
             photo: self.pick_photo.as_deref(),
             words: &words,
@@ -5229,7 +5201,7 @@ impl Shell {
     /// places that view as the session would in its room, the photo's extent and the size
     /// last `sent`, since a view the session clamps to the one it shows is answered with no
     /// report. A turn or a flip the session reports for the live photo, Orientation's, its
-    /// undo or the History tab's eye, maps the centre through it, whatever change of it is
+    /// undo or `Hide`, maps the centre through it, whatever change of it is
     /// still pending ([`zoom::Reported`]). Nothing else moves it: the clamp to the room
     /// drawn and a size held while the window resizes only place what is drawn.
     fn follow_photo(
@@ -7408,6 +7380,8 @@ impl App {
         let why = controls_opening(&self.mirror, &words);
         self.shell.pick_why = why.or_else(|| view_only_words(&self.mirror, &words));
         self.shell.pick_photo = self.mirror.photo.asked().map(Path::to_owned);
+        let mut tools = self.mirror.values.tools.iter();
+        self.shell.pick_hidden = tools.find(|state| state.hidden).map(|state| state.tool);
     }
 
     /// Does what the person's choice of a cursor this frame asks of the pickers (decision
@@ -7923,15 +7897,6 @@ impl App {
         // The preview is the tool's feedback: asked while it is open and shown.
         let open = self.shell.section_open(&export::definition().tool);
         self.preview_export(photos.exported && open);
-        let held = tab.history.iter().find_map(|action| match action {
-            history::Action::Peek(tool) => Some(*tool),
-            _ => None,
-        });
-        // View state, no change to the edit: nothing to save or wait for. No eye is held on
-        // a tab without History.
-        for command in self.shell.peek(held, self.mirror.photo.open()) {
-            self.session.send(command);
-        }
         let asked = self
             .shell
             .history_asked(tab.pressed, &tab.history, ui.ctx());
@@ -11581,7 +11546,8 @@ struct EditTab {
     /// The processing tools', their headers' among them, and the page drawer's rows of the
     /// utilities' pages.
     changes: Vec<Change>,
-    /// History's list's: the eye held and a tool opened.
+    /// History's list's: a tool opened, a step's menu and the rocker's toggle, which is in
+    /// `changes` too.
     history: Vec<history::Action>,
     /// What the utilities' headers asked for beyond their own: History's toggle, and the
     /// registry actions ↺ and ⋯ run.
@@ -11653,6 +11619,7 @@ fn edit_tab(
         tab.pressed = pressed;
         tab.changes = changes;
         tab.history = actions;
+        tab.changes.extend(rocker_toggles(&tab.history));
         return tab;
     }
     // The values shown just after a switch: drawn as a live photo's, saying nothing new,
@@ -11687,7 +11654,18 @@ fn edit_tab(
         others,
     );
     (tab.scopes, tab.changes, tab.pressed, tab.history) = drawn;
+    tab.changes.extend(rocker_toggles(&tab.history));
     tab
+}
+
+/// The History tab's rocker's toggles among `actions` (decision 115), each the change its
+/// tool's rocker makes, `Enable`, so [`App::change`] sends it, shows it at once and says it
+/// as it does the rocker's.
+fn rocker_toggles(actions: &[history::Action]) -> impl Iterator<Item = Change> + '_ {
+    actions.iter().filter_map(|action| match *action {
+        history::Action::Enable { tool, on } => Some(Change::Enable { tool, on }),
+        _ => None,
+    })
 }
 
 /// Over a processing tool's `section`, drawn after it so it is on top: what takes
@@ -15379,8 +15357,8 @@ mod tests {
         (shell, mirror)
     }
 
-    /// A live photo's values with Orientation at the option `choice`, the tool hidden by the
-    /// History tab's eye where `hidden`, through the command `through`: a 6000 × 4000 photo
+    /// A live photo's values with Orientation at the option `choice`, the tool hidden by
+    /// `Hide` where `hidden`, through the command `through`: a 6000 × 4000 photo
     /// as that orientation, on the photo of `image`, turns it.
     fn oriented(
         choice: u32,
@@ -15409,8 +15387,8 @@ mod tests {
         values
     }
 
-    /// The session reports Orientation at the option `choice`, the tool hidden by the
-    /// History tab's eye where `hidden`, through the command `through`; the shell follows
+    /// The session reports Orientation at the option `choice`, the tool hidden by
+    /// `Hide` where `hidden`, through the command `through`; the shell follows
     /// it in the room of a 6000 × 4000 photo as that orientation turns it, as `App::viewer`
     /// does.
     fn turned(shell: &mut Shell, mirror: &mut Mirror, choice: u32, hidden: bool, through: u64) {
@@ -15430,7 +15408,7 @@ mod tests {
 
     /// At 200%, each of darktable's four buttons, from each of the eight orientations,
     /// keeps the centre on the scene's point it showed, once the session reports the turn,
-    /// not while the change is pending; an undo brings it back, and the History tab's eye,
+    /// not while the change is pending; an undo brings it back, and `Hide`,
     /// showing the photo's own orientation, moves it as a turn does. The scale stays.
     #[test]
     fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
@@ -15475,7 +15453,7 @@ mod tests {
                     // Undone: back where it was.
                     turned(&mut shell, &mut mirror, u32::from(start) + 1, false, 5);
                     assert!(near(shell.zoom.centre, centre), "{case}: undone");
-                    // Hidden by the eye: the photo's own orientation, auto's.
+                    // Hidden by `Hide`: the photo's own orientation, auto's.
                     turned(&mut shell, &mut mirror, u32::from(start) + 1, true, 6);
                     let own = shown_bits(0, &mirror.photo.image());
                     let now = shell.zoom.centre;
@@ -17410,13 +17388,8 @@ mod tests {
                     if revealed {
                         editing.shell.reveal = None;
                     }
-                    let held = tab.history.iter().find_map(|action| match action {
-                        history::Action::Peek(tool) => Some(*tool),
-                        _ => None,
-                    });
-                    let peeks = editing.shell.peek(held, editing.mirror.photo.open());
-                    editing.sent.extend(peeks);
                     editing.sent.extend(tab.commands);
+                    editing.changes.extend(tab.changes);
                     editing.history.extend(tab.history.iter().copied());
                     editing.shell.history_asked(tab.pressed, &tab.history, &ctx);
                     let (history, photo) = (
@@ -17814,98 +17787,135 @@ mod tests {
         );
     }
 
-    /// The eye held on a step's line sends `Hide`, view state, on a photo open for viewing
-    /// only too, and let go, `Hide` to show the tool again, once each; nothing stays
-    /// hidden when the tab changes while it is held.
+    /// The History tab's rocker on a step's line of a tool not always on (decision 115) asks
+    /// for the change the header's rocker makes, `Enable`, which the app sends, shows at once
+    /// and says as the header's, and never `Hide`; on a photo open for viewing only it shows the state and asks for
+    /// nothing.
     #[test]
-    fn the_eye_held_sends_hide_and_let_go_shows_the_tool_again() {
+    fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
         use crate::mirror::tests::photo;
         use apertrust_engine::sidecar::Newer;
-        let folder = settings::testing::Folder::new("panel-history-eye");
-        let mut harness = tools_panel(&folder);
+        let folder = settings::testing::Folder::new("panel-history-rocker");
+        let mut harness = editing(&folder);
         harness.state_mut().shell.panel_tab = HISTORY;
+        let steps = || {
+            vec![
+                history::tests::step(7, &["exposure"], None),
+                history::tests::step(8, &["grain"], None),
+            ]
+        };
         let mirror = &mut harness.state_mut().mirror;
-        // A newer build's edit: open for viewing only, no step taken, the eye still sent.
+        mirror.apply(Event::Opened(photo(1)));
+        mirror.apply(Event::Values(photo_values(1.5, 3)));
+        mirror.apply(Event::History(history::tests::history(
+            3,
+            steps(),
+            None,
+            None,
+        )));
+        harness.run();
+        assert!(harness.state().mirror.takes_edits());
+        let rocker = |harness: &mut Harness<'_, Editing>| {
+            harness
+                .get_by_role_and_label(Role::TreeItem, "Step 2: Grain")
+                .hover();
+            harness.run();
+            let rocker = harness.get_by_role_and_label(Role::Button, "Apply Grain");
+            rocker.accesskit_node().toggled()
+        };
+        // Grain untouched, off: a click turns it on.
+        let toggled = rocker(&mut harness);
+        assert_eq!(toggled, Some(Toggled::False));
+        harness
+            .get_by_role_and_label(Role::Button, "Apply Grain")
+            .click();
+        harness.run();
+        let on = Change::Enable {
+            tool: "grain",
+            on: true,
+        };
+        assert_eq!(harness.state().changes, std::slice::from_ref(&on));
+        assert!(harness.state().sent.is_empty());
+        // As the rocker's: sent as `Enable`, shown at once, said politely.
+        let (command, shown) = sent(on.clone()).unwrap();
+        assert_eq!(
+            command,
+            Command::Enable {
+                tool: "grain".to_owned(),
+                on: true
+            }
+        );
+        for pending in shown {
+            harness.state_mut().mirror.pend(4, pending);
+        }
+        let ctx = harness.ctx.clone();
+        harness.state_mut().shell.say_change(&on, &ctx);
+        assert_eq!(harness.state().shell.announced, "Grain applied");
+        let toggled = rocker(&mut harness);
+        assert_eq!(toggled, Some(Toggled::True));
+        // A newer build's edit, open for viewing only: the state shown, nothing asked.
+        harness.state_mut().changes.clear();
+        let mirror = &mut harness.state_mut().mirror;
         mirror.apply(Event::Opened(Photo {
             view_only: Some(ViewOnly {
                 build: Some("9.9.9".to_owned()),
                 reason: Reason::Newer(Newer::Tool("lens".to_owned())),
             }),
-            ..photo(1)
+            ..photo(2)
         }));
-        mirror.apply(Event::Values(photo_values(1.5, 3)));
-        let steps = vec![
-            history::tests::step(7, &["exposure"], None),
-            history::tests::step(8, &["grain"], None),
-        ];
+        mirror.apply(Event::Values(photo_values(1.5, 5)));
+        mirror.apply(Event::History(history::tests::history(
+            5,
+            steps(),
+            None,
+            None,
+        )));
+        harness.run();
+        assert!(!harness.state().mirror.takes_edits());
+        let toggled = rocker(&mut harness);
+        assert_eq!(toggled, Some(Toggled::False));
+        harness
+            .get_by_role_and_label(Role::Button, "Apply Grain")
+            .click();
+        harness.run();
+        assert!(harness.state().changes.is_empty());
+        assert!(harness.state().sent.is_empty());
+    }
+
+    /// A tool on by default turned off, as the session reports it: the rocker on its step
+    /// shows it off, and a click asks its rocker's change turning it on.
+    #[test]
+    fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
+        use crate::mirror::tests::photo;
+        let folder = settings::testing::Folder::new("panel-history-rocker-off");
+        let mut harness = editing(&folder);
+        harness.state_mut().shell.panel_tab = HISTORY;
+        let mut values = photo_values(1.5, 3);
+        let exposure = (values.tools.iter_mut()).find(|state| state.tool == "exposure");
+        let exposure = exposure.unwrap();
+        assert!(!exposure.always_on);
+        (exposure.enabled, exposure.off) = (false, true);
+        let mirror = &mut harness.state_mut().mirror;
+        mirror.apply(Event::Opened(photo(1)));
+        mirror.apply(Event::Values(values));
+        let steps = vec![history::tests::step(7, &["exposure"], None)];
         mirror.apply(Event::History(history::tests::history(
             3, steps, None, None,
         )));
         harness.run();
-        assert!(!harness.state().mirror.takes_edits());
         harness
-            .get_by_role_and_label(Role::TreeItem, "Step 2: Grain")
+            .get_by_role_and_label(Role::TreeItem, "Step 1: Exposure")
             .hover();
         harness.run();
-        let at = harness
-            .get_by_role_and_label(Role::Button, "Hold to see the photo without Grain")
-            .rect()
-            .center();
-        let press = |harness: &mut Harness<'_, Editing>, pressed| {
-            harness.event(egui::Event::PointerMoved(at));
-            harness.event(egui::Event::PointerButton {
-                pos: at,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: Modifiers::NONE,
-            });
-            harness.run();
+        let rocker = harness.get_by_role_and_label(Role::Button, "Apply Exposure");
+        assert_eq!(rocker.accesskit_node().toggled(), Some(Toggled::False));
+        rocker.click();
+        harness.run();
+        let on = Change::Enable {
+            tool: "exposure",
+            on: true,
         };
-        let hide = |tool: &str, hidden| Command::Hide {
-            tool: tool.to_owned(),
-            hidden,
-        };
-        press(&mut harness, true);
-        harness.run();
-        assert_eq!(harness.state().sent, [hide("grain", true)]);
-        press(&mut harness, false);
-        assert_eq!(
-            harness.state().sent,
-            [hide("grain", true), hide("grain", false)]
-        );
-        // Another photo opening while it is held hides nothing of it, so the hold sends
-        // `Hide` there anew, and letting go shows the tool again.
-        harness.state_mut().sent.clear();
-        press(&mut harness, true);
-        let mirror = &mut harness.state_mut().mirror;
-        mirror.apply(Event::Opened(photo(2)));
-        mirror.apply(Event::Values(photo_values(1.5, 5)));
-        let steps = vec![
-            history::tests::step(7, &["exposure"], None),
-            history::tests::step(8, &["grain"], None),
-        ];
-        mirror.apply(Event::History(history::tests::history(
-            5, steps, None, None,
-        )));
-        harness.run();
-        press(&mut harness, false);
-        assert_eq!(
-            harness.state().sent,
-            [
-                hide("grain", true),
-                hide("grain", true),
-                hide("grain", false)
-            ]
-        );
-        // The tab changed while it is held: the tool shown again.
-        harness.state_mut().sent.clear();
-        press(&mut harness, true);
-        harness.state_mut().shell.panel_tab = ADJUST;
-        harness.run();
-        assert_eq!(
-            harness.state().sent,
-            [hide("grain", true), hide("grain", false)]
-        );
+        assert_eq!(harness.state().changes, [on]);
     }
 
     /// A click on the History tab in the tab bar runs its action and shows the History
@@ -18156,6 +18166,36 @@ mod tests {
         assert!(shell.hidden_changing(mirror.edited()).is_empty());
         mirror.apply(Event::Values(vignette(true)));
         assert_eq!(shell.hidden_changing(mirror.edited()), ["vignette"]);
+    }
+
+    /// A hidden tool on by default changes the photo while the edit holds it off, at its
+    /// defaults too, so the dot names it (decision 96's rule, decision 115); at Original,
+    /// where the history leaves it not applied but the edit does not hold it off, it does
+    /// not.
+    #[test]
+    fn the_dot_names_a_hidden_tool_on_by_default_turned_off() {
+        use crate::mirror::tests::photo;
+        let folder = settings::testing::Folder::new("hidden-dot-on-by-default");
+        let mut shell = essentials(&folder, false);
+        // Exposure hidden, as Remove Tool leaves it.
+        shell.workspace.shown.hidden.push("exposure");
+        let mut mirror = crate::mirror::tests::mirror();
+        let exposure = |enabled: bool, off: bool| {
+            let mut values = photo_values(0.0, 2);
+            let state = (values.tools.iter_mut())
+                .find(|state| state.tool == "exposure")
+                .unwrap();
+            assert!(!state.always_on);
+            (state.edited, state.enabled, state.off) = (false, enabled, off);
+            values
+        };
+        mirror.apply(Event::Opened(photo(1)));
+        mirror.apply(Event::Values(exposure(true, false)));
+        assert!(shell.hidden_changing(mirror.edited()).is_empty());
+        mirror.apply(Event::Values(exposure(false, true)));
+        assert_eq!(shell.hidden_changing(mirror.edited()), ["exposure"]);
+        mirror.apply(Event::Values(exposure(false, false)));
+        assert!(shell.hidden_changing(mirror.edited()).is_empty());
     }
 
     /// The Tools panel's ⋮ holds Show Hidden Tools, then the tab bar's own items; its dot

@@ -3549,7 +3549,7 @@ fn hide(tool: &str, hidden: bool) -> Command {
     }
 }
 
-/// The eye (`Hide`) shows the live frame as if the tool were reset, and is no more than
+/// `Hide` shows the live frame as if the tool were reset, and is no more than
 /// view state: a tool every photo runs at its defaults, its operation still planned; a
 /// switched one off, its operation out of the plan. Its controls stay the edit's, reported
 /// hidden. No step, nothing written: the file, the live export's edit and the thumbnail's
@@ -3619,7 +3619,7 @@ fn the_eye_hides_a_tool_from_the_view_alone() {
     remove(&path);
 }
 
-/// The eye on a tool every photo runs that the edit leaves untouched changes nothing: the
+/// `Hide` on a tool every photo runs that the edit leaves untouched changes nothing: the
 /// frame is the photo's as it was.
 #[test]
 fn the_eye_on_an_untouched_tool_every_photo_runs_changes_nothing() {
@@ -3636,7 +3636,7 @@ fn the_eye_on_an_untouched_tool_every_photo_runs_changes_nothing() {
     remove(&path);
 }
 
-/// The eye is no command on the edit: it neither ends a gesture under way nor is refused on
+/// `Hide` is no command on the edit: it neither ends a gesture under way nor is refused on
 /// a photo open for viewing only or still opening; a tool the session lacks is refused.
 #[test]
 fn the_eye_leaves_a_gesture_under_way_and_is_taken_view_only_and_opening() {
@@ -3707,7 +3707,7 @@ fn the_eye_leaves_a_gesture_under_way_and_is_taken_view_only_and_opening() {
     remove(&path);
 }
 
-/// What the eye hides ends with the photo: as it closes, and as another opens.
+/// What `Hide` hides ends with the photo: as it closes, and as another opens.
 #[test]
 fn what_the_eye_hides_ends_as_the_photo_closes_or_another_opens() {
     let path = scratch("history-eye-ends");

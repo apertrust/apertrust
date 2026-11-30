@@ -82,10 +82,12 @@
 //!   History, darktable's Ctrl-click on it, an item of its own; Create a Style…, which
 //!   opens its dialog (`styles`); and Discard History…, which asks first, as Edit's does,
 //!   each available as [`options`] says;
-//! - the eye at the end of a step's line of one tool, under the pointer or with the
-//!   focus: held, by the pointer or Space or Enter, a peek at the photo without the tool
-//!   ([`Action::Peek`], `Command::Hide` while held), never saved, the tool's name struck
-//!   through while the session reports it hidden; nothing stays once it is let go.
+//! - the rocker at the end of a step's line of a tool that is not always on, switched or on
+//!   by default, under the pointer or with the focus, none at rest (decision 115): the
+//!   header rocker's second control, the same `Rocker`, On or Off as the tool renders, a
+//!   click, Space or Enter turning it on or off as the header's does ([`Action::Enable`],
+//!   `Command::Enable`), the tool's name struck through on its lines while it is off; none
+//!   on a step of an always-on tool, nor on one after the history's end.
 //!
 
 use std::collections::HashSet;
@@ -93,15 +95,15 @@ use std::sync::Arc;
 
 use apertrust_engine::session::{
     BatchId, Command, ControlChange, ControlValue, History, HistoryStep, Mark, Move, Note, StepId,
-    StepSource,
+    StepSource, ToolChange,
 };
 use apertrust_tools::utility::UtilityDefinition;
 use apertrust_tools::{
     ControlKind, ProcessingDefinition, ProcessingTool, Row, Slider, Widget, messages,
 };
 use apertrust_ui::components::{
-    IconButton, PanelBody, Rail, RailLine, RailNode, context_click, focus_ring_centred, menu_asked,
-    section_body,
+    PanelBody, Rail, RailLine, RailNode, Rocker, RockerForm, context_click, focus_ring_centred,
+    menu_asked, section_body,
 };
 use apertrust_ui::i18n::{Args, local_day};
 use apertrust_ui::{Icon, Translator, fonts, theme, translator};
@@ -109,7 +111,7 @@ use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetI
 
 use crate::actions::Stepping;
 use crate::menus::Steps;
-use crate::tools::{Head, Pressed};
+use crate::tools::{Applied, Head, Pressed};
 use crate::utility::{Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.
@@ -126,9 +128,9 @@ pub enum Action {
     GoTo(Option<StepId>),
     /// Open this tool's section in the Tools panel.
     Open(&'static str),
-    /// The eye held this frame on this tool's line: the photo shown without the tool
-    /// while it is held, `Command::Hide`.
-    Peek(&'static str),
+    /// The rocker on this tool's line clicked (decision 115): the tool turned on or off, its
+    /// values kept, as its rocker turns it, `Command::Enable`.
+    Enable { tool: &'static str, on: bool },
     /// A step's menu asked for on its line (decision 91), which the shell opens.
     Menu(StepMenu),
 }
@@ -290,10 +292,10 @@ pub struct Line {
     /// The tool Shift-click and a step's Show Tool open; none where the app does not know
     /// it, as an operation's unowned parameters or a newer build's tool.
     pub tool: Option<&'static str>,
-    /// The tool the eye at its end hides from the view: a step's one tool the app
-    /// knows; none on Reset's, a group's line or Original, nor where the app does not know
-    /// it.
-    pub hides: Option<&'static str>,
+    /// A step's one tool the app knows, whose rocker at the line's end toggles it where it is
+    /// not always on (decision 115), its name struck through while it is off; none on
+    /// Reset's, a group's line or Original, nor where the app does not know it.
+    pub rocker: Option<&'static str>,
 }
 
 /// What the list holds, newest first, worded once for a history ([`kept`]).
@@ -567,7 +569,7 @@ pub fn listed(
             RailNode::Step
         },
         tool: None,
-        hides: None,
+        rocker: None,
     }));
     Listed {
         entries,
@@ -603,7 +605,7 @@ fn step_line(
             () => RailNode::Step,
         },
         tool: (step.changes.iter()).find_map(|change| known(tools, &change.tool)),
-        hides: match &step.changes[..] {
+        rocker: match &step.changes[..] {
             [change] if !is_reset(step) => known(tools, &change.tool),
             _ => None,
         },
@@ -638,12 +640,9 @@ fn batch_line(
     let mut changed = Vec::new();
     for step in steps {
         for change in &step.changes {
-            let definition = definition(tools, &change.tool);
             changed.push(Changed {
                 heading: Some(title(tools, &change.tool, tr)),
-                rows: (change.controls.iter())
-                    .map(|control| control_change(definition, control, tr))
-                    .collect(),
+                rows: change_rows(change, tools, tr),
             });
         }
     }
@@ -670,7 +669,7 @@ fn batch_line(
             undone: !applied,
         },
         tool: None,
-        hides: None,
+        rocker: None,
     }
 }
 
@@ -720,7 +719,7 @@ fn defaults_group(
                 undone: !applied,
             },
             tool: None,
-            hides: None,
+            rocker: None,
         },
         lines,
         holds_end: (1..last).contains(&end),
@@ -908,9 +907,9 @@ pub fn declared() -> &'static UtilityDefinition {
 /// (`Widget::History`), drawn by the page drawer through its body from the mirror's
 /// history, the open photo's, disabled where there is none. A step is gone to only while
 /// the photo takes edits, live and not open for viewing only, its `GoTo` sent with the
-/// frame's commands; the eye, view state alone, is held on any photo, but not on the photo
-/// left's history while the next opens, the tools the session reports hidden as the
-/// mirror's values have them.
+/// frame's commands; so is a tool turned on or off by the rocker, which the app sends as its
+/// rocker's change, the photo's tools that are not always on, on or off as the mirror's
+/// values have them, pending changes shown (decision 115).
 #[derive(Debug, Default)]
 pub struct HistoryTool {
     /// Whether History is alone in its tab, its header at the top ([`tab`]): only then is
@@ -932,16 +931,16 @@ impl UtilityTool for HistoryTool {
         }
         let mirror = cx.mirror();
         let takes = mirror.takes_edits();
-        let hidden: Vec<&str> = (mirror.values.tools.iter())
-            .filter(|state| state.hidden)
-            .map(|state| state.tool)
+        let toggleable: Vec<(&'static str, Applied)> = (mirror.values.tools.iter())
+            .filter(|state| !state.always_on)
+            .map(|state| (state.tool, Applied::of(state)))
             .collect();
         let history = mirror.history.as_ref();
         let asked = list(
             ui,
             history,
             mirror.tools(),
-            &hidden,
+            &toggleable,
             takes,
             today(),
             self.alone,
@@ -950,10 +949,7 @@ impl UtilityTool for HistoryTool {
         for action in asked {
             match action {
                 Action::GoTo(step) if takes => cx.commands.push(Command::GoTo { step }),
-                Action::GoTo(_) => {}
-                // The photo left's history, held while the next opens: its eye would hide a
-                // tool of the next.
-                Action::Peek(_) if mirror.held().is_some() => {}
+                Action::GoTo(_) | Action::Enable { .. } if !takes => {}
                 other => actions.push(other),
             }
         }
@@ -988,12 +984,14 @@ pub fn tab<R: Default>(
 }
 
 /// Draws the section's list, a tree, and returns what a click or a key asked for; the end
-/// scrolled into sight as it moves where it `follows` it ([`HistoryTool::alone`]).
+/// scrolled into sight as it moves where it `follows` it ([`HistoryTool::alone`]). The
+/// rocker is drawn on the lines of the `toggleable` tools, those not always on, each as its
+/// header's rocker shows it.
 fn list(
     ui: &mut egui::Ui,
     history: Option<&History>,
     tools: &[&dyn ProcessingTool],
-    hidden: &[&str],
+    toggleable: &[(&'static str, Applied)],
     editable: bool,
     today: i32,
     follows: bool,
@@ -1048,7 +1046,7 @@ fn list(
         undone: listed.undone,
         base,
         editable,
-        hidden,
+        toggleable,
         moved: moved && follows,
         index: 0,
         actions: Vec::new(),
@@ -1123,8 +1121,9 @@ struct Pass<'a> {
     /// The id the lines' ids are made from.
     base: egui::Id,
     editable: bool,
-    /// The tools the session reports hidden, as the eye holds them.
-    hidden: &'a [&'a str],
+    /// The photo's tools that are not always on, each as its header's rocker shows it,
+    /// which the rocker toggles.
+    toggleable: &'a [(&'static str, Applied)],
     /// Whether the end moved, to be scrolled into sight.
     moved: bool,
     actions: Vec<Action>,
@@ -1143,14 +1142,19 @@ impl Pass<'_> {
             Drawn::Line(shown) => shown,
         };
         let id_of = |key: LineKey| self.base.with(key);
-        let hidden = (shown.line.hides).is_some_and(|tool| self.hidden.contains(&tool));
+        let on = (shown.line.rocker).and_then(|tool| {
+            let mut toggleable = self.toggleable.iter();
+            toggleable
+                .find(|(id, _)| *id == tool)
+                .map(|(_, applied)| *applied)
+        });
         let out = line_row(
             ui,
             id_of(shown.line.key),
             shown,
             self.columns,
             self.editable,
-            hidden,
+            on,
         );
         self.actions.extend(out.action);
         self.actions.extend(out.menu);
@@ -1466,11 +1470,12 @@ struct Clicked {
 /// of the rail, its number, or a batch's range, centred in the section's numbers' column,
 /// a group's chevron, the name, a group's in the medium weight and a line inside a group
 /// indented under it, then what changed in the small text, cut at its end where there is
-/// no room, and the tag before the eye's room at the row's end; the end's on
-/// `list_chosen`, an undone step's in `text_secondary`; and the eye on a step of one
-/// tool ([`eye_button`]), its tool's name struck through in `text_secondary` while the
-/// session reports it `hidden`. Returns what a click, or Enter, asked for, the eye held, and
-/// a step's menu asked for ([`step_menu`]).
+/// no room, and the tag before the rocker's room at the row's end; the end's on
+/// `list_chosen`, an undone step's in `text_secondary`; and the rocker on a step up to the
+/// end of a tool not always on, `on` as its header's rocker shows it ([`rocker_button`]),
+/// its tool's name struck through in `text_secondary` while it is off. Returns what a
+/// click, or Enter, asked for, the rocker's toggle among it, and a step's menu asked for
+/// ([`step_menu`]).
 #[expect(
     clippy::too_many_lines,
     reason = "one History line's drawing and its input, in the order egui needs them"
@@ -1481,7 +1486,7 @@ fn line_row(
     shown: &Shown<'_>,
     columns: Columns,
     editable: bool,
-    hidden: bool,
+    on: Option<Applied>,
 ) -> Clicked {
     let t = theme(ui.ctx());
     let words = translator(ui.ctx());
@@ -1498,14 +1503,17 @@ fn line_row(
     if response.gained_focus() {
         response.scroll_to_me(None);
     }
-    // The eye, under the pointer and with the focus, the line's or its own last frame; the
+    // The rocker, under the pointer and with the focus, the line's or its own last frame; the
     // pointer over it is still over the line. Drawn as the line passes the focus on with
     // Tab, it takes it next.
-    let eye_id = id.with("eye");
-    let eye_focused = ui.data(|d| d.get_temp::<bool>(eye_id)).unwrap_or(false);
+    let rocker_id = id.with("rocker");
+    let rocker_focused = ui.data(|d| d.get_temp::<bool>(rocker_id)).unwrap_or(false);
     let over = ui.rect_contains_pointer(rect);
-    let focused = focused || response.has_focus() || eye_focused;
-    let eye = (line.hides).filter(|_| over || focused);
+    let focused = focused || response.has_focus() || rocker_focused;
+    // None on a step after the end, which does not apply.
+    let toggleable = (line.rocker).zip(on).filter(|_| !line.greyed());
+    let rocker = toggleable.filter(|_| over || focused);
+    let off = on.is_some_and(|applied| applied.form() != RockerForm::On);
     let (chosen, greyed) = (shown.chosen, line.greyed());
     let start = rect.left()
         + columns.name()
@@ -1523,7 +1531,7 @@ fn line_row(
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let band = rect.expand2(vec2(t.spacing.xs, 0.0));
-        let hovered = (response.hovered() || eye.is_some() && over) && line.takes(editable);
+        let hovered = (response.hovered() || rocker.is_some() && over) && line.takes(editable);
         let ground = if chosen {
             t.colors.list_chosen
         } else if hovered {
@@ -1555,9 +1563,8 @@ fn line_row(
                 t.colors.text_secondary,
             )
         };
-        // A tool hidden while the eye is held: its name in the secondary text, struck
-        // through below.
-        let ink = if hidden && enabled {
+        // A tool turned off: its name in the secondary text, struck through below.
+        let ink = if off && enabled {
             t.colors.text_secondary
         } else {
             ink
@@ -1593,8 +1600,8 @@ fn line_row(
                 colour,
             );
         }
-        // Every line leaves the eye's room at its end, so the tags line up.
-        let mut end = rect.right() - EYE - t.spacing.xxs;
+        // Every line leaves the rocker's room at its end, so the tags line up.
+        let mut end = rect.right() - ROCKER - t.spacing.xxs;
         if let Some(tag) = &line.tag {
             let tagged = if chosen {
                 t.colors.text_secondary
@@ -1626,7 +1633,7 @@ fn line_row(
         if let Some(name) = name {
             let (at, size) = (centred(&name, start), name.size());
             painter.galley(at, name, ink);
-            if hidden {
+            if off {
                 let stroke = egui::Stroke::new(t.shape.hairline, ink);
                 painter.hline(at.x..=at.x + size.x, at.y + size.y / 2.0, stroke);
             }
@@ -1658,8 +1665,9 @@ fn line_row(
                 egui::accesskit::Action::Expand
             });
         }
-        // A later step's description says first that it does not apply.
-        node.set_description(if greyed {
+        // A later step's description says first that it does not apply, as does one of a
+        // tool that is off, struck through.
+        node.set_description(if greyed || off {
             format!(
                 "{}\n{}",
                 words.text("section-not-applied"),
@@ -1669,12 +1677,14 @@ fn line_row(
             line.tip.said(&words)
         });
     });
-    let at = pos2(rect.right() - EYE, rect.center().y - EYE / 2.0);
-    let area = egui::Rect::from_min_size(at, vec2(EYE, EYE));
-    // Whether the primary button's press under way began on the eye, kept from its frame
+    let at = pos2(rect.right() - ROCKER, rect.center().y - ROCKER / 2.0);
+    let area = egui::Rect::from_min_size(at, vec2(ROCKER, ROCKER));
+    // Whether the primary button's press under way began on the rocker, kept from its frame
     // and read from the press's own event: egui forgets where a press began as it is let
     // go, before the frame's widgets are drawn where both come in one frame, as a tap's do.
-    let eye_press = id.with("eye press");
+    // Only where the line offers a rocker as the press begins: one on a step after the end
+    // is no rocker's, whatever the end does before it is let go.
+    let rocker_press = id.with("rocker press");
     let began = ui.input(|i| {
         (i.events.iter().rev()).find_map(|event| match event {
             egui::Event::PointerButton {
@@ -1682,38 +1692,54 @@ fn line_row(
                 pressed: true,
                 pos,
                 ..
-            } => Some(area.contains(*pos)),
+            } => Some(toggleable.is_some() && area.contains(*pos)),
             _ => None,
         })
     });
-    if let Some(on_eye) = began {
-        ui.data_mut(|d| d.insert_temp(eye_press, on_eye));
+    if let Some(on_rocker) = began {
+        ui.data_mut(|d| d.insert_temp(rocker_press, on_rocker));
     }
-    // The pointer on the eye shows the eye's tooltip alone: the line's, open, would stay
-    // while the pointer is inside the line.
-    let on_eye = eye.is_some()
+    // The pointer on the rocker shows no tooltip, as the header's rocker shows none: the
+    // line's, open, would stay while the pointer is inside the line.
+    let on_rocker = rocker.is_some()
         && ui
             .ctx()
             .pointer_hover_pos()
             .is_some_and(|p| area.contains(p));
-    let response = if on_eye {
+    let response = if on_rocker {
         response
     } else {
         response.on_hover_ui(|ui| tip_ui(ui, &line.tip))
     };
-    let eyed = eye.and_then(|tool| {
+    // A click on the rocker, or Space or Enter on it, turns its tool on or off, as the
+    // header's does; while the photo takes no edits it shows the state alone.
+    let toggled = |(tool, applied): (&'static str, Applied)| Action::Enable {
+        tool,
+        on: applied.form() != RockerForm::On,
+    };
+    let rocker_response = rocker.map(|(tool, on)| {
         // Over the line, and inside its item for screen readers.
         let builder = UiBuilder::new()
-            .id_salt(eye_id)
+            .id_salt(rocker_id)
             .max_rect(area)
             .accessibility_parent(response.id);
-        let pressed = eye_button(&mut ui.new_child(builder), &line.name);
-        let focused = pressed.has_focus();
-        ui.data_mut(|d| d.insert_temp(eye_id, focused));
-        held(ui, &pressed, area).then_some(Action::Peek(tool))
+        let clicked = rocker_button(&mut ui.new_child(builder), tool, on, editable);
+        let focused = clicked.has_focus();
+        ui.data_mut(|d| d.insert_temp(rocker_id, focused));
+        clicked
     });
-    if eye.is_none() && eye_focused {
-        ui.data_mut(|d| d.remove::<bool>(eye_id));
+    // A context click on the rocker, a right-click or a Control-click on the Mac, is the
+    // line's: it opens the step's menu, as on the rest of the line, and never toggles.
+    let rocker_context =
+        (rocker_response.as_ref()).filter(|rocker| context_click(ui.ctx(), rocker));
+    let rocked = rocker
+        .zip(rocker_response.as_ref())
+        .and_then(|(rocker, clicked)| {
+            let toggles = clicked.clicked() && editable && rocker_context.is_none();
+            toggles.then_some(toggled(rocker))
+        });
+    if rocker.is_none() && rocker_focused {
+        ui.data_mut(|d| d.remove::<bool>(rocker_id));
     }
     // A screen reader's Expand on a closed group, or Collapse on an open one.
     let disclosed = shown.open.is_some_and(|open| {
@@ -1724,9 +1750,9 @@ fn line_row(
         };
         ui.input(|i| i.has_accesskit_action_request(response.id, asked))
     });
-    let menu = step_menu(ui, &response, line);
+    let menu = step_menu(ui, &response, rocker_context, line);
     let mut clicked = Clicked {
-        action: eyed,
+        action: rocked,
         menu,
         toggle: disclosed,
         response: response.clone(),
@@ -1735,10 +1761,13 @@ fn line_row(
     if !response.clicked() || menu.is_some() {
         return clicked;
     }
-    // A pointer's press that began on the eye is the eye's, a peek, though the line took it
-    // where the eye was not drawn yet, the pointer arriving and pressing in one frame, as a
-    // tap does: it goes to no step. A key's click is the line's.
-    if line.hides.is_some() && pressed_on(ui, eye_press) {
+    // A pointer's press that began on the rocker is the rocker's, though the line took it where
+    // the rocker was not drawn yet, the pointer arriving and pressing in one frame, as a tap
+    // does: it toggles the tool and goes to no step. A key's click is the line's.
+    if let Some(rocker) = toggleable
+        && pressed_on(ui, rocker_press)
+    {
+        clicked.action = editable.then_some(toggled(rocker));
         return clicked;
     }
     // The chevron, under the pointer, opens or closes the group; a key's click goes to it.
@@ -1753,19 +1782,25 @@ fn line_row(
 }
 
 /// A step's menu asked for on its line, `response` (decision 91): by a right-click, or a
-/// Control-click on the Mac, hung from the point clicked; by Shift+F10 or the Menu key with
-/// the focus, or a screen reader's ShowContextMenu, from the line's bottom left. Only a
-/// step's line has one, which tells screen readers so; a group's and Original's have none.
-fn step_menu(ui: &egui::Ui, response: &egui::Response, line: &Line) -> Option<Action> {
+/// Control-click on the Mac, on the line or on its rocker, `rocker` where it was the rocker's, hung
+/// from the point clicked; by Shift+F10 or the Menu key with the focus, or a screen
+/// reader's ShowContextMenu, from the line's bottom left. Only a step's line has one,
+/// which tells screen readers so; a group's and Original's have none.
+fn step_menu(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    rocker: Option<&egui::Response>,
+    line: &Line,
+) -> Option<Action> {
     let Place::Step { id, number, .. } = line.place else {
         return None;
     };
     let keys = menu_asked(ui.ctx(), response);
-    let clicked = context_click(ui.ctx(), response);
-    let at = match response.interact_pointer_pos() {
-        Some(at) if clicked => at,
-        _ if clicked || keys => response.rect.left_bottom(),
-        _ => return None,
+    let clicked = rocker.or_else(|| context_click(ui.ctx(), response).then_some(response));
+    let at = match clicked.and_then(egui::Response::interact_pointer_pos) {
+        Some(at) => at,
+        None if clicked.is_some() || keys => response.rect.left_bottom(),
+        None => return None,
     };
     Some(Action::Menu(StepMenu {
         step: id,
@@ -1777,8 +1812,8 @@ fn step_menu(ui: &egui::Ui, response: &egui::Response, line: &Line) -> Option<Ac
 }
 
 /// Whether this frame's click is the primary button's release of a press that began on the
-/// eye, as its frame kept it under `eye_press`; a key's click is not.
-fn pressed_on(ui: &egui::Ui, eye_press: egui::Id) -> bool {
+/// rocker, as its frame kept it under `rocker_press`; a key's click is not.
+fn pressed_on(ui: &egui::Ui, rocker_press: egui::Id) -> bool {
     let released = ui.input(|i| {
         i.events.iter().any(|event| {
             matches!(
@@ -1791,72 +1826,34 @@ fn pressed_on(ui: &egui::Ui, eye_press: egui::Id) -> bool {
             )
         })
     });
-    released && ui.data(|d| d.get_temp::<bool>(eye_press)) == Some(true)
+    released && ui.data(|d| d.get_temp::<bool>(rocker_press)) == Some(true)
 }
 
-/// The eye's side, at a line's end, the icon's and a point round it, as the board draws it.
-const EYE: f32 = 16.0;
+/// The rocker's slot, at a line's end, as the board draws it: the rocker and a point round
+/// it.
+const ROCKER: f32 = 16.0;
 
-/// The eye on a step's line, `tool` its tool's title: an icon button, held to see the
-/// photo without the tool, never saved. To screen readers a plain button, "Hold to see
-/// the photo without Exposure", its tooltip saying nothing is saved.
-fn eye_button(ui: &mut egui::Ui, tool: &str) -> egui::Response {
+/// The rocker on a step's line of `tool`, not always on, `applied` as its header's rocker
+/// shows it (decision 115): the same `Rocker`, On or Off, a button taking a click only
+/// where `enabled`. To screen readers as the header's: named "Apply Grain", pressed while
+/// the tool is on, described by the tool's state.
+fn rocker_button(ui: &mut egui::Ui, tool: &str, applied: Applied, enabled: bool) -> egui::Response {
     let words = translator(ui.ctx());
+    let title = words.text(&messages::title(tool));
     let mut args = Args::new();
-    args.set("tool", tool);
-    let name = words.text_with("history-peek", Some(&args));
-    let tip = words.text_with("history-peek-tip", Some(&args));
-    IconButton::new(Icon::Visible, &name)
-        .tip(&tip)
-        .size(EYE)
-        .show(ui)
-}
-
-/// Whether the eye, its `response` over `area`, is held this frame: the primary button
-/// pressed on this eye and down, the pointer still over it, or Space or Enter down while it
-/// has the focus; never while the window has lost the focus, so a release the window never
-/// saw leaves nothing hidden, and not again after that until a new press of the button or
-/// the key. Read from the pointer's own state, as egui stops counting a press longer than a
-/// click's as one on the widget (`is_pointer_button_down_on`); the press is bound to the eye
-/// it began on by its start time, so a list scrolled under a held button never hands the
-/// hold to another line's eye.
-fn held(ui: &egui::Ui, response: &egui::Response, area: egui::Rect) -> bool {
-    let inside = |at: Option<egui::Pos2>| at.is_some_and(|at| area.contains(at));
-    let (down, began, start, over, keys, focused, pressed) = ui.input(|i| {
-        let p = &i.pointer;
-        let keys = i.key_down(Key::Space) || i.key_down(Key::Enter);
-        let pressed = p.primary_pressed() || i.key_pressed(Key::Space) || i.key_pressed(Key::Enter);
-        (
-            p.primary_down(),
-            p.primary_pressed() && inside(p.press_origin()),
-            p.press_start_time(),
-            inside(p.hover_pos()),
-            keys,
-            i.focused,
-            pressed,
-        )
-    });
-    // The press this eye took: its start time, which no later press shares.
-    let press = egui::Id::unique("history eye press");
-    if began {
-        ui.data_mut(|d| d.insert_temp(press, (response.id, start)));
+    args.set("section", title.as_str());
+    let name = words.text_with("section-rocker", Some(&args));
+    let response = Rocker::new(applied.form(), &name)
+        .button(true)
+        .enabled(enabled)
+        .size(vec2(ROCKER, ROCKER))
+        .show(ui);
+    if let Some(said) = applied.words() {
+        let said = words.text(said);
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(said));
     }
-    let ours =
-        ui.data(|d| d.get_temp::<(egui::Id, Option<f64>)>(press)) == Some((response.id, start));
-    let pointer = down && over && ours;
-    // Set as the window loses the focus mid-hold, cleared by the next press.
-    let lost = response.id.with("lost");
-    let mut stopped = ui.data(|d| d.get_temp::<bool>(lost)).unwrap_or(false);
-    let holding = pointer || keys && response.has_focus();
-    // Only a new press clears it: the pointer leaving the eye and coming back with the
-    // button still down is the same press.
-    if !focused && holding {
-        stopped = true;
-    } else if pressed {
-        stopped = false;
-    }
-    ui.data_mut(|d| d.insert_temp(lost, stopped));
-    focused && holding && !stopped
+    response
 }
 
 /// A line's name as screen readers hear it: a step's number, name and what changed, its
@@ -2225,12 +2222,7 @@ fn tip(step: &HistoryStep, tools: &[&dyn ProcessingTool], tr: &Translator) -> Ti
     let mut changed = Vec::new();
     let shown = (step.source != StepSource::Default).then_some(&step.changes);
     for change in shown.into_iter().flatten() {
-        let definition = definition(tools, &change.tool);
-        // The controls alone, not a switched tool's turning on or off, which they show:
-        // a reset turning one off, its controls going back to their defaults.
-        let rows: Vec<TipRow> = (change.controls.iter())
-            .map(|control| control_change(definition, control, tr))
-            .collect();
+        let rows = change_rows(change, tools, tr);
         // A tool with nothing to describe, as a newer build's, shows by its heading
         // alone, and on a step of its own by the line's name.
         if several || !rows.is_empty() {
@@ -2249,6 +2241,22 @@ fn tip(step: &HistoryStep, tools: &[&dyn ProcessingTool], tr: &Translator) -> Ti
         by.push(tr.format_date_time(step.clock.when));
     }
     Tip::Changes { tools: changed, by }
+}
+
+/// One tool's change as its tooltip rows: the tool turned on or off first, its on state
+/// before and after (decision 115), none where it stayed as it was; then its controls'.
+fn change_rows(change: &ToolChange, tools: &[&dyn ProcessingTool], tr: &Translator) -> Vec<TipRow> {
+    let definition = definition(tools, &change.tool);
+    let on_off = |on: bool| tr.text(if on { "history-on" } else { "history-off" });
+    let turned = (change.enabled)
+        .filter(|[before, after]| before != after)
+        .map(|[before, after]| TipRow::Value {
+            label: tr.text("history-applied"),
+            before: on_off(before),
+            after: on_off(after),
+        });
+    let controls = (change.controls.iter()).map(|control| control_change(definition, control, tr));
+    turned.into_iter().chain(controls).collect()
 }
 
 /// One control's change, as darktable's history tooltip writes it: its label, its value
@@ -2942,6 +2950,96 @@ pub(crate) mod tests {
         }
     }
 
+    /// A step that turns its tool on or off has a row of its own, before its controls', the
+    /// tool's on state before and after (decision 115): an `Enable` step, which changes no
+    /// value, off to on and on to off; none where the state stayed, nor on a control's step.
+    #[test]
+    fn a_step_turning_its_tool_on_or_off_has_a_row_of_its_own() {
+        let tr = Translator::new(Locale::EnGb);
+        let rows = |enabled: Option<[bool; 2]>, controls: Vec<ControlChange>| -> Vec<TipRow> {
+            let step = made(
+                1,
+                StepSource::You,
+                None,
+                vec![change("grain", enabled, controls)],
+            );
+            match super::tip(&step, apertrust_tools::TOOLS, &tr) {
+                Tip::Changes { tools, .. } => tools.into_iter().flat_map(|t| t.rows).collect(),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            rows(Some([false, true]), Vec::new()),
+            [value("Applied", "Off", "On")]
+        );
+        assert_eq!(
+            rows(Some([true, false]), Vec::new()),
+            [value("Applied", "On", "Off")]
+        );
+        assert!(rows(Some([true, true]), Vec::new()).is_empty());
+        assert_eq!(
+            rows(None, vec![number("strength", 25.0, 30.0)]),
+            [value("Strength", "25.00%", "30.00%")]
+        );
+    }
+
+    /// A batch's tooltip gives each tool's on state the same row its step's would: a step in
+    /// the batch turning its tool on shows Applied Off to On under the tool's heading, before
+    /// its controls, and screen readers hear it.
+    #[test]
+    fn a_batch_s_tooltip_has_the_on_off_row_of_a_tool_it_turns_on() {
+        let steps = batched(
+            7,
+            vec![
+                made(
+                    0xe1,
+                    StepSource::You,
+                    None,
+                    vec![change_of("exposure", vec![number("exposure", 0.0, 0.7)])],
+                ),
+                made(
+                    0xe2,
+                    StepSource::You,
+                    None,
+                    vec![change(
+                        "grain",
+                        Some([false, true]),
+                        vec![number("strength", 25.0, 30.0)],
+                    )],
+                ),
+            ],
+        );
+        let history = history(2, steps, None, None);
+        let lines = lines_in(Some(&history), Locale::EnGb);
+        let batch = (lines.iter())
+            .find(|line| matches!(line.place, Place::Batch { .. }))
+            .expect("the batch's line");
+        let Tip::Changes { tools, .. } = &batch.tip else {
+            panic!("{:?}", batch.tip)
+        };
+        assert_eq!(
+            tools,
+            &[
+                Changed {
+                    heading: Some("Exposure".to_owned()),
+                    rows: vec![value("Exposure", "+0.000 EV", "+0.700 EV")],
+                },
+                Changed {
+                    heading: Some("Grain".to_owned()),
+                    rows: vec![
+                        value("Applied", "Off", "On"),
+                        value("Strength", "25.00%", "30.00%"),
+                    ],
+                },
+            ]
+        );
+        let said = batch.tip.said(&Translator::new(Locale::EnGb));
+        assert!(
+            said.contains("Grain; Applied, Off to On; Strength"),
+            "{said}"
+        );
+    }
+
     #[test]
     fn a_step_s_tooltip_has_a_row_a_control_then_who_and_when() {
         let history = photo_s(3);
@@ -2959,7 +3057,10 @@ pub(crate) mod tests {
             Tip::Changes {
                 tools: vec![Changed {
                     heading: None,
-                    rows: vec![value("Strength", "25.00%", "30.00%")],
+                    rows: vec![
+                        value("Applied", "Off", "On"),
+                        value("Strength", "25.00%", "30.00%"),
+                    ],
                 }],
                 by: vec!["You".to_owned(), when()],
             }
@@ -2994,7 +3095,10 @@ pub(crate) mod tests {
                     },
                     Changed {
                         heading: Some("Grain".to_owned()),
-                        rows: vec![value("Strength", "30.00%", "25.00%")],
+                        rows: vec![
+                            value("Applied", "On", "Off"),
+                            value("Strength", "30.00%", "25.00%"),
+                        ],
                     },
                 ],
                 by: vec!["You".to_owned(), when()],
@@ -3023,8 +3127,8 @@ pub(crate) mod tests {
         );
         assert_eq!(
             said(Locale::EnGb, 4),
-            "Exposure; Exposure, +0.950 EV to +0.700 EV; Grain; Strength, 30.00% to 25.00%; \
-             You, 21/10/2026, 17:52"
+            "Exposure; Exposure, +0.950 EV to +0.700 EV; Grain; Applied, On to Off; \
+             Strength, 30.00% to 25.00%; You, 21/10/2026, 17:52"
         );
         assert_eq!(
             said(Locale::EnGb, 5),
@@ -3041,7 +3145,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             said(Locale::Pl, 2),
-            "Siła, z 25,00% na 30,00%; Ty, 21.10.2026, 17:52"
+            "Zastosowano, z Wył. na Wł.; Siła, z 25,00% na 30,00%; Ty, 21.10.2026, 17:52"
         );
     }
 
@@ -3131,8 +3235,9 @@ pub(crate) mod tests {
         options: Options,
         /// The number of the photo's open.
         photo: Option<u64>,
-        /// The tools the eye hides, as the mirror's values report them.
-        hidden: Vec<&'static str>,
+        /// The tools that are not always on, each as its header's rocker shows it, from the
+        /// mirror's values: every one on at its defaults at first.
+        toggleable: Vec<(&'static str, Applied)>,
         actions: Vec<Action>,
         /// What its header asked for.
         pressed: Vec<Pressed>,
@@ -3143,8 +3248,22 @@ pub(crate) mod tests {
     }
 
     fn scene(look: Theme, size: egui::Vec2, history: Option<History>) -> Harness<'static, Scene> {
-        Harness::builder()
-            .with_size(size)
+        scene_on(look, size, history, None)
+    }
+
+    /// [`scene`] on the platform `os`, where given.
+    fn scene_on(
+        look: Theme,
+        size: egui::Vec2,
+        history: Option<History>,
+        os: Option<egui::os::OperatingSystem>,
+    ) -> Harness<'static, Scene> {
+        let builder = Harness::builder().with_size(size);
+        let builder = match os {
+            Some(os) => builder.with_os(os),
+            None => builder,
+        };
+        builder
             .with_context_setup(move |ctx| {
                 apertrust_ui::install(ctx, look.clone());
                 apertrust_ui::set_locale(ctx, Locale::EnGb);
@@ -3187,9 +3306,17 @@ pub(crate) mod tests {
                     let (mut pressed, mut actions) = (Vec::new(), Vec::new());
                     ui.scope_builder(UiBuilder::new().max_rect(side), |ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
-                        let (hidden, editable) = (&scene.hidden, scene.editable);
+                        let (toggleable, editable) = (&scene.toggleable, scene.editable);
                         let page = |ui: &mut egui::Ui| {
-                            list(ui, history, tools, hidden, editable, today(), scene.alone)
+                            list(
+                                ui,
+                                history,
+                                tools,
+                                toggleable,
+                                editable,
+                                today(),
+                                scene.alone,
+                            )
                         };
                         (pressed, actions) = tab(ui, head, scene.resettable, page, |_| {});
                     });
@@ -3202,7 +3329,11 @@ pub(crate) mod tests {
                     history,
                     editable: true,
                     resettable: true,
-                    hidden: Vec::new(),
+                    toggleable: (apertrust_tools::TOOLS.iter())
+                        .map(|tool| tool.definition())
+                        .filter(|definition| !definition.always_on)
+                        .map(|definition| (definition.tool.id, Applied::AtDefaults))
+                        .collect(),
                     actions: Vec::new(),
                     pressed: Vec::new(),
                     panel: None,
@@ -3293,35 +3424,35 @@ pub(crate) mod tests {
         assert_eq!(harness.state().actions, [Action::Open("grain")]);
     }
 
-    /// The eye named `name`, if drawn: whether it is a toggle.
-    fn eye(harness: &Harness<'_, Scene>, name: &str) -> Option<Option<Toggled>> {
+    /// The rocker named `name`, if drawn: its pressed state, a toggle's.
+    fn rocker(harness: &Harness<'_, Scene>, name: &str) -> Option<Option<Toggled>> {
         (harness.query_by_role_and_label(AccessRole::Button, name))
             .map(|node| node.accesskit_node().toggled())
     }
 
-    /// Whether any eye is drawn.
-    fn any_eye(harness: &Harness<'_, Scene>) -> bool {
+    /// Whether any rocker is drawn.
+    fn any_rocker(harness: &Harness<'_, Scene>) -> bool {
         (harness.query_all_by_role(AccessRole::Button)).any(|node| {
             let label = node.accesskit_node().label().unwrap_or_default();
-            label.starts_with("Hold to see the photo without ")
+            label.starts_with("Apply ")
         })
     }
 
-    /// The tools the eye holds in the frames a run draws, each once, once the events
-    /// sent before it are taken in: the harness may take a button's in the frame after.
-    fn peeks(harness: &mut Harness<'_, Scene>) -> Vec<&'static str> {
+    /// Sets whether `tool`, not always on, is on, as the mirror's values would report it.
+    fn turned(harness: &mut Harness<'_, Scene>, tool: &str, on: bool) {
+        let toggleable = &mut harness.state_mut().toggleable;
+        let at = toggleable.iter().position(|(id, _)| *id == tool).unwrap();
+        toggleable[at].1 = if on {
+            Applied::AtDefaults
+        } else {
+            Applied::Off
+        };
         harness.run();
-        harness.state_mut().actions.clear();
-        harness.run();
-        let actions = std::mem::take(&mut harness.state_mut().actions);
-        let mut held: Vec<&'static str> = (actions.into_iter())
-            .filter_map(|action| match action {
-                Action::Peek(tool) => Some(tool),
-                _ => None,
-            })
-            .collect();
-        held.dedup();
-        held
+    }
+
+    /// The rocker's toggle of `tool`, turning it on where `on`.
+    fn enable(tool: &'static str, on: bool) -> Action {
+        Action::Enable { tool, on }
     }
 
     /// The primary button pressed or let go at `at`.
@@ -3335,102 +3466,222 @@ pub(crate) mod tests {
         });
     }
 
-    /// The eye at the end of a step's line: none at rest; under the pointer, a plain button
-    /// of one name, not a toggle, its tooltip saying nothing is saved, on a photo that takes
-    /// no edit too. Held by the pointer, it asks to see the photo without the tool each
-    /// frame, and let go, nothing; a press that leaves the eye, or a window that loses the
-    /// focus, lets it go. With the line's focus, and with its own after Tab, where Space
-    /// held holds it.
+    /// Whether the line named `name` has its name struck through: a level line across its
+    /// name's middle.
+    fn struck(harness: &Harness<'_, Scene>, name: &str) -> bool {
+        fn level(shape: &egui::Shape, within: egui::Rect) -> bool {
+            match shape {
+                egui::Shape::Vec(shapes) => shapes.iter().any(|shape| level(shape, within)),
+                egui::Shape::LineSegment { points: [a, b], .. } => {
+                    a.y == b.y && (b.x - a.x).abs() > 8.0 && within.contains(*a)
+                }
+                _ => false,
+            }
+        }
+        let line = item(harness, name).rect();
+        let middle = egui::Rect::from_center_size(line.center(), vec2(line.width(), 6.0));
+        (harness.output().shapes.iter()).any(|clipped| level(&clipped.shape, middle))
+    }
+
+    /// The rocker at the end of a step's line of a switched tool (decision 115): none at rest,
+    /// the tool on or off; under the pointer, the header's rocker, named as it is, pressed
+    /// while the tool is on and described by the tool's state; a click turning the tool off,
+    /// then on, and going to no step. With the line's focus, and with its own after Tab,
+    /// where Space and Enter toggle it. On a photo that takes no edits it shows the state
+    /// and takes no click.
     #[test]
-    fn the_eye_held_shows_the_photo_without_a_step_s_tool() {
-        const GRAIN: &str = "Hold to see the photo without Grain";
-        const EXPOSURE: &str = "Hold to see the photo without Exposure";
+    fn the_rocker_toggles_its_switched_tool() {
+        const GRAIN: &str = "Apply Grain";
         let mut harness = photo_scene(3);
-        harness.state_mut().editable = false;
         harness.run();
-        assert!(!any_eye(&harness));
+        assert!(!any_rocker(&harness));
+        // Off, no crossed-out rocker at rest either: its lines struck through say so.
+        turned(&mut harness, "grain", false);
+        assert!(!any_rocker(&harness));
+        turned(&mut harness, "grain", true);
         item(&harness, "Step 2: Grain").hover();
         harness.run();
-        assert_eq!(eye(&harness, GRAIN), Some(None));
-        let node = harness.get_by_role_and_label(AccessRole::Button, GRAIN);
-        let tip = node.accesskit_node().description();
-        assert_eq!(
-            tip.as_deref(),
-            Some("Hold to see the photo without Grain; nothing is saved")
-        );
-        let at = node.rect().center();
-        let line = item(&harness, "Step 2: Grain").rect().center();
-        assert!(peeks(&mut harness).is_empty());
-        // Held, then let go.
-        button(&mut harness, at, true);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        // Its name stays the same while the session reports the tool hidden.
-        harness.state_mut().hidden = vec!["grain"];
+        assert_eq!(rocker(&harness, GRAIN), Some(Some(Toggled::True)));
+        // Described as the header's rocker is.
+        let said = |harness: &Harness<'_, Scene>| {
+            let node = harness.get_by_role_and_label(AccessRole::Button, GRAIN);
+            node.accesskit_node().description().unwrap_or_default()
+        };
+        assert_eq!(said(&harness), "Applied at its defaults");
+        harness
+            .get_by_role_and_label(AccessRole::Button, GRAIN)
+            .click();
         harness.run();
-        assert_eq!(eye(&harness, GRAIN), Some(None));
-        button(&mut harness, at, false);
-        harness.state_mut().hidden.clear();
-        assert!(peeks(&mut harness).is_empty());
-        // Held, the pointer leaving the eye with the button down lets it go.
-        button(&mut harness, at, true);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        harness.event(egui::Event::PointerMoved(line));
-        assert!(peeks(&mut harness).is_empty());
-        button(&mut harness, line, false);
+        assert_eq!(harness.state().actions, [enable("grain", false)]);
+        // Off: not pressed, and a click turns it on.
+        harness.state_mut().actions.clear();
+        turned(&mut harness, "grain", false);
+        assert_eq!(rocker(&harness, GRAIN), Some(Some(Toggled::False)));
+        assert_eq!(said(&harness), "Not applied");
+        harness
+            .get_by_role_and_label(AccessRole::Button, GRAIN)
+            .click();
         harness.run();
-        // Held, the window losing the focus lets it go.
-        button(&mut harness, at, true);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        harness.event(egui::Event::WindowFocused(false));
-        harness.input_mut().focused = false;
-        assert!(peeks(&mut harness).is_empty());
-        // Back with the button still down, as when another program took its release: no
-        // hold until a new press, leaving the eye and coming back over it included.
-        harness.event(egui::Event::WindowFocused(true));
-        harness.input_mut().focused = true;
-        assert!(peeks(&mut harness).is_empty());
-        harness.event(egui::Event::PointerMoved(line));
-        assert!(peeks(&mut harness).is_empty());
-        harness.event(egui::Event::PointerMoved(at));
-        assert!(peeks(&mut harness).is_empty());
-        button(&mut harness, at, false);
-        harness.run();
-        button(&mut harness, at, true);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        button(&mut harness, at, false);
-        harness.run();
-        // The keys: the line's focus shows it, Tab moves the focus onto it, and Space held
-        // there holds it.
+        assert_eq!(harness.state().actions, [enable("grain", true)]);
+        // The keys: the line's focus shows it, Tab moves the focus onto it, and Space and
+        // Enter there toggle it.
+        harness.state_mut().actions.clear();
+        turned(&mut harness, "grain", true);
         harness.remove_cursor();
         harness.run();
-        assert!(!any_eye(&harness));
-        item(&harness, "Step 3: Exposure").focus();
+        assert!(!any_rocker(&harness));
+        item(&harness, "Step 2: Grain").focus();
         harness.run();
-        assert!(eye(&harness, EXPOSURE).is_some());
+        assert!(rocker(&harness, GRAIN).is_some());
         harness.key_press(Key::Tab);
         harness.run();
         harness.run();
-        let focused = harness.get_by_role_and_label(AccessRole::Button, EXPOSURE);
-        assert!(focused.is_focused());
-        harness.key_down(Key::Space);
-        assert_eq!(peeks(&mut harness), ["exposure"]);
-        harness.key_up(Key::Space);
-        assert!(peeks(&mut harness).is_empty());
-        let focused = harness.get_by_role_and_label(AccessRole::Button, EXPOSURE);
-        assert!(focused.is_focused());
+        assert!(
+            harness
+                .get_by_role_and_label(AccessRole::Button, GRAIN)
+                .is_focused()
+        );
+        for key in [Key::Space, Key::Enter] {
+            harness.key_press(key);
+            harness.run();
+        }
+        assert_eq!(
+            harness.state().actions,
+            [enable("grain", false), enable("grain", false)]
+        );
+        assert!(
+            harness
+                .get_by_role_and_label(AccessRole::Button, GRAIN)
+                .is_focused()
+        );
+        // A photo that takes no edits: the state shown, no click taken.
+        harness.state_mut().actions.clear();
+        harness.state_mut().editable = false;
+        turned(&mut harness, "grain", false);
+        item(&harness, "Step 2: Grain").hover();
+        harness.run();
+        let node = harness.get_by_role_and_label(AccessRole::Button, GRAIN);
+        assert_eq!(node.accesskit_node().toggled(), Some(Toggled::False));
+        assert!(node.accesskit_node().is_disabled());
+        let at = node.rect().center();
+        button(&mut harness, at, true);
+        button(&mut harness, at, false);
+        harness.run();
+        assert!(harness.state().actions.is_empty());
+        assert!(struck(&harness, "Step 2: Grain"));
     }
 
-    /// A press on a line's eye before the eye is drawn, the pointer arriving and pressing in
-    /// one frame, as a tap does, is the eye's: it peeks, and its release goes to no step.
+    /// The rocker on a step of a tool on by default, Exposure (decision 115): under the pointer
+    /// alone, a click turning it off, then on, as on a switched tool's. At Original, every
+    /// step after the end, none.
     #[test]
-    fn a_press_on_an_eye_not_yet_drawn_goes_to_no_step() {
+    fn the_rocker_toggles_a_tool_on_by_default() {
+        const EXPOSURE: &str = "Apply Exposure";
         let mut harness = photo_scene(3);
         harness.remove_cursor();
         harness.run();
-        assert!(!any_eye(&harness));
+        assert!(!any_rocker(&harness));
+        item(&harness, "Step 3: Exposure").hover();
+        harness.run();
+        assert_eq!(rocker(&harness, EXPOSURE), Some(Some(Toggled::True)));
+        harness
+            .get_by_role_and_label(AccessRole::Button, EXPOSURE)
+            .click();
+        harness.run();
+        assert_eq!(harness.state().actions, [enable("exposure", false)]);
+        turned(&mut harness, "exposure", false);
+        assert_eq!(rocker(&harness, EXPOSURE), Some(Some(Toggled::False)));
+        harness
+            .get_by_role_and_label(AccessRole::Button, EXPOSURE)
+            .click();
+        harness.run();
+        assert_eq!(
+            harness.state().actions,
+            [enable("exposure", false), enable("exposure", true)]
+        );
+        // At Original every step is after the end: no rocker.
+        let mut harness = photo_scene(0);
+        turned(&mut harness, "exposure", false);
+        item(&harness, "Step 1: Exposure").hover();
+        harness.run();
+        assert!(!any_rocker(&harness));
+    }
+
+    /// The rocker is on a step up to the history's end alone, the end's own among them: none
+    /// on a step after it, which does not apply.
+    #[test]
+    fn the_rocker_is_on_a_step_up_to_the_end_alone() {
+        let mut harness = photo_scene(2);
+        harness.run();
+        item(&harness, "Step 3: Exposure").hover();
+        harness.run();
+        assert!(!any_rocker(&harness));
+        item(&harness, "Step 2: Grain").hover();
+        harness.run();
+        assert!(rocker(&harness, "Apply Grain").is_some());
+        item(&harness, "Step 1: Exposure").hover();
+        harness.run();
+        assert!(rocker(&harness, "Apply Exposure").is_some());
+    }
+
+    /// While a switched tool is off its name is struck through on its lines, and only on
+    /// its own: not on another tool's, nor on Reset's, which names several; its lines'
+    /// descriptions say first that it is not applied.
+    #[test]
+    fn a_tool_s_lines_are_struck_through_while_it_is_off() {
+        let steps = (1..=4)
+            .map(|n| step(n, &[if n % 2 == 0 { "grain" } else { "vignette" }], None))
+            .collect();
+        let mut harness = scene(
+            Theme::default(),
+            egui::vec2(320.0, 400.0),
+            Some(history(4, steps, None, None)),
+        );
+        harness.remove_cursor();
+        harness.run();
+        let lines = [
+            "Step 1: Vignetting",
+            "Step 2: Grain",
+            "Step 3: Vignetting",
+            "Step 4: Grain",
+        ];
+        let struck_lines = |harness: &Harness<'_, Scene>| {
+            (lines.iter().copied())
+                .filter(|line| struck(harness, line))
+                .collect::<Vec<_>>()
+        };
+        assert!(struck_lines(&harness).is_empty());
+        turned(&mut harness, "grain", false);
+        assert_eq!(struck_lines(&harness), ["Step 2: Grain", "Step 4: Grain"]);
+        turned(&mut harness, "grain", true);
+        assert!(struck_lines(&harness).is_empty());
+        let mut harness = photo_scene(3);
+        harness.remove_cursor();
+        let said = |harness: &Harness<'_, Scene>, name| {
+            let node = item(harness, name).accesskit_node();
+            node.description().unwrap_or_default().to_owned()
+        };
+        assert!(!said(&harness, "Step 2: Grain").starts_with("Not applied"));
+        turned(&mut harness, "grain", false);
+        assert!(struck(&harness, "Step 2: Grain"));
+        assert!(!struck(&harness, "Step 4: Reset"));
+        assert!(!struck(&harness, "Step 3: Exposure"));
+        // Screen readers hear it too, as a later step's: "Not applied" first.
+        assert!(said(&harness, "Step 2: Grain").starts_with("Not applied\n"));
+        assert!(!said(&harness, "Step 3: Exposure").starts_with("Not applied"));
+    }
+
+    /// A press on a line's rocker before the rocker is drawn, the pointer arriving and pressing in
+    /// one frame, as a tap does, is the rocker's: its release toggles the tool and goes to no
+    /// step.
+    #[test]
+    fn a_press_on_a_rocker_not_yet_drawn_toggles_its_tool() {
+        let mut harness = photo_scene(3);
+        harness.remove_cursor();
+        harness.run();
+        assert!(!any_rocker(&harness));
         let line = item(&harness, "Step 2: Grain").rect();
-        let at = egui::pos2(line.right() - EYE / 2.0, line.center().y);
+        let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
         harness.state_mut().actions.clear();
         // Both in one frame: the harness gives each event it queues a frame of its own.
         let events = &mut harness.input_mut().events;
@@ -3442,28 +3693,54 @@ pub(crate) mod tests {
             modifiers: egui::Modifiers::NONE,
         });
         harness.step();
-        let held = std::mem::take(&mut harness.state_mut().actions);
-        assert_eq!(held, [Action::Peek("grain")]);
+        assert!(harness.state().actions.is_empty());
+        button(&mut harness, at, false);
+        harness.run();
+        assert_eq!(harness.state().actions, [enable("grain", false)]);
+    }
+
+    /// A press on the rocker's place on a step after the end, where no rocker is offered, is
+    /// no rocker's, though the end moves past that step before it is let go: its release
+    /// toggles nothing.
+    #[test]
+    fn a_press_where_no_rocker_is_offered_toggles_nothing_when_the_end_moves() {
+        let mut harness = photo_scene(1);
+        harness.remove_cursor();
+        harness.run();
+        let line = item(&harness, "Step 2: Grain").rect();
+        let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
+        harness.state_mut().actions.clear();
+        let events = &mut harness.input_mut().events;
+        events.push(egui::Event::PointerMoved(at));
+        events.push(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+        assert!(!any_rocker(&harness));
+        // The end moves past the step while the button is down.
+        harness.state_mut().history = Some(photo_s(3));
+        harness.step();
         button(&mut harness, at, false);
         harness.run();
         let actions = &harness.state().actions;
         assert!(
-            !actions
-                .iter()
-                .any(|action| matches!(action, Action::GoTo(_))),
+            !actions.iter().any(|a| matches!(a, Action::Enable { .. })),
             "{actions:?}"
         );
     }
 
-    /// A tap on a line's eye, the pointer arriving, pressing and letting go in one frame,
-    /// goes to no step.
+    /// A tap on a line's rocker, the pointer arriving, pressing and letting go in one frame,
+    /// toggles the tool and goes to no step.
     #[test]
-    fn a_tap_on_an_eye_goes_to_no_step() {
+    fn a_tap_on_a_rocker_toggles_its_tool() {
         let mut harness = photo_scene(3);
         harness.remove_cursor();
         harness.run();
         let line = item(&harness, "Step 2: Grain").rect();
-        let at = egui::pos2(line.right() - EYE / 2.0, line.center().y);
+        let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
         harness.state_mut().actions.clear();
         // All in one frame: the harness gives each event it queues a frame of its own.
         let events = &mut harness.input_mut().events;
@@ -3477,58 +3754,73 @@ pub(crate) mod tests {
             });
         }
         harness.run();
-        let actions = &harness.state().actions;
-        assert!(
-            !actions
-                .iter()
-                .any(|action| matches!(action, Action::GoTo(_))),
-            "{actions:?}"
-        );
+        assert_eq!(harness.state().actions, [enable("grain", false)]);
     }
 
-    /// A held eye's press is its own: the list scrolled under the button held puts another
-    /// line's eye under the press, which is not held, and nothing is.
+    /// A context click on the rocker is the line's: a Control-click on the Mac, and a
+    /// right-click, open the step's menu, as on the rest of the line, and never toggle the
+    /// tool.
     #[test]
-    fn a_list_scrolled_under_a_held_eye_holds_no_other() {
-        let steps = (1..=30)
-            .map(|n| step(n, &[if n % 2 == 0 { "grain" } else { "exposure" }], None))
-            .collect();
-        let mut harness = scene(
-            Theme::default(),
-            egui::vec2(640.0, 480.0),
-            Some(history(40, steps, None, None)),
-        );
-        harness.run();
-        let line = item(&harness, "Step 20: Grain").rect();
-        item(&harness, "Step 20: Grain").hover();
-        harness.run();
-        let at = (harness
-            .get_by_role_and_label(AccessRole::Button, "Hold to see the photo without Grain"))
-        .rect()
-        .center();
-        button(&mut harness, at, true);
-        assert_eq!(peeks(&mut harness), ["grain"]);
-        // A line's height up, Step 19's eye under the press.
-        harness.event(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Point,
-            delta: egui::vec2(0.0, -line.height()),
-            phase: egui::TouchPhase::Move,
-            source: egui::MouseWheelSource::Unknown,
-            modifiers: egui::Modifiers::NONE,
-        });
-        assert!(peeks(&mut harness).is_empty());
-        let under = item(&harness, "Step 19: Exposure").rect();
-        assert!(under.contains(at), "{under:?} under {at:?}");
-        assert!(eye(&harness, "Hold to see the photo without Exposure").is_some());
-        button(&mut harness, at, false);
-        harness.run();
+    fn a_context_click_on_the_rocker_opens_the_step_s_menu_and_never_toggles() {
+        let control = egui::Modifiers {
+            ctrl: true,
+            ..egui::Modifiers::NONE
+        };
+        for (os, button, modifiers) in [
+            (
+                egui::os::OperatingSystem::Mac,
+                egui::PointerButton::Primary,
+                control,
+            ),
+            (
+                egui::os::OperatingSystem::Nix,
+                egui::PointerButton::Secondary,
+                egui::Modifiers::NONE,
+            ),
+        ] {
+            let size = egui::vec2(320.0, 520.0);
+            let mut harness = scene_on(Theme::default(), size, Some(photo_s(3)), Some(os));
+            harness.run();
+            item(&harness, "Step 2: Grain").hover();
+            harness.run();
+            let at = harness
+                .get_by_role_and_label(AccessRole::Button, "Apply Grain")
+                .rect()
+                .center();
+            harness.event(egui::Event::PointerMoved(at));
+            harness.run();
+            for pressed in [true, false] {
+                harness.event(egui::Event::PointerButton {
+                    pos: at,
+                    button,
+                    pressed,
+                    modifiers,
+                });
+                harness.run();
+            }
+            let actions = &harness.state().actions;
+            assert!(
+                !actions.iter().any(|a| matches!(a, Action::Enable { .. })),
+                "{os:?}: {actions:?}"
+            );
+            assert!(
+                matches!(
+                    actions[..],
+                    [Action::Menu(StepMenu {
+                        step: StepId(0xa2),
+                        number: 2,
+                        ..
+                    })]
+                ),
+                "{os:?}: {actions:?}"
+            );
+        }
     }
 
-    /// The eye as the board draws it: the pointer on the first step's eye, its tooltip
-    /// shown; then held, Exposure's name struck through on each of its lines while the
-    /// session reports it hidden.
+    /// The rocker as the board draws it: the pointer on Grain's rocker, lit, no tooltip shown;
+    /// then Grain turned off, the rocker Off and Grain's name struck through.
     #[test]
-    fn the_eye_is_photographed() {
+    fn the_rocker_is_photographed() {
         let mut results = egui_kittest::SnapshotResults::new();
         let mut harness = scene(
             Theme::builtin(Builtin::Dark),
@@ -3536,33 +3828,40 @@ pub(crate) mod tests {
             Some(photo_s(3)),
         );
         harness.run();
-        item(&harness, "Step 1: Exposure").hover();
+        item(&harness, "Step 2: Grain").hover();
         harness.run();
         let at = harness
-            .get_by_role_and_label(AccessRole::Button, "Hold to see the photo without Exposure")
+            .get_by_role_and_label(AccessRole::Button, "Apply Grain")
             .rect()
             .center();
         harness.event(egui::Event::PointerMoved(at));
         harness.run();
-        harness.snapshot("history-tab-eye");
+        harness.snapshot("history-tab-rocker");
         results.extend(harness.take_snapshot_results());
-        button(&mut harness, at, true);
-        harness.state_mut().hidden = vec!["exposure"];
-        harness.run();
-        harness.snapshot("history-tab-eye-held");
+        turned(&mut harness, "grain", false);
+        harness.snapshot("history-tab-rocker-off");
         results.extend(harness.take_snapshot_results());
     }
 
-    /// No eye on Reset's line, a group's or the Defaults', nor on Original; a default step
-    /// inside the Defaults has one.
+    /// The rocker is on a step of a tool that is not always on alone, switched or on by
+    /// default: none on a step of an always-on tool, the default steps' among them, on
+    /// Reset's line, a group's or the Defaults', nor on Original.
     #[test]
-    fn the_eye_is_on_a_step_of_one_tool_alone() {
+    fn the_rocker_is_on_a_step_of_a_tool_not_always_on_alone() {
         let mut harness = photo_scene(3);
         harness.run();
         for name in ["Step 4: Reset", "Original"] {
             item(&harness, name).hover();
             harness.run();
-            assert!(!any_eye(&harness), "{name}");
+            assert!(!any_rocker(&harness), "{name}");
+        }
+        for (name, rocker_name) in [
+            ("Step 2: Grain", "Apply Grain"),
+            ("Step 3: Exposure", "Apply Exposure"),
+        ] {
+            item(&harness, name).hover();
+            harness.run();
+            assert!(rocker(&harness, rocker_name).is_some(), "{name}");
         }
         let mut harness = scene(
             Theme::default(),
@@ -3570,15 +3869,15 @@ pub(crate) mod tests {
             Some(with_defaults(styled(6), 4)),
         );
         harness.run();
-        for name in ["Steps 13 to 15: Warm film", "Steps 1 to 10: Defaults"] {
+        for name in [
+            "Steps 13 to 15: Warm film",
+            "Steps 1 to 10: Defaults",
+            "Step 1: Raw black/white point",
+        ] {
             item(&harness, name).hover();
             harness.run();
-            assert!(!any_eye(&harness), "{name}");
+            assert!(!any_rocker(&harness), "{name}");
         }
-        item(&harness, "Step 1: Raw black/white point").hover();
-        harness.run();
-        let name = "Hold to see the photo without Raw black/white point";
-        assert!(eye(&harness, name).is_some());
     }
 
     /// The default steps are inside the Defaults' group, closed at first: a click on the

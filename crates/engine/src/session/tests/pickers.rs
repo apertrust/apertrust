@@ -2349,7 +2349,7 @@ fn hide(tool: &str, hidden: bool) -> Command {
     }
 }
 
-/// While the History tab's eye hides a tool, a tool's picker already on measures and
+/// While `Hide` hides a tool, a tool's picker already on measures and
 /// applies nothing (decision 78): what it read would be the view's, and what it wrote the
 /// edit's. A `Hide` leaves it on; a move meanwhile writes nothing to the edit or its file,
 /// its reading waiting; shown again, the next reading applies as usual. `On` for a
@@ -3022,7 +3022,7 @@ fn a_one_shot_pick_is_refused_with_on_s_reasons() {
         assert_eq!(refused(&driven.run([command])), reason);
         assert!(!driven.engine.pickers.on());
     }
-    // While the History tab's eye hides a tool.
+    // While `Hide` hides a tool.
     driven.run([hide("flip", true)]);
     assert_eq!(
         refused(&driven.run([once("sample", "brightness", at)])),
