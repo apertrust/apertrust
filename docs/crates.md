@@ -314,7 +314,7 @@ It writes and makes nothing and decodes no image; it reads the EXIF only for a p
 - From the `Open` until live, every command on the edit is refused, `SessionError::NotLive`. A job dropped from the stack before it ran is added again; one that ends early fails its open.
 - Compiled kernels are kept across photos (`pipeline::Kernels`, `Pipeline::with_kernels`, `Pipeline::into_kernels`).
 - Each stage's time from the `Open` is logged under `-d perf`.
-- `open::testing` gives tests synthetic raws, and `Command::HoldDecode` holds a decode with the slot taken, through a `Hold` (`crate::testing`, the engine's tests' own, which every `Hold…` command takes). Behind the `testing` feature, `session::testing::start` starts a real session on such raws for the tests of the engine's clients, the app's through its dev-dependencies.
+- `open::testing` gives tests synthetic raws, and `TestCommand::HoldDecode` holds a decode with the slot taken, through a `Hold` (`crate::testing`, the engine's tests' own, which every `Hold…` command takes). Behind the `testing` feature, `session::testing::start` starts a real session on such raws for the tests of the engine's clients, the app's through its dev-dependencies.
 
 ### Events
 

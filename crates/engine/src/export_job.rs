@@ -1158,7 +1158,7 @@ mod tests {
     use crate::gpu::GpuOptions;
     use crate::jobs::{JobEvent, JobId, Progress, Queue, State};
     use crate::session::open::{self, Metadata, Mosaic};
-    use crate::session::{Command, Session, SessionError, TEST_WAIT};
+    use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand};
 
     /// The build the tests' sessions record.
     const BUILD: &str = "0.4.0+12~g1a2b3c4";
@@ -1530,7 +1530,7 @@ mod tests {
         let mut client = Client::start(&gpu);
         let (hold, begun, permit) = crate::testing::Hold::new();
         let (hold, strips) = hold.telling_strips();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let command = client.send(export(&[&photos[0], &photos[1], &photos[2]], &out));
         let job = client.job(command);
         // Each photo's first render step holds the engine thread, its strip chosen before:
@@ -1615,7 +1615,9 @@ mod tests {
         let out = folder.join("out");
         let photo = folder.join("a.ARW");
         let mut client = Client::start(&gpu);
-        client.send(Command::HoldExport(crate::testing::Hold::refusing()));
+        client.send(Command::Test(TestCommand::HoldExport(
+            crate::testing::Hold::refusing(),
+        )));
         let command = client.send(export(&[&photo], &out));
         let job = client.job(command);
         let own = client.ended(job);
@@ -1652,7 +1654,7 @@ mod tests {
         let folder = scratch("cancel");
         let mut client = Client::start(&gpu);
         let (hold, begun, permit) = crate::testing::Hold::new();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
         let command = client.send(export(&[&photos[0], &photos[1]], &folder));
         let job = client.job(command);
@@ -1704,7 +1706,7 @@ mod tests {
         let folder = scratch("cancel-failed");
         let mut client = Client::start(&gpu);
         let (hold, begun, permit) = crate::testing::Hold::new();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let photos = [folder.join("broken.ARW"), folder.join("a.ARW")];
         let command = client.send(export(&[&photos[0], &photos[1]], &folder));
         let job = client.job(command);
@@ -1795,7 +1797,7 @@ mod tests {
         let folder = scratch("dropped");
         let client = Client::start(&gpu);
         let (hold, begun, permit) = crate::testing::Hold::new();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
         client.send(export(&[&photos[0], &photos[1]], &folder));
         // The first photo's first render step holds the engine thread, its file being
@@ -1822,7 +1824,7 @@ mod tests {
         let folder = scratch("queued");
         let mut client = Client::start(&gpu);
         let (hold, begun, permit) = crate::testing::Hold::new();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let first = client.send(export(&[&folder.join("a.ARW")], &folder));
         let second = client.send(export(&[&folder.join("b.ARW")], &folder));
         let (first, second) = (client.job(first), client.job(second));
@@ -2175,7 +2177,7 @@ mod tests {
         let sent = client.send(brightness(0.5, true));
         client.until(|e| matches!(e, Event::Saved { through, .. } if *through >= sent));
         let (hold, begun, permit) = crate::testing::Hold::new();
-        client.send(Command::HoldExport(hold));
+        client.send(Command::Test(TestCommand::HoldExport(hold)));
         let out = folder.join("held");
         let command = client.send(export(&[&live], &out));
         let job = client.job(command);

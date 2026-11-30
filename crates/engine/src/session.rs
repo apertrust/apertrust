@@ -121,6 +121,7 @@ pub(crate) mod open;
 mod outbox;
 mod pickers;
 mod protocol;
+mod seams;
 mod selection;
 mod styles;
 mod summary;
@@ -194,6 +195,8 @@ use open::{Decodes, Stage};
 pub(crate) use outbox::Outbox;
 use protocol::on_edit;
 pub use protocol::*;
+#[doc(hidden)]
+pub use seams::TestCommand;
 use selection::Active;
 pub use selection::{Selection, SelectionCommand};
 use thumbnail::Tally;
@@ -1765,13 +1768,6 @@ impl Engine {
                         save |= effect.save;
                     })
                 }
-                #[cfg(test)]
-                Command::Synthetic(synthetic) => {
-                    let command = self.applied;
-                    self.jobs
-                        .add(command, synthetic.queue, |tasks| synthetic.job(tasks));
-                    Ok(())
-                }
                 Command::PreviewExport {
                     photos,
                     settings,
@@ -1884,49 +1880,8 @@ impl Engine {
                         false => answer = true,
                     })
                 }
-                #[cfg(test)]
-                Command::HoldExport(hold) => {
-                    self.export_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldPreview(hold) => {
-                    self.preview_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldSummary(hold) => {
-                    self.summary_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldFolder(hold) => {
-                    self.folder_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldWalk(hold) => {
-                    self.walk_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldThumbnails(hold) => {
-                    self.thumbnails_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldDecode(hold) => {
-                    self.decode_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldChunks(hold) => {
-                    self.chunks_hold = Some(hold);
-                    Ok(())
-                }
-                #[cfg(test)]
-                Command::HoldClear(hold) => {
-                    self.clear_hold = Some(hold);
+                Command::Test(command) => {
+                    self.test_command(command);
                     Ok(())
                 }
                 command => {
@@ -2530,20 +2485,8 @@ impl Engine {
             | Command::Rate { .. }
             | Command::SetMetadata { .. }
             | Command::RenameCopy { .. }
-            | Command::Cache(_) => {
-                return Ok(Effect::default());
-            }
-            #[cfg(test)]
-            Command::Synthetic(_)
-            | Command::HoldExport(_)
-            | Command::HoldPreview(_)
-            | Command::HoldSummary(_)
-            | Command::HoldFolder(_)
-            | Command::HoldWalk(_)
-            | Command::HoldThumbnails(_)
-            | Command::HoldDecode(_)
-            | Command::HoldChunks(_)
-            | Command::HoldClear(_) => {
+            | Command::Cache(_)
+            | Command::Test(_) => {
                 return Ok(Effect::default());
             }
         };

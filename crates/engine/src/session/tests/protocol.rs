@@ -464,16 +464,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::RenameCopy { .. } => 37,
         Command::ApplyEdit { .. } => 38,
         Command::Enable { .. } => 39,
-        Command::Synthetic(_)
-        | Command::HoldExport(_)
-        | Command::HoldPreview(_)
-        | Command::HoldSummary(_)
-        | Command::HoldFolder(_)
-        | Command::HoldWalk(_)
-        | Command::HoldThumbnails(_)
-        | Command::HoldDecode(_)
-        | Command::HoldChunks(_)
-        | Command::HoldClear(_) => return None,
+        Command::Test(_) => return None,
     })
 }
 
@@ -2286,23 +2277,47 @@ fn every_command_states_its_access() {
             Access::Organise,
         ),
         (
-            Command::Synthetic(crate::jobs::testing::Synthetic::new(
-                "access",
-                Queue::UserBackground,
-                1,
-                &told,
+            Command::Test(TestCommand::Synthetic(
+                crate::jobs::testing::Synthetic::new("access", Queue::UserBackground, 1, &told),
             )),
             Access::Organise,
         ),
-        (Command::HoldExport(hold()), Access::Organise),
-        (Command::HoldPreview(hold()), Access::Organise),
-        (Command::HoldSummary(hold()), Access::Organise),
-        (Command::HoldFolder(hold()), Access::Organise),
-        (Command::HoldWalk(hold()), Access::Organise),
-        (Command::HoldThumbnails(hold()), Access::Organise),
-        (Command::HoldDecode(hold()), Access::Organise),
-        (Command::HoldChunks(hold()), Access::Organise),
-        (Command::HoldClear(hold()), Access::Organise),
+        (
+            Command::Test(TestCommand::HoldExport(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldPreview(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldSummary(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldFolder(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldWalk(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldThumbnails(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldDecode(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldChunks(hold())),
+            Access::Organise,
+        ),
+        (
+            Command::Test(TestCommand::HoldClear(hold())),
+            Access::Organise,
+        ),
     ];
     for (command, access) in &rows {
         assert_eq!(command.access(), *access, "{command:?}");

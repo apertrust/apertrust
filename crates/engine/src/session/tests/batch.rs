@@ -657,7 +657,7 @@ fn undo_batch_while_the_active_photo_opens_takes_it_back_once_live() {
     driven.writes();
     let batch = driven.engine.remembered.back().unwrap().batch.id;
     let (hold, begun, permit) = crate::testing::Hold::new();
-    driven.run([Command::HoldDecode(hold)]);
+    driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
     driven.run([Command::Open(others[0].clone())]);
     driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::History(_))));
     begun.recv_timeout(TEST_WAIT).expect("the decode begins");
@@ -1108,7 +1108,7 @@ fn a_batch_cancelled_while_queued_lets_the_next_run() {
     for n in 0..apertrust_base::jobs::workers(64) {
         let label: &'static str = Box::leak(format!("busy {n}").into_boxed_str());
         let (job, go) = Synthetic::new(label, Queue::UserForeground, 1, &told).held();
-        driven.run([Command::Synthetic(job)]);
+        driven.run([Command::Test(TestCommand::Synthetic(job))]);
         gos.push(go);
     }
     driven.run([warm(40.0, &first)]);

@@ -519,7 +519,7 @@ pub(crate) mod testing {
 
     type Gate = Arc<Mutex<Receiver<()>>>;
 
-    /// A synthetic job, as a test starts one with `Command::Synthetic`.
+    /// A synthetic job, as a test starts one with `TestCommand::Synthetic`.
     #[derive(Debug, Clone)]
     pub struct Synthetic {
         pub label: &'static str,

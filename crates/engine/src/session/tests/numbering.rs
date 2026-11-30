@@ -217,7 +217,7 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
     let mut ids = Vec::new();
     for label in ["first", "second"] {
         let job = Synthetic::new(label, Queue::UserBackground, 2, &told).reporting();
-        let command = session.send(Command::Synthetic(job));
+        let command = session.send(Command::Test(TestCommand::Synthetic(job)));
         ids.push(follow(&session, &wakes, &mut events, command, ended).0);
     }
     drop(session);

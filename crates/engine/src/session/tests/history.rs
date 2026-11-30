@@ -1663,7 +1663,7 @@ fn the_history_s_commands_are_refused_while_not_live_and_view_only() {
     let path = scratch("history-not-live");
     let mut driven = Driven::new(&[&Sample]);
     let (hold, begun, permit) = crate::testing::Hold::new();
-    driven.run([Command::HoldDecode(hold)]);
+    driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
     driven.run([Command::Open(path.clone())]);
     driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::History(_))));
     begun.recv_timeout(TEST_WAIT).expect("the decode begins");
@@ -3761,7 +3761,7 @@ fn the_eye_leaves_a_gesture_under_way_and_is_taken_view_only_and_opening() {
     let path = scratch("history-eye-opening");
     let mut driven = Driven::new(&[&Sample, &Soften]);
     let (hold, begun, permit) = crate::testing::Hold::new();
-    driven.run([Command::HoldDecode(hold)]);
+    driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
     driven.run([
         Command::Open(path.clone()),
         Command::Resize {
