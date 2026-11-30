@@ -72,12 +72,13 @@ use apertrust_tools::{
 };
 use thiserror::Error;
 
+pub(crate) use apertrust_base::fs::file_name;
+pub(crate) use apertrust_library::sidecar::writer;
 use apertrust_library::sidecar::{self as text, Document, FIRST_COPY, VirtualCopy};
 pub use apertrust_library::sidecar::{
     CONTROL_NAMESPACE, COPIES_VERSION, Edits, Entry, NAMESPACE, Newer, PARAM_NAMESPACE, Problem,
     Reason, SidecarError, ViewOnly, path_for, photo_for, read_fingerprint, write_xml,
 };
-pub(crate) use apertrust_library::sidecar::{file_name, writer};
 
 use crate::edit::Edit;
 use crate::history::{

@@ -136,7 +136,7 @@ pub fn run(
     };
     let image = image_of(photo);
     let steps = Described::default().steps(&log, tools, operations, &image);
-    let name = apertrust_base::log::file_name(photo);
+    let name = apertrust_base::fs::file_name(photo);
     print!("{}", listing(&name, &steps, log.end()));
     if let Some(view_only) = view_only {
         println!("{}", viewing_only(&view_only));

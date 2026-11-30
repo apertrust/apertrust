@@ -199,7 +199,7 @@ impl Marker {
     /// start: what is in it is a start that did not finish; one another start has locked
     /// is that start's, under way.
     pub fn open(path: PathBuf) -> Opened {
-        let name = apertrust_base::log::file_name(&path);
+        let name = apertrust_base::fs::file_name(&path);
         let opened = OpenOptions::new()
             .read(true)
             .write(true)
@@ -247,7 +247,7 @@ impl Marker {
             .and_then(|()| file.seek(SeekFrom::Start(0)))
             .and_then(|_| file.write_all(tried.text().as_bytes()))
             .and_then(|()| file.sync_data());
-        let name = apertrust_base::log::file_name(&self.path);
+        let name = apertrust_base::fs::file_name(&self.path);
         match written {
             Ok(()) => {
                 let (card, api) = (&tried.adapter, tried.backend.name());
@@ -264,7 +264,7 @@ impl Marker {
     /// Empties it and removes it, its lock held until it has gone, so a start that opened
     /// it meanwhile finds nothing to take for a start that did not finish.
     pub fn remove(self) {
-        let name = apertrust_base::log::file_name(&self.path);
+        let name = apertrust_base::fs::file_name(&self.path);
         let _ = self.file.set_len(0);
         match std::fs::remove_file(&self.path) {
             Ok(()) => tracing::debug!(target: "settings", "{name}: removed, the window drew"),

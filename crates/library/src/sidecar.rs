@@ -289,13 +289,6 @@ pub fn photo_for(path: &Path) -> Option<PathBuf> {
     Some(path.with_file_name(photo))
 }
 
-/// A file's name, as a debug line names it, or the whole path where it has none.
-pub fn file_name(path: &Path) -> std::borrow::Cow<'_, str> {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-}
-
 /// Writes an edit's XMP to `path` as `apertrust_base::fs::write` does (decision 53): through a
 /// hidden temporary flushed and renamed into place, so a failed write never leaves half an
 /// edit nor a stray file, and not at all, the file untouched, when it already holds `xml`.

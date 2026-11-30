@@ -140,7 +140,7 @@ impl Fingerprints {
     /// keep. A blocking call on a miss.
     pub fn get(&self, path: &Path, state: &RawState) -> Option<String> {
         if !state.local {
-            let name = crate::sidecar::file_name(path);
+            let name = apertrust_base::fs::file_name(path);
             tracing::debug!(target: "raw", "no fingerprint of {name}: not on the disk");
             return None;
         }
@@ -156,7 +156,7 @@ impl Fingerprints {
         let fingerprint = match (self.read)(path) {
             Ok(fingerprint) => fingerprint,
             Err(error) => {
-                let name = crate::sidecar::file_name(path);
+                let name = apertrust_base::fs::file_name(path);
                 tracing::debug!(target: "raw", "no fingerprint of {name}: {error}");
                 return None;
             }

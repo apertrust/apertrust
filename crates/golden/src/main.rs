@@ -1706,7 +1706,7 @@ fn export(
     tracing::debug!(
         target: "perf",
         "wrote {} in {:.0} ms",
-        apertrust_base::log::file_name(output),
+        apertrust_base::fs::file_name(output),
         start.elapsed().as_secs_f64() * 1e3
     );
     println!(
