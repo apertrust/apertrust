@@ -418,7 +418,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-const COMMAND_VARIANTS: usize = 40;
+pub(super) const COMMAND_VARIANTS: usize = 40;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.

@@ -299,22 +299,87 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Keep { tool, .. }
         | Command::ApplyPreset { tool, .. } => Some(Some(tool.clone())),
         Command::Reset => Some(None),
-        _ => None,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::Set { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
     }
 }
 
 /// Whether `command` moves through the history or rewrites it: Undo, Redo, `GoTo`,
 /// Compress, Truncate or Discard History.
 fn history_move(command: &Command) -> bool {
-    matches!(
-        command,
+    match command {
         Command::Undo
-            | Command::Redo
-            | Command::GoTo { .. }
-            | Command::Compress { .. }
-            | Command::Truncate { .. }
-            | Command::DiscardHistory
-    )
+        | Command::Redo
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory => true,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::SetControl { .. }
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Reset
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => false,
+    }
 }
 
 /// A photo decoded and uploaded: what an export's photo starts from.
@@ -1845,7 +1910,29 @@ impl Engine {
                     self.test_command(command);
                     Ok(())
                 }
-                command => {
+                // The edit's own commands, a style or a copied edit on the active photo alone
+                // among them.
+                command @ (Command::SetControl { .. }
+                | Command::ResetControl { .. }
+                | Command::ResetTool { .. }
+                | Command::SetTool { .. }
+                | Command::Enable { .. }
+                | Command::CancelGesture { .. }
+                | Command::Keep { .. }
+                | Command::ApplyPreset { .. }
+                | Command::Set { .. }
+                | Command::Reset
+                | Command::Undo
+                | Command::Redo
+                | Command::GoTo { .. }
+                | Command::Compress { .. }
+                | Command::Truncate { .. }
+                | Command::DiscardHistory
+                | Command::Step { .. }
+                | Command::ApplyStyle { .. }
+                | Command::ApplyEdit { .. }
+                | Command::ClearStyle { .. }
+                | Command::RetrySave) => {
                     // A move through the history, or a rewrite of it, ends a one-shot pick
                     // still waiting.
                     if history_move(&command) {
@@ -2218,7 +2305,46 @@ impl Engine {
                 }
                 Command::Rate { .. } | Command::SetMetadata { .. } => Ok(()),
                 Command::RenameCopy { name } => self.rename_copy(&name, at).map(drop),
-                command => self.apply_edit(command, at).map(drop),
+                // Every other through `apply_edit`: the edit's commands, and the rest, which
+                // have nothing to do here; those taken above never reach here.
+                command @ (Command::Open(_)
+                | Command::Close
+                | Command::Resize { .. }
+                | Command::View(_)
+                | Command::SetControl { .. }
+                | Command::ResetControl { .. }
+                | Command::ResetTool { .. }
+                | Command::SetTool { .. }
+                | Command::Enable { .. }
+                | Command::CancelGesture { .. }
+                | Command::Keep { .. }
+                | Command::ApplyPreset { .. }
+                | Command::Set { .. }
+                | Command::Reset
+                | Command::Undo
+                | Command::Redo
+                | Command::GoTo { .. }
+                | Command::Compress { .. }
+                | Command::Truncate { .. }
+                | Command::DiscardHistory
+                | Command::Step { .. }
+                | Command::ApplyStyle { .. }
+                | Command::ApplyEdit { .. }
+                | Command::ClearStyle { .. }
+                | Command::UndoBatch { .. }
+                | Command::Hide { .. }
+                | Command::RetrySave
+                | Command::Scopes(_)
+                | Command::Picker(_)
+                | Command::CancelJob { .. }
+                | Command::RetryJob { .. }
+                | Command::Export { .. }
+                | Command::PreviewExport { .. }
+                | Command::Summarise { .. }
+                | Command::Library(_)
+                | Command::Selection(_)
+                | Command::Cache(_)
+                | Command::Test(_)) => self.apply_edit(command, at).map(drop),
             };
         }
         false
@@ -5124,7 +5250,7 @@ impl Open {
                     memories: self.memories.clone(),
                 });
             }
-        } else if !matches!(command, Command::CancelGesture { .. } | Command::RetrySave) {
+        } else if !history::keeps_gesture(command) {
             self.gesture = None;
         }
     }

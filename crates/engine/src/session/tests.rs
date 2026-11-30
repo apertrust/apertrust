@@ -19,6 +19,7 @@
 
 mod batch;
 mod chunks;
+mod classifiers;
 mod controls;
 mod disk_cache;
 mod fields;
