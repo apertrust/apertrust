@@ -145,6 +145,7 @@ use launch::{
     Arguments, Gated, Launch, USAGE, arguments, carried, hand_off, hand_offs, handed, help_asked,
     keep_forward, one_run, raise_in_turn,
 };
+use mirror::pending::Pending;
 use mirror::{Mirror, PhotoState, Reaction};
 use opening::{
     FolderChange, Opening, Opens, Remembered, Reopening, answered, change_folder, choose_first_day,
@@ -153,7 +154,7 @@ use opening::{
 };
 use recents::Recents;
 use settings::{Keeper, Settings};
-use tools::{Change, Panels, Pending};
+use tools::{Change, Panels};
 use utility::UtilityTool;
 use window::{
     APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, RESIZE_BAND,

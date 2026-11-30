@@ -72,7 +72,9 @@ use crate::folder::{self, FolderState};
 use crate::jobs;
 use crate::pickers;
 use crate::scopes::Scopes;
-use crate::tools::Pending;
+
+pub mod pending;
+use pending::Pending;
 
 /// What the app must do in reply to an event, that the mirror cannot: it touches egui, the
 /// dialog host or the platform.

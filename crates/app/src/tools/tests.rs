@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_engine::session::PresetState;
+use apertrust_engine::session::{ControlState, CoordinateState, PresetState};
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
@@ -39,6 +39,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::mirror::pending::{Pending, control_mut};
 use apertrust_engine::session::{ActionState, WarningState};
 
 /// The point `at` of the way along a slider's `track`, as the marker travels it: short of
