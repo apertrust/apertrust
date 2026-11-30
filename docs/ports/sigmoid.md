@@ -100,9 +100,9 @@ The schema's choice names are darktable's descriptions, as AgX's are: `per_chann
 | 1 | Six fields, contrast to hue preservation | Copied into zeroed version 3 params: no insets, rotations or purity, base primaries the working profile |
 | 2 | Appends the insets, rotations and purity | Copied into zeroed version 3 params: base primaries the working profile |
 | 3 | Appends `base_primaries` | Current in the reference release |
-| 4 | Not in the reference release: master (228cbffe88, after the tag) appends `white_target_from_output` (gboolean), scaling the target white to an HDR output's peak | darktable cannot read version 4 and renders the module at its defaults, without a message in darktable-cli (tests 0183 and 0185 render as 0182). `ports.rs` refuses it |
+| 4 | Not in the reference release: master (228cbffe88, after the tag) appends `white_target_from_output` (gboolean), scaling the target white to an HDR output's peak | darktable cannot read version 4 and renders the module at its defaults, without a message in darktable-cli (tests 0183 and 0185 render as 0182). `ports/sigmoid.rs` refuses it |
 
-`ports.rs` migrates versions 1 to 3 as darktable does; test 0097 and 0151 are version 1, 0182 and the edited cases version 3. The port follows darktable's latest stable release (decision 3): when a stable release has version 4, the port follows it.
+`ports/sigmoid.rs` migrates versions 1 to 3 as darktable does; test 0097 and 0151 are version 1, 0182 and the edited cases version 3. The port follows darktable's latest stable release (decision 3): when a stable release has version 4, the port follows it.
 
 ## Setup on the CPU (`commit_params`)
 
@@ -346,7 +346,7 @@ Results, Apple M4, step 1e-3, the sum of output RGB as the loss: relative error 
 
 **The target black with RGB ratio is invisible to the check's loss.** It acts only in the chroma compression, `mapped + factor · (scaled − mapped)`, whose channels' sum is `3 · mapped` whatever the factor, so R + G + B sees rounding alone (on the case: relative error 0.23, forward and reverse 0.14 apart per pixel). Nor does a loss with the same unequal weights at every pixel see it on the synthetic sweep, whose hues cancel any chroma-only change (a total of 6e-4 against 4.2e4 for the target white, at weights 0.25, 0.5 and 1).
 
-So `ports.rs` names only three slots for the RGB ratio cases, and `crates/golden/tests/sigmoid.rs` checks all four slots of both processings with each pixel's channels weighted by its own colour, `Σ (w + max(input, 0)) · output` with w (0.25, 0.5, 1), on the sweep, at the cases' settings in either processing:
+So `ports/sigmoid.rs` names only three slots for the RGB ratio cases, and `crates/golden/tests/sigmoid.rs` checks all four slots of both processings with each pixel's channels weighted by its own colour, `Σ (w + max(input, 0)) · output` with w (0.25, 0.5, 1), on the sweep, at the cases' settings in either processing:
 
 - the target black within 9.9e-4 to 4.4e-3 of finite differences, forward and reverse within 6.1e-9;
 - every other slot within 9.1e-4, forward and reverse within 3.2e-8.
@@ -373,6 +373,6 @@ Other non-smooth spots, where finite differences straddle a kink and per-pixel g
   - the hue preservation is clamped;
   - the working profile and Rec2020 need no conversion; full purity undoes the inset for every base; every matrix keeps white;
   - on either singular surface (green and blue turned opposite each other over Display P3 and sRGB, and three outbound primaries on one line over sRGB) the outbound matrix is 0 and the uniform finite, where the plain inverse has entries over 1e7 or is NaN, and a slider's value nearby is inverted normally.
-- **In `ports.rs`:** each case reads as darktable stores it (versions 1 and 3, the active entry of test 0151, test 0182's defaults); version 4 is refused; every case's inputs come through the operation's `prepare` from schema values as from the setup, every slot moves them, both processings have a case.
+- **In `ports/sigmoid.rs`:** each case reads as darktable stores it (versions 1 and 3, the active entry of test 0151, test 0182's defaults); version 4 is refused; every case's inputs come through the operation's `prepare` from schema values as from the setup, every slot moves them, both processings have a case.
 - **On the GPU** (`crates/golden/tests/sigmoid.rs`, run in CI): greys follow darktable's curve within 1e-4 relative from 2^−20 to 2^10, and middle grey stays, in both processings at every case's settings; at the three breakdowns above, greys from 0 and 2^−40 to 2^60 and 1e30 render darktable's white or black in both processings; output and both derivative modes are finite at extreme inputs and settings; the derivatives match finite differences with each pixel's own channel weights (Gradients).
 - **The whole pipeline:** not in it, since nothing plans sigmoid yet; once an edit can choose it, the tool's first-step invariants are its own.

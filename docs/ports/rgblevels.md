@@ -288,7 +288,7 @@ All eight run the operation where tests 0054 and 0055 do, at darktable's 43 befo
   - linked levels are the first channel's, the others unchecked;
   - a level that is not finite, a black below 0, a white at or below black and a grey outside black and white (black 0, grey 1, white 0.05 among them) are `NotPorted`, each with its own message, and grey at black or at white is accepted;
   - the uniform's layout; a slot moves its level; the schema's defaults are darktable's, and every parameter reaches the settings; the norms are darktable's.
-- **In `ports.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case.
+- **In `ports/rgblevels.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case.
 
 ## Changes after the reference release
 

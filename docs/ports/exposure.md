@@ -58,7 +58,7 @@ darktable params version 7, 28 bytes: `mode` (enum, i32), `black`, `exposure`, `
 | 6 | Adds `compensate_exposure_bias` | Version 7 with `compensate_hilite_pres` off: "module did not compensate h.p. before version 7" |
 | 7 | Adds `compensate_hilite_pres` | |
 
-Apertrust's schema is version 2 and holds version 7's fields. The golden `exposure` case holds version 5 or 6, so its `compensate_hilite_pres` is off; `crates/golden/src/ports.rs` reads both.
+Apertrust's schema is version 2 and holds version 7's fields. The golden `exposure` case holds version 5 or 6, so its `compensate_hilite_pres` is off; `crates/golden/src/ports/exposure.rs` reads both.
 
 ## Defaults (`reload_defaults`)
 
