@@ -172,6 +172,33 @@ pub fn read(
     Ok(loaded)
 }
 
+/// A file's size and modified time, which tell the edit writer that a sidecar changed since
+/// the session last read or wrote it (`docs/history.md`, Behaviour).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Stamp {
+    pub len: u64,
+    pub modified: Option<SystemTime>,
+}
+
+impl Stamp {
+    /// The file at `path`'s, `None` where there is none, it is no file, as a folder in its
+    /// place, or it cannot be looked at.
+    pub(crate) fn of(path: &Path) -> Option<Stamp> {
+        let metadata = std::fs::metadata(path)
+            .ok()
+            .filter(std::fs::Metadata::is_file)?;
+        Some(Stamp::from_metadata(&metadata))
+    }
+
+    /// A file's, from `metadata` read of it.
+    pub(crate) fn from_metadata(metadata: &std::fs::Metadata) -> Stamp {
+        Stamp {
+            len: metadata.len(),
+            modified: metadata.modified().ok(),
+        }
+    }
+}
+
 /// A file's size, modified time and the BLAKE3 hash of its bytes: what tells a write over
 /// the file as read that another program wrote it after it was read, one that kept the size
 /// and set the time back among them (decision 109), as `apertrust-cli edit` stamps a file.

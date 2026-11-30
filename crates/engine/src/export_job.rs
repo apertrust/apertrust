@@ -80,7 +80,7 @@ use crate::jobs::{self, Context, Destination, Interrupted, Job, Message, Offer, 
 use crate::names::{self, CopyFields, Shot, Sizes};
 use crate::pipeline::{self, Instance, Limits, Pipe, PlanError, Resample};
 use crate::session::{Command, Decoded, Event, Load, Outbox, Retries};
-use crate::sidecar::{self, FileStamp};
+use crate::sidecar::{self, FileStamp, Stamp};
 
 /// What the session reports of an export job's photos, as `Event::Export`, in order: each
 /// photo's start and result, then the job's counts. The job itself, queued, running, its
@@ -374,33 +374,6 @@ pub(crate) struct Snapshot {
     xml: io::Result<Option<String>>,
     changed: Option<SystemTime>,
     stamp: Option<Stamp>,
-}
-
-/// A file's size and modified time, which tell the edit writer that a sidecar changed since
-/// the session last read or wrote it (`docs/history.md`, Behaviour).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Stamp {
-    pub len: u64,
-    pub modified: Option<SystemTime>,
-}
-
-impl Stamp {
-    /// The file at `path`'s, `None` where there is none, it is no file, as a folder in its
-    /// place, or it cannot be looked at.
-    pub(crate) fn of(path: &Path) -> Option<Stamp> {
-        let metadata = std::fs::metadata(path)
-            .ok()
-            .filter(std::fs::Metadata::is_file)?;
-        Some(Stamp::from_metadata(&metadata))
-    }
-
-    /// A file's, from `metadata` read of it.
-    pub(crate) fn from_metadata(metadata: &std::fs::Metadata) -> Stamp {
-        Stamp {
-            len: metadata.len(),
-            modified: metadata.modified().ok(),
-        }
-    }
 }
 
 impl Snapshot {

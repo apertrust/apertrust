@@ -58,12 +58,12 @@ use super::cache::Upkeep;
 use super::{Decoded, Event, Inbox, OpenPreview, Outbox, PreviewSource, SessionError};
 use crate::compute::GpuImage;
 use crate::edit::Edit;
-use crate::export_job::{Snapshot, Stamp};
+use crate::export_job::Snapshot;
 use crate::gpu::GpuContext;
 use crate::history::{Clock, Log};
 use crate::jobs;
 use crate::names::Shot;
-use crate::sidecar::{self, Edits, ViewOnly};
+use crate::sidecar::{self, Edits, Stamp, ViewOnly};
 
 /// What a photo's raw says of it without its pixels: what the engine thread shows the
 /// photo's values with before its decode, and the decode gives again.
