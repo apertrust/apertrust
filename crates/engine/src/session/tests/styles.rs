@@ -1177,8 +1177,18 @@ fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) 
         )
         .unwrap()
         .unwrap_or_else(|| panic!("{case}: a change"));
-        // Every case's log begins with White balance's and Exposure's default steps.
-        assert_eq!(not_open.defaults(), 2, "{case}: {not_open:?}");
+        // Every case's log begins with White balance's and Exposure's default steps, but
+        // with the end among them, where the change drops Exposure's (decision 78); a
+        // Replace's reset there applies Exposure, a step of it.
+        if case == "replace-among-defaults" {
+            assert!(!not_open.unapplied(not_open.end()).contains("exposure"));
+        }
+        let given = if case.ends_with("among-defaults") {
+            1
+        } else {
+            2
+        };
+        assert_eq!(not_open.defaults(), given, "{case}: {not_open:?}");
         assert_eq!(
             seen(&not_open, batch.id),
             seen(&opened, ours),

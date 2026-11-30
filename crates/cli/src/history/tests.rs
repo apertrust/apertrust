@@ -149,9 +149,41 @@ fn edit_gives_a_photo_with_no_history_its_default_steps_first() {
     assert_eq!(photo.bytes(), bytes);
 }
 
+/// The listing counts the steps after the end the next edit keeps as the log keeps them
+/// (`Log::kept_after_end`), an operation's parameters of a module on by default among them.
+#[test]
+fn the_listing_counts_the_steps_the_next_edit_keeps_as_the_log_does() {
+    let mut log = Log::default();
+    let clock = Clock::at(1, None, MachineId::UNKNOWN);
+    log.add_defaults(&default_tools(TOOLS, OPERATIONS), clock);
+    log.add(apertrust_engine::history::Step {
+        id: StepId(1),
+        clock,
+        source: StepSource::You,
+        note: None,
+        batch: None,
+        change: apertrust_engine::history::Change::Entry(Entry::Operation {
+            operation: "flip".to_owned(),
+            params: apertrust_plugin::ParamValues::default(),
+        }),
+        styles: None,
+    });
+    log.set_end(0);
+    let kept = log.kept_after_end().count();
+    let count = log.steps().len();
+    assert_eq!((count, kept), (11, 8));
+    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    let listed = listing("IMG.ARW", &steps, 0);
+    let said = format!(
+        "{count} undone: the next edit drops {} and keeps {kept}",
+        count - kept
+    );
+    assert!(listed.contains(&said), "{listed}");
+}
+
 /// `edit --clear` with the end at Original moves no value, but applies the tools not
-/// applied there, as the session's Reset does: one Reset step of each, the default steps
-/// kept and moved below it, the person's after the end dropped.
+/// applied there, as the session's Reset does: one Reset step of each, the default steps of
+/// tools on by default kept and moved below it, the rest after the end dropped.
 #[test]
 fn clear_at_original_applies_the_tools_not_applied() {
     let photo = Photo::edited("clear");
@@ -172,9 +204,9 @@ fn clear_at_original_applies_the_tools_not_applied() {
     .unwrap();
     let log = photo.log();
     let defaults = default_tools(TOOLS, OPERATIONS);
-    assert_eq!((log.steps().len(), log.end()), (11, 11));
-    assert_eq!(tools_of(&log)[..10], defaults[..]);
-    let reset = &log.steps()[10];
+    assert_eq!((log.steps().len(), log.end()), (8, 8));
+    assert_eq!(tools_of(&log)[..7], defaults[..7]);
+    let reset = &log.steps()[7];
     assert_eq!(reset.note, Some(Note::reset()));
     assert_eq!(
         tools_of(&Log::from_steps(vec![reset.clone()], 1)),
@@ -561,14 +593,15 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     0  Original
 "
     );
-    // Within the default steps, those after the end counted apart, as the next edit
-    // applies them; with no step, Original alone, marked.
+    // Within the default steps, those the next edit keeps counted apart: White balance's
+    // Auto step, of a tool darktable has on by default with no step up to the end; with no
+    // step, Original alone, marked.
     let listed = listing("IMG.ARW", &steps, 2);
     assert!(
         listed.contains(
             "  1–3  defaults: 3 tools every photo runs\n    3    exposure                    \
-             2026-11-14 10:00\n         6 undone: the next edit drops them; 1 default step \
-             not applied: the next edit applies it\n>   2    demosaic"
+             2026-11-14 10:00\n         7 undone: the next edit drops 6 and keeps 1 below it, \
+             of tools on by default\n>   2    demosaic"
         ),
         "{listed}"
     );

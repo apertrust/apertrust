@@ -33,14 +33,18 @@
 //! A photo opened with no history is given its default steps ([`Log::add_defaults`]): a
 //! step of source Default of each of darktable's default modules, at its reset state, as
 //! darktable adds its default modules and auto-applied presets to a new raw's history.
-//! They are steps 1 to n; Undo's fallback stops at them ([`Log::defaults`]). Below its
-//! default step a tool darktable leaves off until its workflow applies it is not applied
+//! They are steps 1 to n; Undo's fallback stops at them ([`Log::defaults`]). A default
+//! step is a step like any other: a change below the end drops it as any later step,
+//! keeping only those of tools darktable has on by default with no step up to the end
+//! ([`Log::add`]). A tool darktable leaves off until its workflow applies it is not
+//! applied while no step up to the end holds it in a log holding a default step
 //! ([`Log::unapplied`]), so the end within them shows the photo with the first k applied.
 //!
-//! Compress keeps the default steps and each tool's last step up to the end
-//! ([`Log::compressed`]), as darktable's compress history stack; Truncate drops the person's
-//! steps after the end ([`Log::truncated`]), as its Ctrl-click on it. Neither changes what
-//! the photo shows at the end or at Original but at end 0, where both drop every step. An
+//! Compress keeps each tool's last step up to the end ([`Log::compressed`]), as darktable's
+//! compress history stack; Truncate keeps every step up to it ([`Log::truncated`]), as its
+//! Ctrl-click on it. Both drop every step after the end, the default ones among them, so
+//! neither changes what the photo shows at the end but at end 0, where both drop every
+//! step. An
 //! edit whose history cannot be read is started afresh as a new photo's default steps and
 //! a step of each tool it holds ([`Log::afresh`]), as Discard History does there.
 //!
@@ -313,6 +317,20 @@ impl Entry {
             }
         }
         entries
+    }
+
+    /// The empty entry of its tool or operation: its reset state.
+    fn reset(&self) -> Entry {
+        match self {
+            Entry::Tool { tool, .. } => Entry::Tool {
+                tool: tool.clone(),
+                values: ToolValues::new(),
+            },
+            Entry::Operation { operation, .. } => Entry::Operation {
+                operation: operation.clone(),
+                params: ParamValues::default(),
+            },
+        }
     }
 
     /// Whether it holds nothing: the reset state.
@@ -664,8 +682,9 @@ impl Log {
         self.fold_to(self.end)
     }
 
-    /// The edit with the first `end` steps applied, and the tools whose default step lies
-    /// after them not applied where darktable leaves them off ([`Log::unapplied`]).
+    /// The edit with the first `end` steps applied, and the tools darktable leaves off
+    /// until its workflow applies them not applied where no step among them holds them
+    /// ([`Log::unapplied`]).
     pub(crate) fn fold_to(&self, end: usize) -> Edit {
         let mut edit = Edit::default();
         for step in &self.steps[..end] {
@@ -677,37 +696,60 @@ impl Log {
         edit
     }
 
-    /// The tools whose default step lies after the first `end` steps, with no entry among
-    /// them, of those darktable leaves off until its workflow's auto-applied preset turns
-    /// them on (`_dev_auto_apply_presets`, `src/develop/develop.c:1856`): Exposure, Colour
-    /// calibration and the tone mapper. darktable's modules on by default run at
-    /// their defaults below their item, as its `dt_dev_pop_history_items_ext` resets each
-    /// module to `default_enabled` (`:1614-1636`), so they are applied.
+    /// The tools darktable leaves off until its workflow's auto-applied preset turns them
+    /// on (`_dev_auto_apply_presets`, `src/develop/develop.c:1856`), Exposure, Colour
+    /// calibration and the tone mapper, with no entry among the first `end` steps, in a log
+    /// that holds a default step: their default step after them, or dropped by a change
+    /// ([`Log::add`]), as darktable's `DT_IMAGE_AUTO_PRESETS_APPLIED` leaves such a module
+    /// off with no item. A log with no default step, version 1's or any history with steps
+    /// but none, has none, as before. darktable's modules on by default run at their
+    /// defaults below their item, as its `dt_dev_pop_history_items_ext` resets each module
+    /// to `default_enabled` (`:1614-1636`), so they are applied.
     pub fn unapplied(&self, end: usize) -> BTreeSet<String> {
-        let end = end.min(self.steps.len());
-        let before: BTreeSet<Key<'_>> = (self.steps[..end].iter())
-            .flat_map(|step| step.change.entries())
-            .map(Entry::key)
-            .collect();
-        (self.steps[end..].iter())
-            .filter(|step| step.source == StepSource::Default)
+        if !(self.steps.iter()).any(|step| step.source == StepSource::Default) {
+            return BTreeSet::new();
+        }
+        self.unheld(end.min(self.steps.len()))
+    }
+
+    /// The tools not applied once a change of the tools `touched` is added at the end
+    /// ([`Log::add`]), as [`Log::unapplied`] would name them then: what a change not yet a
+    /// step leaves not applied while it goes on.
+    pub fn unapplied_after(&self, touched: &BTreeSet<&str>) -> BTreeSet<String> {
+        let defaulted = (self.steps[..self.end].iter().chain(self.kept_after_end()))
+            .any(|step| step.source == StepSource::Default);
+        if !defaulted {
+            return BTreeSet::new();
+        }
+        let mut unheld = self.unheld(self.end);
+        unheld.retain(|tool| !touched.contains(tool.as_str()));
+        unheld
+    }
+
+    /// Those of the tools darktable's workflow applies with no entry among the first `end`
+    /// steps.
+    fn unheld(&self, end: usize) -> BTreeSet<String> {
+        let held: BTreeSet<&str> = (self.steps[..end].iter())
             .flat_map(|step| step.change.entries())
             .filter_map(|entry| match entry {
-                Entry::Tool { tool, .. }
-                    if !on_by_default(tool) && !before.contains(&entry.key()) =>
-                {
-                    Some(tool.clone())
-                }
-                _ => None,
+                Entry::Tool { tool, .. } => Some(tool.as_str()),
+                Entry::Operation { .. } => None,
             })
+            .collect();
+        (AUTO_APPLIED.iter())
+            .filter(|tool| !held.contains(**tool))
+            .map(|tool| (*tool).to_owned())
             .collect()
     }
 
     /// Gives a log with no step its default steps: one of each of `tools`, in order,
     /// source Default with no note and no batch, its entry empty, the tool's reset state,
     /// at `clock`; the end after the last. A log that has steps is left as it is, so a
-    /// tool a later build adds to `tools` runs at its defaults with no step, and the
-    /// steps keep their numbers.
+    /// tool on by default a later build adds to `tools` runs at its defaults with no step,
+    /// and the steps keep their numbers. Every log given them holds a default step of each
+    /// tool darktable's workflow applies (`AUTO_APPLIED`), which [`Log::unapplied`]
+    /// relies on: adding one there is a change of the sidecar's format, with a migration
+    /// (decision 48), never a tool a later build adds here.
     pub fn add_defaults(&mut self, tools: &[&str], clock: Clock) {
         if !self.steps.is_empty() {
             return;
@@ -739,35 +781,57 @@ impl Log {
     }
 
     /// Adds `step` at the end, the steps after the end dropped first, as darktable's
-    /// `_dev_add_history_item_ext` removes the items above `history_end`, but for a
-    /// default step of a tool with no entry up to the end, which is kept and moved below
-    /// it, before `step`, as darktable keeps an always-on module's item
-    /// (`src/develop/develop.c:1191-1229`). darktable drops its auto-applied items there;
-    /// Apertrust keeps every default step on purpose, the tools every photo runs never
-    /// being off (decision 32). Returns the steps that were after the end, the kept among them, which
-    /// Undo puts back in their place.
-    pub fn add(&mut self, step: Step) -> Vec<Step> {
-        let after = self.steps.split_off(self.end);
-        if !after.iter().any(|step| step.source == StepSource::Default) {
-            self.steps.push(step);
-            self.end = self.steps.len();
-            return after;
+    /// `_dev_add_history_item_ext` removes the items above `history_end`
+    /// (`src/develop/develop.c:1191-1229`), the default steps among them: a default step is
+    /// a step like any other (decision 78). It keeps the one kind darktable keeps, moved
+    /// below the end, before `step`: a step of a tool darktable has on by default, with no
+    /// on/off button or with one, with no entry of its tool up to the end, a default step
+    /// or the person's, as darktable keeps an always-on or default-enabled module's item
+    /// with no earlier entry. Exposure's, Colour calibration's and the tone mapper's default
+    /// steps go with the rest (`:1215-1222`), so those tools are not applied after it but
+    /// where `step` holds them ([`Log::unapplied`]). Returns the steps that were after the
+    /// end, the kept among them, which Undo puts back in their place.
+    pub fn add(&mut self, mut step: Step) -> Vec<Step> {
+        let kept: Vec<Step> = self.kept_after_end().cloned().collect();
+        // A Reset resets what the steps it keeps hold too, as it resets every tool: an
+        // empty entry for each that holds something.
+        if let Change::Reset(entries) = &mut step.change {
+            for entry in kept.iter().flat_map(|step| step.change.entries()) {
+                if !entry.is_empty() && !entries.iter().any(|reset| reset.key() == entry.key()) {
+                    entries.push(entry.reset());
+                }
+            }
         }
-        let before: BTreeSet<Key<'_>> = (self.steps.iter())
-            .flat_map(|step| step.change.entries())
-            .map(Entry::key)
-            .collect();
-        let kept: Vec<Step> = (after.iter())
-            .filter(|step| {
-                step.source == StepSource::Default
-                    && (step.change.entries().iter()).all(|entry| !before.contains(&entry.key()))
-            })
-            .cloned()
-            .collect();
+        let after = self.steps.split_off(self.end);
         self.steps.extend(kept);
         self.steps.push(step);
         self.end = self.steps.len();
         after
+    }
+
+    /// The steps after the end a change added at the end keeps, moved below it
+    /// ([`Log::add`]): each of a module darktable has on by default, a tool or an
+    /// operation's unowned parameters, darktable's item being its module's either way,
+    /// with no entry of that module up to the end.
+    pub fn kept_after_end(&self) -> impl Iterator<Item = &Step> {
+        fn module(entry: &Entry) -> &str {
+            match entry {
+                Entry::Tool { tool: name, .. }
+                | Entry::Operation {
+                    operation: name, ..
+                } => name,
+            }
+        }
+        let before: BTreeSet<&str> = (self.steps[..self.end].iter())
+            .flat_map(|step| step.change.entries())
+            .map(module)
+            .collect();
+        (self.steps[self.end..].iter()).filter(move |step| {
+            let entries = step.change.entries();
+            !entries.is_empty()
+                && (entries.iter())
+                    .all(|entry| on_by_default(module(entry)) && !before.contains(module(entry)))
+        })
     }
 
     /// Adds the steps of one completed change, `changes` ([`Change::between`]), of `source`
@@ -832,14 +896,15 @@ impl Log {
     }
 
     /// The log Compress leaves, darktable's compress history stack
-    /// (`dt_history_compress_on_image`, `src/common/history.c:1193`): every default step,
-    /// wherever the end is, so the photo at each end and at Original shows what it showed;
-    /// and among the person's steps up to the end, each tool's and operation's last,
-    /// with its id, clock, source, note and batch, one whose entries are all empty dropped,
-    /// Reset's among them, as an empty entry and none are the same reset state; their steps
-    /// after the end dropped, as darktable deletes the items above `history_end`
-    /// (`:1244-1255`). The end is the last step kept up to it. At end 0 nothing is kept, as
-    /// darktable deletes the whole history (`:1212-1216`).
+    /// (`dt_history_compress_on_image`, `src/common/history.c:1193`): among the steps up to
+    /// the end, each tool's and operation's last, with its id, clock, source, note and
+    /// batch, one whose entries are all empty dropped, Reset's among them, as an empty entry
+    /// and none are the same reset state, but a default step and the last step of a tool
+    /// darktable's workflow applies, empty or not, which is what applies it
+    /// ([`Log::unapplied`]); every step after the end dropped, the default ones among them,
+    /// as darktable deletes the items above `history_end` (`:1244-1255`). So the photo at
+    /// the end shows what it showed. The end is the last step kept. At end 0 nothing is
+    /// kept, as darktable deletes the whole history (`:1212-1216`).
     ///
     /// The list of styles applied (decision 106) is taken off every step kept and, where the
     /// edit's is not empty, written on a step of its own after the last kept up to the end,
@@ -866,15 +931,31 @@ impl Log {
                 last.insert(entry.key(), at);
             }
         }
-        let mut kept: Vec<Step> = (applied.iter().enumerate())
+        let mut keep: Vec<usize> = (applied.iter().enumerate())
             .filter(|(at, step)| {
-                step.source == StepSource::Default
-                    || (step.change.entries().iter())
-                        .any(|entry| last.get(&entry.key()) == Some(at) && !entry.is_empty())
+                (step.change.entries().iter()).any(|entry| {
+                    let applies = step.source == StepSource::Default
+                        || !entry.is_empty()
+                        || matches!(entry, Entry::Tool { tool, .. }
+                            if AUTO_APPLIED.contains(&tool.as_str()));
+                    last.get(&entry.key()) == Some(at) && applies
+                })
             })
-            .map(|(_, step)| Step {
+            .map(|(at, _)| at)
+            .collect();
+        // The tools the end leaves not applied stay so only in a log that holds a default
+        // step ([`Log::unapplied`]): where none would be left, the last up to the end stays,
+        // though a later step of its tool follows, so the photo shows what it showed.
+        let defaulted = |at: &usize| applied[*at].source == StepSource::Default;
+        if !self.unapplied(self.end).is_empty() && !keep.iter().any(defaulted) {
+            let last = (applied.iter()).rposition(|step| step.source == StepSource::Default);
+            keep.extend(last);
+            keep.sort_unstable();
+        }
+        let mut kept: Vec<Step> = (keep.into_iter())
+            .map(|at| Step {
                 styles: None,
-                ..step.clone()
+                ..applied[at].clone()
             })
             .collect();
         match listed {
@@ -891,28 +972,19 @@ impl Log {
             _ => {}
         }
         let end = kept.len();
-        Log::from_steps(kept.into_iter().chain(self.defaults_after()).collect(), end)
+        Log::from_steps(kept, end)
     }
 
     /// The log Truncate leaves, darktable's Ctrl-click on compress
-    /// (`dt_history_truncate_on_image`, `src/common/history.c:1348-1399`): the person's
-    /// steps after the end dropped (`:1366-1376`), every step up to it kept as it is, and
-    /// the default steps after it, so the photo shows what it showed, the end where it
-    /// is. At end 0 nothing is kept, as darktable deletes every item (`:1357-1362`).
+    /// (`dt_history_truncate_on_image`, `src/common/history.c:1348-1399`): every step after
+    /// the end dropped, the default ones among them (`:1366-1376`), every step up to it
+    /// kept as it is, so the photo shows what it showed, the end where it is. At end 0
+    /// nothing is kept, as darktable deletes every item (`:1357-1362`).
     pub fn truncated(&self) -> Log {
         if self.end == 0 {
             return Log::default();
         }
-        let steps = (self.steps[..self.end].iter().cloned()).chain(self.defaults_after());
-        Log::from_steps(steps.collect(), self.end)
-    }
-
-    /// The default steps after the end, which leave their tools not applied there
-    /// ([`Log::unapplied`]).
-    fn defaults_after(&self) -> impl Iterator<Item = Step> + '_ {
-        (self.steps[self.end..].iter())
-            .filter(|step| step.source == StepSource::Default)
-            .cloned()
+        Log::from_steps(self.steps[..self.end].to_vec(), self.end)
     }
 
     /// A fresh log of `edit`, as Discard History starts an edit whose history cannot be
@@ -1194,11 +1266,15 @@ const WITH_BUTTON: &[&str] = &["temperature", "highlights", "flip"];
 /// auto-applied presets after those (`_dev_auto_apply_presets`, `:1856`): Exposure, Colour
 /// calibration and the tone mapper, Apertrust's AgX. No other tool has a default step:
 /// Tone curve, which darktable leaves off and no preset applies, is switched, with none.
+/// Every log Apertrust has written with default steps holds a default step of each, so
+/// [`Log::unapplied`] leaves one with no step up to the end not applied; adding a tool
+/// here is a change of the sidecar's format, with a migration (decision 48).
 const AUTO_APPLIED: &[&str] = &["exposure", "channelmixerrgb", "agx"];
 
 /// Whether darktable has the module on by default (`default_enabled`), with an on/off
-/// button or none, so it runs at its defaults below its default step.
-fn on_by_default(tool: &str) -> bool {
+/// button or none, so it runs at its defaults below its default step, and a change below
+/// the end keeps its step with no earlier one ([`Log::add`]).
+pub fn on_by_default(tool: &str) -> bool {
     NO_BUTTON.contains(&tool) || WITH_BUTTON.contains(&tool)
 }
 
@@ -1279,11 +1355,15 @@ impl Described {
             for entry in (log.steps()[..kept].iter()).flat_map(|step| step.change.entries()) {
                 last.insert(entry.key(), entry);
             }
+            // A tool the log leaves not applied with no step before it reads off before.
+            let unapplied = log.unapplied(0);
             for step in &log.steps()[kept..] {
                 let changes = (step.change.entries().iter())
                     .map(|entry| {
                         let before = last.get(&entry.key()).copied();
-                        self.change(before, entry, tools, operations, image)
+                        let applied = before.is_some()
+                            || !matches!(entry, Entry::Tool { tool, .. } if unapplied.contains(tool));
+                        self.change(before, applied, entry, tools, operations, image)
                     })
                     .collect();
                 self.steps.push(Arc::new(HistoryStep {
@@ -1304,17 +1384,19 @@ impl Described {
     }
 
     /// What `entry` changed over `before`, the key's previous entry, none being its
-    /// reset state; a tool or an operation this build does not know, by its stored
-    /// name with no control, as nothing can describe its values.
+    /// reset state, which is not applied unless `applied`, a tool the log leaves not
+    /// applied before its first step (decision 78); a tool or an operation this build does
+    /// not know, by its stored name with no control, as nothing can describe its values.
     fn change(
         &mut self,
         before: Option<&Entry>,
+        applied: bool,
         entry: &Entry,
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
         image: &ImageContext,
     ) -> ToolChange {
-        self.known(before, entry, tools, operations, image)
+        self.known(before, applied, entry, tools, operations, image)
             .unwrap_or_else(|| {
                 let (Entry::Tool { tool: name, .. }
                 | Entry::Operation {
@@ -1333,6 +1415,7 @@ impl Described {
     fn known(
         &mut self,
         before: Option<&Entry>,
+        applied: bool,
         entry: &Entry,
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
@@ -1353,7 +1436,10 @@ impl Described {
                     Some(Entry::Tool { values, .. }) => values,
                     _ => &empty,
                 };
-                let on = [before.is_on(definition), values.is_on(definition)];
+                let on = [
+                    applied && before.is_on(definition),
+                    values.is_on(definition),
+                ];
                 let enabled = (!definition.always_on && on[0] != on[1]).then_some(on);
                 let controls = (definition.controls.iter())
                     .filter_map(|control| {

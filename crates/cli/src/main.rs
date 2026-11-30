@@ -795,15 +795,17 @@ fn read_set<'m>(tools: &[&'m dyn ProcessingTool], set: &'m str) -> Result<Contro
 /// Sets each control read on the photo `image`, bringing back inside its range a number
 /// the change's move of a range leaves outside (decision 30).
 fn set_controls(edit: &mut Edit, sets: &[ControlSet], image: &ImageContext) -> Result<()> {
-    // A change, which applies the tools a saved end leaves not applied (decision 78).
-    if !sets.is_empty() {
-        edit.apply_all();
-    }
     for set in sets {
         let before = edit.clone();
         edit.set_control(set.tool, set.control.id, set.value.clone(), image)
             .and_then(|()| edit.clamp(&before, &[set.tool], image))
             .with_context(|| format!("--set {}", set.flag))?;
+        // A change of its tool, which applies it where a saved end leaves it not applied,
+        // as its step would (decision 78).
+        let id = set.tool.definition().tool.id;
+        if edit.tool(id) != before.tool(id) {
+            edit.apply(id);
+        }
     }
     Ok(())
 }
@@ -824,9 +826,6 @@ fn set_params(
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
 ) -> Result<()> {
-    if !params.is_empty() {
-        edit.apply_all();
-    }
     for set in params {
         set_param(edit, operations, tools, set).with_context(|| format!("--param {set}"))?;
     }
@@ -1148,7 +1147,7 @@ fn edit_once(
     };
     // `--clear` with the end among the default steps moves no value, but applies the
     // tools not applied, as the session's Reset there does (decision 78): a Reset step of
-    // each, which keeps the default steps after the end and moves them below it.
+    // each, which drops the steps after the end as any change there does.
     let unapplied = log.unapplied(log.end());
     if changes.is_empty() && args.clear && !unapplied.is_empty() {
         let entries = (unapplied.into_iter())
@@ -1191,7 +1190,9 @@ fn edit_once(
         return Ok(None);
     }
     println!("Wrote {}", path.display());
-    Ok(Some(edit))
+    // The log's fold, which the file holds: a step after the end of a tool on by default
+    // that the change kept, moved below it, applies too (decision 78).
+    Ok(Some(log.fold()))
 }
 
 /// What `edit`'s flags write, which orders its steps: `--clear`, every tool and operation,
@@ -2078,9 +2079,9 @@ async fn preview(
         budget: engine.budget,
         ..Limits::of(&gpu)
     };
-    // Exposure set, a change, which applies the tools a saved end leaves not applied
-    // (decision 78).
-    edit.apply_all();
+    // Exposure set, a change of it, which applies it where a saved end leaves it not
+    // applied (decision 78).
+    edit.apply(EXPOSURE.0);
     // The raw's histogram where the edit reads it, as the session counts it (decision 87).
     let read = instances(&edit, &image, &[])?;
     raw_histogram::fill(&gpu, &read, &mut image, &input).await?;

@@ -147,6 +147,7 @@ fn the_fold_is_the_edit_after_every_sequence_and_undo_and_redo_are_inverses() {
             }
         }
         let mut history = reopened_with(&edit, &defaults);
+        edit.unapplied = history.unapplied(&edit);
         // The edit each step left, by id, with the step's clock then.
         let mut left: BTreeMap<StepId, (Clock, Edit)> = BTreeMap::new();
         record(&history, &tidy(&edit), &mut left);
@@ -355,7 +356,7 @@ fn compress_truncate_and_discard_are_undone_and_redone_whole() {
         let mut random = Random(0x2545_f491_4f6c_dd1d ^ seed);
         let defaults = if seed > 30 { DEFAULTS } else { &[] };
         let mut history = reopened_with(&Edit::default(), defaults);
-        let mut edit = Edit::default();
+        let mut edit = history.log.fold();
         let mut at = Instant::now();
         for round in 0..8 {
             for _ in 0..6 {
@@ -429,7 +430,8 @@ fn compress_truncate_and_discard_are_undone_and_redone_whole() {
                     assert_eq!(made, expected, "{context}");
                     assert_eq!(rewritten, at_step.fold(), "{context}");
                     assert_eq!(made.fold_to(0), log.fold_to(0), "{context}");
-                    assert_eq!(made.defaults(), log.defaults(), "{context}");
+                    // Every step after the end dropped, the default ones among them.
+                    assert_eq!(made.end(), made.steps().len(), "{context}");
                 }
                 _ => {
                     if which < 2 {
@@ -437,7 +439,10 @@ fn compress_truncate_and_discard_are_undone_and_redone_whole() {
                     }
                     assert_eq!(made.defaults(), defaults.len(), "{context}");
                     assert_eq!(made.end(), made.steps().len(), "{context}");
-                    assert_eq!(tidy(&rewritten), Edit::default(), "{context}");
+                    // A new photo's: nothing set, the tools its workflow applies with no
+                    // default step not applied.
+                    assert!(rewritten.is_empty(), "{context}");
+                    assert_eq!(tidy(&rewritten), made.fold(), "{context}");
                 }
             }
             // Undo: the log as it was; Redo: as the rewrite made it, its default steps' ids
@@ -522,9 +527,10 @@ fn record(history: &PhotoHistory, edit: &Edit, left: &mut BTreeMap<StepId, (Cloc
     }
 }
 
-/// The default steps the random sequences above seed 40 begin with: tools the changes
-/// touch and one they do not, none of which darktable has on by default.
-const DEFAULTS: &[&str] = &["d", "a", "e"];
+/// The default steps the random sequences above seed 40 begin with: one darktable has on
+/// by default, which a change below the end keeps, one the changes touch, and one its
+/// workflow applies, which a change below the end drops, leaving it not applied.
+const DEFAULTS: &[&str] = &["temperature", "a", "exposure"];
 
 /// An edit with Exposure's exposure at `ev`, kept.
 fn exposed(ev: f32) -> Edit {

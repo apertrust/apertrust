@@ -804,10 +804,11 @@ impl Engine {
                 return Err(SessionError::NotReady);
             }
             // Its tool on, as darktable turns its module on with its picker: its operation must
-            // then be in the plan. With the history's end among the default steps it is the
-            // first change, which applies the tools not applied (decision 78).
+            // then be in the plan. A tool the history leaves not applied it applies, a change
+            // as any other (decision 78).
+            let id = found.definition().tool.id;
             let mut edit = open.edit.clone();
-            edit.unapplied.clear();
+            edit.unapplied.remove(id);
             edit.turn_on(found);
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
             let planned = bound
@@ -841,9 +842,9 @@ impl Engine {
             }
             // A slider's gesture under way ends as a step of its own source first.
             self.end_gesture();
-            let applies = (self.open.as_ref()).is_some_and(|open| !open.edit.unapplied.is_empty());
+            let applies = (self.open.as_ref()).is_some_and(|open| open.edit.unapplied.contains(id));
             let changed = self.change(|edit, _, _, _| {
-                edit.unapplied.clear();
+                edit.unapplied.remove(id);
                 edit.turn_on(found);
                 Ok(())
             });
@@ -858,13 +859,14 @@ impl Engine {
                 if let Some(open) = &mut self.open {
                     open.gesture = None;
                 }
-                // With the end among the default steps it applies them, darktable's first
-                // change: a step of its tool, as darktable's picker turning its module on
-                // is a history item, saved with the log; a one-shot pick's, with its pick.
+                // A tool the history leaves not applied it applies: a step of its tool, as
+                // darktable's picker turning its module on is a history item, saved with the
+                // log; a one-shot pick's, with its pick.
                 if applies {
                     if let Some(open) = &mut self.open {
-                        let wrote = vec![Wrote::Tool(found.definition().tool.id.to_owned())];
+                        let wrote = vec![Wrote::Tool(id.to_owned())];
                         open.history.wrote(None, wrote, std::time::Instant::now());
+                        open.history.applied([id.to_owned()]);
                         open.unsaved = true;
                     }
                     if !once {

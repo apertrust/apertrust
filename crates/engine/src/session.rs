@@ -12993,7 +12993,9 @@ mod tests {
         let through = driven.engine.applied;
         assert!(failures(&events).is_empty(), "{events:?}");
         assert_eq!(reported(values(&events)), reported(&before));
-        assert_eq!(edit_of(&driven), Edit::default());
+        // Nothing set. The tools darktable's workflow applies, which this session lacks
+        // and so gave no default step, the log names not applied.
+        assert!(edit_of(&driven).is_empty());
         assert!(frame(&driven.gpu, &events) == untouched);
         let writes = driven.writes();
         assert!(
