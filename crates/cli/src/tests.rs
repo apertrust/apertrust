@@ -631,7 +631,7 @@ fn the_edit_command_s_steps_follow_the_command_line() {
     ];
     let matches = Cli::command().try_get_matches_from(argv).unwrap();
     let cli = Cli::from_arg_matches(&matches).unwrap();
-    let Command::Edit {
+    let Command::Edit(crate::edit::Args {
         flags,
         resets,
         param_resets,
@@ -639,7 +639,7 @@ fn the_edit_command_s_steps_follow_the_command_line() {
         disables,
         clear,
         ..
-    } = cli.command
+    }) = cli.command
     else {
         panic!("edit");
     };
