@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::values::ControlValue;
 
 /// A line of one text action not ported, `id`, as AgX's Read exposure.
 macro_rules! action_line {

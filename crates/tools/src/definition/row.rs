@@ -1,0 +1,504 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The rows of a tool's page: what a tab shows and how.
+
+use super::{
+    ChoiceStyle, DefinitionError, Field, Fields, Published, SettingRow, Slider, Unit, Widget,
+};
+#[cfg(doc)]
+use super::{Control, MOST_IN_SUBMENU, PresetRow, ProcessingDefinition};
+
+/// One tab of the panel. A titled tab with no rows has nothing behind it yet: the panel
+/// draws it disabled, as an action that cannot run is, saying it is to come.
+#[derive(Debug)]
+pub struct Tab {
+    /// The tab's id, for its title; `None` for a tool's only tab, which draws no tab
+    /// strip.
+    pub id: Option<&'static str>,
+    pub rows: &'static [Row],
+}
+
+/// How a tab shows one control, a group of rows, plain or collapsible, rows darktable shows
+/// only in some modes, a preset row, a lossless view's coordinate, one of darktable's settings
+/// for the tool, or a line of pickers or actions. Each control is in exactly one row, or in one
+/// row per mode where darktable labels it differently by mode ([`Slider::label`]) or shows
+/// it under conditions one [`Row::When`] cannot join, as highlight reconstruction's Noise
+/// level, or only in the rows of the views covering it; each coordinate is in one row at
+/// most, and each picker in exactly one place: one row, or a drawn preset row's option
+/// that turns it on ([`PresetRow::pickers`]).
+#[derive(Debug, Clone)]
+pub enum Row {
+    Slider(Slider),
+    /// A choice control, as a list or as segments. Only a list draws an option disabled,
+    /// so a choice with unported options is a list.
+    Choice {
+        control: &'static str,
+        style: ChoiceStyle,
+        /// Its end items, before the option (decision 107); none until a choice's are
+        /// drawn ([`DefinitionError::EndNotDrawn`]).
+        end: &'static [End],
+    },
+    /// A boolean control.
+    Toggle {
+        control: &'static str,
+        /// Its end items, after the switch (decision 107), as AgX's Reverse all takes Set
+        /// from above.
+        end: &'static [End],
+    },
+    /// A titled set of rows, darktable's section label or its collapsible section
+    /// (decision 100): a [`Group`] of either kind, holding its rows.
+    Group(Group),
+    /// Rows darktable shows only while another control of the tool, a choice or a
+    /// toggle, holds one of the values `is` names as that control writes them
+    /// ([`Control::text`]): option ids, or `true` or `false`. Otherwise they are hidden,
+    /// which a control that merely cannot act never is (decision 30). The control is
+    /// shown wherever they are, or on another tab outside any group or mode, as the tone
+    /// equalizer's filter on its Masking tab is for a row of its Advanced tab.
+    When {
+        control: &'static str,
+        is: &'static [&'static str],
+        rows: &'static [Row],
+    },
+    /// Rows shown while one of the tool's choice settings ([`Row::Setting`]) holds one of
+    /// the options `is` names, as [`Row::When`] shows rows for a control's values, as
+    /// Exposure's Lightness shows under Picker target while Lightness is chosen
+    /// (decision 88). A setting is no control: what it holds is the app's, never the
+    /// edit's, so these rows hold no control either, only settings and rows of no
+    /// control. The setting shows wherever they do.
+    WhenSetting {
+        setting: &'static str,
+        is: &'static [&'static str],
+        rows: &'static [Row],
+    },
+    /// A widget from the design system's closed registry, with the controls it edits. The
+    /// equalizer, over controls that have rows of their own, is a second view of them, the
+    /// tone equalizer's graph of its bands (decision 2), and stores nothing of its own;
+    /// no other widget may be a second row, until one needs it.
+    Custom {
+        widget: Widget,
+        controls: &'static [&'static str],
+    },
+    /// A preset row of [`ProcessingDefinition::preset_rows`], by its id. It shows no
+    /// control of its own: each of its options writes several. It is a list: segments
+    /// cannot draw an option the photo cannot have, nor Custom, yet, so
+    /// [`ProcessingDefinition::check`] refuses them.
+    Preset {
+        preset: &'static str,
+        style: ChoiceStyle,
+    },
+    /// One of darktable's own settings for the tool, which darktable keeps in its
+    /// darktablerc and never in an edit: the colour checker's chart, an area mode
+    /// (decision 29; `docs/tools/README.md`, rule 12). It is no control: an app setting
+    /// that comes with what uses it, never stored with the photo. Until that is built the
+    /// panel draws it disabled at darktable's default, so the page reads as darktable's and
+    /// shows what is missing.
+    Setting(SettingRow),
+    /// Two or three compact fields on one line, sharing its width, with no label of its
+    /// own (decision 107), as Export's `[w] × [h] px`: below the width its fields need, it
+    /// folds into one labelled row each. Its fields are a utility's settings, by their
+    /// keys; [`ProcessingDefinition::check`] refuses it until Lens correction's port brings
+    /// fields of controls ([`DefinitionError::Fields`]). It is no control.
+    Fields(Fields),
+    /// One line, darktable's widgets packed in a box (decision 107): a start, a readout in
+    /// the label's place, and end items, of any shape:
+    ///
+    /// - pickers after a label or a readout, as AgX's Auto tune levels and Colour
+    ///   calibration's CCT, the illuminant's colour and its picker;
+    /// - a control's label, double-clicked to reset it, as darktable's reset label, with
+    ///   icon actions after it that write the control from its value
+    ///   ([`crate::ProcessingTool::action`]), as orientation's rotate and flip, the control
+    ///   shown only here;
+    /// - a line with no start and no readout whose one item is a text action, drawn at the
+    ///   line's start as a button of its own.
+    ///
+    /// A click on an action is one change, a `SetControl` of each control it writes; one
+    /// not ported is drawn disabled, so the page reads as darktable's and shows what is
+    /// missing. It is no control, but for a control at its start. An action writes the
+    /// tool's controls and is never stored (`docs/tools/README.md`, rule 10).
+    Line {
+        start: LineStart,
+        /// A text and a swatch the tool computes from its values
+        /// ([`crate::ProcessingTool::readout`]), at the row's start in place of a label,
+        /// the swatch filling the row up to the end items.
+        readout: Option<ReadoutDef>,
+        end: &'static [End],
+    },
+    /// darktable's input and target patches of a picker's area mapping, side by side
+    /// under their headings, as darktable's area mappings show them: the input,
+    /// the area as the picker's last pick showed it ([`crate::pick::Shown::patch`]), with
+    /// its L readout, and the target, the colour of the settings `target` names, its
+    /// L, then its C and h where given, as darktable's `_target_color_draw` paints it
+    /// ([`crate::pick::Patch::of_lch`]). It is no control; its words are shared
+    /// ([`crate::messages::PATCHES`]), the target patch's tooltip its first setting's
+    /// promise. Until its picker is drawn the panel draws it disabled, with no input.
+    Patches {
+        picker: &'static str,
+        target: &'static [&'static str],
+    },
+    /// A computed value: a number the tool's operation computes from the photo for the
+    /// panel, darktable's label beside a value it fills in as the image renders, as
+    /// Exposure's "computed EC" (decision 87). One line, its label at the start and the
+    /// value at the end, read-only. It is no control; its value comes from the session with
+    /// the tool's state (`ToolState::computed`), none while the operation computes none.
+    Computed(Computed),
+    /// A reference kept across photos (decision 88), as Exposure's under Picker target's
+    /// Reference: one line, its label the picker's, the reference's patch, its L and the
+    /// name of the photo it was measured on, the picker that measures it, and ⋯ with Clear
+    /// Reference and Set Reference from an Area; its words are shared
+    /// ([`crate::messages::REFERENCE`]). The picker writes no control: its pick hands
+    /// `lightness` back ([`crate::pick::Shown::settings`]), and the client keeps it with
+    /// the open photo's path as `photo`. Both are settings of the tool, set and cleared
+    /// together, optional, a number and a text, which no other row shows. It is no control.
+    Reference {
+        picker: &'static str,
+        lightness: &'static str,
+        photo: &'static str,
+    },
+    /// What the last pick of a picker that writes controls did (decision 88), one line,
+    /// "L 41 % → L 50 % · +0.55 EV", the area before and after as two patches, from the
+    /// pick's [`crate::pick::Shown::last`], and above it a warning line for each warning
+    /// the pick gave ([`crate::pick::Shown::warnings`]), the clipped one first; nothing
+    /// before a pick. Its words are shared ([`crate::messages::LAST_PICK`]) but for the
+    /// picker's own on a black moved ([`crate::messages::short_black`]). It is no control.
+    LastPick {
+        picker: &'static str,
+    },
+    /// darktable's guides widget, which it adds to a module with
+    /// `IOP_FLAGS_GUIDES_WIDGET` (`dt_guides_init_module_widget`): its show guides
+    /// toggle, the overlay while the module has focus, kept in darktablerc and never in
+    /// an edit, and the global guide settings button at its end. Its words are shared
+    /// ([`crate::messages::GUIDES`]). Until the tool's guides come the panel draws it
+    /// disabled, off.
+    Guides,
+    /// A read-only fact of a utility (decision 110), as the Metadata tool's rows: a label and
+    /// its value, which the utility gives, with its words `tool-<tool>-fact-<id>-label`,
+    /// `-tag` and `-none` ([`crate::messages::fact_words`]). It is no control and edits
+    /// nothing: [`ProcessingDefinition::check`] refuses it, and a utility holds each fact id
+    /// once among its facts.
+    Fact(Fact),
+    /// An editable field of a utility (decision 110), as the Metadata tool's Title: a label
+    /// and a well holding the photo's value, which writes library data, never the edit, its
+    /// words `tool-<tool>-field-<id>-label` and `-tag` ([`crate::messages::field_words`]).
+    /// It is no control: [`ProcessingDefinition::check`] refuses it, and a utility holds each
+    /// row id once among its facts and fields.
+    Field(FieldRow),
+}
+
+/// A [`Row::Field`]: its id, the field it edits by its property's qualified name, as
+/// `apertrust_library::fields::FIELDS` gives it (`dc:title`), or `apertrust:name` for the
+/// copy's name, and whether it shows until the person hides it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldRow {
+    pub id: &'static str,
+    pub field: &'static str,
+    pub shown: bool,
+}
+
+/// A [`Row::Fact`]: its id, whether it shows until the person hides it, where its value is
+/// cut when it is too long, and the item at its end, if any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fact {
+    pub id: &'static str,
+    pub shown: bool,
+    pub cut: Cut,
+    pub end: Option<FactEnd>,
+}
+
+/// Where a fact's value too long for its row is cut with …: in its middle, a path or a file
+/// name, its extension kept; or at its end, a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cut {
+    Middle,
+    End,
+}
+
+/// The item at a fact's end, an icon button its utility carries out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FactEnd {
+    /// Show in Finder (Explorer, Files): the photo's file in the platform's file manager,
+    /// or the folder several photos share.
+    ShowInFolder,
+}
+
+/// A readout at a line's start ([`Row::Line::readout`]): a text the tool
+/// computes from its values, one of several by what they describe, with a number, and a
+/// swatch of a colour they give, as darktable's "CCT: 5003 K (daylight)" beside the
+/// illuminant's colour (`channelmixerrgb.c:4472-4491`). Its id is unique among the tool's
+/// readouts. Each text's words are `tool-<tool>-readout-<id>-<text>`, its number the
+/// variable `$value`, and its tooltip `-promise` after them; the swatch's tooltip is
+/// `tool-<tool>-readout-<id>-swatch` ([`crate::messages::readout`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadoutDef {
+    pub id: &'static str,
+    /// Its texts' ids, snake_case, one of which the tool gives ([`crate::pick::Readout`]).
+    pub texts: &'static [&'static str],
+    /// Decimals its number shows.
+    pub decimals: u8,
+    /// Whether a swatch follows the text.
+    pub swatch: bool,
+}
+
+/// A titled set of rows inside a tool's tab (decision 100), of one of two kinds, as a tool
+/// is a processing tool or a utility (decision 93): darktable's section label, a plain
+/// group, or its collapsible section, a collapsible group. Both hold their rows, so changing
+/// a group's kind is a one-word change to its `kind`. A plain group may sit inside a
+/// collapsible one; a collapsible group never sits inside another group, and a plain group
+/// never inside a plain one. Its id is unique among the tool's groups of both kinds and
+/// its lines of pickers' labels; its title is a message its id and kind imply
+/// ([`crate::messages::group_title`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Group {
+    pub id: &'static str,
+    pub kind: GroupKind,
+    pub rows: &'static [Row],
+}
+
+/// A [`Group`]'s kind (decision 100).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupKind {
+    /// darktable's section label: a title over its rows, always open, with no chevron. It
+    /// has rows.
+    Plain,
+    /// darktable's collapsible section (decision 29): its title with a chevron, its rows
+    /// under it, closed at first, its open state the app's. One with no rows has nothing
+    /// behind it yet, as AgX's Show curve until a read-only graph row exists: the panel
+    /// draws it disabled, closed, as a titled tab with no rows is, saying it is to come.
+    Collapsible,
+}
+
+impl Group {
+    /// Whether the group holds together (decision 100): a plain one with rows, and no group
+    /// inside it that cannot be there, any group in a plain one and a collapsible one in a
+    /// collapsible one.
+    pub(crate) fn check(&self) -> Result<(), DefinitionError> {
+        if self.kind == GroupKind::Plain && self.rows.is_empty() {
+            return Err(DefinitionError::EmptyGroup(self.id));
+        }
+        match misplaced(self.kind, self.rows) {
+            Some(inner) => Err(DefinitionError::GroupInGroup(inner)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// The first group among `rows` or inside them that cannot sit in a group of `kind`.
+fn misplaced(kind: GroupKind, rows: &[Row]) -> Option<&'static str> {
+    rows.iter().find_map(|row| match row {
+        Row::Group(inner) if kind == GroupKind::Plain || inner.kind == GroupKind::Collapsible => {
+            Some(inner.id)
+        }
+        _ => misplaced(kind, row.rows()),
+    })
+}
+
+/// A [`Row::Computed`]: its id, unique among the tool's computed values, whose words are
+/// `tool-<tool>-computed-<id>-label` and `-promise`, the operation that computes it
+/// ([`apertrust_plugin::Operation::computed`], asked with the same id), one whose
+/// parameters the tool owns, and how its value shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Computed {
+    pub id: &'static str,
+    pub operation: &'static str,
+    pub unit: Option<Unit>,
+    /// Decimals the value shows.
+    pub decimals: u8,
+}
+
+/// What starts a [`Row::Line`] (decision 107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineStart {
+    None,
+    /// A plain group's words, by its id, unique among the tool's groups: its words are
+    /// [`crate::messages::group`]'s.
+    Label(&'static str),
+    /// A control, its label darktable's reset label, double-clicked to reset it.
+    Control(&'static str),
+}
+
+/// What sits at a row's end (decision 107), a closed list; the next steps add the other
+/// kinds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// A picker of [`ProcessingDefinition::pickers`], its button turning it on and off.
+    Picker(&'static str),
+    /// One of the tool's actions, [`crate::ProcessingTool::action`].
+    Action(ActionEnd),
+    /// A read-only warning sign, shown while the tool's check reports it
+    /// ([`crate::ProcessingTool::warning`]), as AgX's toe and shoulder power quads: on a
+    /// slider's end alone, its id snake_case and unique among the tool's warnings, its
+    /// message `tool-<tool>-warning-<id>` ([`crate::messages::warning`]).
+    Warning(&'static str),
+}
+
+impl End {
+    /// The picker's id, the action's or the warning's.
+    pub fn id(&self) -> &'static str {
+        match self {
+            End::Picker(id) | End::Action(ActionEnd { id, .. }) | End::Warning(id) => id,
+        }
+    }
+
+    /// The picker it turns on and off, if it is a picker's.
+    pub fn picker(&self) -> Option<&'static str> {
+        match self {
+            End::Picker(id) => Some(id),
+            End::Action(_) | End::Warning(_) => None,
+        }
+    }
+
+    /// The action it runs, if it is an action's.
+    pub fn action(&self) -> Option<&ActionEnd> {
+        match self {
+            End::Action(action) => Some(action),
+            End::Picker(_) | End::Warning(_) => None,
+        }
+    }
+
+    /// The warning it shows, if it is a warning's.
+    pub fn warning(&self) -> Option<&'static str> {
+        match self {
+            End::Warning(id) => Some(id),
+            End::Picker(_) | End::Action(_) => None,
+        }
+    }
+}
+
+/// An [`End::Action`]: one of the tool's actions, whose words are an action's
+/// (`tool-<tool>-action-<id>-label`, `-full` and `-promise`), and its face.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActionEnd {
+    /// snake_case, unique among the tool's actions; `tool-<tool>-<id>` in the registry.
+    pub id: &'static str,
+    pub face: Face,
+    /// Empty for a button that runs its action. Otherwise an icon button that opens a menu
+    /// of these actions in place of running one, as AgX's Reset primaries offers
+    /// Blender-like, Smooth and Unmodified (`agx.c:2100-2121`): 2 to [`MOST_IN_SUBMENU`],
+    /// each one of the tool's own, snake_case and unique among its actions, with an
+    /// action's words, its registry action `tool-<tool>-<id>` and its availability, and
+    /// none with a menu of its own. The button's words name the menu and it runs nothing,
+    /// so it is no registry action.
+    pub menu: &'static [&'static str],
+    /// The facts other tools publish that it reads, and nothing else of the edit, as AgX's
+    /// Read exposure reads Exposure's `effective_exposure`: each a built tool's published
+    /// fact (`crates/tools/tests/builtin.rs`). A menu's items read their button's.
+    pub reads: &'static [Published],
+    /// Drawn disabled and never run until what it runs is built, as [`Control::unported`]
+    /// is for a control (decision 29).
+    pub unported: bool,
+}
+
+/// An action's face: an icon, or its label as a text button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Face {
+    Icon(ButtonIcon),
+    Text,
+}
+
+/// The design system's icons an action's face can name, a closed registry as [`Widget`]
+/// is: darktable's own shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonIcon {
+    /// darktable's circular arrow turning anticlockwise (`dtgtk_cairo_paint_refresh`).
+    RotateLeft,
+    /// Its mirror image, clockwise.
+    RotateRight,
+    /// darktable's two triangles mirrored across a vertical line (`dtgtk_cairo_paint_flip`).
+    FlipHorizontal,
+    /// The same across a horizontal line.
+    FlipVertical,
+    /// A list with a turning arrow: AgX's menu of primaries to start again from.
+    PrimariesMenu,
+    /// darktable's camera (`dtgtk_cairo_paint_camera`): AgX's Read exposure.
+    Camera,
+}
+
+impl Row {
+    /// The controls the row shows itself, or the coordinate a view's row shows, ids being
+    /// unique together; a group's and a mode's are their rows', a line's the control at
+    /// its start, and a preset row shows none.
+    pub fn controls(&self) -> &[&'static str] {
+        match self {
+            Row::Slider(slider) => std::slice::from_ref(&slider.control),
+            Row::Choice { control, .. }
+            | Row::Toggle { control, .. }
+            | Row::Line {
+                start: LineStart::Control(control),
+                ..
+            } => std::slice::from_ref(control),
+            Row::Group(_)
+            | Row::When { .. }
+            | Row::WhenSetting { .. }
+            | Row::Setting(_)
+            | Row::Fields(_)
+            | Row::Preset { .. }
+            | Row::Line { .. }
+            | Row::Patches { .. }
+            | Row::Computed(_)
+            | Row::Reference { .. }
+            | Row::LastPick { .. }
+            | Row::Guides
+            | Row::Fact(_)
+            | Row::Field(_) => &[],
+            Row::Custom { controls, .. } => controls,
+        }
+    }
+
+    /// The row's end items (decision 107): a slider's one, a line's, a choice's, a
+    /// toggle's or a setting's; none for any other row.
+    pub fn end(&self) -> &[End] {
+        match self {
+            Row::Slider(slider) => slider.end.as_slice(),
+            Row::Line { end, .. }
+            | Row::Choice { end, .. }
+            | Row::Toggle { end, .. }
+            | Row::Setting(SettingRow { end, .. }) => end,
+            _ => &[],
+        }
+    }
+
+    /// The pickers the row shows: its end items', or a reference's.
+    pub fn pickers(&self) -> impl Iterator<Item = &'static str> + use<> {
+        let (one, end): (Option<&'static str>, Vec<&'static str>) = match self {
+            Row::Reference { picker, .. } => (Some(picker), Vec::new()),
+            _ => (None, self.end().iter().filter_map(End::picker).collect()),
+        };
+        one.into_iter().chain(end)
+    }
+
+    /// The setting rows the row shows itself: a setting row's, or a line of fields' one a
+    /// field; none for any other row, a group's and a mode's being their rows'.
+    pub fn setting_rows(&self) -> impl Iterator<Item = &SettingRow> {
+        let (one, fields): (Option<&SettingRow>, &[Field]) = match self {
+            Row::Setting(setting) => (Some(setting), &[]),
+            Row::Fields(fields) => (None, fields.fields),
+            _ => (None, &[]),
+        };
+        one.into_iter()
+            .chain(fields.iter().map(|field| &field.setting))
+    }
+
+    /// The rows inside a group or a mode's rows, a control's or a setting's; none for any
+    /// other row.
+    pub fn rows(&self) -> &'static [Row] {
+        match self {
+            Row::Group(Group { rows, .. })
+            | Row::When { rows, .. }
+            | Row::WhenSetting { rows, .. } => rows,
+            _ => &[],
+        }
+    }
+}

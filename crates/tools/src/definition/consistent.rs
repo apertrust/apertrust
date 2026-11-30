@@ -1,0 +1,904 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Whether a definition holds together ([`ProcessingDefinition::check`]), the first
+//! thing [`crate::check`] holds every tool to, and where each row of a page shows.
+
+use std::collections::BTreeSet;
+
+#[cfg(doc)]
+use super::ToolCursor;
+use super::control::points_hold;
+use super::{
+    ActionEnd, ChoiceStyle, Computed, Control, ControlKind, DefinitionError, End, Face, Group,
+    GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, Picker, PresetRow,
+    ProcessingDefinition, ReadoutDef, Row, Slider, ToolDefinition, View, Widget, check_menus,
+    check_section, check_toolbar,
+};
+
+/// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
+/// underscores, not ending in one. Message ids join ids with hyphens, so none can
+/// contain one.
+pub(crate) fn is_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && !id.contains("__")
+        && !id.ends_with('_')
+}
+
+impl ProcessingDefinition {
+    /// Whether the definition holds together: ids, ranges, options, tabs, groups inside
+    /// a group only as [`Group`] allows, each plain group with rows, modes of a choice or a
+    /// toggle with rows of their own, each
+    /// where the control it follows is sure to show, or following a control that another
+    /// tab shows outside any collapsible group or mode, each control in exactly one row
+    /// that can show it, or in one per mode, no two of them shown at once, or in none
+    /// and only in the rows of the views covering it or of a preset row writing it,
+    /// besides, for a number, in one equalizer's row at most, the one widget allowed
+    /// beside a control's own rows, each preset row with options,
+    /// writing controls the tool has, in one row at most and a list, each view
+    /// covering number controls of the tool, each once, with a coordinate for each or
+    /// fewer,
+    /// each coordinate with its range in one slider row at most, each slider's soft range
+    /// in order inside its control's or coordinate's range, each setting once, its
+    /// kind as a control's, and each action once. Control, preset row and coordinate ids
+    /// are unique together. Each picker has an id of its own, writes controls of the
+    /// tool and reads its settings, each once, its words following a choice setting of the
+    /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
+    /// drawn preset row's option that turns it on, an option of the row named once. A
+    /// line holds at least one end item, each action at a row's end has a snake_case id
+    /// unique among the tool's actions and no control's, a slider's end item is a picker
+    /// or a warning, a warning's id snake_case and unique among them and on a slider
+    /// alone, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
+    /// shown wherever they are, for options it has, and hold no control and not it. A
+    /// reference row's picker writes no control, and its two settings are the tool's,
+    /// each once. A last
+    /// pick row names a picker of the tool that writes controls, once. Each context menu
+    /// item names one of its actions, once in its place, and no place holds more of
+    /// them than it takes ([`check_menus`]). Each toolbar item names one of its actions,
+    /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own and turns
+    /// on a picker of the tool, in Pick, no picker with two, on the Viewer alone, with no
+    /// gestures and no amounts ([`ToolCursor`]).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one check per rule of a definition; #885 moves it and its helpers into definition/consistent.rs"
+    )]
+    pub fn check(&self) -> Result<(), DefinitionError> {
+        if !is_id(self.tool.id) {
+            return Err(DefinitionError::Id(self.tool.id));
+        }
+        if self.version == 0 {
+            return Err(DefinitionError::Version);
+        }
+        let mut published = BTreeSet::new();
+        for id in self.publishes {
+            if !is_id(id) {
+                return Err(DefinitionError::Id(id));
+            }
+            if !published.insert(*id) {
+                return Err(DefinitionError::DuplicatePublished(id));
+            }
+        }
+        let mut ids = BTreeSet::new();
+        for control in self.controls {
+            if !is_id(control.id) {
+                return Err(DefinitionError::Id(control.id));
+            }
+            if !ids.insert(control.id) {
+                return Err(DefinitionError::DuplicateControl(control.id));
+            }
+            control.check_kind()?;
+        }
+        for preset in self.preset_rows {
+            if !is_id(preset.id) {
+                return Err(DefinitionError::Id(preset.id));
+            }
+            // A preset row's id is in the controls' namespace (`docs/engine.md`, Preset
+            // rows and lossless views).
+            if !ids.insert(preset.id) {
+                return Err(DefinitionError::DuplicatePreset(preset.id));
+            }
+            self.check_preset(preset)?;
+        }
+        let mut views = BTreeSet::new();
+        for view in self.views {
+            if !is_id(view.id) {
+                return Err(DefinitionError::Id(view.id));
+            }
+            if !views.insert(view.id) {
+                return Err(DefinitionError::DuplicateView(view.id));
+            }
+            self.check_view(view)?;
+            for coordinate in view.coordinates {
+                if !is_id(coordinate.id) {
+                    return Err(DefinitionError::Id(coordinate.id));
+                }
+                // Addressed like a control, so in the controls' namespace too.
+                if !ids.insert(coordinate.id) {
+                    return Err(DefinitionError::DuplicateCoordinate(coordinate.id));
+                }
+                if !range_holds(coordinate.min, coordinate.max, coordinate.step) {
+                    return Err(DefinitionError::Range(coordinate.id));
+                }
+            }
+        }
+        let titled = self.tool.tabs.iter().filter(|tab| tab.id.is_some()).count();
+        let tab_ids: BTreeSet<_> = self.tool.tabs.iter().filter_map(|tab| tab.id).collect();
+        let tabs_hold = match self.tool.tabs.len() {
+            0 => false,
+            1 => true,
+            n => titled == n && tab_ids.len() == n,
+        };
+        if !tabs_hold {
+            return Err(DefinitionError::Tabs);
+        }
+        if let Some(id) = tab_ids.iter().find(|id| !is_id(id)) {
+            return Err(DefinitionError::Id(id));
+        }
+        let placed = self.placed();
+        let (mut groups, mut settings, mut actions, mut computed) = (
+            BTreeSet::new(),
+            BTreeSet::new(),
+            BTreeSet::new(),
+            BTreeSet::new(),
+        );
+        let mut last_picks = BTreeSet::new();
+        let mut readouts = BTreeSet::new();
+        // The actions that run, which a context menu or the toolbar may name.
+        let mut runnable = BTreeSet::new();
+        let mut warnings = BTreeSet::new();
+        for &Placed { row, ref at } in &placed {
+            // A group with no rows has nothing behind it yet; rows following a control
+            // must be rows.
+            if let Row::When {
+                control: id, rows, ..
+            }
+            | Row::WhenSetting {
+                setting: id, rows, ..
+            } = row
+                && rows.is_empty()
+            {
+                return Err(DefinitionError::Empty(id));
+            }
+            // A utility's widget is drawn by its own body, which a processing tool has none
+            // of (decision 93).
+            if let Row::Custom { widget, .. } = row
+                && widget.is_utility()
+            {
+                return Err(DefinitionError::Widget(*widget));
+            }
+            // A warning is a slider's alone, its id snake_case and the tool's once.
+            if let Some(id) = row.end().iter().find_map(End::warning) {
+                if !matches!(row, Row::Slider(_)) {
+                    return Err(DefinitionError::WarningPlace(id));
+                }
+                if !is_id(id) {
+                    return Err(DefinitionError::Id(id));
+                }
+                if !warnings.insert(id) {
+                    return Err(DefinitionError::DuplicateWarning(id));
+                }
+            }
+            // Each action at a row's end, and each of a menu's, has an id of its own among
+            // the tool's actions, never a control's: availability asks one rule with
+            // either. A menu is an icon button's, of 2 to `MOST_IN_SUBMENU` actions, and
+            // its button runs nothing.
+            for ActionEnd { id, face, menu, .. } in row.end().iter().filter_map(End::action) {
+                let fits = menu.is_empty()
+                    || (matches!(face, Face::Icon(_))
+                        && (2..=MOST_IN_SUBMENU).contains(&menu.len()));
+                if !fits {
+                    return Err(DefinitionError::ActionMenu(id));
+                }
+                for (id, runs) in std::iter::once((id, menu.is_empty()))
+                    .chain(menu.iter().map(|item| (item, true)))
+                {
+                    if !is_id(id) {
+                        return Err(DefinitionError::Id(id));
+                    }
+                    if *id == "tabs" {
+                        return Err(DefinitionError::ReservedAction(id));
+                    }
+                    if !actions.insert(*id) {
+                        return Err(DefinitionError::DuplicateAction(id));
+                    }
+                    if self.control(id).is_some() {
+                        return Err(DefinitionError::ActionIsControl(id));
+                    }
+                    if runs {
+                        runnable.insert(*id);
+                    }
+                }
+            }
+            match row {
+                Row::Line { start, end, .. } => {
+                    if end.is_empty() {
+                        return Err(DefinitionError::EmptyLine);
+                    }
+                    // A line's label shares a plain group's words, so its id is one.
+                    if let LineStart::Label(id) = start {
+                        if !is_id(id) {
+                            return Err(DefinitionError::Id(id));
+                        }
+                        if !groups.insert(*id) {
+                            return Err(DefinitionError::DuplicateGroup(id));
+                        }
+                    }
+                }
+                // A slider's one end item is a picker or a warning until the other kinds
+                // are drawn there.
+                Row::Slider(Slider {
+                    control,
+                    end: Some(End::Action(_)),
+                    ..
+                }) => return Err(DefinitionError::EndNotDrawn(control)),
+                Row::Choice { control, end, .. } if !end.is_empty() => {
+                    return Err(DefinitionError::EndNotDrawn(control));
+                }
+                Row::Group(group) => {
+                    if !is_id(group.id) {
+                        return Err(DefinitionError::Id(group.id));
+                    }
+                    if !groups.insert(group.id) {
+                        return Err(DefinitionError::DuplicateGroup(group.id));
+                    }
+                    group.check()?;
+                }
+                Row::When { control, is, rows } => {
+                    self.check_mode(control, is, rows)?;
+                    let shown = placed.iter().any(|its| {
+                        its.row.controls().contains(control)
+                            && (its.at.shows_wherever(at) || its.at.shows_on_another_tab(at))
+                    });
+                    if !shown {
+                        return Err(DefinitionError::Hidden(control));
+                    }
+                }
+                Row::WhenSetting { setting, is, rows } => {
+                    let found = placed.iter().find_map(|its| match its.row {
+                        Row::Setting(row) if row.id == *setting => Some((row, &its.at)),
+                        _ => None,
+                    });
+                    let Some((found, its)) = found else {
+                        return Err(DefinitionError::SettingCondition(setting));
+                    };
+                    let ControlKind::Choice { options, .. } = found.kind else {
+                        return Err(DefinitionError::SettingCondition(setting));
+                    };
+                    let holds = !is.is_empty() && is.iter().all(|value| options.contains(value));
+                    if !holds || holds_control(rows) || shows_setting(rows, setting) {
+                        return Err(DefinitionError::SettingCondition(setting));
+                    }
+                    if !its.shows_wherever(at) {
+                        return Err(DefinitionError::Hidden(setting));
+                    }
+                }
+                Row::Slider(Slider {
+                    label: Some(words), ..
+                }) if !is_id(words) => return Err(DefinitionError::Id(words)),
+                Row::Slider(Slider {
+                    control,
+                    soft: Some(soft),
+                    ..
+                }) => {
+                    // A control or a coordinate the tool lacks is refused below.
+                    if let Some(range) = self.number_range(control)
+                        && !soft_holds(*soft, range)
+                    {
+                        return Err(DefinitionError::SoftRange(control));
+                    }
+                }
+                Row::Preset { preset, .. } if self.preset(preset).is_none() => {
+                    return Err(DefinitionError::UnknownPreset(preset));
+                }
+                Row::Preset {
+                    preset,
+                    style: ChoiceStyle::Segmented,
+                } => return Err(DefinitionError::SegmentedPreset(preset)),
+                // A processing tool's fields come with Lens correction's, of controls.
+                Row::Fields(fields) => return Err(DefinitionError::Fields(fields.id)),
+                // Facts are a utility's, never the edit's.
+                Row::Fact(fact) => return Err(DefinitionError::Fact(fact.id)),
+                Row::Field(field) => return Err(DefinitionError::FieldRow(field.id)),
+                Row::Setting(setting) => {
+                    if !settings.insert(setting.id) {
+                        return Err(DefinitionError::DuplicateSetting(setting.id));
+                    }
+                    // A processing tool's are its own, `tools.<tool>.<id>`, with the words
+                    // their ids imply.
+                    if setting.key.is_some() || setting.words.is_some() {
+                        return Err(DefinitionError::ToolSettingKey(setting.id));
+                    }
+                    setting.check()?;
+                }
+                // Its two settings are the tool's, each once, and its picker writes no
+                // control.
+                Row::Reference {
+                    picker,
+                    lightness,
+                    photo,
+                } => {
+                    for id in [lightness, photo] {
+                        if !is_id(id) {
+                            return Err(DefinitionError::Id(id));
+                        }
+                        if !settings.insert(*id) {
+                            return Err(DefinitionError::DuplicateSetting(id));
+                        }
+                    }
+                    if self.picker(picker).is_some_and(|p| !p.writes.is_empty()) {
+                        return Err(DefinitionError::ReferenceWrites(picker));
+                    }
+                }
+                // What it shows is what its picker wrote: one of the tool's that writes.
+                Row::LastPick { picker } => {
+                    if !self.picker(picker).is_some_and(|p| !p.writes.is_empty()) {
+                        return Err(DefinitionError::LastPick(picker));
+                    }
+                    if !last_picks.insert(*picker) {
+                        return Err(DefinitionError::LastPick(picker));
+                    }
+                }
+                Row::Computed(Computed { id, .. }) => {
+                    if !is_id(id) {
+                        return Err(DefinitionError::Id(id));
+                    }
+                    if !computed.insert(*id) {
+                        return Err(DefinitionError::DuplicateComputed(id));
+                    }
+                }
+                _ => {}
+            }
+            // A readout stands in the label's place, its id and its texts' ids its words'.
+            if let Row::Line {
+                start,
+                readout: Some(readout),
+                ..
+            } = row
+            {
+                let ReadoutDef { id, texts, .. } = *readout;
+                let named =
+                    |text: &&str| is_id(text) && texts.iter().filter(|t| *t == text).count() == 1;
+                if matches!(start, LineStart::Label(_))
+                    || !is_id(id)
+                    || texts.is_empty()
+                    || !texts.iter().all(named)
+                    || !readouts.insert(id)
+                {
+                    return Err(DefinitionError::Readout(id));
+                }
+            }
+            if let Row::Patches { picker, target } = row {
+                if self.picker(picker).is_none() {
+                    return Err(DefinitionError::UnknownPicker(picker));
+                }
+                // Its target's L, then C and h, each a number among the settings.
+                let number = |id: &&str| {
+                    placed.iter().any(|its| {
+                        matches!(its.row, Row::Setting(setting)
+                            if setting.id == *id
+                                && matches!(setting.kind, ControlKind::Number { .. }))
+                    })
+                };
+                if target.is_empty() || target.len() > 3 || !target.iter().all(number) {
+                    return Err(DefinitionError::UnknownSetting(picker));
+                }
+            }
+            if let Some(picker) = row.pickers().find(|id| self.picker(id).is_none()) {
+                return Err(DefinitionError::UnknownPicker(picker));
+            }
+            for &id in row.controls() {
+                let Some(control) = self.control(id) else {
+                    // A view's coordinate, which only a slider shows.
+                    match (row, self.coordinate(id)) {
+                        (Row::Slider(_), Some(_)) => continue,
+                        (_, Some(_)) => return Err(DefinitionError::Row(id)),
+                        (_, None) => return Err(DefinitionError::UnknownControl(id)),
+                    }
+                };
+                let fits = match (row, control.kind) {
+                    (Row::Slider(_), ControlKind::Number { .. })
+                    | (Row::Toggle { .. }, ControlKind::Bool { .. })
+                    | (
+                        Row::Custom {
+                            widget: Widget::Equalizer | Widget::HueCurve,
+                            ..
+                        },
+                        ControlKind::Number { .. },
+                    ) => true,
+                    (
+                        Row::Custom {
+                            widget: Widget::Equalizer | Widget::HueCurve,
+                            ..
+                        },
+                        _,
+                    ) => false,
+                    (Row::Custom { .. }, _) => true,
+                    // Its actions write it, whatever its kind.
+                    (Row::Line { .. }, _) => true,
+                    (Row::Choice { style, .. }, ControlKind::Choice { unported, .. }) => {
+                        if *style == ChoiceStyle::Segmented && !unported.is_empty() {
+                            return Err(DefinitionError::Segmented(id));
+                        }
+                        true
+                    }
+                    _ => false,
+                };
+                if !fits {
+                    return Err(DefinitionError::Row(id));
+                }
+            }
+        }
+        let rows_of = |id: &str| -> Vec<&Placed> {
+            placed
+                .iter()
+                .filter(|placed| placed.row.controls().contains(&id))
+                .collect()
+        };
+        for control in self.controls {
+            let all = rows_of(control.id);
+            // A band graph over controls with rows of their own is a second view of them,
+            // the tone equalizer's graph of its bands or the colour equalizer's of its
+            // nodes, so only their own rows count; one at most. They are the only widgets
+            // allowed so.
+            let (custom, own): (Vec<&Placed>, Vec<&Placed>) = all.iter().partition(|placed| {
+                matches!(
+                    placed.row,
+                    Row::Custom {
+                        widget: Widget::Equalizer | Widget::HueCurve,
+                        ..
+                    }
+                )
+            });
+            if custom.len() > 1 {
+                return Err(DefinitionError::Rows {
+                    control: control.id,
+                    rows: all.len(),
+                });
+            }
+            let rows = if own.is_empty() { custom } else { own };
+            let apart = rows
+                .iter()
+                .enumerate()
+                .all(|(i, a)| rows[i + 1..].iter().all(|b| a.apart(b)));
+            // A control in no row of its own shows through the views covering it, or
+            // through a preset row that writes it, as White balance's `preset` does
+            // through Settings (decision 27).
+            let viewed = || {
+                self.views
+                    .iter()
+                    .filter(|view| view.controls.contains(&control.id))
+                    .flat_map(|view| view.coordinates)
+                    .any(|coordinate| !rows_of(coordinate.id).is_empty())
+            };
+            let preset_shown = || {
+                self.preset_rows
+                    .iter()
+                    .filter(|preset| preset.controls.contains(&control.id))
+                    .any(|preset| {
+                        placed.iter().any(|placed| {
+                            matches!(placed.row, Row::Preset { preset: id, .. } if *id == preset.id)
+                        })
+                    })
+            };
+            if (rows.is_empty() && !viewed() && !preset_shown()) || !apart {
+                return Err(DefinitionError::Rows {
+                    control: control.id,
+                    rows: rows.len(),
+                });
+            }
+        }
+        for coordinate in self.views.iter().flat_map(|view| view.coordinates) {
+            let rows = rows_of(coordinate.id).len();
+            if rows > 1 {
+                return Err(DefinitionError::CoordinateRows {
+                    coordinate: coordinate.id,
+                    rows,
+                });
+            }
+        }
+        for preset in self.preset_rows {
+            let rows = placed
+                .iter()
+                .filter(|placed| match placed.row {
+                    Row::Preset { preset: id, .. } => *id == preset.id,
+                    _ => false,
+                })
+                .count();
+            if rows > 1 {
+                return Err(DefinitionError::PresetRows {
+                    preset: preset.id,
+                    rows,
+                });
+            }
+        }
+        let mut pickers = BTreeSet::new();
+        for picker in self.pickers {
+            if !is_id(picker.id) {
+                return Err(DefinitionError::Id(picker.id));
+            }
+            if !pickers.insert(picker.id) {
+                return Err(DefinitionError::DuplicatePicker(picker.id));
+            }
+            self.check_picker(picker, &settings)?;
+            // Counted where they are named, so a row naming one twice shows it twice; a
+            // drawn preset row's option that turns it on is a place too.
+            let in_rows = placed
+                .iter()
+                .flat_map(|placed| placed.row.pickers())
+                .filter(|&id| id == picker.id)
+                .count();
+            let by_options = self
+                .preset_rows
+                .iter()
+                .filter(|preset| {
+                    placed.iter().any(|placed| {
+                        matches!(placed.row, Row::Preset { preset: id, .. } if *id == preset.id)
+                    })
+                })
+                .flat_map(|preset| preset.pickers)
+                .filter(|(_, id)| *id == picker.id)
+                .count();
+            let rows = in_rows + by_options;
+            if rows != 1 {
+                return Err(DefinitionError::PickerRows {
+                    picker: picker.id,
+                    rows,
+                });
+            }
+        }
+        for item in self.tool.menus {
+            let entry = item.entry.actions();
+            if let Some(action) = entry.iter().find(|action| !runnable.contains(*action)) {
+                return Err(DefinitionError::UnknownMenuAction(action));
+            }
+            check_section(item)?;
+        }
+        check_menus(self.tool.menus)?;
+        let unknown = (self.tool.toolbar.iter()).find(|item| !runnable.contains(item.action));
+        if let Some(item) = unknown {
+            return Err(DefinitionError::UnknownToolbarAction(item.action));
+        }
+        let buttons: Vec<&str> = (self.rows())
+            .flat_map(|row| row.end().iter().filter_map(End::action))
+            .filter(|action| matches!(action.face, Face::Icon(_)) && action.menu.is_empty())
+            .map(|action| action.id)
+            .collect();
+        check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
+        self.check_cursors()
+    }
+
+    /// Whether a picker's writes are controls of the tool and the settings it reads
+    /// are the tool's, `settings` being their ids, each once.
+    fn check_picker(
+        &self,
+        picker: &Picker,
+        settings: &BTreeSet<&str>,
+    ) -> Result<(), DefinitionError> {
+        let writes: BTreeSet<_> = picker.writes.iter().collect();
+        let writes_hold = writes.len() == picker.writes.len()
+            && picker.writes.iter().all(|id| self.control(id).is_some());
+        if !writes_hold {
+            return Err(DefinitionError::PickerWrites(picker.id));
+        }
+        let reads: BTreeSet<_> = picker.settings.iter().collect();
+        let reads_hold = reads.len() == picker.settings.len()
+            && picker.settings.iter().all(|id| settings.contains(id));
+        if !reads_hold {
+            return Err(DefinitionError::PickerSettings(picker.id));
+        }
+        if let Some(words_by) = picker.words_by
+            && (self.choice_setting(words_by).is_none() || !reads.contains(&words_by))
+        {
+            return Err(DefinitionError::WordsBy(picker.id));
+        }
+        Ok(())
+    }
+
+    /// The range of a number control or a coordinate called `id`.
+    fn number_range(&self, id: &str) -> Option<(f32, f32)> {
+        match self.control(id).map(|control| control.kind) {
+            Some(ControlKind::Number { min, max, .. }) => Some((min, max)),
+            Some(_) => None,
+            None => self.coordinate(id).map(|(view, at)| {
+                let coordinate = &view.coordinates[at];
+                (coordinate.min, coordinate.max)
+            }),
+        }
+    }
+
+    /// Whether a preset row holds together: options that are ids, each once, and controls
+    /// of the tool, each once.
+    fn check_preset(&self, preset: &PresetRow) -> Result<(), DefinitionError> {
+        let options: BTreeSet<_> = preset.options.iter().collect();
+        let options_hold = !preset.options.is_empty()
+            && options.len() == preset.options.len()
+            && preset.options.iter().all(|option| is_id(option));
+        if !options_hold {
+            return Err(DefinitionError::PresetOptions(preset.id));
+        }
+        let controls: BTreeSet<_> = preset.controls.iter().collect();
+        let controls_hold = !preset.controls.is_empty()
+            && controls.len() == preset.controls.len()
+            && preset.controls.iter().all(|id| self.control(id).is_some());
+        if !controls_hold {
+            return Err(DefinitionError::PresetControls(preset.id));
+        }
+        // An option that turns a picker on is one of the row's, once, and names a picker
+        // of the tool.
+        let turning: BTreeSet<_> = preset.pickers.iter().map(|(option, _)| option).collect();
+        let pickers_hold = turning.len() == preset.pickers.len()
+            && preset.pickers.iter().all(|(option, picker)| {
+                preset.options.contains(option) && self.picker(picker).is_some()
+            });
+        if !pickers_hold {
+            return Err(DefinitionError::PresetPickers(preset.id));
+        }
+        Ok(())
+    }
+
+    /// Whether a view holds together: number controls of the tool, each once, and a
+    /// coordinate for each, so it can be an invertible change of their coordinates, or
+    /// fewer, where the tool's model drops a scale of them, as White balance's
+    /// temperature and tint drop the coefficients' (decision 27).
+    fn check_view(&self, view: &View) -> Result<(), DefinitionError> {
+        let controls: BTreeSet<_> = view.controls.iter().collect();
+        let numbers = view.controls.iter().all(|id| {
+            self.control(id)
+                .is_some_and(|control| matches!(control.kind, ControlKind::Number { .. }))
+        });
+        if view.controls.is_empty() || controls.len() != view.controls.len() || !numbers {
+            return Err(DefinitionError::ViewControls(view.id));
+        }
+        if view.coordinates.is_empty() || view.coordinates.len() > view.controls.len() {
+            return Err(DefinitionError::ViewCoordinates(view.id));
+        }
+        Ok(())
+    }
+
+    /// Whether rows can follow `control` for the values `is` names: a choice or a toggle
+    /// of the tool, values it holds, and none of the rows its own.
+    fn check_mode(
+        &self,
+        control: &'static str,
+        is: &[&str],
+        rows: &[Row],
+    ) -> Result<(), DefinitionError> {
+        let values: &[&str] = match self.control(control).map(|found| found.kind) {
+            Some(ControlKind::Choice { options, .. }) => options,
+            Some(ControlKind::Bool { .. }) => &["false", "true"],
+            _ => return Err(DefinitionError::Condition(control)),
+        };
+        let holds = !is.is_empty() && is.iter().all(|value| values.contains(value));
+        if !holds || shows(rows, control) {
+            return Err(DefinitionError::Condition(control));
+        }
+        Ok(())
+    }
+}
+
+impl ToolDefinition {
+    /// Every row in the order the panel lists them, each before the rows inside it, with
+    /// where it shows: its tab, its group, its modes and the settings it follows. A lone
+    /// tab draws no tab strip, so its rows show beside those before and after it.
+    pub(super) fn placed(&self) -> Vec<Placed<'static>> {
+        let mut placed = Vec::new();
+        let strip = self.tabs.len() > 1;
+        let tabs = self.tabs.iter().enumerate();
+        let all = std::iter::once((None, self.before))
+            .chain(tabs.map(|(i, tab)| (strip.then_some(i), tab.rows)))
+            .chain(std::iter::once((None, self.after)));
+        for (tab, rows) in all {
+            let at = Where {
+                tab,
+                ..Where::default()
+            };
+            place(rows, &at, &mut placed);
+        }
+        placed
+    }
+
+    /// The first setting that rows follow ([`Row::WhenSetting`]) but that is not sure to
+    /// show wherever they do, as two settings each among the rows the other hides; none
+    /// where every such setting shows. A setting the page lacks is no concern of this.
+    pub(crate) fn hidden_setting(&self) -> Option<&'static str> {
+        let placed = self.placed();
+        placed.iter().find_map(|Placed { row, at }| {
+            let Row::WhenSetting { setting, .. } = row else {
+                return None;
+            };
+            let its = placed.iter().find_map(|its| match its.row {
+                Row::Setting(found) if found.id == *setting => Some(&its.at),
+                _ => None,
+            })?;
+            (!its.shows_wherever(at)).then_some(*setting)
+        })
+    }
+}
+
+/// A row, and where its definition puts it.
+pub(super) struct Placed<'d> {
+    pub(super) row: &'d Row,
+    pub(super) at: Where,
+}
+
+/// Where a row shows: its tab, `None` for the rows before and after every tab's; its
+/// collapsible group, a plain one being always open; each mode it shows in, as the control it follows and the values it
+/// shows for, outermost first; and each setting's options it shows for
+/// ([`Row::WhenSetting`]), kept apart, as settings and controls are.
+#[derive(Clone, Default)]
+pub(super) struct Where {
+    tab: Option<usize>,
+    group: Option<&'static str>,
+    pub(super) modes: Vec<Condition>,
+    settings: Vec<Condition>,
+}
+
+/// A control or a setting rows follow, and the values they show for.
+type Condition = (&'static str, &'static [&'static str]);
+
+impl Placed<'_> {
+    /// Whether the two rows are never shown at once: one follows a control for values
+    /// the other follows it for none of.
+    fn apart(&self, other: &Placed) -> bool {
+        let apart = |ours: &[Condition], theirs: &[Condition]| {
+            ours.iter().any(|(control, is)| {
+                theirs
+                    .iter()
+                    .any(|(other, its)| control == other && is.iter().all(|v| !its.contains(v)))
+            })
+        };
+        apart(&self.at.modes, &other.at.modes) || apart(&self.at.settings, &other.at.settings)
+    }
+}
+
+impl Where {
+    /// Whether a row here shows whenever one at `other` does: on every tab or on its tab,
+    /// outside any group or in its group, and in each of these modes because `other` is
+    /// in it too, for some of its values only.
+    fn shows_wherever(&self, other: &Where) -> bool {
+        let tab = self.tab.is_none() || self.tab == other.tab;
+        let group = self.group.is_none() || self.group == other.group;
+        let within = |ours: &[Condition], theirs: &[Condition]| {
+            ours.iter().all(|(control, is)| {
+                theirs
+                    .iter()
+                    .any(|(other, its)| control == other && its.iter().all(|v| is.contains(v)))
+            })
+        };
+        tab && group && within(&self.modes, &other.modes) && within(&self.settings, &other.settings)
+    }
+
+    /// Whether a row here is on a tab other than `other`'s and shows whenever its own tab
+    /// is open, outside any group or mode: a control that rows on another tab may follow,
+    /// as darktable's tone equalizer shows its contrast compensation, on the Advanced tab,
+    /// only for some of the filters chosen on the Masking tab.
+    fn shows_on_another_tab(&self, other: &Where) -> bool {
+        self.tab.is_some()
+            && self.tab != other.tab
+            && self.group.is_none()
+            && self.modes.is_empty()
+            && self.settings.is_empty()
+    }
+}
+
+/// Places `rows` and the rows inside them, at `at` and inside the groups and modes they
+/// are in.
+fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
+    for row in rows {
+        placed.push(Placed {
+            row,
+            at: at.clone(),
+        });
+        let mut inside = at.clone();
+        match row {
+            // A plain group is always open, so only a collapsible one hides its rows.
+            Row::Group(Group {
+                id,
+                kind: GroupKind::Collapsible,
+                ..
+            }) => inside.group = Some(id),
+            Row::When { control, is, .. } => inside.modes.push((control, is)),
+            Row::WhenSetting { setting, is, .. } => inside.settings.push((setting, is)),
+            _ => {}
+        }
+        place(row.rows(), &inside, placed);
+    }
+}
+
+/// Whether `rows`, or the rows inside them, show `control`.
+fn shows(rows: &[Row], control: &str) -> bool {
+    rows.iter()
+        .any(|row| row.controls().contains(&control) || shows(row.rows(), control))
+}
+
+/// Whether `rows`, or the rows inside them, show any control or a preset row, which writes
+/// controls.
+fn holds_control(rows: &[Row]) -> bool {
+    rows.iter().any(|row| {
+        matches!(row, Row::Preset { .. }) || !row.controls().is_empty() || holds_control(row.rows())
+    })
+}
+
+/// Whether `rows`, or the rows inside them, show the setting `setting`.
+pub(crate) fn shows_setting(rows: &[Row], setting: &str) -> bool {
+    rows.iter().any(|row| {
+        matches!(row, Row::Setting(found) if found.id == setting)
+            || shows_setting(row.rows(), setting)
+    })
+}
+
+/// Whether a number's range holds together: finite ends in order, and a step that fits.
+fn range_holds(min: f32, max: f32, step: f32) -> bool {
+    min.is_finite() && max.is_finite() && min < max && step > 0.0 && step <= max - min
+}
+
+/// Whether a slider's soft range holds together: finite ends in order, inside the range,
+/// as darktable's `dt_bauhaus_slider_set_soft_range` keeps it.
+fn soft_holds((low, high): (f32, f32), (min, max): (f32, f32)) -> bool {
+    low.is_finite() && high.is_finite() && min <= low && low < high && high <= max
+}
+
+impl Control {
+    /// Whether the kind holds together, for [`ProcessingDefinition::check`].
+    pub(super) fn check_kind(&self) -> Result<(), DefinitionError> {
+        let id = self.id;
+        match self.kind {
+            ControlKind::Number {
+                min,
+                max,
+                step,
+                default,
+            } => {
+                if !range_holds(min, max, step) || !(min..=max).contains(&default) {
+                    return Err(DefinitionError::Range(id));
+                }
+            }
+            ControlKind::Choice {
+                options,
+                default,
+                unported,
+            } => {
+                let unique: BTreeSet<_> = options.iter().collect();
+                let holds = !options.is_empty()
+                    && unique.len() == options.len()
+                    && options.iter().all(|option| is_id(option))
+                    && (default as usize) < options.len();
+                if !holds {
+                    return Err(DefinitionError::Options(id));
+                }
+                let marked = unported.iter().all(|option| options.contains(option))
+                    && !unported.contains(&options[default as usize]);
+                if !marked {
+                    return Err(DefinitionError::Unported(id));
+                }
+            }
+            ControlKind::Bool { .. } => {}
+            ControlKind::Points { default } => {
+                if !points_hold(default) {
+                    return Err(DefinitionError::Points(id));
+                }
+            }
+        }
+        if self.unit.is_some() && !matches!(self.kind, ControlKind::Number { .. }) {
+            return Err(DefinitionError::Unit(id));
+        }
+        Ok(())
+    }
+}
