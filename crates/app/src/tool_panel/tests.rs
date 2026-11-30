@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_engine::session::{ControlState, CoordinateState, PresetState};
+use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
@@ -30,9 +31,9 @@ use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
-use apertrust_tools::{Group, Moment, PickerKind, Reset, ToolDefinition};
+use apertrust_tools::{Group, Moment, PickerKind, PublishedValues, Reset, ToolDefinition};
 use apertrust_ui::components::Marker;
-use apertrust_ui::{Builtin, Locale, Theme, theme};
+use apertrust_ui::{Builtin, Locale, Theme, popup, theme};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers, pos2};
 use egui_kittest::Harness;
@@ -42,7 +43,7 @@ use super::curves::equalizer_curve;
 use super::page::draw_row;
 use super::*;
 use crate::actions;
-use crate::mirror::pending::{Pending, control_mut};
+use crate::mirror::pending::{Pending, control_mut, values};
 use crate::pickers::Picked;
 use apertrust_engine::session::{ActionState, WarningState};
 

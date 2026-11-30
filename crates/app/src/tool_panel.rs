@@ -72,23 +72,21 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_engine::session::{ControlValue, LabelValue, Mark, PickKeys, PickerRef, ToolState};
-use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, Controls, End, Face, GroupKind,
-    LineStart, ProcessingDefinition, ProcessingTool, PublishedValues, ReadoutDef, Row, Slider,
-    ToolDefinition, Track, Unit, Widget, check, messages,
+    LineStart, ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Track, Unit,
+    Widget, check, messages,
 };
 use apertrust_ui::components::{
-    self as parts, ActionRow, ButtonsAction, ButtonsRow, Choice, ChoiceAction, EndAction, EndItem,
-    IconButton, LineAction, LineRow, PickerAction, ReadoutRow, SectionAction, Segmented,
-    SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+    self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
+    Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
-use apertrust_ui::{Translator, popup, translator};
+use apertrust_ui::{Translator, translator};
 use eframe::egui;
 
 use crate::actions::ActionId;
-use crate::mirror::pending::{control, values};
+use crate::mirror::pending::control;
 use crate::settings::ToolSettings;
 
 pub mod header;
@@ -99,15 +97,16 @@ pub use header::{
 
 pub mod picker_rows;
 pub use picker_rows::{PICKING, Pickers, reference_photo};
-use picker_rows::{
-    PickerWords, last_pick_row, patches_row, pickers_row, readout_words, reference_row,
-};
+use picker_rows::{last_pick_row, patches_row, pickers_row, reference_row};
 
 mod curves;
 use curves::{curve_row, equalizer_row, hue_curve_row};
 
 pub mod page;
 pub use page::{Note, Rows, page};
+pub mod line_rows;
+use line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
+pub use line_rows::{action_writes, icon, published};
 pub(crate) use page::{follows_setting, tool_setting};
 
 /// What the user did to a tool's section this frame.
@@ -583,142 +582,6 @@ impl Rows for Page<'_> {
     }
 }
 
-/// A control's line of darktable's buttons, orientation's transform: the control's label,
-/// a double-click resetting it, and its icon actions, by id and icon, each run on the
-/// values shown.
-fn buttons_row(
-    ui: &mut egui::Ui,
-    words: &Translator,
-    definition: &ProcessingDefinition,
-    id: &'static str,
-    buttons: &[(&'static str, ButtonIcon)],
-    state: &ToolState,
-    changes: &mut Vec<Change>,
-) {
-    let tool = definition.tool.id;
-    let Some(shown) = control(state, id) else {
-        return;
-    };
-    let [label, full, promise] = [
-        messages::label(tool, id),
-        messages::full(tool, id),
-        messages::promise(tool, id),
-    ]
-    .map(|id| words.text(&id));
-    let names: Vec<String> = buttons
-        .iter()
-        .map(|(action, _)| words.text(&messages::action(tool, action)[1]))
-        .collect();
-    let icons: Vec<(apertrust_ui::Icon, &str)> = buttons
-        .iter()
-        .zip(&names)
-        .map(|((_, button), name)| (icon(*button), name.as_str()))
-        .collect();
-    let action = ButtonsRow::new(&label, &icons)
-        .name(&full)
-        .promise(&promise)
-        .enabled(shown.available)
-        .show(ui);
-    match action {
-        Some(ButtonsAction::Reset) => changes.push(Change::Reset { tool, control: id }),
-        Some(ButtonsAction::Pressed(index)) => {
-            let mut values = Controls::new();
-            for shown in &state.controls {
-                values.set(shown.control, shown.value.clone());
-            }
-            changes.push(Change::Action {
-                tool,
-                action: buttons[index].0,
-                values,
-            });
-        }
-        None => {}
-    }
-}
-
-/// The facts `tool`'s action `action` reads ([`apertrust_tools::ActionEnd::reads`]), each
-/// from its publishing tool's own `publish` on the values `states` show for that tool, its
-/// defaults included, on `image` (decision 107): what the action is given of the rest of
-/// the edit, and nothing else. A fact whose tool is not built or gives none is left out,
-/// and so is one whose tool's code panics: the tool's code never takes the UI thread down.
-pub fn published(
-    tools: &[&dyn ProcessingTool],
-    states: &[ToolState],
-    tool: &str,
-    action: &str,
-    image: &ImageContext,
-) -> PublishedValues {
-    let mut read = PublishedValues::new();
-    let found = tools
-        .iter()
-        .find(|found| found.definition().tool.id == tool);
-    let reads = found.map_or(&[][..], |found| found.definition().reads(action));
-    for fact in reads {
-        let publisher = tools
-            .iter()
-            .find(|found| found.definition().tool.id == fact.tool);
-        let state = states.iter().find(|state| state.tool == fact.tool);
-        let (Some(publisher), Some(state)) = (publisher, state) else {
-            continue;
-        };
-        let shown = values(state);
-        let value = catch_unwind(AssertUnwindSafe(|| {
-            publisher.publish(fact.id, &shown, image)
-        }));
-        if let Ok(Some(value)) = value {
-            read.set(*fact, value);
-        }
-    }
-    read
-}
-
-/// What a button's action sends, as `SetControl`s: each control `tool`'s action writes
-/// on `values`, the values shown, and `read`, the facts it reads ([`published`]), every
-/// write but the last `done: false` and the last
-/// `done: true`, so several writes are one gesture, one change and one history step.
-/// None on a photo open for viewing only, nor for a tool or action the tools do not
-/// have.
-pub fn action_writes(
-    tools: &[&dyn ProcessingTool],
-    tool: &str,
-    action: &str,
-    values: &Controls,
-    read: &PublishedValues,
-    image: &ImageContext,
-    view_only: bool,
-) -> Vec<(&'static str, ControlValue, bool)> {
-    if view_only {
-        return Vec::new();
-    }
-    let found = tools
-        .iter()
-        .find(|found| found.definition().tool.id == tool);
-    let writes = found.and_then(|found| found.action(action, values, read, image));
-    let writes: Vec<(&'static str, ControlValue)> = writes
-        .iter()
-        .flat_map(Controls::iter)
-        .map(|(control, value)| (control, value.clone()))
-        .collect();
-    let last = writes.len().saturating_sub(1);
-    writes
-        .into_iter()
-        .enumerate()
-        .map(|(index, (control, value))| (control, value, index == last))
-        .collect()
-}
-
-/// The design system's icon for a button's.
-pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
-    match icon {
-        ButtonIcon::RotateLeft => apertrust_ui::Icon::RotateLeft,
-        ButtonIcon::RotateRight => apertrust_ui::Icon::RotateRight,
-        ButtonIcon::FlipHorizontal => apertrust_ui::Icon::FlipHorizontal,
-        ButtonIcon::FlipVertical => apertrust_ui::Icon::FlipVertical,
-        ButtonIcon::PrimariesMenu => apertrust_ui::Icon::PrimariesMenu,
-        ButtonIcon::Camera => apertrust_ui::Icon::Camera,
-    }
-}
-
 /// darktable's guides widget: show guides with the global guide settings button at its
 /// end, drawn disabled, off, until the tool's guides come. It reports nothing.
 fn guides_row(ui: &mut egui::Ui, words: &Translator) {
@@ -742,247 +605,6 @@ fn guides_row(ui: &mut egui::Ui, words: &Translator) {
         ui.add_space(t.spacing.xs);
         let _ = button.show(ui);
     });
-}
-
-/// Whether an end item is an icon action that runs, as a button row draws them.
-fn runs_with_icon(item: &End) -> bool {
-    matches!(
-        item,
-        End::Action(ActionEnd {
-            face: Face::Icon(_),
-            menu: [],
-            unported: false,
-            ..
-        })
-    )
-}
-
-/// A line of one of darktable's buttons alone, a text action that writes the tool's
-/// controls: an `ActionRow`, its button at the line's start, its promise the tooltip,
-/// drawn disabled while the photo takes no edits and until what it runs is built. A press
-/// runs it on the values shown.
-fn action_row(ui: &mut egui::Ui, page: &Page, action: &ActionEnd, changes: &mut Vec<Change>) {
-    let tool = page.tool.definition().tool.id;
-    let [label, full, promise] = messages::action(tool, action.id).map(|id| page.words.text(&id));
-    let pressed = ActionRow::new(&label)
-        .name(&full)
-        .promise(&promise)
-        .enabled(page.runs(action))
-        .show(ui);
-    if pressed {
-        changes.push(page.run(action.id));
-    }
-}
-
-/// An end item as the panel draws it: a picker's button with its words, or an action's
-/// words and whether it can run, and a menu button's items, each an action with its short
-/// label and whether it can run.
-enum EndWords<'a> {
-    Picker(&'static str, PickerWords<'a>),
-    Action {
-        action: ActionEnd,
-        label: String,
-        full: String,
-        promise: String,
-        enabled: bool,
-        items: Vec<(&'static str, String, bool)>,
-    },
-}
-
-impl<'a> Page<'a> {
-    /// Whether the action can run now: the photo takes edits, it is ported, and the tool's
-    /// rule allows it on the values shown, as the session reports it with the tool's state
-    /// and the pending display follows it (decision 107).
-    fn runs(&self, action: &ActionEnd) -> bool {
-        self.runs_id(action.id, action.unported)
-    }
-
-    /// Whether the action `id`, a menu's item among them, can run now, as [`Self::runs`].
-    fn runs_id(&self, id: &str, unported: bool) -> bool {
-        self.editable && !unported && self.allowed(id)
-    }
-
-    /// Whether the tool's rule allows the action `id` on the values shown, as the session
-    /// reports it with the tool's state and the pending display follows it.
-    fn allowed(&self, id: &str) -> bool {
-        let reported = (self.state.actions.iter()).find(|state| state.id == id);
-        reported.is_none_or(|state| state.available)
-    }
-
-    /// What pressing the action `id` asks: the tool's action on the values shown.
-    fn run(&self, id: &'static str) -> Change {
-        Change::Action {
-            tool: self.tool.definition().tool.id,
-            action: id,
-            values: values(self.state),
-        }
-    }
-
-    /// The end items `end` as the panel draws them, each with its words; a picker's only
-    /// where its tool draws its pickers.
-    fn end_words(&self, ctx: &egui::Context, end: &[End]) -> Vec<EndWords<'a>> {
-        let tool = self.tool.definition().tool.id;
-        end.iter()
-            .filter_map(|item| match *item {
-                End::Picker(id) => self
-                    .button(ctx, id)
-                    .map(|(id, words)| EndWords::Picker(id, words)),
-                // A slider's alone, which its row draws in the quad's place.
-                End::Warning(_) => None,
-                End::Action(action) => {
-                    let [label, full, promise] =
-                        messages::action(tool, action.id).map(|id| self.words.text(&id));
-                    let items = (action.menu.iter())
-                        .map(|&item| {
-                            let [label, ..] = messages::action(tool, item);
-                            let runs = self.runs_id(item, action.unported);
-                            (item, self.words.text(&label), runs)
-                        })
-                        .collect();
-                    Some(EndWords::Action {
-                        action,
-                        label,
-                        full,
-                        promise,
-                        enabled: self.runs(&action),
-                        items,
-                    })
-                }
-            })
-            .collect()
-    }
-
-    /// What pressing the end item `words[index]` asks, as `pressed` says.
-    fn end_change(
-        &self,
-        ui: &egui::Ui,
-        words: &[EndWords],
-        (index, pressed): (usize, EndAction),
-    ) -> Option<Change> {
-        match (words.get(index)?, pressed) {
-            (EndWords::Picker(picker, _), EndAction::Picker(action)) => {
-                Some(self.pressed(ui, picker, action))
-            }
-            (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
-            // A menu's item, one of its own actions.
-            (EndWords::Action { items, .. }, EndAction::Chosen(chosen)) => items
-                .iter()
-                .find(|(item, _, runs)| *item == chosen && *runs)
-                .map(|(item, _, _)| self.run(item)),
-            _ => None,
-        }
-    }
-}
-
-/// The design system's end items for `words`, in order.
-fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
-    words
-        .iter()
-        .map(|words| match words {
-            EndWords::Picker(_, button) => EndItem::Picker(button.button()),
-            EndWords::Action {
-                action,
-                full,
-                promise,
-                enabled,
-                items,
-                ..
-            } if !items.is_empty() => EndItem::Menu {
-                icon: icon(match action.face {
-                    Face::Icon(face) => face,
-                    // A menu button is an icon's (`ProcessingDefinition::check`).
-                    Face::Text => ButtonIcon::PrimariesMenu,
-                }),
-                name: full,
-                promise: Some(promise),
-                enabled: *enabled,
-                entries: (items.iter())
-                    .map(|(id, label, runs)| {
-                        popup::Entry::Item(popup::Item::new(*id, label.clone()).enabled(*runs))
-                    })
-                    .collect(),
-            },
-            EndWords::Action {
-                action,
-                label,
-                full,
-                promise,
-                enabled,
-                ..
-            } => match action.face {
-                Face::Icon(face) => EndItem::Icon {
-                    icon: icon(face),
-                    name: full,
-                    promise: Some(promise),
-                    enabled: *enabled,
-                },
-                Face::Text => EndItem::Text {
-                    label,
-                    name: full,
-                    promise: Some(promise),
-                    enabled: *enabled,
-                },
-            },
-        })
-        .collect()
-}
-
-/// A line of darktable's widgets packed in a box, of any shape the three rows before it
-/// did not draw (decision 107): its start, a plain group's words, a control's reset label
-/// or a readout, and its end items, pickers and actions, as a `LineRow`.
-fn line_row(
-    ui: &mut egui::Ui,
-    page: &Page,
-    start: &LineStart,
-    readout: Option<&ReadoutDef>,
-    end: &[End],
-    changes: &mut Vec<Change>,
-) {
-    let tool = page.tool.definition().tool.id;
-    let control_words = match start {
-        LineStart::Control(id) => {
-            let Some(shown) = control(page.state, id) else {
-                return;
-            };
-            Some((words_of(page.words, tool, id, None), shown.available, *id))
-        }
-        _ => None,
-    };
-    let label = match start {
-        LineStart::Label(id) => Some(page.words.text(&messages::group(tool, id))),
-        _ => None,
-    };
-    let shown = readout.and_then(|def| readout_words(page, tool, def));
-    let line_start = match (&control_words, &label, &shown) {
-        (Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
-            label,
-            name: full,
-            promise: Some(promise),
-            enabled: *enabled,
-        },
-        (None, Some(label), _) => parts::LineStart::Label(label),
-        (None, None, Some(shown)) => parts::LineStart::Readout {
-            text: &shown.text,
-            promise: &shown.promise,
-            swatch: shown
-                .swatch
-                .as_ref()
-                .map(|(colour, tip)| (*colour, tip.as_str())),
-        },
-        (None, None, None) => parts::LineStart::None,
-    };
-    let words = page.end_words(ui.ctx(), end);
-    match LineRow::new(line_start, end_items(&words)).show(ui) {
-        Some(LineAction::Reset) => {
-            if let Some((_, _, control)) = control_words {
-                changes.push(Change::Reset { tool, control });
-            }
-        }
-        Some(LineAction::End(index, pressed)) => {
-            changes.extend(page.end_change(ui, &words, (index, pressed)));
-        }
-        None => {}
-    }
 }
 
 /// A computed value's row (`Row::Computed`, decision 87), the design system's readout
