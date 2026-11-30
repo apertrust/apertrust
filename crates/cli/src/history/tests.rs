@@ -54,7 +54,7 @@ impl Photo {
 
     /// The log the sidecar holds, as the engine reads it.
     fn log(&self) -> Log {
-        (crate::saved(&self.path(), OPERATIONS, TOOLS).unwrap())
+        (crate::sidecar_edit::saved(&self.path(), OPERATIONS, TOOLS).unwrap())
             .expect("a sidecar")
             .log
     }
@@ -479,7 +479,7 @@ fn refused_moves_leave_the_file_as_it_is() {
         1,
     );
     std::fs::write(photo.sidecar(), &xml).unwrap();
-    let read = crate::saved(&photo.path(), OPERATIONS, TOOLS)
+    let read = crate::sidecar_edit::saved(&photo.path(), OPERATIONS, TOOLS)
         .unwrap()
         .unwrap();
     assert!(matches!(
@@ -588,7 +588,7 @@ fn discard_keeps_default_steps_not_applied_in_an_unreadable_history() {
         let (steps, vector) = xml.split_at(xml.find("<apertrust:clocks>").unwrap());
         let vector = vector.replacen("apertrust:counter=\"", "apertrust:counter=\"x", 1);
         std::fs::write(photo.sidecar(), format!("{steps}{vector}")).unwrap();
-        let read = crate::saved(&photo.path(), OPERATIONS, TOOLS)
+        let read = crate::sidecar_edit::saved(&photo.path(), OPERATIONS, TOOLS)
             .unwrap()
             .unwrap();
         assert!(matches!(

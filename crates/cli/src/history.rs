@@ -126,7 +126,7 @@ pub fn run(
             }
             (made.log, None)
         }
-        None => match crate::saved(photo, operations, tools)? {
+        None => match crate::sidecar_edit::saved(photo, operations, tools)? {
             Some(loaded) => {
                 let view_only = loaded.view_only();
                 (loaded.log, view_only)
@@ -181,7 +181,7 @@ pub fn make(
 pub struct Prepared<'a> {
     photo: &'a Path,
     /// The file's stamp as it was read.
-    read: crate::Stamp,
+    read: crate::sidecar_edit::Stamp,
     /// The file as text, which the log is written into.
     file: sidecar::Edits,
     /// The log read, and the log the move leaves; `None` where it changes nothing.
@@ -205,31 +205,32 @@ pub fn prepare<'a>(
     tools: &'a [&'static dyn ProcessingTool],
 ) -> Result<Prepared<'a>> {
     let path = sidecar::path_for(photo);
-    let read = crate::stamp(&path)?;
-    let (file, before, mut clocks, afresh) = match crate::saved(photo, operations, tools)? {
-        Some(loaded) => {
-            let afresh = match loaded.view_only() {
-                None => None,
-                Some(view_only) if matches!(view_only.reason, Reason::Newer(_)) => {
-                    return Err(view_only)
-                        .with_context(|| format!("not changing {}", path.display()));
-                }
-                Some(_) if chosen == Move::Discard => Some(loaded.edit.clone()),
-                Some(view_only) => {
-                    return Err(view_only).with_context(|| {
-                        format!(
-                            "not changing {}: only --discard changes an edit whose history \
+    let read = crate::sidecar_edit::stamp(&path)?;
+    let (file, before, mut clocks, afresh) =
+        match crate::sidecar_edit::saved(photo, operations, tools)? {
+            Some(loaded) => {
+                let afresh = match loaded.view_only() {
+                    None => None,
+                    Some(view_only) if matches!(view_only.reason, Reason::Newer(_)) => {
+                        return Err(view_only)
+                            .with_context(|| format!("not changing {}", path.display()));
+                    }
+                    Some(_) if chosen == Move::Discard => Some(loaded.edit.clone()),
+                    Some(view_only) => {
+                        return Err(view_only).with_context(|| {
+                            format!(
+                                "not changing {}: only --discard changes an edit whose history \
                              cannot be read, starting it afresh",
-                            path.display()
-                        )
-                    });
-                }
-            };
-            let clocks = loaded.clocks().to_vec();
-            (loaded.file, loaded.log, clocks, afresh)
-        }
-        None => (sidecar::Edits::new(""), Log::default(), Vec::new(), None),
-    };
+                                path.display()
+                            )
+                        });
+                    }
+                };
+                let clocks = loaded.clocks().to_vec();
+                (loaded.file, loaded.log, clocks, afresh)
+            }
+            None => (sidecar::Edits::new(""), Log::default(), Vec::new(), None),
+        };
     let machine = MachineId::current();
     let latest = latest(
         (before.steps().iter().map(|step| &step.clock)).chain(&clocks),
@@ -271,7 +272,7 @@ impl Prepared<'_> {
                 written: false,
             });
         };
-        let written = crate::write_history(
+        let written = crate::sidecar_edit::write_history(
             self.photo,
             self.read,
             self.file,
