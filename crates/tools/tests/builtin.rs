@@ -491,20 +491,92 @@ fn every_fixed_parameter_is_one_its_tool_owns() {
     }
 }
 
-/// The switched tools (decision 32): those darktable leaves off on a new photo, each
-/// over operations an unedited photo does not run. The Tone curve, over the optional
-/// `rgbcurve`, is not among them: it is to be reshaped into RGB curve, darktable's module,
-/// which is switched as it is built (`docs/tools/README.md`, Planned changes).
-const SWITCHED: [&str; 8] = [
+/// The switched tools (decision 32): those darktable leaves off on a new photo, no
+/// `default_enabled` and no auto-applied preset, each over operations an unedited photo
+/// does not run; the Tone curve, darktable's rgbcurve, among them.
+const SWITCHED: [&str; 9] = [
     "toneequal",
     "colorbalancergb",
     "colorequal",
+    "tone_curve",
     "hazeremoval",
     "primaries",
     "grain",
     "soften",
     "vignette",
 ];
+
+/// The always-on tools (decision 115): the modules darktable sets `hide_enable_button` on
+/// for a colour raw, rawprepare, demosaic, colorin and colorout.
+const ALWAYS_ON: [&str; 4] = ["rawprepare", "demosaic", "colorin", "colorout"];
+
+/// The tools on by default (decision 115): the modules darktable has `default_enabled` on
+/// a raw, temperature, highlights and flip, and those its scene-referred workflow's
+/// auto-applied presets turn on, exposure, channelmixerrgb and the tone mapper.
+const ON_BY_DEFAULT: [&str; 6] = [
+    "temperature",
+    "highlights",
+    "flip",
+    "exposure",
+    "channelmixerrgb",
+    "agx",
+];
+
+/// Each tool is of darktable's kind for its module (decision 115): always on where it has
+/// no on/off button, switched where it is off on a new photo, and on by default where it
+/// is on there with a button; every built-in tool is one of the three.
+#[test]
+fn every_tool_is_of_its_darktable_module_s_kind() {
+    let kind = |pick: fn(&ProcessingDefinition) -> bool| -> BTreeSet<&str> {
+        (TOOLS.iter().map(|tool| tool.definition()))
+            .filter(|definition| pick(definition))
+            .map(|definition| definition.tool.id)
+            .collect()
+    };
+    assert_eq!(kind(|d| d.always_on), ALWAYS_ON.into_iter().collect());
+    assert_eq!(kind(|d| d.switched), SWITCHED.into_iter().collect());
+    assert_eq!(
+        kind(ProcessingDefinition::on_by_default),
+        ON_BY_DEFAULT.into_iter().collect()
+    );
+    assert_eq!(
+        ALWAYS_ON.len() + SWITCHED.len() + ON_BY_DEFAULT.len(),
+        TOOLS.len()
+    );
+}
+
+/// A tool both switched and always on is refused (decision 115).
+#[test]
+fn a_tool_both_switched_and_always_on_is_refused() {
+    struct Both(&'static ProcessingDefinition);
+    impl ProcessingTool for Both {
+        fn definition(&self) -> &'static ProcessingDefinition {
+            self.0
+        }
+        fn owns(&self) -> &'static [Owned] {
+            &[]
+        }
+        fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+            Vec::new()
+        }
+    }
+    let both = Box::leak(Box::new(ProcessingDefinition {
+        switched: true,
+        always_on: true,
+        ..*apertrust_tools::grain::Grain.definition()
+    }));
+    let (_, rejected) = check::accept(&[&Both(both)], OPERATIONS);
+    assert!(
+        matches!(
+            rejected[..],
+            [check::Rejected {
+                error: check::ToolError::SwitchedAndAlwaysOn,
+                ..
+            }]
+        ),
+        "{rejected:?}"
+    );
+}
 
 /// Exactly the tools darktable leaves off are switched, and each one's defaults, made
 /// explicit, bind its operations' own defaults for every photo (`check::switched_defaults`),
@@ -551,6 +623,7 @@ fn a_switched_tool_over_an_operation_every_photo_runs_is_refused() {
     }
     let over_exposure = Box::leak(Box::new(ProcessingDefinition {
         switched: true,
+        always_on: false,
         ..*apertrust_tools::exposure::Exposure.definition()
     }));
     let (_, rejected) = check::accept(&[&Switched(over_exposure)], OPERATIONS);
@@ -778,6 +851,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: false,
+    always_on: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

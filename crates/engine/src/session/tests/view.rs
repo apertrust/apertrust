@@ -562,7 +562,8 @@ fn a_decode_s_own_orientation_is_no_turn() {
 }
 
 /// Every other way the orientation of a live photo changes is a turn of the view: an undo
-/// of a turn, its redo, and the History tab's eye hiding Orientation and showing it again.
+/// of a turn, its redo, the History tab's eye hiding Orientation and showing it again, and
+/// Orientation turned off, its turn left out (decision 115), and on again.
 /// Each case asks for 100% at (0.4, 0.6), inside the edges of the photo, 84 × 62, live in
 /// 40 × 40, and of its quarter turn, in the orientation shown just before the change, and
 /// ends with the view the session holds mapped through it.
@@ -576,7 +577,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
     let at = [0.4, 0.6];
     let none = Orientation::default();
     let (cw_, flip_) = (Orientation::from_bits(cw), Orientation::from_bits(flip));
-    let cases: [(&str, Steps, [f32; 2]); 4] = [
+    let cases: [(&str, Steps, [f32; 2]); 6] = [
         (
             "a turn undone",
             |driven, view, cw, _| {
@@ -623,6 +624,35 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
                 }]);
             },
             reoriented(at, none, flip_),
+        ),
+        (
+            // Orientation turned off leaves its operation out (decision 115): not turned.
+            "a turn turned off",
+            |driven, view, cw, _| {
+                driven.run([orient(cw)]);
+                driven.run([view]);
+                driven.run([Command::Enable {
+                    tool: FLIP.to_owned(),
+                    on: false,
+                }]);
+            },
+            reoriented(at, cw_, none),
+        ),
+        (
+            "a turn turned on again",
+            |driven, view, cw, _| {
+                driven.run([orient(cw)]);
+                driven.run([Command::Enable {
+                    tool: FLIP.to_owned(),
+                    on: false,
+                }]);
+                driven.run([view]);
+                driven.run([Command::Enable {
+                    tool: FLIP.to_owned(),
+                    on: true,
+                }]);
+            },
+            reoriented(at, none, cw_),
         ),
     ];
     let mut driven = cut(Driven::new(&[&Sample, &Tool]));

@@ -1097,6 +1097,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: false,
+    always_on: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -1623,6 +1624,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: false,
+    always_on: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -2561,6 +2563,47 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     remove(&path);
 }
 
+/// White balance on at unit coefficients keeps `temperature` planned, its picker's
+/// sampling point (decision 115): only White balance off leaves it out, so from image
+/// area still reads the mosaic and writes the coefficients it gives.
+#[test]
+fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
+    use apertrust_tools::white_balance::WhiteBalance;
+    let path = scratch("picker-white-balance-unit");
+    let mut driven = Driven::new(&[&WhiteBalance]);
+    driven.open(&path);
+    let unit = |id: &str| Command::SetControl {
+        tool: "temperature".to_owned(),
+        control: id.to_owned(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    };
+    let set = driven.run([unit("red"), unit("green"), unit("blue")]);
+    assert!(failures(&set).is_empty(), "{set:?}");
+    let open = driven.engine.open.as_ref().unwrap();
+    let plan = open.pipeline.as_ref().expect("its pipeline").plan();
+    assert!(plan.operations.iter().any(|op| op.id == "temperature"));
+    let mut events = driven.run([on_picker("temperature", "spot", true)]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let m = latest(&events).input.expect("its input read").mean;
+    let inverse = |mean: f32| if mean > 0.001 { 1.0 / mean } else { 1.0 };
+    for (c, id) in ["red", "green", "blue"].into_iter().enumerate() {
+        let expected = match c {
+            1 => 1.0,
+            _ => (inverse(m[c]) / inverse(m[1])).clamp(0.0, 8.0),
+        };
+        let picked = number(values(&events), "temperature", id);
+        assert!(
+            (picked - expected).abs() <= 1e-6,
+            "{id}: {picked} against {expected}"
+        );
+    }
+    assert_ne!(number(values(&events), "temperature", "red"), 1.0);
+    driven.run([picker(PickerCommand::Off)]);
+    remove(&path);
+}
+
 /// A redraw not yet saved is never laid over a newer file's White balance: picked, then
 /// reopened, Settings reads user modified with the file holding from image area; another
 /// program then writes White balance's red and as shot, and the session's next change, of
@@ -3260,6 +3303,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: true,
+    always_on: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

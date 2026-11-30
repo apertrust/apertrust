@@ -72,17 +72,24 @@ fn refused_name(name: &str, taken: &[String], words: &Translator) -> Option<Stri
     refusal(&tidy(name), taken, REFUSED, &Args::new(), words)
 }
 
-/// Whether the edit holds `state`'s tool (decision 106): a value off its default
-/// (`ToolState::edited`), a switched tool on, or a mark.
-pub fn touches(state: &ToolState) -> bool {
-    let on = state.switched && state.enabled;
-    on || state.edited || state.controls.iter().any(|control| control.mark.is_some())
+/// Whether the edit holds `state`'s tool, of `tools` (decision 106): a value off its
+/// default (`ToolState::edited`), a switched tool on, a tool on by default turned off
+/// (`ToolState::off`, decision 115; not one the history leaves not applied), or a mark.
+pub fn touches(tools: &[&dyn ProcessingTool], state: &ToolState) -> bool {
+    let definition = tools.iter().map(|tool| tool.definition());
+    let toggled = match definition.into_iter().find(|d| d.tool.id == state.tool) {
+        Some(definition) if definition.switched => !state.off,
+        Some(definition) => definition.on_by_default() && state.off,
+        None => false,
+    };
+    toggled || state.edited || state.controls.iter().any(|control| control.mark.is_some())
 }
 
 /// Whether Create a Style… can run on `mirror`'s photo: open, live, taking edits, and its
 /// edit touching a tool.
 pub fn can_create(mirror: &Mirror) -> bool {
-    mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touches)
+    let touched = |state: &ToolState| touches(mirror.tools(), state);
+    mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touched)
 }
 
 /// The styles the Styles tool marks applied: the open photo's, and while the next photo
@@ -123,7 +130,7 @@ pub struct Line {
 /// The tools of `states` the edit touches ([`touches`]), among `tools`, in pipeline order
 /// (`layout::hidden_order`), each titled in `words` and checked where its `in_styles` is.
 pub fn lines(tools: &[&dyn ProcessingTool], states: &[ToolState], words: &Translator) -> Vec<Line> {
-    let mut lines: Vec<Line> = (states.iter().filter(|state| touches(state)))
+    let mut lines: Vec<Line> = (states.iter().filter(|state| touches(tools, state)))
         .filter_map(|state| {
             let tool = tools
                 .iter()
@@ -254,7 +261,7 @@ impl Copied {
     /// Edit sets what a style created from the same tools would.
     pub fn new(from: &Path, tools: &[&dyn ProcessingTool], states: &[ToolState]) -> Copied {
         let mut ids: Vec<&str> = (states.iter())
-            .filter(|state| touches(state) && copy_safe(tools, state.tool))
+            .filter(|state| touches(tools, state) && copy_safe(tools, state.tool))
             .map(|state| state.tool)
             .collect();
         ids.sort_by_key(|id| crate::layout::hidden_order(id));
@@ -293,7 +300,7 @@ fn copy_safe(tools: &[&dyn ProcessingTool], id: &str) -> bool {
 /// needs no user data folder.
 pub fn can_copy(mirror: &Mirror, sent: u64) -> bool {
     let tools = mirror.tools();
-    let touched = |state: &ToolState| touches(state) && copy_safe(tools, state.tool);
+    let touched = |state: &ToolState| touches(tools, state) && copy_safe(tools, state.tool);
     let caught_up = mirror.values.through >= sent;
     caught_up && mirror.takes_edits() && mirror.live() && mirror.values.tools.iter().any(touched)
 }

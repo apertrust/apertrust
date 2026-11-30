@@ -164,6 +164,10 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         param: Id,
     },
+    /// A tool both switched and always on (decision 115): darktable's module is either
+    /// off on a new photo or has no on/off button.
+    #[error("it is switched and always on, two kinds at once")]
+    SwitchedAndAlwaysOn,
     /// A computed value of an operation the tool owns no parameter of (decision 87).
     #[error(
         "its computed value {computed} is an operation's, {operation}, which it owns no parameter of"
@@ -223,6 +227,9 @@ fn admit(
 ) -> Result<(), ToolError> {
     let definition = tool.definition();
     definition.check()?;
+    if definition.switched && definition.always_on {
+        return Err(ToolError::SwitchedAndAlwaysOn);
+    }
     if accepted
         .iter()
         .any(|other| other.definition().tool.id == definition.tool.id)
@@ -687,6 +694,7 @@ mod tests {
                 layers: true,
                 auto: false,
                 switched: false,
+                always_on: false,
                 copy_safe: true,
                 in_styles: false,
                 publishes: &[],

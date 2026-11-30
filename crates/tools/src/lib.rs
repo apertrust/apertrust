@@ -177,6 +177,15 @@ pub trait ProcessingTool: Send + Sync {
     /// written over `base`.
     fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting>;
 
+    /// What an operation it owns still takes while the tool, on by default, is off
+    /// (decision 115): darktable's `commit_params` of a disabled module, which may still
+    /// publish what later modules read. `values` are the tool's own, every control it
+    /// holds. None for every tool but White balance, so a tool off leaves its operations
+    /// out of the plan; an operation its settings name is planned with them alone.
+    fn off(&self, _values: &ToolValues, _image: &ImageContext) -> Vec<Setting> {
+        Vec::new()
+    }
+
     /// Whether the control can change anything on this photo while the tool's controls
     /// hold `values`, every control, the edit's over the defaults: true unless the photo
     /// lacks what it acts on, as Exposure's Use camera bias does on a photo that records

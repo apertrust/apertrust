@@ -116,6 +116,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: true,
+    always_on: false,
     controls: &CONTROLS,
     preset_rows: &[],
     views: &[],

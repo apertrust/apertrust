@@ -950,6 +950,12 @@ pub(crate) fn plan_as(
                 Some(regions) => (regions.start.scaled[0], regions.start.scaled[1]),
                 None => fit((full.width, full.height), (width, height)),
             };
+            // The split is an operation of the plan; the tiles count instances, of which
+            // one that runs no pass, as `temperature` at unit coefficients, has none.
+            let id = whole.operations[split].id;
+            let split = (ordered.iter())
+                .position(|instance| instance.operation.manifest().id == id)
+                .unwrap_or(split);
             (split, full, fitted)
         }),
         Pipe::Export | Pipe::Resampled(_) | Pipe::Tile { .. } | Pipe::Detail { .. } => None,
@@ -2325,6 +2331,25 @@ impl Builder {
             && prepared.output == self.current_desc
         {
             tracing::debug!(target: "pipe", "{id}: nothing to do, left out of the plan");
+            return Ok(());
+        }
+        // So does one that runs no pass and moves no pixel but changes only what later
+        // operations read of the image, handing that on: `temperature` at unit
+        // coefficients, as White balance off plans it, still asks colorin for its late
+        // correction, as darktable's disabled module does (decision 115).
+        let published = ImageDesc {
+            maximum: prepared.output.maximum,
+            white_balance: prepared.output.white_balance,
+            late_correction: prepared.output.late_correction,
+            ..self.current_desc
+        };
+        if staged.is_none_or(|staged| !staged.geometry)
+            && prepared.passes.is_empty()
+            && prepared.scratch.is_empty()
+            && prepared.output == published
+        {
+            tracing::debug!(target: "pipe", "{id}: no pass, left out of the plan, what it publishes handed on");
+            self.current_desc = prepared.output;
             return Ok(());
         }
         for pass in &prepared.passes {

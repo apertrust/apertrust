@@ -28,9 +28,11 @@
 //!   they give way to RGB curve's tabs when the tool becomes RGB curve (decision 2).
 //!
 //! It drives one `rgbcurve` instance, linked, monotone Hermite and middle grey
-//! compensated, planned only while the Luma curve is not straight: a
-//! straight curve sets nothing, so it adds no operation and leaves the frame byte for byte
-//! as it was. It becomes RGB curve's linked curve (decision 2).
+//! compensated. It is switched (decision 32), as darktable leaves rgbcurve off on a new
+//! photo: off, it adds nothing; on, `rgbcurve` is planned, at its own defaults while the
+//! Luma curve is straight, which sets nothing. Version 1 planned it only while the curve
+//! was not straight, so its edits migrate on where the curve was not straight, and off,
+//! their values dropped, where it was. It becomes RGB curve's linked curve (decision 2).
 
 use apertrust_color::WorkingProfile;
 use apertrust_color::curve::{self, Interpolation, Knot};
@@ -41,7 +43,9 @@ use crate::definition::{
     ChoiceStyle, Control, ControlKind, MAX_POINTS, ProcessingDefinition, Reset, Row, Tab,
     ToolDefinition, Widget,
 };
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues, switched_from,
+};
 
 pub struct ToneCurve;
 
@@ -127,10 +131,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         cursors: &[],
         lives: crate::Lives::ToolsPanel,
     },
-    version: 1,
+    version: 2,
     layers: true,
     auto: false,
-    switched: false,
+    switched: true,
+    always_on: false,
     controls: &[
         Control {
             id: LUMA,
@@ -237,6 +242,17 @@ impl ProcessingTool for ToneCurve {
             }
             _ => Vec::new(),
         }
+    }
+
+    /// Version 1 was not switched and rendered only a curve that was not straight: on
+    /// where it was not, off with its values dropped where it was, so each edit binds what
+    /// it bound (decision 32).
+    fn migrate(&self, from: u32, values: ToolValues) -> ToolValues {
+        if from >= 2 {
+            return values;
+        }
+        let rendered = values.points(LUMA).is_some_and(|points| !straight(points));
+        switched_from(values, rendered)
     }
 
     /// The Luma curve as RGB curve renders it, on lightness axes ([`LumaCurve`]).

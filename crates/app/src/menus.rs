@@ -3961,6 +3961,7 @@ mod tests {
             layers: false,
             auto: false,
             switched: false,
+            always_on: false,
             copy_safe: true,
             in_styles: false,
             publishes: &[],

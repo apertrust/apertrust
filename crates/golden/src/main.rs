@@ -179,6 +179,12 @@ enum Command {
             allow_negative_numbers = true
         )]
         automatic: Option<Vec<f32>>,
+        /// A tool on by default turned off on Apertrust's side, its module disabled in
+        /// darktable-cli's history (decision 115): white balance's `temperature`,
+        /// `highlights`, `flip`, `exposure`, `channelmixerrgb` or `agx`. With no image, the
+        /// sample its case names. Not with a size, --add or --automatic.
+        #[arg(long, value_name = "TOOL")]
+        off: Option<String>,
     },
     /// Render a raw as `apertrust-cli export` does, through the default pipeline and any
     /// `--add` cases' modules, to an 8-bit PNG, and write darktable's history for the same
@@ -310,7 +316,15 @@ fn main() -> Result<ExitCode> {
             upscale,
             adds,
             automatic,
+            off,
         } => {
+            if let Some(tool) = off {
+                ensure!(
+                    width.is_none() && height.is_none() && adds.is_empty() && automatic.is_none(),
+                    "--off takes no size, --add or --automatic"
+                );
+                return off_pipeline(&tool, &images);
+            }
             let size = (width.is_some() || height.is_some()).then_some(Size {
                 width: width.unwrap_or(0),
                 height: height.unwrap_or(0),
@@ -1344,9 +1358,14 @@ const PIPELINE_OVER: f64 = 1e-4;
 /// The default pipeline, what an empty edit renders, each operation with its defaults for
 /// the raw resolved, as `apertrust-cli export` renders a raw without an edit.
 fn all_defaults(image: &ImageContext) -> Result<Vec<Instance<'static>>> {
-    let edit = Edit::default();
+    instances_of(&Edit::default(), image)
+}
+
+/// The instances `edit` renders on `image`, each operation's parameters resolved over its
+/// defaults for the photo.
+fn instances_of(edit: &Edit, image: &ImageContext) -> Result<Vec<Instance<'static>>> {
     edit::instances(
-        &edit,
+        edit,
         apertrust_operations::OPERATIONS,
         apertrust_tools::TOOLS,
         image,
@@ -1743,7 +1762,7 @@ fn whole_pipeline(
         }
         let context = apertrust_engine::raw::image_context(&raw);
         let camera = context.camera.as_ref().context("no camera metadata")?;
-        let [x, y, width, height] = camera.declared;
+        let [_, _, width, height] = camera.declared;
         // The photo as shown, which an export at a size fits: turned as its orientation
         // turns it at auto, the defaults' (decision 16).
         let shown = shown([width, height], &all_defaults(&context)?, &context)?;
@@ -1789,29 +1808,10 @@ fn whole_pipeline(
                 darktable_size,
             )?;
             let rendered = Image::read_png16(&png)?;
-            // darktable renders rawprepare's crop; Apertrust the declared image inside it.
-            let rawprepare = params_of(&instances, "rawprepare")?;
-            let inside = |at: u32, margin: &str| {
-                at.checked_sub(rawprepare.int(margin) as u32)
-                    .map(|offset| offset as usize)
-                    .with_context(|| format!("the declared image starts before the {margin} crop"))
-            };
             match size {
                 // Cropped to the declared image, and sized.
                 Some(_) => rendered,
-                None => {
-                    // darktable turns its render as orientation says: the declared
-                    // image's place in it turned the same way (decision 16).
-                    let declared = [
-                        inside(x, "left")?,
-                        inside(y, "top")?,
-                        width as usize,
-                        height as usize,
-                    ];
-                    let [x, y, width, height] =
-                        turned(declared, &rendered, orientation(&instances, &context)?);
-                    raw_stage::crop(&rendered, x, y, width, height)?
-                }
+                None => declared_in(&rendered, &instances, &context)?,
             }
         };
 
@@ -1845,28 +1845,10 @@ fn whole_pipeline(
             let exported = pollster::block_on(export_at(
                 &gpu, &instances, &context, input, budget, resample,
             ))?;
-            let pixels = exported
-                .pixels
-                .iter()
-                .map(|p| [0, 1, 2].map(|c| p[c].clamp(0.0, 1.0)))
-                .collect();
-            let (ours_width, ours_height) = (exported.desc.width, exported.desc.height);
-            let ours = Image::new(ours_width as usize, ours_height as usize, pixels)?;
-            (ours, exported.tiles, metered)
+            (clipped(&exported)?, exported.tiles, metered)
         };
 
-        if (theirs.width, theirs.height) != (ours.width, ours.height) {
-            bail!(
-                "darktable-cli exported {}×{}, Apertrust {}×{}",
-                theirs.width,
-                theirs.height,
-                ours.width,
-                ours.height
-            );
-        }
-        let (_, stats) = delta_e::compare_with(&theirs, &ours, Tolerance::DARKTABLE, to_lab)?;
-        let pixels = (ours.width * ours.height).max(1);
-        let over = stats.over_max as f64 / pixels as f64;
+        let (stats, over) = compared(&theirs, &ours, to_lab)?;
         // At a size the comparison is a measurement, with no bound yet (decision 56).
         let passed = size.is_some() || (stats.mean <= PIPELINE_MEAN && over <= PIPELINE_OVER);
         let (width, height) = (ours.width, ours.height);
@@ -1914,6 +1896,170 @@ fn whole_pipeline(
         ))
     });
     Ok(exit_code(tally.passes()))
+}
+
+/// The whole-pipeline cases of the tools on by default turned off (decision 115;
+/// `docs/testing.md`, Tools on by default turned off): each tool's id, and the
+/// raw.pixls.us sample its module acts on, a photo its camera recorded turned for
+/// Orientation, one with clipped highlights for Highlight reconstruction.
+const OFF_CASES: [(&str, &str); 6] = [
+    ("temperature", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    ("highlights", "Panasonic/DC-S5M2/P1126458_mechanical.RW2"),
+    ("flip", "Fujifilm/X100VI/DSCF0074.RAF"),
+    ("exposure", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    ("channelmixerrgb", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    ("agx", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+];
+
+/// The whole pipeline at full size with the tool on by default `id` turned off, on
+/// `names`, or its case's sample with none (decision 115): Apertrust's edit with the tool
+/// off, through `edit::instances` as the export plans it, against darktable-cli's render
+/// of the default history with each module the tool owns a parameter of disabled, within
+/// the exit test's bounds (decision 62). Each line also says how far turning the tool off
+/// moves Apertrust's own render, so a sample the module does not act on shows.
+fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
+    let tool = edit::tool(apertrust_tools::TOOLS, id)?;
+    ensure!(
+        tool.definition().on_by_default(),
+        "{id} is not a tool on by default"
+    );
+    let names = if names.is_empty() {
+        let (_, sample) = OFF_CASES
+            .iter()
+            .find(|(case, _)| *case == id)
+            .with_context(|| format!("{id} has no case"))?;
+        vec![PathBuf::from(sample)]
+    } else {
+        names.to_vec()
+    };
+    let modules: Vec<&str> = tool.owns().iter().map(|owned| owned.operation).collect();
+    let darktable = DarktableCli::locate()?;
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))?;
+    let tally = each_raw_as(&corpus_images(&names)?, Held::Passed, |image| {
+        let raw = raw_stage::decode(image)?;
+        let metadata = raw_stage::Metadata::of(&raw)?;
+        if !matches!(raw.pixels, Pixels::U16(_)) {
+            return Err(skip(SkipKind::Not16Bit, "floating-point values"));
+        }
+        let context = apertrust_engine::raw::image_context(&raw);
+        // darktable's history holds the defaults, its modules then disabled.
+        let defaults = all_defaults(&context)?;
+        let mut off = Edit::default();
+        off.enable(tool, false)?;
+        let instances = instances_of(&off, &context)?;
+        let (icc_type, to_lab) = output_profile(params_of(&defaults, "colorout")?)?;
+
+        let theirs = {
+            let mut xmp =
+                darktable_history(image, &metadata, &context, &defaults, None, &[], None)?;
+            for module in &modules {
+                xmp = golden::xmp::disable_operation(&xmp, module)?;
+            }
+            let png =
+                raw_stage::render_as(&darktable, image, &xmp, &[PNG16], icc_type, "png", None)?;
+            // Turned as Apertrust's side turns it: not at all with Orientation off.
+            declared_in(&Image::read_png16(&png)?, &instances, &context)?
+        };
+
+        let export = |instances: &[Instance]| -> Result<Image> {
+            let input = apertrust_engine::raw::upload(&gpu, &raw)
+                .ok_or_else(|| skip(SkipKind::Not16Bit, ""))??;
+            let budget = Tiling::Auto { budget: BUDGET };
+            let exported =
+                pollster::block_on(export_at(&gpu, instances, &context, input, budget, None))?;
+            clipped(&exported)
+        };
+        let ours = export(&instances)?;
+        let (stats, over) = compared(&theirs, &ours, to_lab)?;
+        let pixels = (ours.width * ours.height).max(1);
+        let passed = stats.mean <= PIPELINE_MEAN && over <= PIPELINE_OVER;
+        // How far off moves Apertrust's own render, where both have the same size.
+        let on = export(&defaults)?;
+        let moved = if (on.width, on.height) == (ours.width, ours.height) {
+            let (_, moved) = delta_e::compare_with(&on, &ours, Tolerance::DARKTABLE, to_lab)?;
+            format!(
+                "off moves it by a mean of {:.3}, {:.2}% over {}",
+                moved.mean,
+                100.0 * moved.over_max as f64 / pixels as f64,
+                Tolerance::DARKTABLE.max
+            )
+        } else {
+            format!("off turns it to {}×{}", ours.width, ours.height)
+        };
+        Ok((
+            passed,
+            format!(
+                "{}, {id} off: {}×{}, ΔE2000 mean {:.3}, p95 {:.3}, p99 {:.3}, max {:.2}, {:.4}% over {}; {moved}",
+                raw.camera.model,
+                ours.width,
+                ours.height,
+                stats.mean,
+                stats.p95,
+                stats.p99,
+                stats.max,
+                100.0 * over,
+                Tolerance::DARKTABLE.max
+            ),
+        ))
+    });
+    Ok(exit_code(tally.passes()))
+}
+
+/// darktable's whole-pipeline render, `rendered`, cut to the declared image Apertrust
+/// renders: darktable renders rawprepare's crop, as `instances` set it, and turns it as
+/// orientation says, so the declared image's place in it is turned the same way
+/// (decision 16), not at all where `instances` plan no orientation.
+fn declared_in(rendered: &Image, instances: &[Instance], image: &ImageContext) -> Result<Image> {
+    let camera = image.camera.as_ref().context("no camera metadata")?;
+    let [x, y, width, height] = camera.declared;
+    let rawprepare = params_of(instances, "rawprepare")?;
+    let inside = |at: u32, margin: &str| {
+        at.checked_sub(rawprepare.int(margin) as u32)
+            .map(|offset| offset as usize)
+            .with_context(|| format!("the declared image starts before the {margin} crop"))
+    };
+    let declared = [
+        inside(x, "left")?,
+        inside(y, "top")?,
+        width as usize,
+        height as usize,
+    ];
+    let [x, y, width, height] = turned(declared, rendered, orientation(instances, image)?);
+    raw_stage::crop(rendered, x, y, width, height)
+}
+
+/// An export's output as the exit test reads it, before `apertrust-cli export` rounds it
+/// to 8 bits: clipped to 0 to 1, as a PNG holds it.
+fn clipped(exported: &apertrust_engine::export::Exported) -> Result<Image> {
+    let pixels = exported
+        .pixels
+        .iter()
+        .map(|p| [0, 1, 2].map(|c| p[c].clamp(0.0, 1.0)))
+        .collect();
+    Image::new(
+        exported.desc.width as usize,
+        exported.desc.height as usize,
+        pixels,
+    )
+}
+
+/// darktable's render against Apertrust's, which must have its size: the CIEDE2000
+/// statistics in the output profile `to_lab` reads, and the share of pixels over the
+/// harness's bound.
+fn compared(theirs: &Image, ours: &Image, to_lab: ToLab) -> Result<(Stats, f64)> {
+    if (theirs.width, theirs.height) != (ours.width, ours.height) {
+        bail!(
+            "darktable-cli exported {}×{}, Apertrust {}×{}",
+            theirs.width,
+            theirs.height,
+            ours.width,
+            ours.height
+        );
+    }
+    let (_, stats) = delta_e::compare_with(theirs, ours, Tolerance::DARKTABLE, to_lab)?;
+    let pixels = (ours.width * ours.height).max(1);
+    let over = stats.over_max as f64 / pixels as f64;
+    Ok((stats, over))
 }
 
 fn raw_run(names: &[PathBuf], as_shot: bool) -> Result<ExitCode> {
@@ -2257,6 +2403,30 @@ mod tests {
     use anyhow::anyhow;
 
     use super::*;
+
+    /// Each tool on by default has one off case, on a sample of the corpus's manifest
+    /// (decision 115).
+    #[test]
+    fn every_tool_on_by_default_has_an_off_case_on_a_corpus_sample() {
+        let on_by_default: Vec<&str> = (apertrust_tools::TOOLS.iter())
+            .map(|tool| tool.definition())
+            .filter(|definition| definition.on_by_default())
+            .map(|definition| definition.tool.id)
+            .collect();
+        let cases: Vec<&str> = OFF_CASES.iter().map(|(tool, _)| *tool).collect();
+        assert_eq!(
+            cases
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>(),
+            on_by_default.into_iter().collect()
+        );
+        assert_eq!(cases.len(), OFF_CASES.len());
+        let names = manifest_names(MANIFEST).unwrap();
+        for (tool, sample) in OFF_CASES {
+            assert!(names.contains(&sample), "{tool}: {sample}");
+        }
+    }
 
     #[test]
     fn exports_cannot_replace_existing_originals_or_aliases() {

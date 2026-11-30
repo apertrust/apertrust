@@ -93,6 +93,13 @@ static SCHEMA: Schema = Schema {
                 choices: PRESETS,
             },
         },
+        // darktable's `piece->enabled`, which its `commit_params` reads: false only while
+        // White balance is off (decision 115), when no pass runs but the late correction
+        // the preset asks for is still handed to colorin.
+        Param {
+            name: "enabled",
+            kind: Kind::Bool { default: true },
+        },
     ],
 };
 
@@ -162,6 +169,19 @@ impl Operation for Temperature {
         };
         if input.format != Format::Mosaic {
             return Err(not_ported("images other than a prepared mosaic"));
+        }
+        // Disabled, as White balance off plans it (decision 115), it moves no pixel and
+        // runs no pass, but publishes the late correction its preset asks of colorin, as
+        // darktable's disabled module's `commit_params` does
+        // (`src/iop/temperature.c:707-725`): the planner leaves it out, handing that on.
+        if !params.flag("enabled") {
+            let mut output = *input;
+            output.late_correction = params.choice("preset") == D65_LATE;
+            return Ok(Prepared {
+                output,
+                passes: Vec::new(),
+                scratch: Vec::new(),
+            });
         }
         let cfa = image
             .camera
@@ -297,6 +317,36 @@ mod tests {
         let values = resolved(&ImageContext::full(10, 8));
         assert_eq!(rgb(&values), [1.0; 3]);
         assert_eq!(values.choice("preset"), AS_SHOT);
+    }
+
+    /// Disabled, as White balance off plans it (decision 115), it runs no pass and leaves
+    /// the image as it is, but asks colorin for the late correction where its preset
+    /// does, as darktable's disabled module does. Enabled at unit coefficients, it runs
+    /// its pass, as any coefficients do, so it stays planned.
+    #[test]
+    fn disabled_it_runs_no_pass_and_keeps_the_late_correction() {
+        let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
+        let input = ImageDesc::new(10, 8, Format::Mosaic);
+        let mut params = resolved(&image);
+        params.set("enabled", Value::Bool(false));
+        for (preset, late) in [(D65_LATE, true), (AS_SHOT, false)] {
+            params.set("preset", Value::Choice(preset));
+            let prepared = Temperature.prepare(&params, &image, &input).unwrap();
+            assert!(prepared.passes.is_empty() && prepared.scratch.is_empty());
+            assert_eq!(
+                prepared.output,
+                ImageDesc {
+                    late_correction: late,
+                    ..input
+                }
+            );
+        }
+        let mut unit = resolved(&image);
+        for name in ["red", "green", "blue", "various"] {
+            unit.set(name, Value::Float(1.0));
+        }
+        let prepared = Temperature.prepare(&unit, &image, &input).unwrap();
+        assert_eq!(prepared.passes.len(), 1);
     }
 
     #[test]

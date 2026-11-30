@@ -38,6 +38,7 @@ mod common;
     reason = "White balance's corpus rows read each raw's context and plan, so they need no corpus bench"
 )]
 mod corpus;
+mod on_by_default;
 
 use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE, TINT_RANGE, temperature_to_xyz};
 use apertrust_engine::edit::{self, Edit, Held};
@@ -980,4 +981,79 @@ fn w_rows_on_the_corpus() {
         raws += 1;
     });
     println!("W0, W3, W4, W5 and the as-shot tint's temperatures hold on {raws} raws");
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::white_balance::WhiteBalance,
+    letter: "W",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
+}
+
+/// White balance off (decision 115) leaves `temperature` out of the plan, no pass of it
+/// run, yet colorin still gets the late correction its preset asks for, as darktable's
+/// disabled module still publishes it (`src/iop/temperature.c:724`): with "as shot to
+/// reference", the default, the image reaching colorin asks for it; with "as shot", not.
+#[test]
+fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
+    let (mosaic, image) = small_raw(0.0);
+    let camera = image.camera.as_ref().unwrap();
+    let input = apertrust_engine::compute::GpuImage::upload_mosaic(
+        common::gpu(),
+        camera.width,
+        camera.height,
+        &mosaic,
+    )
+    .unwrap();
+    // What the plan of `edit` runs, and whether the image entering colorin asks for the
+    // late correction.
+    let planned = |edit: &Edit| -> (Vec<&'static str>, bool) {
+        let instances = edit::instances(edit, OPERATIONS, TOOLS, &image)
+            .all()
+            .unwrap();
+        let plan = pipeline::plan(
+            &instances,
+            &image,
+            input.desc(),
+            Pipe::Export,
+            &Limits::NONE,
+        )
+        .unwrap();
+        let ids: Vec<&str> = plan.operations.iter().map(|op| op.id).collect();
+        let before = ids.iter().position(|id| *id == "colorin").unwrap() - 1;
+        (ids, plan.operations[before].output_desc.late_correction)
+    };
+    let (on, late) = planned(&Edit::default());
+    assert!(on.contains(&TOOL) && late, "{on:?}");
+    let mut off = Edit::default();
+    off.enable(&WhiteBalance, false).unwrap();
+    let (ids, late) = planned(&off);
+    assert!(late, "{ids:?}");
+    let without: Vec<&str> = on.iter().copied().filter(|id| *id != TOOL).collect();
+    assert_eq!(ids, without);
+    let mut as_shot = Edit::default();
+    let option = SETTINGS.iter().position(|o| *o == "as_shot").unwrap() as u32;
+    as_shot
+        .set_control(
+            &WhiteBalance,
+            "preset",
+            ControlValue::Choice(option),
+            &image,
+        )
+        .unwrap();
+    as_shot.enable(&WhiteBalance, false).unwrap();
+    let (ids, late) = planned(&as_shot);
+    assert!(!ids.contains(&TOOL) && !late, "{ids:?}");
 }

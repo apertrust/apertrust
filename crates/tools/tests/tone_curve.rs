@@ -16,8 +16,9 @@
 
 //! Tone curve's invariants (`docs/tools/tone-curve.md`, Invariants) that apply to the
 //! Luma curve, one test per row, each named after its row: T0, T1, T4 to T8, T11, T16
-//! and T17, T4 and T5 for each Preserve colours option. The synthetic ramp and sweep run
-//! on CI's software GPUs:
+//! and T17, T4 and T5 for each Preserve colours option, and a switched tool's (decision
+//! 32): T0 off, on at darktable's defaults and version 1's edits. The synthetic ramp and
+//! sweep run on CI's software GPUs:
 //!
 //! ```sh
 //! cargo test --release -p apertrust-tools --test tone_curve -- --nocapture
@@ -30,6 +31,12 @@
 //! 22), and reads colorout's output before it is rounded to 8 bits.
 
 mod common;
+mod corpus;
+#[expect(
+    dead_code,
+    reason = "the Tone curve's rows read neither darktable's chart nor the corpus"
+)]
+mod switched;
 
 use apertrust_color::RgbNorm;
 use apertrust_engine::edit::{self, Edit};
@@ -46,6 +53,13 @@ use golden::synthetic;
 use common::{
     BEFORE_THE_WORKING_SPACE, Bench, Jump, Picture, Rendered, exact, extended_ramp, id, jump,
     profile, raw_context, small_raw, sweep,
+};
+use switched::Rows;
+
+/// The rows every switched tool's table has the same way ([`switched::Rows`]).
+const ROWS: Rows = Rows {
+    tool: &ToneCurve,
+    letter: "T",
 };
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
@@ -214,25 +228,89 @@ fn straight_edits() -> Vec<Edit> {
     edits
 }
 
+/// The tool on at darktable's defaults on `bench`'s image, through RGB curve at its own
+/// defaults, as a straight curve renders.
+fn on_at_defaults(bench: &mut Bench) -> Rendered {
+    let on = switched::on_at_defaults(&ToneCurve, &bench.image);
+    bench.edit(&on, Measure::Frame)
+}
+
 /// T0 on one pipeline, as the session renders: no edit, then RGB curve joining and
-/// leaving the plan, then each straight edit, every frame as the first.
+/// leaving the plan, then each straight edit, which binds nothing: on, as the tool on at
+/// darktable's defaults; the controls kept alone, off, as no edit.
 fn t0_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Measure::Frame);
     let joined = bench.first_step(Measure::Frame);
     bench.render(&joined);
+    let on = on_at_defaults(bench);
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in straight_edits() {
         if let Some(values) = edit.tool("tone_curve") {
             let values = values.off_defaults(&ToneCurve.defaults(&bench.image));
             assert!(ToneCurve.bind(&values, &bench.image, &base).is_empty());
         }
+        let expected = if edit.is_on(&ToneCurve) { &on } else { &none };
         let straight = bench.edit(&edit, Measure::Frame);
-        assert!(exact(&none, &straight), "T0 on {:?}: {edit:?}", bench.pipe);
+        assert!(
+            exact(expected, &straight),
+            "T0 on {:?}: {edit:?}",
+            bench.pipe
+        );
     }
 }
 
+/// T0, a switched tool's row 0: off, untouched, kept or holding values, it renders as
+/// no edit.
 #[test]
-fn t0_every_curve_straight_renders_as_no_edit() {
+fn t0_off_renders_as_no_edit() {
+    ROWS.off_renders_as_no_edit(ramp());
+}
+
+/// T0 on every corpus raw: off plans the very instances and cache keys no edit does.
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn t0_on_the_corpus() {
+    ROWS.off_on_the_corpus();
+}
+
+/// T0 on at darktable's defaults, on the CPU: the defaults made explicit bind RGB curve's
+/// own, and on at them it plans `rgbcurve` with no parameter set.
+#[test]
+fn t0_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
+    switched::on_at_defaults_holds(&ToneCurve, RGB_CURVE);
+}
+
+/// Version 1, not switched, rendered only a curve that was not straight: such an edit
+/// reads on, binding what it bound; one straight, Preserve colours set or not, reads off,
+/// its values dropped.
+#[test]
+fn version_1_s_edits_read_on_where_the_curve_was_not_straight() {
+    let image = common::photo();
+    let bent = switched::version_1("tone_curve", &[(LUMA, "0.25,0.35"), (PRESERVE, "max_rgb")]);
+    assert!(bent.is_on(&ToneCurve));
+    let then = curve_edit(&[[0.25, 0.35]], option("max_rgb"));
+    assert_eq!(
+        switched::bound(&bent, RGB_CURVE, &image),
+        switched::bound(&then, RGB_CURVE, &image)
+    );
+    for saved in [
+        &[(PRESERVE, "max_rgb")][..],
+        &[(LUMA, "0.5,0.5")],
+        &[(LUMA, "0.5,0.5"), (PRESERVE, "sum_rgb")],
+    ] {
+        let edit = switched::version_1("tone_curve", saved);
+        assert!(!edit.is_on(&ToneCurve), "{saved:?}");
+        assert!(edit.is_empty(), "{saved:?}");
+        assert!(
+            switched::bound(&edit, RGB_CURVE, &image).is_none(),
+            "{saved:?}"
+        );
+    }
+}
+
+/// T0's straight curves, on: as the tool on at darktable's defaults.
+#[test]
+fn t0_every_curve_straight_renders_as_on_at_darktable_s_defaults() {
     for pipe in [
         Pipe::Export,
         Pipe::Viewport {
@@ -535,13 +613,13 @@ fn t6_rising_points_keep_tones_in_order_with_nothing_overshooting() {
 #[test]
 fn t7_a_point_added_on_the_identity_changes_nothing() {
     // On the identity a point is on the diagonal, so the curve stays straight: nothing
-    // changes, byte for byte.
+    // changes, byte for byte, from the tool on at its defaults.
     let (picture, image) = ramp();
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
-    let none = bench.edit(&Edit::default(), Measure::Frame);
+    let on = on_at_defaults(&mut bench);
     for x in [0.1, 0.5, 0.9] {
         let added = bench.curve(&[[x, x]], LUMINANCE, Measure::Frame);
-        assert!(exact(&none, &added), "T7 on the identity at {x}");
+        assert!(exact(&on, &added), "T7 on the identity at {x}");
     }
 }
 
@@ -608,10 +686,11 @@ fn t8_removing_a_point_and_putting_it_back_renders_as_before() {
     let (picture, image) = ramp();
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
     let none = bench.edit(&Edit::default(), Measure::Frame);
+    let on = on_at_defaults(&mut bench);
     let one = [[0.25, 0.35]];
     let bent = bench.curve(&one, LUMINANCE, Measure::Frame);
-    assert!(!exact(&none, &bent), "the point changes the frame");
-    // Removing the only point leaves the identity, which renders as no edit.
+    assert!(!exact(&on, &bent), "the point changes the frame");
+    // Removing the only point leaves the identity, the tool on at its defaults.
     let mut edit = curve_edit(&one, LUMINANCE);
     edit.set_control(
         &ToneCurve,
@@ -620,9 +699,10 @@ fn t8_removing_a_point_and_putting_it_back_renders_as_before() {
         &common::photo(),
     )
     .unwrap();
-    assert!(exact(&none, &bench.edit(&edit, Measure::Frame)), "removed");
-    // Putting it back, as undo will, renders as before; so do resetting the control and
-    // the tool, the curve's Shift+Delete and the header's reset.
+    assert!(exact(&on, &bench.edit(&edit, Measure::Frame)), "removed");
+    // Putting it back, as undo will, renders as before; resetting the control, the curve's
+    // Shift+Delete, leaves the tool on at its defaults, and the header's reset turns it
+    // off, as no edit.
     edit.set_control(
         &ToneCurve,
         LUMA,
@@ -632,7 +712,7 @@ fn t8_removing_a_point_and_putting_it_back_renders_as_before() {
     .unwrap();
     assert!(exact(&bent, &bench.edit(&edit, Measure::Frame)), "put back");
     edit.reset_control(&ToneCurve, LUMA).unwrap();
-    assert!(exact(&none, &bench.edit(&edit, Measure::Frame)), "reset");
+    assert!(exact(&on, &bench.edit(&edit, Measure::Frame)), "reset");
     let mut edit = curve_edit(&one, 2);
     bench.edit(&edit, Measure::Frame);
     edit.reset_tool(&ToneCurve);

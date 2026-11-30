@@ -201,6 +201,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     layers: false,
     auto: false,
     switched: false,
+    always_on: false,
     controls: &CONTROLS,
     preset_rows: &[PresetRow {
         id: SETTINGS_ROW,
@@ -263,13 +264,16 @@ const PICKED_MAX: f32 = 8.0;
 /// A mean at or below which darktable takes a channel as giving 1.
 const PICKED_FLOOR: f32 = 0.001;
 
-/// Every parameter of `temperature`: the four coefficients and `preset`.
-static OWNS: [Owned; 5] = [
+/// Every parameter of `temperature`: the four coefficients, `preset`, and `enabled`,
+/// darktable's `piece->enabled`, which no control sets and only [`ProcessingTool::off`]
+/// turns false (decision 115).
+static OWNS: [Owned; 6] = [
     Owned::new(OPERATION, "red"),
     Owned::new(OPERATION, "green"),
     Owned::new(OPERATION, "blue"),
     Owned::new(OPERATION, "various"),
     Owned::new(OPERATION, "preset"),
+    Owned::new(OPERATION, "enabled"),
 ];
 
 impl ProcessingTool for WhiteBalance {
@@ -303,6 +307,11 @@ impl ProcessingTool for WhiteBalance {
         &OWNS
     }
 
+    /// `enabled`, which the tool holds at the operation's true while it is on.
+    fn fixed(&self) -> &'static [Owned] {
+        &OWNS[5..]
+    }
+
     /// Each control off its default as its parameter, the value as it is: the operation
     /// runs on every raw, so nothing else is needed, and nothing at all at the defaults.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
@@ -317,6 +326,19 @@ impl ProcessingTool for WhiteBalance {
                 Some(Setting::new(OPERATION, control.id, value))
             })
             .collect()
+    }
+
+    /// darktable's disabled `temperature` (`commit_params`, `src/iop/temperature.c:707-725`
+    /// at the reference release): `enabled` false, so `temperature` runs no pass, and the
+    /// late correction its preset asks of colorin, as the values hold it, else the photo's
+    /// default, which darktable publishes with the module off.
+    fn off(&self, values: &ToolValues, image: &ImageContext) -> Vec<Setting> {
+        let preset =
+            (values.choice("preset")).unwrap_or_else(|| self.defaults(image).choice("preset"));
+        vec![
+            Setting::new(OPERATION, "enabled", Value::Bool(false)),
+            Setting::new(OPERATION, "preset", Value::Choice(preset)),
+        ]
     }
 
     /// Temperature and tint can change nothing without the camera's colour matrix, which

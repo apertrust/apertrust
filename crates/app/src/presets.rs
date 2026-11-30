@@ -196,19 +196,20 @@ pub fn read(folder: &Path, tool: &dyn ProcessingTool) -> Vec<Listed> {
 }
 
 /// Whether `state`, the tool's values now, are what applying `values` gives: every
-/// control's value, its default where `values` holds none, and its mark, and for a
-/// switched tool whether it is on. A value at its default counts as unset, as a step
-/// compares them.
+/// control's value, its default where `values` holds none, and its mark, and for a tool
+/// that is not always on whether it is on (decision 115). A value at its default counts as
+/// unset, as a step compares them.
 pub fn matches(definition: &ProcessingDefinition, state: &ToolState, values: &ToolValues) -> bool {
     let controls = state.controls.iter().all(|control| {
         let value = values.get(control.control).unwrap_or(&control.default);
         *value == control.value && values.mark(control.control) == control.mark
     });
-    controls && (!definition.switched || values.enabled() == state.enabled)
+    controls && (definition.always_on || values.is_on(definition) == !state.off)
 }
 
 /// The tool's values now, as a preset saves them: those off their defaults and every mark,
-/// and for a switched tool whether it is on, off keeping its values (decisions 32 and 115).
+/// and for a tool that is not always on whether it is on, off keeping its values
+/// (decisions 32 and 115).
 pub fn current(definition: &ProcessingDefinition, state: &ToolState) -> ToolValues {
     let mut values = ToolValues::new();
     for control in &state.controls {
@@ -217,9 +218,7 @@ pub fn current(definition: &ProcessingDefinition, state: &ToolState) -> ToolValu
         }
         values.set_mark(control.control, control.mark);
     }
-    if definition.switched {
-        values.set_enabled(state.enabled);
-    }
+    values.set_on(definition, !state.off);
     values
 }
 

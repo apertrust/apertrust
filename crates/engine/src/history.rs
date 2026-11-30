@@ -19,7 +19,8 @@
 //!
 //! A step is one tool's change, or one operation's unowned parameters', as darktable's
 //! history item is one tool's: its whole state after it ([`Entry`]); an empty entry is
-//! the reset state, the tool's defaults, or off for a switched one (decision 32). Reset
+//! the reset state, the tool's defaults, off for a switched one (decision 32) and on for
+//! one on by default (decision 115). Reset
 //! is the one step of several, an empty entry for each tool it reset ([`Change`]). A
 //! completed change that touches several tools makes a step for each, sharing a
 //! [`BatchId`], which Undo and Redo move whole, as darktable's undo group. The edit is the
@@ -1116,7 +1117,8 @@ pub struct ToolChange {
     /// The tool's id, or the operation's for its unowned parameters; borrowed for one
     /// this build knows, owned for one it does not.
     pub tool: Cow<'static, str>,
-    /// Before and after, where the step turned a switched tool on or off.
+    /// Before and after, where the step turned a tool that is not always on on or off
+    /// (decision 115).
     pub enabled: Option<[bool; 2]>,
     /// Each control whose value or mark changed, in the definition's order.
     pub controls: Vec<ControlChange>,
@@ -1191,7 +1193,7 @@ const WITH_BUTTON: &[&str] = &["temperature", "highlights", "flip"];
 /// The modules darktable's default workflow, scene-referred, applies to a new raw as
 /// auto-applied presets after those (`_dev_auto_apply_presets`, `:1856`): Exposure, Colour
 /// calibration and the tone mapper, Apertrust's AgX. No other tool has a default step:
-/// Tone curve, which no preset applies, runs at its defaults with none.
+/// Tone curve, which darktable leaves off and no preset applies, is switched, with none.
 const AUTO_APPLIED: &[&str] = &["exposure", "channelmixerrgb", "agx"];
 
 /// Whether darktable has the module on by default (`default_enabled`), with an on/off
@@ -1351,8 +1353,8 @@ impl Described {
                     Some(Entry::Tool { values, .. }) => values,
                     _ => &empty,
                 };
-                let enabled = (definition.switched && before.enabled() != values.enabled())
-                    .then_some([before.enabled(), values.enabled()]);
+                let on = [before.is_on(definition), values.is_on(definition)];
+                let enabled = (!definition.always_on && on[0] != on[1]).then_some(on);
                 let controls = (definition.controls.iter())
                     .filter_map(|control| {
                         let value = |values: &ToolValues| {

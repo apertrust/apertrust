@@ -834,21 +834,32 @@ const SMALL_VIEWPORT: Pipe = Pipe::Viewport {
 /// The viewport of `scene` on a GPU binding `SMALL_BINDING` at once, in tiles, equals
 /// the untiled viewport on the adapter as it is, bit for bit.
 fn tiles_equal_the_whole(scene: &Scene) {
+    tiles_equal_the_whole_with(scene, &[]);
+}
+
+/// [`tiles_equal_the_whole`] with `settings`; the tiles run no whole-image pass, so no
+/// highlights, whose statistics run once over the whole mosaic.
+fn tiles_equal_the_whole_with(scene: &Scene, settings: &[(&str, &str, f32)]) {
     let gpu = default_gpu();
-    let untiled = scene.plan(&gpu, &[], SMALL_VIEWPORT);
+    let untiled = scene.plan(&gpu, settings, SMALL_VIEWPORT);
     assert!(untiled.tiled.is_none());
-    let whole = scene.fresh(&gpu, &[], SMALL_VIEWPORT);
+    let whole = scene.fresh(&gpu, settings, SMALL_VIEWPORT);
 
     let small = small_gpu();
-    let plan = scene.plan(&small, &[], SMALL_VIEWPORT);
+    let plan = scene.plan(&small, settings, SMALL_VIEWPORT);
     let tiled = plan.tiled.clone().expect("tiles on the small GPU");
-    let tiles = plan.operations[tiled]
+    let tiles = plan.operations[tiled.clone()]
         .iter()
         .filter(|op| op.id == "downscale")
         .count();
     assert!(tiles > 4, "{tiles} tiles");
+    let highlights = plan.operations[tiled]
+        .iter()
+        .filter(|op| op.id == "highlights")
+        .count();
+    assert_eq!(highlights, 0, "highlights in the tiles");
     assert!(plan.fits(&Limits::of(&small)));
-    let banded = scene.fresh(&small, &[], SMALL_VIEWPORT);
+    let banded = scene.fresh(&small, settings, SMALL_VIEWPORT);
     assert_eq!(banded.len(), whole.len());
     if let Some(i) = banded
         .iter()
@@ -869,6 +880,22 @@ fn a_tiled_bayer_viewport_equals_the_untiled_one() {
         height: 2,
         values: vec![0, 1, 1, 2],
     }));
+}
+
+/// `temperature` disabled, as White balance off plans it (decision 115), runs no pass and
+/// leaves the plan; the tiles still start where they would with it, so the whole-image
+/// passes run once and the tiles equal the untiled viewport.
+#[test]
+fn a_tiled_bayer_viewport_with_temperature_disabled_equals_the_untiled_one() {
+    let disabled = [("temperature", "enabled", 0.0)];
+    let scene = Scene::large(Pattern {
+        width: 2,
+        height: 2,
+        values: vec![0, 1, 1, 2],
+    });
+    let plan = scene.plan(&default_gpu(), &disabled, SMALL_VIEWPORT);
+    assert!(plan.operations.iter().all(|op| op.id != "temperature"));
+    tiles_equal_the_whole_with(&scene, &disabled);
 }
 
 #[test]
