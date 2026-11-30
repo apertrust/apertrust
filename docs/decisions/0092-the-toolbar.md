@@ -74,7 +74,7 @@ The app's own, with the icons the registry gives them: `import` (`import`, until
 
 | Hidden | What still holds |
 | --- | --- |
-| The save state | A failed write still shows its warning and Not saved at the toolbar's end; the message over the photo, the live region and the quit alert are unchanged |
+| The save state | A failed write still shows its warning and Not saved at the toolbar's end; the problem notice over the photo ([0118](0118-notices-over-the-photo-states-where-they-live.md)), the live region and the quit alert are unchanged |
 | The jobs | The spinner shows while a failed job is left; View › Jobs and Ctrl+Shift+J still work |
 | The assistant | It shows whenever an assistant is connected |
 | The cursors | Every cursor keeps its action and key, and its work its tool's own button; the cursor chosen stays chosen |

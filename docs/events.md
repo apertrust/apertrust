@@ -302,7 +302,7 @@ Built ([gui.md](gui.md#a-frame)). Events enter the app in one place, `Mirror::ap
 
 - **Draining.** `App::drain`, first in `App::logic`, takes the session's events and applies each. eframe runs it while the window is minimised too, so a save or a job's end is taken in while nothing is drawn.
 - **Drawing.** Panels draw from the mirror each frame. A cache derived from it compares a generation number the mirror raises: the Browser's thumbnails' textures compare the folder's (`FolderState::generation`), raised with every change of the folder or its thumbnails.
-- **Reactions.** What must happen once in reply to an event, the reducer returns as a `Reaction`, which `App::drain` carries out: `Reaction::Jobs(Show)`, the jobs window opening as the person's own job starts or updating, its rows a fold of `Event::Job` alone once decision 72 is built ([gui.md](gui.md#in-the-app)); `Reaction::Preview { through, preview }`, an export preview handed to the Export tool; and `Reaction::FolderOpened` and `Reaction::FolderFailed`, for the recent folders. Later a notice's toast or a live region's announcement.
+- **Reactions.** What must happen once in reply to an event, the reducer returns as a `Reaction`, which `App::drain` carries out: `Reaction::Jobs(Show)`, the jobs window opening as the person's own job starts or updating, its rows a fold of `Event::Job` alone once decision 72 is built ([gui.md](gui.md#in-the-app)); `Reaction::Preview { through, preview }`, an export preview handed to the Export tool; and `Reaction::FolderOpened` and `Reaction::FolderFailed`, for the recent folders. Planned, `Reaction::Notice`, a notice for the app's one queue (decision 118).
 - **Refusals.** A refusal's command number drops that command's pending value and the save it would have waited for. `Saving` keeps the set of unsaved command numbers, so a refused change never leaves "Not saved yet" behind.
 - **Stale events.** The mirror drops what an earlier open left on its way (`PhotoState::stale`).
 - **The app's own state.** The app's own changes, a theme, a setting, a tab, are its state, with no event.
@@ -311,9 +311,16 @@ Built ([gui.md](gui.md#a-frame)). Events enter the app in one place, `Mirror::ap
 
 ## Notices for the user
 
-Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)): `Event::Notice { message, photo }`, for what the person should hear of that is no job. It carries a message id with its arguments (decision 57), never translated text.
+Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)) and decision 118's step 118.5: `Event::Notice { severity, key, message, photo }`, for what the person should hear of that is no job. It is a notice in this document's sense, sent once.
 
-It shows as darktable's `dt_control_log` shows its messages: a short message over the photo, for 5 s and 1 s more per 40 characters, and a history behind a button with an unread dot ([gui.md](gui.md#the-jobs-window)).
+| Field | What |
+| --- | --- |
+| `severity` | `Info`, something that ended, or `Problem`, something gone wrong that needs the person |
+| `key` | A later notice of the same key replaces the one a client shows, as a second rename re-paired replaces the first, and a client withdraws a problem by it once resolved: optional for `Info`, required for `Problem`, which every producer's test holds |
+| `message` | A message id with its arguments (decision 57), never translated text |
+| `photo` | Optional: the photo it is about |
+
+How it shows is each client's. The app's mirror returns it as `Reaction::Notice`, a result for `Info` and a problem for `Problem`, into the one notice queue: in the bottom lane over the photo, a result for its time, a problem until closed, with no history of them (decision 118; [gui.md](gui.md#notices-and-states)). The CLI logs it.
 
 ## `-d event`
 
@@ -333,7 +340,7 @@ darktable's signals were read at the tag (`src/control/signal.c`, `signal.h`, `c
 | S6 | Six handlers per thumbnail (`thumbnail.c:1463`) | The grid draws from the mirror | #5381 |
 | S7 | Some changes raised per image | One event per command or batch, chunks, progress at 0.5 s | #7111, PR #8080 |
 | S8 | No stated order between signals | [Order and delivery](#order-and-delivery)'s guarantees, held by tests | `color_picker_proxy.c:355`'s FIXME |
-| S9 | `dt_control_log`'s translated text, a ring of two | `Notice` with a message id and arguments (decision 57), shown as darktable shows its log | Decision 36 |
+| S9 | `dt_control_log`'s translated text, a ring of two | `Notice` with a message id and arguments (decision 57), a severity and a key, shown in the app's bottom lane, two results at most, a problem kept until closed (decision 118) | Decision 36; a problem never vanishes unread |
 | S10 | Redraw signals by area, `CONTROL_REDRAW_ALL`, `_CENTER`, `NAVIGATION_REDRAW` | `request_repaint`; egui draws the whole frame | Immediate mode |
 
 Kept from darktable:
@@ -366,6 +373,6 @@ Kept from darktable:
 
 - **The `View` fact to a client that syncs mid-session**, with the remote protocol.
 - **`CollectionChanged`**, with darktable's reason and property, with the first change to a collection ([Lower crates report through an observer](#lower-crates-report-through-an-observer)).
-- **Notices for the user**, `Event::Notice { message, photo }` and its place in the app, with the library's step 12 ([Notices for the user](#notices-for-the-user)).
+- **Notices for the user**, `Event::Notice { severity, key, message, photo }`, shown through the app's one notice queue (decision 118), with the library's step 12 ([Notices for the user](#notices-for-the-user)).
 - **`Event::Batch`**, a style on several photos and its Undo across photos, built (decision 109).
 - **The remote protocol**, with MCP, its first client (decision 108; [session-protocol.md](session-protocol.md#remote-clients)): each connection's `ClientId`, and a client's renders, scopes readings, readouts, stored samples and Export's preview facts of its own topic, keyed by its `ClientId` and sent to it alone, as `ExportPreview`'s is (decision 90). Every event but `Frame` is serializable already (108.1, [Tests](#tests)).
