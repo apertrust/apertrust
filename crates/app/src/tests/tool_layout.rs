@@ -105,7 +105,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     let mut shell = essentials(&folder, false);
     shell.reveal("grain");
     assert_eq!(shown_id(&shell), layout::HIDDEN);
-    assert!(shell.section_open(&apertrust_tools::grain::Grain.definition().tool));
+    assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
     assert_eq!((state.hidden_tab, state.show_hidden), (Some(true), false));

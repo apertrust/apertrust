@@ -3221,7 +3221,7 @@ mod tests {
     /// lightness in the language's numbers, its decimal only where it has one.
     #[test]
     fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let tools: &[&dyn ProcessingTool] = &[&Exposure];
         let exposure = PickerRef::Tool {
             tool: "exposure",
@@ -3366,8 +3366,8 @@ mod tests {
     #[test]
     fn the_live_region_says_the_last_pick_row_s_words() {
         use apertrust_engine::session::ToolReading;
-        use apertrust_tools::exposure::Exposure;
         use apertrust_tools::pick::{LastPick, Patch, Short, Stats};
+        use apertrust_tools::processing::exposure::Exposure;
         let stats = Stats {
             mean: [0.15; 4],
             min: [0.15; 4],
@@ -3627,8 +3627,8 @@ mod tests {
     /// a person can turn on; the badge is the picker's cursor's icon, else the pipette.
     #[test]
     fn the_label_names_the_tool_and_the_badge_shows_the_picker_s_icon() {
-        use apertrust_tools::exposure::Exposure;
-        use apertrust_tools::white_balance::WhiteBalance;
+        use apertrust_tools::processing::exposure::Exposure;
+        use apertrust_tools::processing::white_balance::WhiteBalance;
         let words = Translator::new(Locale::EnGb);
         assert_eq!(
             label(&words, Sample.definition(), "spread"),

@@ -18,9 +18,9 @@
 //! every photo it changes, the active one at once and the others by the `apply-style` job,
 //! each routed by the engine thread, which the tests stand in for by pumping its inbox.
 
-use apertrust_tools::grain::Grain;
-use apertrust_tools::soften::Soften;
-use apertrust_tools::vignetting::Vignetting;
+use apertrust_tools::processing::grain::Grain;
+use apertrust_tools::processing::soften::Soften;
+use apertrust_tools::processing::vignetting::Vignetting;
 
 use super::*;
 use crate::history::{BatchId, Log, StepSource};

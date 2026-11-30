@@ -46,7 +46,7 @@ use apertrust_operations::rawprepare::Rawprepare;
 use apertrust_plugin::{
     Camera, Format, ImageContext, ImageDesc, Operation, ParamValues, Pattern, Stage,
 };
-use apertrust_tools::raw_black_white_point::{BLACK, RawBlackWhitePoint, WHITE};
+use apertrust_tools::processing::raw_black_white_point::{BLACK, RawBlackWhitePoint, WHITE};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, TOOLS};
 
 use common::{Bench, exact, id, small_raw};

@@ -1079,14 +1079,14 @@ mod tests {
     /// setting, say so.
     #[test]
     fn a_cursor_implies_its_words() {
-        let balance = of(crate::white_balance::WhiteBalance.definition());
+        let balance = of(crate::processing::white_balance::WhiteBalance.definition());
         for id in [
             "tool-temperature-cursor-spot",
             "tool-temperature-cursor-spot-how",
         ] {
             assert!(balance.iter().any(|found| found == id), "{id}");
         }
-        let exposure = of(crate::exposure::Exposure.definition());
+        let exposure = of(crate::processing::exposure::Exposure.definition());
         assert!(
             exposure
                 .iter()

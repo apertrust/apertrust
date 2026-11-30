@@ -49,7 +49,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::primaries::{PARAMS_SIZE, Primaries};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::rgb_primaries::{PARAMETERS, RgbPrimaries};
+use apertrust_tools::processing::rgb_primaries::{PARAMETERS, RgbPrimaries};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 

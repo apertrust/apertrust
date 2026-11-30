@@ -49,10 +49,10 @@ use apertrust_engine::edit::{self, Edit, Held};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::{OPERATIONS, channelmixerrgb};
 use apertrust_plugin::{ImageContext, ParamValues, Value};
-use apertrust_tools::colour_calibration::{
+use apertrust_tools::pick::{PickKeys, Picked, Reading, Stats};
+use apertrust_tools::processing::colour_calibration::{
     CAT, ColourCalibration, HUE_CHROMA, ILLUMINANT_VALUES, ILLUMINANTS, PARAMS,
 };
-use apertrust_tools::pick::{PickKeys, Picked, Reading, Stats};
 use apertrust_tools::{Base, ControlKind, ControlValue, Controls, ProcessingTool, Row, TOOLS};
 use golden::cases::CASES;
 
@@ -1465,7 +1465,7 @@ fn c5_on_the_corpus() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::colour_calibration::ColourCalibration,
+    tool: &apertrust_tools::processing::colour_calibration::ColourCalibration,
     letter: "C",
 };
 

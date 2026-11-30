@@ -42,35 +42,17 @@
 extern crate self as apertrust_tools;
 
 pub mod about;
-pub mod agx;
 pub mod check;
-pub mod colour_balance_rgb;
-pub mod colour_calibration;
-pub mod colour_equalizer;
 mod definition;
-pub mod demosaic;
-pub mod exposure;
-pub mod grain;
-pub mod haze_removal;
-pub mod highlight_reconstruction;
-pub mod input_colour_profile;
 pub mod messages;
-pub mod orientation;
-pub mod output_colour_profile;
 pub mod pick;
-pub mod raw_black_white_point;
-pub mod rgb_primaries;
+pub mod processing;
 pub mod settings;
-pub mod soften;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod tone_curve;
-pub mod tone_equalizer;
 pub mod transfer;
 pub mod utility;
 mod values;
-pub mod vignetting;
-pub mod white_balance;
 
 use std::collections::BTreeMap;
 
@@ -99,25 +81,25 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// in earlier builds; the order the Tools panel shows them in is the app's (decision 38).
 /// The first pass's other tools follow (`docs/gui.md`, Build order).
 pub const TOOLS: &[&dyn ProcessingTool] = &[
-    &raw_black_white_point::RawBlackWhitePoint,
-    &highlight_reconstruction::HighlightReconstruction,
-    &demosaic::Demosaic,
-    &input_colour_profile::InputColourProfile,
-    &agx::Agx,
-    &output_colour_profile::OutputColourProfile,
-    &white_balance::WhiteBalance,
-    &orientation::Orientation,
-    &exposure::Exposure,
-    &colour_calibration::ColourCalibration,
-    &tone_equalizer::ToneEqualizer,
-    &colour_balance_rgb::ColourBalanceRgb,
-    &colour_equalizer::ColourEqualizer,
-    &tone_curve::ToneCurve,
-    &haze_removal::HazeRemoval,
-    &rgb_primaries::RgbPrimaries,
-    &grain::Grain,
-    &soften::Soften,
-    &vignetting::Vignetting,
+    &processing::raw_black_white_point::RawBlackWhitePoint,
+    &processing::highlight_reconstruction::HighlightReconstruction,
+    &processing::demosaic::Demosaic,
+    &processing::input_colour_profile::InputColourProfile,
+    &processing::agx::Agx,
+    &processing::output_colour_profile::OutputColourProfile,
+    &processing::white_balance::WhiteBalance,
+    &processing::orientation::Orientation,
+    &processing::exposure::Exposure,
+    &processing::colour_calibration::ColourCalibration,
+    &processing::tone_equalizer::ToneEqualizer,
+    &processing::colour_balance_rgb::ColourBalanceRgb,
+    &processing::colour_equalizer::ColourEqualizer,
+    &processing::tone_curve::ToneCurve,
+    &processing::haze_removal::HazeRemoval,
+    &processing::rgb_primaries::RgbPrimaries,
+    &processing::grain::Grain,
+    &processing::soften::Soften,
+    &processing::vignetting::Vignetting,
 ];
 
 /// The ids of the tools Apertrust has retired (decision 43): an older build wrote

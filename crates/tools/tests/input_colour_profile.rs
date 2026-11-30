@@ -45,7 +45,7 @@ use apertrust_engine::edit::{self, Edit, EditError};
 use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ParamValues, Value};
-use apertrust_tools::input_colour_profile::{
+use apertrust_tools::processing::input_colour_profile::{
     GAMUT_CLIPPING, INPUT_PROFILES, InputColourProfile, WORKING_PROFILES,
 };
 use apertrust_tools::{ControlError, ControlValue, ProcessingTool, TOOLS};

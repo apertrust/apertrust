@@ -692,9 +692,10 @@ mod tests {
     #[test]
     fn a_utility_has_no_cursor_yet() {
         let mut picking = with(&[]);
-        picking.tool.cursors = crate::ProcessingTool::definition(&crate::exposure::Exposure)
-            .tool
-            .cursors;
+        picking.tool.cursors =
+            crate::ProcessingTool::definition(&crate::processing::exposure::Exposure)
+                .tool
+                .cursors;
         assert_eq!(picking.check(), Err(DefinitionError::UtilityCursors));
     }
 

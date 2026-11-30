@@ -45,7 +45,7 @@ use apertrust_engine::edit::{self, Edit, Held};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ParamValues, Value};
-use apertrust_tools::white_balance::{
+use apertrust_tools::processing::white_balance::{
     COEFFICIENTS, SETTINGS, SETTINGS_ROW, TEMPERATURE_TINT, WhiteBalance,
 };
 use apertrust_tools::{Base, ControlValue, Controls, Mark, Moment, ProcessingTool, Row, TOOLS};
@@ -987,7 +987,7 @@ fn w_rows_on_the_corpus() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::white_balance::WhiteBalance,
+    tool: &apertrust_tools::processing::white_balance::WhiteBalance,
     letter: "W",
 };
 

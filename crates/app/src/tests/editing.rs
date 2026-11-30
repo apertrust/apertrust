@@ -252,8 +252,8 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
 #[test]
 fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
     use apertrust_engine::session::{ControlState, CoordinateState, ToolState};
+    use apertrust_tools::processing::white_balance::{COEFFICIENTS, WhiteBalance};
     use apertrust_tools::testing;
-    use apertrust_tools::white_balance::{COEFFICIENTS, WhiteBalance};
 
     // The synthetic raw with a Canon EOS 40D's matrix, far from sRGB's.
     let mut image = testing::image();

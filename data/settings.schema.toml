@@ -1174,7 +1174,7 @@ applies = "at-once"
 [tools.exposure.target]
 owner = "tool:exposure"
 kind = "choice"
-type = "apertrust_tools::exposure::PickerTarget"
+type = "apertrust_tools::processing::exposure::PickerTarget"
 default = "middle_grey"
 applies = "at-once"
 

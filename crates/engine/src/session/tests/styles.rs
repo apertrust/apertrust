@@ -18,9 +18,9 @@
 //! change of source Style, and the list the log holds, which Undo, Redo, `GoTo`, Compress,
 //! reopening and a newer file taken in move with the tools.
 
-use apertrust_tools::grain::Grain;
-use apertrust_tools::soften::Soften;
-use apertrust_tools::vignetting::Vignetting;
+use apertrust_tools::processing::grain::Grain;
+use apertrust_tools::processing::soften::Soften;
+use apertrust_tools::processing::vignetting::Vignetting;
 
 use super::*;
 use crate::history::{AppliedStyle, Change, Log, StyleTool};
@@ -1027,8 +1027,8 @@ const BOTH: &[&dyn ProcessingTool] = &[
     &Grain,
     &Soften,
     &Vignetting,
-    &apertrust_tools::white_balance::WhiteBalance,
-    &apertrust_tools::exposure::Exposure,
+    &apertrust_tools::processing::white_balance::WhiteBalance,
+    &apertrust_tools::processing::exposure::Exposure,
 ];
 
 /// Another machine's step on the sidecar beside `path`, Soften at 5, its clock at `when`

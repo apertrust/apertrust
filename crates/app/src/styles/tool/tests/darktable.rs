@@ -21,7 +21,8 @@
 //! controls by the tool's own tables, so a test holds every built-in style to its preset
 //! control by control.
 
-use apertrust_tools::{ControlValue, ProcessingTool, TOOLS, agx, colour_balance_rgb};
+use apertrust_tools::processing::{agx, colour_balance_rgb};
+use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
 #[derive(Clone, Copy, Debug)]
@@ -174,7 +175,7 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
     let definition = tool(tool_id).definition();
     let (control, factor) = match tool_id {
         "channelmixerrgb" => {
-            let mixer = (apertrust_tools::colour_calibration::PARAMS.iter())
+            let mixer = (apertrust_tools::processing::colour_calibration::PARAMS.iter())
                 .find(|(_, p)| *p == param)
                 .map(|(control, _)| *control);
             (mixer.unwrap_or(param), 1.0)

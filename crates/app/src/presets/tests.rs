@@ -17,7 +17,7 @@
 use std::fs;
 
 use apertrust_engine::session::{ControlState, ControlValue, Mark};
-use apertrust_tools::exposure::Exposure;
+use apertrust_tools::processing::exposure::Exposure;
 use apertrust_ui::{Builtin, Locale};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
@@ -455,7 +455,7 @@ fn a_value_the_tool_s_version_cannot_keep_is_a_newer_apertrust_s() {
 /// tool is on with those values.
 #[test]
 fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
-    use apertrust_tools::vignetting::Vignetting;
+    use apertrust_tools::processing::vignetting::Vignetting;
 
     let folder = scratch("switched");
     let mut on = state_of(&Vignetting);

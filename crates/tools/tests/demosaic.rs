@@ -38,7 +38,7 @@ use apertrust_engine::edit::{Edit, EditError};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Pattern, Value};
-use apertrust_tools::demosaic::{Demosaic, METHODS};
+use apertrust_tools::processing::demosaic::{Demosaic, METHODS};
 use apertrust_tools::{Base, ControlError, ControlValue, ProcessingTool};
 
 use common::{Bench, exact, small_raw};

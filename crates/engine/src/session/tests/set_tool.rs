@@ -17,9 +17,9 @@
 //! `Command::SetTool` (decision 106): a tool's values set whole as one change, as a preset,
 //! a style or an applied edit sets them.
 
-use apertrust_tools::grain::Grain;
-use apertrust_tools::soften::Soften;
-use apertrust_tools::vignetting::Vignetting;
+use apertrust_tools::processing::grain::Grain;
+use apertrust_tools::processing::soften::Soften;
+use apertrust_tools::processing::vignetting::Vignetting;
 
 use super::*;
 

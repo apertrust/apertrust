@@ -51,7 +51,7 @@ use apertrust_operations::grain::{
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues, Value};
 use apertrust_tools::TOOLS;
-use apertrust_tools::grain::{Grain, iso, scale};
+use apertrust_tools::processing::grain::{Grain, iso, scale};
 
 use common::{Bench, Picture, id, jump, sweep};
 use switched::{Frame, Rows};

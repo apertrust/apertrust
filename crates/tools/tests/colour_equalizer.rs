@@ -47,7 +47,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorequal::ColorEqual;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::colour_equalizer::{ColourEqualizer, PARAMETERS, USE_FILTER};
+use apertrust_tools::processing::colour_equalizer::{ColourEqualizer, PARAMETERS, USE_FILTER};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 

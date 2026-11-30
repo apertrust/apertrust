@@ -827,7 +827,7 @@ fn turning() -> (Shell, Mirror) {
 /// showing the photo's own orientation, moves it as a turn does. The scale stays.
 #[test]
 fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
-    use apertrust_tools::orientation::{ACTIONS, FLIP, ORIENTATION, shown_bits, turn};
+    use apertrust_tools::processing::orientation::{ACTIONS, FLIP, ORIENTATION, shown_bits, turn};
     // The point of the unturned photo the centre shows in the orientation of `bits`.
     let scene = |centre, bits| {
         let none = zoom::Orientation::default();
@@ -914,7 +914,7 @@ impl ZoomRun {
 /// session mapped through it.
 #[test]
 fn the_zoom_s_centre_turns_with_what_the_session_reports() {
-    use apertrust_tools::orientation::turn;
+    use apertrust_tools::processing::orientation::turn;
     let cw = turn("rotate_cw", 0).expect("a button");
     let half = turn("rotate_cw", cw).expect("a button");
     type Steps = fn(&mut ZoomRun, u8, u8);
@@ -1016,7 +1016,7 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
 
 #[test]
 fn two_turns_in_flight_keep_the_centre_s_scene_point() {
-    use apertrust_tools::orientation::{FLIP, ORIENTATION, turn};
+    use apertrust_tools::processing::orientation::{FLIP, ORIENTATION, turn};
     for (pan, ends) in [(0.0, [0.2, 0.5]), (600.0, [0.2, 0.35])] {
         let (mut shell, mut mirror) = turning();
         let at = zoomed_to(zoom::Scale::Factor(1.0), [0.8, 0.5]);

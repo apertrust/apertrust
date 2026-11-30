@@ -17,7 +17,7 @@
 use std::time::Duration;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_tools::grain::Grain;
+use apertrust_tools::processing::grain::Grain;
 use apertrust_tools::testing::{self, Sample};
 
 use super::*;

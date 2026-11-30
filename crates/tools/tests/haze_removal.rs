@@ -44,7 +44,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::hazeremoval::{self, Settings};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::haze_removal::{DISTANCE, HazeRemoval, STRENGTH};
+use apertrust_tools::processing::haze_removal::{DISTANCE, HazeRemoval, STRENGTH};
 use apertrust_tools::{ControlValue, TOOLS};
 
 use common::{Bench, Picture, id, jump, sweep};

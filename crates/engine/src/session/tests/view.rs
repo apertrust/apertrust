@@ -415,8 +415,8 @@ fn a_photo_commits_the_view_s_clamp_once_it_is_live() {
 /// Orientation's option for darktable's flip `bits`.
 fn orient(bits: u8) -> Command {
     Command::SetControl {
-        tool: apertrust_tools::orientation::FLIP.to_owned(),
-        control: apertrust_tools::orientation::ORIENTATION.to_owned(),
+        tool: apertrust_tools::processing::orientation::FLIP.to_owned(),
+        control: apertrust_tools::processing::orientation::ORIENTATION.to_owned(),
         value: ControlValue::Choice(u32::from(bits) + 1),
         done: true,
     }
@@ -430,7 +430,7 @@ fn orient(bits: u8) -> Command {
 /// it: its view fact and its first live frame.
 #[test]
 fn a_turn_maps_the_view_onto_the_same_point_of_the_scene() {
-    use apertrust_tools::orientation::{ACTIONS, Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{ACTIONS, Orientation as Tool, turn};
     let mut driven = cut(Driven::new(&[&Sample, &Tool]));
     let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()) < 1e-6;
     let at = [0.4, 0.6];
@@ -471,7 +471,7 @@ fn a_turn_maps_the_view_onto_the_same_point_of_the_scene() {
 /// is 0.75 on the next photo.
 #[test]
 fn a_turn_in_the_batch_that_leaves_the_photo_goes_with_the_view() {
-    use apertrust_tools::orientation::{Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{Orientation as Tool, turn};
     let path = scratch("zoom-turn-leaving");
     let mut driven = cut(Driven::new(&[&Sample, &Tool]));
     driven.open(&path);
@@ -513,7 +513,7 @@ fn a_view_in_the_batch_that_leaves_the_photo_goes_on_as_asked() {
 /// live in the orientation it then shows: no turn of the view, which stays as asked.
 #[test]
 fn an_opening_photo_s_orientation_is_no_turn() {
-    use apertrust_tools::orientation::{FLIP, Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{FLIP, Orientation as Tool, turn};
     let path = scratch("zoom-turn-opening");
     let mut driven = cut(Driven::new(&[&Sample, &Tool]));
     driven.open(&path);
@@ -570,7 +570,7 @@ fn a_decode_s_own_orientation_is_no_turn() {
 #[test]
 fn an_undo_a_redo_and_the_eye_turn_the_view() {
     use crate::view::{Orientation, reoriented};
-    use apertrust_tools::orientation::{FLIP, Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{FLIP, Orientation as Tool, turn};
     type Steps = fn(&mut Driven, Command, u8, u8);
     let cw = turn("rotate_cw", 0).expect("a button");
     let flip = turn("flip_horizontally", 0).expect("a button");
@@ -1200,7 +1200,10 @@ fn a_change_at_100_renders_the_detail_first_where_the_fitted_passes_write_nothin
             true,
         ),
     ];
-    static TOOLS: [&dyn ProcessingTool; 2] = [&Sample, &apertrust_tools::haze_removal::HazeRemoval];
+    static TOOLS: [&dyn ProcessingTool; 2] = [
+        &Sample,
+        &apertrust_tools::processing::haze_removal::HazeRemoval,
+    ];
     let centre = [0.4, 0.6];
     let path = scratch("detail-first");
     let mut driven = cut(Driven::new(&TOOLS));
@@ -1342,8 +1345,10 @@ fn tone_equalizer() -> Command {
     }
 }
 
-static WITH_TONE_EQUALIZER: [&dyn ProcessingTool; 2] =
-    [&Sample, &apertrust_tools::tone_equalizer::ToneEqualizer];
+static WITH_TONE_EQUALIZER: [&dyn ProcessingTool; 2] = [
+    &Sample,
+    &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+];
 
 #[test]
 fn a_small_budget_drops_the_full_resolution_image_and_keeps_the_detail_exact() {
@@ -1468,7 +1473,7 @@ fn a_view_at_100_with_the_tone_equalizer_renders_its_round() {
     let path = scratch("detail-round");
     let mut driven = cut(Driven::new(&[
         &Sample,
-        &apertrust_tools::tone_equalizer::ToneEqualizer,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
     ]));
     driven.open(&path);
     driven.run([Command::SetControl {
@@ -1664,7 +1669,10 @@ fn a_view_sent_while_the_photo_opens_is_answered_as_it_goes_live() {
     // With a round no tile of the budget fits, the tone equalizer's saved in the photo's
     // edit: refused as the photo goes live, before its facts, the frame at Fit.
     let path = scratch("detail-opening-refused");
-    let tools: &[&dyn ProcessingTool] = &[&Sample, &apertrust_tools::tone_equalizer::ToneEqualizer];
+    let tools: &[&dyn ProcessingTool] = &[
+        &Sample,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+    ];
     let mut saving = cut(Driven::new(tools));
     saving.open(&path);
     saving.run([Command::SetControl {
@@ -1833,9 +1841,9 @@ fn the_anticipate_setting_reaches_the_session() {
 
 static WITH_WHOLE_IMAGE_TOOLS: [&dyn ProcessingTool; 4] = [
     &Sample,
-    &apertrust_tools::highlight_reconstruction::HighlightReconstruction,
-    &apertrust_tools::tone_equalizer::ToneEqualizer,
-    &apertrust_tools::haze_removal::HazeRemoval,
+    &apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction,
+    &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+    &apertrust_tools::processing::haze_removal::HazeRemoval,
 ];
 
 /// Haze removal on, its strength set as a change done.

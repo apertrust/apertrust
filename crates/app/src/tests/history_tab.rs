@@ -125,7 +125,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
         harness
             .state()
             .shell
-            .section_open(&apertrust_tools::grain::Grain.definition().tool)
+            .section_open(&apertrust_tools::processing::grain::Grain.definition().tool)
     );
 }
 
@@ -215,7 +215,7 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
     let sent = choose(&mut harness, "Step 2: Grain", "Show Tool");
     assert!(sent.is_empty(), "{sent:?}");
     assert_eq!(harness.state().shell.panel_tab, 4);
-    let grain = &apertrust_tools::grain::Grain.definition().tool;
+    let grain = &apertrust_tools::processing::grain::Grain.definition().tool;
     assert!(harness.state().shell.section_open(grain));
     // The end's line: there already, and nothing after it to truncate.
     harness.state_mut().shell.panel_tab = HISTORY;
@@ -588,7 +588,7 @@ fn a_tool_a_history_line_opens_is_shown_in_its_tab_open() {
     let mut shell = opened_on("history");
     shell.reveal("grain");
     assert_eq!(shell.panel_tab, 4);
-    assert!(shell.section_open(&apertrust_tools::grain::Grain.definition().tool));
+    assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     shell.reveal = None;
     // An operation no tool owns yet, rgblevels, standing for a line of unowned

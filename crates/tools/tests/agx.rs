@@ -43,10 +43,10 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
-use apertrust_tools::agx::{
+use apertrust_tools::pick::{PickKeys, Reading, Stats};
+use apertrust_tools::processing::agx::{
     Agx, BASE_PRIMARIES, BLACK, FLAGS, PARAMETERS, PIVOT, Parameter, SCALING, WHITE, pivot_ev,
 };
-use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::{Base, ControlError, ControlValue, Mark, ProcessingTool, Row, TOOLS};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, Picture, exact, id, jump, small_raw, sweep};
@@ -841,7 +841,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::agx::Agx,
+    tool: &apertrust_tools::processing::agx::Agx,
     letter: "A",
 };
 
