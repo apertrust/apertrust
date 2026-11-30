@@ -349,6 +349,8 @@ The session's events (decision 59, [docs/events.md](events.md)):
 
 The headless binary. Its commands are `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import` (decision 85; its other flags with the library's step 20a2), `library scan`, `cache info` and `cache clear`; `batch` and `serve` are planned; MCP is a program of its own, `apertrust-mcp` (decision 108). AGENTS.md's Commands list shows how to run each.
 
+Each command has its module in `crates/cli/src`, which holds its flags, its `Args`, and its run: `info.rs` (`gpu` and `info`), `edit.rs`, `history.rs`, `export.rs`, `preview.rs` with `zoom.rs` and `beside.rs` for its other modes, `library.rs`, `import.rs` and `cache.rs`. `set_flags.rs` holds `--set` and `--param`, which `edit` and `export` share, and `sidecar_edit.rs` the edit saved beside a photo as several commands read and write it; `main.rs` keeps the flags every command takes, the settings and the dispatch, and `tests.rs` the unit tests.
+
 ### Options for every command
 
 - **`--user-data-dir DIR`**, or `--config-dir`, darktable's `--configdir`, or `APERTRUST_USER_DATA_DIR`; else the platform's folder. `gpu`, `preview` and `export` read the engine's settings from the folder's `settings.toml`, its `[engine]` table (`adapter`, `backend`, `memory_budget`), and never write them (decision 43).
