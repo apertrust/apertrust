@@ -36,6 +36,21 @@ fn each_page_has_its_own_icon_and_its_filled_form() {
     }
 }
 
+/// Settings takes a Storage view other than the one it shows and says it changed; the
+/// same view again it leaves, saying nothing changed, and another dialog takes none.
+#[test]
+fn settings_takes_a_changed_storage_view_and_says_so() {
+    let view = crate::testing::storage::sample();
+    let (keeper, _) = Keeper::nowhere();
+    let handed = || Handed::Storage(view.clone());
+    let mut settings = Settings::new(&keeper, false);
+    assert!(settings.hand(handed()));
+    assert_eq!(settings.storage(), &view);
+    assert!(!settings.hand(handed()), "the same view again");
+    let mut other: Box<dyn Dialog> = Box::new(crate::jobs::Window::new(Vec::new()));
+    assert!(!other.hand(handed()));
+}
+
 /// The dialog as the host draws it in its window, and what each frame asked: every
 /// change, and those of each frame that asked any.
 struct Bench {

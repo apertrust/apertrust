@@ -85,6 +85,7 @@ use crate::dialog_host::{Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
 use crate::hardware::{self, Hardware};
 use crate::settings::{self, Keeper, Position};
 use crate::storage;
+use crate::task::Handed;
 
 /// The dialog's width, in points, as its design has it.
 pub const WIDTH: f32 = 960.0;
@@ -315,6 +316,19 @@ impl Dialog for Settings {
             at,
         })
     }
+
+    /// Takes Storage's view where it shows another, and its Hardware acceleration group
+    /// again ([`Settings::set_hardware`]); what is a task window's, nothing.
+    fn hand(&mut self, handed: Handed) -> bool {
+        match handed {
+            Handed::Storage(view) if self.storage != view => {
+                self.set_storage(view);
+                true
+            }
+            Handed::Hardware { running, changes } => self.set_hardware(running, &changes),
+            Handed::Storage(_) | Handed::Library(_) | Handed::Folder(_) => false,
+        }
+    }
 }
 
 impl Settings {
@@ -379,6 +393,7 @@ impl Settings {
     }
 
     /// What Storage's hand-built part shows.
+    #[cfg(test)]
     pub fn storage(&self) -> &storage::View {
         &self.storage
     }
