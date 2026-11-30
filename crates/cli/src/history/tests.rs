@@ -21,7 +21,8 @@ use apertrust_engine::history::{ControlChange, Entry, StepId, ToolChange};
 use apertrust_library::sidecar as text;
 
 use super::*;
-use crate::{EditArgs, FlagOrder, OPERATIONS, SetFlags, TOOLS};
+use crate::set_flags::SetFlags;
+use crate::{EditArgs, FlagOrder, OPERATIONS, TOOLS};
 
 /// A folder of a test's own holding a photo, `IMG.ARW`, which is no raw, removed when the
 /// test ends.
