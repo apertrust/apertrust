@@ -417,7 +417,7 @@ Every control and row of a tool is to be an action, `tool-<tool>-control-<contro
 
 ## 6. The tool's page
 
-A tool writes no UI code. Its page is the rows of its definition, which the app's renderer, `crates/app/src/tools.rs`, draws with the design system's components from `apertrust-ui`; every row only sends session commands, never touching engine state ([gui.md](../gui.md#tool-panels-from-definitions)). In the first pass the page is darktable's: its controls in `gui_init`'s order, its tabs and sections, its sliders' ranges ([tools/README.md](../tools/README.md#the-rules), rules 3 and 5).
+A tool writes no UI code. Its page is the rows of its definition, which the app's renderer, `crates/app/src/tool_panel/`, draws with the design system's components from `apertrust-ui`; every row only sends session commands, never touching engine state ([gui.md](../gui.md#tool-panels-from-definitions)). In the first pass the page is darktable's: its controls in `gui_init`'s order, its tabs and sections, its sliders' ranges ([tools/README.md](../tools/README.md#the-rules), rules 3 and 5).
 
 ### 6.1 Tabs and groups
 
@@ -534,13 +534,13 @@ Use the rows above wherever they fit. A widget of its own is needed only where d
   ```
 
 - **The widget lives in `apertrust-ui`,** as `crates/ui/src/components/curve.rs` and `equalizer.rs`, with no engine or tool types, shown in the gallery (`cargo run -p apertrust-ui --example gallery`).
-- **The app connects it,** in `crates/app/src/tools.rs`, turning its output into session commands.
+- **The app connects it,** in `crates/app/src/tool_panel/`, turning its output into session commands.
 
 A new widget is a design system change: a new `Widget` variant, a component in `apertrust-ui`, its drawing in the renderer, and its design in [gui.md](../gui.md#painted-widgets). Raise it in the issue first.
 
 ### 6.8 Testing the page
 
-The app's panel tests draw a tool and check its rows, as `vignetting_draws_darktable_s_page_in_order` and `vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on` in `crates/app/src/tools/tests.rs`. Snapshots, where a tool has them, are accepted with `UPDATE_SNAPSHOTS=1` and reviewed like golden images ([gui.md](../gui.md#testing)).
+The app's panel tests draw a tool and check its rows, as `vignetting_draws_darktable_s_page_in_order` and `vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on` in `crates/app/src/tool_panel/tests.rs`. Snapshots, where a tool has them, are accepted with `UPDATE_SNAPSHOTS=1` and reviewed like golden images ([gui.md](../gui.md#testing)).
 
 ## 7. Running it
 

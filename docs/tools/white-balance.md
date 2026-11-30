@@ -382,8 +382,8 @@ flowchart LR
      - `apertrust_ui::components::Choice`'s heading entry (darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, to AccessKit the label of the options after it), in the gallery and its snapshots;
      - the renderer drawing a preset row's own options, the heading with the camera's maker and model from the `Photo`'s image context, then `PresetState::listed`;
      - the tuning's `Row::Slider` as a `SliderRow` only while `PresetState::tuning` is reported, its range, track and step from it, its value whole, sending `SetControl`, `ResetControl` and `Keep` with its id;
-     - `tools::Pending::show` following a pending tuning through `preset`, `matching` and `tuning`.
-   - Files: `crates/ui/src/components/` (the choice), the gallery, `crates/app/src/tools.rs`, the app's tests.
+     - `mirror::pending::Pending::show` following a pending tuning through `preset`, `matching` and `tuning`.
+   - Files: `crates/ui/src/components/` (the choice), the gallery, `crates/app/src/tool_panel/processing.rs`, the app's tests.
    - Out of scope: White balance's data, the button bar.
 8. **White balance's camera presets.**
    - Deliver `CAMERA_PRESETS`, the `preset` control's options, the operation's `preset` gaining `camera` with the binding writing it, Settings' `camera`, `options("preset")`, `listed`, `preset` for a camera preset at a tuning, `matching` as [above](#the-cameras-presets-and-finetune), the words in three languages; Finetune not yet (`tuning` still `None`).
