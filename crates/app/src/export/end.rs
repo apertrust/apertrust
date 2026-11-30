@@ -79,7 +79,7 @@ pub struct Others {
 }
 
 /// What the app tells the tool each frame besides its header, which is the shell's
-/// (`tools::Head`), and its page's groups, which the settings keep.
+/// (`tool_panel::Head`), and its page's groups, which the settings keep.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shown {
     /// Whether the summary is open.

@@ -978,7 +978,7 @@ pub fn context(
 /// them, each its registry action's, built as [`context`] builds every menu, enabled from
 /// `state`, an item that cannot run drawn disabled with its tip, each saying in its tip
 /// what it does where the registry words it ([`actions::options_tip`]). Reset is enabled
-/// as ↺ is by the header (`tools::header`). None for a utility with no ↺ that declares
+/// as ↺ is by the header (`tool_panel::header`). None for a utility with no ↺ that declares
 /// none; the shell adds the layout's items after them ([`layout_items`]).
 pub fn options(
     ctx: &egui::Context,
@@ -1073,7 +1073,7 @@ pub fn layout_items(
         };
         if !can {
             let mut args = Args::new();
-            args.set("tool", crate::tools::title(&tr, tool));
+            args.set("tool", crate::tool_panel::title(&tr, tool));
             args.set("list", list);
             moves = moves.tip(tr.text_with(why, Some(&args)));
         }
@@ -1083,7 +1083,7 @@ pub fn layout_items(
     if let Some(hide) = item(ActionId::SECTION_HIDE) {
         let tip = if placing.removable {
             let mut args = Args::new();
-            args.set("tool", crate::tools::title(&tr, tool));
+            args.set("tool", crate::tool_panel::title(&tr, tool));
             tr.text_with("section-hide-tip", Some(&args))
         } else {
             tr.text("section-hide-export")
@@ -1302,7 +1302,7 @@ pub fn add_entry(tr: &Translator, placed: &[&str]) -> popup::Entry {
     let tools: Vec<popup::Entry> = (tools.into_iter())
         .map(|tool| {
             let id = format!("{TOOLBAR_ADD}{ADDED}tool-{tool}");
-            let title = crate::tools::title(tr, tool);
+            let title = crate::tool_panel::title(tr, tool);
             popup::Submenu::new(id, title, of(Kind::Tool(tool))).into()
         })
         .collect();

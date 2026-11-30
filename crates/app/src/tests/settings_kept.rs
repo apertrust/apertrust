@@ -271,7 +271,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
         warnings: Vec::new(),
     };
     // Its Shape tab, where the Midtones group is.
-    let mut panels = tools::Panels::default();
+    let mut panels = tool_panel::Panels::default();
     panels.apply(&Change::Tab {
         tool: "sample",
         tab: 1,
@@ -284,19 +284,19 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                 let ctx = ui.ctx().clone();
                 let shell = &kept.shell;
                 let groups = |group: &str| shell.group_open("sample", group);
-                let changes = tools::section(
+                let changes = tool_panel::section(
                     ui,
                     &Sample,
                     &state,
-                    tools::Head {
+                    tool_panel::Head {
                         open: true,
-                        ..tools::Head::default()
+                        ..tool_panel::Head::default()
                     },
                     &panels,
                     &groups,
                     true,
                     None,
-                    &tools::Pickers::NONE,
+                    &tool_panel::Pickers::NONE,
                 );
                 for change in changes {
                     if let Change::Group { tool, group } = change {

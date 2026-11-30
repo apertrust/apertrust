@@ -169,7 +169,7 @@ fn opening_scene(folder: &crate::testing::settings::Folder) -> Harness<'static, 
                 });
                 ui.scope_builder(egui::UiBuilder::new().max_rect(side), |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    let panels = tools::Panels::default();
+                    let panels = tool_panel::Panels::default();
                     let (shell, mirror) = (&scene.shell, &scene.mirror);
                     let (settings, state) = editing_state(ui.ctx(), shell, mirror);
                     edit_tab(

@@ -64,7 +64,7 @@ fn find_panel_beside(
                 editing.shell.find_escape(&ctx, &state);
                 run.extend(editing.shell.tab_bar(panel_ui, &state, &[]));
                 panel_ui.spacing_mut().item_spacing.y = 0.0;
-                let panels = tools::Panels::default();
+                let panels = tool_panel::Panels::default();
                 let (shell, mirror) = (&editing.shell, &editing.mirror);
                 let (settings, state) = editing_state(&ctx, shell, mirror);
                 let tab = edit_tab(

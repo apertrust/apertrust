@@ -111,7 +111,7 @@ use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetI
 
 use crate::actions::Stepping;
 use crate::menus::Steps;
-use crate::tools::{Applied, Head, Pressed};
+use crate::tool_panel::{Applied, Head, Pressed};
 use crate::utility::{Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.

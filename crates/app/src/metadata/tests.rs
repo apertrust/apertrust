@@ -33,7 +33,7 @@ use crate::folder::{Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
 use crate::settings::Settings;
 use crate::testing::metadata::{FOLDER, photo};
-use crate::tools::Head;
+use crate::tool_panel::Head;
 
 const HOME: &str = "/Users/ana";
 

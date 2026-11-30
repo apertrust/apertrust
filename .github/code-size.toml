@@ -18,7 +18,7 @@ path = "crates/app/src/main.rs"
 reason = "Split by #889 (impl Shell) and #900 (the Viewer); one concept per module after #868"
 
 [[file]]
-path = "crates/app/src/tools.rs"
+path = "crates/app/src/tool_panel.rs"
 reason = "Split by #879 into tool_panel/ (header, page, processing rows, curves, picker rows), its Pending into mirror/pending.rs"
 
 # Structs.

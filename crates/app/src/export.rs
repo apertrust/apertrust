@@ -90,7 +90,7 @@ use apertrust_ui::{Icon, Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, RichText, Ui, vec2};
 
 use crate::presets::{self, Item, Line, Listed, Menu, Settings};
-use crate::tools::{Change, Head, Note, Pressed};
+use crate::tool_panel::{Change, Head, Note, Pressed};
 use crate::utility::{Context, UtilityTool};
 
 mod end;

@@ -231,7 +231,7 @@ fn button_icon(tool: &ProcessingDefinition, action: &str) -> Option<Icon> {
                 id,
                 face: Face::Icon(icon),
                 ..
-            }) if *id == action => Some(crate::tools::icon(*icon)),
+            }) if *id == action => Some(crate::tool_panel::icon(*icon)),
             _ => None,
         })
     })

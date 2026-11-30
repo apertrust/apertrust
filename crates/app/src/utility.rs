@@ -25,9 +25,9 @@
 //! - **One [`Context`] for every utility:** the mirror, the settings, the words and the
 //!   frame's commands for the session.
 //! - **The shell's part,** its section open or closed and the peek keys, is the header's
-//!   ([`crate::tools::Head`]), drawn from the declaration by [`crate::tools::header`] as
+//!   ([`crate::tool_panel::Head`]), drawn from the declaration by [`crate::tool_panel::header`] as
 //!   every tool's is, so neither `body` nor the context holds it.
-//! - **One page drawer** ([`crate::tools::page`]) draws a utility's page as it draws a
+//! - **One page drawer** ([`crate::tool_panel::page`]) draws a utility's page as it draws a
 //!   processing tool's ([`rows`]): labels, groups, settings and actions itself, and each
 //!   custom row by the utility's `body`. `UtilityDefinition::check` refuses every row that
 //!   edits, so the drawer leaves a utility nothing else. History's tab draws its page with
@@ -49,7 +49,7 @@ use crate::actions::{self, State};
 use crate::mirror::Mirror;
 use crate::presets::Menu;
 use crate::settings::{Settings, ToolSettings};
-use crate::tools::{self, Change, Head, Note, Pressed, Rows};
+use crate::tool_panel::{self, Change, Head, Note, Pressed, Rows};
 
 /// What every utility is given each frame (decision 93): what the session reported, the
 /// settings, the words, and the commands the frame sends the session once the Tools panel
@@ -199,7 +199,7 @@ pub trait UtilityTool {
     }
 
     /// The warning button at the end of its group `group`'s title row, its name and menu,
-    /// where a problem covers the whole group ([`tools::Rows::group_warning`]).
+    /// where a problem covers the whole group ([`tool_panel::Rows::group_warning`]).
     fn group_warning(&self, _group: &str, _cx: &Context<'_>) -> Option<(String, Vec<MenuEntry>)> {
         None
     }
@@ -208,13 +208,13 @@ pub trait UtilityTool {
     fn group_warned(&mut self, _group: &str, _chosen: &str, _cx: &mut Context<'_>) {}
 
     /// Why its collapsible group `group`, rows and all, is drawn disabled and closed, in
-    /// `words`, where what it holds is not built yet ([`tools::Rows::group_later`]).
+    /// `words`, where what it holds is not built yet ([`tool_panel::Rows::group_later`]).
     fn group_later(&self, _group: &str, _words: &Translator) -> Option<String> {
         None
     }
 
     /// What its collapsible group `group` says after its title while closed, in `words`
-    /// ([`tools::Rows::group_summary`]).
+    /// ([`tool_panel::Rows::group_summary`]).
     fn group_summary(&self, _group: &str, _words: &Translator) -> Option<String> {
         None
     }
@@ -249,7 +249,7 @@ pub struct Drawn<A> {
     pub actions: Vec<A>,
 }
 
-/// Draws `tool`'s section, its header from its declaration ([`tools::header`]) as `head`
+/// Draws `tool`'s section, its header from its declaration ([`tool_panel::header`]) as `head`
 /// has it, ↺ drawn disabled unless `resettable`, its presets opening the pull-down the
 /// tool builds for `head.presets` ([`UtilityTool::presets`]), and, while open, its page
 /// ([`rows`]). Its own ↺ is carried out here ([`UtilityTool::reset`]).
@@ -268,7 +268,8 @@ pub fn section<T: UtilityTool>(
     let (mut changes, mut actions) = (Vec::new(), Vec::new());
     let presets = (head.presets.as_ref()).and_then(|menu| tool.presets(menu));
     let later = tool.presets_later(cx.words);
-    let mut section = tools::header(definition, &title, &reset, &name, resettable, about, head);
+    let mut section =
+        tool_panel::header(definition, &title, &reset, &name, resettable, about, head);
     if let Some(slot) = slot(tool.definition()) {
         section = section.slot(slot);
     }
@@ -288,7 +289,7 @@ pub fn section<T: UtilityTool>(
     if let Some(id) = &out.rows {
         tool.row_chosen(id);
     }
-    let mut pressed = tools::pressed(ui, definition, &out, photo, layout);
+    let mut pressed = tool_panel::pressed(ui, definition, &out, photo, layout);
     if pressed.contains(&Pressed::Reset) {
         tool.reset(cx);
     }
@@ -301,7 +302,7 @@ pub fn section<T: UtilityTool>(
 }
 
 /// Draws `tool`'s page with the one page drawer every tool's is drawn with
-/// ([`tools::page`]): its rows as its declaration lists them, each custom row by its
+/// ([`tool_panel::page`]): its rows as its declaration lists them, each custom row by its
 /// [`UtilityTool::body`]. Returns what the drawer's rows and the custom rows asked for.
 pub fn rows<T: UtilityTool>(
     ui: &mut egui::Ui,
@@ -320,7 +321,7 @@ pub fn rows<T: UtilityTool>(
         drawn: RefCell::new((tool, cx, Vec::new())),
     };
     let mut changes = Vec::new();
-    tools::page(ui, &page, 0, &mut changes);
+    tool_panel::page(ui, &page, 0, &mut changes);
     let (tool, _, actions) = page.drawn.into_inner();
     // A group the utility keeps the state of is opened or closed by it, never the shell.
     changes.retain(|change| match change {
@@ -364,7 +365,7 @@ impl<T: UtilityTool> Page<'_, '_, T> {
         for row in rows {
             match row {
                 Row::WhenSetting { setting, is, rows } => {
-                    if tools::follows_setting(self, setting, is) {
+                    if tool_panel::follows_setting(self, setting, is) {
                         set += self.count(rows);
                     }
                 }
@@ -481,9 +482,11 @@ impl<T: UtilityTool> Rows for Page<'_, '_, T> {
         match row.key {
             None => match self.drawn.borrow().0.setting(row) {
                 Some(value) => Some((value, false)),
-                None => {
-                    tools::tool_setting(&self.settings.tool_settings, self.utility.tool.id, row)
-                }
+                None => tool_panel::tool_setting(
+                    &self.settings.tool_settings,
+                    self.utility.tool.id,
+                    row,
+                ),
             },
             Some(key) => {
                 let tool = &self.drawn.borrow().0;
@@ -531,12 +534,13 @@ pub fn header(
     let [title, reset, name] = titles(&words, definition);
     let about = about(&words, definition);
     let (photo, layout) = (head.photo, head.layout);
-    let mut section = tools::header(definition, &title, &reset, &name, resettable, about, head);
+    let mut section =
+        tool_panel::header(definition, &title, &reset, &name, resettable, about, head);
     if let Some(slot) = slot(utility) {
         section = section.slot(slot);
     }
     let out = section.show_header(ui);
-    tools::pressed(ui, definition, &out, photo, layout)
+    tool_panel::pressed(ui, definition, &out, photo, layout)
 }
 
 /// What starts `utility`'s header in place of the chevron (decision 115): its own icon,
@@ -561,14 +565,14 @@ pub fn resettable(definition: &ToolDefinition, state: &State) -> bool {
 /// still a design question, says nothing, as before.
 fn about(words: &Translator, definition: &ToolDefinition) -> Option<parts::About> {
     let id = definition.id;
-    (words.has(&messages::description(id))).then(|| tools::about(words, id, None))
+    (words.has(&messages::description(id))).then(|| tool_panel::about(words, id, None))
 }
 
 /// The utility `definition`'s title, `section-<id>`, its ↺'s name, and its presets
 /// button's name where it has one, else empty.
 fn titles(words: &Translator, definition: &ToolDefinition) -> [String; 3] {
     let title = words.text(&format!("section-{}", definition.id));
-    let reset = tools::reset_name(words, definition, &title);
+    let reset = tool_panel::reset_name(words, definition, &title);
     let name = if definition.presets {
         words.text(&messages::utility_presets(definition.id))
     } else {

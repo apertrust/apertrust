@@ -57,7 +57,7 @@ use apertrust_ui::popup::{Entry, Item, Submenu};
 use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
-use crate::tools::Pressed;
+use crate::tool_panel::Pressed;
 use crate::tree_row::{LEVEL_INDENT, TreeRow};
 use crate::utility::{Context, UtilityTool};
 

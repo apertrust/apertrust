@@ -349,7 +349,7 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                     };
                     photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
                 };
-                let panels = tools::Panels::default();
+                let panels = tool_panel::Panels::default();
                 edit_tab(
                     ui,
                     shell,

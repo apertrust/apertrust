@@ -1722,7 +1722,7 @@ fn tools_and_utilities_add_their_items_at_their_places() {
 /// A tool's ⋯ as the app builds it (decision 91): the app's editing items first, Reset
 /// where its header has ↺ and Copy Settings and Paste Settings on a processing tool
 /// alone, drawn disabled with their tip; then its own, History's four. Reset waits for
-/// the header to enable it as ↺ is (`tools::header`).
+/// the header to enable it as ↺ is (`tool_panel::header`).
 #[test]
 fn a_tool_s_options_begin_with_the_app_s_items_that_apply_to_it() {
     let ctx = egui::Context::default();
@@ -2064,7 +2064,7 @@ fn the_photo_s_menu_hides_what_cannot_run_shows_what_waits_disabled_and_no_keys(
     };
     let menu = context_menu(Open::Options, Target::Tool("history"), groups, &options);
     let keyed = |id: &str, enabled, key| (id.to_string(), enabled, key);
-    // Reset first, the app's, enabled by the header as its ↺ is (`tools::header`).
+    // Reset first, the app's, enabled by the header as its ↺ is (`tool_panel::header`).
     assert_eq!(
         lines(&menu),
         [
