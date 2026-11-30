@@ -30,7 +30,7 @@ use apertrust_base::settings::{Declared, Setting, Store, Stored};
 use apertrust_engine::compute::Timings;
 use apertrust_engine::export::{Tiling, export_at};
 use apertrust_engine::export_job;
-use apertrust_engine::gpu::GpuContext;
+use apertrust_engine::gpu::{self, GpuContext};
 use apertrust_engine::jobs::JobEvent;
 use apertrust_engine::names::{self, Shot};
 use apertrust_engine::pipeline::{self, Limits, Pipe, Pipeline};
@@ -56,7 +56,76 @@ use apertrust_plugin::ImageDesc;
 
 use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
-use crate::{OPERATIONS, TOOLS, places};
+use crate::{OPERATIONS, TOOLS, backend_named, places};
+
+/// `export FILE...` and its flags.
+#[derive(Debug, clap::Args)]
+pub struct Args {
+    #[arg(required = true, value_name = "FILE")]
+    pub files: Vec<PathBuf>,
+    /// Where to write: a pattern of darktable's variables such as
+    /// `$(FILE_FOLDER)/exported/$(FILE_NAME)`, export.disk.path where left out; a
+    /// folder that exists is `FOLDER/$(FILE_NAME)`. An extension chooses the format, as
+    /// darktable-cli's does, whatever export.format says (jpg or jpeg for JPEG, png
+    /// for PNG), and is not part of the name; without one the format is export.format's.
+    /// With several files and no variable, `_$(SEQUENCE)` is added.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+    /// Apply an Export preset over the export settings first, every setting it holds
+    /// and the defaults for the rest, its size included, the other flags winning over
+    /// it: a built-in by its id (for-sharing, full-size-jpeg), else the user data
+    /// folder's preset of exactly this name, else a built-in by its English name. None
+    /// is an error listing them.
+    #[arg(long, value_name = "NAME")]
+    pub preset: Option<String>,
+    /// The largest width in pixels, as darktable-cli's --width; 0 for no limit, by
+    /// default, or the preset's.
+    #[arg(long)]
+    pub width: Option<u32>,
+    /// The largest height in pixels, as darktable-cli's --height; 0 for no limit, by
+    /// default, or the preset's.
+    #[arg(long)]
+    pub height: Option<u32>,
+    /// High quality resampling, as darktable-cli's --hq (0, 1, false or true): every
+    /// operation before output colour at full resolution and the resample just
+    /// before it; otherwise the resample after demosaic. True by default, as in
+    /// darktable-cli, or the preset's.
+    #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
+    pub hq: Option<bool>,
+    /// Allow upscaling, as darktable-cli's --upscale (0, 1, false or true): a size
+    /// larger than the image grows it, up to 100 times; a side left at 0 takes the
+    /// photo's own, as darktable-cli has it, so a single limit never upscales, without
+    /// --preset. False by default, or the preset's.
+    #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
+    pub upscale: Option<bool>,
+    #[command(flatten)]
+    pub flags: SetFlags,
+    /// Leave an operation out; repeat for more.
+    #[arg(long = "skip", value_name = "OPERATION")]
+    pub skips: Vec<String>,
+    /// Use the adapter of exactly this name, else the first whose name contains it,
+    /// ignoring case, or cpu for the software adapter (WARP, lavapipe); one that
+    /// names none is an error. Before the settings' engine.adapter; empty for wgpu's
+    /// choice.
+    #[arg(long)]
+    pub adapter: Option<String>,
+    /// The graphics API: auto (wgpu's primary ones, Metal on macOS), dx12 or vulkan;
+    /// one this build lacks, or that finds no adapter, is an error. Before --conf and
+    /// the settings' engine.backend, after WGPU_BACKEND.
+    #[arg(long, value_name = "NAME", value_parser = backend_named)]
+    pub backend: Option<gpu::Backend>,
+    /// Render each photo this many times directly, outside the export job, and log
+    /// each render's time under `-d perf`: at 1 tiled as it needs, as the job does, as
+    /// the timing workflow exports; above 1 whole, with each operation's median GPU
+    /// time and the median render, the first, on a cold GPU, counted too.
+    #[arg(long)]
+    pub runs: Option<u32>,
+    /// Render in tiles of this many pixels across and down. Without it the export
+    /// tiles only when the whole image would take more GPU memory than the engine's
+    /// budget or a buffer larger than the adapter can bind.
+    #[arg(long, value_name = "PIXELS")]
+    pub tile: Option<u32>,
+}
 
 /// What `export` does for every photo of its run.
 struct Run<'a> {
@@ -736,5 +805,15 @@ fn log_medians(operations: &[(&str, usize)], renders: &[Timings]) {
             .collect();
         tracing::debug!(target: "perf", "median {id}: {:.1} ms GPU", median(times));
         first += count;
+    }
+}
+
+/// darktable-cli's boolean options' values, `--hq` and `--upscale`: 0, 1, false or true,
+/// whatever their case.
+fn parse_bool(value: &str) -> Result<bool, String> {
+    match value.to_ascii_uppercase().as_str() {
+        "0" | "FALSE" => Ok(false),
+        "1" | "TRUE" => Ok(true),
+        _ => Err(format!("{value} is none of 0, 1, false and true")),
     }
 }

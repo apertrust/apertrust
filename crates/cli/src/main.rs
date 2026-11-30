@@ -49,7 +49,6 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use crate::edit::{EditArgs, FlagOrder, edit};
 use crate::export::{Sizes, export_all, export_preset, format_with_options};
 use crate::preview::{PreviewOptions, ScopesGraph, preview};
-use crate::set_flags::SetFlags;
 
 mod beside;
 mod cache;
@@ -287,72 +286,7 @@ enum Command {
     /// if changed or skip). Each file is written beside its name and renamed into place.
     /// The photo is turned upright as its EXIF orientation says, unless its edit's
     /// Orientation says otherwise, and a size fits the photo as it is turned.
-    Export {
-        #[arg(required = true, value_name = "FILE")]
-        files: Vec<PathBuf>,
-        /// Where to write: a pattern of darktable's variables such as
-        /// `$(FILE_FOLDER)/exported/$(FILE_NAME)`, export.disk.path where left out; a
-        /// folder that exists is `FOLDER/$(FILE_NAME)`. An extension chooses the format, as
-        /// darktable-cli's does, whatever export.format says (jpg or jpeg for JPEG, png
-        /// for PNG), and is not part of the name; without one the format is export.format's.
-        /// With several files and no variable, `_$(SEQUENCE)` is added.
-        #[arg(short, long)]
-        output: Option<PathBuf>,
-        /// Apply an Export preset over the export settings first, every setting it holds
-        /// and the defaults for the rest, its size included, the other flags winning over
-        /// it: a built-in by its id (for-sharing, full-size-jpeg), else the user data
-        /// folder's preset of exactly this name, else a built-in by its English name. None
-        /// is an error listing them.
-        #[arg(long, value_name = "NAME")]
-        preset: Option<String>,
-        /// The largest width in pixels, as darktable-cli's --width; 0 for no limit, by
-        /// default, or the preset's.
-        #[arg(long)]
-        width: Option<u32>,
-        /// The largest height in pixels, as darktable-cli's --height; 0 for no limit, by
-        /// default, or the preset's.
-        #[arg(long)]
-        height: Option<u32>,
-        /// High quality resampling, as darktable-cli's --hq (0, 1, false or true): every
-        /// operation before output colour at full resolution and the resample just
-        /// before it; otherwise the resample after demosaic. True by default, as in
-        /// darktable-cli, or the preset's.
-        #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
-        hq: Option<bool>,
-        /// Allow upscaling, as darktable-cli's --upscale (0, 1, false or true): a size
-        /// larger than the image grows it, up to 100 times; a side left at 0 takes the
-        /// photo's own, as darktable-cli has it, so a single limit never upscales, without
-        /// --preset. False by default, or the preset's.
-        #[arg(long, value_name = "BOOL", value_parser = parse_bool)]
-        upscale: Option<bool>,
-        #[command(flatten)]
-        flags: SetFlags,
-        /// Leave an operation out; repeat for more.
-        #[arg(long = "skip", value_name = "OPERATION")]
-        skips: Vec<String>,
-        /// Use the adapter of exactly this name, else the first whose name contains it,
-        /// ignoring case, or cpu for the software adapter (WARP, lavapipe); one that
-        /// names none is an error. Before the settings' engine.adapter; empty for wgpu's
-        /// choice.
-        #[arg(long)]
-        adapter: Option<String>,
-        /// The graphics API: auto (wgpu's primary ones, Metal on macOS), dx12 or vulkan;
-        /// one this build lacks, or that finds no adapter, is an error. Before --conf and
-        /// the settings' engine.backend, after WGPU_BACKEND.
-        #[arg(long, value_name = "NAME", value_parser = backend_named)]
-        backend: Option<gpu::Backend>,
-        /// Render each photo this many times directly, outside the export job, and log
-        /// each render's time under `-d perf`: at 1 tiled as it needs, as the job does, as
-        /// the timing workflow exports; above 1 whole, with each operation's median GPU
-        /// time and the median render, the first, on a cold GPU, counted too.
-        #[arg(long)]
-        runs: Option<u32>,
-        /// Render in tiles of this many pixels across and down. Without it the export
-        /// tiles only when the whole image would take more GPU memory than the engine's
-        /// budget or a buffer larger than the adapter can bind.
-        #[arg(long, value_name = "PIXELS")]
-        tile: Option<u32>,
-    },
+    Export(export::Args),
 }
 
 /// What the banner and `--version` list this binary as built with.
@@ -526,7 +460,7 @@ fn main() -> Result<()> {
             png.as_deref(),
             engine(&store(), adapter, backend),
         )),
-        Command::Export {
+        Command::Export(export::Args {
             files,
             output,
             preset,
@@ -540,7 +474,7 @@ fn main() -> Result<()> {
             backend,
             runs,
             tile,
-        } => {
+        }) => {
             let mut store = store();
             if let Some(name) = &preset {
                 let presets = folders.as_ref().map(|folders| folders.presets("export"));
@@ -684,16 +618,6 @@ fn interval_ms(value: &str) -> Result<f64, String> {
             Ok(ms)
         }
         _ => Err(format!("milliseconds above 0, not '{value}'")),
-    }
-}
-
-/// darktable-cli's boolean options' values, `--hq` and `--upscale`: 0, 1, false or true,
-/// whatever their case.
-fn parse_bool(value: &str) -> Result<bool, String> {
-    match value.to_ascii_uppercase().as_str() {
-        "0" | "FALSE" => Ok(false),
-        "1" | "TRUE" => Ok(true),
-        _ => Err(format!("{value} is none of 0, 1, false and true")),
     }
 }
 
