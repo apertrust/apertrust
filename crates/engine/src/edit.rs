@@ -228,6 +228,12 @@ impl Edit {
         self.unapplied.remove(id);
     }
 
+    /// Whether the history leaves the tool `id` not applied (decision 78): no step up to
+    /// its end holds it, of those darktable's workflow applies.
+    pub fn unapplied(&self, id: &str) -> bool {
+        self.unapplied.contains(id)
+    }
+
     /// The values of the tool called `id`, if the edit touches it.
     pub fn tool(&self, id: &str) -> Option<&ToolValues> {
         self.tools.get(id)

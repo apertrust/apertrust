@@ -288,10 +288,11 @@ enum Command {
         backend: Option<gpu::Backend>,
     },
     /// Change the edit saved beside a raw, `FILE.apxmp`: tool values, and the parameters
-    /// no tool owns yet, one change added to its history, a step of each tool it
-    /// writes; then show it. `export` and `preview` start from it. Resets apply before
-    /// sets. An edit a newer Apertrust wrote is refused and left as it is; `export` and
-    /// `preview` render what this build reads of it.
+    /// no tool owns yet, and which tools are on, one change added to its history, a step
+    /// of each tool it writes; then show it. `export` and `preview` start from it. Resets
+    /// apply before sets, and --enable and --disable after them, in the order given. An
+    /// edit a newer Apertrust wrote is refused and left as it is; `export` and `preview`
+    /// render what this build reads of it.
     Edit {
         file: PathBuf,
         #[command(flatten)]
@@ -308,6 +309,15 @@ enum Command {
         /// more.
         #[arg(long = "reset-param", value_name = "OPERATION.PARAMETER")]
         param_resets: Vec<String>,
+        /// Turn a tool on, with the values it kept and its defaults for the rest, as its
+        /// header's rocker in the app does; repeat for more. A tool always on, as
+        /// demosaic, is refused.
+        #[arg(long = "enable", value_name = "TOOL")]
+        enables: Vec<String>,
+        /// Turn a tool off, keeping its values for when it is turned on again; repeat for
+        /// more. A tool always on, as demosaic, is refused.
+        #[arg(long = "disable", value_name = "TOOL")]
+        disables: Vec<String>,
         /// Start from no settings at all. The saved edit is still read first, and one
         /// this build cannot read, or a newer Apertrust's, is refused and left as it is;
         /// delete `FILE.apxmp` to start over.
@@ -517,6 +527,8 @@ fn main() -> Result<()> {
             note,
             resets,
             param_resets,
+            enables,
+            disables,
             clear,
         } => edit(
             &file,
@@ -525,6 +537,8 @@ fn main() -> Result<()> {
                 note: note.as_deref(),
                 resets: &resets,
                 param_resets: &param_resets,
+                enables: &enables,
+                disables: &disables,
                 clear,
                 order: (matches.subcommand_matches("edit"))
                     .map(FlagOrder::of)
@@ -903,7 +917,8 @@ fn instances(
 
 /// The edit as lines to show: each tool it touches, then each operation it sets a
 /// parameter of. A switched tool on with no control to show reads `<tool>: on`
-/// (decision 32).
+/// (decision 32); a tool turned off reads `<tool>: off`, the values it keeps after it, and
+/// one on by default turned off at its defaults `<tool>: off` alone (decision 115).
 fn describe(
     edit: &Edit,
     operations: &[&dyn Operation],
@@ -932,10 +947,14 @@ fn describe(
                 Some(format!("{} {value}{mark}", control.id))
             })
             .collect();
-        if !controls.is_empty() {
-            lines.push(format!("{}: {}", definition.tool.id, controls.join(", ")));
-        } else if definition.switched && values.enabled() {
-            lines.push(format!("{}: on", definition.tool.id));
+        let shown = match (values.is_on(definition), controls.is_empty()) {
+            (true, false) => Some(controls.join(", ")),
+            (false, false) => Some(format!("off, {}", controls.join(", "))),
+            (true, true) => definition.switched.then(|| "on".to_owned()),
+            (false, true) => (!definition.switched).then(|| "off".to_owned()),
+        };
+        if let Some(shown) = shown {
+            lines.push(format!("{}: {shown}", definition.tool.id));
         }
     }
     for operation in operations {
@@ -967,20 +986,48 @@ struct EditArgs<'a> {
     note: Option<&'a str>,
     resets: &'a [String],
     param_resets: &'a [String],
+    /// The tools `--enable` turns on and `--disable` turns off.
+    enables: &'a [String],
+    disables: &'a [String],
     clear: bool,
     /// Where each flag came on the command line, which orders the change's steps.
     order: FlagOrder,
 }
 
+impl EditArgs<'_> {
+    /// Each tool `--enable` or `--disable` names, with whether it turns it on, in the order
+    /// they came on the command line, else `--enable`'s first.
+    fn toggles(&self) -> Vec<(&str, bool)> {
+        let mut placed: Vec<(usize, &str, bool)> = Vec::new();
+        for (at, named, on) in [
+            (&self.order.enables, self.enables, true),
+            (&self.order.disables, self.disables, false),
+        ] {
+            for (index, tool) in named.iter().enumerate() {
+                let at = at
+                    .get(index)
+                    .copied()
+                    .unwrap_or(usize::MAX / 2 + placed.len());
+                placed.push((at, tool, on));
+            }
+        }
+        placed.sort_by_key(|(at, ..)| *at);
+        placed.into_iter().map(|(_, tool, on)| (tool, on)).collect()
+    }
+}
+
 /// Where each of `edit`'s flags came on the command line, clap's index of each value, which
 /// orders the change's steps; empty where it is not known, as in a test, and then the flags
-/// are taken kind by kind: resets, parameter resets, sets, then parameters.
+/// are taken kind by kind: resets, parameter resets, sets, parameters, then `--enable` and
+/// `--disable`.
 #[derive(Debug, Default)]
 struct FlagOrder {
     resets: Vec<usize>,
     param_resets: Vec<usize>,
     sets: Vec<usize>,
     params: Vec<usize>,
+    enables: Vec<usize>,
+    disables: Vec<usize>,
 }
 
 impl FlagOrder {
@@ -996,6 +1043,8 @@ impl FlagOrder {
             param_resets: at("param_resets"),
             sets: at("sets"),
             params: at("params"),
+            enables: at("enables"),
+            disables: at("disables"),
         }
     }
 }
@@ -1137,26 +1186,52 @@ fn edit_once(
     }
     set_controls(&mut edit, &sets, &image)?;
     set_params(&mut edit, &args.flags.params, operations, tools)?;
+    for (id, on) in args.toggles() {
+        let flag = if on { "--enable" } else { "--disable" };
+        enable(&mut edit, tools, id, on).with_context(|| format!("{flag} {id}"))?;
+    }
     let asked = args.clear
         || !args.flags.is_empty()
         || !args.resets.is_empty()
-        || !args.param_resets.is_empty();
+        || !args.param_resets.is_empty()
+        || !args.enables.is_empty()
+        || !args.disables.is_empty();
+    let wrote = wrote(args, &sets);
     let mut changes = match asked {
-        true => Change::between(&before, &edit, &wrote(args, &sets)),
+        true => Change::between(&before, &edit, &wrote),
         false => Vec::new(),
     };
-    // `--clear` with the end among the default steps moves no value, but applies the
-    // tools not applied, as the session's Reset there does (decision 78): a Reset step of
-    // each, which drops the steps after the end as any change there does.
-    let unapplied = log.unapplied(log.end());
-    if changes.is_empty() && args.clear && !unapplied.is_empty() {
-        let entries = (unapplied.into_iter())
-            .map(|tool| Entry::Tool {
-                tool,
-                values: ToolValues::new(),
-            })
-            .collect();
-        changes = vec![Change::Reset(entries)];
+    // A tool the saved end leaves not applied that the change applies, though no value of
+    // it moves, as `--enable` or `--clear` there, is a step of it as the session's
+    // (decision 78): in Reset's step for `--clear`, else at its flag's place.
+    let moved: Vec<&str> = (changes.iter().flat_map(Change::entries))
+        .filter_map(|entry| match entry {
+            Entry::Tool { tool, .. } => Some(tool.as_str()),
+            Entry::Operation { .. } => None,
+        })
+        .collect();
+    let applied: Vec<Entry> = (log.unapplied(log.end()).into_iter())
+        .filter(|tool| !edit.unapplied(tool) && !moved.contains(&tool.as_str()))
+        .map(|tool| Entry::Tool {
+            tool,
+            values: ToolValues::new(),
+        })
+        .collect();
+    if !applied.is_empty() {
+        match changes.iter_mut().find(|c| matches!(c, Change::Reset(_))) {
+            Some(Change::Reset(entries)) => entries.extend(applied),
+            _ if args.clear => changes.insert(0, Change::Reset(applied)),
+            _ => {
+                for entry in applied {
+                    let change = Change::Entry(entry);
+                    let at = written_at(&wrote, &change);
+                    let place = (changes.iter())
+                        .position(|other| written_at(&wrote, other) > at)
+                        .unwrap_or(changes.len());
+                    changes.insert(place, change);
+                }
+            }
+        }
     }
     if changes.is_empty() {
         if args.note.is_some() {
@@ -1195,9 +1270,35 @@ fn edit_once(
     Ok(Some(log.fold()))
 }
 
+/// Where in `wrote` the first of `change`'s tools and operations was written, a Reset at
+/// `--clear`'s place; past the end for one none wrote.
+fn written_at(wrote: &[Wrote], change: &Change) -> usize {
+    let at = |entry: &Entry| {
+        wrote.iter().position(|wrote| match (wrote, entry) {
+            (Wrote::Tool(written), Entry::Tool { tool, .. }) => written == tool,
+            (Wrote::Operation(written), Entry::Operation { operation, .. }) => written == operation,
+            _ => false,
+        })
+    };
+    match change {
+        Change::Reset(_) => wrote.iter().position(|wrote| *wrote == Wrote::All),
+        Change::Entry(entry) => at(entry),
+        Change::None => None,
+    }
+    .unwrap_or(usize::MAX)
+}
+
+/// `--enable TOOL` or `--disable TOOL`: the tool on or off, its values kept, as the
+/// session's `Enable` (decision 115); a tool already so is left as it is, and an unknown
+/// or an always-on one refused.
+fn enable(edit: &mut Edit, tools: &[&dyn ProcessingTool], id: &str, on: bool) -> Result<()> {
+    edit.enable(edit::tool(tools, id)?, on)?;
+    Ok(())
+}
+
 /// What `edit`'s flags write, which orders its steps: `--clear`, every tool and operation,
-/// first, as the change starts from no settings, then each reset, `--set` and `--param` in
-/// the order it came on the command line ([`FlagOrder`]).
+/// first, as the change starts from no settings, then each reset, `--set`, `--param`,
+/// `--enable` and `--disable` in the order it came on the command line ([`FlagOrder`]).
 fn wrote(args: &EditArgs, sets: &[ControlSet]) -> Vec<Wrote> {
     let id = |flag: &str| flag.split('.').next().unwrap_or_default().to_owned();
     // Each flag at its place on the command line, else after every flag of the kinds
@@ -1232,6 +1333,18 @@ fn wrote(args: &EditArgs, sets: &[ControlSet]) -> Vec<Wrote> {
         &order.params,
         (args.flags.params.iter())
             .map(|p| Wrote::Operation(id(p)))
+            .collect(),
+    );
+    place(
+        &order.enables,
+        (args.enables.iter())
+            .map(|t| Wrote::Tool(t.clone()))
+            .collect(),
+    );
+    place(
+        &order.disables,
+        (args.disables.iter())
+            .map(|t| Wrote::Tool(t.clone()))
             .collect(),
     );
     // Stable, so flags of unknown place keep the kinds' order.
@@ -2874,6 +2987,56 @@ mod tests {
         assert_eq!(describe(&edit, OPERATIONS, tools), ["grain: on"]);
     }
 
+    /// A tool turned off is shown off with the values it keeps, switched or on by default,
+    /// and one on by default turned off at its defaults as off alone (decision 115); a
+    /// switched tool off holding nothing is no setting. An always-on tool and an unknown
+    /// one are refused.
+    #[test]
+    fn a_tool_turned_off_is_shown_off_with_the_values_it_keeps() {
+        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::grain::Grain;
+        use apertrust_tools::highlight_reconstruction::HighlightReconstruction;
+        let tools: &[&dyn ProcessingTool] = &[&HighlightReconstruction, &Exposure, &Grain];
+        let mut edit = Edit::default();
+        let sets = flags(&["grain.strength=25", "exposure.exposure=1"], &[]);
+        apply(&mut edit, &sets, OPERATIONS, tools).unwrap();
+        let on = describe(&edit, OPERATIONS, tools);
+        assert_eq!(on.len(), 2, "{on:?}");
+        for id in ["grain", "exposure", "highlights"] {
+            enable(&mut edit, tools, id, false).unwrap();
+        }
+        let off = describe(&edit, OPERATIONS, tools);
+        let expected: Vec<String> = ["highlights: off".to_owned()]
+            .into_iter()
+            .chain(on.iter().map(|line| {
+                let (id, values) = line.split_once(": ").unwrap();
+                format!("{id}: off, {values}")
+            }))
+            .collect();
+        let expected: Vec<&str> = expected.iter().map(String::as_str).collect();
+        assert_eq!(off, expected);
+        // On again: the values it kept; a switched tool off at its defaults is no setting.
+        for id in ["grain", "exposure", "highlights"] {
+            enable(&mut edit, tools, id, true).unwrap();
+        }
+        assert_eq!(describe(&edit, OPERATIONS, tools), on);
+        edit.reset_control(&Grain, "strength").unwrap();
+        enable(&mut edit, tools, "grain", false).unwrap();
+        assert_eq!(describe(&edit, OPERATIONS, tools), on[..1]);
+        // Refused, naming why.
+        let refused = |id, on| {
+            format!(
+                "{:#}",
+                enable(&mut Edit::default(), TOOLS, id, on).unwrap_err()
+            )
+        };
+        assert_eq!(
+            refused("demosaic", false),
+            "demosaic is always on: it cannot be turned on or off"
+        );
+        assert_eq!(refused("nosuch", true), "no tool nosuch");
+    }
+
     #[test]
     fn set_and_reset_take_tool_controls() {
         let mut edit = Edit::default();
@@ -3065,6 +3228,8 @@ mod tests {
                     note: None,
                     resets: &resets,
                     param_resets: &[],
+                    enables: &[],
+                    disables: &[],
                     clear,
                     order: FlagOrder::default(),
                 },
@@ -3166,6 +3331,8 @@ mod tests {
             "IMG.ARW",
             "--param",
             "exposure.black=0.01",
+            "--disable",
+            "exposure",
             "--set",
             "sample.grain=40",
             "--reset-param",
@@ -3173,6 +3340,8 @@ mod tests {
             "--clear",
             "--reset",
             "grain.strength",
+            "--enable",
+            "grain",
         ];
         let matches = Cli::command().try_get_matches_from(argv).unwrap();
         let cli = Cli::from_arg_matches(&matches).unwrap();
@@ -3180,6 +3349,8 @@ mod tests {
             flags,
             resets,
             param_resets,
+            enables,
+            disables,
             clear,
             ..
         } = cli.command
@@ -3191,6 +3362,8 @@ mod tests {
             note: None,
             resets: &resets,
             param_resets: &param_resets,
+            enables: &enables,
+            disables: &disables,
             clear,
             order: FlagOrder::of(matches.subcommand_matches("edit").unwrap()),
         };
@@ -3202,11 +3375,15 @@ mod tests {
             [
                 Wrote::All,
                 operation("exposure"),
+                tool("exposure"),
                 tool("sample"),
                 operation("colorin"),
                 tool("grain"),
+                tool("grain"),
             ]
         );
+        // `--enable` and `--disable` turn their tools on and off in that order too.
+        assert_eq!(args.toggles(), [("exposure", false), ("grain", true)]);
         // With no command line, kind by kind.
         let args = EditArgs {
             order: FlagOrder::default(),
@@ -3220,8 +3397,11 @@ mod tests {
                 operation("colorin"),
                 tool("sample"),
                 operation("exposure"),
+                tool("grain"),
+                tool("exposure"),
             ]
         );
+        assert_eq!(args.toggles(), [("grain", true), ("exposure", false)]);
     }
 
     /// `edit` writes only over the file it read: one another program changed meanwhile is
@@ -3296,6 +3476,8 @@ mod tests {
                     note: None,
                     resets: &[],
                     param_resets: &[],
+                    enables: &[],
+                    disables: &[],
                     clear,
                     order: FlagOrder::default(),
                 },
