@@ -60,6 +60,9 @@
 //! a click on the Dock icon of the running app likewise, through [`receive_reopen`] and
 //! [`take_reopened`].
 //!
+//! On Wayland a touchpad's pinch, which winit 0.30 reads on macOS alone, is read over
+//! winit's display by [`Pinch`], for the app to zoom by as by egui's own pinch.
+//!
 //! [`reduce_motion`] reads the system's preference for less motion: on macOS and Windows,
 //! not on Linux.
 //!
@@ -85,6 +88,7 @@ pub mod instance;
 mod menu_bar;
 mod motion;
 mod opened;
+mod pinch;
 mod popup_menu;
 mod shadow;
 mod title_bar;
@@ -102,6 +106,7 @@ pub use opened::{
     on_opened_files, on_reopen, receive_opened_files, receive_reopen, take_opened_files,
     take_reopened,
 };
+pub use pinch::Pinch;
 pub use popup_menu::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu, pop_up_menu};
 pub use shadow::{Shadow, end_window_shadow, window_shadow};
 pub use title_bar::{
