@@ -77,24 +77,10 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 const fn choice(name: &'static str, default: u32, choices: &'static [&'static str]) -> Param {
     Param {
         name,
         kind: Kind::Choice { default, choices },
-    }
-}
-
-const fn flag(name: &'static str, default: bool) -> Param {
-    Param {
-        name,
-        kind: Kind::Bool { default },
     }
 }
 
@@ -103,28 +89,28 @@ const fn flag(name: &'static str, default: bool) -> Param {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("grey_point_source", 18.45, 0.0, 100.0),
-        float("black_point_source", -8.0, -16.0, -0.1),
-        float("white_point_source", 4.0, 0.1, 16.0),
-        float("reconstruct_threshold", 0.0, -6.0, 6.0),
-        float("reconstruct_feather", 3.0, 0.25, 6.0),
-        float("reconstruct_bloom_vs_details", 100.0, -100.0, 100.0),
-        float("reconstruct_grey_vs_color", 100.0, -100.0, 100.0),
-        float("reconstruct_structure_vs_texture", 0.0, -100.0, 100.0),
-        float("security_factor", 0.0, -50.0, 200.0),
-        float("grey_point_target", 18.45, 1.0, 50.0),
-        float("black_point_target", 0.01517634, 0.0, 20.0),
-        float("white_point_target", 100.0, 0.0, 1600.0),
-        float("output_power", 4.0, 1.0, 10.0),
-        float("latitude", 0.01, 0.01, 99.0),
-        float("contrast", 1.0, 0.0, 5.0),
-        float("saturation", 0.0, -200.0, 200.0),
-        float("balance", 0.0, -50.0, 50.0),
-        float("noise_level", 0.2, 0.0, 6.0),
+        Param::float("grey_point_source", 18.45, 0.0, 100.0),
+        Param::float("black_point_source", -8.0, -16.0, -0.1),
+        Param::float("white_point_source", 4.0, 0.1, 16.0),
+        Param::float("reconstruct_threshold", 0.0, -6.0, 6.0),
+        Param::float("reconstruct_feather", 3.0, 0.25, 6.0),
+        Param::float("reconstruct_bloom_vs_details", 100.0, -100.0, 100.0),
+        Param::float("reconstruct_grey_vs_color", 100.0, -100.0, 100.0),
+        Param::float("reconstruct_structure_vs_texture", 0.0, -100.0, 100.0),
+        Param::float("security_factor", 0.0, -50.0, 200.0),
+        Param::float("grey_point_target", 18.45, 1.0, 50.0),
+        Param::float("black_point_target", 0.01517634, 0.0, 20.0),
+        Param::float("white_point_target", 100.0, 0.0, 1600.0),
+        Param::float("output_power", 4.0, 1.0, 10.0),
+        Param::float("latitude", 0.01, 0.01, 99.0),
+        Param::float("contrast", 1.0, 0.0, 5.0),
+        Param::float("saturation", 0.0, -200.0, 200.0),
+        Param::float("balance", 0.0, -50.0, 50.0),
+        Param::float("noise_level", 0.2, 0.0, 6.0),
         choice("preserve_color", Norm::PowerNorm as u32, &Norm::NAMES),
         choice("version", ColorScience::V7 as u32, &ColorScience::NAMES),
-        flag("auto_hardness", true),
-        flag("custom_grey", false),
+        Param::flag("auto_hardness", true),
+        Param::flag("custom_grey", false),
         Param {
             name: "high_quality_reconstruction",
             kind: Kind::Int {
@@ -136,13 +122,13 @@ static SCHEMA: Schema = Schema {
         choice("noise_distribution", Noise::Gaussian as u32, &Noise::NAMES),
         choice("shadows", CurveType::Hard as u32, &CurveType::NAMES),
         choice("highlights", CurveType::Hard as u32, &CurveType::NAMES),
-        flag("compensate_icc_black", false),
+        Param::flag("compensate_icc_black", false),
         choice(
             "spline_version",
             SplineVersion::V3 as u32,
             &SplineVersion::NAMES,
         ),
-        flag("enable_highlight_reconstruction", false),
+        Param::flag("enable_highlight_reconstruction", false),
     ],
 };
 

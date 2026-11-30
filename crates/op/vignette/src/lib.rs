@@ -65,31 +65,24 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// darktable `dt_iop_vignette_params_t` version 4, by its field names, with its
 /// introspection's ranges and defaults; `center.x` and `center.y` become `center_x` and
 /// `center_y`.
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("scale", 80.0, 0.0, 200.0),
-        float("falloff_scale", 50.0, 0.0, 200.0),
-        float("brightness", -0.5, -1.0, 1.0),
-        float("saturation", -0.5, -1.0, 1.0),
-        float("center_x", 0.0, -1.0, 1.0),
-        float("center_y", 0.0, -1.0, 1.0),
+        Param::float("scale", 80.0, 0.0, 200.0),
+        Param::float("falloff_scale", 50.0, 0.0, 200.0),
+        Param::float("brightness", -0.5, -1.0, 1.0),
+        Param::float("saturation", -0.5, -1.0, 1.0),
+        Param::float("center_x", 0.0, -1.0, 1.0),
+        Param::float("center_y", 0.0, -1.0, 1.0),
         Param {
             name: "autoratio",
             kind: Kind::Bool { default: false },
         },
-        float("whratio", 1.0, 0.0, 2.0),
-        float("shape", 1.0, 0.0, 5.0),
+        Param::float("whratio", 1.0, 0.0, 2.0),
+        Param::float("shape", 1.0, 0.0, 5.0),
         Param {
             name: "dithering",
             kind: Kind::Choice {

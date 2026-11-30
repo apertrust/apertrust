@@ -61,20 +61,6 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
-const fn flag(name: &'static str) -> Param {
-    Param {
-        name,
-        kind: Kind::Bool { default: false },
-    }
-}
-
 /// The largest rotation darktable allows, in radians: about 30°.
 #[allow(
     clippy::approx_constant,
@@ -88,24 +74,24 @@ const ROTATION: f32 = 0.5236;
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        float("look_lift", 0.0, -1.0, 1.0),
-        float("look_slope", 1.0, 0.0, 10.0),
-        float("look_brightness", 1.0, 0.0, 100.0),
-        float("look_saturation", 1.0, 0.0, 10.0),
-        float("look_original_hue_mix_ratio", 0.6, 0.0, 1.0),
-        float("range_black_relative_ev", -10.0, -20.0, -0.1),
-        float("range_white_relative_ev", 6.5, 0.1, 20.0),
-        float("curve_pivot_x", 10.0 / 16.5, 0.0, 1.0),
-        float("curve_pivot_y_linear_output", 0.18, 0.0, 1.0),
-        float("curve_contrast_around_pivot", 3.0, 0.1, 10.0),
-        float("curve_linear_ratio_below_pivot", 0.0, 0.0, 1.0),
-        float("curve_linear_ratio_above_pivot", 0.0, 0.0, 1.0),
-        float("curve_toe_power", 1.5, 0.0, 10.0),
-        float("curve_shoulder_power", 3.3, 0.0, 10.0),
-        float("curve_gamma", 2.2, 0.01, 100.0),
-        flag("auto_gamma"),
-        float("curve_target_display_black_ratio", 0.0, 0.0, 0.15),
-        float("curve_target_display_white_ratio", 1.0, 0.2, 1.0),
+        Param::float("look_lift", 0.0, -1.0, 1.0),
+        Param::float("look_slope", 1.0, 0.0, 10.0),
+        Param::float("look_brightness", 1.0, 0.0, 100.0),
+        Param::float("look_saturation", 1.0, 0.0, 10.0),
+        Param::float("look_original_hue_mix_ratio", 0.6, 0.0, 1.0),
+        Param::float("range_black_relative_ev", -10.0, -20.0, -0.1),
+        Param::float("range_white_relative_ev", 6.5, 0.1, 20.0),
+        Param::float("curve_pivot_x", 10.0 / 16.5, 0.0, 1.0),
+        Param::float("curve_pivot_y_linear_output", 0.18, 0.0, 1.0),
+        Param::float("curve_contrast_around_pivot", 3.0, 0.1, 10.0),
+        Param::float("curve_linear_ratio_below_pivot", 0.0, 0.0, 1.0),
+        Param::float("curve_linear_ratio_above_pivot", 0.0, 0.0, 1.0),
+        Param::float("curve_toe_power", 1.5, 0.0, 10.0),
+        Param::float("curve_shoulder_power", 3.3, 0.0, 10.0),
+        Param::float("curve_gamma", 2.2, 0.01, 100.0),
+        Param::flag("auto_gamma", false),
+        Param::float("curve_target_display_black_ratio", 0.0, 0.0, 0.15),
+        Param::float("curve_target_display_white_ratio", 1.0, 0.2, 1.0),
         Param {
             name: "base_primaries",
             kind: Kind::Choice {
@@ -120,22 +106,22 @@ static SCHEMA: Schema = Schema {
                 ],
             },
         },
-        flag("disable_primaries_adjustments"),
-        float("red_inset", 0.29462451, 0.0, 0.99),
-        float("red_rotation", 0.03540329, -ROTATION, ROTATION),
-        float("green_inset", 0.25861925, 0.0, 0.99),
-        float("green_rotation", -0.02108586, -ROTATION, ROTATION),
-        float("blue_inset", 0.14641371, 0.0, 0.99),
-        float("blue_rotation", -0.06305724, -ROTATION, ROTATION),
-        float("master_outset_ratio", 1.0, 0.0, 2.0),
-        float("master_unrotation_ratio", 0.0, 0.0, 2.0),
-        float("red_outset", 0.290776401758, 0.0, 0.99),
-        float("red_unrotation", 0.03540329, -ROTATION, ROTATION),
-        float("green_outset", 0.263155400753, 0.0, 0.99),
-        float("green_unrotation", -0.02108586, -ROTATION, ROTATION),
-        float("blue_outset", 0.045810721815, 0.0, 0.99),
-        float("blue_unrotation", -0.06305724, -ROTATION, ROTATION),
-        flag("completely_reverse_primaries"),
+        Param::flag("disable_primaries_adjustments", false),
+        Param::float("red_inset", 0.29462451, 0.0, 0.99),
+        Param::float("red_rotation", 0.03540329, -ROTATION, ROTATION),
+        Param::float("green_inset", 0.25861925, 0.0, 0.99),
+        Param::float("green_rotation", -0.02108586, -ROTATION, ROTATION),
+        Param::float("blue_inset", 0.14641371, 0.0, 0.99),
+        Param::float("blue_rotation", -0.06305724, -ROTATION, ROTATION),
+        Param::float("master_outset_ratio", 1.0, 0.0, 2.0),
+        Param::float("master_unrotation_ratio", 0.0, 0.0, 2.0),
+        Param::float("red_outset", 0.290776401758, 0.0, 0.99),
+        Param::float("red_unrotation", 0.03540329, -ROTATION, ROTATION),
+        Param::float("green_outset", 0.263155400753, 0.0, 0.99),
+        Param::float("green_unrotation", -0.02108586, -ROTATION, ROTATION),
+        Param::float("blue_outset", 0.045810721815, 0.0, 0.99),
+        Param::float("blue_unrotation", -0.06305724, -ROTATION, ROTATION),
+        Param::flag("completely_reverse_primaries", false),
     ],
 };
 

@@ -89,13 +89,6 @@ const fn band(name: &'static str) -> Param {
     }
 }
 
-const fn float(name: &'static str, default: f32, min: f32, max: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float { default, min, max },
-    }
-}
-
 /// darktable `dt_iop_toneequalizer_params_t` version 2, by its field names, with its
 /// introspection's ranges and defaults. `smoothing` has none there; it takes the GUI
 /// slider's.
@@ -111,17 +104,17 @@ static SCHEMA: Schema = Schema {
         band("highlights"),
         band("whites"),
         band("speculars"),
-        float("blending", 5.0, 0.01, 100.0),
-        float(
+        Param::float("blending", 5.0, 0.01, 100.0),
+        Param::float(
             "smoothing",
             std::f32::consts::SQRT_2,
             SMOOTHING_MIN,
             SMOOTHING_MAX,
         ),
-        float("feathering", 1.0, 0.01, 10000.0),
-        float("quantization", 0.0, 0.0, 2.0),
-        float("contrast_boost", 0.0, -16.0, 16.0),
-        float("exposure_boost", 0.0, -16.0, 16.0),
+        Param::float("feathering", 1.0, 0.01, 10000.0),
+        Param::float("quantization", 0.0, 0.0, 2.0),
+        Param::float("contrast_boost", 0.0, -16.0, 16.0),
+        Param::float("exposure_boost", 0.0, -16.0, 16.0),
         Param {
             name: "details",
             kind: Kind::Choice {
