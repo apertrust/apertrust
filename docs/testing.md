@@ -54,7 +54,18 @@ Decision 111, planned, JPEG first. Three checks against darktable-cli:
 
 ## Tools on by default turned off
 
-Decision 115, planned with its step 115.5. Six whole-pipeline cases, one per tool on by default turned off: White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX. Each renders a raw.pixls.us sample as `pipeline` does, the tool turned off on Apertrust's side and its module (`temperature`, `highlights`, `flip`, `exposure`, `channelmixerrgb`, `agx`) disabled in darktable-cli's history on darktable's, and passes within the whole pipeline's tolerance (decision 62): a mean ΔE2000 of at most 0.01, at most 0.01% of pixels over 2.3. Each case names a sample the module acts on: a photo its camera recorded turned for Orientation, one with clipped highlights for Highlight reconstruction.
+Decision 115, built with its step 115.5 (`apertrust-golden pipeline --off TOOL`). Six whole-pipeline cases, one per tool on by default turned off: White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX. Each renders a raw.pixls.us sample as `pipeline` does, the tool turned off on Apertrust's side and its module (`temperature`, `highlights`, `flip`, `exposure`, `channelmixerrgb`, `agx`) disabled in darktable-cli's history on darktable's, and passes within the whole pipeline's tolerance (decision 62): a mean ΔE2000 of at most 0.01, at most 0.01% of pixels over 2.3. Each case names a sample the module acts on: a photo its camera recorded turned for Orientation, one with clipped highlights for Highlight reconstruction. Each line also says how far turning the tool off moves Apertrust's own render.
+
+| Tool off | Sample | ΔE2000 mean, max, share over 2.3 | Off moves Apertrust's render | Result |
+| --- | --- | --- | --- | --- |
+| White balance | Canon EOS 90D | 0.001, 3.96, 0% | mean 20.2, every pixel over 2.3 | Passes, the skipped `temperature` still handing colorin its late correction, as darktable's disabled module does (`commit_params`, `src/iop/temperature.c:724`) |
+| Highlight reconstruction | Panasonic DC-S5M2, `P1126458_mechanical.RW2` | 0.001, 0.77, 0% | mean 0.044, 0.69% over 2.3 | Passes |
+| Orientation | Fujifilm X100VI, `DSCF0074.RAF`, turned 270° | 0.001, 13.68, 0.0004% | not turned: 7728×5152 | Passes |
+| Exposure | Canon EOS 90D | 0.001, 0.78, 0% | mean 21.9, 99.95% over 2.3 | Passes |
+| Colour calibration | Canon EOS 90D | 0.001, 0.57, 0% | mean 1.96, 35% over 2.3 | Passes |
+| AgX | Canon EOS 90D | 0.001, 0.91, 0% | mean 3.23, 64% over 2.3 | Passes |
+
+Measured on Linux against darktable-cli at the reference release. Of nine other samples tried for Highlight reconstruction, only the DC-S5M2's clips where the module acts.
 
 ## Departures from darktable
 

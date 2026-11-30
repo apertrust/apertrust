@@ -62,6 +62,21 @@ The rows every first-pass table has (decision 22; [README.md](README.md), Rows e
 
 F5's render is the port's: its golden cases are darktable-cli's renders of tests 0005 to 0007 and of test 0005 edited to the four other turns, each 0 ΔE2000. The whole-pipeline exit test runs auto on both sides, so the X100VI's raw, which its EXIF turns, is compared upright.
 
+### Off (decision 115)
+
+A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
+
+Off, the photo shows unturned whatever option the tool keeps, and the view follows it as through any turn: the session's `Open::orientation` and the app's `zoom::shown` read the tool's on state (`an_undo_a_redo_and_the_eye_turn_the_view`, `orientation_turned_off_shows_the_photo_unturned`).
+
+| Row | Control | Moved to | Measured | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- | --- | --- |
+| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
+| Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
+| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `flip` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Fujifilm X100VI, `DSCF0074.RAF`, turned 270° (`apertrust-golden pipeline --off flip`) |
+
+Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 13.68, 0.0004% over 2.3; turning the tool off moves Apertrust's own render by not turned, 7728×5152 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+
 ## Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the tool's source; the rows run on CI's software GPUs too.

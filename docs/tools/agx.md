@@ -182,6 +182,19 @@ A control stores the value its slider shows (README, Sliders against darktable),
 
 darktable reaches them because its slider rounds a value set through it, dragged or typed, to its digits. `_slider_set_normalized` (`src/bauhaus/bauhaus.c`) stores `roundf(base · x) / base`, `base` 10^digits × its factor, then places it in the slider's range and reads it back, so 66.13 % is stored as 0.6613. A4 restates that path and holds it to the three values, so the one-step gap is the binding's, not darktable's arithmetic. Planned before the end of Phase 3, for every tool: each binding rounds a value as darktable's slider does, `roundf(base · x) / base`, so stored parameters are darktable's bit for bit, and the rows, A4's among them, are updated.
 
+### Off (decision 115)
+
+A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
+
+| Row | Control | Moved to | Measured | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- | --- | --- |
+| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
+| Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
+| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `agx` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Canon EOS 90D (`apertrust-golden pipeline --off agx`) |
+
+Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 0.91, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 3.23, 64% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+
 ## Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/agx.rs`, the tool's source and the panel's test. The synthetic and CPU rows run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.

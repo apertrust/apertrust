@@ -46,7 +46,7 @@ flowchart LR
 
 What a tool at its defaults does depends on its kind ([tools/README.md](../tools/README.md#the-rules), rule 4):
 
-- **A tool whose operation every photo runs,** as Exposure, starts at the photo as first shown. At its defaults it sets nothing, and the render is the same as no edit. Planned (decision 115): it is on by default, as Exposure, turned off and on keeping its values, off leaving its operations out of the plan, or always on (`ProcessingDefinition::always_on`), as the input colour profile, where darktable gives the module no on/off button.
+- **A tool whose operation every photo runs,** as Exposure, starts at the photo as first shown. At its defaults it sets nothing, and the render is the same as no edit. It is on by default (decision 115), as Exposure, turned off and on keeping its values, off leaving its operations out of the plan, or always on (`ProcessingDefinition::always_on`), as the input colour profile, where darktable gives the module no on/off button.
 - **A switched tool,** as Vignetting, is off on a new photo, as darktable leaves its module off. Off, it is never bound and its operation is not planned. Any write of a control turns it on; on, its operations are planned at their own defaults, darktable's new instance, so its render differs from no edit even with every control at its default. Its reset turns it off ([Switched tools](../tools/README.md#switched-tools)).
 
 The engine's session runs the bindings, so the app, the CLI and scripts all see the same tools and send the same commands ([engine.md](../engine.md#the-tool-layer)).
@@ -351,6 +351,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 
 - **Controls** are what an edit stores, with the tool's `version`; **rows** are how the page draws them ([section 6](#6-the-tools-page)).
 - **`switched`:** on for a tool darktable leaves off on a new photo ([section 1](#how-they-meet)).
+- **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw black/white point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
 - **The rest** (preset rows, lossless views, pickers, menus and Toolbar items) are empty until the tool has one; [engine.md](../engine.md#the-tool-layer) and [tools/README.md](../tools/README.md#the-rules) say when each applies.
 
 ### 5.2 Ownership and the binding

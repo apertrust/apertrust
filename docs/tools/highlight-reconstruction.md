@@ -128,6 +128,19 @@ K3 must hold:
 
 K3 is how the tool matches darktable. `apertrust-golden raw-run` writes the parameters an edit renders into darktable's history and holds the raw stage to darktable's render with them: 29 of 33 mosaics pass, the other four failing for their decoders or camera matrix (`docs/ports/highlights.md`, Results). K3 holds the tool's threshold, at its default and moved, to give exactly darktable's parameters and clipping levels.
 
+### Off (decision 115)
+
+A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
+
+| Row | Control | Moved to | Measured | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- | --- | --- |
+| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
+| Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
+| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `highlights` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Panasonic DC-S5M2, `P1126458_mechanical.RW2` (`apertrust-golden pipeline --off highlights`) |
+
+Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 0.77, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 0.044, 0.69% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+
 ## Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/highlight_reconstruction.rs`. The small raw's rows and K3's values run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.
