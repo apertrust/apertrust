@@ -1,0 +1,399 @@
+# The files, structs and inline test modules past their prompt to look again, each with
+# its reason (decision 119): a file over 2,000 lines of code, tests and comments apart; a
+# struct over 30 fields; an inline test module over 300 lines. tools/check-code-size.py
+# reads it, through pre-commit, in CI too.
+#
+# A prompt is no limit: one concept stays whole where it needs more, and says so here. An
+# item past its prompt with no entry fails, and so does an entry for one no longer past it,
+# so the list only shrinks: each step of the reorganisation (#868) removes its own entries.
+#
+#   [[file]]          path, reason
+#   [[struct]]        path, name, reason
+#   [[inline-tests]]  path, reason: every inline test module of the file
+
+# Files.
+
+[[file]]
+path = "crates/app/src/main.rs"
+reason = "Split by #870 (tests), #878 (launch, window, opening) and #889 (impl Shell); one concept per module after #868"
+
+[[file]]
+path = "crates/app/src/actions.rs"
+reason = "Split by #880 into actions/ (registry, shortcut, keymap, dispatch)"
+
+[[file]]
+path = "crates/app/src/tools.rs"
+reason = "Split by #879 into tool_panel/ (header, page, processing rows, curves, picker rows), its Pending into mirror/pending.rs"
+
+[[file]]
+path = "crates/cli/src/main.rs"
+reason = "Split by #886 into a module per command (edit, export, preview, info) and sidecar_edit.rs"
+
+[[file]]
+path = "crates/engine/src/pipeline.rs"
+reason = "Split by #877 into pipeline/ (plan, regions, builder, describe, kernels, chunks)"
+
+[[file]]
+path = "crates/engine/src/session.rs"
+reason = "Split by #876 (protocol, handle, edit writer) and #887 (each concept's impl Engine in session/<concept>.rs)"
+
+[[file]]
+path = "crates/tools/src/definition.rs"
+reason = "Split by #885 into definition/ (tool, menus, preset, control, row, setting_row, widget, error, consistent)"
+
+[[file]]
+path = "crates/ui/src/gallery.rs"
+reason = "The design system's gallery, a developer tool with one demo per component; to split into gallery/ by family of component (controls, rows, curves and scopes, overlays and pickers, the Tools panel) by #898"
+
+# Structs.
+
+[[struct]]
+path = "crates/app/src/main.rs"
+name = "App"
+reason = "#893 gives Import's, Export's and Metadata's state one owner each, out of App; to look at again then"
+
+[[struct]]
+path = "crates/app/src/main.rs"
+name = "Shell"
+reason = "#893 gathers its concepts into WorkspaceView, ImportState, ExportState and MetadataState, under 60 fields; to look at again then"
+
+[[struct]]
+path = "crates/app/src/actions.rs"
+name = "State"
+reason = "#880 derives its one-action flags, 37 of its fields, from one set"
+
+[[struct]]
+path = "crates/app/src/mirror.rs"
+name = "Mirror"
+reason = "#890 moves the selection's fields into mirror/selection.rs, and the facts kept by their through into Latest<T>"
+
+[[struct]]
+path = "crates/app/src/settings.rs"
+name = "Settings"
+reason = "#882 gathers its four window places into one WindowPlace; the rest is the app's settings file, a field each"
+
+[[struct]]
+path = "crates/base/src/variables/mod.rs"
+name = "Values"
+reason = "One concept: darktable's dt_variables_params_t and the image's fields its _init_expansion reads, field for field"
+
+[[struct]]
+path = "crates/engine/src/session.rs"
+name = "Engine"
+reason = "To split into owned parts by concept (the view, the library's listings, Import's source, thumbnails, the tests' holds); its methods move with #887, its fields with #899"
+
+[[struct]]
+path = "crates/engine/src/session.rs"
+name = "Open"
+reason = "To split into owned parts by concept (the file and its sidecar, the decoded image, the edit, the failures, the view and pipeline) by #899"
+
+[[struct]]
+path = "crates/op/colorbalancergb/src/setup.rs"
+name = "Settings"
+reason = "One concept: darktable's params version 5, field for field"
+
+[[struct]]
+path = "crates/raw/src/exif.rs"
+name = "Exif"
+reason = "One concept: the photo's EXIF as darktable's dt_image_t and the Metadata tool read it, a field per tag"
+
+[[struct]]
+path = "crates/ui/src/gallery.rs"
+name = "Demo"
+reason = "The gallery's sample values, one per control state the wireframe draws; to split with gallery.rs by family of component by #898"
+
+[[struct]]
+path = "crates/ui/src/theme.rs"
+name = "Colors"
+reason = "Declarations of data: the theme's colour tokens, one per role, as the theme files write them"
+
+[[struct]]
+path = "crates/ui/src/theme.rs"
+name = "Sizes"
+reason = "Declarations of data: the wireframe's fixed sizes, one token each, as the theme files write them"
+
+# Inline test modules.
+
+[[inline-tests]]
+path = "crates/app/src/actions.rs"
+reason = "Its tests to move into actions/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/alerts.rs"
+reason = "Its tests to move into alerts/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/cursors.rs"
+reason = "Its tests to move into cursors/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/dialog_host.rs"
+reason = "Its tests to move into dialog_host/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/dropped.rs"
+reason = "Its tests to move into dropped/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/folder.rs"
+reason = "Its tests to move into folder/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/history.rs"
+reason = "Its tests to move into history/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/instance.rs"
+reason = "Its tests to move into instance/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/library.rs"
+reason = "Its tests to move into library/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/main.rs"
+reason = "Its tests to move into src/tests/ by topic by #870"
+
+[[inline-tests]]
+path = "crates/app/src/menus.rs"
+reason = "Its tests to move into menus/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/mirror.rs"
+reason = "Its tests to move into mirror/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/pickers.rs"
+reason = "Its tests to move into pickers/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/recovery.rs"
+reason = "Its tests to move into recovery/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/selection.rs"
+reason = "Its tests to move into selection/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/settings.rs"
+reason = "Its tests to move into settings/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/settings_dialog.rs"
+reason = "Its tests to move into settings_dialog/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/task.rs"
+reason = "Its tests to move into task/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/tools.rs"
+reason = "Its tests to move into tools/tests.rs by #872"
+
+[[inline-tests]]
+path = "crates/app/src/utility.rs"
+reason = "Its tests to move into utility/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/viewport.rs"
+reason = "Its tests to move into viewport/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/app/src/zoom.rs"
+reason = "Its tests to move into zoom/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/folders.rs"
+reason = "Its tests to move into folders/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/fs/write.rs"
+reason = "Its tests to move into fs/write/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/jobs/schedule.rs"
+reason = "Its tests to move into jobs/schedule/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/log.rs"
+reason = "Its tests to move into log/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/settings/codegen.rs"
+reason = "Its tests to move into settings/codegen/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/base/src/settings/store.rs"
+reason = "Its tests to move into settings/store/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/cli/src/main.rs"
+reason = "Its tests to move into src/tests.rs by #873"
+
+[[inline-tests]]
+path = "crates/engine/src/edit.rs"
+reason = "Its tests to move into edit/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/export.rs"
+reason = "Its tests to move into export/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/export_job.rs"
+reason = "Its tests to move into export_job/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/export_preview.rs"
+reason = "Its tests to move into export_preview/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/gpu.rs"
+reason = "Its tests to move into gpu/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/pipeline.rs"
+reason = "Its tests to move into pipeline/tests.rs by #873"
+
+[[inline-tests]]
+path = "crates/engine/src/session/selection.rs"
+reason = "Its tests to move into session/selection/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/session.rs"
+reason = "Its tests to move into session/tests/ by topic, with one support module, by #871"
+
+[[inline-tests]]
+path = "crates/engine/src/settings.rs"
+reason = "Its tests to move into settings/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/sidecar.rs"
+reason = "Its tests to move into sidecar/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/engine/src/view.rs"
+reason = "Its tests to move into view/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/export/src/disk.rs"
+reason = "Its tests to move into disk/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/export/src/settings.rs"
+reason = "Its tests to move into settings/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/golden/src/ports.rs"
+reason = "Its tests to move out with its decoders when #875 splits it into ports/<op>.rs"
+
+[[inline-tests]]
+path = "crates/golden/src/raw_stage.rs"
+reason = "Its tests to move into raw_stage/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/library/src/fields.rs"
+reason = "Its tests to move into fields/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/library/src/ops.rs"
+reason = "Its tests to move out with what they test when #875 splits it"
+
+[[inline-tests]]
+path = "crates/op/channelmixerrgb/src/setup.rs"
+reason = "Its tests to move into setup/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/colorin/src/lib.rs"
+reason = "Its tests to move into src/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/exposure/src/lib.rs"
+reason = "Its tests to move into src/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/filmicrgb/src/setup.rs"
+reason = "Its tests to move into setup/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/hazeremoval/src/setup.rs"
+reason = "Its tests to move into setup/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/sigmoid/src/setup.rs"
+reason = "Its tests to move into setup/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/op/toneequal/src/setup.rs"
+reason = "Its tests to move into setup/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/agx.rs"
+reason = "Its tests to move into agx/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/check.rs"
+reason = "Its tests to move into check/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/colour_balance_rgb.rs"
+reason = "Its tests to move into colour_balance_rgb/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/colour_calibration.rs"
+reason = "Its tests to move into colour_calibration/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/colour_equalizer.rs"
+reason = "Its tests to move into colour_equalizer/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/definition.rs"
+reason = "Its tests to move into definition/tests.rs by #885"
+
+[[inline-tests]]
+path = "crates/tools/src/demosaic.rs"
+reason = "Its tests to move into demosaic/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/exposure.rs"
+reason = "Its tests to move into exposure/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/highlight_reconstruction.rs"
+reason = "Its tests to move into highlight_reconstruction/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/messages.rs"
+reason = "Its tests to move into messages/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/testing.rs"
+reason = "Its tests to move into testing/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/tone_equalizer.rs"
+reason = "Its tests to move into tone_equalizer/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/utility.rs"
+reason = "Its tests to move into utility/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/tools/src/white_balance.rs"
+reason = "Its tests to move into white_balance/tests.rs once #874 moves it to processing/; by #897"
+
+[[inline-tests]]
+path = "crates/ui/src/guides.rs"
+reason = "Its tests to move into guides/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/ui/src/i18n.rs"
+reason = "Its tests to move into i18n/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/ui/src/icons.rs"
+reason = "Its tests to move into icons/tests.rs; by #897"
+
+[[inline-tests]]
+path = "crates/ui/src/theme.rs"
+reason = "Its tests to move into theme/tests.rs; by #897"

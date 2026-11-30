@@ -93,6 +93,7 @@ pre-commit run windows-paths --all-files   # a platform cfg missing from .github
 tools/check-windows-paths.sh --changed REVS   # the files a diff changes that the list covers
 pre-commit run build-script-cfgs --all-files   # a build script's platform #[cfg], unmarked, that clippy elsewhere never sees
 pre-commit run crate-deps --all-files      # a crate depending on one its layer does not allow, tools/check-crate-deps.py (CI)
+pre-commit run code-size --all-files       # a file, struct or inline test module past its prompt with no reason, tools/check-code-size.py (CI)
 tools/credits.sh [--check]                 # CREDITS.md from Cargo.lock; --check fails when stale (CI)
 tools/package.sh [--finder-layout] [--nightly] # this platform's packages into target/package/<target>/out;
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
