@@ -428,7 +428,7 @@ There is no Advanced controls toggle: depth lives in tabs and collapsible groups
 
 ### 6.2 The rows
 
-Every row is a variant of `Row` in `crates/tools/src/definition.rs`:
+Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 
 | Row | Draws | Used by |
 | --- | --- | --- |

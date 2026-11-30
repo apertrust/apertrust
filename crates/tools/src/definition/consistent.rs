@@ -77,7 +77,7 @@ impl ProcessingDefinition {
     /// gestures and no amounts ([`ToolCursor`]).
     #[expect(
         clippy::too_many_lines,
-        reason = "one check per rule of a definition; #885 moves it and its helpers into definition/consistent.rs"
+        reason = "one check per rule of a definition, each a few lines, its helpers beside it"
     )]
     pub fn check(&self) -> Result<(), DefinitionError> {
         if !is_id(self.tool.id) {
