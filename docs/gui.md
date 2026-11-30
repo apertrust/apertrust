@@ -1442,7 +1442,7 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
 - **One dialog at a time.** A modal dialog asked while Settings' modeless window is open on the Mac closes Settings first, every change kept as it was made, and opens once it has gone (`AppDialogs::open`); elsewhere Settings is modal, and the actions that open a dialog rest under it.
 - **The choosers' parent.** The system's file and folder choosers rise from the open modal dialog's window (`AppDialogs::parent`), else the main window.
 - **What a task asks** comes back as `Output::Task(id, task::Asked)`, which `take_dialogs` hands the app as `Taken::tasks` and `Shell::task_asked` acts on; the jobs it started come first, taken before the frame's events are drained (`AppDialogs::started`).
-- **Adding a dialog:** a type implementing `Dialog` beside its content's tool, its outputs a variant of `dialog_host::Output`, handled in `take_dialogs`; opened with `AppDialogs::open` from an action in `run_action`; tested through `dialog_host::draw` and, for the app, the `FakeHost` of `dialog_host/testing.rs`. Never an `egui::Modal`.
+- **Adding a dialog:** a type implementing `Dialog` beside its content's tool, its outputs a variant of `dialog_host::Output`, handled in `take_dialogs`; opened with `AppDialogs::open` from an action in `run_action`; tested through `dialog_host::draw` and, for the app, the `FakeHost` of `testing/dialog_host.rs`. Never an `egui::Modal`.
 
 ### The alerts
 
@@ -5642,7 +5642,7 @@ show_selected = false       # from Phase 3
   - the models the shell draws from: the layouts' cells, the selection's rules and the workspaces, the Tools panel's layout among them (the defaults equal to decision 38's lists, a workspace's file read, and written whole (step 4), a new tool placed by its neighbour in its default tab or hidden where the workspace lacks it, a tool in no tab hidden, Export never hidden, unknown ids kept in place, no section twice in one tab, a section drawn once a frame though it sits in several tabs, as Scopes do, the search's matches; decisions 83 and 96);
   - the actions registry (no default shortcut used twice in one scope);
   - settings migrations;
-  - the mirror, fed event sequences (`crates/app/src/mirror.rs`).
+  - the mirror, fed event sequences (`crates/app/src/mirror/tests.rs`).
 - **Interaction tests** with `egui_kittest`, which finds widgets through AccessKit by role and label: drag a slider, type a value, press a shortcut, then check the command the app emitted. A section's move, float and dock emit no command on the edit, the Scopes request aside, which follows whether Scopes are shown, and leave the sidecar, the history and the render as they were (decision 83). A dialog's content is tested in a harness of its own, and the app's tests check which dialog the action opens through a recording host (decision 41). The windows, their modality and the system's alerts are checked by hand on each platform, since they do not run headless.
 - **Snapshot tests** of the gallery in every built-in theme and in the pseudo-locale.
   - They render through wgpu on CI's software GPU (decision 7), with a small image tolerance.
