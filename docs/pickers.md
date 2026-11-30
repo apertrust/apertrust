@@ -675,7 +675,7 @@ darktable's color picker utility (`src/libs/colorpicker.c`, in the darkroom's le
 | `PickerButton`, the picker's marks, the patches (`Patches`), the Colour picker's rows | `apertrust-ui`'s components, in the gallery |
 | The quads and rows drawn | The app's `tools.rs` |
 | The picker's mirror, its marks and commands on the photo, focus, the viewer bar's words, the live region, each tool's last patch and a pick's measured settings (`Picked`) | The app's `pickers.rs`, drawn from its Viewer |
-| The tools' settings kept and their rows | The app's `settings.rs` (`ToolSettings`) and `tools.rs` |
+| The tools' settings kept and their rows | The app's `settings/tool.rs` (`ToolSettings`) and `tools.rs` |
 | The Colour picker tool | The app's `colour_picker` module (planned) |
 | A one-shot pick: `Region::pressed`; `PickerCommand::Once` | `apertrust-tools`' `pick`; the session's `session/pickers.rs` |
 | The label on the area and the pointer's badge | `apertrust-ui`'s `overlay` (`Overlay::mark_label`, `icon` and `badge`) and the app's `pickers.rs` |
