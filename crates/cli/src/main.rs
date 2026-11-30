@@ -41,13 +41,12 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_engine::settings::{self as engine, Flags};
 use apertrust_export::Places;
 use apertrust_export::settings::{self as export_settings, FileFormat};
-use apertrust_export::size::Request;
 use apertrust_plugin::Operation;
 use apertrust_tools::ProcessingTool;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
 use crate::edit::{EditArgs, FlagOrder, edit};
-use crate::export::{Sizes, export_all, export_preset, format_with_options};
+use crate::export::format_with_options;
 use crate::preview::{PreviewOptions, preview};
 
 mod beside;
@@ -195,10 +194,6 @@ fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Ite
     ]
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the CLI's start, then one arm per command, each handing its flags to the command's module"
-)]
 fn main() -> Result<()> {
     if apertrust_base::log::version_asked() {
         let program = apertrust_base::program!();
@@ -356,56 +351,7 @@ fn main() -> Result<()> {
             png.as_deref(),
             engine(&store(), adapter, backend),
         )),
-        Command::Export(export::Args {
-            files,
-            output,
-            preset,
-            width,
-            height,
-            hq,
-            upscale,
-            flags,
-            skips,
-            adapter,
-            backend,
-            runs,
-            tile,
-        }) => {
-            let mut store = store();
-            if let Some(name) = &preset {
-                let presets = folders.as_ref().map(|folders| folders.presets("export"));
-                let settings = export_preset(name, presets.as_deref())?;
-                export_settings::apply_preset(&mut store, &settings);
-            }
-            let engine = engine(&store, adapter, backend);
-            let sizes = Sizes {
-                width,
-                height,
-                hq,
-                upscale,
-            };
-            let request = sizes.request(preset.is_some().then_some(&store));
-            if let Some(name) = &preset {
-                let Request { width, height, .. } = request;
-                let (upscale, hq) = (request.upscale, request.high_quality);
-                let scale = request.scale.as_deref().unwrap_or("none");
-                tracing::debug!(
-                    target: "settings",
-                    "--preset {name}: size {width} × {height} px, scale {scale}, upscale {upscale}, high quality {hq}"
-                );
-            }
-            export_all(
-                &files,
-                output.as_deref(),
-                &request,
-                &store,
-                &flags,
-                &skips,
-                engine,
-                runs.map(|runs| runs.max(1)),
-                tile,
-            )
-        }
+        Command::Export(args) => export::run(args, store(), folders.as_ref(), engine),
     }
 }
 
