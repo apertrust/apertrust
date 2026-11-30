@@ -21,7 +21,7 @@ use super::*;
 #[test]
 fn the_browser_bar_s_choices_change_the_grid_and_survive_a_new_shell() {
     use apertrust_ui::components::{Sort, SortKey, ThumbnailSize};
-    let folder = settings::testing::Folder::new("grid-kept");
+    let folder = crate::testing::settings::Folder::new("grid-kept");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
@@ -79,7 +79,7 @@ fn the_browser_bar_s_choices_change_the_grid_and_survive_a_new_shell() {
 #[test]
 fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     use apertrust_ui::components::{ThumbnailSize, browser_height};
-    let folder = settings::testing::Folder::new("grid-rows");
+    let folder = crate::testing::settings::Folder::new("grid-rows");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
@@ -325,7 +325,7 @@ fn the_tools_panel_at_the_left_is_photographed() {
 /// actions move it back.
 #[test]
 fn the_tools_panel_s_options_move_it_left_and_right() {
-    let folder = settings::testing::Folder::new("panel-position");
+    let folder = crate::testing::settings::Folder::new("panel-position");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let settings = Settings {
         panel_width: Some(400.0),
@@ -400,7 +400,7 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
 /// why, as a Settings row does, and running one changes nothing (decision 43).
 #[test]
 fn a_tools_panel_position_given_by_conf_cannot_be_changed() {
-    let folder = settings::testing::Folder::new("panel-position-given");
+    let folder = crate::testing::settings::Folder::new("panel-position-given");
     let given = settings::overrides(&["tools_panel.position=left".to_owned()]).unwrap();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
     let mut harness = window(&settings, 30);
@@ -524,7 +524,7 @@ fn every_browser_bar_choice_is_an_action() {
 
 #[test]
 fn the_scopes_view_and_whether_they_are_open_survive_a_new_shell() {
-    let folder = settings::testing::Folder::new("scopes-kept");
+    let folder = crate::testing::settings::Folder::new("scopes-kept");
     let mut harness = side(&folder);
     harness.run();
     harness

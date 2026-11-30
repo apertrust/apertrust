@@ -223,63 +223,12 @@ fn graph(
     ui.add_enabled_ui(enabled, |ui| scopes.show(ui)).inner
 }
 
-/// What tests of the scopes share.
-#[cfg(test)]
-pub mod testing {
-    use std::sync::Arc;
-
-    use apertrust_engine::scopes::{
-        BINS, CELLS, COLUMNS, Histogram, LEVELS, Totals, Vectorscope, Waveform,
-    };
-    use apertrust_engine::session::Reading;
-
-    /// A reading of a frame of 60,000 pixels, 6 of them clipped black and 3,000 white,
-    /// with the histogram, the waveform or the vectorscope as asked, each channel's counts
-    /// flat, and the vectorscope's every cell azure.
-    pub fn reading(histogram: bool, waveform: bool, vectorscope: bool) -> Reading {
-        let flat = |n: usize, at: u32| vec![at; n];
-        Reading {
-            through: 7,
-            width: 300,
-            height: 200,
-            totals: Totals {
-                pixels: 60_000,
-                shadows: 6,
-                highlights: 3_000,
-            },
-            histogram: histogram.then(|| Histogram {
-                red: flat(BINS, 1),
-                green: flat(BINS, 2),
-                blue: flat(BINS, 3),
-                luminance: flat(BINS, 4),
-            }),
-            waveform: waveform.then(|| Waveform {
-                columns: COLUMNS,
-                levels: LEVELS,
-                red: flat(COLUMNS * LEVELS, 5),
-                green: flat(COLUMNS * LEVELS, 6),
-                blue: flat(COLUMNS * LEVELS, 7),
-                luminance: flat(COLUMNS * LEVELS, 8),
-            }),
-            vectorscope: vectorscope.then(|| {
-                Box::new(Vectorscope {
-                    size: CELLS,
-                    counts: flat(CELLS * CELLS, 9),
-                    colours: Arc::from(vec![[0, 136, 255]; CELLS * CELLS]),
-                })
-            }),
-            gpu_ms: f64::NAN,
-            latency_ms: 1.0,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use apertrust_engine::scopes::{BINS, CELLS, COLUMNS, LEVELS, Totals};
 
-    use super::testing::reading;
     use super::*;
+    use crate::testing::scopes::reading;
 
     #[test]
     fn the_totals_are_asked_while_the_section_is_there_and_the_graph_while_it_is_open() {

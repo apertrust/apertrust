@@ -1129,7 +1129,7 @@ mod tests {
     /// unturned, whatever option the tool keeps; on again, as the option says.
     #[test]
     fn orientation_turned_off_shows_the_photo_unturned() {
-        let mut values = crate::mirror::tests::mirror().values.clone();
+        let mut values = crate::testing::mirror::mirror().values.clone();
         let image = ImageContext::full(84, 62);
         let cw = turn_bits(0);
         let state = (values.tools.iter_mut())

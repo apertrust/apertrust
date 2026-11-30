@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::testing::mirror::{Live, mirror, photo, report, scratch};
 use apertrust_engine::session::{ControlValue, Mark};
 
 /// The save state at `t` plus `seconds`.
@@ -221,7 +222,7 @@ fn while_a_photo_opens_what_an_earlier_open_left_is_dropped() {
     assert!(!opening.stale(&failed(5)));
     assert!(!opening.stale(&Event::Failed(SessionError::Stopped)));
     // A reading of the photo left, counted before it closed.
-    let reading = || Event::Scopes(crate::scopes::testing::reading(true, false, false));
+    let reading = || Event::Scopes(crate::testing::scopes::reading(true, false, false));
     assert!(opening.stale(&reading()));
     // Once it is open, everything is its own.
     let open = PhotoState::Open(Box::new(photo(5)));
@@ -326,63 +327,6 @@ fn a_value_set_stays_until_a_report_includes_it() {
 
 // Feeding `apply` event sequences: the mirror and the reactions it returns.
 
-pub(crate) fn photo(open: u64) -> Photo {
-    Photo {
-        path: PathBuf::from("/photos/a.ARW"),
-        open,
-        camera: String::new(),
-        width: 84,
-        height: 62,
-        view_only: None,
-        exposure_time: None,
-        aperture: None,
-        focal_length: None,
-        exif: Box::default(),
-        format: "ARW".to_owned(),
-        file_size: 0,
-        sensor: [0, 0],
-        image: Box::new(ImageContext::full(84, 62)),
-    }
-}
-
-/// The exposure tool with Exposure at `exposure`, reported after `through` commands.
-pub(crate) fn report(exposure: f32, through: u64) -> Values {
-    use apertrust_engine::session::{ControlState, ToolState};
-    Values {
-        tools: vec![ToolState {
-            tool: "exposure",
-            always_on: false,
-            off: false,
-            enabled: true,
-            edited: exposure != 0.0,
-            hidden: false,
-            controls: vec![ControlState {
-                control: "exposure",
-                value: ControlValue::Number(exposure),
-                default: ControlValue::Number(0.0),
-                mark: None,
-                available: true,
-                options: Vec::new(),
-                range: None,
-                visible: true,
-                label_value: None,
-            }],
-            presets: Vec::new(),
-            views: Vec::new(),
-            computed: Vec::new(),
-            readouts: Vec::new(),
-            actions: Vec::new(),
-            warnings: Vec::new(),
-        }],
-        settings: Vec::new(),
-        edited: exposure != 0.0,
-        through,
-        extent: [84, 62],
-        live: true,
-        styles: Vec::new(),
-    }
-}
-
 fn set_exposure(value: f32) -> Pending {
     Pending::Control {
         tool: "exposure",
@@ -394,10 +338,6 @@ fn set_exposure(value: f32) -> Pending {
 /// The Exposure the widgets show.
 fn shown(mirror: &Mirror) -> ControlValue {
     mirror.values.tools[0].controls[0].value.clone()
-}
-
-pub(crate) fn mirror() -> Mirror {
-    Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None))
 }
 
 /// A change sent as `number`, as the app sends it: shown at once, and the edit not
@@ -726,7 +666,7 @@ fn a_toggle_pressed_twice_before_the_answer_goes_back() {
     // R and an Undo in one turn: no `Rating`, the history through it lets it go.
     press(&mut m, Rate::Reject, 8);
     assert_eq!(m.rateable(), Some(rated(2, true, 1)));
-    m.apply(Event::History(crate::history::tests::history(
+    m.apply(Event::History(crate::testing::history::history(
         9,
         Vec::new(),
         None,
@@ -787,7 +727,7 @@ fn a_failed_open_is_the_photo_s_and_a_failure_later_is_the_viewer_s() {
     // With a photo open, a failure is for the Viewer; a scopes failure shows
     // nothing, never the frame.
     m.apply(Event::Opened(photo(5)));
-    let reading = crate::scopes::testing::reading(true, false, false);
+    let reading = crate::testing::scopes::reading(true, false, false);
     m.apply(Event::Scopes(reading));
     m.apply(Event::Failed(SessionError::Scopes("no staging".to_owned())));
     assert_eq!(m.failure, None);
@@ -801,10 +741,10 @@ fn a_job_s_progress_to_its_end_asks_the_jobs_window_to_follow() {
     use apertrust_engine::session::JobEvent;
     use apertrust_ui::components::JobPhase;
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
-    let id = jobs::tests::ids(1)[0];
+    let id = crate::testing::jobs::ids(1)[0];
     let mut m = mirror();
     // A job the user started opens the window; its progress and its end update it.
-    let added = jobs::tests::added(id, Queue::UserExport, Some(7));
+    let added = crate::testing::jobs::added(id, Queue::UserExport, Some(7));
     assert_eq!(m.apply(added), [Reaction::Jobs(jobs::Show::Open)]);
     let progress = Event::Job {
         event: JobEvent::Progress {
@@ -816,12 +756,12 @@ fn a_job_s_progress_to_its_end_asks_the_jobs_window_to_follow() {
     };
     assert_eq!(m.apply(progress), [Reaction::Jobs(jobs::Show::Update)]);
     assert_eq!(m.jobs.view(&words)[0].phase, JobPhase::Queued);
-    let ended = jobs::tests::ended(id, State::Finished, None);
+    let ended = crate::testing::jobs::ended(id, State::Finished, None);
     assert_eq!(m.apply(ended), [Reaction::Jobs(jobs::Show::Update)]);
     assert_eq!(m.jobs.view(&words)[0].phase, JobPhase::Finished);
     // A system job turns the spinner and never opens the window.
-    let other = jobs::tests::ids(1)[0];
-    let thumbnails = jobs::tests::added(other, Queue::SystemBackground, None);
+    let other = crate::testing::jobs::ids(1)[0];
+    let thumbnails = crate::testing::jobs::added(other, Queue::SystemBackground, None);
     assert_eq!(m.apply(thumbnails), [Reaction::Jobs(jobs::Show::Update)]);
 }
 
@@ -830,9 +770,9 @@ fn the_engine_stopping_ends_the_jobs_and_the_open_under_way() {
     use apertrust_engine::jobs::Queue;
     use apertrust_ui::components::JobPhase;
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
-    let id = jobs::tests::ids(1)[0];
+    let id = crate::testing::jobs::ids(1)[0];
     let mut m = mirror();
-    m.apply(jobs::tests::added(id, Queue::UserExport, Some(1)));
+    m.apply(crate::testing::jobs::added(id, Queue::UserExport, Some(1)));
     m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
     let reactions = m.apply(Event::Failed(SessionError::Stopped));
     assert_eq!(reactions, [Reaction::Jobs(jobs::Show::Update)]);
@@ -844,7 +784,7 @@ fn the_engine_stopping_ends_the_jobs_and_the_open_under_way() {
 
 #[test]
 fn a_refused_try_again_leaves_nothing_for_quitting_to_wait_for() {
-    let id = jobs::tests::ids(1)[0];
+    let id = crate::testing::jobs::ids(1)[0];
     let mut m = mirror();
     // Try again sent as command 5, which quitting waits for until its job is added.
     m.jobs.starting(5);
@@ -1049,13 +989,13 @@ fn with_no_photo_every_tool_is_untouched_and_takes_no_edit() {
 /// same batch.
 #[test]
 fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
-    use crate::history::tests::{history, step};
+    use crate::testing::history::{history, step};
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(1.5, 1)));
     let steps = vec![step(1, &["exposure"], None)];
     m.apply(Event::History(history(1, steps, None, None)));
-    m.apply(Event::Scopes(crate::scopes::testing::reading(
+    m.apply(Event::Scopes(crate::testing::scopes::reading(
         true, false, false,
     )));
     assert_eq!(m.shown(), Shown::Photo { editable: true });
@@ -1091,7 +1031,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
     // What the photo left still sends changes nothing shown.
     m.apply(Event::Values(report(3.0, 2)));
     m.apply(Event::History(history(2, Vec::new(), None, None)));
-    m.apply(Event::Scopes(crate::scopes::testing::reading(
+    m.apply(Event::Scopes(crate::testing::scopes::reading(
         false, true, false,
     )));
     assert!(held(&m));
@@ -1201,7 +1141,7 @@ fn stepping_on_holds_the_facts_of_the_latest_photo_whose_metadata_came() {
 /// switch, are drawn as live, taking no edit; after it, read-only until it is live.
 #[test]
 fn the_next_photo_s_values_not_yet_live_are_drawn_plain_until_held_plain() {
-    use crate::history::tests::{history, step};
+    use crate::testing::history::{history, step};
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(1.5, 1)));
@@ -1286,7 +1226,7 @@ fn a_failed_open_leaves_no_photo_in_the_tools_panel() {
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(1.5, 1)));
-    m.apply(Event::Scopes(crate::scopes::testing::reading(
+    m.apply(Event::Scopes(crate::testing::scopes::reading(
         true, false, false,
     )));
     m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
@@ -1346,7 +1286,7 @@ fn reset_is_available_while_a_default_tool_is_not_applied() {
 /// photo's later values and jobs that are no exports change nothing.
 #[test]
 fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_an_export_ends() {
-    use crate::history::tests::{history, step};
+    use crate::testing::history::{history, step};
     use apertrust_engine::jobs::{Queue, State};
 
     let steps = |ids: &[u64]| {
@@ -1420,18 +1360,26 @@ fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_a
     let other = m.preview_generation();
 
     // An export ending, finished or cancelled, once each.
-    let ids = jobs::tests::ids(2);
-    m.apply(jobs::tests::added(ids[0], Queue::UserExport, Some(1)));
+    let ids = crate::testing::jobs::ids(2);
+    m.apply(crate::testing::jobs::added(
+        ids[0],
+        Queue::UserExport,
+        Some(1),
+    ));
     assert_eq!(m.preview_generation(), other);
-    m.apply(jobs::tests::ended(ids[0], State::Finished, None));
+    m.apply(crate::testing::jobs::ended(ids[0], State::Finished, None));
     assert_eq!(m.preview_generation(), other + 1);
-    m.apply(jobs::tests::added(ids[1], Queue::UserExport, Some(2)));
-    m.apply(jobs::tests::ended(ids[1], State::Cancelled, None));
+    m.apply(crate::testing::jobs::added(
+        ids[1],
+        Queue::UserExport,
+        Some(2),
+    ));
+    m.apply(crate::testing::jobs::ended(ids[1], State::Cancelled, None));
     assert_eq!(m.preview_generation(), other + 2);
     // An end reported again, or of a job never added, counts nothing.
-    m.apply(jobs::tests::ended(ids[1], State::Cancelled, None));
-    m.apply(jobs::tests::ended(
-        jobs::tests::ids(3)[2],
+    m.apply(crate::testing::jobs::ended(ids[1], State::Cancelled, None));
+    m.apply(crate::testing::jobs::ended(
+        crate::testing::jobs::ids(3)[2],
         State::Finished,
         None,
     ));
@@ -1444,7 +1392,7 @@ fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_a
 /// closes or an open fails.
 #[test]
 fn the_mirror_keeps_the_photo_s_latest_history() {
-    use crate::history::tests::{history, step};
+    use crate::testing::history::{history, step};
     use apertrust_engine::session::{Move, StepId};
 
     let one = |through, undo| {
@@ -1824,7 +1772,7 @@ fn a_second_open_drops_the_first_one_s_late_events_and_a_failure_says_so() {
 #[test]
 fn the_folder_s_reading_turns_the_spinner_but_never_opens_the_jobs_window() {
     let mut m = mirror();
-    let job = crate::jobs::tests::ids(1)[0];
+    let job = crate::testing::jobs::ids(1)[0];
     let added = Event::Job {
         event: JobEvent::Added {
             job,
@@ -2117,102 +2065,6 @@ fn a_not_live_refusal_shows_nothing_and_a_late_failure_ends_the_open() {
     assert_eq!(m.saving.state(Instant::now()), SaveState::None);
 }
 
-/// A real session on the test's GPU, its raws synthetic (`session::testing`), whose
-/// events the mirror takes in as the app does; `None` with no adapter.
-pub(crate) struct Live {
-    pub(crate) session: apertrust_engine::session::Session,
-    /// The session's device, which draws its frames as the window does.
-    pub(crate) gpu: apertrust_engine::gpu::GpuContext,
-    wakes: std::sync::mpsc::Receiver<()>,
-    pub(crate) mirror: Mirror,
-    /// What the Tools panel showed, whether a picture, and the photo's path, after each
-    /// event, a state shown again left out.
-    seen: Vec<(Shown, bool, Option<PathBuf>)>,
-}
-
-impl Live {
-    pub(crate) fn start() -> Option<Live> {
-        use apertrust_engine::gpu::{GpuContext, GpuOptions};
-        let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
-            eprintln!("no GPU adapter: a session needs one");
-            return None;
-        };
-        let (woken, wakes) = std::sync::mpsc::channel();
-        let session = apertrust_engine::session::testing::start(
-            gpu.clone(),
-            apertrust_operations::OPERATIONS,
-            apertrust_tools::TOOLS,
-            "0.4.0+12~g1a2b3c4",
-            move || {
-                let _ = woken.send(());
-            },
-        );
-        session.send(apertrust_engine::session::Command::Resize {
-            width: 64,
-            height: 48,
-        });
-        Some(Live {
-            session,
-            gpu,
-            wakes,
-            mirror: mirror(),
-            seen: Vec::new(),
-        })
-    }
-
-    /// Asks for the photo at `path`, as the app does.
-    pub(crate) fn open(&mut self, path: &Path) -> u64 {
-        let command = apertrust_engine::session::Command::Open(path.to_owned());
-        let open = self.session.send(command);
-        self.mirror.opening(path.to_owned(), open, Instant::now());
-        open
-    }
-
-    /// Takes in the session's events until the photo is live with its first frame.
-    pub(crate) fn until_live(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(600);
-        while !(self.mirror.live() && self.mirror.frame.is_some()) {
-            assert!(Instant::now() < deadline, "live in time: {:?}", self.seen);
-            let _ = self.wakes.recv_timeout(Duration::from_millis(50));
-            for event in self.session.events() {
-                self.mirror.apply(event);
-                let m = &self.mirror;
-                let state = (
-                    m.shown(),
-                    m.picture().is_some(),
-                    m.photo.path().map(Path::to_owned),
-                );
-                if self.seen.last() != Some(&state) {
-                    self.seen.push(state);
-                }
-            }
-        }
-    }
-
-    /// Takes in the session's events until `done` holds of the mirror.
-    pub(crate) fn until(&mut self, done: impl Fn(&Mirror) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(600);
-        while !done(&self.mirror) {
-            assert!(
-                Instant::now() < deadline,
-                "in time: {:?}",
-                self.mirror.history
-            );
-            let _ = self.wakes.recv_timeout(Duration::from_millis(50));
-            for event in self.session.events() {
-                self.mirror.apply(event);
-            }
-        }
-    }
-
-    /// Exposure's `control` as the session last reported it.
-    fn exposure(&self, control: &str) -> Option<ControlValue> {
-        let state = (self.mirror.values.tools.iter()).find(|m| m.tool == "exposure")?;
-        let shown = state.controls.iter().find(|c| c.control == control)?;
-        Some(shown.value.clone())
-    }
-}
-
 /// Through a real session: a photo's steps, saved in its sidecar (step 9.5), are in the
 /// History tab again once it is opened again, after another photo, each a line of its
 /// own, the end on the last.
@@ -2394,15 +2246,6 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
     );
     drop(harness);
     let _ = std::fs::remove_dir_all(&folder);
-}
-
-/// A folder of the test's own, emptied first.
-pub(crate) fn scratch(name: &str) -> PathBuf {
-    let folder =
-        std::env::temp_dir().join(format!("apertrust-mirror-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
-    folder
 }
 
 /// Through a real session (decision 77): the picture, the values read-only, then live

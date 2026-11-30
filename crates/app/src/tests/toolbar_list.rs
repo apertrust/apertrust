@@ -22,7 +22,7 @@ use super::*;
 /// workspace switches it (decision 92).
 #[test]
 fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
-    let folder = settings::testing::Folder::new("toolbar-switching");
+    let folder = crate::testing::settings::Folder::new("toolbar-switching");
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     assert!(on_toolbar(&harness, "Import…").is_some());
@@ -62,8 +62,8 @@ fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
 /// applies, and with several photos selected its name says how many.
 #[test]
 fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
+    use crate::testing::mirror::{photo, report};
     use apertrust_engine::session::Selection;
-    use mirror::tests::{photo, report};
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     let enabled = |harness: &Harness<'static, Bench>, name: &str| {
@@ -133,14 +133,14 @@ fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
 /// F6 skips it for the next region (decision 92).
 #[test]
 fn f6_lands_on_the_list_s_first_control_or_skips_an_empty_toolbar() {
-    let folder = settings::testing::Folder::new("toolbar-f6");
+    let folder = crate::testing::settings::Folder::new("toolbar-f6");
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     show_toolbar(&mut harness, &folder, &["settings", "undo"]);
     harness.key_press(Key::F6);
     harness.run();
     assert_eq!(focused_name(&harness), "Settings");
-    let folder = settings::testing::Folder::new("toolbar-f6-empty");
+    let folder = crate::testing::settings::Folder::new("toolbar-f6-empty");
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     show_toolbar(&mut harness, &folder, &[]);
@@ -156,7 +156,7 @@ fn f6_lands_on_the_list_s_first_control_or_skips_an_empty_toolbar() {
 /// from it.
 #[test]
 fn a_list_without_the_menu_button_still_draws_it_first() {
-    let folder = settings::testing::Folder::new("toolbar-no-menu-button");
+    let folder = crate::testing::settings::Folder::new("toolbar-no-menu-button");
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
     show_toolbar(&mut harness, &folder, &["import", "undo"]);
@@ -183,7 +183,7 @@ fn a_list_without_the_menu_button_still_draws_it_first() {
 #[test]
 fn an_old_file_s_menu_button_draws_nothing_where_it_stands() {
     let list = ["import", "menu-button", "undo"];
-    let folder = settings::testing::Folder::new("toolbar-old-menu-button");
+    let folder = crate::testing::settings::Folder::new("toolbar-old-menu-button");
     for os in [OperatingSystem::Nix, OperatingSystem::Mac] {
         let mut harness = bench(os);
         harness.run();

@@ -662,7 +662,7 @@ mod tests {
     use apertrust_ui::Locale;
 
     use super::*;
-    use crate::settings::testing::Folder;
+    use crate::testing::settings::Folder;
 
     const RADEON: &str = "AMD Radeon 780M Graphics";
 

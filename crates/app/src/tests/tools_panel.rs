@@ -41,7 +41,7 @@ fn the_default_workspace_s_tabs_are_where_the_tests_choose_them() {
 
 #[test]
 fn with_no_photo_every_edit_tab_draws_its_tools_and_scopes_disabled_at_defaults() {
-    let folder = settings::testing::Folder::new("panel-no-photo");
+    let folder = crate::testing::settings::Folder::new("panel-no-photo");
     let mut harness = editing(&folder);
     for tab in (ADJUST..HISTORY).filter(|tab| default_enabled()[*tab]) {
         harness.state_mut().shell.panel_tab = tab;
@@ -59,7 +59,7 @@ fn with_no_photo_every_edit_tab_draws_its_tools_and_scopes_disabled_at_defaults(
 /// its slider not drawn.
 #[test]
 fn a_processing_tool_is_drawn_closed_at_first() {
-    let folder = settings::testing::Folder::new("panel-closed-at-first");
+    let folder = crate::testing::settings::Folder::new("panel-closed-at-first");
     let mut harness = editing(&folder);
     let fresh = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     harness.state_mut().shell = fresh;
@@ -300,7 +300,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let folder = settings::testing::Folder::new("switching");
+    let folder = crate::testing::settings::Folder::new("switching");
     let files = folder.0.join("workspaces");
     std::fs::create_dir_all(&files).expect("made");
     let own = "name = \"Portraits\"\n[[tabs]]\nid = \"photos\"\n\
@@ -406,7 +406,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let folder = settings::testing::Folder::new("workspace-given");
+    let folder = crate::testing::settings::Folder::new("workspace-given");
     let given = settings::overrides(&["workspace=essentials".to_owned()]).expect("read");
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
     let mut shell = Shell {
@@ -456,7 +456,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
 fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
     let ctx = egui::Context::default();
     for old in ["optics", "base", "detail", "raw"] {
-        let folder = settings::testing::Folder::new(&format!("moved-tab-{old}"));
+        let folder = crate::testing::settings::Folder::new(&format!("moved-tab-{old}"));
         let text = format!("version = 1\n\n[edit]\ntab = \"{old}\"\n");
         std::fs::write(folder.settings(), text).expect("written");
         let state = folder.0.join("state.toml");

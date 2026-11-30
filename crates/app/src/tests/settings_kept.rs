@@ -85,7 +85,7 @@ struct Kept {
 
 #[test]
 fn the_theme_and_the_language_survive_a_new_shell() {
-    let folder = settings::testing::Folder::new("survive");
+    let folder = crate::testing::settings::Folder::new("survive");
     let windows = OperatingSystem::Windows;
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, windows);
@@ -137,7 +137,7 @@ fn the_theme_and_the_language_survive_a_new_shell() {
 /// opens with them, as the next start does.
 #[test]
 fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
-    let folder = settings::testing::Folder::new("import-folders");
+    let folder = crate::testing::settings::Folder::new("import-folders");
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     let mut harness = Harness::builder()
@@ -191,7 +191,7 @@ fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
 /// next start does (decision 114).
 #[test]
 fn open_import_from_settings_reaches_the_file_and_the_next_import() {
-    let folder = settings::testing::Folder::new("import-window");
+    let folder = crate::testing::settings::Folder::new("import-window");
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     let mut harness = Harness::builder()
@@ -235,7 +235,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
     use apertrust_tools::ProcessingTool as _;
     use apertrust_tools::testing::Sample;
 
-    let folder = settings::testing::Folder::new("groups");
+    let folder = crate::testing::settings::Folder::new("groups");
     let windows = OperatingSystem::Windows;
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, windows);

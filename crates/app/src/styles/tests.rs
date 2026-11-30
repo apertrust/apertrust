@@ -26,7 +26,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-use crate::mirror::tests::{mirror, photo, report, scratch};
+use crate::testing::mirror::{mirror, photo, report, scratch};
 
 /// The built-in tool `id`.
 fn tool(id: &str) -> &'static dyn ProcessingTool {
@@ -37,7 +37,7 @@ fn tool(id: &str) -> &'static dyn ProcessingTool {
 
 /// `id` at its defaults, as presets' tests make a tool's state.
 fn untouched(id: &str) -> ToolState {
-    crate::presets::tests::state_of(tool(id))
+    crate::testing::presets::state_of(tool(id))
 }
 
 /// `id` with its number control `control` at `value`, kept, as a slider leaves it; a
@@ -266,7 +266,7 @@ fn dialog(
             apertrust_ui::install(ctx, Theme::builtin(which));
             apertrust_ui::set_locale(ctx, Locale::EnGb);
         });
-    crate::presets::tests::drawn(builder, crate::presets::Sheet(dialog))
+    crate::testing::presets::drawn(builder, crate::presets::Sheet(dialog))
 }
 
 fn touched_lines() -> Vec<Line> {

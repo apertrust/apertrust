@@ -173,7 +173,7 @@ fn tool_on(
                     .retire(&bench.previews, bench.opened.as_deref());
                 let shown = bench.shown.clone();
                 // As the Photos tab gives every utility its context.
-                let mirror = crate::mirror::tests::mirror();
+                let mirror = crate::testing::mirror::mirror();
                 let (words, mut commands) = (apertrust_ui::translator(ui.ctx()), Vec::new());
                 let mut cx = crate::utility::Context {
                     mirror: Some(&mirror),
@@ -183,7 +183,7 @@ fn tool_on(
                 };
                 let options = bench.options.then(|| {
                     let keymap = crate::actions::Keymap::defaults(ui.ctx().os());
-                    let state = crate::actions::tests::everything();
+                    let state = crate::testing::actions::everything();
                     crate::menus::options(ui.ctx(), ID, &keymap, &state)
                 });
                 let head = crate::tools::Head {
@@ -965,7 +965,8 @@ fn the_settings_become_the_session_s_export_settings() {
 
 #[test]
 fn the_defaults_are_what_an_empty_store_holds_and_a_change_is_there_when_it_is_reopened() {
-    use crate::settings::{Keeper, Settings, testing::Folder};
+    use crate::settings::{Keeper, Settings};
+    use crate::testing::settings::Folder;
 
     let folder = Folder::new("export-reopened");
     let (mut keeper, settings) = Keeper::open(folder.storage());
@@ -1002,7 +1003,8 @@ fn the_defaults_are_what_an_empty_store_holds_and_a_change_is_there_when_it_is_r
 
 #[test]
 fn a_setting_conf_gives_is_what_the_tool_starts_with_and_only_the_other_change_is_kept() {
-    use crate::settings::{Keeper, Settings, overrides, testing::Folder};
+    use crate::settings::{Keeper, Settings, overrides};
+    use crate::testing::settings::Folder;
 
     let folder = Folder::new("export-conf");
     let given = overrides(&["export.size.mode=cm".to_owned()]).expect("a known key");

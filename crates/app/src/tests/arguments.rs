@@ -195,7 +195,7 @@ fn the_command_line_sets_settings_for_the_run_with_conf() {
 /// user data folder it names, created as the app starts.
 #[test]
 fn the_settings_are_kept_in_the_user_data_folder_the_command_line_names() {
-    let scratch = settings::testing::Folder::new("user-data");
+    let scratch = crate::testing::settings::Folder::new("user-data");
     let folder = scratch.0.join("dev");
     let line = [
         "--user-data-dir".into(),

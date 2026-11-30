@@ -1158,4 +1158,4 @@ pub fn waiting(ui: &mut Ui, t: &Theme, content: f32, failed: Option<&str>) -> bo
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

@@ -23,8 +23,8 @@ use super::*;
 /// the next frame.
 #[test]
 fn a_photo_opening_shows_its_values_disabled_until_it_is_live() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-opening");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-opening");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.opening(PathBuf::from("IMG_2041.ARW"), 2, Instant::now());
@@ -82,10 +82,10 @@ struct Opening {
     picture: Option<(u64, egui::TextureHandle)>,
 }
 
-fn opening_scene(folder: &settings::testing::Folder) -> Harness<'static, Opening> {
-    use crate::mirror::tests::photo;
+fn opening_scene(folder: &crate::testing::settings::Folder) -> Harness<'static, Opening> {
+    use crate::testing::mirror::photo;
     let (_, settings) = Keeper::open(folder.storage());
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     let asked = Instant::now();
     mirror.opening(PathBuf::from("IMG_2041.ARW"), 2, asked);
     // The camera's picture: a gradient, sky over ground.
@@ -197,7 +197,7 @@ fn opening_scene(folder: &settings::testing::Folder) -> Harness<'static, Opening
 /// with no Rendering… before a second, then with it (decision 77). Look at them.
 #[test]
 fn a_photo_opening_shows_its_picture_unmarked_then_rendering() {
-    let folder = settings::testing::Folder::new("opening-scene");
+    let folder = crate::testing::settings::Folder::new("opening-scene");
     let mut harness = opening_scene(&folder);
     harness.run();
     assert!(harness.query_by_label("Rendering…").is_none());
@@ -236,7 +236,7 @@ fn places_scene_at(
     zoom: zoom::Zoomed,
     before: Option<[u32; 2]>,
 ) -> Harness<'static, Places> {
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     mirror.opening(PathBuf::from("IMG_2041.ARW"), 2, Instant::now());
     mirror.apply(Event::OpenPreview(apertrust_engine::session::OpenPreview {
         open: 2,
@@ -335,7 +335,7 @@ fn values_come(harness: &mut Harness<'_, Places>, extent: [u32; 2]) {
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(Photo {
         path: PathBuf::from("IMG_2041.ARW"),
-        ..crate::mirror::tests::photo(2)
+        ..crate::testing::mirror::photo(2)
     }));
     mirror.apply(Event::Values(Values {
         live: false,

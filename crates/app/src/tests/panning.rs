@@ -599,7 +599,7 @@ fn a_zoom_draws_on_the_frame_of_its_input() {
 /// the drag; the drag's end brings the detail, drawn pixel for pixel.
 #[test]
 fn an_upstream_drag_draws_the_fitted_frame_enlarged_while_the_detail_is_pending() {
-    use crate::mirror::tests::{Live, scratch};
+    use crate::testing::mirror::{Live, scratch};
     use apertrust_engine::session::Command;
     use apertrust_engine::view::{View, ViewScale, place};
     use apertrust_tools::ControlValue;

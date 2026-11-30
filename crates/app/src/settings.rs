@@ -1543,59 +1543,5 @@ impl Keeper {
     }
 }
 
-/// What tests of settings share.
-#[cfg(test)]
-pub mod testing {
-    use std::path::PathBuf;
-
-    use apertrust_base::settings::{FileStorage, Storage};
-
-    /// A folder of a test's own, empty, removed when the test ends.
-    pub struct Folder(pub PathBuf);
-
-    impl Folder {
-        pub fn new(name: &str) -> Folder {
-            let path = std::env::temp_dir()
-                .join(format!("apertrust-settings-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).expect("a temporary folder");
-            Folder(path)
-        }
-
-        pub fn settings(&self) -> PathBuf {
-            self.0.join("settings.toml")
-        }
-
-        pub fn storage(&self) -> Box<dyn Storage> {
-            Box::new(FileStorage::new(self.settings()))
-        }
-
-        /// The names of the files in it, sorted.
-        pub fn files(&self) -> Vec<String> {
-            let mut names: Vec<String> = std::fs::read_dir(&self.0)
-                .expect("the folder")
-                .map(|e| {
-                    e.expect("an entry")
-                        .file_name()
-                        .to_string_lossy()
-                        .into_owned()
-                })
-                .collect();
-            names.sort();
-            names
-        }
-
-        pub fn text(&self) -> String {
-            std::fs::read_to_string(self.settings()).expect("the settings file")
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;

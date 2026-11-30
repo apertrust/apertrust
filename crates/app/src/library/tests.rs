@@ -20,7 +20,7 @@ use super::*;
 /// tool's, with its own ⋯ items, its page through its `UtilityTool`. Returns what it
 /// asked for.
 fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
-    let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
+    let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
     let mut cx = Context {
         mirror: Some(&mirror),

@@ -27,18 +27,18 @@ use super::*;
 fn the_start_window_shows_at_the_start_with_nothing_to_open() {
     let kept = last(None);
     let starts = |last: Option<&recents::Last>, on: bool| {
-        let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+        let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
         reopen(last, on, &mut m, &mut sender(&mut sent));
         shows_start(opened(&m), false, false, false)
     };
     assert!(starts(None, true), "nothing kept");
     assert!(starts(Some(&kept), false), "reopen off");
     assert!(!starts(Some(&kept), true), "what was open last reopening");
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let alone = vec![PathBuf::from("/photos/a.ARW")];
     open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut Vec::new()));
     assert!(!shows_start(opened(&m), false, false, false));
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     open_folder(
         PathBuf::from("/photos"),
         &mut m,
@@ -47,7 +47,7 @@ fn the_start_window_shows_at_the_start_with_nothing_to_open() {
     assert!(!shows_start(opened(&m), false, false, false));
     // The command line's paths or Finder's files, looked at off this thread, then
     // refused.
-    let nothing = opened(&mirror::tests::mirror());
+    let nothing = opened(&crate::testing::mirror::mirror());
     assert!(!shows_start(nothing, true, false, false));
     assert!(!shows_start(nothing, false, true, false));
     assert!(shows_start(nothing, false, false, false));
@@ -212,8 +212,8 @@ fn the_window_leaves_full_screen_and_maximised_before_it_takes_the_start_size() 
 /// `App::start_frame` draws its live region (decision 104).
 #[test]
 fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
-    let mut mirror = crate::mirror::tests::mirror();
-    mirror.apply(Event::Opened(crate::mirror::tests::photo(1)));
+    let mut mirror = crate::testing::mirror::mirror();
+    mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
     let picker = PickerRef::Tool {
         tool: "temperature",
         picker: "spot",
@@ -262,8 +262,8 @@ fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
 #[test]
 fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
     let words = Translator::new(Locale::EnGb);
-    let mut mirror = crate::mirror::tests::mirror();
-    mirror.apply(Event::Opened(crate::mirror::tests::photo(1)));
+    let mut mirror = crate::testing::mirror::mirror();
+    mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     let picker = PickerRef::Tool {
         tool: "temperature",

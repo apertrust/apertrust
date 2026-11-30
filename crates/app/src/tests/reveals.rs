@@ -23,7 +23,7 @@ use super::*;
 /// gone again once another tab is chosen (decision 96).
 #[test]
 fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it() {
-    let folder = settings::testing::Folder::new("no-collections");
+    let folder = crate::testing::settings::Folder::new("no-collections");
     // Every tool seen, so none is placed as new: Collections is in no tab.
     let seen: Vec<String> = layout::known()
         .iter()
@@ -101,7 +101,7 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("photos"));
     assert!(shell.section_open(metadata));
     assert_eq!(shell.reveal, Some(metadata::ID));
-    let folder = settings::testing::Folder::new("show-in-metadata");
+    let folder = crate::testing::settings::Folder::new("show-in-metadata");
     let mut shell = essentials(&folder, false);
     shell.reveal(metadata::ID);
     assert_eq!(
@@ -288,7 +288,7 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                 let ctx = ui.ctx().clone();
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let shell = &photos.shell;
-                let mirror = crate::mirror::tests::mirror();
+                let mirror = crate::testing::mirror::mirror();
                 let (settings, state) = editing_state(&ctx, shell, &mirror);
                 let revealed = shell.revealing();
                 let declared = &export::definition().tool;

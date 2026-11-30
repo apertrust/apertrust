@@ -346,7 +346,7 @@ fn the_photo_s_menu_targets_the_point_right_clicked() {
 
 #[test]
 fn the_background_follows_the_theme_until_chosen_and_is_kept() {
-    let folder = settings::testing::Folder::new("background-kept");
+    let folder = crate::testing::settings::Folder::new("background-kept");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
@@ -381,7 +381,7 @@ fn the_background_follows_the_theme_until_chosen_and_is_kept() {
 #[test]
 fn a_guide_type_turns_the_guides_on_and_is_kept_with_its_flip() {
     use apertrust_ui::guides::{Guide, GuideFlip};
-    let folder = settings::testing::Folder::new("guides-kept");
+    let folder = crate::testing::settings::Folder::new("guides-kept");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);

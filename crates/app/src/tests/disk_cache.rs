@@ -53,7 +53,7 @@ fn a_cache_folder_that_cannot_be_written_is_warned_of_once_and_left_out() {
 /// turned off, or reset to its default.
 #[test]
 fn the_cache_s_limit_is_sent_again_only_when_it_changes() {
-    let folder = settings::testing::Folder::new("cache-limit");
+    let folder = crate::testing::settings::Folder::new("cache-limit");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let mut last = keeper.cache_limit();
     assert_eq!(last, Limit::Bytes(4_000_000_000));
@@ -81,7 +81,7 @@ fn the_cache_s_limit_is_sent_again_only_when_it_changes() {
 /// default, and sent again only when Settings changes it.
 #[test]
 fn the_raw_thumbnails_setting_is_sent_again_only_when_it_changes() {
-    let folder = settings::testing::Folder::new("raw-thumbnails");
+    let folder = crate::testing::settings::Folder::new("raw-thumbnails");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let mut last = keeper.raw_thumbnails();
     assert_eq!(last, RawThumbnails::Never);

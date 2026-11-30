@@ -932,9 +932,10 @@ mod tests {
 
     /// A mirror with an export of the user's running, and its job.
     fn exporting() -> (Mirror, JobId) {
-        let job = crate::jobs::tests::ids(1)[0];
+        let job = crate::testing::jobs::ids(1)[0];
         let mut mirror = Mirror::new(None);
-        let added = crate::jobs::tests::added(job, apertrust_engine::jobs::Queue::UserExport, None);
+        let added =
+            crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::UserExport, None);
         mirror.apply(&added);
         (mirror, job)
     }

@@ -35,7 +35,7 @@ pub mod fields;
 pub mod format;
 pub mod several;
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};

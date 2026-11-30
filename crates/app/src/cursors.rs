@@ -1239,7 +1239,7 @@ mod tests {
         );
         let given = vec!["tools.exposure.reference_lightness=60".to_owned()];
         let overrides = crate::settings::overrides(&given).expect("read");
-        let folder = crate::settings::testing::Folder::new("reference-conf-cursor");
+        let folder = crate::testing::settings::Folder::new("reference-conf-cursor");
         let (_, kept) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
         assert_eq!(
             ready(&reference_cursor, &cx(None, None, &kept.tool_settings)),
@@ -1351,7 +1351,7 @@ mod tests {
     fn a_picker_turning_on_and_off_is_said_with_why() {
         let words = Translator::new(apertrust_ui::Locale::EnGb);
         let tools = apertrust_tools::TOOLS;
-        let mut values = crate::mirror::tests::mirror().values;
+        let mut values = crate::testing::mirror::mirror().values;
         let on = Turned {
             on: Some(SPOT_PICKER),
             off: None,
@@ -1557,7 +1557,7 @@ mod tests {
         );
         assert_eq!(cleared_by(tools, "exposure", &cleared, None), None);
         let words = Translator::new(apertrust_ui::Locale::EnGb);
-        let values = crate::mirror::tests::mirror().values;
+        let values = crate::testing::mirror::mirror().values;
         let off = Turned {
             on: None,
             off: Some((

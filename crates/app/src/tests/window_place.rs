@@ -302,7 +302,7 @@ fn a_window_on_a_second_monitor_is_capped_at_the_largest_one() {
 /// window's size; the main window's own size is kept once it has it.
 #[test]
 fn the_start_window_leaves_the_main_window_s_placement_as_kept() {
-    let folder = settings::testing::Folder::new("start-placement");
+    let folder = crate::testing::settings::Folder::new("start-placement");
     let (mut keeper, settings) = Keeper::open(folder.storage());
     let kept = settings::Window {
         size: Some([1470.0, 868.0]),

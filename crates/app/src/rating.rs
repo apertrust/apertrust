@@ -355,9 +355,9 @@ mod tests {
         // clicks on its reject before the answer go back, and R then a click too.
         use apertrust_engine::session::{Event, RatingState};
         let a = PathBuf::from("/photos/a.ARW");
-        let mut m = crate::mirror::tests::mirror();
+        let mut m = crate::testing::mirror::mirror();
         m.opening(a.clone(), 1, std::time::Instant::now());
-        m.apply(Event::Opened(crate::mirror::tests::photo(1)));
+        m.apply(Event::Opened(crate::testing::mirror::photo(1)));
         m.apply(Event::Rating(RatingState {
             through: 1,
             photo: a.clone(),

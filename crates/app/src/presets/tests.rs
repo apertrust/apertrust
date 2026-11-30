@@ -16,7 +16,7 @@
 
 use std::fs;
 
-use apertrust_engine::session::{ControlState, ControlValue, Mark};
+use apertrust_engine::session::{ControlValue, Mark};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_ui::{Builtin, Locale};
 use egui::accesskit::{Role, Toggled};
@@ -24,6 +24,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::testing::presets::{drawn, state_of};
 use crate::tools::{self, Change, Head, Panels, Pickers};
 
 /// A folder of the test's own, emptied first.
@@ -35,57 +36,9 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
-/// `dialog` drawn as the dialog host draws it each frame, in the harness `builder` sizes
-/// and sets up, what it asked kept beside it; run once.
-pub(crate) fn drawn<D: Dialog + 'static>(
-    builder: egui_kittest::HarnessBuilder<(D, Vec<Output>)>,
-    dialog: D,
-) -> Harness<'static, (D, Vec<Output>)> {
-    let mut harness = builder.build_ui_state(
-        |ui, (dialog, outputs): &mut (D, Vec<Output>)| {
-            outputs.extend(crate::dialog_host::draw(ui, dialog).outputs);
-        },
-        (dialog, Vec::new()),
-    );
-    harness.run();
-    harness
-}
-
 /// Exposure at its defaults, every control available.
 fn untouched() -> ToolState {
     state_of(&Exposure)
-}
-
-/// `tool` at its defaults, every control available, off where it is switched.
-pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
-    let definition = tool.definition();
-    ToolState {
-        tool: definition.tool.id,
-        always_on: definition.always_on,
-        off: definition.switched,
-        enabled: !definition.switched,
-        edited: false,
-        hidden: false,
-        controls: (definition.controls.iter())
-            .map(|control| ControlState {
-                control: control.id,
-                value: control.default(),
-                default: control.default(),
-                mark: None,
-                available: true,
-                options: Vec::new(),
-                range: None,
-                visible: true,
-                label_value: None,
-            })
-            .collect(),
-        presets: Vec::new(),
-        views: Vec::new(),
-        computed: Vec::new(),
-        readouts: Vec::new(),
-        actions: Vec::new(),
-        warnings: Vec::new(),
-    }
 }
 
 /// Exposure with its exposure at `ev`, kept, as a slider leaves it.
@@ -505,7 +458,7 @@ fn an_item_s_id_reads_back() {
 /// takes it back.
 #[test]
 fn a_real_session_applies_a_preset_as_one_step_that_undo_takes_back() {
-    use crate::mirror::tests::{Live, scratch};
+    use crate::testing::mirror::{Live, scratch};
 
     let Some(mut live) = Live::start() else {
         return;

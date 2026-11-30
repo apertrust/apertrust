@@ -15,7 +15,24 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What the app's tests share across its tools: a log of a test's own, and a utility's
-//! section drawn and photographed.
+//! section drawn and photographed; and, a module each, the fixtures of one module that
+//! other modules' tests use too.
+
+pub mod actions;
+pub mod dialog_host;
+pub mod dropped;
+pub mod export_again;
+pub mod hardware;
+pub mod history;
+pub mod import;
+pub mod jobs;
+pub mod metadata;
+pub mod mirror;
+pub mod presets;
+pub mod restart;
+pub mod scopes;
+pub mod settings;
+pub mod storage;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

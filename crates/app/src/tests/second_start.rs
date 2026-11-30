@@ -230,7 +230,7 @@ fn the_running_alert_names_the_flags() {
 /// it is written, shows none (decision 89).
 #[test]
 fn another_user_data_folder_names_the_window() {
-    let folder = settings::testing::Folder::new("window-title");
+    let folder = crate::testing::settings::Folder::new("window-title");
     let (work, default) = (folder.0.join("work"), folder.0.join("default"));
     for made in [&work, &default] {
         std::fs::create_dir(made).expect("a folder");

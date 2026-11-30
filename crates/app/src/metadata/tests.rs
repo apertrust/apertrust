@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use apertrust_engine::session::Event;
 use apertrust_engine::session::facts::{Facts, Summed, build};
-use apertrust_engine::session::library::{DateTime, Shot};
+use apertrust_engine::session::library::Shot;
 use apertrust_engine::session::{Exif, Photo, Selection};
 use apertrust_ui::{Builtin, Locale, translator};
 use egui::accesskit::Role;
@@ -32,64 +32,10 @@ use super::*;
 use crate::folder::{Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
 use crate::settings::Settings;
+use crate::testing::metadata::{FOLDER, photo};
 use crate::tools::Head;
 
 const HOME: &str = "/Users/ana";
-const FOLDER: &str = "/Users/ana/Pictures/2026-07 Lisbon";
-
-/// A photo from the Lisbon folder whose EXIF records what the tool shows at first, a
-/// location among it.
-pub(crate) fn photo() -> Photo {
-    let mut image = apertrust_tools::testing::image();
-    if let Some(camera) = &mut image.camera {
-        camera.iso = 200.0;
-        camera.make = "Ricoh".to_owned();
-        camera.alias = "GR IV".to_owned();
-    }
-    let exif = Exif {
-        make_written: Some("RICOH IMAGING COMPANY, LTD.".to_owned()),
-        model_written: Some("RICOH GR IV".to_owned()),
-        taken: Some(DateTime {
-            year: 2026,
-            month: 7,
-            day: 4,
-            hour: 8,
-            minute: 10,
-            second: 1,
-            millisecond: 120,
-            offset_minutes: Some(60),
-        }),
-        exposure_time: Some(1.0 / 500.0),
-        aperture: Some(5.6),
-        focal_length: Some(18.3),
-        exposure_bias: Some(-1.0 / 3.0),
-        exposure_program: Some(3),
-        metering_mode: Some(5),
-        flash: Some(16),
-        lens: Some("GR Lens 18.3mm F2.8".to_owned()),
-        focal_length_35mm: Some(28.0),
-        latitude: Some(38.71),
-        longitude: Some(-9.13),
-        elevation: Some(54.0),
-        ..Exif::default()
-    };
-    Photo {
-        path: PathBuf::from(format!("{FOLDER}/R0001225.DNG")),
-        open: 1,
-        camera: "Ricoh GR IV".to_owned(),
-        width: 6000,
-        height: 4000,
-        view_only: None,
-        exposure_time: exif.exposure_time,
-        aperture: exif.aperture,
-        focal_length: exif.focal_length,
-        exif: Box::new(exif),
-        format: "DNG".to_owned(),
-        file_size: 32_400_000,
-        sensor: [6064, 4040],
-        image: Box::new(image),
-    }
-}
 
 /// `photo`'s facts in `locale`.
 fn shown(id: &str, photo: &Photo, locale: Locale) -> Shown {
@@ -113,7 +59,7 @@ fn value(id: &str, photo: &Photo) -> Option<String> {
 fn edited_counts_the_steps_applied_but_the_defaults() {
     use apertrust_engine::session::{History, StepSource};
 
-    use crate::history::tests::{history, step};
+    use crate::testing::history::{history, step};
     let words = Translator::new(Locale::EnGb);
     let photo = photo();
     let edited = |history: &History| {
@@ -431,7 +377,7 @@ struct Scene {
 }
 
 fn scene(photo: Option<Photo>) -> Scene {
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     if let Some(photo) = photo {
         mirror.photo = PhotoState::Open(Box::new(photo));
     }

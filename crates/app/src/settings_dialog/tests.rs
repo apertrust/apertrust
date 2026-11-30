@@ -65,14 +65,14 @@ fn dialog_in(keeper: &Keeper, which: Builtin, locale: Locale) -> Harness<'static
 }
 
 /// The dialog as [`dialog_in`] draws it, on `os`, its graphics cards those of a
-/// computer like the test laptop (`hardware::tests::running`).
+/// computer like the test laptop (`testing::hardware::running`).
 fn dialog_on(
     keeper: &Keeper,
     which: Builtin,
     locale: Locale,
     os: OperatingSystem,
 ) -> Harness<'static, Bench> {
-    let running = crate::hardware::tests::running(os);
+    let running = crate::testing::hardware::running(os);
     dialog_with(keeper, which, locale, os, running)
 }
 
@@ -148,7 +148,7 @@ fn the_apps_changes_leave_a_row_set_by_conf() {
     let conf = ["engine.adapter=missing".to_owned()];
     let (keeper, _) = Keeper::open_in(None, &settings::overrides(&conf).expect("read"));
     let mut dialog = Settings::new(&keeper, false);
-    let running = crate::hardware::tests::running(OperatingSystem::Windows);
+    let running = crate::testing::hardware::running(OperatingSystem::Windows);
     dialog.set_hardware(running.clone(), &[]);
     let value = |dialog: &Settings, id: &str| {
         let row = dialog.rows.iter().find(|row| row.id == id).expect("a row");
@@ -539,7 +539,7 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
 /// page is chosen.
 #[test]
 fn a_page_kept_as_library_opens_general_and_stays_kept() {
-    let folder = settings::testing::Folder::new("library-page");
+    let folder = crate::testing::settings::Folder::new("library-page");
     let text = "version = 1\n\n[settings_window]\npage = \"library\"\n";
     std::fs::write(folder.settings(), text).expect("written");
     let (mut keeper, settings) = Keeper::open(folder.storage());
@@ -1791,7 +1791,7 @@ fn choose(harness: &mut Harness<'_, Bench>, name: &str, item: &str) {
     harness.run();
 }
 
-use crate::hardware::tests::{M4, RADEON, RTX, WARP};
+use crate::testing::hardware::{M4, RADEON, RTX, WARP};
 
 const CPU_ITEM: &str = "CPU (no graphics card), slow";
 
@@ -2012,10 +2012,10 @@ fn listing_says_so_only_after_a_moment() {
     let os = OperatingSystem::Windows;
     let (release, gate) = std::sync::mpsc::channel::<()>();
     let gate = std::sync::Mutex::new(gate);
-    let mut running = crate::hardware::tests::running(os);
+    let mut running = crate::testing::hardware::running(os);
     running.lister = Some(hardware::Lister::new(move |api| {
         let _ = gate.lock().expect("one listing at a time").recv();
-        Ok(crate::hardware::tests::listed(os, api))
+        Ok(crate::testing::hardware::listed(os, api))
     }));
     let keeper = Keeper::nowhere().0;
     let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
@@ -2044,7 +2044,7 @@ fn listing_says_so_only_after_a_moment() {
 #[test]
 fn a_listing_that_fails_or_finds_nothing_says_so() {
     let os = OperatingSystem::Windows;
-    let mut running = crate::hardware::tests::running(os);
+    let mut running = crate::testing::hardware::running(os);
     running.lister = Some(hardware::Lister::new(move |api| match api {
         Backend::Auto => Err(hardware::Failure::Crashed("exit code: 3".into())),
         _ => Ok(Vec::new()),
@@ -2075,7 +2075,7 @@ fn the_in_use_line_says_what_runs_and_warns_of_the_processor() {
     let advice = "Updating the graphics driver may help";
     for chosen in [false, true] {
         let os = OperatingSystem::Windows;
-        let mut running = crate::hardware::tests::running(os);
+        let mut running = crate::testing::hardware::running(os);
         running.in_use = Some(software_in_use(chosen));
         let keeper = Keeper::nowhere().0;
         let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
@@ -2097,7 +2097,7 @@ fn the_in_use_line_says_what_runs_and_warns_of_the_processor() {
 /// `started`'s, Processing shown with its graphics cards listed.
 fn started_with(keeper: &Keeper, started: &Keeper) -> Harness<'static, Bench> {
     let os = OperatingSystem::Windows;
-    let mut running = crate::hardware::tests::running(os);
+    let mut running = crate::testing::hardware::running(os);
     running.started = hardware::Started::of(settings::shown(), |s| started.value(s));
     let mut harness = dialog_with(keeper, Builtin::Dark, Locale::EnGb, os, running);
     processing(&mut harness);
@@ -2258,7 +2258,7 @@ fn the_graphics_card_list_open_on_windows_in_the_dark_theme() {
 fn a_card_not_found_and_the_processor_in_use_in_the_dark_theme() {
     let keeper = keeper_with("engine.adapter", "NVIDIA GeForce RTX 4090");
     let os = OperatingSystem::Windows;
-    let mut running = crate::hardware::tests::running(os);
+    let mut running = crate::testing::hardware::running(os);
     running.in_use = Some(software_in_use(false));
     let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
     processing(&mut harness);
@@ -2272,7 +2272,7 @@ fn a_card_not_found_and_the_processor_in_use_in_the_dark_theme() {
 #[test]
 fn the_storage_page_in_the_dark_theme() {
     let mut harness = dialog();
-    harness.state_mut().content.storage = crate::storage::tests::sample();
+    harness.state_mut().content.storage = crate::testing::storage::sample();
     harness.get_by_label("Storage").click();
     harness.event(Event::PointerGone);
     harness.run();

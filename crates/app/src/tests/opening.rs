@@ -187,7 +187,7 @@ fn photos_alone_in_place_of_a_folder_keep_its_active_folder_and_photo_as_last() 
 #[test]
 fn what_was_open_last_reopens_with_its_photo_once_listed() {
     let kept = last(Some("b.ARW"));
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     assert_eq!(
         reopen(Some(&kept), false, &mut m, &mut sender(&mut sent)),
         None
@@ -220,7 +220,7 @@ fn what_was_open_last_reopens_with_its_photo_once_listed() {
 fn a_subfolder_chosen_and_its_photo_come_back_with_the_root() {
     let kept = kept_last(Some("Day 1"), Some("b.ARW"));
     let day = kept.path.join("Day 1");
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     reopened(&mut reopening, &mut m, &mut sender(&mut sent));
@@ -235,7 +235,7 @@ fn a_subfolder_chosen_and_its_photo_come_back_with_the_root() {
     assert_eq!(m.folder.root(), Some(kept.path.as_path()));
     assert_eq!(at_exit(last(None), None, &m), kept);
     // The subfolder gone: the root is chosen again, and no photo opens.
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     reopened(&mut reopening, &mut m, &mut sender(&mut sent));
@@ -255,7 +255,7 @@ fn a_subfolder_chosen_and_its_photo_come_back_with_the_root() {
 #[test]
 fn a_click_on_empty_space_leaves_the_photo_waited_for_closed() {
     let kept = last(Some("b.ARW"));
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     m.apply(listed(1, &["a.ARW"], false));
@@ -298,7 +298,7 @@ fn a_quit_during_a_reopen_keeps_its_folder_and_photo() {
     let kept = kept_last(Some("Day 1"), Some("b.ARW"));
     let mut shell = opened_on("photos");
     shell.recents.set_last(Some(kept.clone()));
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     for reaction in m.apply(folder_opened(1, &kept.path)) {
         if let Reaction::FolderOpened(path) = reaction {
@@ -320,12 +320,12 @@ fn a_photo_opened_alone_leaves_what_was_open_last_through_close_and_quit() {
     let kept = kept_last(Some("Day 1"), Some("b.ARW"));
     let mut shell = opened_on("photos");
     shell.recents.set_last(Some(kept.clone()));
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let alone = PathBuf::from("/photos/Other/x.ARW");
     let mut sent = Vec::new();
     open_alone(vec![alone], &mut any_zoom(), &mut m, &mut sender(&mut sent));
     let open = m.photo.open().expect("the photo opening");
-    for reaction in m.apply(Event::Opened(mirror::tests::photo(open))) {
+    for reaction in m.apply(Event::Opened(crate::testing::mirror::photo(open))) {
         if let Reaction::FolderOpened(path) = reaction {
             shell.remember_folder(path);
         }
@@ -351,7 +351,7 @@ fn a_photo_opened_alone_leaves_what_was_open_last_through_close_and_quit() {
 #[test]
 fn the_end_keeps_the_active_folder_and_photo_never_a_failed_one() {
     let root = PathBuf::from("/photos/Wedding");
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
     open_folder(root.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &root));
@@ -381,7 +381,7 @@ fn the_end_keeps_the_active_folder_and_photo_never_a_failed_one() {
 fn a_photo_asked_for_meanwhile_or_gone_from_the_folder_is_not_reopened() {
     let kept = last(Some("b.ARW"));
     // Finder's file, or a click, before the listing reaches the photo.
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     open_listed(kept.path.join("a.ARW"), &mut m, &mut sender(&mut sent));
@@ -390,7 +390,7 @@ fn a_photo_asked_for_meanwhile_or_gone_from_the_folder_is_not_reopened() {
     assert_eq!(sent.len(), 2, "{sent:?}");
     assert_eq!(reopening, None);
     // Gone from the folder.
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     m.apply(listed(1, &["a.ARW"], true));
@@ -398,13 +398,13 @@ fn a_photo_asked_for_meanwhile_or_gone_from_the_folder_is_not_reopened() {
     assert_eq!(sent.len(), 1);
     assert_eq!(reopening, None);
     // No photo kept.
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&last(None)), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     reopened(&mut reopening, &mut m, &mut sender(&mut sent));
     assert_eq!((sent.len(), reopening), (1, None));
     // Another folder opened over it, as Finder's file's.
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     open_folder(
         PathBuf::from("/photos/Other"),
@@ -446,7 +446,7 @@ fn collections_s_clear_menu_clears_the_recents_open_recent_shows() {
 #[test]
 fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
     let kept = last(Some("b.ARW"));
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut shell = opened_on("photos");
     shell.remember_folder(PathBuf::from("/photos/Gone"));
     shell.remember_folder(kept.path.clone());
@@ -544,7 +544,7 @@ fn a_choice_on_the_mac_s_bar_opens_what_it_showed_though_the_list_changed() {
 #[test]
 fn open_from_a_photo_alone_opens_the_photos_chosen_alone() {
     for chosen in ["/photos/b.ARW", "/photos/a.ARW"] {
-        let mut m = mirror::tests::mirror();
+        let mut m = crate::testing::mirror::mirror();
         let mut sent = Vec::new();
         let alone = vec![PathBuf::from("/photos/a.ARW")];
         open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut sent));

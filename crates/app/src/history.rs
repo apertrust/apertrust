@@ -2485,4 +2485,4 @@ fn noted(note: &Note, tr: &Translator) -> String {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

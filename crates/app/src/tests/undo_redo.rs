@@ -37,8 +37,8 @@ fn one_step(
     undo: Option<apertrust_engine::session::Move>,
     redo: Option<apertrust_engine::session::Move>,
 ) -> apertrust_engine::session::History {
-    let step = history::tests::step(7, &["exposure"], None);
-    history::tests::history(3, vec![step], undo, redo)
+    let step = crate::testing::history::step(7, &["exposure"], None);
+    crate::testing::history::history(3, vec![step], undo, redo)
 }
 
 #[test]

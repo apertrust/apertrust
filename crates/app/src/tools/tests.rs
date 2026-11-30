@@ -703,7 +703,7 @@ fn options_opened(tool: &'static dyn ProcessingTool, state: ToolState) -> Harnes
     let ctx = harness.ctx.clone();
     let keymap = actions::Keymap::defaults(ctx.os());
     let id = tool.definition().tool.id;
-    let state = actions::tests::everything();
+    let state = crate::testing::actions::everything();
     harness.state_mut().options = crate::menus::options(&ctx, id, &keymap, &state);
     harness.run();
     let title = translator(&ctx).text(&messages::title(id));
@@ -5355,7 +5355,7 @@ fn a_pick_measured_before_a_clear_hands_no_setting_back() {
 fn a_tool_setting_conf_gives_is_drawn_disabled() {
     let given = vec!["tools.exposure.target=lightness".to_owned()];
     let overrides = crate::settings::overrides(&given).expect("read");
-    let folder = crate::settings::testing::Folder::new("target-conf");
+    let folder = crate::testing::settings::Folder::new("target-conf");
     let (_, settings) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
     let harness = targeted_with(Picked::default(), Builtin::Dark, settings.tool_settings);
     let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
@@ -6583,7 +6583,7 @@ fn with_no_reference_exposure_s_picker_waits_and_the_row_offers_its_own() {
 fn a_reference_conf_gives_is_drawn_disabled() {
     let given = vec!["tools.exposure.reference_lightness=60".to_owned()];
     let overrides = crate::settings::overrides(&given).expect("read");
-    let folder = crate::settings::testing::Folder::new("reference-conf-row");
+    let folder = crate::testing::settings::Folder::new("reference-conf-row");
     let (_, settings) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
     let mut settings = settings.tool_settings;
     settings.set("exposure", "target", ControlValue::Choice(2));

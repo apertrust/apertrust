@@ -92,7 +92,7 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
 /// (decision 92).
 #[test]
 fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
-    let folder = settings::testing::Folder::new("toolbar-no-cursors");
+    let folder = crate::testing::settings::Folder::new("toolbar-no-cursors");
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     show_toolbar(
