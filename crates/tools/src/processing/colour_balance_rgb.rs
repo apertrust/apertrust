@@ -131,50 +131,29 @@ pub static PARAMETERS: [Parameter; 32] = [
     percent("grey_fulcrum", "grey_fulcrum"),
 ];
 
-/// A number control. `step` is darktable's: what its slider steps by over its soft
-/// range, which a key steps by here.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Unit,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit: Some(unit),
-        unported: false,
-    }
-}
-
 /// A percentage from −100 % to +100 %, darktable's default 0: darktable's −1 to 1.
 const fn signed(id: &'static str, step: f32) -> Control {
-    number(id, (-100.0, 100.0), step, 0.0, Unit::Percent)
+    Control::number(id, (-100.0, 100.0), step, 0.0, Some(Unit::Percent))
 }
 
 /// A wheel's hue, 0° to 360°, darktable's default 0.
 const fn wheel_hue(id: &'static str) -> Control {
-    number(id, (0.0, 360.0), 1.0, 0.0, Unit::Degrees)
+    Control::number(id, (0.0, 360.0), 1.0, 0.0, Some(Unit::Degrees))
 }
 
 /// A wheel's chroma, 0 % to 100 %, darktable's default 0.
 const fn wheel_chroma(id: &'static str, step: f32) -> Control {
-    number(id, (0.0, 100.0), step, 0.0, Unit::Percent)
+    Control::number(id, (0.0, 100.0), step, 0.0, Some(Unit::Percent))
 }
 
 /// darktable's fulcrums' default, 18.45 % of Yrg luminance.
 const FULCRUM: f32 = 18.45;
 
 /// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges are the rows' (`Slider::soft`).
+/// ranges are the rows' (`Slider::soft`). Each step is darktable's, what its slider steps
+/// by over its soft range, which a key steps by here.
 static CONTROLS: [Control; 33] = [
-    number("hue_angle", (-180.0, 180.0), 1.0, 0.0, Unit::Degrees),
+    Control::number("hue_angle", (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees)),
     signed("vibrance", 0.5),
     signed("contrast", 0.5),
     signed("chroma_global", 0.5),
@@ -211,28 +190,36 @@ static CONTROLS: [Control; 33] = [
         unit: None,
         unported: false,
     },
-    number("shadows_weight", (0.0, 300.0), 1.0, 100.0, Unit::Percent),
-    number(
+    Control::number(
+        "shadows_weight",
+        (0.0, 300.0),
+        1.0,
+        100.0,
+        Some(Unit::Percent),
+    ),
+    Control::number(
         "mask_grey_fulcrum",
         (0.0, 100.0),
         1.0,
         FULCRUM,
-        Unit::Percent,
+        Some(Unit::Percent),
     ),
-    number("highlights_weight", (0.0, 300.0), 1.0, 100.0, Unit::Percent),
-    number("white_fulcrum", (-16.0, 16.0), 0.01, 0.0, Unit::Ev),
-    number("grey_fulcrum", (0.0, 100.0), 0.5, FULCRUM, Unit::Percent),
+    Control::number(
+        "highlights_weight",
+        (0.0, 300.0),
+        1.0,
+        100.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("white_fulcrum", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(
+        "grey_fulcrum",
+        (0.0, 100.0),
+        0.5,
+        FULCRUM,
+        Some(Unit::Percent),
+    ),
 ];
-
-/// A slider row as darktable's: two decimals, filled, its track over the whole range.
-const fn slider(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control))
-}
-
-/// A slider row over darktable's soft range, `min` to `max` in the units shown.
-const fn soft(control: &'static str, min: f32, max: f32) -> Row {
-    Row::Slider(Slider::new(control).soft(min, max))
-}
 
 /// A wheel's luminance, on darktable's track from black to white, over its soft range.
 const fn luminance_row(control: &'static str, (min, max): (f32, f32)) -> Row {
@@ -355,37 +342,37 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Tab {
                 id: Some("master"),
                 rows: &[
-                    slider("hue_angle"),
-                    soft("vibrance", -50.0, 50.0),
-                    soft("contrast", -50.0, 50.0),
+                    Row::slider("hue_angle"),
+                    Row::soft_slider("vibrance", -50.0, 50.0),
+                    Row::soft_slider("contrast", -50.0, 50.0),
                     Row::Group(Group {
                         id: "linear_chroma_grading",
                         kind: GroupKind::Plain,
                         rows: &[
-                            soft("chroma_global", -50.0, 50.0),
-                            slider("chroma_shadows"),
-                            slider("chroma_midtones"),
-                            slider("chroma_highlights"),
+                            Row::soft_slider("chroma_global", -50.0, 50.0),
+                            Row::slider("chroma_shadows"),
+                            Row::slider("chroma_midtones"),
+                            Row::slider("chroma_highlights"),
                         ],
                     }),
                     Row::Group(Group {
                         id: "perceptual_saturation_grading",
                         kind: GroupKind::Plain,
                         rows: &[
-                            slider("saturation_global"),
-                            slider("saturation_shadows"),
-                            slider("saturation_midtones"),
-                            slider("saturation_highlights"),
+                            Row::slider("saturation_global"),
+                            Row::slider("saturation_shadows"),
+                            Row::slider("saturation_midtones"),
+                            Row::slider("saturation_highlights"),
                         ],
                     }),
                     Row::Group(Group {
                         id: "perceptual_brilliance_grading",
                         kind: GroupKind::Plain,
                         rows: &[
-                            slider("brilliance_global"),
-                            slider("brilliance_shadows"),
-                            slider("brilliance_midtones"),
-                            slider("brilliance_highlights"),
+                            Row::slider("brilliance_global"),
+                            Row::slider("brilliance_shadows"),
+                            Row::slider("brilliance_midtones"),
+                            Row::slider("brilliance_highlights"),
                         ],
                     }),
                 ],
@@ -446,9 +433,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         id: "luminance_ranges",
                         kind: GroupKind::Plain,
                         rows: &[
-                            slider("shadows_weight"),
-                            slider("mask_grey_fulcrum"),
-                            slider("highlights_weight"),
+                            Row::slider("shadows_weight"),
+                            Row::slider("mask_grey_fulcrum"),
+                            Row::slider("highlights_weight"),
                         ],
                     }),
                     Row::Group(Group {

@@ -86,30 +86,6 @@ const DIAMETERS: [&str; 12] = [
     "px_2048", "px_4096",
 ];
 
-/// A number control. `step` is what darktable's slider steps by,
-/// `dt_bauhaus_slider_get_step` over its range, since `gui_init` sets none, and what a key
-/// steps by here. `unported` for a control of a method not ported.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Option<Unit>,
-    unported: bool,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit,
-        unported,
-    }
-}
-
 /// A choice of a method not ported, which takes only darktable's default.
 const fn unported_choice(
     id: &'static str,
@@ -130,7 +106,10 @@ const fn unported_choice(
 
 /// The controls in `gui_init`'s order, darktable's parameter names, ranges in the units
 /// its sliders show and defaults: a percentage is the parameter times 100, as darktable's
-/// `"%"` format shows a factor whose hard maximum is within ±10.
+/// `"%"` format shows a factor whose hard maximum is within ±10. Each step is what
+/// darktable's slider steps by, `dt_bauhaus_slider_get_step` over its range, since
+/// `gui_init` sets none, and what a key steps by here. A control of a method not ported
+/// is `unported`.
 static CONTROLS: [Control; 10] = [
     Control {
         id: "mode",
@@ -143,39 +122,18 @@ static CONTROLS: [Control; 10] = [
         unported: false,
     },
     // 0 to 2, the photo's default (`defaults`); darktable steps it by 0.01.
-    number(CLIP, (0.0, 2.0), 0.01, 1.0, None, false),
+    Control::number(CLIP, (0.0, 2.0), 0.01, 1.0, None),
     // 0 to 8, shown with no decimals; darktable steps it by 0.1.
-    number("combine", (0.0, 8.0), 0.1, 2.0, None, true),
+    Control::number("combine", (0.0, 8.0), 0.1, 2.0, None).unported(),
     // 0 % to 100 %, darktable's 40 %; darktable steps it by 1 %.
-    number(
-        "candidating",
-        (0.0, 100.0),
-        1.0,
-        40.0,
-        Some(Unit::Percent),
-        true,
-    ),
+    Control::number("candidating", (0.0, 100.0), 1.0, 40.0, Some(Unit::Percent)).unported(),
     unported_choice("recovery", &REBUILDS, 0),
-    number(
-        "strength",
-        (0.0, 100.0),
-        1.0,
-        0.0,
-        Some(Unit::Percent),
-        true,
-    ),
+    Control::number("strength", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
     // 0 to 0.5 with three decimals; darktable steps it by 0.005.
-    number("noise_level", (0.0, 0.5), 0.005, 0.0, None, true),
+    Control::number("noise_level", (0.0, 0.5), 0.005, 0.0, None).unported(),
     // A whole number, 1 to 256, darktable's 30.
-    number("iterations", (1.0, 256.0), 1.0, 30.0, None, true),
-    number(
-        "solid_color",
-        (0.0, 100.0),
-        1.0,
-        0.0,
-        Some(Unit::Percent),
-        true,
-    ),
+    Control::number("iterations", (1.0, 256.0), 1.0, 30.0, None).unported(),
+    Control::number("solid_color", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
     // darktable's 128 px (slow).
     unported_choice("scales", &DIAMETERS, 6),
 ];

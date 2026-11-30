@@ -133,35 +133,15 @@ impl Transfer for CurveSmoothing {
     }
 }
 
-/// A number control. `step` is darktable's: what its slider steps by over its soft range,
-/// which a key steps by here.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Option<Unit>,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit,
-        unported: false,
-    }
-}
-
 /// A band's gain, −2 EV to +2 EV, darktable's default 0.
 const fn band(id: &'static str) -> Control {
-    number(id, (-2.0, 2.0), 0.01, 0.0, Some(Unit::Ev))
+    Control::number(id, (-2.0, 2.0), 0.01, 0.0, Some(Unit::Ev))
 }
 
 /// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges, the rows', lie within them. Every control is named after its parameter.
+/// ranges, the rows', lie within them. Every control is named after its parameter. Each
+/// step is darktable's, what its slider steps by over its soft range, which a key steps
+/// by here.
 static CONTROLS: [Control; 18] = [
     band(BANDS[0]),
     band(BANDS[1]),
@@ -173,9 +153,9 @@ static CONTROLS: [Control; 18] = [
     band(BANDS[7]),
     band(BANDS[8]),
     // σ = √2^(1 + s), so 0.6306887 to 2.5227547, the schema's range.
-    number(SMOOTHING, (-2.33, 1.67), 0.01, 0.0, None),
-    number("exposure_boost", (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
-    number("contrast_boost", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(SMOOTHING, (-2.33, 1.67), 0.01, 0.0, None),
+    Control::number("exposure_boost", (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
+    Control::number("contrast_boost", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
     Control {
         id: METHOD,
         kind: ControlKind::Choice {
@@ -196,21 +176,11 @@ static CONTROLS: [Control; 18] = [
         unit: None,
         unported: false,
     },
-    number(ITERATIONS, (1.0, 20.0), 1.0, 1.0, None),
-    number("blending", (0.01, 100.0), 0.5, 5.0, Some(Unit::Percent)),
-    number("feathering", (0.01, 10000.0), 0.5, 1.0, None),
-    number("quantization", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(ITERATIONS, (1.0, 20.0), 1.0, 1.0, None),
+    Control::number("blending", (0.01, 100.0), 0.5, 5.0, Some(Unit::Percent)),
+    Control::number("feathering", (0.01, 10000.0), 0.5, 1.0, None),
+    Control::number("quantization", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
 ];
-
-/// A slider row as darktable's: two decimals, filled.
-const fn slider(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control))
-}
-
-/// A slider row whose track spans darktable's soft range, `min` to `max`.
-const fn soft(control: &'static str, min: f32, max: f32) -> Row {
-    Row::Slider(Slider::new(control).soft(min, max))
-}
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
@@ -219,15 +189,15 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Tab {
                 id: Some("simple"),
                 rows: &[
-                    slider(BANDS[0]),
-                    slider(BANDS[1]),
-                    slider(BANDS[2]),
-                    slider(BANDS[3]),
-                    slider(BANDS[4]),
-                    slider(BANDS[5]),
-                    slider(BANDS[6]),
-                    slider(BANDS[7]),
-                    slider(BANDS[8]),
+                    Row::slider(BANDS[0]),
+                    Row::slider(BANDS[1]),
+                    Row::slider(BANDS[2]),
+                    Row::slider(BANDS[3]),
+                    Row::slider(BANDS[4]),
+                    Row::slider(BANDS[5]),
+                    Row::slider(BANDS[6]),
+                    Row::slider(BANDS[7]),
+                    Row::slider(BANDS[8]),
                 ],
             },
             Tab {
@@ -238,15 +208,15 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         widget: Widget::Equalizer,
                         controls: &BANDS,
                     },
-                    soft(SMOOTHING, -1.0, 1.0),
+                    Row::soft_slider(SMOOTHING, -1.0, 1.0),
                     // darktable's wands on the two compensations come with the mask's
                     // histogram.
-                    soft("exposure_boost", -4.0, 4.0),
+                    Row::soft_slider("exposure_boost", -4.0, 4.0),
                     // Following the Masking tab's filter, as darktable's does.
                     Row::When {
                         control: DETAILS,
                         is: &CONTRASTED,
-                        rows: &[soft("contrast_boost", -2.0, 2.0)],
+                        rows: &[Row::soft_slider("contrast_boost", -2.0, 2.0)],
                     },
                 ],
             },
@@ -268,9 +238,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         is: &FILTERED,
                         rows: &[
                             Row::Slider(Slider::new(ITERATIONS).decimals(0).soft(1.0, 5.0)),
-                            soft("blending", 1.0, 45.0),
-                            soft("feathering", 0.1, 50.0),
-                            slider("quantization"),
+                            Row::soft_slider("blending", 1.0, 45.0),
+                            Row::soft_slider("feathering", 0.1, 50.0),
+                            Row::slider("quantization"),
                         ],
                     },
                 ],

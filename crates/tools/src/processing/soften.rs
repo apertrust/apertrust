@@ -35,9 +35,7 @@
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Fact, Facts, Purpose};
-use crate::definition::{
-    Control, ControlKind, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit,
-};
+use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
 pub struct Soften;
@@ -45,43 +43,21 @@ pub struct Soften;
 /// The operation it drives.
 const SOFTEN: &str = "soften";
 
-/// A number control. `step` is what darktable's slider steps by,
-/// `dt_bauhaus_slider_get_step` over its range, since `gui_init` sets none, and what a key
-/// steps by here.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Unit,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit: Some(unit),
-        unported: false,
-    }
-}
-
 /// darktable's hard ranges are the controls', in the units its sliders show, and their
 /// tracks span them, as darktable sets no soft range. The ids are darktable's parameter
 /// names, the mix's `amount`, and the defaults darktable's, its params' introspection
-/// defaults.
+/// defaults. Each step is what darktable's slider steps by over its range
+/// (`dt_bauhaus_slider_get_step`), and what a key steps by here.
 static CONTROLS: [Control; 4] = [
     // 0 % to 100 %, darktable's 50 % the default; darktable steps it by 1 %.
-    number("size", (0.0, 100.0), 1.0, 50.0, Unit::Percent),
+    Control::number("size", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
     // 0 % to 100 %, darktable's 100 % the default; darktable steps it by 1 %.
-    number("saturation", (0.0, 100.0), 1.0, 100.0, Unit::Percent),
+    Control::number("saturation", (0.0, 100.0), 1.0, 100.0, Some(Unit::Percent)),
     // −2 to +2 EV, darktable's 0.33 EV the default; darktable steps it by 0.01 EV, a
     // hundredth of its larger end, 2, to the power of ten below.
-    number("brightness", (-2.0, 2.0), 0.01, 0.33, Unit::Ev),
+    Control::number("brightness", (-2.0, 2.0), 0.01, 0.33, Some(Unit::Ev)),
     // 0 % to 100 %, darktable's 50 % the default; darktable steps it by 1 %.
-    number("amount", (0.0, 100.0), 1.0, 50.0, Unit::Percent),
+    Control::number("amount", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -169,6 +145,7 @@ mod tests {
     use apertrust_plugin::{Kind, Operation};
 
     use super::*;
+    use crate::ControlKind;
     use crate::check;
     use crate::testing::DarktableSlider;
     use crate::values::ControlValue;

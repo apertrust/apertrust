@@ -142,17 +142,7 @@ fn control(id: &str) -> &'static Control {
 
 /// A number from 0 to 1, at 0.
 const fn number(id: &'static str) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            default: 0.0,
-        },
-        unit: None,
-        unported: false,
-    }
+    Control::number(id, (0.0, 1.0), 0.01, 0.0, None)
 }
 
 /// A page as darktable draws one, as local contrast and demosaic do: a mode whose

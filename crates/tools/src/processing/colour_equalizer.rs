@@ -214,41 +214,20 @@ impl Channel {
 const PAINT_COLUMNS: usize = 73;
 const PAINT_ROWS: usize = 17;
 
-/// A number control. `step` is darktable's: what its slider steps by over its soft
-/// range, `dt_bauhaus_slider_get_step`, which a key steps by here.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Option<Unit>,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit,
-        unported: false,
-    }
-}
-
 /// A hue node, an offset of −180° to 180°, darktable's default 0.
 const fn hue(id: &'static str) -> Control {
-    number(id, (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees))
+    Control::number(id, (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees))
 }
 
 /// A saturation or brightness node, −100 % to +100 % (darktable's gain of 0 to 2),
 /// darktable's default 0 % (1).
 const fn node_gain(id: &'static str) -> Control {
-    number(id, (-100.0, 100.0), 1.0, 0.0, Some(Unit::Percent))
+    Control::number(id, (-100.0, 100.0), 1.0, 0.0, Some(Unit::Percent))
 }
 
 /// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges are the rows' (`Slider::soft`).
+/// ranges are the rows' (`Slider::soft`). Each step is darktable's, what its slider steps
+/// by over its soft range (`dt_bauhaus_slider_get_step`), which a key steps by here.
 static CONTROLS: [Control; 32] = [
     hue("hue_red"),
     hue("hue_orange"),
@@ -274,25 +253,20 @@ static CONTROLS: [Control; 32] = [
     node_gain("bright_blue"),
     node_gain("bright_lavender"),
     node_gain("bright_magenta"),
-    number("hue_shift", (-23.0, 23.0), 0.1, 0.0, Some(Unit::Degrees)),
-    number("white_level", (-2.0, 16.0), 0.01, 1.0, Some(Unit::Ev)),
-    number("smoothing_hue", (0.05, 2.0), 0.01, 1.0, None),
+    Control::number("hue_shift", (-23.0, 23.0), 0.1, 0.0, Some(Unit::Degrees)),
+    Control::number("white_level", (-2.0, 16.0), 0.01, 1.0, Some(Unit::Ev)),
+    Control::number("smoothing_hue", (0.05, 2.0), 0.01, 1.0, None),
     Control {
         id: USE_FILTER,
         kind: ControlKind::Bool { default: true },
         unit: None,
         unported: false,
     },
-    number("chroma_size", (1.0, 10.0), 0.1, 1.5, Some(Unit::Pixels)),
-    number("threshold", (0.0, 30.0), 0.1, 10.0, Some(Unit::Percent)),
-    number("contrast", (-1.0, 1.0), 0.01, 0.0, None),
-    number("param_size", (1.0, 128.0), 1.0, 1.0, Some(Unit::Pixels)),
+    Control::number("chroma_size", (1.0, 10.0), 0.1, 1.5, Some(Unit::Pixels)),
+    Control::number("threshold", (0.0, 30.0), 0.1, 10.0, Some(Unit::Percent)),
+    Control::number("contrast", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("param_size", (1.0, 128.0), 1.0, 1.0, Some(Unit::Pixels)),
 ];
-
-/// A slider row as darktable's: two decimals, filled, its track over the whole range.
-const fn slider(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control))
-}
 
 /// darktable's graph of a curve's nodes, `controls`, red to magenta (decision 31): the
 /// nodes' only row, as darktable's default layout shows them.
@@ -353,7 +327,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             .end(End::Picker("white_level")),
                     ),
                     // darktable shows it among its options on the Hue tab alone.
-                    slider("smoothing_hue"),
+                    Row::slider("smoothing_hue"),
                     Row::Toggle {
                         control: USE_FILTER,
                         end: &[],

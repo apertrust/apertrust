@@ -63,50 +63,30 @@ const STRENGTHS: [&str; 2] = ["brightness", "saturation"];
 /// brings the map from each option to the operation's choice at its place.
 pub const DITHERING: [&str; 3] = ["off", "output_8bit", "output_16bit"];
 
-/// A number control. `step` is what darktable's slider steps by,
-/// `dt_bauhaus_slider_get_step` over its whole range, since it sets no soft range.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Option<Unit>,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit,
-        unported: false,
-    }
-}
-
-/// darktable's hard ranges, steps and defaults, its params' introspection defaults.
+/// darktable's hard ranges, steps and defaults, its params' introspection defaults. Each
+/// step is what its slider steps by, `dt_bauhaus_slider_get_step` over its whole range,
+/// since it sets no soft range.
 static CONTROLS: [Control; 10] = [
-    number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
-    number(
+    Control::number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
+    Control::number(
         "falloff_scale",
         (0.0, 200.0),
         1.0,
         50.0,
         Some(Unit::Percent),
     ),
-    number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
-    number("saturation", (-1.0, 1.0), 0.01, -0.5, None),
-    number("center_x", (-1.0, 1.0), 0.01, 0.0, None),
-    number("center_y", (-1.0, 1.0), 0.01, 0.0, None),
-    number("shape", (0.0, 5.0), 0.05, 1.0, None),
+    Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
+    Control::number("saturation", (-1.0, 1.0), 0.01, -0.5, None),
+    Control::number("center_x", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("center_y", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("shape", (0.0, 5.0), 0.05, 1.0, None),
     Control {
         id: "autoratio",
         kind: ControlKind::Bool { default: false },
         unit: None,
         unported: false,
     },
-    number("whratio", (0.0, 2.0), 0.01, 1.0, None),
+    Control::number("whratio", (0.0, 2.0), 0.01, 1.0, None),
     Control {
         id: "dithering",
         kind: ControlKind::Choice {

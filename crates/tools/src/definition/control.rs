@@ -274,6 +274,44 @@ pub(super) fn points_hold(points: &[[f32; 2]]) -> bool {
 }
 
 impl Control {
+    /// A number control in `min..=max`, ported, `step` what a key moves it by
+    /// ([`ControlKind::Number`]).
+    pub const fn number(
+        id: &'static str,
+        (min, max): (f32, f32),
+        step: f32,
+        default: f32,
+        unit: Option<Unit>,
+    ) -> Self {
+        Self {
+            id,
+            kind: ControlKind::Number {
+                min,
+                max,
+                step,
+                default,
+            },
+            unit,
+            unported: false,
+        }
+    }
+
+    /// An on or off control, ported.
+    pub const fn flag(id: &'static str, default: bool) -> Self {
+        Self {
+            id,
+            kind: ControlKind::Bool { default },
+            unit: None,
+            unported: false,
+        }
+    }
+
+    /// The control with its parameter not ported, taking only its default (decision 29).
+    pub const fn unported(mut self) -> Self {
+        self.unported = true;
+        self
+    }
+
     pub fn default(&self) -> ControlValue {
         match self.kind {
             ControlKind::Number { default, .. } => ControlValue::Number(default),

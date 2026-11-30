@@ -217,17 +217,13 @@ const fn number(
     default: f32,
     unit: Option<Unit>,
 ) -> Control {
-    Control {
+    Control::number(
         id,
-        kind: ControlKind::Number {
-            min: min * factor,
-            max: max * factor,
-            step,
-            default: default * factor,
-        },
+        (min * factor, max * factor),
+        step,
+        default * factor,
         unit,
-        unported: false,
-    }
+    )
 }
 
 /// A percentage of a parameter from 0 to 1, darktable's "%" slider, stepping by 1 %.
@@ -250,15 +246,6 @@ const fn rotation(id: &'static str, default: f32) -> Control {
         default,
         Some(Unit::Degrees),
     )
-}
-
-const fn flag(id: &'static str) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Bool { default: false },
-        unit: None,
-        unported: false,
-    }
 }
 
 /// darktable's scene-referred default primaries, Blender's (`_set_blenderlike_primaries`):
@@ -398,7 +385,7 @@ static CONTROLS: [Control; 36] = [
         0.0,
         Some(Unit::Percent),
     ),
-    flag("auto_gamma"),
+    Control::flag("auto_gamma", false),
     number("curve_gamma", (0.01, 100.0), 1.0, 0.05, 2.2, None),
     number("look_slope", (0.0, 10.0), 1.0, 0.01, 1.0, None),
     number("look_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
@@ -422,14 +409,14 @@ static CONTROLS: [Control; 36] = [
         unit: None,
         unported: false,
     },
-    flag("disable_primaries_adjustments"),
+    Control::flag("disable_primaries_adjustments", false),
     purity("red_inset", INSETS[0]),
     rotation("red_rotation", ROTATIONS[0]),
     purity("green_inset", INSETS[1]),
     rotation("green_rotation", ROTATIONS[1]),
     purity("blue_inset", INSETS[2]),
     rotation("blue_rotation", ROTATIONS[2]),
-    flag("completely_reverse_primaries"),
+    Control::flag("completely_reverse_primaries", false),
     number(
         "master_outset_ratio",
         (0.0, 2.0),
@@ -453,16 +440,6 @@ static CONTROLS: [Control; 36] = [
     purity("blue_outset", OUTSETS[2]),
     rotation("blue_unrotation", ROTATIONS[2]),
 ];
-
-/// A slider row as darktable's: two decimals, filled, its track over the whole range.
-const fn slider(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control))
-}
-
-/// A slider row over darktable's soft range, `min` to `max` in the units shown.
-const fn soft(control: &'static str, min: f32, max: f32) -> Row {
-    Row::Slider(Slider::new(control).soft(min, max))
-}
 
 /// An exposure or the pivot, with darktable's picker `picker`, over its soft range.
 const fn picked(control: &'static str, picker: &'static str, (min, max): (f32, f32)) -> Row {
@@ -532,7 +509,7 @@ static SETTINGS: [Row; 5] = [
             picked(WHITE, "white", (1.0, 10.0)),
             picked(BLACK, "black", (-20.0, -1.0)),
             // darktable sets only its soft maximum, 0.5; its soft minimum is its hard one.
-            soft(SCALING, -50.0, 50.0),
+            Row::soft_slider(SCALING, -50.0, 50.0),
             // darktable's labelled line with its picker setting both exposures, then its
             // camera button setting them from Exposure's effective exposure.
             Row::Line {
@@ -558,7 +535,7 @@ static SETTINGS: [Row; 5] = [
             // The pivot's track spans the input range, here its default (`Agx::range`).
             picked(PIVOT, "pivot", (-10.0, 6.5)),
             Row::Slider(Slider::new(OUTPUT).end(End::Picker("pivot_output"))),
-            soft("curve_contrast_around_pivot", 0.1, 5.0),
+            Row::soft_slider("curve_contrast_around_pivot", 0.1, 5.0),
             // darktable's warning quads, shown while the curve has lost its S shape.
             warned("curve_shoulder_power", "shoulder"),
             warned("curve_toe_power", "toe"),
@@ -574,10 +551,10 @@ static SETTINGS: [Row; 5] = [
         id: "advanced_curve_parameters",
         kind: GroupKind::Collapsible,
         rows: &[
-            slider("curve_linear_ratio_above_pivot"),
-            soft("curve_target_display_white_ratio", 50.0, 100.0),
-            slider("curve_linear_ratio_below_pivot"),
-            soft("curve_target_display_black_ratio", 0.0, 2.5),
+            Row::slider("curve_linear_ratio_above_pivot"),
+            Row::soft_slider("curve_target_display_white_ratio", 50.0, 100.0),
+            Row::slider("curve_linear_ratio_below_pivot"),
+            Row::soft_slider("curve_target_display_black_ratio", 0.0, 2.5),
             Row::Toggle {
                 control: "auto_gamma",
                 end: &[],
@@ -586,7 +563,7 @@ static SETTINGS: [Row; 5] = [
             Row::When {
                 control: "auto_gamma",
                 is: &["false"],
-                rows: &[soft("curve_gamma", 1.0, 5.0)],
+                rows: &[Row::soft_slider("curve_gamma", 1.0, 5.0)],
             },
         ],
     }),
@@ -594,11 +571,11 @@ static SETTINGS: [Row; 5] = [
         id: "look",
         kind: GroupKind::Collapsible,
         rows: &[
-            soft("look_slope", 0.0, 2.0),
-            soft("look_lift", -0.5, 0.5),
-            soft("look_brightness", 0.0, 2.0),
-            soft("look_saturation", 0.0, 200.0),
-            slider("look_original_hue_mix_ratio"),
+            Row::soft_slider("look_slope", 0.0, 2.0),
+            Row::soft_slider("look_lift", -0.5, 0.5),
+            Row::soft_slider("look_brightness", 0.0, 2.0),
+            Row::soft_slider("look_saturation", 0.0, 200.0),
+            Row::slider("look_original_hue_mix_ratio"),
         ],
     }),
 ];
@@ -663,8 +640,8 @@ static PRIMARIES_PAGE: [Row; 3] = [
                         control: "completely_reverse_primaries",
                         is: &["false"],
                         rows: &[
-                            slider("master_outset_ratio"),
-                            slider("master_unrotation_ratio"),
+                            Row::slider("master_outset_ratio"),
+                            Row::slider("master_unrotation_ratio"),
                             purity_row("red_outset"),
                             rotation_row("red_unrotation"),
                             purity_row("green_outset"),

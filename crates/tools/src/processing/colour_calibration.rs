@@ -185,37 +185,14 @@ const fn choice(id: &'static str, options: &'static [&'static str], default: u32
     }
 }
 
-const fn number(id: &'static str, (min, max): (f32, f32), step: f32, default: f32) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit: None,
-        unported: false,
-    }
-}
-
 /// One input channel's weight: darktable's `COLOR_MIN` to `COLOR_MAX`, the schema's range
 /// for every row, shown with darktable's three digits.
 const fn weight(id: &'static str, default: f32) -> Control {
-    number(id, (-2.0, 2.0), 0.01, default)
-}
-
-const fn toggle(id: &'static str, default: bool) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Bool { default },
-        unit: None,
-        unported: false,
-    }
+    Control::number(id, (-2.0, 2.0), 0.01, default, None)
 }
 
 const fn normalise(id: &'static str) -> Control {
-    toggle(id, false)
+    Control::flag(id, false)
 }
 
 /// The controls, the CAT tab's then the mixer's. The CAT tab's defaults are darktable's
@@ -229,14 +206,17 @@ static CONTROLS: [Control; 33] = [
     choice("illuminant", &ILLUMINANTS, 2),
     choice("illum_fluo", &FLUORESCENT, 2),
     choice("illum_led", &LED, 4),
-    Control {
-        unit: Some(Unit::Kelvin),
-        ..number("temperature", TEMPERATURE_RANGE, 1.0, 5003.0)
-    },
-    number("x", (-0.1, 1.2), 0.0001, 0.333),
-    number("y", (0.0001, 2.0), 0.0001, 0.333),
-    number("gamut", (0.0, 12.0), 0.05, 1.0),
-    toggle("clip", true),
+    Control::number(
+        "temperature",
+        TEMPERATURE_RANGE,
+        1.0,
+        5003.0,
+        Some(Unit::Kelvin),
+    ),
+    Control::number("x", (-0.1, 1.2), 0.0001, 0.333, None),
+    Control::number("y", (0.0001, 2.0), 0.0001, 0.333, None),
+    Control::number("gamut", (0.0, 12.0), 0.05, 1.0, None),
+    Control::flag("clip", true),
     weight("red_r", 1.0),
     weight("red_g", 0.0),
     weight("red_b", 0.0),

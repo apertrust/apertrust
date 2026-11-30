@@ -37,9 +37,7 @@
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Fact, Facts, Purpose};
-use crate::definition::{
-    Control, ControlKind, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit,
-};
+use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
 pub struct Grain;
@@ -62,39 +60,24 @@ pub fn iso(scale: f32) -> f32 {
     scale * SCALE_FACTOR
 }
 
-/// A number control. `step` is what darktable's slider steps by,
-/// `dt_bauhaus_slider_get_step` over its range, since `gui_init` sets none, and what a key
-/// steps by here.
-const fn number(
-    id: &'static str,
-    (min, max): (f32, f32),
-    step: f32,
-    default: f32,
-    unit: Unit,
-) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min,
-            max,
-            step,
-            default,
-        },
-        unit: Some(unit),
-        unported: false,
-    }
-}
-
 /// darktable's hard ranges are the controls', in the units its sliders show, and their
 /// tracks span them, as darktable sets no soft range. The ids are darktable's parameter
-/// names, and the defaults darktable's, its params' introspection defaults.
+/// names, and the defaults darktable's, its params' introspection defaults. Each step is
+/// what darktable's slider steps by over its range (`dt_bauhaus_slider_get_step`), and
+/// what a key steps by here.
 static CONTROLS: [Control; 3] = [
     // 20 to 6400 ISO, darktable's 1600 the default; darktable steps it by 50 ISO.
-    number("scale", (20.0, 6400.0), 50.0, 1600.0, Unit::Iso),
+    Control::number("scale", (20.0, 6400.0), 50.0, 1600.0, Some(Unit::Iso)),
     // 0 % to 100 %, darktable's 25 % the default; darktable steps it by 1 %.
-    number("strength", (0.0, 100.0), 1.0, 25.0, Unit::Percent),
+    Control::number("strength", (0.0, 100.0), 1.0, 25.0, Some(Unit::Percent)),
     // 0 % to 100 %, darktable's 100 % the default; darktable steps it by 1 %.
-    number("midtones_bias", (0.0, 100.0), 1.0, 100.0, Unit::Percent),
+    Control::number(
+        "midtones_bias",
+        (0.0, 100.0),
+        1.0,
+        100.0,
+        Some(Unit::Percent),
+    ),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -186,6 +169,7 @@ mod tests {
     use apertrust_plugin::{Kind, Operation};
 
     use super::*;
+    use crate::ControlKind;
     use crate::check;
     use crate::testing::DarktableSlider;
     use crate::values::ControlValue;
