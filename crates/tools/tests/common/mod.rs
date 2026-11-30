@@ -30,7 +30,7 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline};
 use apertrust_engine::raw_histogram;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
-use apertrust_tools::TOOLS;
+use apertrust_tools::{ControlKind, ControlValue, ProcessingTool, TOOLS};
 use golden::{delta_e, synthetic};
 
 pub fn gpu() -> &'static GpuContext {
@@ -392,4 +392,56 @@ pub fn jump(before: &[[f32; 4]], after: &[[f32; 4]], keep: impl Fn(usize) -> boo
         over_one: parts.iter().map(|p| p.2).sum(),
         max: parts.iter().map(|p| p.3).fold(0.0, f64::max),
     }
+}
+
+/// The tool with each control it can move set off its default, one by one, on a colour
+/// raw: a number at the end of its range farther from its default, a choice at its first
+/// other ported option, a toggle flipped. A value the photo or the others refuse is left
+/// out; at least one moves. What the switched and the on-by-default off rows turn off.
+pub fn moved(tool: &dyn ProcessingTool) -> Edit {
+    let image = photo();
+    let mut edit = Edit::default();
+    for control in tool.definition().controls {
+        let value = match control.kind {
+            ControlKind::Number {
+                min, max, default, ..
+            } => ControlValue::Number(if max - default >= default - min {
+                max
+            } else {
+                min
+            }),
+            ControlKind::Choice {
+                options,
+                default,
+                unported,
+            } => match (0..options.len() as u32)
+                .find(|&i| i != default && !unported.contains(&options[i as usize]))
+            {
+                Some(other) => ControlValue::Choice(other),
+                None => continue,
+            },
+            ControlKind::Bool { default } => ControlValue::Bool(!default),
+            ControlKind::Points { .. } => continue,
+        };
+        let _ = edit.set_control(tool, control.id, value, &image);
+    }
+    let id = tool.definition().tool.id;
+    let held = edit.tool(id).cloned().unwrap_or_default();
+    assert!(held.values().next().is_some(), "no value of {id} moved");
+    edit
+}
+
+/// The operations `instances` plan on `image` read from `input` through the export, with
+/// their cache keys: what the off rows compare on every corpus raw.
+pub fn keys(
+    instances: &[Instance],
+    image: &ImageContext,
+    input: &GpuImage,
+) -> Vec<(&'static str, u64)> {
+    pipeline::plan(instances, image, input.desc(), Pipe::Export, &Limits::NONE)
+        .unwrap()
+        .operations
+        .iter()
+        .map(|op| (op.id, op.key))
+        .collect()
 }

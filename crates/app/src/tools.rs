@@ -650,13 +650,13 @@ impl Pending {
                 Some((view, at)) => {
                     if let Ok(value) = view.coordinates[at].check(value) {
                         set_coordinate(tool, state, view, at, value, image);
-                        // Any write turns a switched tool on (decision 32).
-                        state.enabled = true;
+                        // Any write turns a tool that is off on (decisions 32 and 115).
+                        (state.enabled, state.off) = (true, false);
                     }
                 }
                 None => {
                     if control_mut(state, control).is_some() {
-                        state.enabled = true;
+                        (state.enabled, state.off) = (true, false);
                     }
                     if put(state, control, value.clone(), Some(Mark::Kept)) {
                         follow(tool, state, &[control], None, image);
@@ -694,8 +694,9 @@ impl Pending {
                 for shown in &mut state.views {
                     shown.value = shown.default;
                 }
-                // The reset turns a switched tool off (decision 32).
-                state.enabled = !definition.switched;
+                // The reset turns a switched tool off and one on by default on (decisions
+                // 32 and 115).
+                (state.enabled, state.off) = (!definition.switched, definition.switched);
             }
         }
         follow_ranges(tool, state, &before);
@@ -3841,7 +3842,8 @@ mod tests {
         let definition = tool.definition();
         let mut state = ToolState {
             tool: definition.tool.id,
-            switched: definition.switched,
+            always_on: definition.always_on,
+            off: definition.switched,
             enabled: !definition.switched,
             edited: false,
             hidden: false,
@@ -6153,6 +6155,7 @@ mod tests {
         layers: true,
         auto: false,
         switched: false,
+        always_on: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],

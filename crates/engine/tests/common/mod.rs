@@ -109,6 +109,7 @@ pub fn instances(image: &ImageContext, settings: &[(&str, &str, f32)]) -> Vec<In
         let value = match kind {
             Some(Kind::Choice { .. }) => Value::Choice(value as u32),
             Some(Kind::Int { .. }) => Value::Int(value as i64),
+            Some(Kind::Bool { .. }) => Value::Bool(value != 0.0),
             _ => Value::Float(value),
         };
         let Some(operation) = optional(id) else {

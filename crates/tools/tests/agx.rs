@@ -36,6 +36,7 @@
 )]
 mod common;
 mod corpus;
+mod on_by_default;
 
 use apertrust_engine::edit::{self, Edit, EditError};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
@@ -834,4 +835,23 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
         }
     }
     println!("A9: Pivot target output's grey within {off:.1e} of its output before");
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::agx::Agx,
+    letter: "A",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
 }

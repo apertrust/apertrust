@@ -40,6 +40,7 @@
 )]
 mod common;
 mod corpus;
+mod on_by_default;
 
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
@@ -1323,4 +1324,23 @@ fn its_defaults_and_bias_agree_with_the_exposure_operation() {
             image.camera.as_ref().map(|c| c.exposure_bias)
         );
     }
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::exposure::Exposure,
+    letter: "E",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
 }

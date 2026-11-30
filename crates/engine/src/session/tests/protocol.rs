@@ -654,7 +654,8 @@ fn every_event() -> Vec<Event> {
         Event::Values(Values {
             tools: vec![ToolState {
                 tool: "exposure",
-                switched: false,
+                always_on: false,
+                off: false,
                 enabled: true,
                 edited: true,
                 hidden: false,

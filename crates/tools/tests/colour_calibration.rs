@@ -40,6 +40,7 @@ mod common;
     reason = "Colour calibration's corpus rows read each raw's plan, so they need no corpus bench"
 )]
 mod corpus;
+mod on_by_default;
 
 use apertrust_color::Adaptation;
 use apertrust_color::illuminants::{self, Illuminant, TEMPERATURE_RANGE};
@@ -1458,4 +1459,23 @@ fn c5_on_the_corpus() {
         raws += 1;
     });
     println!("C5 holds on {raws} raws");
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::colour_calibration::ColourCalibration,
+    letter: "C",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
 }

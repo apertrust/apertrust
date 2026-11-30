@@ -15,13 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Tool values, what an edit stores (decision 28): per control a value where one is
-//! set, and a mark; and, for a switched tool (decision 32), whether it is on.
+//! set, and a mark; and, for a tool that is not always on (decisions 32 and 115), whether
+//! it is on where that is not its kind's default.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::definition::Published;
+use crate::definition::{ProcessingDefinition, Published};
 
 /// One control's value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,12 +55,19 @@ pub enum Mark {
 /// A switched tool (decision 32, [`crate::ProcessingDefinition::switched`]) is on while
 /// [`Self::enabled`] holds: off, it renders nothing, whatever values it holds, kept for
 /// when it is turned on again (decision 115); on, it renders with darktable's defaults
-/// for the controls it holds no value for. A tool that is not switched never sets it.
+/// for the controls it holds no value for. A tool on by default
+/// ([`crate::ProcessingDefinition::on_by_default`]) is off while [`Self::disabled`]
+/// holds, keeping its values, its operations left out of the plan (decision 115). An
+/// always-on tool sets neither. [`Self::is_on`] reads either by the tool's kind.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ToolValues {
     values: BTreeMap<String, ControlValue>,
     marks: BTreeMap<String, Mark>,
-    enabled: bool,
+    /// The tool's on state where it is not its kind's default: `Some(true)` for a switched
+    /// tool on, `Some(false)` for a tool on by default off, `None` for either in its
+    /// kind's default state, and for an always-on tool.
+    #[serde(default)]
+    enabled: Option<bool>,
 }
 
 impl ToolValues {
@@ -67,20 +75,54 @@ impl ToolValues {
         Self::default()
     }
 
-    /// Neither a value nor a mark, and not on: the tool is untouched.
+    /// Neither a value nor a mark, and in its kind's on state: the tool is untouched.
     pub fn is_empty(&self) -> bool {
-        self.values.is_empty() && self.marks.is_empty() && !self.enabled
+        self.values.is_empty() && self.marks.is_empty() && self.enabled.is_none()
     }
 
     /// Whether a switched tool is on (decision 32); false for one off, and for every
-    /// tool that is not switched, which is always on.
+    /// tool that is not switched.
     pub fn enabled(&self) -> bool {
-        self.enabled
+        self.enabled == Some(true)
     }
 
     /// Turns a switched tool on or off, its values and marks as they are.
     pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
+        self.enabled = enabled.then_some(true);
+    }
+
+    /// Whether a tool on by default is turned off (decision 115); false for one on, and
+    /// for every tool that is not on by default.
+    pub fn disabled(&self) -> bool {
+        self.enabled == Some(false)
+    }
+
+    /// Turns a tool on by default off or on, its values and marks as they are.
+    pub fn set_disabled(&mut self, disabled: bool) {
+        self.enabled = disabled.then_some(false);
+    }
+
+    /// Whether the tool `definition` defines is on, by its kind (decision 115): a switched
+    /// tool while [`Self::enabled`], one on by default but while [`Self::disabled`], an
+    /// always-on tool always.
+    pub fn is_on(&self, definition: &ProcessingDefinition) -> bool {
+        if definition.switched {
+            self.enabled()
+        } else {
+            definition.always_on || !self.disabled()
+        }
+    }
+
+    /// Turns the tool `definition` defines on or off, by its kind, its values and marks
+    /// as they are; an always-on tool stays on.
+    pub fn set_on(&mut self, definition: &ProcessingDefinition, on: bool) {
+        if definition.switched {
+            self.set_enabled(on);
+        } else if definition.on_by_default() {
+            self.set_disabled(!on);
+        } else {
+            self.enabled = None;
+        }
     }
 
     pub fn get(&self, control: &str) -> Option<&ControlValue> {

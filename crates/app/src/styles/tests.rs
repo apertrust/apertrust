@@ -50,7 +50,7 @@ fn moved(id: &str, control: &str, value: f32) -> ToolState {
     shown.value = ControlValue::Number(value);
     shown.mark = Some(Mark::Kept);
     state.edited = true;
-    state.enabled = true;
+    (state.enabled, state.off) = (true, false);
     state
 }
 
@@ -193,7 +193,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
 fn create_writes_a_tool_turned_off_with_its_values() {
     let folder = scratch("create-off");
     let mut held = moved("vignette", "scale", 50.0);
-    held.enabled = false;
+    (held.enabled, held.off) = (false, true);
     let states = edit(vec![held.clone()]);
     let asked = Asked {
         name: "Faded".to_owned(),
@@ -444,7 +444,7 @@ fn marked(id: &str) -> ToolState {
 /// `id`, a switched tool, turned on with every control at its default.
 fn switched_on(id: &str) -> ToolState {
     let mut state = untouched(id);
-    (state.enabled, state.edited) = (true, true);
+    (state.enabled, state.off, state.edited) = (true, false, true);
     state
 }
 
@@ -501,6 +501,38 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     assert_eq!(copied.said(&uk), "Обробку скопійовано: 4 інструменти");
     let pl = Translator::new(Locale::Pl);
     assert_eq!(copied.tip(&pl), "Skopiowano z IMG_2041.ARW: 4 narzędzia");
+}
+
+/// At Original, the history's end before every default step, Exposure, Colour calibration
+/// and AgX are not applied, not `enabled` but not `off` (decision 115): Copy Edit takes
+/// none of them, and Create a Style… offers none, where Exposure turned off it takes, written
+/// `enabled="false"`.
+#[test]
+fn copy_at_original_takes_no_tool_the_history_leaves_not_applied() {
+    let not_applied = |id: &str| {
+        let mut state = untouched(id);
+        state.enabled = false;
+        state
+    };
+    let states = edit(vec![
+        not_applied("exposure"),
+        not_applied("channelmixerrgb"),
+        not_applied("agx"),
+    ]);
+    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    assert!(copied.tools.is_empty(), "{:?}", copied_ids(&copied));
+    assert!(!states.iter().any(|state| touches(TOOLS, state)));
+
+    let mut off = untouched("exposure");
+    (off.enabled, off.off) = (false, true);
+    let states = edit(vec![off]);
+    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    assert_eq!(copied_ids(&copied), ["exposure"]);
+    let entry = tool_entry(tool("exposure").definition(), &copied.tools[0].1);
+    assert!(
+        matches!(&entry, Entry::Tool { enabled: Some(enabled), .. } if enabled == "false"),
+        "{entry:?}"
+    );
 }
 
 /// What Copy Edit keeps is what Create a Style… with the same tools writes, read back as

@@ -26,11 +26,11 @@ use std::path::PathBuf;
 use apertrust_engine::compute::GpuImage;
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::export::{BUDGET, Tiling, export};
-use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
+use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ParamValues};
-use apertrust_tools::{ControlKind, ControlValue, ProcessingTool, TOOLS, check};
+use apertrust_tools::{ControlValue, ProcessingTool, TOOLS, check};
 
 use crate::common::{
     self, BEFORE_THE_WORKING_SPACE, Bench, Jump, Picture, Rendered, exact, gpu, id, jump,
@@ -52,45 +52,10 @@ pub fn off(tool: &dyn ProcessingTool) -> Vec<Edit> {
     vec![Edit::default(), kept, turned_off(tool)]
 }
 
-/// The tool with each control it can move set off its default, one by one, then turned
-/// off: a number at the end of its range farther from its default, a choice at its first
-/// other ported option, a toggle flipped. A value the photo or the others refuse is left
-/// out.
+/// The tool with every control it can move off its default ([`common::moved`]), then
+/// turned off.
 fn turned_off(tool: &dyn ProcessingTool) -> Edit {
-    let image = common::photo();
-    let mut edit = Edit::default();
-    for control in tool.definition().controls {
-        let value = match control.kind {
-            ControlKind::Number {
-                min, max, default, ..
-            } => {
-                let far = if max - default >= default - min {
-                    max
-                } else {
-                    min
-                };
-                ControlValue::Number(far)
-            }
-            ControlKind::Choice {
-                options,
-                default,
-                unported,
-            } => match (0..options.len() as u32)
-                .find(|&i| i != default && !unported.contains(&options[i as usize]))
-            {
-                Some(other) => ControlValue::Choice(other),
-                None => continue,
-            },
-            ControlKind::Bool { default } => ControlValue::Bool(!default),
-            ControlKind::Points { .. } => continue,
-        };
-        let _ = edit.set_control(tool, control.id, value, &image);
-    }
-    let held = edit
-        .tool(tool.definition().tool.id)
-        .cloned()
-        .unwrap_or_default();
-    assert!(held.values().next().is_some(), "no value moved");
+    let mut edit = common::moved(tool);
     edit.enable(tool, false).unwrap();
     assert!(!edit.is_on(tool));
     edit
@@ -256,14 +221,7 @@ impl Rows {
         let mut raws = 0;
         each_corpus_raw(|name, image, input| {
             let bench = export_bench(image.clone(), input.clone());
-            let keys = |instances: &[Instance]| -> Vec<(&str, u64)> {
-                pipeline::plan(instances, &image, input.desc(), Pipe::Export, &Limits::NONE)
-                    .unwrap()
-                    .operations
-                    .iter()
-                    .map(|op| (op.id, op.key))
-                    .collect()
-            };
+            let keys = |instances: &[Instance]| common::keys(instances, &image, &input);
             let none = keys(&bench.instances(&Edit::default(), Frame));
             for edit in off(self.tool) {
                 assert_eq!(

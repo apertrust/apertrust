@@ -577,12 +577,16 @@ pub fn chosen(action: ViewerBarAction) -> Option<ZoomStep> {
 
 /// The orientation the live frame shows the photo of `image` in, from its `values`:
 /// Orientation's, the photo's own at auto and while the History tab's eye hides the tool,
-/// which then renders as if reset (decision 78). The session maps its view through a change
+/// which then renders as if reset (decision 78), and not turned at all while the tool is
+/// off, its operation left out (decision 115). The session maps its view through a change
 /// of it with the same [`reoriented`] (decision 99).
 pub fn shown(values: &Values, image: &ImageContext) -> Orientation {
     let tool = (values.tools.iter())
         .find(|state| state.tool == orientation::FLIP)
         .filter(|state| !state.hidden);
+    if tool.is_some_and(|state| !state.enabled) {
+        return Orientation::default();
+    }
     let control = tool.and_then(|state| {
         (state.controls.iter()).find(|control| control.control == orientation::ORIENTATION)
     });
@@ -1119,5 +1123,28 @@ mod tests {
     /// darktable's clockwise quarter turn from the orientation of `bits`.
     fn turn_bits(bits: u8) -> u8 {
         apertrust_tools::orientation::turn("rotate_cw", bits).expect("a button")
+    }
+
+    /// Orientation turned off leaves its operation out (decision 115): the photo shows
+    /// unturned, whatever option the tool keeps; on again, as the option says.
+    #[test]
+    fn orientation_turned_off_shows_the_photo_unturned() {
+        let mut values = crate::mirror::tests::mirror().values.clone();
+        let image = ImageContext::full(84, 62);
+        let cw = turn_bits(0);
+        let state = (values.tools.iter_mut())
+            .find(|state| state.tool == orientation::FLIP)
+            .unwrap();
+        let control = (state.controls.iter_mut())
+            .find(|control| control.control == orientation::ORIENTATION)
+            .unwrap();
+        control.value = ControlValue::Choice(u32::from(cw) + 1);
+        state.enabled = true;
+        assert_eq!(shown(&values, &image), view::Orientation::from_bits(cw));
+        let state = (values.tools.iter_mut())
+            .find(|state| state.tool == orientation::FLIP)
+            .unwrap();
+        state.enabled = false;
+        assert_eq!(shown(&values, &image), view::Orientation::default());
     }
 }

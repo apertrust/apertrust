@@ -35,6 +35,7 @@
 )]
 mod common;
 mod corpus;
+mod on_by_default;
 
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
@@ -386,4 +387,23 @@ fn k3_on_the_corpus() {
         raws += 1;
     });
     println!("K3: the threshold is darktable's on {raws} raws, {recorded} with a limit below 1");
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::highlight_reconstruction::HighlightReconstruction,
+    letter: "K",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
 }

@@ -58,10 +58,10 @@ pub struct Edit {
 pub enum EditError {
     #[error("no tool {0}")]
     UnknownTool(String),
-    /// [`crate::session::Command::Enable`] on a tool the photo does not switch, one every
-    /// photo runs (decisions 32 and 115).
+    /// [`crate::session::Command::Enable`] on an always-on tool, one darktable gives no
+    /// on/off button (decision 115, `ProcessingDefinition::always_on`).
     #[error("{0} is always on: it cannot be turned on or off")]
-    NotSwitched(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    AlwaysOn(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{tool} has no control {control}")]
     UnknownControl {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -247,7 +247,8 @@ impl Edit {
     /// tool's values give it now (`ProcessingTool::range`, decision 30), the definition's
     /// where the tool's defaults for the photo panic, and a choice's option the photo,
     /// `image`, does not list (decision 30). Setting a control keeps it, so Auto and Match
-    /// leave it alone, and turns a switched tool on, whatever the value (decision 32).
+    /// leave it alone, and turns a tool that is off on, whatever the value (decisions 32
+    /// and 115).
     pub fn set_control(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -291,43 +292,60 @@ impl Edit {
         Ok(())
     }
 
-    /// Turns a switched tool on (decision 32), as every write of one of its controls
-    /// does; a tool that is not switched is always on, and stays as it is.
+    /// Turns a tool that is off on (decisions 32 and 115), as every write of one of its
+    /// controls does: a switched tool, or one on by default turned off. An always-on tool
+    /// stays as it is.
     fn switch_on(&mut self, tool: &dyn ProcessingTool) {
         let definition = tool.definition();
-        if definition.switched {
-            let values = self.tools.entry(definition.tool.id.to_owned()).or_default();
-            values.set_enabled(true);
+        if !definition.always_on {
+            let id = definition.tool.id;
+            let values = self.tools.entry(id.to_owned()).or_default();
+            values.set_on(definition, true);
+            self.tidy(id);
         }
     }
 
-    /// Turns a switched tool on or off, keeping its values and marks (decision 115): on,
-    /// it renders what it kept, darktable's defaults for every control it holds no value
-    /// for; off, it renders nothing. A tool the photo does not switch is refused.
+    /// Turns a tool on or off, keeping its values and marks (decision 115): on, it renders
+    /// what it kept, darktable's defaults for every control it holds no value for; off, a
+    /// switched tool renders nothing and one on by default leaves its operations out of
+    /// the plan. A tool already so, as [`Self::is_on`] says, is left as it is, so off
+    /// changes nothing on a tool the history leaves not applied; on, it applies every
+    /// tool not applied, as a change there does (decision 78). An always-on tool is
+    /// refused.
     pub fn enable(&mut self, tool: &dyn ProcessingTool, on: bool) -> Result<(), EditError> {
         let definition = tool.definition();
-        if !definition.switched {
-            return Err(EditError::NotSwitched(definition.tool.id));
-        }
         let id = definition.tool.id;
-        self.tools.entry(id.to_owned()).or_default().set_enabled(on);
+        if definition.always_on {
+            return Err(EditError::AlwaysOn(id));
+        }
+        if self.is_on(tool) == on {
+            return Ok(());
+        }
+        if on && self.unapplied.contains(id) {
+            self.apply_all();
+        }
+        let values = self.tools.entry(id.to_owned()).or_default();
+        values.set_on(definition, on);
         self.tidy(id);
         Ok(())
     }
 
-    /// Whether the tool renders: a switched tool while it is on (decision 32), every
-    /// other but while the history's end lies before its default step (decision 78).
+    /// Whether the tool renders (decision 115): a switched tool while it is on (decision
+    /// 32); one on by default until it is turned off, but while the history's end lies
+    /// before its default step (decision 78); an always-on tool always.
     pub fn is_on(&self, tool: &dyn ProcessingTool) -> bool {
         let definition = tool.definition();
+        let id = definition.tool.id;
+        let values = self.tools.get(id);
         if definition.switched {
-            (self.tools.get(definition.tool.id)).is_some_and(ToolValues::enabled)
+            values.is_some_and(ToolValues::enabled)
         } else {
-            !self.unapplied.contains(definition.tool.id)
+            values.is_none_or(|values| values.is_on(definition)) && !self.unapplied.contains(id)
         }
     }
 
-    /// Takes a control back to its default for the photo, no longer kept. A switched
-    /// tool on stays on (decision 32).
+    /// Takes a control back to its default for the photo, no longer kept. A tool on stays
+    /// on, and one off stays off (decisions 32 and 115).
     pub fn reset_control(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -348,8 +366,8 @@ impl Edit {
     /// as they are. An option the photo cannot have, or the row lacks, is refused, and so
     /// is one whose tool fails, giving values its controls refuse, a choice's option the
     /// photo does not list (decision 30), or panicking: every value is checked before any
-    /// is set, so a refused option changes nothing. Applied, it turns a switched tool on
-    /// (decision 32). An option that recalls the tool's memory is refused, as with no
+    /// is set, so a refused option changes nothing. Applied, it turns a tool that is off
+    /// on (decisions 32 and 115). An option that recalls the tool's memory is refused, as with no
     /// memory ([`Self::apply_preset_recalling`]).
     pub fn apply_preset(
         &mut self,
@@ -442,7 +460,7 @@ impl Edit {
     /// degrees over a whole turn, wrapped onto its turn instead, the same angle. A control
     /// the picker does not write, a value its control cannot take or a choice's option
     /// the photo does not list (decision 30) is the tool's failure, and nothing is
-    /// written. It turns a switched tool on (decision 32).
+    /// written. It turns a tool that is off on (decisions 32 and 115).
     pub fn pick(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -497,8 +515,8 @@ impl Edit {
         Ok(())
     }
 
-    /// Turns a switched tool on (decision 32), as its picker turning on does, darktable
-    /// turning the tool on with its picker; a tool that is not switched is always on.
+    /// Turns a tool that is off on (decisions 32 and 115), as its picker turning on does,
+    /// darktable turning the tool on with its picker; an always-on tool is always on.
     pub fn turn_on(&mut self, tool: &dyn ProcessingTool) {
         self.switch_on(tool);
     }
@@ -512,7 +530,7 @@ impl Edit {
     /// fails: every value is checked before any is set, so a refused one changes nothing.
     /// Set to the value it has, it writes no value and keeps the controls, as setting a
     /// control keeps it, so the stored values move only when the view is edited. Either way
-    /// it turns a switched tool on, as setting a control does (decision 32).
+    /// it turns a tool that is off on, as setting a control does (decisions 32 and 115).
     pub fn set_coordinate(
         &mut self,
         held: &mut Held,
@@ -565,7 +583,19 @@ impl Edit {
         if unchanged {
             return Ok(());
         }
-        self.write_view(held, tool, view, coordinates, found.id, image)
+        // A reset leaves the tool on or off, as `reset_control` does (decisions 32 and
+        // 115), though it writes the view's controls.
+        let definition = tool.definition();
+        let on = (self.tools.get(id)).map_or_else(
+            || ToolValues::new().is_on(definition),
+            |values| values.is_on(definition),
+        );
+        self.write_view(held, tool, view, coordinates, found.id, image)?;
+        if let Some(values) = self.tools.get_mut(id) {
+            values.set_on(definition, on);
+        }
+        self.tidy(id);
+        Ok(())
     }
 
     /// Keeps or releases the controls of the view `coordinate` belongs to: a view's marks
@@ -918,16 +948,17 @@ impl Edit {
     }
 
     /// Takes every control of the tool back to its default, with no marks, and turns a
-    /// switched tool off (decision 32).
+    /// switched tool off (decision 32) and one on by default on, as darktable's reset
+    /// does (decision 115).
     pub fn reset_tool(&mut self, tool: &dyn ProcessingTool) {
         self.tools.remove(tool.definition().tool.id);
     }
 
     /// Makes the tool's values exactly `values` on `image`, as a preset or a style sets
     /// them (decision 106): each control `values` holds takes its value and its mark, every
-    /// other goes back to its default, unmarked. A switched tool is on or off as `values`
-    /// says, off holding its values and marks (decisions 32 and 115); one that is not
-    /// switched stays on.
+    /// other goes back to its default, unmarked. A tool that is not always on is on or off
+    /// as `values` says ([`ToolValues::is_on`]), off holding its values and marks
+    /// (decisions 32 and 115); an always-on tool stays on.
     ///
     /// A control the tool lacks is refused, and so are a value of another kind, one a
     /// control not ported cannot take and a choice's option the photo does not list
@@ -947,7 +978,7 @@ impl Edit {
     ) -> Result<Vec<String>, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
-        let on = definition.switched && values.enabled();
+        let on = values.is_on(definition);
         let mut set = ToolValues::new();
         for (name, value) in values.values() {
             let (_, control) = find_control(tool, name)?;
@@ -966,7 +997,7 @@ impl Edit {
             let (_, control) = find_control(tool, name)?;
             set.set_mark(control.id, Some(mark));
         }
-        set.set_enabled(on);
+        set.set_on(definition, on);
         self.tools.insert(id.to_owned(), set);
         self.tidy(id);
         Ok(self.clamp_read(&[tool], image))
@@ -974,7 +1005,7 @@ impl Edit {
 
     /// Keeps a control or releases it. Keeping an untouched control holds it at its
     /// default; releasing a set one leaves its value, free for Auto and Match. It never
-    /// turns a switched tool on, nor off (decision 32).
+    /// turns a tool on, nor off (decisions 32 and 115).
     pub fn keep(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -1367,9 +1398,9 @@ impl<'a> Bound<'a> {
     }
 }
 
-/// One tool's settings for `values`, each checked: what it may set, or why not. A
-/// switched tool off is never bound; one on is bound with its values off its defaults,
-/// possibly none (decision 32).
+/// One tool's settings for `values`, each checked: what it may set, or why not. A tool
+/// off is never bound (decision 115); a switched one on is bound with its values off its
+/// defaults, possibly none (decision 32).
 fn bind(
     tool: &dyn ProcessingTool,
     edit: &Edit,
@@ -1380,8 +1411,9 @@ fn bind(
     let Some(values) = edit.tools.get(tool.definition().tool.id) else {
         return Ok(Vec::new());
     };
-    let switched = tool.definition().switched;
-    if switched && !values.enabled() {
+    let definition = tool.definition();
+    let switched = definition.switched;
+    if !values.is_on(definition) {
         return Ok(Vec::new());
     }
     // A tool's code may panic, as `Base::float` does on a parameter it lacks: that
@@ -1407,8 +1439,13 @@ fn bind(
 /// on (decision 32), each with what the bindings set, in the order of `operations`. A
 /// tool is bound only with its controls off their defaults for the photo, and not at
 /// all when it has none, but a switched tool on, bound with none, so its operations run
-/// at their own defaults; a switched tool off is never bound. So an empty edit, or one
-/// whose tools are all at their defaults and off, gives exactly the default pipeline.
+/// at their own defaults; a tool off is never bound. A tool on by default that is off,
+/// turned off or left not applied by the history (decisions 78 and 115), leaves out each
+/// operation it owns a parameter of, as darktable's pipe skips a module off, but one it
+/// still sets while off ([`ProcessingTool::off`]): White balance off plans `temperature`
+/// at unit coefficients, which runs no pass and hands colorin its late correction. So an empty
+/// edit, or one whose tools are all at their defaults, the switched ones off, gives
+/// exactly the default pipeline.
 /// A tool whose binding
 /// sets a parameter it does not own or a value its schema refuses, or panics, is left
 /// out whole and reported in [`Bound::failed`]; the others still render.
@@ -1440,14 +1477,49 @@ pub fn instances<'a>(
             Err(error) => failed.push((tool.definition().tool.id, error)),
         }
     }
-    // A tool not applied leaves out each operation it owns a parameter of (decision 78).
-    let unapplied: BTreeSet<&str> = (tools.iter())
-        .filter(|tool| edit.unapplied.contains(tool.definition().tool.id))
-        .flat_map(|tool| tool.owns().iter().map(|owned| owned.operation))
-        .collect();
+    // A tool on by default that is off, or not applied, leaves out each operation it owns
+    // a parameter of (decisions 78 and 115), but one it still sets while off, as
+    // darktable's disabled module still publishes ([`ProcessingTool::off`]), set with that
+    // alone.
+    let mut skipped: BTreeSet<&str> = BTreeSet::new();
+    for &tool in tools {
+        if !tool.definition().on_by_default() || edit.is_on(tool) {
+            continue;
+        }
+        let id = tool.definition().tool.id;
+        let values = edit.tools.get(id).cloned().unwrap_or_default();
+        // A tool's code may panic, or set what it may not: it is then skipped whole and
+        // reported, as a binding that fails is.
+        let off = catch_unwind(AssertUnwindSafe(|| tool.off(&values, image)))
+            .map_err(|panic| ToolError::Panicked(panic_message(panic.as_ref())))
+            .and_then(|off| {
+                for setting in &off {
+                    check::setting(tool, operations, setting)?;
+                }
+                Ok(off)
+            })
+            .unwrap_or_else(|error| {
+                failed.push((id, error));
+                Vec::new()
+            });
+        for owned in tool.owns() {
+            if !off
+                .iter()
+                .any(|setting| setting.operation == owned.operation)
+            {
+                skipped.insert(owned.operation);
+            }
+        }
+        for setting in off {
+            bound
+                .entry(setting.operation)
+                .or_default()
+                .set(setting.param, setting.value);
+        }
+    }
     let instances = operations.iter().filter_map(|&operation| {
         let manifest = operation.manifest();
-        if unapplied.contains(manifest.id) {
+        if skipped.contains(manifest.id) {
             return None;
         }
         let set = bound.remove(manifest.id);
@@ -2409,19 +2481,127 @@ mod tests {
         assert_eq!(planned_with_grain(&edit), none);
     }
 
-    /// A tool that is not switched is always on, and a write leaves no `enabled` in its
-    /// values.
+    /// A tool on by default (decision 115) is on untouched, and a write leaves no on state
+    /// in its values. Turned off, it keeps its values, is no longer empty, and leaves out
+    /// each operation it owns; a write, or `Enable`, turns it on again; its reset turns it
+    /// on, as darktable's does.
     #[test]
-    fn a_tool_not_switched_is_always_on() {
+    fn a_tool_on_by_default_is_on_until_turned_off_and_its_reset_turns_it_on() {
+        let image = testing::image();
         let mut edit = Edit::default();
         assert!(edit.is_on(&Sample));
-        edit.set_control(
-            &Sample,
-            "brightness",
-            ControlValue::Number(0.5),
-            &testing::image(),
+        edit.set_control(&Sample, "brightness", ControlValue::Number(0.5), &image)
+            .unwrap();
+        let values = edit.tool("sample").unwrap().clone();
+        assert!(!values.enabled() && !values.disabled());
+        let operations = |edit: &Edit| -> Vec<&str> {
+            let bound = instances(edit, OPERATIONS, TOOLS, &image);
+            (bound.instances.iter())
+                .map(|instance| instance.operation.manifest().id)
+                .collect()
+        };
+        let every = operations(&Edit::default());
+        assert!(every.contains(&"exposure"));
+        edit.enable(&Sample, false).unwrap();
+        assert!(!edit.is_on(&Sample) && !edit.is_empty());
+        assert_eq!(edit.tool("sample").unwrap().number("brightness"), Some(0.5));
+        let without: Vec<&str> = (every.iter().copied())
+            .filter(|id| *id != "exposure")
+            .collect();
+        assert_eq!(operations(&edit), without);
+        let mut off = Edit::default();
+        off.enable(&Sample, false).unwrap();
+        assert!(!off.is_empty());
+        assert_eq!(operations(&off), without);
+        let mut on = edit.clone();
+        on.enable(&Sample, true).unwrap();
+        assert_eq!(on.tool("sample"), Some(&values));
+        let mut written = edit.clone();
+        written
+            .set_control(&Sample, "brightness", ControlValue::Number(0.5), &image)
+            .unwrap();
+        assert!(written.is_on(&Sample));
+        edit.reset_tool(&Sample);
+        assert!(edit.is_on(&Sample) && edit.is_empty());
+        off.enable(&Sample, true).unwrap();
+        assert!(off.is_empty());
+    }
+
+    /// A tool on by default whose [`ProcessingTool::off`] panics while it is off leaves its
+    /// operations out and is reported, as a binding that fails is.
+    #[test]
+    fn an_off_that_panics_leaves_its_operations_out_and_is_reported() {
+        struct Panicking;
+        impl ProcessingTool for Panicking {
+            fn definition(&self) -> &'static ProcessingDefinition {
+                Sample.definition()
+            }
+            fn owns(&self) -> &'static [Owned] {
+                Sample.owns()
+            }
+            fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+                Sample.bind(values, image, base)
+            }
+            fn off(&self, _: &ToolValues, _: &ImageContext) -> Vec<Setting> {
+                panic!("off failed")
+            }
+        }
+        let image = testing::image();
+        let mut edit = Edit::default();
+        edit.enable(&Panicking, false).unwrap();
+        let bound = instances(&edit, OPERATIONS, &[&Panicking], &image);
+        assert!(
+            matches!(&bound.failed[..], [("sample", ToolError::Panicked(message))] if message == "off failed"),
+            "{:?}",
+            bound.failed
+        );
+        assert!(
+            (bound.instances.iter()).all(|instance| instance.operation.manifest().id != "exposure")
+        );
+    }
+
+    /// Resetting one coordinate of White balance's view while it is off, the other still
+    /// off its default, keeps it off, as resetting a control does (decision 115): the
+    /// other coordinate is kept.
+    #[test]
+    fn resetting_a_coordinate_of_a_tool_off_keeps_it_off() {
+        use apertrust_tools::white_balance::WhiteBalance;
+        let image = apertrust_tools::testing::image();
+        let mut held = Held::default();
+        let mut edit = Edit::default();
+        let number = |value| ControlValue::Number(value);
+        edit.set_coordinate(
+            &mut held,
+            &WhiteBalance,
+            "temperature",
+            number(4000.0),
+            &image,
         )
         .unwrap();
-        assert!(!edit.tool("sample").unwrap().enabled());
+        edit.set_coordinate(&mut held, &WhiteBalance, "tint", number(1.2), &image)
+            .unwrap();
+        edit.enable(&WhiteBalance, false).unwrap();
+        edit.reset_coordinate(&mut held, &WhiteBalance, "temperature", &image)
+            .unwrap();
+        assert!(!edit.is_on(&WhiteBalance));
+        let values = edit.tool("temperature").unwrap();
+        assert!(values.disabled());
+        let view = &WhiteBalance.definition().views[0];
+        let tint = edit
+            .coordinates(&held, &WhiteBalance, view, &image)
+            .unwrap();
+        assert!((tint[1] - 1.2).abs() < 1e-3, "{tint:?}");
+    }
+
+    /// An always-on tool is refused `Enable` (decision 115) and stays on.
+    #[test]
+    fn an_always_on_tool_is_refused_enable() {
+        use apertrust_tools::output_colour_profile::OutputColourProfile;
+        let mut edit = Edit::default();
+        assert_eq!(
+            edit.enable(&OutputColourProfile, false),
+            Err(EditError::AlwaysOn("colorout"))
+        );
+        assert!(edit.is_on(&OutputColourProfile) && edit.is_empty());
     }
 }

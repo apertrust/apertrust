@@ -1976,7 +1976,8 @@ mod tests {
         Values {
             tools: vec![ToolState {
                 tool: definition.tool.id,
-                switched: definition.switched,
+                always_on: definition.always_on,
+                off: false,
                 enabled: true,
                 edited: false,
                 hidden: false,
@@ -3129,6 +3130,7 @@ mod tests {
                 layers: sample.layers,
                 auto: sample.auto,
                 switched: sample.switched,
+                always_on: sample.always_on,
                 copy_safe: true,
                 in_styles: false,
                 publishes: &[],
@@ -3605,6 +3607,7 @@ mod tests {
             layers: sample.layers,
             auto: sample.auto,
             switched: sample.switched,
+            always_on: sample.always_on,
             copy_safe: true,
             in_styles: false,
             publishes: &[],

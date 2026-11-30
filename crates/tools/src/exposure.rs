@@ -337,6 +337,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // Automatic mode is its one automatic way (decision 88).
     auto: false,
     switched: false,
+    always_on: false,
     controls: &CONTROLS,
     preset_rows: &[],
     views: &[],

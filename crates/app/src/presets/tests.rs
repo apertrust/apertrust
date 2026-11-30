@@ -61,7 +61,8 @@ pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
     let definition = tool.definition();
     ToolState {
         tool: definition.tool.id,
-        switched: definition.switched,
+        always_on: definition.always_on,
+        off: definition.switched,
         enabled: !definition.switched,
         edited: false,
         hidden: false,
@@ -458,7 +459,7 @@ fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
 
     let folder = scratch("switched");
     let mut on = state_of(&Vignetting);
-    on.enabled = true;
+    (on.enabled, on.off) = (true, false);
     on.edited = true;
     let scale = (on.controls.iter_mut())
         .find(|control| control.control == "scale")
@@ -480,7 +481,7 @@ fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
     let definition = Vignetting.definition();
     assert!(matches(definition, &on, values));
     let mut off = on.clone();
-    off.enabled = false;
+    (off.enabled, off.off) = (false, true);
     assert!(!matches(definition, &off, values));
     let _ = fs::remove_dir_all(&folder);
 }

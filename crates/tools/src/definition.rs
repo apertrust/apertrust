@@ -215,6 +215,11 @@ pub struct ProcessingDefinition {
     /// operation every photo runs ([`crate::check::accept`]), and its defaults bind its
     /// operations' own ([`crate::check::switched_defaults`]).
     pub switched: bool,
+    /// Whether the tool is always on (decision 115): one darktable gives no on/off button
+    /// (`hide_enable_button`), as Raw black/white point, Demosaic and the colour
+    /// profiles, never turned off. A tool neither switched nor always on is on by default
+    /// ([`Self::on_by_default`]). [`crate::check::accept`] refuses one that is both.
+    pub always_on: bool,
     pub controls: &'static [Control],
     /// The preset rows its [`Row::Preset`]s draw (decision 2): options that each write
     /// several of its controls, as White balance's Mode. Nothing is stored under them.
@@ -1904,6 +1909,13 @@ pub(crate) fn is_id(id: &str) -> bool {
 }
 
 impl ProcessingDefinition {
+    /// Whether the tool is on by default (decision 115): neither switched nor always on,
+    /// one darktable has on for a new photo, or its workflow turns on, with an on/off
+    /// button. Off, its operations are left out of the plan.
+    pub fn on_by_default(&self) -> bool {
+        !self.switched && !self.always_on
+    }
+
     pub fn control(&self, id: &str) -> Option<&Control> {
         self.controls.iter().find(|control| control.id == id)
     }
@@ -3184,6 +3196,7 @@ mod tests {
         layers: true,
         auto: false,
         switched: false,
+        always_on: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -3330,6 +3343,7 @@ mod tests {
         layers: true,
         auto: false,
         switched: false,
+        always_on: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -5693,6 +5707,7 @@ mod tests {
             layers: true,
             auto: false,
             switched: false,
+            always_on: false,
             copy_safe: true,
             in_styles: false,
             publishes: &[],
@@ -5776,6 +5791,7 @@ mod tests {
             layers: true,
             auto: false,
             switched: false,
+            always_on: false,
             copy_safe: true,
             in_styles: false,
             publishes: &[],

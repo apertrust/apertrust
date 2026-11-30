@@ -12921,7 +12921,8 @@ mod tests {
             Values {
                 tools: vec![ToolState {
                     tool: "twin",
-                    switched: false,
+                    always_on: false,
+                    off: false,
                     enabled: true,
                     edited,
                     hidden: false,
@@ -13064,7 +13065,8 @@ mod tests {
         let report = Values {
             tools: vec![ToolState {
                 tool: definition.tool.id,
-                switched: definition.switched,
+                always_on: definition.always_on,
+                off: false,
                 enabled: true,
                 edited: false,
                 hidden: false,
@@ -16867,7 +16869,8 @@ mod tests {
         let definition = Sample.definition();
         let state = ToolState {
             tool: definition.tool.id,
-            switched: definition.switched,
+            always_on: definition.always_on,
+            off: false,
             enabled: true,
             edited: false,
             hidden: false,
@@ -16981,7 +16984,8 @@ mod tests {
             .definition();
         let untouched = ToolState {
             tool: exposure.tool.id,
-            switched: exposure.switched,
+            always_on: exposure.always_on,
+            off: false,
             enabled: true,
             edited: false,
             hidden: false,
@@ -18039,7 +18043,10 @@ mod tests {
             let mut values = photo_values(0.0, 2);
             for state in &mut values.tools {
                 state.edited = tools.contains(&state.tool);
-                state.enabled |= state.switched && state.edited;
+                let switched = (apertrust_tools::TOOLS.iter()).any(|tool| {
+                    tool.definition().tool.id == state.tool && tool.definition().switched
+                });
+                state.enabled |= switched && state.edited;
             }
             values
         };
@@ -18094,7 +18101,7 @@ mod tests {
             let state = (values.tools.iter_mut())
                 .find(|state| state.tool == "vignette")
                 .unwrap();
-            assert!(state.switched);
+            assert!(!state.always_on);
             (state.edited, state.enabled) = (true, on);
             values
         };

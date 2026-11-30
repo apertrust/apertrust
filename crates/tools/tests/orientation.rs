@@ -26,6 +26,12 @@
     reason = "Orientation's rows read neither the ramps nor a jump"
 )]
 mod common;
+#[expect(
+    dead_code,
+    reason = "Orientation reads the corpus for its off rows alone"
+)]
+mod corpus;
+mod on_by_default;
 
 use apertrust_engine::edit::Edit;
 use apertrust_engine::pipeline::{Instance, Pipe};
@@ -221,4 +227,23 @@ fn f5_its_options_are_darktable_s_orientations() {
         assert_eq!(ORIENTATIONS[index], id);
         assert_eq!(value, index as i32 - 1);
     }
+}
+
+// Off (decision 115): the tool on by default turned off.
+
+/// The off rows every tool on by default has ([`on_by_default::OffRows`]).
+const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
+    tool: &apertrust_tools::orientation::Orientation,
+    letter: "F",
+};
+
+#[test]
+fn off_renders_as_the_default_pipeline_without_its_operations() {
+    OFF_ROWS.off_renders_as_the_default_pipeline_without_its_operations();
+}
+
+#[test]
+#[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
+fn off_on_the_corpus() {
+    OFF_ROWS.off_on_the_corpus();
 }

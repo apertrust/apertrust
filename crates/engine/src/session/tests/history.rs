@@ -325,6 +325,87 @@ fn a_reset_among_the_default_steps_applies_them_as_one_step() {
     remove(&path);
 }
 
+/// `Enable` on a tool on by default the history leaves not applied (decision 115): off
+/// changes nothing and makes no step, as the tool is off already; on is a change as any
+/// other there, one step of the tool, which applies every tool not applied.
+#[test]
+fn enable_on_a_tool_the_history_leaves_not_applied() {
+    let path = scratch("history-default-enable");
+    let mut driven = Driven::new(DEFAULTS);
+    let (every, ids) = opened_with_defaults(&mut driven, &path);
+    let all = planned(&driven);
+    let original = driven.run([Command::GoTo { step: None }]);
+    assert!(!on(&original, "exposure"));
+    let enable = |on| Command::Enable {
+        tool: "exposure".to_owned(),
+        on,
+    };
+    let off = driven.run([enable(false)]);
+    assert!(failures(&off).is_empty(), "{off:?}");
+    assert!(histories(&off).is_empty(), "{off:?}");
+    assert!(!edit(&driven).unapplied.is_empty());
+    assert!(edit(&driven).tool("exposure").is_none());
+    let on_again = driven.run([enable(true)]);
+    assert!(failures(&on_again).is_empty(), "{on_again:?}");
+    let after = history(&on_again);
+    assert_eq!((after.steps.len(), after.end), (4, 4));
+    let kept: Vec<StepId> = after.steps[..3].iter().map(|step| step.id).collect();
+    assert_eq!(kept, ids);
+    let step = &after.steps[3];
+    assert_eq!((step.source, step.changes.len()), (StepSource::You, 1));
+    assert_eq!(step.changes[0].tool, "exposure");
+    assert!(on(&on_again, "exposure") && on(&on_again, "channelmixerrgb"));
+    assert!(edit(&driven).unapplied.is_empty());
+    assert_eq!(planned(&driven), all);
+    assert!(frame(&driven.gpu, &on_again) == every);
+    assert_eq!(fold(&driven), edit(&driven));
+    remove(&path);
+}
+
+/// A tool on by default turned off (decision 115) is one step of it, its on state's
+/// change before → after, its operations out of the plan and its values kept, saved as
+/// `apertrust:enabled="false"` and read back so; Undo turns it on again.
+#[test]
+fn a_tool_on_by_default_turned_off_is_a_step_and_saved() {
+    let path = scratch("history-default-off");
+    let mut driven = Driven::new(DEFAULTS);
+    let (every, _) = opened_with_defaults(&mut driven, &path);
+    let all = planned(&driven);
+    driven.run([Command::SetControl {
+        tool: "exposure".to_owned(),
+        control: "exposure".to_owned(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    }]);
+    let off = driven.run([Command::Enable {
+        tool: "exposure".to_owned(),
+        on: false,
+    }]);
+    let after = history(&off);
+    assert_eq!((after.steps.len(), after.end), (5, 5));
+    let change = &after.steps[4].changes[0];
+    assert_eq!(change.tool, "exposure");
+    assert_eq!(change.enabled, Some([true, false]));
+    assert!(change.controls.is_empty());
+    let without: Vec<&str> = (all.iter().copied())
+        .filter(|id| *id != "exposure")
+        .collect();
+    assert_eq!(planned(&driven), without);
+    let values = edit(&driven).tool("exposure").cloned().unwrap();
+    assert!(values.disabled() && values.number("exposure") == Some(1.0));
+    driven.writes();
+    let file = std::fs::read_to_string(sidecar::path_for(&path)).unwrap();
+    assert!(file.contains(r#"apertrust:enabled="false""#), "{file}");
+    let loaded = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
+    assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+    assert_eq!(loaded.edit, edit(&driven));
+    let undone = driven.run([Command::Undo]);
+    assert!(on(&undone, "exposure"));
+    assert_eq!(planned(&driven), all);
+    assert!(frame(&driven.gpu, &undone) != every);
+    remove(&path);
+}
+
 /// A tool's picker turned on with the end among the default steps is the first change:
 /// the tools not applied are applied, so its operation is planned and it is on.
 #[test]
@@ -3828,7 +3909,7 @@ fn a_tool_turned_off_is_saved_off_with_its_values() {
     assert_eq!(loaded.edit, edit(&driven));
     let reopened = driven.open(&path);
     let soften = state(&reopened, "soften");
-    assert!(soften.switched && !soften.enabled && soften.edited);
+    assert!(!soften.always_on && !soften.enabled && soften.edited);
     assert_eq!(
         control(values(&reopened), "soften", "amount").value,
         ControlValue::Number(40.0)
