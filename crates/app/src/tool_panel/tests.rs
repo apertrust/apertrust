@@ -30,7 +30,7 @@ use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
-use apertrust_tools::{Moment, Reset, ToolDefinition};
+use apertrust_tools::{Moment, PickerKind, Reset, ToolDefinition};
 use apertrust_ui::components::Marker;
 use apertrust_ui::{Builtin, Locale, Theme, theme};
 use egui::accesskit::{Role, Toggled};
@@ -41,6 +41,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::actions;
 use crate::mirror::pending::{Pending, control_mut};
+use crate::pickers::Picked;
 use apertrust_engine::session::{ActionState, WarningState};
 
 /// The point `at` of the way along a slider's `track`, as the marker travels it: short of
