@@ -195,12 +195,12 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 5. Last pick and the two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
-- [ ] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
+- [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
   - [x] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
   - [x] 5. The three kinds, before the rest of 3: `ProcessingDefinition::always_on` on Raw black/white point, Demosaic, Input and Output colour profile; White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX turned off and on, off skipping their operations, their reset turning them on; `NotSwitched` renamed `AlwaysOn`, `ToolState::always_on` in place of `switched`; the Tone curve switched, version 2; the six whole-pipeline cases (`apertrust-golden pipeline --off TOOL`).
   - [x] 3. The app: processing tools' rockers, fixed only for always-on tools, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable` for every tool not always on, the History tab's rocker and the screen readers' words.
-  - [ ] 4. `apertrust-cli edit --enable` and `--disable`.
+  - [x] 4. `apertrust-cli edit --enable` and `--disable`.
 - [ ] Undo, redo and the History tab, with the history saved in the sidecar as its log of steps (decisions 47 and 78; [history.md](history.md), [the library's step 9](#the-librarys-steps)).
 - [ ] Tools, not modules (decision 4):
   - [x] 4.1 A tool's settings named settings in the code.

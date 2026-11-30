@@ -106,7 +106,7 @@ tools/install.sh [--nightly]               # install or update Apertrust, or Ape
 # The CLI; every flag in docs/crates.md, apertrust-cli
 cargo run -p apertrust-cli -- gpu [--adapter NAME] [--backend auto|dx12|vulkan]   # adapters, and the one the engine opens
 cargo run -p apertrust-cli -- info FILE              # decode a raw, show its metadata
-cargo run --release -p apertrust-cli -- edit FILE [--set TOOL.CONTROL=VALUE] [--reset TOOL.CONTROL] [--param OP.PARAM=VALUE] [--reset-param OP.PARAM] [--clear] [--note TEXT]
+cargo run --release -p apertrust-cli -- edit FILE [--set TOOL.CONTROL=VALUE] [--reset TOOL.CONTROL] [--param OP.PARAM=VALUE] [--reset-param OP.PARAM] [--enable TOOL] [--disable TOOL] [--clear] [--note TEXT]
 cargo run -p apertrust-cli -- history FILE [--undo | --redo | --go-to N | --compress | --truncate | --discard]   # list, or one move
 cargo run --release -p apertrust-cli -- export FILE... [-o PATTERN] [--preset NAME] [--width W --height H --hq BOOL --upscale BOOL] [--set ...] [--param ...] [--skip OP] [--tile N] [--runs N]
 cargo run --release -p apertrust-cli -- preview FILE [--width W --height H] [--exposure EV] [--png OUT] [--join OPERATION] [--scopes[=totals|histogram|waveform|vectorscope]]
