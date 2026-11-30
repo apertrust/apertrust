@@ -651,12 +651,15 @@ fn the_import_window_s_size_is_kept() {
     let sized = dialog_host::Output::Task("import", task::Asked::Sized(left));
     host.0.borrow_mut().outputs.push(sized);
     harness.step();
-    assert_eq!(harness.state().shell.import_window, Some([1100.0, 700.0]));
+    assert_eq!(
+        harness.state().shell.import_window.size,
+        Some([1100.0, 700.0])
+    );
     let kept = harness.state().shell.to_settings(&harness.ctx);
-    assert_eq!(kept.import_window, Some([1100.0, 700.0]));
+    assert_eq!(kept.import_window.size, Some([1100.0, 700.0]));
     assert_eq!(opening(&harness), Some(egui::vec2(1100.0, 700.0)));
     // A size kept below the least, as a file edited by hand may hold, opens at the least.
-    harness.state_mut().shell.import_window = Some([300.0, 200.0]);
+    harness.state_mut().shell.import_window.size = Some([300.0, 200.0]);
     assert_eq!(opening(&harness), Some(egui::vec2(500.0, 560.0)));
 }
 

@@ -271,16 +271,16 @@ fn the_jobs_window_opens_where_the_user_left_it_kept_in_settings() {
     host.0.borrow_mut().outputs = vec![dialog_host::Output::JobsPlaced(left)];
     harness.step();
     let shell = &harness.state().shell;
-    assert_eq!(shell.jobs_window, Some(left));
-    assert_eq!(shell.to_settings(&ctx).jobs_window, Some(left));
-    assert_eq!(shell.to_settings(&ctx).settings_window, None);
+    assert_eq!(shell.jobs_window.position, Some(left));
+    assert_eq!(shell.to_settings(&ctx).jobs_window.position, Some(left));
+    assert_eq!(shell.to_settings(&ctx).settings_window.position, None);
 
     // Opened again, there; the host keeps it on a screen or centres it.
     let mut mirror = jobs::Mirror::new(None);
     let id = crate::testing::jobs::ids(1)[0];
     let export = crate::testing::jobs::added(id, Queue::UserExport, Some(1));
     let (show, view) = jobs_after(&mut mirror, &[export]);
-    let place = harness.state().shell.jobs_window;
+    let place = harness.state().shell.jobs_window.position;
     jobs::refresh(
         &view,
         Vec::new(),
@@ -293,11 +293,14 @@ fn the_jobs_window_opens_where_the_user_left_it_kept_in_settings() {
 
     // And on the next start, from the settings.
     let kept = Settings {
-        jobs_window: Some(left),
+        jobs_window: settings::WindowPlace {
+            position: Some(left),
+            size: None,
+        },
         ..Settings::default()
     };
     let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Mac);
-    assert_eq!(shell.jobs_window, Some(left));
+    assert_eq!(shell.jobs_window.position, Some(left));
 }
 
 #[test]
@@ -329,7 +332,7 @@ fn the_jobs_window_s_place_reaches_the_file_when_quit_closes_it() {
     keeper.flush();
     assert!(folder.text().contains("[jobs_window]"), "{}", folder.text());
     let (_, read) = Keeper::open(folder.storage());
-    assert_eq!(read.jobs_window, Some(left));
+    assert_eq!(read.jobs_window.position, Some(left));
 }
 
 #[test]
@@ -721,18 +724,24 @@ fn settings_opens_where_it_was_last_left_kept_in_settings() {
     host.gone(None);
     harness.step();
     let shell = &harness.state().shell;
-    assert_eq!(shell.settings_window, Some(left));
-    assert_eq!(shell.to_settings(&harness.ctx).settings_window, Some(left));
+    assert_eq!(shell.settings_window.position, Some(left));
+    assert_eq!(
+        shell.to_settings(&harness.ctx).settings_window.position,
+        Some(left)
+    );
     // Opened again, there; the host keeps it on a screen or centres it.
     press_action(&mut harness, ActionId::SETTINGS);
     assert_eq!(host.0.borrow().settings[1].1, Some(left));
     // And on the next start, from the settings.
     let kept = Settings {
-        settings_window: Some(left),
+        settings_window: settings::WindowPlace {
+            position: Some(left),
+            size: None,
+        },
         ..Settings::default()
     };
     let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Mac);
-    assert_eq!(shell.settings_window, Some(left));
+    assert_eq!(shell.settings_window.position, Some(left));
 }
 
 /// The theme, the language, the sliders' marker, the menu button and Toolbar Labels

@@ -2079,9 +2079,9 @@ struct Shell {
     import_opens: components::ImportWindow,
     /// The Import window's tool column's width, `import.column_width`.
     sheet_column: f32,
-    /// The size the Import window was last left at, in whole points without the host's
-    /// frame, `import.window_size`; none until it has closed once.
-    import_window: Option<[f32; 2]>,
+    /// Where the Import window was last left, its size alone, in whole points without the
+    /// host's frame, `import.window_size`; none until it has closed once.
+    import_window: settings::WindowPlace,
     /// The Import tool's settings, `import.*`, kept as its window leaves them (decision 85).
     import: settings::Import,
     /// Those `--conf` gives for this run, by key in full, drawn disabled.
@@ -2343,9 +2343,9 @@ struct Shell {
     /// The window's placement as it last stood while neither maximised nor full screen.
     window: settings::Window,
     /// Where Settings' own window was last left, on the Mac.
-    settings_window: Option<settings::Position>,
+    settings_window: settings::WindowPlace,
     /// Where the jobs window was last left.
-    jobs_window: Option<settings::Position>,
+    jobs_window: settings::WindowPlace,
     /// The log kept in memory, as Settings' Diagnostics has it, and its window's place and
     /// folder.
     log: settings::Log,
@@ -4495,7 +4495,7 @@ impl Shell {
         } else {
             0.0
         };
-        let kept = self.import_window.map(egui::Vec2::from);
+        let kept = self.import_window.size.map(egui::Vec2::from);
         let size = task::opening_size(main, monitor, kept, content.least(), strip);
         task::TaskWindow::new(content, send, self.to_settings(ctx), place, size)
     }
@@ -4592,7 +4592,7 @@ impl Shell {
                 self.import_folder = Some(start.map(|s| s.to_string()).unwrap_or_default());
             }
             task::Asked::Sized(size) => {
-                self.import_window = Some([size.x.round(), size.y.round()]);
+                self.import_window.size = Some([size.x.round(), size.y.round()]);
             }
         }
     }
@@ -6246,7 +6246,7 @@ impl App {
         };
         if changed {
             self.jobs_view = self.mirror.jobs.view(&translator(ctx));
-            let place = self.shell.jobs_window;
+            let place = self.shell.jobs_window.position;
             let view = &self.jobs_view;
             jobs::refresh(
                 view,
@@ -6508,7 +6508,7 @@ impl App {
         self.shell.card = self.mirror.cards.marked().cloned();
         // The spinner and the window show the jobs as they stand, in the language now.
         self.jobs_view = self.mirror.jobs.view(&translator(ctx));
-        let place = self.shell.jobs_window;
+        let place = self.shell.jobs_window.position;
         // The jobs that opened the window, for it to close itself once they end well.
         let opened = self.mirror.jobs.opened();
         let view = &self.jobs_view;
@@ -7625,9 +7625,10 @@ impl App {
                 self.close();
             }
             if std::mem::take(&mut self.shell.show_log) {
-                let size = self.shell.log.size.map(egui::Vec2::from);
+                let place = self.shell.log.window;
+                let size = place.size.map(egui::Vec2::from);
                 let window = log_window::Window::new(self.kept.clone(), size);
-                self.dialogs.open_log(window, self.shell.log.window, ctx);
+                self.dialogs.open_log(window, place.position, ctx);
             }
             // The Select menu's items, shown in the mirror as the Browser's gestures are.
             if let Some(Command::Selection(command)) = command {
@@ -10165,7 +10166,7 @@ impl eframe::App for App {
             Some(FromToolbar::Window(gesture)) => window = Some(gesture),
             Some(FromToolbar::Menu(asked)) => toolbar_asked = Some(asked),
             Some(FromToolbar::Jobs) => {
-                let place = self.shell.jobs_window;
+                let place = self.shell.jobs_window.position;
                 let view = &self.jobs_view;
                 jobs::refresh(
                     view,
@@ -11195,11 +11196,11 @@ fn run_action(
         let settings = settings_dialog::Settings::new(keeper, close)
             .with_storage(storage.clone())
             .with_hardware(hardware.clone());
-        dialogs.open(settings, shell.settings_window, ctx);
+        dialogs.open(settings, shell.settings_window.position, ctx);
     }
     if std::mem::take(&mut shell.show_jobs) {
-        let show = jobs::Show::Front;
-        jobs::refresh(jobs, Vec::new(), dialogs, show, shell.jobs_window, ctx);
+        let (show, place) = (jobs::Show::Front, shell.jobs_window.position);
+        jobs::refresh(jobs, Vec::new(), dialogs, show, place, ctx);
     }
     command
 }
@@ -11239,13 +11240,13 @@ fn take_dialogs(
             dialog_host::Output::Storage(asked) => storage.push(asked),
             // Settings' Restart now: the registry's action, run as the keys' are.
             dialog_host::Output::Restart => actions.push(ActionId::RESTART),
-            dialog_host::Output::Placed(place) => shell.settings_window = Some(place),
-            dialog_host::Output::JobsPlaced(place) => shell.jobs_window = Some(place),
+            dialog_host::Output::Placed(place) => shell.settings_window.position = Some(place),
+            dialog_host::Output::JobsPlaced(place) => shell.jobs_window.position = Some(place),
             dialog_host::Output::Jobs(action) => jobs.push(action),
-            dialog_host::Output::LogPlaced(place) => shell.log.window = Some(place),
+            dialog_host::Output::LogPlaced(place) => shell.log.window.position = Some(place),
             // Kept in whole points, as the schema has it.
             dialog_host::Output::LogSized(size) => {
-                shell.log.size = Some([size.x.round(), size.y.round()]);
+                shell.log.window.size = Some([size.x.round(), size.y.round()]);
             }
             dialog_host::Output::Log(asked) => log.push(asked),
             dialog_host::Output::Preset(asked) => presets.push(asked),
