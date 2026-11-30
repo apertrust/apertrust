@@ -72,12 +72,15 @@ use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues};
 use apertrust_tools::{Control, ControlKind, ControlValue, Mark, ProcessingTool, ToolValues};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
+use crate::sidecar_edit::{clamp_read, instances, saved, saved_edit, stamp, write_history};
+
 mod beside;
 mod cache;
 mod history;
 mod import;
 mod info;
 mod library;
+mod sidecar_edit;
 mod zoom;
 
 /// The operations and the tools the CLI hands the engine, as the app hands them.
@@ -726,40 +729,6 @@ fn flag_named(flags: &[&'static str], args: impl IntoIterator<Item = OsString>) 
     named
 }
 
-/// The edit saved beside the photo (`sidecar`), read as far as this build can (a newer
-/// Apertrust's too, decision 43), or none.
-fn saved(
-    photo: &Path,
-    operations: &[&dyn Operation],
-    tools: &[&dyn ProcessingTool],
-) -> Result<Option<sidecar::Loaded>> {
-    let path = sidecar::path_for(photo);
-    if !path.exists() {
-        return Ok(None);
-    }
-    let loaded = sidecar::read(&path, operations, tools, apertrust_tools::RETIRED)
-        .with_context(|| format!("reading {}", path.display()))?;
-    tracing::debug!(target: "pipe", "read {}", apertrust_base::log::file_name(&path));
-    Ok(Some(loaded))
-}
-
-/// The edit `export` and `preview` render: what this build reads of the one saved beside
-/// the photo, the warnings logged, or none; and whether a newer Apertrust wrote it, which
-/// is rendered as it was (decision 43).
-fn saved_edit(
-    photo: &Path,
-    operations: &[&dyn Operation],
-    tools: &[&dyn ProcessingTool],
-) -> Result<(Edit, bool)> {
-    Ok(saved(photo, operations, tools)?.map_or_else(
-        || (Edit::default(), false),
-        |loaded| {
-            let newer = loaded.view_only().is_some();
-            (loaded.edit, newer)
-        },
-    ))
-}
-
 /// One `--set TOOL.CONTROL=VALUE`, read: a value its control takes, which only the
 /// photo's list of a choice's options may still refuse.
 struct ControlSet<'m> {
@@ -824,15 +793,6 @@ fn set_controls(edit: &mut Edit, sets: &[ControlSet], image: &ImageContext) -> R
     Ok(())
 }
 
-/// Brings a saved edit's numbers inside the ranges its tools' values give on `image`
-/// (decision 30), each with a warning. Never for an edit a newer Apertrust wrote, which
-/// is rendered as it was, as the session shows it (decision 43).
-fn clamp_read(edit: &mut Edit, tools: &[&dyn ProcessingTool], image: &ImageContext) {
-    for warning in edit.clamp_read(tools, image) {
-        tracing::warn!(target: "pipe", "{warning}");
-    }
-}
-
 /// Sets each `--param OPERATION.PARAMETER=VALUE`, which no photo changes.
 fn set_params(
     edit: &mut Edit,
@@ -891,28 +851,6 @@ fn reset_param(
         .context("expected OPERATION.PARAMETER")?;
     edit.reset_param(operations, tools, id, name)?;
     Ok(())
-}
-
-/// The instances `edit` renders on `image` (`edit::instances`), less those left out.
-fn instances(
-    edit: &Edit,
-    image: &ImageContext,
-    skips: &[String],
-) -> Result<Vec<Instance<'static>>> {
-    for id in skips {
-        if apertrust_operations::operation(id).is_none() {
-            bail!("no operation {id}");
-        }
-    }
-    // A tool whose binding fails is an error here: an export renders the edit as it
-    // is, or not at all.
-    let mut instances = edit::instances(edit, OPERATIONS, TOOLS, image).all()?;
-    instances.retain(|instance| {
-        !skips
-            .iter()
-            .any(|id| id == instance.operation.manifest().id)
-    });
-    Ok(instances)
 }
 
 /// The edit as lines to show: each tool it touches, then each operation it sets a
@@ -1089,52 +1027,6 @@ fn edit(
         println!("{line}");
     }
     Ok(())
-}
-
-/// A file's size, modified time and the BLAKE3 hash of its bytes, `None` where there is none:
-/// what tells `edit` another program wrote it after it was read, one that kept the size and
-/// set the time back among them ([`sidecar::FileStamp`]).
-type Stamp = Option<sidecar::FileStamp>;
-
-fn stamp(path: &Path) -> Result<Stamp> {
-    // No file is a stamp of its own; one that is there but cannot be read stops `edit`,
-    // which never writes over what it could not read.
-    sidecar::FileStamp::read(path).with_context(|| format!("reading {}", path.display()))
-}
-
-/// Writes `bytes` to the file at `path` through the safe write where it still has the stamp
-/// `read`, as it was read, and again just before the rename
-/// ([`apertrust_base::fs::write_if`]): whether it wrote, `false` where another program
-/// changed the file meanwhile, and an error, writing nothing, where a file is there that
-/// cannot be read.
-fn write_if_unchanged(path: &Path, read: Stamp, bytes: &[u8]) -> Result<bool> {
-    if stamp(path)? != read {
-        return Ok(false);
-    }
-    let still = || -> std::io::Result<bool> { Ok(sidecar::FileStamp::read(path)? == read) };
-    let written = apertrust_base::fs::write_if(path, bytes, still)
-        .with_context(|| format!("writing {}", path.display()))?;
-    Ok(written.is_some())
-}
-
-/// Writes `log`, with its copy's clock vector `clocks`, into `file`, the sidecar beside
-/// `photo` as read, with the photo's name and fingerprint, as version 2, where the sidecar
-/// still has the stamp `read`: whether it wrote, as [`write_if_unchanged`].
-fn write_history(
-    photo: &Path,
-    read: Stamp,
-    mut file: sidecar::Edits,
-    (log, clocks): (&Log, &[Clock]),
-    (operations, tools): (&[&dyn Operation], &[&dyn ProcessingTool]),
-) -> Result<bool> {
-    let path = sidecar::path_for(photo);
-    file.photo = Some(apertrust_base::log::file_name(photo).into_owned());
-    if let Ok(fingerprint) = sidecar::read_fingerprint(photo) {
-        file.fingerprint = Some(fingerprint);
-    }
-    let build = apertrust_base::program!().version;
-    let xml = sidecar::log_xml(&file, log, clocks, (operations, tools), build);
-    write_if_unchanged(&path, read, xml.as_bytes())
 }
 
 /// One try of [`edit`](fn@edit): the edit the change leaves, or `None` where the file

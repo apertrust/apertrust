@@ -21,6 +21,7 @@ use apertrust_tools::testing::Sample;
 
 use super::*;
 use crate::info::{adapter_lines, backends_line};
+use crate::sidecar_edit::{saved_edit, stamp, write_if_unchanged};
 
 const WITH_SAMPLE: &[&dyn ProcessingTool] = &[&Sample];
 
