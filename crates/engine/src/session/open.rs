@@ -390,7 +390,7 @@ pub(crate) struct Run {
     pub outbox: Outbox,
     /// Holds the decode, the slot taken, for a test.
     #[cfg(test)]
-    pub hold: Option<crate::export_job::testing::Hold>,
+    pub hold: Option<crate::testing::Hold>,
 }
 
 /// The sizes of the rendered thumbnails the cache may hold, largest first.

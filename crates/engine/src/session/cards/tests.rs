@@ -24,8 +24,8 @@ use std::time::Instant;
 use apertrust_base::variables::Places;
 
 use super::*;
-use crate::export_job::testing::Hold;
 use crate::session::{TEST_WAIT, outbox};
+use crate::testing::Hold;
 
 /// A card at `point`, or a drive where not `card`.
 fn volume(name: &str, point: &Path, card: bool) -> Volume {

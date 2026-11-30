@@ -161,7 +161,7 @@ impl Session {
     /// Holds the walk for the sizes before each subfolder: what it tells as it waits, and
     /// its permit, which, dropped, lets it go on unheld.
     fn hold_walk(&self) -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
-        let (hold, begun, permit) = crate::export_job::testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         *self.upkeep.walk_hold.lock().unwrap() = Some(hold);
         (begun, permit)
     }

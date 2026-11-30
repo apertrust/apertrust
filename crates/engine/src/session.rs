@@ -554,27 +554,27 @@ struct Engine {
     published_at: Option<Instant>,
     /// Holds the next export's renders for a test.
     #[cfg(test)]
-    export_hold: Option<export_job::testing::Hold>,
+    export_hold: Option<crate::testing::Hold>,
     /// Holds the next export preview for a test.
     #[cfg(test)]
-    preview_hold: Option<export_job::testing::Hold>,
+    preview_hold: Option<crate::testing::Hold>,
     #[cfg(test)]
-    summary_hold: Option<export_job::testing::Hold>,
+    summary_hold: Option<crate::testing::Hold>,
     /// Holds the next folder's reading for a test.
     #[cfg(test)]
-    folder_hold: Option<export_job::testing::Hold>,
+    folder_hold: Option<crate::testing::Hold>,
     /// Holds the next tree's walk for a test.
     #[cfg(test)]
-    walk_hold: Option<export_job::testing::Hold>,
+    walk_hold: Option<crate::testing::Hold>,
     /// Holds the next thumbnails asked for, for a test.
     #[cfg(test)]
-    thumbnails_hold: Option<export_job::testing::Hold>,
+    thumbnails_hold: Option<crate::testing::Hold>,
     /// Holds the next open's decode, for a test.
     #[cfg(test)]
-    decode_hold: Option<export_job::testing::Hold>,
+    decode_hold: Option<crate::testing::Hold>,
     /// Holds the next live frame at Fit after its first chunk, for a test.
     #[cfg(test)]
-    chunks_hold: Option<export_job::testing::Hold>,
+    chunks_hold: Option<crate::testing::Hold>,
     /// How every live render, the fitted pipeline's and the detail's, is cut into chunks
     /// in place of their own, for a test (decision 112).
     #[cfg(test)]
@@ -602,7 +602,7 @@ struct Engine {
     taking: Option<Box<dyn FnMut() + Send>>,
     /// Holds the next Clear of the cache, for a test.
     #[cfg(test)]
-    clear_hold: Option<export_job::testing::Hold>,
+    clear_hold: Option<crate::testing::Hold>,
     /// A GPU error each render raises, for a test.
     #[cfg(test)]
     poison: Option<Poison>,

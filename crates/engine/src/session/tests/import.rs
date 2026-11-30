@@ -130,7 +130,7 @@ fn a_new_listing_or_a_cancel_stops_the_one_before() {
     let (folder, path) = photo_folder("import-source-cancel");
     let (session, wakes) = start_with(&gpu, &[], synthetic);
     for cancel in [false, true] {
-        let (hold, begun, permit) = export_job::testing::Hold::new();
+        let (hold, begun, permit) = crate::testing::Hold::new();
         session.send(Command::HoldFolder(hold));
         let first = session.send(list_source(&folder));
         begun.recv_timeout(TEST_WAIT).expect("the listing begins");
@@ -168,7 +168,7 @@ fn a_cancel_of_an_earlier_listing_leaves_the_latest() {
     let gpu = gpu();
     let (folder, path) = photo_folder("import-source-earlier");
     let (session, wakes) = start_with(&gpu, &[], synthetic);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let latest = session.send(list_source(&folder));
     begun.recv_timeout(TEST_WAIT).expect("the listing begins");
@@ -217,7 +217,7 @@ fn each_check_of_a_listing_is_numbered_and_names_its_trees() {
     );
 
     // Asked while it lists: the check it ends with, the listing's own never sent.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let held = session.send(list_against(&folder, &elsewhere));
     begun.recv_timeout(TEST_WAIT).expect("the listing begins");
@@ -439,7 +439,7 @@ fn a_new_listing_cancels_its_thumbnails_and_one_asked_twice_is_read_once() {
     // Asked twice while the first is held: one thumbnail.
     let listing = session.send(list_source(&source));
     until(&session, &wakes, taken(listing));
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     ask(listing, "y.ARW");
     begun
@@ -463,7 +463,7 @@ fn a_new_listing_cancels_its_thumbnails_and_one_asked_twice_is_read_once() {
     assert_eq!(thumbnails_of(&events, listing).len(), 1, "{events:?}");
 
     // Held, then a new listing: nothing of the first's.
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldThumbnails(hold));
     ask(listing, "x.ARW");
     begun
@@ -585,7 +585,7 @@ fn a_cancel_listing_drops_a_place_s_subfolders() {
     let gpu = gpu();
     let (folder, path) = photo_folder("import-source-places-cancel");
     let (session, wakes) = start_with(&gpu, &[], synthetic);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldFolder(hold));
     let asked = session.send(place(&folder));
     begun.recv_timeout(TEST_WAIT).expect("the listing begins");

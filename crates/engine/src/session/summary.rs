@@ -97,7 +97,7 @@ pub(super) struct Run {
     pub inbox: Sender<Inbox>,
     /// Holds the job before it reads the second photo's facts, for a test.
     #[cfg(test)]
-    pub hold: Option<crate::export_job::testing::Hold>,
+    pub hold: Option<crate::testing::Hold>,
 }
 
 impl Run {

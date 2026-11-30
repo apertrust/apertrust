@@ -264,7 +264,7 @@ fn a_clear_cancelled_stops_before_its_next_removal() {
     use apertrust_base::cache::{THUMBNAILS, Usage};
     let gpu = gpu();
     let (session, wakes, cache, photo) = with_cache(&gpu, "cache-clear-cancelled", 10);
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldClear(hold));
     let clear = session.send(Command::Cache(CacheCommand::Clear { kind: THUMBNAILS }));
     // Held as it tells none done, then after each of two removals.
@@ -348,7 +348,7 @@ fn a_clear_is_refused_for_a_kept_kind_one_under_way_and_no_cache() {
         "{events:?}"
     );
 
-    let (hold, begun, permit) = export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldClear(hold));
     let first = session.send(Command::Cache(CacheCommand::Clear { kind: THUMBNAILS }));
     begun.recv_timeout(TEST_WAIT).expect("the clear begins");

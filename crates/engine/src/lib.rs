@@ -46,4 +46,6 @@ pub mod scopes;
 pub mod session;
 pub mod settings;
 pub mod sidecar;
+#[cfg(test)]
+pub(crate) mod testing;
 pub mod view;

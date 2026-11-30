@@ -112,7 +112,7 @@ fn a_later_summarise_cancels_the_one_before_which_keeps_what_it_read() {
     let (a, b) = (folder.join("A.ARW"), folder.join("B.ARW"));
     let (session, wakes) = start_with(&gpu, &[], synthetic);
     opened(&session, &wakes, &folder);
-    let (hold, begun, permit) = crate::export_job::testing::Hold::new();
+    let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::HoldSummary(hold));
     let first = session.send(Command::Summarise {
         photos: vec![a.clone(), b.clone()],

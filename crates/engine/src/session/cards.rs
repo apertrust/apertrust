@@ -56,7 +56,7 @@ pub(super) struct Reader {
     pub period: Duration,
     /// Holds each count before it begins, for a test.
     #[cfg(test)]
-    pub hold: Option<crate::export_job::testing::Hold>,
+    pub hold: Option<crate::testing::Hold>,
 }
 
 impl Default for Reader {
@@ -77,7 +77,7 @@ pub(super) struct Watch {
     number: u64,
     trees: Trees,
     #[cfg(test)]
-    hold: Option<crate::export_job::testing::Hold>,
+    hold: Option<crate::testing::Hold>,
     /// Dropped with the watch, it ends the reading thread as it next wakes.
     _stop: mpsc::Sender<()>,
     /// Each card in, by its mount point, and its count.
