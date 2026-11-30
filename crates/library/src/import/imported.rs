@@ -20,7 +20,7 @@
 //!
 //! - **The trees** ([`trees`]): Folder's pattern, `import.base_folder`, or the default
 //!   folder's where it needs the folder open and none is
-//!   ([`crate::destination::folder_pattern`]), expanded up to its first variable that is not
+//!   ([`crate::import::destination::folder_pattern`]), expanded up to its first variable that is not
 //!   the person's own folder or name or the folder open ([`tree_root`]), and the default
 //!   folder's, `import.default_folder`, wherever Folder's tree does not already hold it; a
 //!   tree inside the other is walked once, as the outer one.
@@ -79,7 +79,7 @@ fn tree_root_as(
         |path: &Option<PathBuf>| (path.as_ref()).map(|path| path.to_string_lossy().into_owned());
     // darktable's own fallback (`_init_expansion`): the home's Pictures where the system
     // names no Pictures folder, as Import's destination takes it.
-    let pictures = crate::destination::pictures(places);
+    let pictures = crate::import::destination::pictures(places);
     let values = Values {
         home: lossy(&places.home).unwrap_or_default(),
         pictures: lossy(&pictures).unwrap_or_default(),
@@ -131,11 +131,11 @@ fn tree_root_as(
 }
 
 /// The trees the check walks, Folder's first: the trees of Folder's pattern, `base_folder`
-/// or `default_folder` as [`crate::destination::folder_pattern`] chooses it, and of
+/// or `default_folder` as [`crate::import::destination::folder_pattern`] chooses it, and of
 /// `default_folder` ([`tree_root`]), the default folder's left out where Folder's holds it,
 /// and Folder's where it lies inside the default folder's.
 pub fn trees(base_folder: &str, default_folder: &str, places: &Places) -> Vec<PathBuf> {
-    let folder = crate::destination::folder_pattern(base_folder, default_folder, places);
+    let folder = crate::import::destination::folder_pattern(base_folder, default_folder, places);
     let base = tree_root(folder, places);
     let default = tree_root(default_folder, places);
     match (base, default) {
@@ -428,4 +428,4 @@ pub(crate) mod crash {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

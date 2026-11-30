@@ -37,8 +37,8 @@ use super::LibraryEvent;
 use super::plan::{self, Place};
 use super::preview::{self, ImportPhotos, World};
 use crate::copy::{self, Check, CopyError, Landing, PhotoFiles};
-use crate::destination::Patterns;
-use crate::settings::ImportSettings;
+use crate::import::destination::Patterns;
+use crate::import::settings::ImportSettings;
 
 /// One photo of an import, as it ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,7 +179,7 @@ pub fn run_import(
 ) -> ImportEnd {
     let world = World {
         now,
-        mount: &crate::source::mount_point,
+        mount: &crate::import::source::mount_point,
         free_space: &|_| None,
     };
     let mut land = |source: &PhotoFiles, landing: &Landing<'_>, made: &mut Vec<PathBuf>| {
@@ -314,7 +314,7 @@ pub(crate) fn import_in(
     // photo's missing folders are made: never a folder above it, such as `/Volumes`, which
     // stays when its disk is unplugged.
     let anchors: Vec<Option<PathBuf>> = (folders.iter())
-        .map(|folder| crate::destination::deepest_existing(folder).map(Path::to_owned))
+        .map(|folder| crate::import::destination::deepest_existing(folder).map(Path::to_owned))
         .collect();
     let mut made = Vec::new();
     // Each photo told as it ends, never held behind the next photo's copy.

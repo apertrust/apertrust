@@ -31,7 +31,8 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::copy::At;
-use crate::ops::{Fingerprints, SourceState, Trees};
+use crate::import::{SourceState, Trees};
+use crate::thumbnails::Fingerprints;
 use crate::volumes::FreeSpace;
 
 const NOW: DateTime = DateTime {

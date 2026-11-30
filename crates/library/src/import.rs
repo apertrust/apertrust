@@ -23,9 +23,9 @@
 //!
 //! The session runs [`list_source`] and [`check_source`] as the bodies of jobs of kind
 //! `import-source`, handing each an observer and the job's cancel, as it runs
-//! [`super::open`]; and [`preview_import`], where each checked photo would go and what
-//! stands in the way ([`preview`]), as a preview's job; and [`run_import`], the copy
-//! itself ([`job`]), as an `import` job's body.
+//! [`crate::ops::open`]; and [`preview_import`], where each checked photo would go and what
+//! stands in the way (`preview`), as a preview's job; and [`run_import`], the copy
+//! itself (`job`), as an `import` job's body.
 
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
@@ -35,14 +35,19 @@ use std::sync::Arc;
 use apertrust_base::variables::Places;
 use serde::{Deserialize, Serialize};
 
-use super::{CHUNK, DateTime, Ended, Fingerprints, LibraryEvent, raw_state};
-use crate::imported::{self, Candidate, Sought, Walked};
 use crate::index::READERS;
-use crate::source::{self, Listed};
+use crate::ops::{CHUNK, DateTime, Ended, LibraryEvent};
+use crate::thumbnails::{Fingerprints, raw_state};
+use imported::{Candidate, Sought, Walked};
+use source::Listed;
 
+pub mod destination;
+pub mod imported;
 mod job;
 mod plan;
 mod preview;
+pub mod settings;
+pub mod source;
 
 pub use job::{
     ImportCause, ImportEnd, ImportFailure, ImportResult, ImportStep, ImportedPhoto, run_import,

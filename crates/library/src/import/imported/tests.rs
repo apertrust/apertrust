@@ -19,16 +19,7 @@
 use tempfile::TempDir;
 
 use super::*;
-
-/// `xmpMM:PreservedFileName`, keeping the camera name `name`, as darktable writes it.
-pub(crate) fn preserved(name: &str) -> crate::xmp::Property {
-    let name_of = crate::xmp::Name::new(
-        "xmpMM",
-        "http://ns.adobe.com/xap/1.0/mm/",
-        "PreservedFileName",
-    );
-    crate::xmp::Property::simple(name_of, name)
-}
+use crate::testing::preserved;
 
 /// The person's folders, under a home at `home`, its folders joined with `/`.
 fn places(home: &str) -> Places {

@@ -48,14 +48,20 @@ pub use apertrust_raw::DateTime;
 use apertrust_raw::{Exif, RawFile, RawImage};
 use serde::{Deserialize, Serialize};
 
-pub use crate::destination::{Row, Uses};
 use crate::fields::{Fields, Rating};
+pub use crate::import::destination::{Row, Uses};
+pub use crate::import::settings::ImportSettings;
+pub use crate::import::source::{LeftOut, SourceFile, Unreadable};
+pub use crate::import::{
+    Counted, FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
+    ImportPhotos, ImportPreview, ImportProblem, ImportResult, ImportStep, ImportedPhoto, OnSource,
+    PhotoPreview, Problem, SourceShot, SourceState, Trees, Unwritable, check_source, count_card,
+    list_source, preview_import, relative_inside, run_import, volumes,
+};
 use crate::index::{Index, READERS, Sidecar};
 use crate::listing::Options;
 pub use crate::listing::browser_order;
-pub use crate::settings::ImportSettings;
 use crate::sidecar::Newer;
-pub use crate::source::{LeftOut, SourceFile, Unreadable};
 pub use crate::thumbnails::{
     EMBEDDED, Fingerprints, Identity, LEVELS, Origin, RENDERED, RawFacts, RawStamp, RawState,
     RawThumbnails, THUMBNAIL_RENDER_VERSION, THUMBNAIL_SIZES, ThumbnailKey, UNALTERED, edit_hash,
@@ -64,14 +70,6 @@ pub use crate::thumbnails::{
 };
 pub use crate::volumes::{CardChanges, FreeSpace, Volume, card_changes, free_space};
 pub use crate::walk::WalkedFolder;
-pub use import::{
-    Counted, FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
-    ImportPhotos, ImportPreview, ImportProblem, ImportResult, ImportStep, ImportedPhoto, OnSource,
-    PhotoPreview, Problem, SourceShot, SourceState, Trees, Unwritable, check_source, count_card,
-    list_source, preview_import, relative_inside, run_import, volumes,
-};
-
-mod import;
 
 /// How many photos a [`LibraryEvent::Listed`] carries at most.
 pub const CHUNK: usize = 256;

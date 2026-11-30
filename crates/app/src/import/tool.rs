@@ -48,8 +48,8 @@ use apertrust_engine::session::library::{
 };
 use apertrust_engine::session::{ControlValue, LibraryEvent};
 use apertrust_export::variables::{self, PatternError};
-use apertrust_library::destination::{self, Patterns, Shot};
-use apertrust_library::settings::registry::{
+use apertrust_library::import::destination::{self, Patterns, Shot};
+use apertrust_library::import::settings::registry::{
     IMPORT_BASE_FOLDER, IMPORT_JOB_CODE, IMPORT_SUBFOLDER,
 };
 use apertrust_tools::utility::UtilityDefinition;

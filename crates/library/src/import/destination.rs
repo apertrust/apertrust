@@ -40,7 +40,7 @@ use apertrust_base::variables::{DateTime, Pattern, PatternError, Places, Values}
 use chrono::{Datelike, Timelike};
 use serde::{Deserialize, Serialize};
 
-use crate::settings::ImportSettings;
+use crate::import::settings::ImportSettings;
 
 /// The Import tool's row a pattern is in, which a problem names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -212,7 +212,7 @@ impl Patterns {
 /// Folder's pattern for an import with `places`: `base_folder`, `import.base_folder`, or the
 /// default folder's, `default_folder`, where `base_folder` reads the folder open in the app
 /// (`$(FOLDER.OPEN)`) and `places` hold none: photos opened alone, nothing open, the CLI. The
-/// preview, the copy and the check's trees ([`crate::imported::trees`]) all take it, so they
+/// preview, the copy and the check's trees ([`crate::import::imported::trees`]) all take it, so they
 /// agree on where the photos go. A pattern that cannot be read is kept, for its problem.
 pub fn folder_pattern<'a>(
     base_folder: &'a str,
@@ -230,7 +230,7 @@ pub fn folder_pattern<'a>(
 
 /// The Pictures folder `places` give, else the home folder's `Pictures`, as darktable's
 /// variables take it (`_init_expansion`: `g_get_user_special_dir`, else the home and
-/// `Pictures`); `None` with neither. The check's trees ([`crate::imported::tree_root`]) take
+/// `Pictures`); `None` with neither. The check's trees ([`crate::import::imported::tree_root`]) take
 /// it too, so the check walks the folder the copy lands in, and so do Export's names, in
 /// the engine.
 pub fn pictures(places: &Places) -> Option<PathBuf> {

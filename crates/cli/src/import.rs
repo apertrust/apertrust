@@ -26,12 +26,12 @@ use std::time::Instant;
 
 use anyhow::{Result, anyhow, bail};
 use apertrust_base::settings::Store;
+use apertrust_library::import::source::Listed;
 use apertrust_library::ops::{
     self as library, Fingerprints, Fix, ImportCause, ImportFate, ImportPhotos, ImportPreview,
     ImportProblem, ImportResult, ImportSettings, ImportStep, LibraryEvent, OnSource, Places,
     Problem, Row, SourceState, Trees, Unwritable,
 };
-use apertrust_library::source::Listed;
 
 use crate::cache::size;
 
@@ -101,7 +101,7 @@ pub fn run(args: Args, store: &Store, places: Places) -> Result<()> {
         folder: listed.folder.clone(),
         files: new,
     };
-    let now = apertrust_library::destination::local(std::time::SystemTime::now());
+    let now = apertrust_library::import::destination::local(std::time::SystemTime::now());
     let preview = preview(&photos, &settings, now, &fingerprints);
     if !preview.problems.is_empty() {
         for problem in &preview.problems {

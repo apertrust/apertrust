@@ -61,9 +61,10 @@ pub fn reads(path: &Path) -> usize {
 }
 
 #[cfg(test)]
-pub(crate) use fixtures::{before_1970, folder};
+pub(crate) use fixtures::{before_1970, folder, preserved};
 
-/// The fixtures the operations' and the thumbnails' tests share.
+/// The fixtures two modules' tests share: the operations' and the thumbnails', Import's and
+/// its check's.
 #[cfg(test)]
 mod fixtures {
     use std::fs;
@@ -112,5 +113,15 @@ mod fixtures {
         let file = fs::File::options().write(true).open(path).unwrap();
         file.set_modified(UNIX_EPOCH - Duration::from_secs(86_400))
             .unwrap();
+    }
+
+    /// `xmpMM:PreservedFileName`, keeping the camera name `name`, as darktable writes it.
+    pub(crate) fn preserved(name: &str) -> crate::xmp::Property {
+        let name_of = crate::xmp::Name::new(
+            "xmpMM",
+            "http://ns.adobe.com/xap/1.0/mm/",
+            "PreservedFileName",
+        );
+        crate::xmp::Property::simple(name_of, name)
     }
 }
