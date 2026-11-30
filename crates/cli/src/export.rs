@@ -26,6 +26,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
+use apertrust_base::folders::Folders;
 use apertrust_base::settings::{Declared, Setting, Store, Stored};
 use apertrust_engine::compute::Timings;
 use apertrust_engine::export::{Tiling, export_at};
@@ -127,6 +128,66 @@ pub struct Args {
     pub tile: Option<u32>,
 }
 
+/// `export FILE...`: an Export preset applied first over the export settings in `store`,
+/// the user data folder's from `folders`, then the size the flags ask for, and the photos
+/// rendered and written; `engine` gives the engine's options from the settings and the
+/// command's own `--adapter` and `--backend`.
+pub(crate) fn run(
+    args: Args,
+    mut store: Store,
+    folders: Option<&Folders>,
+    engine: impl FnOnce(&Store, Option<String>, Option<gpu::Backend>) -> engine::Options,
+) -> Result<()> {
+    let Args {
+        files,
+        output,
+        preset,
+        width,
+        height,
+        hq,
+        upscale,
+        flags,
+        skips,
+        adapter,
+        backend,
+        runs,
+        tile,
+    } = args;
+    if let Some(name) = &preset {
+        let presets = folders.map(|folders| folders.presets("export"));
+        let settings = export_preset(name, presets.as_deref())?;
+        export_settings::apply_preset(&mut store, &settings);
+    }
+    let engine = engine(&store, adapter, backend);
+    let sizes = Sizes {
+        width,
+        height,
+        hq,
+        upscale,
+    };
+    let request = sizes.request(preset.is_some().then_some(&store));
+    if let Some(name) = &preset {
+        let Request { width, height, .. } = request;
+        let (upscale, hq) = (request.upscale, request.high_quality);
+        let scale = request.scale.as_deref().unwrap_or("none");
+        tracing::debug!(
+            target: "settings",
+            "--preset {name}: size {width} × {height} px, scale {scale}, upscale {upscale}, high quality {hq}"
+        );
+    }
+    export_all(
+        &files,
+        output.as_deref(),
+        &request,
+        &store,
+        &flags,
+        &skips,
+        engine,
+        runs.map(|runs| runs.max(1)),
+        tile,
+    )
+}
+
 /// What `export` does for every photo of its run.
 struct Run<'a> {
     request: &'a Request,
@@ -157,7 +218,7 @@ struct Run<'a> {
 )]
 /// Blocking CLI orchestration: one export command owns the calling thread. Engine
 /// futures are driven individually with pollster, never on a shared async executor.
-pub(crate) fn export_all(
+fn export_all(
     files: &[PathBuf],
     output: Option<&Path>,
     request: &Request,
