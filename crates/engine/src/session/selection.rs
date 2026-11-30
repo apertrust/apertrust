@@ -972,7 +972,7 @@ impl Engine {
         let inbox = self.jobs.inbox.clone();
         let description = format!("reading the edits of {} photos alone", paths.len());
         #[cfg(test)]
-        let hold = self.folder_hold.take();
+        let hold = self.seams.folder.take();
         let job = self.jobs.add(open, super::Queue::SystemBackground, |_| {
             super::jobs::Job::new("alone", description, move |context| {
                 let count = paths.len();

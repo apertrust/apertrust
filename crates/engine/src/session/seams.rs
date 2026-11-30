@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The session's test seams: [`TestCommand`], what a test sends the session as
-//! [`Command::Test`], a synthetic job started or a hold set on the next of a kind of work.
+//! [`Command::Test`], a synthetic job started or a hold set on the next of a kind of work,
+//! and `Seams`, the holds kept until that work takes them.
 //!
 //! Outside the engine's own tests `TestCommand` has no variant, so no `Command::Test` can
 //! be made, and the variant exists in every build only so that the classifying matches on
@@ -23,6 +24,8 @@
 //! would otherwise skip (decision 119).
 
 use super::Engine;
+#[cfg(test)]
+use crate::testing::Hold;
 // Named by the docs alone.
 #[cfg(doc)]
 use super::Command;
@@ -35,33 +38,58 @@ pub enum TestCommand {
     /// A synthetic GPU job, started as a command starts a job.
     Synthetic(crate::jobs::testing::Synthetic),
     /// Holds the first render step of each photo of the next export.
-    HoldExport(crate::testing::Hold),
+    HoldExport(Hold),
     /// Holds the next export preview before it looks.
-    HoldPreview(crate::testing::Hold),
+    HoldPreview(Hold),
     /// Holds the next summary before it is built.
-    HoldSummary(crate::testing::Hold),
+    HoldSummary(Hold),
     /// Holds the next folder's reading before it begins, or the job of the next photos
     /// opened alone once it has sent their edit states.
-    HoldFolder(crate::testing::Hold),
+    HoldFolder(Hold),
     /// Holds the next tree's walk once its root is listed, before it walks.
-    HoldWalk(crate::testing::Hold),
+    HoldWalk(Hold),
     /// Holds each thumbnail the next `LibraryCommand::Thumbnails` or
     /// `LibraryCommand::PhotoThumbnails` asks for before it is read.
-    HoldThumbnails(crate::testing::Hold),
+    HoldThumbnails(Hold),
     /// Holds the next open's decode, the decode slot taken.
-    HoldDecode(crate::testing::Hold),
+    HoldDecode(Hold),
     /// Cuts the next live frame at Fit before each pass and holds it once its first chunk
     /// is submitted, before the next (decision 112).
-    HoldChunks(crate::testing::Hold),
+    HoldChunks(Hold),
     /// Holds the next `CacheCommand::Clear` at each progress it tells, before each
     /// removal.
-    HoldClear(crate::testing::Hold),
+    HoldClear(Hold),
 }
 
 /// No test's command outside the engine's tests: no value, so no [`Command::Test`].
 #[cfg(not(test))]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TestCommand {}
+
+/// The holds the tests' own commands set, each taken by the next of its kind of work.
+/// Only the holds: the tests' other fields, as `poison` and `chunking`, stay in `Engine`.
+#[cfg(test)]
+#[derive(Default)]
+pub(super) struct Seams {
+    /// The next export's renders.
+    pub(super) export: Option<Hold>,
+    /// The next export preview.
+    pub(super) preview: Option<Hold>,
+    /// The next summary.
+    pub(super) summary: Option<Hold>,
+    /// The next folder's reading, or the next photos opened alone.
+    pub(super) folder: Option<Hold>,
+    /// The next tree's walk.
+    pub(super) walk: Option<Hold>,
+    /// The next thumbnails asked for.
+    pub(super) thumbnails: Option<Hold>,
+    /// The next open's decode.
+    pub(super) decode: Option<Hold>,
+    /// The next live frame at Fit, after its first chunk.
+    pub(super) chunks: Option<Hold>,
+    /// The next Clear of the cache.
+    pub(super) clear: Option<Hold>,
+}
 
 impl Engine {
     /// Applies a test's own command: a synthetic job started, numbered as the command, or a
@@ -73,15 +101,15 @@ impl Engine {
                 let command = self.applied;
                 (self.jobs).add(command, synthetic.queue, |tasks| synthetic.job(tasks));
             }
-            TestCommand::HoldExport(hold) => self.export_hold = Some(hold),
-            TestCommand::HoldPreview(hold) => self.preview_hold = Some(hold),
-            TestCommand::HoldSummary(hold) => self.summary_hold = Some(hold),
-            TestCommand::HoldFolder(hold) => self.folder_hold = Some(hold),
-            TestCommand::HoldWalk(hold) => self.walk_hold = Some(hold),
-            TestCommand::HoldThumbnails(hold) => self.thumbnails_hold = Some(hold),
-            TestCommand::HoldDecode(hold) => self.decode_hold = Some(hold),
-            TestCommand::HoldChunks(hold) => self.chunks_hold = Some(hold),
-            TestCommand::HoldClear(hold) => self.clear_hold = Some(hold),
+            TestCommand::HoldExport(hold) => self.seams.export = Some(hold),
+            TestCommand::HoldPreview(hold) => self.seams.preview = Some(hold),
+            TestCommand::HoldSummary(hold) => self.seams.summary = Some(hold),
+            TestCommand::HoldFolder(hold) => self.seams.folder = Some(hold),
+            TestCommand::HoldWalk(hold) => self.seams.walk = Some(hold),
+            TestCommand::HoldThumbnails(hold) => self.seams.thumbnails = Some(hold),
+            TestCommand::HoldDecode(hold) => self.seams.decode = Some(hold),
+            TestCommand::HoldChunks(hold) => self.seams.chunks = Some(hold),
+            TestCommand::HoldClear(hold) => self.seams.clear = Some(hold),
         }
     }
 

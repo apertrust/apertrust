@@ -64,7 +64,7 @@ reason = "One concept: darktable's dt_variables_params_t and the image's fields 
 [[struct]]
 path = "crates/engine/src/session.rs"
 name = "Engine"
-reason = "To split into owned parts by concept (the view, the library's listings, Import's source, thumbnails, the tests' holds); its methods move with #887, its fields with #899"
+reason = "To split into owned parts by concept (the view, the library's listings, Import's source, thumbnails); its methods move with #887, its fields with #899"
 
 [[struct]]
 path = "crates/engine/src/session.rs"

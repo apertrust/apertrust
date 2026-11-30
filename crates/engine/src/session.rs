@@ -555,29 +555,9 @@ struct Engine {
     /// When a frame is published, for a test of the history's merging; else when it is.
     #[cfg(test)]
     published_at: Option<Instant>,
-    /// Holds the next export's renders for a test.
+    /// The holds the tests' own commands set, each on the next of its kind of work.
     #[cfg(test)]
-    export_hold: Option<crate::testing::Hold>,
-    /// Holds the next export preview for a test.
-    #[cfg(test)]
-    preview_hold: Option<crate::testing::Hold>,
-    #[cfg(test)]
-    summary_hold: Option<crate::testing::Hold>,
-    /// Holds the next folder's reading for a test.
-    #[cfg(test)]
-    folder_hold: Option<crate::testing::Hold>,
-    /// Holds the next tree's walk for a test.
-    #[cfg(test)]
-    walk_hold: Option<crate::testing::Hold>,
-    /// Holds the next thumbnails asked for, for a test.
-    #[cfg(test)]
-    thumbnails_hold: Option<crate::testing::Hold>,
-    /// Holds the next open's decode, for a test.
-    #[cfg(test)]
-    decode_hold: Option<crate::testing::Hold>,
-    /// Holds the next live frame at Fit after its first chunk, for a test.
-    #[cfg(test)]
-    chunks_hold: Option<crate::testing::Hold>,
+    seams: seams::Seams,
     /// How every live render, the fitted pipeline's and the detail's, is cut into chunks
     /// in place of their own, for a test (decision 112).
     #[cfg(test)]
@@ -603,9 +583,6 @@ struct Engine {
     /// between the take and the write that follows it, at a set point, whatever the timing.
     #[cfg(test)]
     taking: Option<Box<dyn FnMut() + Send>>,
-    /// Holds the next Clear of the cache, for a test.
-    #[cfg(test)]
-    clear_hold: Option<crate::testing::Hold>,
     /// A GPU error each render raises, for a test.
     #[cfg(test)]
     poison: Option<Poison>,
@@ -1192,21 +1169,7 @@ impl Engine {
             #[cfg(test)]
             published_at: None,
             #[cfg(test)]
-            export_hold: None,
-            #[cfg(test)]
-            preview_hold: None,
-            #[cfg(test)]
-            summary_hold: None,
-            #[cfg(test)]
-            folder_hold: None,
-            #[cfg(test)]
-            walk_hold: None,
-            #[cfg(test)]
-            thumbnails_hold: None,
-            #[cfg(test)]
-            decode_hold: None,
-            #[cfg(test)]
-            chunks_hold: None,
+            seams: seams::Seams::default(),
             #[cfg(test)]
             chunking: None,
             #[cfg(test)]
@@ -1221,8 +1184,6 @@ impl Engine {
             handed: 0,
             #[cfg(test)]
             taking: None,
-            #[cfg(test)]
-            clear_hold: None,
             #[cfg(test)]
             poison: None,
             #[cfg(test)]
@@ -2976,7 +2937,7 @@ impl Engine {
             inbox: self.jobs.inbox.clone(),
             outbox: self.jobs.outbox.clone(),
             #[cfg(test)]
-            hold: self.decode_hold.take(),
+            hold: self.seams.decode.take(),
         };
         self.jobs
             .add(open, Queue::SystemForeground, |_| open::job(run))
@@ -3341,7 +3302,7 @@ impl Engine {
             outbox: self.jobs.outbox.clone(),
             retries: self.jobs.retries.clone(),
             #[cfg(test)]
-            hold: self.export_hold.take(),
+            hold: self.seams.export.take(),
         };
         let command = self.applied;
         self.jobs.add(command, Queue::UserExport, |tasks| {
@@ -3423,7 +3384,7 @@ impl Engine {
             through: self.applied,
             outbox: self.jobs.outbox.clone(),
             #[cfg(test)]
-            hold: self.preview_hold.take(),
+            hold: self.seams.preview.take(),
         };
         let command = self.applied;
         let job = self
@@ -3458,7 +3419,7 @@ impl Engine {
             outbox: self.jobs.outbox.clone(),
             inbox: self.jobs.inbox.clone(),
             #[cfg(test)]
-            hold: self.summary_hold.take(),
+            hold: self.seams.summary.take(),
         };
         let job = (self.jobs).add(through, Queue::UserForeground, |_| summary::job(run, known));
         self.summarising = Some(job);
@@ -3636,7 +3597,7 @@ impl Engine {
         let ended = Arc::new(AtomicBool::new(false));
         let ending = Arc::clone(&ended);
         #[cfg(test)]
-        let hold = self.folder_hold.take();
+        let hold = self.seams.folder.take();
         let job = self.jobs.add(open, Queue::UserBackground, |_| {
             jobs::Job::new("folder", description, move |context| {
                 // Held for a test until let go, or cancelled.
@@ -3697,7 +3658,7 @@ impl Engine {
         let outbox = self.jobs.outbox.clone();
         let description = format!("walking the tree of {}", root.display());
         #[cfg(test)]
-        let hold = self.walk_hold.take();
+        let hold = self.seams.walk.take();
         let job = self.jobs.add(open, Queue::SystemBackground, |_| {
             jobs::Job::new("walk", description, move |context| {
                 // Listed, or the reading gone: either way the walk goes on; cancelled, not.
@@ -3735,7 +3696,7 @@ impl Engine {
         let description = format!("listing the subfolders of {}", folder.display());
         // A test holds it with the folder's hold, which no reading has taken.
         #[cfg(test)]
-        let hold = self.folder_hold.take();
+        let hold = self.seams.folder.take();
         let job = self.jobs.add(self.applied, Queue::UserBackground, |_| {
             jobs::Job::new("subfolders", description, move |context| {
                 #[cfg(test)]
@@ -3767,7 +3728,7 @@ impl Engine {
         let description = format!("listing the import source {}", source.display());
         // A test holds it with the folder's hold, which no reading has taken.
         #[cfg(test)]
-        let hold = self.folder_hold.take();
+        let hold = self.seams.folder.take();
         let shared = Arc::clone(&checks);
         let job = self.jobs.add(listing, Queue::UserBackground, |_| {
             jobs::Job::new("import-source", description, move |context| {
@@ -4086,7 +4047,7 @@ impl Engine {
         let place = folder.clone();
         // A test holds it with the folder's hold, which no reading has taken.
         #[cfg(test)]
-        let hold = self.folder_hold.take();
+        let hold = self.seams.folder.take();
         let job = self.jobs.add(open, Queue::UserBackground, |_| {
             jobs::Job::new("subfolders", description, move |context| {
                 #[cfg(test)]
@@ -4154,7 +4115,7 @@ impl Engine {
                     kind,
                     tell,
                     #[cfg(test)]
-                    self.clear_hold.take(),
+                    self.seams.clear.take(),
                 );
                 let job = self.jobs.add(self.applied, Queue::UserBackground, |_| job);
                 upkeep.clears(kind, job);
@@ -4212,7 +4173,7 @@ impl Engine {
     ) -> Vec<JobId> {
         let mut jobs = Vec::new();
         #[cfg(test)]
-        let hold = self.thumbnails_hold.take();
+        let hold = self.seams.thumbnails.take();
         // The command's jobs share one tally, logged once the last has ended.
         let cached = (self.cache.clone()).map(|upkeep| (upkeep, Arc::new(Tally::new(size))));
         let raw = self.raw_thumbnails;
@@ -5011,7 +4972,7 @@ impl Engine {
             &mut recorded,
         );
         #[cfg(test)]
-        if let Some(hold) = self.chunks_hold.take() {
+        if let Some(hold) = self.seams.chunks.take() {
             pipeline.hold_chunks(move || hold.wait());
         }
         // In chunks of bounded GPU time, each a turn at the submit gate, the copy into the
