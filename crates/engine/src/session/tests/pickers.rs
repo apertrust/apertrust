@@ -21,8 +21,8 @@
 //! and tool pickers: read at their operation, applied through their pick as a gesture,
 //! turning their tool on and off with it, and in the raw stage per CFA colour.
 
-use apertrust_tools::colour_balance_rgb::ColourBalanceRgb;
-use apertrust_tools::orientation::Orientation;
+use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::{End, Picker, PickerKind, Space};
 
 use super::*;
@@ -1349,7 +1349,7 @@ fn a_picker_in_the_raw_stage_reads_the_mosaic_per_cfa_colour() {
 #[ignore = "a measurement with the raw.pixls.us corpus: cargo test --release -p \
             apertrust-engine --lib -- moved_area --ignored --nocapture"]
 fn a_moved_area_s_reading_at_its_operation_on_the_7r_v() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
 
     let corpus = std::env::var_os("APERTRUST_RAW_CORPUS").map_or_else(
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-images/raw.pixls.us"),
@@ -2117,7 +2117,7 @@ fn mapping(lightness: f32) -> Vec<(&'static str, ControlValue)> {
 /// The same reading at 50 % writes Exposure.
 #[test]
 fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
     let path = scratch("picker-not-finite");
     let mut driven = Driven::new(&[&Exposure]);
     let opened = driven.open(&path);
@@ -2188,7 +2188,7 @@ fn on_exposure(id: &'static str, settings: Vec<(&'static str, ControlValue)>) ->
 /// reference by `Settings` turns it off, applying nothing.
 #[test]
 fn exposure_s_picker_waits_for_a_reference_and_turns_off_when_it_goes() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
     let path = scratch("picker-not-ready");
     let mut driven = Driven::new(&[&Exposure]);
     let opened = driven.open(&path);
@@ -2225,7 +2225,7 @@ fn exposure_s_picker_waits_for_a_reference_and_turns_off_when_it_goes() {
 /// Exposure's pick reads clipped pixels by (decision 88), and the pick shows its Last pick.
 #[test]
 fn a_reading_carries_its_operation_s_input_maximum() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
     let path = scratch("picker-input-maximum");
     let mut driven = Driven::new(&[&Exposure]);
     driven.open(&path);
@@ -2257,7 +2257,7 @@ fn a_reading_carries_its_operation_s_input_maximum() {
 /// `reference_lightness`; it writes nothing and makes no history step (E54).
 #[test]
 fn the_reference_picker_hands_its_lightness_back_and_makes_no_step() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
     let path = scratch("picker-reference");
     let mut driven = Driven::new(&[&Exposure]);
     let opened = driven.open(&path);
@@ -2295,7 +2295,7 @@ fn the_reference_picker_hands_its_lightness_back_and_makes_no_step() {
 fn a_pick_ends_a_slider_s_gesture_as_a_step_of_its_own_source() {
     use crate::history::{Change, Entry, StepSource};
     let path = scratch("picker-ends-gesture");
-    let mut driven = Driven::new(&[&Sample, &apertrust_tools::soften::Soften]);
+    let mut driven = Driven::new(&[&Sample, &apertrust_tools::processing::soften::Soften]);
     driven.open(&path);
     driven.run([on_tool("brightness", true)]);
     driven.picked();
@@ -2423,8 +2423,8 @@ fn steps_of(driven: &Driven) -> Vec<String> {
 /// White balance's own next step. A Settings option while the picker is on turns it off.
 #[test]
 fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_again() {
-    use apertrust_tools::exposure::Exposure;
-    use apertrust_tools::white_balance::{SETTINGS, WhiteBalance};
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::white_balance::{SETTINGS, WhiteBalance};
 
     use crate::history::StepSource;
     const TOOLS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure];
@@ -2568,7 +2568,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
 /// area still reads the mosaic and writes the coefficients it gives.
 #[test]
 fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
-    use apertrust_tools::white_balance::WhiteBalance;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
     let path = scratch("picker-white-balance-unit");
     let mut driven = Driven::new(&[&WhiteBalance]);
     driven.open(&path);
@@ -2624,8 +2624,8 @@ fn a_pick_saved_this_session_never_replaces_a_newer_file_s_white_balance() {
 /// A pick, then the photo reopened where `reopen`, then another program's White balance
 /// taken in with the session's next change, of Exposure: the other program's stands.
 fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
-    use apertrust_tools::exposure::Exposure;
-    use apertrust_tools::white_balance::WhiteBalance;
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
 
     use crate::history::{Change, StepSource};
     const TOOLS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure];
@@ -2986,7 +2986,7 @@ fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
 /// while a tool is hidden, a picker not ready, and on a photo open for viewing only.
 #[test]
 fn a_one_shot_pick_is_refused_with_on_s_reasons() {
-    use apertrust_tools::exposure::Exposure;
+    use apertrust_tools::processing::exposure::Exposure;
     let refused = |events: &[Event]| match &failures(events)[..] {
         [error] => format!("{error:?}"),
         _ => panic!("{events:?}"),
@@ -3115,8 +3115,8 @@ fn a_one_shot_pick_maps_its_region_through_the_geometry() {
 /// through it.
 #[test]
 fn white_balance_s_and_exposure_s_one_shot_picks_are_one_step_each() {
-    use apertrust_tools::exposure::Exposure;
-    use apertrust_tools::white_balance::{SETTINGS, WhiteBalance};
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::white_balance::{SETTINGS, WhiteBalance};
 
     use crate::history::StepSource;
     let path = scratch("picker-once-tools");
@@ -3558,7 +3558,7 @@ fn colour_calibration(values: &Values) -> Controls {
 /// step.
 #[test]
 fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
-    use apertrust_tools::colour_calibration::ColourCalibration;
+    use apertrust_tools::processing::colour_calibration::ColourCalibration;
 
     use crate::history::StepSource;
     let path = scratch("picker-colour-calibration");
@@ -3662,7 +3662,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
 /// and the photo, and follows the illuminant as a `SetControl` changes it.
 #[test]
 fn colour_calibration_s_readout_follows_the_illuminant() {
-    use apertrust_tools::colour_calibration::{ColourCalibration, ILLUMINANTS};
+    use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
     let path = scratch("readout-colour-calibration");
     let mut driven = Driven::new(&[&ColourCalibration]);
     let readout = |values: &Values| {
@@ -3967,7 +3967,7 @@ fn auto_tuned(reading: &apertrust_tools::pick::Reading, scaling: f32) -> (f64, f
 #[test]
 fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_step() {
     use crate::history::StepSource;
-    use apertrust_tools::agx::Agx;
+    use apertrust_tools::processing::agx::Agx;
     let path = scratch("picker-agx-range");
     let mut driven = Driven::new(&[&Agx]);
     driven.open(&path);

@@ -7841,7 +7841,7 @@ impl Open {
     /// a tool `Hide` hides as if reset, the photo's own at auto (decision 99); not turned
     /// at all while the tool is off, its operation left out (decision 115).
     fn orientation(&self) -> crate::view::Orientation {
-        use apertrust_tools::orientation::{FLIP, ORIENTATION, Orientation};
+        use apertrust_tools::processing::orientation::{FLIP, ORIENTATION, Orientation};
         let shown = self.shown();
         if !shown.is_on(&Orientation) {
             return crate::view::Orientation::default();
@@ -10432,7 +10432,7 @@ mod tests {
 
     #[test]
     fn a_control_that_cannot_act_on_the_photo_is_reported_unavailable() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("available");
         let mut driven = Driven::new(&[&Exposure]);
         let events = driven.open(&path);
@@ -10454,7 +10454,7 @@ mod tests {
     /// every other row shows, with no value.
     #[test]
     fn the_photo_says_which_rows_show_and_the_values_after_their_labels() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("camera-rows");
         let mut driven = Driven::new(&[&Exposure]);
         let events = driven.open(&path);
@@ -10514,7 +10514,7 @@ mod tests {
     /// from the decode's context as it goes live, as its options are.
     #[test]
     fn the_decode_s_context_says_which_rows_show() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("rebias").with_file_name("rebias.ARW");
         let mut driven = Driven::new(&[&Exposure]);
         let events = driven.open(&path);
@@ -10598,7 +10598,7 @@ mod tests {
     /// error rendering it is reported, the photo still open.
     #[test]
     fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("stale-frame");
         let mut driven = Driven::new(&[&Exposure]);
         driven.open(&path);
@@ -10698,7 +10698,7 @@ mod tests {
     /// counts the raw's histogram, and the thumbnail's plan applies it (decision 87).
     #[test]
     fn automatic_mode_on_a_hidden_tool_still_counts_for_the_thumbnail() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("hidden-automatic");
         let mut driven = Driven::new(&[&Exposure]);
         driven.open(&path);
@@ -10730,7 +10730,7 @@ mod tests {
     /// higher.
     #[test]
     fn automatic_mode_reports_the_exposure_it_computes_with_the_values() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let path = scratch("computed");
         let mut driven = Driven::new(&[&Exposure]);
         let computed = |events: &[Event]| {
@@ -11059,7 +11059,7 @@ mod tests {
     /// put it back off, the second rendering the untouched frame.
     #[test]
     fn a_switched_tool_reports_on_from_a_write_until_its_reset() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let path = scratch("switched");
         let mut driven = Driven::new(&[&Grain]);
         let opened = driven.open(&path);
@@ -11104,8 +11104,8 @@ mod tests {
     /// and an always-on tool is refused, as is a tool the session lacks.
     #[test]
     fn enable_turns_a_switched_tool_off_keeping_its_values_and_on_again() {
-        use apertrust_tools::output_colour_profile::OutputColourProfile;
-        use apertrust_tools::soften::Soften;
+        use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
+        use apertrust_tools::processing::soften::Soften;
         let path = scratch("enable");
         let mut driven = Driven::new(&[&OutputColourProfile, &Soften]);
         let edit = |driven: &Driven| driven.engine.open.as_ref().unwrap().edit.clone();
@@ -11256,8 +11256,8 @@ mod tests {
     /// tool refuses the whole step.
     #[test]
     fn enable_in_a_step() {
-        use apertrust_tools::output_colour_profile::OutputColourProfile;
-        use apertrust_tools::soften::Soften;
+        use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
+        use apertrust_tools::processing::soften::Soften;
         let path = scratch("enable-step");
         let mut driven = Driven::new(&[&OutputColourProfile, &Soften]);
         let edit = |driven: &Driven| driven.engine.open.as_ref().unwrap().edit.clone();
@@ -11926,7 +11926,7 @@ mod tests {
     /// a `SetControl` of Reverse all: Set from above can run only while it is off.
     #[test]
     fn agx_s_actions_follow_reverse_all() {
-        use apertrust_tools::agx::Agx;
+        use apertrust_tools::processing::agx::Agx;
         let path = scratch("agx-actions");
         let mut driven = Driven::new(&[&Agx]);
         let available = |values: &Values, id: &str| -> bool {
@@ -12151,7 +12151,7 @@ mod tests {
     #[test]
     fn a_control_s_follow_writes_are_one_change_with_it() {
         use apertrust_color::illuminants::{self, Illuminant};
-        use apertrust_tools::colour_calibration::ColourCalibration;
+        use apertrust_tools::processing::colour_calibration::ColourCalibration;
         let path = scratch("follow");
         let sidecar = sidecar::path_for(&path);
         let mut driven = Driven::new(&[&ColourCalibration]);
@@ -12235,7 +12235,7 @@ mod tests {
     /// colour matrix, the coefficients still live.
     #[test]
     fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() {
-        use apertrust_tools::white_balance::{self, WhiteBalance};
+        use apertrust_tools::processing::white_balance::{self, WhiteBalance};
         let path = scratch("white-balance");
         let sidecar = sidecar::path_for(&path);
         let mut driven = Driven::new(&[&WhiteBalance]);
@@ -12314,7 +12314,7 @@ mod tests {
     /// it is set.
     #[test]
     fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_remembers() {
-        use apertrust_tools::white_balance::{SETTINGS, WhiteBalance};
+        use apertrust_tools::processing::white_balance::{SETTINGS, WhiteBalance};
         let path = scratch("white-balance-user");
         let mut driven = Driven::new(&[&WhiteBalance]);
         let opened = driven.open(&path);
@@ -12401,7 +12401,7 @@ mod tests {
     /// coefficients there, which user modified then writes back.
     #[test]
     fn a_reset_sets_white_balance_s_memory_to_what_it_leaves() {
-        use apertrust_tools::white_balance::WhiteBalance;
+        use apertrust_tools::processing::white_balance::WhiteBalance;
         let path = scratch("white-balance-user-reset");
         let mut driven = Driven::new(&[&WhiteBalance]);
         let opened = driven.open(&path);
@@ -12442,8 +12442,8 @@ mod tests {
     /// modified gives the 2.5 the restored edit holds.
     #[test]
     fn a_cancel_after_a_take_in_puts_back_the_memory_of_the_rebased_edit() {
-        use apertrust_tools::exposure::Exposure;
-        use apertrust_tools::white_balance::WhiteBalance;
+        use apertrust_tools::processing::exposure::Exposure;
+        use apertrust_tools::processing::white_balance::WhiteBalance;
 
         use crate::history::{Change, StepSource};
         const TOOLS: &[&dyn ProcessingTool] = &[&WhiteBalance, &Exposure];
@@ -12951,7 +12951,7 @@ mod tests {
     /// reports the cancel saved.
     #[test]
     fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() {
-        use apertrust_tools::white_balance::WhiteBalance;
+        use apertrust_tools::processing::white_balance::WhiteBalance;
         let path = scratch("cancel-white-balance");
         let sidecar = sidecar::path_for(&path);
         let mut driven = Driven::new(&[&WhiteBalance]);
@@ -16451,7 +16451,7 @@ mod tests {
         use super::*;
         use crate::jobs::{GpuTask, Step};
         use apertrust_base::cache::{Cache, Limit, THUMBNAILS};
-        use apertrust_tools::haze_removal::HazeRemoval;
+        use apertrust_tools::processing::haze_removal::HazeRemoval;
         use thumbnail::rendered::{THUMBNAIL_SETTLE, ThumbnailPlan};
 
         fn cached(name: &str) -> (Driven, Arc<Cache>, PathBuf) {
@@ -16916,7 +16916,7 @@ mod tests {
         /// is counted for its thumbnail before the photo leaves, and rendered (decision 87).
         #[test]
         fn leaving_in_automatic_mode_counts_the_histogram_and_renders_the_thumbnail() {
-            use apertrust_tools::exposure::Exposure;
+            use apertrust_tools::processing::exposure::Exposure;
             let (mut driven, cache, path) = cached_with("rendered-automatic", &[&Exposure]);
             driven.run([
                 Command::SetControl {
@@ -16941,7 +16941,7 @@ mod tests {
         /// again with the computed exposure (decision 87).
         #[test]
         fn a_frame_before_the_tick_counts_is_rendered_again_in_the_same_turn() {
-            use apertrust_tools::exposure::Exposure;
+            use apertrust_tools::processing::exposure::Exposure;
             let (mut driven, _cache, path) = cached_with("rendered-stale", &[&Exposure]);
             driven.engine.fail_histogram = true;
             let events = driven.run([Command::SetControl {

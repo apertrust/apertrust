@@ -1218,9 +1218,9 @@ mod tests {
             Ok(())
         );
         let mut reference = ToolSettings::new();
-        let target = apertrust_tools::exposure::PickerTarget::Reference;
+        let target = apertrust_tools::processing::exposure::PickerTarget::Reference;
         let at =
-            <apertrust_tools::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
+            <apertrust_tools::processing::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
                 .iter()
                 .position(|(option, _)| *option == target)
                 .unwrap();
@@ -1532,9 +1532,9 @@ mod tests {
     #[test]
     fn clearing_the_reference_ends_a_picker_toward_it() {
         let tools = apertrust_tools::TOOLS;
-        let target = apertrust_tools::exposure::PickerTarget::Reference;
+        let target = apertrust_tools::processing::exposure::PickerTarget::Reference;
         let at =
-            <apertrust_tools::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
+            <apertrust_tools::processing::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
                 .iter()
                 .position(|(option, _)| *option == target)
                 .unwrap();

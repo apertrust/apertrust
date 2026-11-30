@@ -47,7 +47,7 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ImageDesc, ParamValues, Value};
-use apertrust_tools::exposure::{self, Exposure};
+use apertrust_tools::processing::exposure::{self, Exposure};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, TOOLS};
 
 use common::{
@@ -1330,7 +1330,7 @@ fn its_defaults_and_bias_agree_with_the_exposure_operation() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::exposure::Exposure,
+    tool: &apertrust_tools::processing::exposure::Exposure,
     letter: "E",
 };
 

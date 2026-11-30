@@ -303,7 +303,7 @@ pub fn covers(region: [u32; 4], visible: [f64; 4]) -> bool {
         && top + seen_height <= y + height + WHOLE
 }
 
-/// The photo's orientation, as Orientation's settings give it (`apertrust_tools::orientation`):
+/// The photo's orientation, as Orientation's settings give it (`apertrust_tools::processing::orientation`):
 /// darktable's `dt_image_orientation_t`, flip x, flip y and swap xy, applied to the unturned
 /// image in that order (`flip.c`, `distort_transform`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -316,7 +316,7 @@ pub struct Orientation {
 impl Orientation {
     /// The orientation of darktable's flip `bits`.
     pub fn from_bits(bits: u8) -> Orientation {
-        use apertrust_tools::orientation::{FLIP_X, FLIP_Y, SWAP_XY};
+        use apertrust_tools::processing::orientation::{FLIP_X, FLIP_Y, SWAP_XY};
         Orientation {
             flip_x: bits & FLIP_X != 0,
             flip_y: bits & FLIP_Y != 0,
@@ -325,9 +325,11 @@ impl Orientation {
     }
 
     /// The orientation Orientation's option `choice` shows the photo of `image` in, the
-    /// photo's own at auto (`apertrust_tools::orientation::shown_bits`).
+    /// photo's own at auto (`apertrust_tools::processing::orientation::shown_bits`).
     pub fn shown(choice: u32, image: &apertrust_plugin::ImageContext) -> Orientation {
-        Orientation::from_bits(apertrust_tools::orientation::shown_bits(choice, image))
+        Orientation::from_bits(apertrust_tools::processing::orientation::shown_bits(
+            choice, image,
+        ))
     }
 
     /// Where this orientation shows the point `at` of the unturned image, 0 to 1 across and
@@ -805,7 +807,7 @@ mod tests {
     /// same before and after.
     #[test]
     fn a_quarter_turn_maps_the_centre_onto_the_same_scene_point() {
-        use apertrust_tools::orientation::{ACTIONS, turn};
+        use apertrust_tools::processing::orientation::{ACTIONS, turn};
         let none = Orientation::default();
         let bits = |action| Orientation::from_bits(turn(action, 0).expect("a button"));
         for c in POINTS {

@@ -34,7 +34,7 @@ use apertrust_engine::session::{ControlValue, Values};
 use apertrust_engine::view::{self, MAX_FACTOR, Placement, View, ViewScale};
 pub use apertrust_engine::view::{Orientation, reoriented};
 use apertrust_plugin::ImageContext;
-use apertrust_tools::orientation;
+use apertrust_tools::processing::orientation;
 use apertrust_ui::components::{ViewerBarAction, Zoom};
 use eframe::egui;
 
@@ -1122,7 +1122,7 @@ mod tests {
 
     /// darktable's clockwise quarter turn from the orientation of `bits`.
     fn turn_bits(bits: u8) -> u8 {
-        apertrust_tools::orientation::turn("rotate_cw", bits).expect("a button")
+        apertrust_tools::processing::orientation::turn("rotate_cw", bits).expect("a button")
     }
 
     /// Orientation turned off leaves its operation out (decision 115): the photo shows

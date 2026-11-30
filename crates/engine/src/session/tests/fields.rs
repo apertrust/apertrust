@@ -19,9 +19,9 @@
 //! as the file holds it.
 
 use apertrust_library::fields::{self, FieldValue};
-use apertrust_tools::colour_calibration::ColourCalibration;
-use apertrust_tools::exposure::Exposure;
-use apertrust_tools::white_balance::WhiteBalance;
+use apertrust_tools::processing::colour_calibration::ColourCalibration;
+use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
 use crate::session::history::MERGE_WITHIN;

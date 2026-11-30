@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::Value;
-use apertrust_tools::exposure::Exposure;
+use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::{ControlValue, Mark, testing};
 
 use super::*;

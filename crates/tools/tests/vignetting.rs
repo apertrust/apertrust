@@ -53,7 +53,7 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::vignette::{self, PARAMS_SIZE, Vignette};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues, Value};
-use apertrust_tools::vignetting::Vignetting;
+use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::{ControlValue, Controls, ProcessingTool, TOOLS};
 
 use common::{

@@ -1800,13 +1800,13 @@ pub(crate) mod tests {
     }
 
     /// Grain, a switched tool (decision 32), with the fake's tools.
-    const WITH_GRAIN: &[&dyn ProcessingTool] = &[&Look, &apertrust_tools::grain::Grain];
+    const WITH_GRAIN: &[&dyn ProcessingTool] = &[&Look, &apertrust_tools::processing::grain::Grain];
 
     /// A switched tool on writes `enabled`, with only its values off darktable's
     /// defaults, none at them; one off, only its marks, and nothing at all untouched.
     #[test]
     fn a_switched_tool_on_writes_enabled_and_one_off_no_values() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let image = apertrust_tools::testing::image();
         let mut edit = Edit::default();
         edit.set_control(&Grain, "strength", ControlValue::Number(25.0), &image)
@@ -1843,7 +1843,7 @@ pub(crate) mod tests {
     /// with no warning, and writes back as version 2.
     #[test]
     fn a_version_1_entry_of_a_switched_tool_reads_on_where_it_rendered() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let xml = version_1(
             r#"apertrust:tool="grain" apertrust:toolVersion="1" apertrust:kept="strength" c:strength="37.3" c:scale="800""#,
         );
@@ -1871,7 +1871,7 @@ pub(crate) mod tests {
     /// the photo opens for viewing only.
     #[test]
     fn enabled_is_repaired_or_read_as_a_newer_build_s() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let xml = version_1(r#"apertrust:tool="grain" apertrust:toolVersion="2" c:strength="40""#);
         let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
         assert!(loaded.edit.is_on(&Grain));
@@ -1896,7 +1896,7 @@ pub(crate) mod tests {
     /// always-on tool is a newer build's.
     #[test]
     fn a_switched_tool_off_with_values_writes_enabled_false_and_reads_back() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let image = apertrust_tools::testing::image();
         let mut edit = Edit::default();
         edit.set_control(&Grain, "strength", ControlValue::Number(40.0), &image)
@@ -1932,14 +1932,15 @@ pub(crate) mod tests {
     }
 
     /// Exposure, a tool on by default (decision 115), with the fake's tools.
-    const WITH_EXPOSURE: &[&dyn ProcessingTool] = &[&Look, &apertrust_tools::exposure::Exposure];
+    const WITH_EXPOSURE: &[&dyn ProcessingTool] =
+        &[&Look, &apertrust_tools::processing::exposure::Exposure];
 
     /// A tool on by default turned off writes `enabled="false"`, at its defaults or holding
     /// values, and reads back off with them, no warning; on, it writes no `enabled`, and an
     /// entry without it, or with `true`, reads as on (decision 115).
     #[test]
     fn a_tool_on_by_default_off_writes_enabled_false_and_one_without_it_reads_on() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let image = apertrust_tools::testing::image();
         let mut at_defaults = Edit::default();
         at_defaults.enable(&Exposure, false).unwrap();
@@ -1981,7 +1982,7 @@ pub(crate) mod tests {
     /// would lose: the photo opens for viewing only, the tool read as if it had none.
     #[test]
     fn enabled_other_than_true_or_false_is_a_newer_build_s() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         for text in ["off", "1"] {
             let xml = version_1(&format!(
                 r#"apertrust:tool="grain" apertrust:toolVersion="2" apertrust:enabled="{text}""#
@@ -2600,7 +2601,7 @@ pub(crate) mod tests {
     #[test]
     #[ignore = "a measurement, run on its own in release"]
     fn a_1000_step_log_reads_within_20_ms_and_writes_within_50_ms() {
-        use apertrust_tools::exposure::Exposure;
+        use apertrust_tools::processing::exposure::Exposure;
         let (operations, tools) = (apertrust_operations::OPERATIONS, apertrust_tools::TOOLS);
         let image = apertrust_tools::testing::image();
         let mut log = Log::default();

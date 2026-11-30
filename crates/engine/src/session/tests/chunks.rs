@@ -298,8 +298,10 @@ fn zoomed_the_detail_s_chunks_come_first_and_the_fitted_frame_s_after_them() {
 /// waited for, however fast the GPU.
 #[test]
 fn zoomed_a_round_waits_for_the_fitted_chunks() {
-    static TOOLS: [&dyn ProcessingTool; 2] =
-        [&Sample, &apertrust_tools::tone_equalizer::ToneEqualizer];
+    static TOOLS: [&dyn ProcessingTool; 2] = [
+        &Sample,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+    ];
     let path = scratch("chunks-round");
     let mut driven = Driven::new(&TOOLS);
     driven.open(&path);
@@ -342,8 +344,10 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
 /// frame, the round's and the detail's, is a turn of its own.
 #[test]
 fn zoomed_a_rounds_tiles_go_out_in_chunks() {
-    static TOOLS: [&dyn ProcessingTool; 2] =
-        [&Sample, &apertrust_tools::tone_equalizer::ToneEqualizer];
+    static TOOLS: [&dyn ProcessingTool; 2] = [
+        &Sample,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+    ];
     let path = scratch("chunks-round-tiles");
     let mut driven = Driven::new(&TOOLS);
     driven.open(&path);

@@ -44,7 +44,7 @@ use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::rgbcurve;
 use apertrust_plugin::{ImageContext, ParamValues};
-use apertrust_tools::tone_curve::{
+use apertrust_tools::processing::tone_curve::{
     self, LUMA, LUMINANCE, LumaCurve, NORMS, PRESERVE, ToneCurve, nodes,
 };
 use apertrust_tools::{Base, ControlValue, MIN_GAP, ProcessingTool, TOOLS};

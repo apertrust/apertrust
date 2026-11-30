@@ -46,7 +46,7 @@ use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::toneequal::{self, Geometry, ToneEqual};
 use apertrust_plugin::{ImageContext, Operation, Value};
-use apertrust_tools::tone_equalizer::{
+use apertrust_tools::processing::tone_equalizer::{
     BANDS, DETAILS, ITERATIONS, METHOD, SMOOTHING, ToneEqualizer,
 };
 use apertrust_tools::{ControlValue, TOOLS};

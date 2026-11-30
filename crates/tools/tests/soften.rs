@@ -49,7 +49,7 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::soften::Soften as SoftenOperation;
 use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
-use apertrust_tools::soften::Soften;
+use apertrust_tools::processing::soften::Soften;
 use apertrust_tools::{ControlValue, TOOLS};
 
 use common::{

@@ -256,7 +256,7 @@ fn set_refuses_an_option_the_photo_does_not_list() {
 /// reset control by control leaves it so.
 #[test]
 fn a_switched_tool_on_at_its_defaults_is_shown_on() {
-    use apertrust_tools::grain::Grain;
+    use apertrust_tools::processing::grain::Grain;
     let tools: &[&dyn ProcessingTool] = &[&Grain];
     let mut edit = Edit::default();
     apply(
@@ -280,9 +280,9 @@ fn a_switched_tool_on_at_its_defaults_is_shown_on() {
 /// one are refused.
 #[test]
 fn a_tool_turned_off_is_shown_off_with_the_values_it_keeps() {
-    use apertrust_tools::exposure::Exposure;
-    use apertrust_tools::grain::Grain;
-    use apertrust_tools::highlight_reconstruction::HighlightReconstruction;
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::grain::Grain;
+    use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
     let tools: &[&dyn ProcessingTool] = &[&HighlightReconstruction, &Exposure, &Grain];
     let mut edit = Edit::default();
     let sets = flags(&["grain.strength=25", "exposure.exposure=1"], &[]);
@@ -390,7 +390,7 @@ fn set_and_reset_take_tool_controls() {
 /// black to white relative exposure.
 #[test]
 fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
-    use apertrust_tools::agx::PIVOT;
+    use apertrust_tools::processing::agx::PIVOT;
     let pivot = |edit: &Edit| {
         let values = edit.tool("agx").unwrap();
         (values.number(PIVOT), values.mark(PIVOT))

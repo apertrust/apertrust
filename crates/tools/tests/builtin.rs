@@ -563,7 +563,7 @@ fn a_tool_both_switched_and_always_on_is_refused() {
     let both = Box::leak(Box::new(ProcessingDefinition {
         switched: true,
         always_on: true,
-        ..*apertrust_tools::grain::Grain.definition()
+        ..*apertrust_tools::processing::grain::Grain.definition()
     }));
     let (_, rejected) = check::accept(&[&Both(both)], OPERATIONS);
     assert!(
@@ -615,7 +615,7 @@ fn a_switched_tool_over_an_operation_every_photo_runs_is_refused() {
             self.0
         }
         fn owns(&self) -> &'static [Owned] {
-            apertrust_tools::exposure::Exposure.owns()
+            apertrust_tools::processing::exposure::Exposure.owns()
         }
         fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
             Vec::new()
@@ -624,7 +624,7 @@ fn a_switched_tool_over_an_operation_every_photo_runs_is_refused() {
     let over_exposure = Box::leak(Box::new(ProcessingDefinition {
         switched: true,
         always_on: false,
-        ..*apertrust_tools::exposure::Exposure.definition()
+        ..*apertrust_tools::processing::exposure::Exposure.definition()
     }));
     let (_, rejected) = check::accept(&[&Switched(over_exposure)], OPERATIONS);
     assert!(

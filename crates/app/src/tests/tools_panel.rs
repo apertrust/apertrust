@@ -80,7 +80,9 @@ fn a_processing_tool_is_drawn_closed_at_first() {
 /// the app starts.
 #[test]
 fn a_section_starts_as_declared_and_a_kept_state_wins_both_ways() {
-    let exposure = &apertrust_tools::exposure::Exposure.definition().tool;
+    let exposure = &apertrust_tools::processing::exposure::Exposure
+        .definition()
+        .tool;
     let (collections, scopes) = (&library::declared().tool, &scopes::declared().tool);
     let (history, export) = (&history::declared().tool, &export::definition().tool);
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);

@@ -36,7 +36,7 @@ mod on_by_default;
 use apertrust_engine::edit::Edit;
 use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
-use apertrust_tools::orientation::{ORIENTATIONS, Orientation};
+use apertrust_tools::processing::orientation::{ORIENTATIONS, Orientation};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, ToolValues};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, exact, id, small_raw, sweep};
@@ -233,7 +233,7 @@ fn f5_its_options_are_darktable_s_orientations() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::orientation::Orientation,
+    tool: &apertrust_tools::processing::orientation::Orientation,
     letter: "F",
 };
 

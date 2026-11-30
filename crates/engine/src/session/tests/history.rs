@@ -18,10 +18,10 @@
 //! touched, Undo and Redo, Reset a step, a control's quick repeats merged, and the `History`
 //! fact.
 
-use apertrust_tools::colour_calibration::ColourCalibration;
-use apertrust_tools::exposure::Exposure;
-use apertrust_tools::soften::Soften;
-use apertrust_tools::white_balance::WhiteBalance;
+use apertrust_tools::processing::colour_calibration::ColourCalibration;
+use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::soften::Soften;
+use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
 use crate::session::history::{MERGE_WITHIN, REVIEW};

@@ -2427,7 +2427,7 @@ mod tests {
 
     /// Each instance's operation planned for `edit` with Grain, a switched tool, alone.
     fn planned_with_grain(edit: &Edit) -> Vec<(&'static str, Vec<(String, Value)>)> {
-        let tools: &[&dyn ProcessingTool] = &[&apertrust_tools::grain::Grain];
+        let tools: &[&dyn ProcessingTool] = &[&apertrust_tools::processing::grain::Grain];
         instances(edit, OPERATIONS, tools, &testing::image())
             .all()
             .unwrap()
@@ -2448,7 +2448,7 @@ mod tests {
     /// set; a control reset or kept leaves it on, and its reset turns it off.
     #[test]
     fn a_switched_tool_is_on_from_a_control_s_write_until_its_reset() {
-        use apertrust_tools::grain::Grain;
+        use apertrust_tools::processing::grain::Grain;
         let image = testing::image();
         let none = planned_with_grain(&Edit::default());
         let grain = |edit: &Edit| {
@@ -2570,7 +2570,7 @@ mod tests {
     /// other coordinate is kept.
     #[test]
     fn resetting_a_coordinate_of_a_tool_off_keeps_it_off() {
-        use apertrust_tools::white_balance::WhiteBalance;
+        use apertrust_tools::processing::white_balance::WhiteBalance;
         let image = apertrust_tools::testing::image();
         let mut held = Held::default();
         let mut edit = Edit::default();
@@ -2601,7 +2601,7 @@ mod tests {
     /// An always-on tool is refused `Enable` (decision 115) and stays on.
     #[test]
     fn an_always_on_tool_is_refused_enable() {
-        use apertrust_tools::output_colour_profile::OutputColourProfile;
+        use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
         let mut edit = Edit::default();
         assert_eq!(
             edit.enable(&OutputColourProfile, false),

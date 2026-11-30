@@ -3937,21 +3937,21 @@ fn track(track: Track, (min, max): (f32, f32)) -> parts::Track {
 #[cfg(test)]
 mod tests {
     use apertrust_engine::session::PresetState;
-    use apertrust_tools::agx::Agx;
-    use apertrust_tools::colour_balance_rgb::ColourBalanceRgb;
-    use apertrust_tools::colour_calibration::ColourCalibration;
-    use apertrust_tools::colour_equalizer::ColourEqualizer;
-    use apertrust_tools::demosaic::Demosaic;
-    use apertrust_tools::exposure::Exposure;
-    use apertrust_tools::highlight_reconstruction::HighlightReconstruction;
-    use apertrust_tools::input_colour_profile::InputColourProfile;
-    use apertrust_tools::output_colour_profile::OutputColourProfile;
-    use apertrust_tools::rgb_primaries::RgbPrimaries;
+    use apertrust_tools::processing::agx::Agx;
+    use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+    use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
+    use apertrust_tools::processing::demosaic::Demosaic;
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
+    use apertrust_tools::processing::input_colour_profile::InputColourProfile;
+    use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
+    use apertrust_tools::processing::rgb_primaries::RgbPrimaries;
+    use apertrust_tools::processing::tone_curve::{self, ToneCurve};
+    use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
+    use apertrust_tools::processing::vignetting::Vignetting;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
     use apertrust_tools::testing::{self, Sample, Twin};
-    use apertrust_tools::tone_curve::{self, ToneCurve};
-    use apertrust_tools::tone_equalizer::{self, ToneEqualizer};
-    use apertrust_tools::vignetting::Vignetting;
-    use apertrust_tools::white_balance::WhiteBalance;
     use apertrust_tools::{Moment, Reset, ToolDefinition};
     use apertrust_ui::components::Marker;
     use apertrust_ui::{Builtin, Locale, Theme, theme};
@@ -7610,7 +7610,7 @@ mod tests {
     /// or action there is not.
     #[test]
     fn a_button_s_writes_are_one_gesture() {
-        use apertrust_tools::orientation::Orientation;
+        use apertrust_tools::processing::orientation::Orientation;
         use apertrust_tools::{Base, Owned, Setting, ToolValues};
 
         /// Orientation, its rotate writing a second control too.
@@ -7698,7 +7698,7 @@ mod tests {
     /// focused, resets.
     #[test]
     fn orientation_draws_its_buttons_and_a_click_runs_one() {
-        use apertrust_tools::orientation::Orientation;
+        use apertrust_tools::processing::orientation::Orientation;
         let mut harness = panel(&Orientation, untouched(&Orientation));
         harness.run();
         let buttons: Vec<(String, bool)> = harness
@@ -7854,7 +7854,7 @@ mod tests {
         assert!(harness.state().changes.is_empty());
         harness.get_by_label("Linear Rec709 RGB").click();
         harness.run();
-        let lin_rec709 = apertrust_tools::input_colour_profile::INPUT_PROFILES
+        let lin_rec709 = apertrust_tools::processing::input_colour_profile::INPUT_PROFILES
             .iter()
             .position(|&p| p == "lin_rec709")
             .unwrap();

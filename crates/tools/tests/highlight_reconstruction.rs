@@ -42,8 +42,10 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::highlights::Highlights;
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation, ParamValues};
-use apertrust_tools::highlight_reconstruction::{CLIP, HighlightReconstruction, threshold};
-use apertrust_tools::raw_black_white_point::{RawBlackWhitePoint, WHITE};
+use apertrust_tools::processing::highlight_reconstruction::{
+    CLIP, HighlightReconstruction, threshold,
+};
+use apertrust_tools::processing::raw_black_white_point::{RawBlackWhitePoint, WHITE};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, TOOLS};
 
 use common::{Bench, exact, id, small_raw};
@@ -393,7 +395,7 @@ fn k3_on_the_corpus() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::highlight_reconstruction::HighlightReconstruction,
+    tool: &apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction,
     letter: "K",
 };
 

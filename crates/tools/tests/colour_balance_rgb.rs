@@ -45,7 +45,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorbalancergb::ColorBalanceRgb as ColourBalanceOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::colour_balance_rgb::{ColourBalanceRgb, FORMULA, PARAMETERS};
+use apertrust_tools::processing::colour_balance_rgb::{ColourBalanceRgb, FORMULA, PARAMETERS};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 
