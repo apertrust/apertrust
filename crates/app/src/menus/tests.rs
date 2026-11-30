@@ -19,6 +19,7 @@ use std::collections::HashSet;
 use apertrust_ui::{Locale, Translator};
 use eframe::egui::{Key, Modifiers};
 
+use super::toolbar::*;
 use super::*;
 use crate::actions::{ACTIONS, Trigger, View};
 
