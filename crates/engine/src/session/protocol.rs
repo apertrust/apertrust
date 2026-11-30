@@ -18,8 +18,9 @@
 //! tells it, [`Event`], and what they carry (decision 59; `docs/session-protocol.md`).
 //!
 //! These types stand in for the session protocol's until `apertrust-protocol` exists.
-//! Each derives serde in decision 59's JSON shape, `Frame` excepted, and `tests/protocol.rs`
-//! round-trips every variant.
+//! The commands, the events and what they carry derive serde in decision 59's JSON shape,
+//! `Frame` excepted, and `tests/protocol.rs` round-trips every variant but the tests' own
+//! commands, which serde skips; `Access` and `Topic` are the session's own, never sent.
 
 use std::io;
 use std::path::PathBuf;

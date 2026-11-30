@@ -180,7 +180,7 @@ impl Session {
     )]
     #[expect(
         clippy::too_many_lines,
-        reason = "the session thread and its loop; #876 moves it into session/handle.rs"
+        reason = "the engine thread's start and its loop over the inbox, one concept"
     )]
     pub(crate) fn spawn(
         gpu: GpuContext,
