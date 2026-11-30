@@ -580,7 +580,6 @@ fn gpu_times(timings: &Timings) -> String {
         .join(", ")
 }
 
-/// `--interval`: milliseconds above 0, a finite number.
 /// `preview --zoom`'s factor: a number above 0, 1 being 100%.
 fn factor(value: &str) -> Result<f32, String> {
     match value.parse::<f32>() {
@@ -600,6 +599,7 @@ fn point(value: &str) -> Result<[f32; 2], String> {
     }
 }
 
+/// `--interval`: milliseconds above 0, a finite number.
 pub(crate) fn interval_ms(value: &str) -> Result<f64, String> {
     match value.parse::<f64>() {
         Ok(ms)
