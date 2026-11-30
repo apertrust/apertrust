@@ -230,10 +230,6 @@ path = "crates/engine/src/session/selection.rs"
 reason = "Its tests to move into session/selection/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/engine/src/session.rs"
-reason = "Its tests to move into session/tests/ by topic, with one support module, by #871"
-
-[[inline-tests]]
 path = "crates/engine/src/settings.rs"
 reason = "Its tests to move into settings/tests.rs; by #897"
 
