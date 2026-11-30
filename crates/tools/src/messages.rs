@@ -423,6 +423,13 @@ pub fn picker_words(definition: &ProcessingDefinition, picker: &crate::Picker) -
     words
 }
 
+/// The action turning a tool that is not always on on or off as its header's rocker does
+/// (decision 115): `tool-<tool>-enable`, the action's id and its name, as Vignetting's "Turn
+/// Vignetting on or off".
+pub fn enable(tool: &str) -> String {
+    format!("tool-{tool}-enable")
+}
+
 /// A tool's cursor's name, its face's and its item's in the well's list (decision 104;
 /// `docs/cursors.md`, Actions and words): `tool-<tool>-cursor-<cursor>`, as White
 /// balance's "White balance picker".
@@ -465,7 +472,8 @@ pub fn unit_value(unit: Unit) -> String {
     format!("unit-{}-value", unit.id())
 }
 
-/// Every message the definition implies, each once: its title, its description, Auto's
+/// Every message the definition implies, each once: its title, its description, its
+/// action turning it on or off unless it is always on ([`enable`]), Auto's
 /// tooltip if it has Auto, each titled tab, each group's title, plain or collapsible, a row
 /// of pickers' label among the plain ones', or its readout's texts with their tooltips and
 /// its swatch's, the words of each row that has its own, each
@@ -481,6 +489,9 @@ pub fn unit_value(unit: Unit) -> String {
 pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     let tool = definition.tool.id;
     let mut ids = vec![title(tool), description(tool)];
+    if !definition.always_on {
+        ids.push(enable(tool));
+    }
     if definition.auto {
         ids.push(auto(tool));
     }
@@ -706,6 +717,7 @@ mod tests {
             [
                 "tool-sample-title",
                 "tool-sample-description",
+                "tool-sample-enable",
                 "tool-sample-tab-grain",
                 "tool-sample-tab-shape",
                 "tool-sample-group-grain",
@@ -856,10 +868,10 @@ mod tests {
                 "tool-bilat-control-sigma_r-as-highlights-promise",
             ]
         );
-        assert_eq!(&ids[2..5], words);
+        assert_eq!(&ids[3..6], words);
         // The control's own words stay, for the CLI and MCP.
         assert!(ids.contains(&label("bilat", "sigma_r")));
-        assert_eq!(ids.len(), 2 + 3 + 3 + 3 + 3);
+        assert_eq!(ids.len(), 3 + 3 + 3 + 3 + 3);
     }
 
     #[test]
@@ -924,6 +936,7 @@ mod tests {
             [
                 "tool-mixer-title",
                 "tool-mixer-description",
+                "tool-mixer-enable",
                 "tool-mixer-setting-chart-label",
                 "tool-mixer-setting-chart-full",
                 "tool-mixer-setting-chart-promise",
@@ -969,6 +982,7 @@ mod tests {
             [
                 "tool-mixer-title",
                 "tool-mixer-description",
+                "tool-mixer-enable",
                 "tool-mixer-setting-chart-label",
                 "tool-mixer-setting-chart-full",
                 "tool-mixer-setting-chart-promise",
@@ -1050,6 +1064,7 @@ mod tests {
             [
                 "tool-levels-title",
                 "tool-levels-description",
+                "tool-levels-enable",
                 "tool-levels-action-auto_tune-label",
                 "tool-levels-action-auto_tune-full",
                 "tool-levels-action-auto_tune-promise",
