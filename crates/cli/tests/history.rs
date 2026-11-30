@@ -14,8 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `apertrust-cli edit --note` and `history` (decision 78) as a script runs them: what
-//! each prints and its exit status, on a photo of the test's own.
+//! `apertrust-cli edit --note`, `--enable` and `--disable`, and `history` (decisions 78 and
+//! 115) as a script runs them: what each prints and its exit status, on a photo of the
+//! test's own.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -60,6 +61,54 @@ impl Drop for Folder {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// `edit --disable` turns a tool off with its values kept, shown off with them, and
+/// `--enable` on again, each a step of its tool; a tool on by default turned off at its
+/// defaults is shown off alone; an always-on tool and an unknown one are refused with
+/// status 1, naming the flag, writing nothing.
+#[test]
+fn edit_turns_tools_on_and_off_keeping_their_values() {
+    let folder = Folder::new("enable");
+    let (stdout, stderr, status) = folder.run(&["edit", "--set", "exposure.exposure=1"]);
+    assert_eq!(status, Some(0), "{stderr}");
+    let on = (stdout.lines())
+        .find(|line| line.starts_with("exposure: "))
+        .expect("exposure's line")
+        .to_owned();
+    let off = format!("exposure: off, {}", &on["exposure: ".len()..]);
+
+    let disable = ["edit", "--disable", "exposure", "--disable", "highlights"];
+    let (stdout, stderr, status) = folder.run(&disable);
+    assert_eq!(status, Some(0), "{stderr}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(lines.contains(&off.as_str()), "{stdout}");
+    assert!(lines.contains(&"highlights: off"), "{stdout}");
+    // A step of each tool, one change of two: 10 default steps, Exposure's set, these two.
+    let (stdout, stderr, status) = folder.run(&["history"]);
+    assert_eq!(status, Some(0), "{stderr}");
+    assert!(
+        stdout.starts_with("IMG.ARW: 13 steps, the end at step 13; times in UTC\n"),
+        "{stdout}"
+    );
+
+    let (stdout, stderr, status) = folder.run(&["edit", "--enable", "exposure"]);
+    assert_eq!(status, Some(0), "{stderr}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(lines.contains(&on.as_str()), "{stdout}");
+    assert!(lines.contains(&"highlights: off"), "{stdout}");
+
+    let sidecar = folder.0.join("IMG.ARW.apxmp");
+    let before = std::fs::read(&sidecar).unwrap();
+    let (_, stderr, status) = folder.run(&["edit", "--disable", "demosaic"]);
+    assert_eq!(status, Some(1));
+    assert!(stderr.contains("--disable demosaic"), "{stderr}");
+    assert!(stderr.contains("demosaic is always on"), "{stderr}");
+    let (_, stderr, status) = folder.run(&["edit", "--enable", "nosuch"]);
+    assert_eq!(status, Some(1));
+    assert!(stderr.contains("--enable nosuch"), "{stderr}");
+    assert!(stderr.contains("no tool nosuch"), "{stderr}");
+    assert_eq!(std::fs::read(&sidecar).unwrap(), before);
 }
 
 /// `history` lists the steps `edit` adds with their note, after the default steps `edit`

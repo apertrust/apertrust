@@ -76,6 +76,8 @@ impl Photo {
                 note,
                 resets: &[],
                 param_resets: &[],
+                enables: &[],
+                disables: &[],
                 clear: false,
                 order: FlagOrder::default(),
             },
@@ -195,6 +197,8 @@ fn clear_at_original_applies_the_tools_not_applied() {
             note: None,
             resets: &[],
             param_resets: &[],
+            enables: &[],
+            disables: &[],
             clear: true,
             order: FlagOrder::default(),
         },
@@ -213,6 +217,147 @@ fn clear_at_original_applies_the_tools_not_applied() {
         ["agx", "channelmixerrgb", "exposure"]
     );
     assert!(log.unapplied(log.end()).is_empty());
+}
+
+/// `EditArgs` of `--set` `flags`, `--enable` `enables` and `--disable` `disables` alone.
+fn toggling<'a>(
+    flags: &'a SetFlags,
+    enables: &'a [String],
+    disables: &'a [String],
+) -> EditArgs<'a> {
+    EditArgs {
+        flags,
+        note: None,
+        resets: &[],
+        param_resets: &[],
+        enables,
+        disables,
+        clear: false,
+        order: FlagOrder::default(),
+    }
+}
+
+/// A change at Original keeps the person's step turning White balance off, a tool on by
+/// default with no step up to the end, moved below it, as darktable keeps such an item:
+/// the edit `edit` shows is the log's fold, White balance off.
+#[test]
+fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
+    let photo = Photo::new("kept");
+    let temperature = ["temperature".to_owned()];
+    let none = SetFlags::default();
+    let off = toggling(&none, &[], &temperature);
+    crate::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
+        .unwrap()
+        .unwrap();
+    make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
+    let exposure = SetFlags {
+        sets: vec!["exposure.exposure=1".to_owned()],
+        params: Vec::new(),
+    };
+    let set = toggling(&exposure, &[], &[]);
+    let shown = crate::edit_once(&photo.path(), &set, OPERATIONS, TOOLS)
+        .unwrap()
+        .unwrap();
+    let log = photo.log();
+    assert_eq!(shown, log.fold());
+    assert!(shown.tool("temperature").unwrap().disabled());
+    let last = log.steps().len() - 2;
+    assert_eq!(tools_of(&log)[last..], ["temperature", "exposure"]);
+}
+
+/// `edit --clear` at Original resets the step it keeps too: White balance, turned off after
+/// the end, is on again at its defaults, the edit shown the log's fold.
+#[test]
+fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
+    let photo = Photo::new("clear-kept");
+    let temperature = ["temperature".to_owned()];
+    let none = SetFlags::default();
+    let off = toggling(&none, &[], &temperature);
+    crate::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
+        .unwrap()
+        .unwrap();
+    make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
+    let clear = EditArgs {
+        clear: true,
+        ..toggling(&none, &[], &[])
+    };
+    let shown = crate::edit_once(&photo.path(), &clear, OPERATIONS, TOOLS)
+        .unwrap()
+        .unwrap();
+    let log = photo.log();
+    assert_eq!(shown, log.fold());
+    assert!(shown.tool("temperature").is_none());
+    assert_eq!(log.steps().last().unwrap().note, Some(Note::reset()));
+}
+
+/// The step `--enable` makes of a tool the saved end leaves not applied, though no value
+/// of it moves, goes at its flag's place on the command line: `--enable exposure --set
+/// grain.strength=10` at Original is Exposure's step, then Grain's.
+#[test]
+fn enable_s_step_goes_at_its_place_on_the_command_line() {
+    let photo = Photo::edited("enable-order");
+    make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
+    let grain = SetFlags {
+        sets: vec!["grain.strength=10".to_owned()],
+        params: Vec::new(),
+    };
+    let exposure = ["exposure".to_owned()];
+    let args = EditArgs {
+        order: FlagOrder {
+            enables: vec![1],
+            sets: vec![3],
+            ..FlagOrder::default()
+        },
+        ..toggling(&grain, &exposure, &[])
+    };
+    crate::edit_once(&photo.path(), &args, OPERATIONS, TOOLS)
+        .unwrap()
+        .unwrap();
+    let log = photo.log();
+    let last = log.steps().len() - 2;
+    assert_eq!(tools_of(&log)[last..], ["exposure", "grain"]);
+}
+
+/// `edit --enable` of a tool the saved end leaves not applied, at Original, is one step of
+/// it though it moves no value, as the session's `Enable` there: the later steps dropped
+/// but the default steps of tools on by default, moved below it, so Colour calibration and
+/// AgX stay not applied.
+#[test]
+fn enable_at_original_is_one_step_of_its_tool() {
+    let photo = Photo::edited("enable");
+    make(&photo.path(), Move::GoTo(0), OPERATIONS, TOOLS).unwrap();
+    let exposure = ["exposure".to_owned()];
+    crate::edit(
+        &photo.path(),
+        EditArgs {
+            flags: &SetFlags::default(),
+            note: None,
+            resets: &[],
+            param_resets: &[],
+            enables: &exposure,
+            disables: &[],
+            clear: false,
+            order: FlagOrder::default(),
+        },
+        OPERATIONS,
+        TOOLS,
+    )
+    .unwrap();
+    let log = photo.log();
+    let defaults = default_tools(TOOLS, OPERATIONS);
+    assert_eq!((log.steps().len(), log.end()), (8, 8));
+    assert_eq!(tools_of(&log)[..7], defaults[..7]);
+    let step = &log.steps()[7];
+    assert_eq!(
+        tools_of(&Log::from_steps(vec![step.clone()], 1)),
+        ["exposure"]
+    );
+    assert!(step.change.entries().iter().all(Entry::is_empty));
+    let unapplied: Vec<String> = log.unapplied(log.end()).into_iter().collect();
+    assert_eq!(unapplied, ["agx", "channelmixerrgb"]);
+    // Listed with its on/off row's change, Exposure off before it, on after.
+    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    assert_eq!(steps[7].changes[0].enabled, Some([false, true]));
 }
 
 /// `--note`'s words are each step's of the change, stored as written, and listed with them.
