@@ -370,7 +370,7 @@ flowchart LR
      - `crates/tools/tests/builtin.rs` holding listed options to the row's `camera`, a shown tuning's range finite with its default and value inside, and every option at every tuning of a range within its controls' ranges or `None`;
      - `testing::Sample` gaining a listed option and a tuning, the worked example;
      - the tools that implement `preset` adapted with no change of behaviour.
-   - Files: `crates/tools/src/definition.rs`, `lib.rs`, `messages.rs`, `check.rs`, `testing.rs`, `white_balance.rs` (the signature alone), `crates/tools/tests/builtin.rs`, `crates/ui/locales/*/ui.ftl`.
+   - Files: `crates/tools/src/definition/preset.rs` and `consistent.rs`, `lib.rs`, `messages.rs`, `check.rs`, `testing.rs`, `white_balance.rs` (the signature alone), `crates/tools/tests/builtin.rs`, `crates/ui/locales/*/ui.ftl`.
    - Out of scope: the session, the panel, White balance's presets.
 6. **The session's tunings.**
    - Deliver `PresetState::listed`, computed once as the photo opens, and `PresetState::tuning` (`TuningState`), recomputed after every change, both guarded as `matching` is; `ApplyPreset` at the row's tuning, refusing a camera option the photo does not list (`EditError::NotListed`); `SetControl`, `ResetControl` and `Keep` on a tuning's id as `docs/engine.md` states, merged by `done`, with no follow writes, and their refusals.
