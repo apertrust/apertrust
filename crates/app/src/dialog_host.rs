@@ -78,12 +78,14 @@
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Wake, Waker};
 use std::time::Instant;
 
 use apertrust_display::ColorSpace;
+use apertrust_engine::session::LibraryEvent;
 use apertrust_ui::alert;
 use apertrust_ui::components::{ActivityAction, Button, Job, caption_button};
 use apertrust_ui::icons::Icon;
@@ -312,7 +314,7 @@ pub trait Dialog: Any + std::fmt::Debug {
     /// window's library events and the folder chooser's answer, Settings' Storage view and
     /// Hardware acceleration group; nothing for any other. Says whether it took it, so its
     /// window is drawn again.
-    fn hand(&mut self, handed: task::Handed) -> bool {
+    fn hand(&mut self, handed: Handed) -> bool {
         let _ = handed;
         false
     }
@@ -320,6 +322,24 @@ pub trait Dialog: Any + std::fmt::Debug {
     /// the host's strip's close, Close Window or Quit. For a task window to send what it
     /// must as it closes; nothing for any other.
     fn closing(&mut self) {}
+}
+
+/// What the app hands the dialog open (`Dialog::hand`): a task window's, or Settings'.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Handed {
+    /// One of the library's events for the task's commands (`Reaction::Import` today).
+    Library(LibraryEvent),
+    /// The folder the system's folder chooser answered with, which the task asked for
+    /// ([`task::Asked::ChooseFolder`]).
+    Folder(PathBuf),
+    /// What Settings › Storage shows, as it changes.
+    Storage(crate::storage::View),
+    /// Settings' Hardware acceleration group again, `running`, and the changes the app made
+    /// to its settings meanwhile, as the start notice's Keep (decision 82).
+    Hardware {
+        running: crate::hardware::Running,
+        changes: Vec<crate::settings_dialog::Change>,
+    },
 }
 
 /// What a dialog asked of the app, which takes it before its next frame.
@@ -832,7 +852,7 @@ pub trait Dialogs {
     /// Hands `handed` to the dialog open ([`Dialog::hand`]), and to one asked for and not
     /// yet made, and asks the open one's window for a frame where it took it; nothing while
     /// none is open or asked.
-    fn hand(&mut self, handed: task::Handed);
+    fn hand(&mut self, handed: Handed);
     /// The modal dialog's window, a sheet or a modal window shown, if one is open.
     fn parent(&self) -> Option<Arc<dyn Parent>>;
     /// Opens the jobs window, a window of its own beside any dialog, at `place`, where it
@@ -930,7 +950,7 @@ impl AppDialogs {
 
     /// Hands `handed` to the dialog open or asked for, a task window's or Settings'
     /// ([`Dialogs::hand`]).
-    pub fn hand(&mut self, handed: task::Handed) {
+    pub fn hand(&mut self, handed: Handed) {
         self.host.hand(handed);
     }
 
@@ -1480,7 +1500,7 @@ impl Dialogs for Host {
         }
     }
 
-    fn hand(&mut self, handed: task::Handed) {
+    fn hand(&mut self, handed: Handed) {
         let mut inner = self.0.borrow_mut();
         let slot = Slot::Dialog.index();
         // Asked for and not yet made, it takes it too, as the jobs window its rows.
