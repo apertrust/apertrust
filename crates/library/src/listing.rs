@@ -64,7 +64,7 @@ pub struct FileStat {
 
 /// A raw with its sidecar, if it has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Photo {
+pub struct ListedPhoto {
     /// The raw's file name, as the system lists it.
     pub name: String,
     pub raw: FileStat,
@@ -121,7 +121,7 @@ pub struct Summary {
 #[derive(Debug)]
 pub enum Event {
     /// More photos, sorted by name across chunks.
-    Chunk(Vec<Photo>),
+    Chunk(Vec<ListedPhoto>),
     /// Every orphan sidecar, sorted by name; not sent when there is none.
     Orphans(Vec<Orphan>),
     /// The names of every subfolder but the hidden ones, in [`browser_order`]; not sent
@@ -206,7 +206,7 @@ pub fn subfolders(
 /// A folder listed whole by [`Listing::collect`].
 #[derive(Debug)]
 pub struct Folder {
-    pub photos: Vec<Photo>,
+    pub photos: Vec<ListedPhoto>,
     pub orphans: Vec<Orphan>,
     /// The subfolders' names, in [`browser_order`].
     pub subfolders: Vec<String>,
@@ -430,7 +430,7 @@ impl Job {
                 .flatten();
             summary.raws += 1;
             summary.with_sidecar += usize::from(sidecar.is_some());
-            chunk.push(Photo {
+            chunk.push(ListedPhoto {
                 name: name.clone(),
                 raw,
                 sidecar,

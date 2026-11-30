@@ -55,4 +55,4 @@ pub mod xmp;
 pub use fields::Rating;
 pub use index::{Counts, Edit, Index, Sidecar};
 
-pub use listing::{Error, Event, FileStat, Folder, Listing, Options, Orphan, Photo, Summary};
+pub use listing::{Error, Event, FileStat, Folder, ListedPhoto, Listing, Options, Orphan, Summary};
