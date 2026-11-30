@@ -151,10 +151,10 @@ Port specs, tool pages and code cite these by number.
    - A fixed change of unit is allowed: a percentage for a factor, degrees for radians (decision 30).
    - Sliders are darktable's, soft ranges included (decision 30), and a range darktable moves with other controls moves with them (`ProcessingTool::range`, decision 30).
    - No control sets several parameters.
-4. **A tool that is off is untouched** (decision 32): it adds nothing of its own, whatever values it holds. Each tool is one of darktable's three kinds ([below](#switched-tools); decision 115, planned as step 115.5, until which every tool that is not switched is fixed on):
+4. **A tool that is off is untouched** (decision 32): it adds nothing of its own, whatever values it holds. Each tool is one of darktable's three kinds ([below](#switched-tools); decision 115):
    - **Always on:** Raw black/white point, Demosaic, Input colour profile and Output colour profile, which darktable gives no on/off button (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). It starts at the photo as first shown, the operation's defaults for it, is untouched there, and is never off.
-   - **On by default:** White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does.
-   - **Off by default:** a tool darktable leaves off on a new photo, the Tone curve among them (planned), is **switched**: off until a command writes one of its controls, then on with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them. Resetting one control leaves it on.
+   - **On by default:** White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does. One exception, darktable's: White balance off still hands colorin the late correction its kept preset asks for, as darktable's disabled `temperature` does, so it is not quite a no-op; `ProcessingTool::off` is the one way a tool says what it still sets while off.
+   - **Off by default:** a tool darktable leaves off on a new photo, the Tone curve among them, is **switched**: off until a command writes one of its controls, then on with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them. Resetting one control leaves it on.
    - Planned (decision 115): the **rocker** at the start of its header, in place of the chevron, shows whether it is applied, by shape and mark, and a click turns it on or off, keeping its values, one history step; off with any values, it is still untouched. An always-on tool has a fixed rocker and is never off. Its reset is available while a control is off its default, on or off.
    - Until the rocker is built, nothing else shows that it is off: no dimming. Its reset is available only once it is on, and screen readers hear "Not applied".
 5. **darktable's page, as darktable has it** (decisions 2 and 29). There is no Advanced controls toggle in the first pass.
@@ -208,16 +208,16 @@ stateDiagram-v2
     Off --> On: a command writes one of its controls
     On --> On: a control moved, or one control reset
     On --> Off: the tool's reset
-    On --> Kept: turned off, its values kept (planned)
+    On --> Kept: turned off, its values kept
     Kept --> On: turned on, or a control written
     Kept --> Off: the tool's reset
 ```
 
-Off, it renders as no edit, and so does Kept, off with the values it keeps (planned, [0115](../decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). On, every control it was not given takes darktable's default, or the value it kept.
+Off, it renders as no edit, and so does Kept, off with the values it keeps ([0115](../decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). On, every control it was not given takes darktable's default, or the value it kept.
 
-Built for the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each at version 2 (`ProcessingDefinition::switched`). A version 1 edit migrates on where it rendered something, its values as they were, and off, its values dropped, where it rendered nothing. The other tools marked switched in the tables are switched as they are built. Planned (decision 115): the Tone curve, which darktable's rgbcurve is, off on a new photo, switched at version 2 with the same migration.
+Built for the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each at version 2 (`ProcessingDefinition::switched`). A version 1 edit migrates on where it rendered something, its values as they were, and off, its values dropped, where it rendered nothing. The other tools marked switched in the tables are switched as they are built. The Tone curve, darktable's rgbcurve, off on a new photo, is switched at version 2 too (decision 115): a version 1 edit migrates on where its curve was not straight, the only edit version 1 rendered, and off, its values dropped, where it was.
 
-**A tool on by default** (planned, decision 115):
+**A tool on by default** (decision 115):
 
 ```mermaid
 stateDiagram-v2
@@ -240,7 +240,7 @@ A parameter with no editing meaning and no darktable widget is fixed at darktabl
 AgX now, Sigmoid and Filmic RGB as they come, each a tool of its own, as in darktable, in the Adjust tab after Exposure (decision 38).
 
 - A setting chooses the tone mapper for new photos and which tool the Adjust tab shows.
-- Each edit names its tone mapper's tool and keeps it; an edit that names none is AgX's. At most one tone mapper operation is planned, while its tool is on: on by default on a raw, until turned off (decision 115, planned), on an image that is not a raw once touched (decision 111).
+- Each edit names its tone mapper's tool and keeps it; an edit that names none is AgX's. At most one tone mapper operation is planned, while its tool is on: on by default on a raw, until turned off (decision 115), on an image that is not a raw once touched (decision 111).
 - A photo using another tone mapper shows that tool, with a note. Switching an existing photo is an explicit action, one undo step.
 - The background has one tone mapper, its parameters global. Planned with layers: a layer may choose its own tone mapper, any of the three, which replaces the background's within its mask, never stacked on it, so a pixel is tone-mapped once; darktable's masked tone-mapper instances import onto such layers (decision 33).
 
@@ -319,9 +319,9 @@ A first-pass tool's table needs only the rows every table has (below) and the da
 - **An older edit,** once, for a tool that became switched: its earlier version's edits, migrated, bind the parameters they bound before.
 - **Order** and **on a layer**, as above.
 
-**A tool on by default** ([rule 4](#the-rules), decision 115, planned) has the rows every table has, and these after its last:
+**A tool on by default** ([rule 4](#the-rules), decision 115) has the rows every table has, and these after its last, its tests' `off_renders_as_the_default_pipeline_without_its_operations` and `off_on_the_corpus` (`crates/tools/tests/on_by_default`), and the golden harness's `pipeline --off TOOL`:
 
-- **Off:** turned off, with its defaults or holding values, the tool renders byte-identical to the default pipeline without its operations, its plan and cache keys too, on every image; turned off and on again it renders as before it was turned off.
+- **Off:** turned off, with its defaults or holding values, the tool renders byte-identical to the default pipeline without its operations, but for what it still sets while off (`ProcessingTool::off`: White balance's `temperature` with its `enabled` false, which hands colorin its late correction), its plan and cache keys too, on every image; turned off and on again it renders as before it was turned off.
 - **Reset when off:** the tool off holding values, then its reset (`ResetTool`), renders byte-identical to no edit, the tool on.
 - **darktable's match off:** the whole pipeline with the tool off against darktable-cli's with its module disabled ([testing.md](../testing.md#tools-on-by-default-turned-off)).
 

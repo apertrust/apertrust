@@ -141,6 +141,19 @@ A first-pass table (decision 22): the rows every table has, and darktable's matc
 
 C4 is how the darktable match is covered: each control is its parameter, so the eleven `channelmixerrgb` cases (`docs/ports/channelmixerrgb.md`, Results) check the tool's render, among them `channelmixerrgb` (test 0085: a normalised mixer, colourfulness and brightness), `-grey` (darktable's HP5+ grey weights, normalised) and `-bypass` (mixing in working RGB). Their CAT tab settings are this tool's controls too: the `-camera` case's as shot in camera, `-default`'s Planckian fallback, `-daylight`'s D at 4422 K, the adaptations of `-bradford`, `-linear-bradford` and `-xyz`, `-unclipped`'s clipping and the custom ones.
 
+### Off (decision 115)
+
+A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
+
+| Row | Control | Moved to | Measured | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- | --- | --- |
+| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
+| Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
+| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `channelmixerrgb` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Canon EOS 90D (`apertrust-golden pipeline --off channelmixerrgb`) |
+
+Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 0.57, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 1.96, 35% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+
 ## Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_calibration.rs`; the synthetic and CPU rows run on CI's software GPUs too, the corpus rows with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.

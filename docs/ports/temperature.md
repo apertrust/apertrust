@@ -40,6 +40,7 @@ darktable params version 4, 20 bytes: `red`, `green`, `blue`, `various` (f32), `
 | Red, green, blue | `red`, `green`, `blue` | f32 | 0 to 8 | the as-shot coefficients over green's | White balance (Channel coefficients; temperature and tint a view of them) | The multiplier of each filter colour's photosites |
 | Fourth colour | `various` | f32 | 0 to 8 | the fourth as-shot coefficient, or 1 | White balance (Emerald, not ported) | The fourth colour of a four-colour sensor; unused on red, green and blue ones |
 | Preset | `preset` | choice: `as_shot`, `spot`, `user`, `d65`, `d65_late`, and `camera` (planned, decision 27), darktable's values 6 on, a camera preset's position in its list | | `d65_late` with a colour matrix, `as_shot` without, as in darktable (decision 27) | White balance (Settings; the tool stores which camera preset by name and writes `camera` for any) | Where the coefficients came from. `d65_late`, "as shot to reference", tells colorin to correct towards the camera's D65 reference; every other value, `camera` included, tells it nothing |
+| Enabled | none: darktable's `piece->enabled` | bool | | true | White balance, fixed: no control; false only while the tool is off (`ProcessingTool::off`, decision 115) | false: no pass, the late correction the preset asks for still handed to colorin, as darktable's disabled module does |
 
 Without a camera, the defaults are darktable's for an image that is not a raw: every coefficient 1, `as_shot`.
 
@@ -76,6 +77,8 @@ A true monochrome raw keeps every coefficient at 1, and temperature stays off.
 The coefficients pass through as they are. `prepare` turns them and the camera's colour pattern into a coefficient per position of the pattern, at most 36 for X-Trans's 6×6, so the kernel needs no colour logic, and adds the mosaic's top-left photosite on the sensor.
 
 darktable hands the coefficients and the preset to colorin through `dev->chroma`, shared state between modules. Apertrust hands them through the output's image description: `prepare` writes the coefficients into its `white_balance` and sets `late_correction` when the preset is `d65_late`, and colorin's `prepare` reads both from its input.
+
+**With White balance off** (decision 115), darktable's `commit_params` still runs for the disabled module: it sets `wb_coeffs` to 1 and `late_correction` from the preset whatever `piece->enabled` says (`src/iop/temperature.c:707-725`), so colorin still applies the late correction, and highlights' opposed mode still weighs by it. Apertrust's skipped `temperature` does the same: White balance's `ProcessingTool::off` plans it with `enabled` false, darktable's `piece->enabled`, a parameter added for it that the tool holds true while on, and its preset kept; `prepare` then runs no pass and only sets `late_correction`, and the planner leaves it out of the plan, handing that on to colorin.
 
 ## Per pixel (`process`)
 
