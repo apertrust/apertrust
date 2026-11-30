@@ -10,7 +10,7 @@ It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md
 
 **Status:** built, in `crates/tools/src/processing/vignetting.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Effects, first, before Grain, as [README.md](README.md) orders the tab (decision 38).
 
-- Its rows are tests in `crates/tools/tests/vignetting.rs`, and the panel's in `crates/app/src/tools/tests.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/vignetting.rs`, and the panel's in `crates/app/src/tool_panel/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -134,6 +134,6 @@ What darktable's page has or does that the panel does not yet:
 - **Switched** (decision 32): off until a control is written, every default darktable's, brightness and saturation −0.5 among them, and `unbound` at the operation's default, on. An untouched tool never changes the image.
 - **Dithering:** a list with Off live and the two noises not ported, as Exposure's Mode lists its automatic option, so the row shows what darktable's does. Option ids are `off`, `output_8bit` and `output_16bit`, since an id starts with a letter, each the operation's choice at the same place. The map from option to choice comes with the noises' port; the binding sets none until then.
 - **Rows:** a switched tool's, V0 to V4, V7 and V8, and V6. V4 covers the five cases the tool can reach; `vignette-clip` needs `unbound` as a control, which darktable does not show.
-- **The panel's tests:** in `crates/app/src/tools/tests.rs`, beside every other tool's, since the renderer is the app's and `apertrust-tools` depends on neither egui nor the app. The session's availability report is tested on `testing::Sample` (decision 30).
+- **The panel's tests:** in `crates/app/src/tool_panel/tests.rs`, beside every other tool's, since the renderer is the app's and `apertrust-tools` depends on neither egui nor the app. The session's availability report is tested on `testing::Sample` (decision 30).
 - **Row ids:** V, for Vignetting.
 - **The files' names:** by the tool's English name, `vignetting.rs` and this table, `vignetting.md`, apart from the operation's `vignette` (the `tool-bindings` skill).

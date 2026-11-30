@@ -1915,7 +1915,7 @@ pub struct Range { pub min: f32, pub max: f32, pub soft: (f32, f32), pub step: f
   - `Edit::clamp`, run by the session's `change_holding` after every change and by the CLI after each `--set` and `--reset`, refusing with `EditError::ClampFailed`;
   - `Edit::clamp_read`, run as the session opens a photo and as the CLI's `edit`, `export` and `preview` read its edit, never one a newer Apertrust wrote, its warnings in the pipe domain;
   - both passing over a tool whose defaults or ranges panic, under `catch_unwind`, the edit then refusing only a value outside the definition's range;
-  - `ControlState::range`; `tools::follow_ranges` in the app; and `SliderRow`'s kept span starting again from a moved soft range.
+  - `ControlState::range`; `mirror::pending::follow_ranges` in the app; and `SliderRow`'s kept span starting again from a moved soft range.
 
 ### A view may read the camera
 
@@ -1950,7 +1950,7 @@ In `apertrust-tools`, `apertrust-engine::edit` and `session`.
   - One view is exempt from the grid by its id (`GRID_EXEMPT`), with a narrower check in its place: White balance's temperature and tint, darktable's ranges, give coefficients outside the operation's 0 to 8 over part of the grid on each of the test's image contexts and on every corpus camera, 10 to 28 % of it there, at extreme tints.
   - So every temperature is held in range at a colour raw's as-shot tint instead, which holds on the corpus too. The whole grid for it is an ignored test, kept until what the coefficients' range should hold is decided (decision 30; `docs/tools/white-balance.md`, Results), and the session refuses those coordinates (`EditError::Coordinate`).
 - **The rows in the panel** ([gui.md](gui.md), Tool panels from definitions): a `SliderRow` showing the coordinate's `CoordinateState`, sending `SetControl`, `ResetControl` and `Keep` with its id.
-  - The app shows a pending change through `ProcessingTool::view` and `unview` (`tools::Pending::show` in `crates/app`), the coordinates it shows standing in for the session's held ones. So a drag of one leaves the others exactly as the session holds them, and every other view of the same controls shows the tool's view of the values, as `Held` drops its hold.
+  - The app shows a pending change through `ProcessingTool::view` and `unview` (`mirror::pending::Pending::show` in `crates/app`), the coordinates it shows standing in for the session's held ones. So a drag of one leaves the others exactly as the session holds them, and every other view of the same controls shows the tool's view of the values, as `Held` drops its hold.
   - It calls them with the image context `Photo` carries (decision 27), and a test in `crates/app/src/tests/editing.rs` holds a White balance temperature drag to the coefficients the camera's matrix gives, not sRGB's.
   - A test in `crates/app/src/tests/editing.rs` runs one sequence of changes through `Edit` with `Held` and through the pending display, comparing every control, mark and coordinate after each.
 - **Still to come:** the CLI's `--set` taking a coordinate, and a `Row::Custom` widget naming coordinates. The tone equalizer's bands as a curve need none, nor the colour equalizer's nodes: each graph shows the controls themselves on their own axes, the identity view, so its custom row names them (`Widget::Equalizer`, `Widget::HueCurve`) and sends `SetControl` on them.

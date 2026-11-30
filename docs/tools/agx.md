@@ -10,7 +10,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 
 **Status:** built, in `crates/tools/src/processing/agx.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
 
-- Its rows are tests in `crates/tools/tests/agx.rs` and the tool's source, and the panel's in `crates/app/src/tools/tests.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/agx.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - One tone mapper per edit, with sigmoid and filmic rgb as tools, is planned separately.
 - Measures and test images are in [README.md](README.md).
