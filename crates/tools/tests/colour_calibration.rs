@@ -783,7 +783,8 @@ fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
 /// reverse lookup, as shot in camera chosen and left. The control a change set is never
 /// rewritten, and every write is kept, as the change's own. The session has no history
 /// yet: a change and its follow writes are one change, rendered once and written once
-/// (`a_control_s_follow_writes_are_one_change_with_it` in `crates/engine/src/session.rs`).
+/// (`a_control_s_follow_writes_are_one_change_with_it` in
+/// `crates/engine/src/session/tests/controls.rs`).
 #[test]
 fn c6_follow_writes_are_darktable_s_gui_changed() {
     let image = raw_context(8, 8, 0.0);
@@ -1056,7 +1057,8 @@ fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
 /// C7 along changes made as the session makes them, which asks `available` after each:
 /// choosing as shot in camera makes the adaptation unavailable, a value set then is still
 /// taken, and leaving it makes the adaptation available again. The session's report is
-/// `a_control_s_follow_writes_are_one_change_with_it` in `crates/engine/src/session.rs`.
+/// `a_control_s_follow_writes_are_one_change_with_it` in
+/// `crates/engine/src/session/tests/controls.rs`.
 #[test]
 fn c7_the_adaptation_is_unavailable_while_as_shot_in_camera_is_chosen() {
     let image = raw_context(8, 8, 0.0);
