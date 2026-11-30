@@ -118,21 +118,9 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// List GPU adapters and show the one the engine opens.
-    Gpu {
-        /// Use the adapter of exactly this name, else the first whose name contains it,
-        /// ignoring case, or cpu for the software adapter (WARP, lavapipe); one that
-        /// names none is an error. Before the settings' engine.adapter; empty for wgpu's
-        /// choice.
-        #[arg(long)]
-        adapter: Option<String>,
-        /// The graphics API: auto (wgpu's primary ones, Metal on macOS), dx12 or vulkan;
-        /// one this build lacks, or that finds no adapter, is an error. Before --conf and
-        /// the settings' engine.backend, after WGPU_BACKEND.
-        #[arg(long, value_name = "NAME", value_parser = backend_named)]
-        backend: Option<gpu::Backend>,
-    },
+    Gpu(info::GpuArgs),
     /// Decode a raw file and show what the decoder reports about it.
-    Info { file: PathBuf },
+    Info(info::Args),
     /// Import photos from a card or a folder, run in this process with no GPU: only those
     /// not imported before, by the check against Folder's tree and the default folder's,
     /// copied one at a time in the order of their paths, each whole or not at all, under
@@ -456,10 +444,10 @@ fn main() -> Result<()> {
         options
     };
     match cli.command {
-        Command::Gpu { adapter, backend } => {
+        Command::Gpu(info::GpuArgs { adapter, backend }) => {
             pollster::block_on(info::show_gpu(engine(&store(), adapter, backend)))
         }
-        Command::Info { file } => info::show_info(&file),
+        Command::Info(info::Args { file }) => info::show_info(&file),
         Command::Library { command } => library::run(command),
         Command::Import(args) => import::run(args, &store(), places()),
         Command::Cache { command } => cache::run(command, folders.as_ref(), &store()),

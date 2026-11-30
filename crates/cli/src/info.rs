@@ -17,13 +17,37 @@
 //! `info` and `gpu`: what the decoder reports about a raw, and the GPU adapters with the
 //! one the engine opens.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::Result;
 use apertrust_engine::gpu::{self, GpuContext};
 use apertrust_engine::settings::{self as engine, Source};
 use apertrust_raw::{CfaColor, Pixels, Rect};
+
+use crate::backend_named;
+
+/// `info FILE`.
+#[derive(Debug, clap::Args)]
+pub struct Args {
+    pub file: PathBuf,
+}
+
+/// `gpu`: the adapter and the graphics API to open.
+#[derive(Debug, clap::Args)]
+pub struct GpuArgs {
+    /// Use the adapter of exactly this name, else the first whose name contains it,
+    /// ignoring case, or cpu for the software adapter (WARP, lavapipe); one that
+    /// names none is an error. Before the settings' engine.adapter; empty for wgpu's
+    /// choice.
+    #[arg(long)]
+    pub adapter: Option<String>,
+    /// The graphics API: auto (wgpu's primary ones, Metal on macOS), dx12 or vulkan;
+    /// one this build lacks, or that finds no adapter, is an error. Before --conf and
+    /// the settings' engine.backend, after WGPU_BACKEND.
+    #[arg(long, value_name = "NAME", value_parser = backend_named)]
+    pub backend: Option<gpu::Backend>,
+}
 
 pub(crate) fn show_info(path: &Path) -> Result<()> {
     let start = Instant::now();
