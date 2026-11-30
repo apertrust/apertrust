@@ -34,9 +34,9 @@ use eframe::egui::{self, os::OperatingSystem};
 use crate::actions::{ActionId, Keymap, State};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::{
-    App, Opened, STATUS_FOR, ZOOM_MENU, context_popup, cursors, exposure, fade, file_name,
-    fit_scaled, library, menus, photo_stop, pickers, picture_rect, rating, same_place, selection,
-    styles, view_only_notice, viewport, zoom,
+    App, Opened, STATUS_FOR, ZOOM_MENU, batch_notice, context_popup, cursors, exposure, fade,
+    file_name, fit_scaled, library, menus, photo_stop, pickers, picture_rect, rating, same_place,
+    selection, view_only_notice, viewport, zoom,
 };
 
 impl App {
@@ -466,7 +466,7 @@ impl App {
                 .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
             let words = translator(ui.ctx());
             let shown = (said.as_str(), undo.is_some());
-            if styles::tool::show_batch_notice(ui, slot, shown, &words)
+            if batch_notice::show_batch_notice(ui, slot, shown, &words)
                 && let Some(batch) = undo
             {
                 self.session.send(Command::UndoBatch { batch });

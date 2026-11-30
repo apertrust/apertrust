@@ -53,6 +53,7 @@
 mod about;
 mod actions;
 mod alerts;
+mod batch_notice;
 mod cursors;
 mod customise;
 mod dialog_host;
@@ -5215,7 +5216,7 @@ impl App {
                     Reaction::Unzoomed { .. } => {}
                     Reaction::Batch(ended) => {
                         let time = ctx.input(|i| i.time);
-                        let notice = styles::tool::batch_notice(&ended, &translator(ctx));
+                        let notice = batch_notice::batch_notice(&ended, &translator(ctx));
                         self.batch_notice = notice.map(|(said, undo)| (said, undo, time));
                     }
                 }

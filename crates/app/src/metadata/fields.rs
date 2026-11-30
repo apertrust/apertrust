@@ -25,7 +25,7 @@
 //!   Different, its ⌄ listing each value with its count, a value chosen written to all at
 //!   once and Clear on N Photos clearing it on all; Return with nothing typed writes
 //!   nothing. Copy is read-only. Each write is one batch, its notice and its Undo the
-//!   batch's (`styles::tool::batch_notice`).
+//!   batch's (`batch_notice::batch_notice`).
 //! - **The photos a field opened on** are those a commit names: a draft that ends with no
 //!   press, as the active photo or the selection changes from the menu bar or an open from
 //!   the Finder, is sent to them before the command that leaves them ([`Fields::drafts`]),
