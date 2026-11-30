@@ -119,7 +119,7 @@ repos:
         entry: tools/check-ui-strings.sh
         language: system
         files: ^crates/(ui|app)/src/.*\.rs$
-        exclude: ^crates/(ui/src/gallery|app/src/spike)\.rs$
+        exclude: ^crates/(ui/src/gallery(/.*)?|app/src/spike)\.rs$
       # A change to .github/windows-paths.txt alone is checked with --all-files, as in CI.
       - id: windows-paths
         name: Windows paths

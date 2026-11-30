@@ -1,0 +1,780 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The controls: buttons, the rocker and the header slots, sliders with their markers and
+//! warnings, choices and collapsible groups.
+
+use std::ops::RangeInclusive;
+
+use egui::{Color32, RichText, Ui, vec2};
+
+use crate::Icon;
+use crate::components::{
+    ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
+    IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section, SectionAction,
+    Segmented, SliderAction, SliderRow, Slot, Swatch, SwatchFill, Swatches, Switch, ToggleRow,
+    ToolButton, Track,
+};
+use crate::popup::{Entry, Item};
+use crate::theme::Theme;
+
+use super::curves::{curves, equalizers, hue_curve};
+use super::{DEGREES, Demo, EV, ISO, KELVIN, PERCENT};
+
+/// Each state of the three pressable controls side by side, pinned with their `state`
+/// (`docs/gui.md`, Checkboxes, text buttons and icon buttons): a column a state, a row a
+/// control, then an icon toggle's own looks. The live ones are under Controls. Short words,
+/// so the five states fit the snapshots' width.
+pub(super) fn button_states(ui: &mut Ui, t: &Theme) {
+    const COLUMN: f32 = 84.0;
+    let label = |ui: &mut Ui, text: &str| {
+        ui.allocate_ui(vec2(COLUMN, t.sizes.control), |ui| {
+            ui.set_width(COLUMN);
+            ui.label(RichText::new(text).color(t.colors.text_secondary));
+        });
+    };
+    let row = |ui: &mut Ui, name: &str, cell: &mut dyn FnMut(&mut Ui, ButtonState)| {
+        ui.push_id(name, |ui| {
+            ui.horizontal(|ui| {
+                label(ui, name);
+                for state in ButtonState::ALL {
+                    ui.allocate_ui(vec2(COLUMN, t.sizes.toolbar - 14.0), |ui| {
+                        ui.set_width(COLUMN);
+                        ui.push_id(state, |ui| cell(ui, state));
+                    });
+                }
+            });
+        });
+    };
+    ui.horizontal(|ui| {
+        label(ui, "");
+        for state in ButtonState::ALL {
+            label(ui, &format!("{state:?}"));
+        }
+    });
+    for ticked in [false, true] {
+        let name = if ticked { "Ticked" } else { "Unticked" };
+        row(ui, name, &mut |ui, state| {
+            let mut on = ticked;
+            Checkbox::new(&mut on, "Guides").state(state).show(ui);
+        });
+    }
+    // The switch of a boolean's row, the track and its knob in each state.
+    for on in [false, true] {
+        let name = if on { "Switch on" } else { "Switch off" };
+        row(ui, name, &mut |ui, state| {
+            let mut on = on;
+            Switch::new(&mut on, "Guides").state(state).show(ui);
+        });
+    }
+    row(ui, "Button", &mut |ui, state| {
+        Button::new("Close").state(state).show(ui);
+    });
+    row(ui, "Primary", &mut |ui, state| {
+        Button::new("Export").primary(true).state(state).show(ui);
+    });
+    // The Export tool's button where it cannot run: centred, a row high, drawn disabled yet
+    // a stop for the keyboard, its reason its tooltip.
+    row(ui, "Held off", &mut |ui, state| {
+        Button::new("Export")
+            .primary(true)
+            .centred(true)
+            .held_off(true)
+            .tip("Fix the path first.")
+            .width(72.0)
+            .height(crate::theme(ui.ctx()).sizes.row)
+            .state(state)
+            .show(ui);
+    });
+    row(ui, "Quiet", &mut |ui, state| {
+        ToolButton::new("Reset")
+            .icon(Icon::Reset)
+            .state(state)
+            .show(ui);
+    });
+    row(ui, "Icon button", &mut |ui, state| {
+        IconButton::new(Icon::Reset, "Reset Exposure")
+            .state(state)
+            .show(ui);
+    });
+    // A toggle: off, on with its filled form, and on under the pointer; a picker on, its
+    // filled pipette, as a button whose menu is open is drawn, never on a plate
+    // (decision 81).
+    ui.horizontal(|ui| {
+        label(ui, "Icon toggle");
+        let toggles = [
+            ("Guides, off", Icon::Grid, false, ButtonState::Rest),
+            ("Guides, on", Icon::Grid, true, ButtonState::Rest),
+            ("Guides, on, hover", Icon::Grid, true, ButtonState::Hover),
+            ("Picker, on", Icon::Pick, true, ButtonState::Rest),
+        ];
+        for (name, icon, on, state) in toggles {
+            ui.allocate_ui(vec2(COLUMN, t.sizes.toolbar - 14.0), |ui| {
+                ui.set_width(COLUMN);
+                IconButton::new(icon, name)
+                    .size(28.0)
+                    .toggled(on)
+                    .state(state)
+                    .show(ui);
+            });
+        }
+    });
+    ui.label(
+        RichText::new(
+            "Icon toggle: off; on, its filled form; on under the pointer; a picker on, its \
+             filled form too. No plate in any state.",
+        )
+        .color(t.colors.text_secondary),
+    );
+}
+
+/// A tool's rocker and a section header's slot (decision 115). First the rocker's three
+/// forms in each state, pinned, as the buttons' states: off, on, and fixed, no button, the
+/// same in every state. Then headers as wide as the Tools panel: a processing tool's rocker,
+/// a click on it turning the tool on and off and never opening it; a tool every photo runs,
+/// its rocker fixed; and a utility's icon, a click on it the header's. Every title starts
+/// at one edge.
+pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
+    const COLUMN: f32 = 84.0;
+    let label = |ui: &mut Ui, text: &str| {
+        ui.allocate_ui(vec2(COLUMN, t.sizes.control), |ui| {
+            ui.set_width(COLUMN);
+            ui.label(RichText::new(text).color(t.colors.text_secondary));
+        });
+    };
+    ui.horizontal(|ui| {
+        label(ui, "");
+        for state in ButtonState::ALL {
+            label(ui, &format!("{state:?}"));
+        }
+    });
+    // Off and no button, as an always-on tool the photo does not run (decision 115).
+    for (form, button, name) in [
+        (RockerForm::Off, true, "Rocker off"),
+        (RockerForm::On, true, "Rocker on"),
+        (RockerForm::Fixed, true, "Rocker fixed"),
+        (RockerForm::Off, false, "Off, no button"),
+    ] {
+        ui.push_id(name, |ui| {
+            ui.horizontal(|ui| {
+                label(ui, name);
+                for state in ButtonState::ALL {
+                    ui.allocate_ui(vec2(COLUMN, t.sizes.section_header), |ui| {
+                        ui.set_width(COLUMN);
+                        ui.push_id(state, |ui| {
+                            Rocker::new(form, "Apply Vignetting")
+                                .button(button)
+                                .state(state)
+                                .show(ui)
+                        });
+                    });
+                }
+            });
+        });
+    }
+    ui.add_space(t.spacing.m);
+    let width = t.sizes.tools_panel;
+    ui.push_id("header slots", |ui| {
+        ui.allocate_ui(vec2(width, 0.0), |ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let form = if demo.rocker_on {
+                RockerForm::On
+            } else {
+                RockerForm::Off
+            };
+            let vignetting = Section::new("Vignetting", demo.slot_open[0])
+                .edits()
+                .reset(false)
+                .slot(Slot::Rocker(Rocker::new(form, "Apply Vignetting")))
+                .show(ui, |_| {});
+            Section::new("Exposure", false)
+                .edits()
+                .reset(false)
+                .slot(Slot::Rocker(Rocker::new(
+                    RockerForm::Fixed,
+                    "Apply Exposure",
+                )))
+                .show(ui, |_| {});
+            let history = Section::new("History", demo.slot_open[1])
+                .utility_reset("Reset edit")
+                .reset(false)
+                .slot(Slot::Icon(Icon::History))
+                .show(ui, |_| {});
+            for (i, out) in [vignetting, history].into_iter().enumerate() {
+                for action in out.actions {
+                    match action {
+                        SectionAction::Toggle => demo.slot_open[i] = !demo.slot_open[i],
+                        SectionAction::Rocker => demo.rocker_on = !demo.rocker_on,
+                        _ => {}
+                    }
+                }
+            }
+        });
+    });
+}
+
+/// Exposure, −4 to +4 EV, at its minimum, its default and its maximum, the marker in use
+/// whole and flush at the track's ends, and once more for the tests to drag.
+pub(super) fn slider_markers(ui: &mut Ui, demo: &mut Demo) {
+    let names = [
+        "Exposure, at its minimum",
+        "Exposure, at its default",
+        "Exposure, at its maximum",
+        "Exposure, dragged",
+    ];
+    // Ids of their own, apart from the controls' Exposure.
+    ui.push_id("slider markers", |ui| {
+        for (value, name) in demo.markers.iter_mut().zip(names) {
+            let action = SliderRow::new("Exposure", *value, -4.0..=4.0)
+                .name(name)
+                .step(0.01)
+                .decimals(2)
+                .unit(EV)
+                .show(ui);
+            if let Some(SliderAction::Set { value: set, .. }) = action {
+                *value = set;
+            }
+        }
+    });
+}
+
+/// A slider's warning end item (decision 107), as AgX's toe and shoulder power have them:
+/// one on, its sign in the quad's place before the value, and one off, its place kept, so
+/// the two values line up.
+pub(super) fn slider_warnings(ui: &mut Ui, t: &Theme) {
+    ui.push_id("slider warnings", |ui| {
+        ui.set_width(296.0);
+        let message = "Shoulder power cannot be applied because the curve has lost its S shape.";
+        for (label, warning) in [("Shoulder power", Some(message)), ("Toe power", None)] {
+            SliderRow::new(label, 3.3, 0.0..=10.0)
+                .soft_range(1.0..=5.0)
+                .decimals(2)
+                .warning(warning)
+                .show(ui);
+        }
+    });
+    ui.label(
+        RichText::new(
+            "A warning in the quad's place, in the warning colour while the tool's check \
+             reports it; its place is kept while it is off, so the value never moves.",
+        )
+        .color(t.colors.text_secondary),
+    );
+}
+
+/// A slider's sample state.
+#[derive(Clone, Debug)]
+pub(super) struct DemoSlider {
+    value: f64,
+    default: f64,
+    mark: Mark,
+}
+
+impl DemoSlider {
+    pub(super) fn new(value: f64, default: f64, mark: Mark) -> Self {
+        DemoSlider {
+            value,
+            default,
+            mark,
+        }
+    }
+
+    fn apply(&mut self, action: SliderAction) {
+        match action {
+            SliderAction::Set { value, .. } => {
+                self.value = value;
+                self.mark = Mark::Kept;
+            }
+            SliderAction::Reset => {
+                self.value = self.default;
+                self.mark = Mark::None;
+            }
+            SliderAction::ToggleKeep => {
+                self.mark = if self.mark == Mark::Kept {
+                    Mark::None
+                } else {
+                    Mark::Kept
+                };
+            }
+            SliderAction::Quad | SliderAction::Picker(_) => {}
+        }
+    }
+}
+
+/// A sample slider: its label, full name, range, step, decimal places and unit, the
+/// message that writes a value with it. Its sign follows from its range.
+type DemoRow = (
+    &'static str,
+    &'static str,
+    RangeInclusive<f64>,
+    f64,
+    usize,
+    Option<&'static str>,
+);
+
+/// White balance's modes, and colour calibration's illuminants as darktable names them.
+/// Custom is no mode: what Mode's box shows while the light matches none (decision 2).
+const WHITE_BALANCE_MODES: [&str; 3] = ["As shot", "Camera reference", "Daylight"];
+const ILLUMINANTS: [&str; 4] = [
+    "Daylight",
+    "Black body",
+    "Fluorescent F11 (narrow tri-band)",
+    "Custom",
+];
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
+pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
+    let rows: [DemoRow; 9] = [
+        ("Exposure", "Exposure", -4.0..=4.0, 0.01, 2, Some(EV)),
+        (
+            "Contrast",
+            "Contrast",
+            -100.0..=100.0,
+            1.0,
+            0,
+            Some(PERCENT),
+        ),
+        (
+            "Brightness",
+            "Brightness",
+            -100.0..=100.0,
+            1.0,
+            0,
+            Some(PERCENT),
+        ),
+        (
+            "Temperature",
+            "Temperature",
+            2000.0..=12000.0,
+            50.0,
+            0,
+            Some(KELVIN),
+        ),
+        ("Hue", "Shadows hue", 0.0..=360.0, 1.0, 0, Some(DEGREES)),
+        (
+            "Saturation",
+            "Saturation, at its minimum",
+            -100.0..=100.0,
+            1.0,
+            0,
+            Some(PERCENT),
+        ),
+        (
+            "Highlights",
+            "Highlights, at its maximum",
+            -100.0..=100.0,
+            1.0,
+            0,
+            Some(PERCENT),
+        ),
+        (
+            "Pivot",
+            "Contrast pivot, disabled",
+            1.0..=50.0,
+            0.1,
+            1,
+            Some(PERCENT),
+        ),
+        (
+            "Coarseness",
+            "Grain coarseness",
+            20.0..=6400.0,
+            1.0,
+            0,
+            Some(ISO),
+        ),
+    ];
+    for (i, (label, name, range, step, decimals, unit)) in rows.into_iter().enumerate() {
+        let sample = &demo.sliders[i];
+        let mut row = SliderRow::new(label, sample.value, range)
+            .name(name)
+            .promise("The control's promise: what it changes and what it keeps. 0 = untouched.")
+            .step(step)
+            .decimals(decimals)
+            .mark(sample.mark);
+        if let Some(unit) = unit {
+            row = row.unit(unit);
+        }
+        row = match i {
+            0 => row.before_match(0.0),
+            3 => row.track(Track::temperature()).no_fill().quad(Quad {
+                icon: Icon::Pick,
+                name: "Pick a neutral on the photo",
+                active: demo.picking,
+            }),
+            4 => row.track(Track::hue()).no_fill(),
+            7 => row.no_fill().enabled(false),
+            8 => row.no_fill(),
+            _ => row,
+        };
+        if let Some(action) = row.show(ui) {
+            if action == SliderAction::Quad {
+                demo.picking = !demo.picking;
+            }
+            demo.sliders[i].apply(action);
+            demo.last = format!("{name}: {action:?}");
+        }
+    }
+    ui.label(RichText::new(format!("Last action: {}", demo.last)).color(t.colors.text_secondary));
+    ui.add_space(t.spacing.s);
+    ui.horizontal(|ui| {
+        IconButton::new(Icon::Wand, "Auto").show(ui);
+        IconButton::new(Icon::Reset, "Reset Exposure")
+            .shortcut("Ctrl+R")
+            .show(ui);
+        IconButton::new(Icon::Presets, "Exposure presets").show(ui);
+        IconButton::new(Icon::Options, "Scopes options").show(ui);
+        IconButton::new(Icon::Pick, "Picking")
+            .toggled(true)
+            .show(ui);
+        IconButton::new(Icon::Undo, "Undo, nothing to undo")
+            .enabled(false)
+            .show(ui);
+        ui.add_space(t.spacing.l);
+        if let Some(i) = Segmented::new("Scale", &["Linear", "Log"], demo.scale).show(ui) {
+            demo.scale = i;
+        }
+    });
+    ui.add_space(t.spacing.s);
+    // Dropdown rows, Boxed as everywhere but tool panels; then the same rows Blended, as
+    // tool panels draw them, at the Tools panel's width under a slider row whose value
+    // their options end with, stacked as a section stacks rows.
+    ui.push_id("boxed", |ui| choices(ui, t, demo, ChoiceStyle::Boxed));
+    ui.add_space(t.spacing.s);
+    let column = t.sizes.tools_panel - 2.0 * t.spacing.l;
+    ui.push_id("blended", |ui| {
+        ui.allocate_ui(vec2(column, t.sizes.row), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            SliderRow::new("Exposure", 0.42, -4.0..=4.0)
+                .name("Exposure, over the blended rows")
+                .decimals(2)
+                .unit(EV)
+                .show(ui);
+            choices(ui, t, demo, ChoiceStyle::Blended);
+        });
+    });
+    ui.add_space(t.spacing.s);
+    // A segmented row in a tool: the options across the width, with no label.
+    if let Some(i) = Segmented::new("Retouch tool", &["Heal", "Clone", "AI erase"], demo.tool)
+        .full_width()
+        .show(ui)
+    {
+        demo.tool = i;
+    }
+    // A segmented row with an option disabled, its reason the tooltip: an edit from a raw
+    // holding Automatic on an image that is not one, Manual still to choose; then, with
+    // Manual chosen there, nothing left to choose: it stays as drawn anywhere, only
+    // Automatic disabled.
+    let automatic = [(1, "Automatic needs a raw photo's histogram")];
+    if let Some(i) = Segmented::new("Mode, pasted", &["Manual", "Automatic"], demo.exposure_mode)
+        .full_width()
+        .promise("Manual sets the exposure by hand.")
+        .disabled_options(&automatic)
+        .show(ui)
+    {
+        demo.exposure_mode = i;
+    }
+    Segmented::new("Mode, not a raw", &["Manual", "Automatic"], 0)
+        .full_width()
+        .disabled_options(&automatic)
+        .show(ui);
+    // A boolean's row, live with the photo's value after its label, and disabled off and
+    // on, as on a photo that records no camera bias.
+    if let Some(on) = ToggleRow::new("Use camera bias", demo.camera_bias)
+        .name("Use the camera's exposure bias")
+        .value("−⅔ EV")
+        .promise("Undoes the exposure compensation set on the camera.")
+        .show(ui)
+    {
+        demo.camera_bias = on;
+    }
+    ToggleRow::new("Use camera bias", true)
+        .name("Use the camera's exposure bias, no bias recorded")
+        .enabled(false)
+        .show(ui);
+    ToggleRow::new("Use camera bias", false)
+        .name("Use the camera's exposure bias, none recorded")
+        .enabled(false)
+        .show(ui);
+    // An action row, live, and disabled as an action is until what it runs is built.
+    if ActionRow::new("Set from above")
+        .name("Set the primaries after tone mapping from above")
+        .promise("Set parameters to completely reverse primaries modifications.")
+        .show(ui)
+    {
+        demo.last = "Set from above: run".to_owned();
+    }
+    ActionRow::new("Auto tune levels")
+        .promise("Set black and white relative exposure using the selected area.")
+        .enabled(false)
+        .show(ui);
+    // A readout row, with its value and with none yet, as Exposure's computed EC.
+    ReadoutRow::new("Computed EC", Some(0.83))
+        .promise("What exposure correction has actually been used.")
+        .signed(true)
+        .unit("unit-ev-value")
+        .show(ui);
+    ReadoutRow::new("Computed EC", None).show(ui);
+    groups(ui, demo);
+    let colour = |rgb: u32| {
+        let [_, r, g, b] = rgb.to_be_bytes();
+        SwatchFill::Color(Color32::from_rgb(r, g, b))
+    };
+    let swatches = [
+        Swatch {
+            name: "Red",
+            fill: colour(0xD9534F),
+        },
+        Swatch {
+            name: "Orange",
+            fill: colour(0xD98A4F),
+        },
+        Swatch {
+            name: "Yellow",
+            fill: colour(0xD9B44F),
+        },
+        Swatch {
+            name: "Green",
+            fill: colour(0x8CC152),
+        },
+        Swatch {
+            name: "Aqua",
+            fill: colour(0x4FC1C1),
+        },
+        Swatch {
+            name: "Blue",
+            fill: colour(0x4F7BD9),
+        },
+        Swatch {
+            name: "Purple",
+            fill: colour(0x8A5FD1),
+        },
+        Swatch {
+            name: "Magenta",
+            fill: colour(0xC25FA8),
+        },
+        Swatch {
+            name: "Custom",
+            fill: SwatchFill::Spectrum,
+        },
+    ];
+    if let Some(i) = Swatches::new("Colour range", &swatches, demo.range).show(ui) {
+        demo.range = i;
+    }
+    ui.add_space(t.spacing.s);
+    curves(ui, t, demo);
+    ui.add_space(t.spacing.l);
+    equalizers(ui, t, demo);
+    ui.add_space(t.spacing.l);
+    hue_curve(ui, t, demo);
+}
+
+/// A slider in a collapsible group: its label, full name, range, decimal places and
+/// unit, the message that writes a value with it.
+type GroupRow = (
+    &'static str,
+    &'static str,
+    RangeInclusive<f64>,
+    usize,
+    Option<&'static str>,
+);
+
+/// Collapsible groups as darktable's modules have them, two sliders each: AgX's Advanced
+/// curve parameters and Look, and Lens correction's Manual vignette correction.
+/// Dropdown rows in `style`: one listing an option it cannot choose, as darktable's options
+/// that are not ported, a preset row with a picker before its option, showing Custom while
+/// none of its options is chosen, one disabled, and in narrow columns one whose widest
+/// illuminant does not fit beside its label, so the label and the option share the line,
+/// each cut at its end, and narrower still share less. Blended, as in a tool panel, the
+/// controls have the kept marker, the first kept, and the preset row, which stores
+/// nothing, has none.
+fn choices(ui: &mut Ui, t: &Theme, demo: &mut Demo, style: ChoiceStyle) {
+    let blended = style == ChoiceStyle::Blended;
+    let marked = |row: Choice<'static>, mark: Mark| {
+        if blended { row.mark(mark) } else { row }
+    };
+    let adaptation = Choice::new(
+        "Adaptation",
+        &["CAT16", "Bradford", "XYZ scaling", "None"],
+        demo.adaptation,
+    )
+    .name("Chromatic adaptation")
+    .promise("How the photo's white is carried to the display's.")
+    // Each option's own tooltip in the list (decision 88).
+    .option_tips(&[
+        "The most robust and accurate",
+        "Consistent with ICC v4",
+        "A simple scaling in XYZ",
+    ])
+    .disabled_options(&[3], "Coming in a later version")
+    .style(style);
+    match marked(adaptation, demo.adaptation_mark).show(ui) {
+        Some(ChoiceAction::Set(i)) => demo.adaptation = i,
+        Some(ChoiceAction::ToggleKeep) => {
+            demo.adaptation_mark = if demo.adaptation_mark == Mark::Kept {
+                Mark::None
+            } else {
+                Mark::Kept
+            };
+        }
+        Some(ChoiceAction::Quad) | None => {}
+    }
+    match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
+        .name("White balance mode")
+        .none_chosen("Custom")
+        .quad(Quad {
+            icon: Icon::Pick,
+            name: "Pick a neutral on the photo",
+            active: demo.picking,
+        })
+        .style(style)
+        .show(ui)
+    {
+        Some(ChoiceAction::Set(i)) => demo.mode = Some(i),
+        Some(ChoiceAction::Quad) => demo.picking = !demo.picking,
+        Some(ChoiceAction::ToggleKeep) | None => {}
+    }
+    let disabled = Choice::new("Adaptation", &["CAT16", "Bradford", "XYZ scaling"], 1)
+        .name("Chromatic adaptation, disabled")
+        .enabled(false)
+        .style(style);
+    marked(disabled, Mark::None).show(ui);
+    for (width, name) in [(240.0, "Illuminant"), (160.0, "Illuminant, cut")] {
+        ui.allocate_ui(vec2(width, t.sizes.row), |ui| {
+            let row = Choice::new("Illuminant", &ILLUMINANTS, 2)
+                .name(name)
+                .style(style);
+            marked(row, Mark::None).show(ui)
+        });
+    }
+}
+
+const GROUPS: [(&str, [GroupRow; 2]); 3] = [
+    (
+        "Advanced curve parameters",
+        [
+            (
+                "Shoulder start",
+                "Shoulder start",
+                0.0..=100.0,
+                2,
+                Some(PERCENT),
+            ),
+            (
+                "Target white",
+                "Target white",
+                50.0..=100.0,
+                2,
+                Some(PERCENT),
+            ),
+        ],
+    ),
+    (
+        "Look",
+        [
+            ("Slope", "Look slope", 0.0..=2.0, 2, None),
+            ("Lift", "Look lift", -0.5..=0.5, 2, None),
+        ],
+    ),
+    (
+        "Manual vignette correction",
+        [
+            (
+                "Strength",
+                "Manual vignette strength",
+                0.0..=100.0,
+                0,
+                Some(PERCENT),
+            ),
+            (
+                "Radius",
+                "Manual vignette radius",
+                0.0..=100.0,
+                0,
+                Some(PERCENT),
+            ),
+        ],
+    ),
+];
+
+/// A plain group holding its row, then collapsible groups: one closed, one closed with a
+/// control in it set, which shows the dot, one open, and one disabled, with nothing behind
+/// it yet. A group counts as set the sliders in it off their defaults, as the app reads them
+/// from the session's mirror.
+fn groups(ui: &mut Ui, demo: &mut Demo) {
+    PlainGroup::new("Basic curve parameters").show(ui, |ui| {
+        SliderRow::new("Contrast", 3.0, 0.1..=5.0)
+            .name("AgX contrast")
+            .decimals(2)
+            .no_fill()
+            .show(ui);
+    });
+    for (g, (title, rows)) in GROUPS.iter().enumerate() {
+        let sliders = &mut demo.group_sliders[2 * g..2 * g + 2];
+        let set = sliders.iter().filter(|s| s.value != s.default).count();
+        let mut changed = None;
+        let toggled = CollapsibleGroup::new(title, demo.groups[g])
+            .set(set)
+            .show(ui, |ui| {
+                for (i, ((label, name, range, decimals, unit), sample)) in
+                    rows.iter().zip(sliders.iter()).enumerate()
+                {
+                    let mut row = SliderRow::new(label, sample.value, range.clone())
+                        .name(name)
+                        .decimals(*decimals)
+                        .no_fill()
+                        .mark(sample.mark);
+                    if let Some(unit) = unit {
+                        row = row.unit(unit);
+                    }
+                    let action = row.show(ui);
+                    if let Some(action) = action {
+                        changed = Some((i, action));
+                    }
+                }
+            });
+        if let Some((i, action)) = changed {
+            sliders[i].apply(action);
+            demo.last = format!("{}: {action:?}", rows[i].1);
+        }
+        if toggled {
+            demo.groups[g] = !demo.groups[g];
+            demo.last = format!("{title}: toggled");
+        }
+    }
+    // A problem that covers a whole group: a warning button before its chevron.
+    let menu = vec![
+        Entry::Item(
+            Item::new("why", "3 of 12 photos are view-only and keep their fields.").enabled(false),
+        ),
+        Entry::Separator,
+        Entry::Item(Item::new("select", "Select Only Editable Photos")),
+    ];
+    let out = CollapsibleGroup::new("Content", false)
+        .end_warning("3 of 12 photos are view-only and keep their fields", menu)
+        .show_with(ui, |_| {});
+    if let Some(chosen) = out.chosen {
+        demo.last = format!("Content: {chosen}");
+    }
+    // A group with nothing behind it yet, drawn disabled, as AgX's Show curve is.
+    CollapsibleGroup::new("Show curve", false)
+        .disabled("Coming in a later version")
+        .show(ui, |_| {});
+}
