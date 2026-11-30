@@ -81,11 +81,10 @@ use toml::Value;
 use apertrust_engine::gpu::Backend;
 use apertrust_engine::settings::registry::{ENGINE_ADAPTER, ENGINE_BACKEND};
 
-use crate::dialog_host::{Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
+use crate::dialog_host::{Asks, Dialog, Form, Handed, KeptWindow, Keys, Look, Output};
 use crate::hardware::{self, Hardware};
 use crate::settings::{self, Keeper, Position};
 use crate::storage;
-use crate::task::Handed;
 
 /// The dialog's width, in points, as its design has it.
 pub const WIDTH: f32 = 960.0;

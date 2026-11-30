@@ -4633,7 +4633,8 @@ impl App {
     fn show_storage(&mut self) {
         let view = self.mirror.cache.view(&self.storage_folders);
         if view != self.storage_shown {
-            self.dialogs.hand(task::Handed::Storage(view.clone()));
+            self.dialogs
+                .hand(dialog_host::Handed::Storage(view.clone()));
             self.storage_shown = view;
         }
     }
@@ -5152,7 +5153,7 @@ impl App {
                                 }));
                             }
                         }
-                        event => self.hand_task(task::Handed::Library(event)),
+                        event => self.hand_task(dialog_host::Handed::Library(event)),
                     },
                     // Settings a pick measured, kept as the user's own.
                     // A reference's L comes with the photo it was measured on (decision 88).
@@ -6238,7 +6239,7 @@ impl App {
 
     /// Hands `handed` to the task open, inside the main window where it is there, else to
     /// the dialog open, a task window's.
-    fn hand_task(&mut self, handed: task::Handed) {
+    fn hand_task(&mut self, handed: dialog_host::Handed) {
         match self.shell.inside.as_mut() {
             Some(inside) => inside.hand(handed),
             None => self.dialogs.hand(handed),
@@ -7292,7 +7293,7 @@ impl App {
                 let folder = chosen.paths.first();
                 // To the task that asked, if it is still open.
                 if let Some(folder) = folder.filter(|_| asker_open(self.import_asker.as_ref())) {
-                    self.hand_task(task::Handed::Folder(folder.clone()));
+                    self.hand_task(dialog_host::Handed::Folder(folder.clone()));
                 }
                 self.import_asker = None;
                 None
@@ -7411,7 +7412,7 @@ impl App {
         args.set("error", error.to_string());
         let said = translator(ctx).text_with("settings-restart-failed", Some(&args));
         self.hardware.restart_failed = Some(said);
-        self.dialogs.hand(task::Handed::Hardware {
+        self.dialogs.hand(dialog_host::Handed::Hardware {
             running: self.hardware.clone(),
             changes: Vec::new(),
         });
@@ -7448,7 +7449,7 @@ impl App {
                     self.hardware.started.keep(setting.id(), kept);
                 }
                 // Settings open beside it, as the Mac's modeless window, takes them too.
-                self.dialogs.hand(task::Handed::Hardware {
+                self.dialogs.hand(dialog_host::Handed::Hardware {
                     running: self.hardware.clone(),
                     changes: notice.kept(),
                 });

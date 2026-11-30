@@ -593,7 +593,7 @@ fn a_job_a_task_window_started_is_taken_before_the_frame_s_events() {
 impl crate::testing::import::Told for Harness<'static, Bench> {
     fn receive(&mut self, event: apertrust_engine::session::LibraryEvent) {
         let inside = (self.state_mut().shell.inside.as_mut()).expect("open inside");
-        inside.hand(task::Handed::Library(event));
+        inside.hand(dialog_host::Handed::Library(event));
     }
     fn frame(&mut self) {
         self.run();

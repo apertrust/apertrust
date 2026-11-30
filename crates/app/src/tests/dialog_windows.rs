@@ -384,7 +384,7 @@ fn close_window_closes_the_jobs_window_with_the_focus_and_quit_closes_it_too() {
 /// drawn.
 #[derive(Debug, Default)]
 struct Task {
-    handed: std::rc::Rc<std::cell::RefCell<Vec<task::Handed>>>,
+    handed: std::rc::Rc<std::cell::RefCell<Vec<dialog_host::Handed>>>,
     closings: std::rc::Rc<std::cell::Cell<usize>>,
     asks: Vec<task::Asked>,
 }
@@ -416,7 +416,7 @@ impl dialog_host::Dialog for Task {
             ..Default::default()
         }
     }
-    fn hand(&mut self, handed: task::Handed) -> bool {
+    fn hand(&mut self, handed: dialog_host::Handed) -> bool {
         self.handed.borrow_mut().push(handed);
         true
     }
@@ -451,26 +451,26 @@ fn what_the_app_hands_reaches_the_task_window_open_and_nothing_without_one() {
     let ctx = egui::Context::default();
     let folder = PathBuf::from("/Volumes/CARD/DCIM");
     // None open: it goes nowhere, and no window is asked for a frame.
-    dialogs.hand(task::Handed::Folder(folder.clone()));
+    dialogs.hand(dialog_host::Handed::Folder(folder.clone()));
     assert_eq!(host.0.borrow().frames, 0);
     let window = Task::default();
     let handed = std::rc::Rc::clone(&window.handed);
     dialogs.open(window, None, &ctx);
     let closed = LibraryEvent::Closed { open: 4 };
-    dialogs.hand(task::Handed::Library(closed.clone()));
-    dialogs.hand(task::Handed::Folder(folder.clone()));
+    dialogs.hand(dialog_host::Handed::Library(closed.clone()));
+    dialogs.hand(dialog_host::Handed::Folder(folder.clone()));
     assert_eq!(
         *handed.borrow(),
         [
-            task::Handed::Library(closed),
-            task::Handed::Folder(folder.clone())
+            dialog_host::Handed::Library(closed),
+            dialog_host::Handed::Folder(folder.clone())
         ]
     );
     assert_eq!(host.0.borrow().frames, 2, "a frame asked for each");
     // Gone, it takes nothing more.
     dialogs.close();
     host.gone(None);
-    dialogs.hand(task::Handed::Folder(folder));
+    dialogs.hand(dialog_host::Handed::Folder(folder));
     assert_eq!(handed.borrow().len(), 2);
     assert_eq!(host.0.borrow().frames, 2);
 }

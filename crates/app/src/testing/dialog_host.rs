@@ -20,7 +20,7 @@
 use eframe::egui::{self, os::OperatingSystem};
 use egui_winit::winit::raw_window_handle as rwh;
 
-use crate::{dialog_host, jobs, log_window, settings, settings_dialog, task};
+use crate::{dialog_host, jobs, log_window, settings, settings_dialog};
 
 /// A dialog host the tests answer as a person would: what it shows, in the form its
 /// platform gives it where the test names one (`os`), else in the form it is given (a
@@ -180,7 +180,7 @@ impl dialog_host::Dialogs for FakeHost {
         }
     }
 
-    fn hand(&mut self, handed: task::Handed) {
+    fn hand(&mut self, handed: dialog_host::Handed) {
         let mut hosted = self.0.borrow_mut();
         if let Some(dialog) = &mut hosted.dialog
             && dialog.hand(handed)

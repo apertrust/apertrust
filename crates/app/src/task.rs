@@ -48,26 +48,8 @@ use eframe::egui;
 use eframe::egui::os::OperatingSystem;
 
 use crate::SendCommand;
-use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output, Resize};
+use crate::dialog_host::{Asks, Dialog, Form, Handed, Keys, Look, Output, Resize};
 use crate::settings::Settings;
-
-/// What the app hands the dialog open (`Dialog::hand`): a task window's, or Settings'.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Handed {
-    /// One of the library's events for the task's commands (`Reaction::Import` today).
-    Library(LibraryEvent),
-    /// The folder the system's folder chooser answered with, which the task asked for
-    /// ([`Asked::ChooseFolder`]).
-    Folder(PathBuf),
-    /// What Settings › Storage shows, as it changes.
-    Storage(crate::storage::View),
-    /// Settings' Hardware acceleration group again, `running`, and the changes the app made
-    /// to its settings meanwhile, as the start notice's Keep (decision 82).
-    Hardware {
-        running: crate::hardware::Running,
-        changes: Vec<crate::settings_dialog::Change>,
-    },
-}
 
 /// What a task asks of the app, with its id, as `dialog_host::Output::Task`.
 #[derive(Clone, Debug, PartialEq)]
