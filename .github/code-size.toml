@@ -15,7 +15,7 @@
 
 [[file]]
 path = "crates/app/src/main.rs"
-reason = "Split by #870 (tests), #878 (launch, window, opening) and #889 (impl Shell); one concept per module after #868"
+reason = "Split by #878 (launch, window, opening) and #889 (impl Shell); one concept per module after #868"
 
 [[file]]
 path = "crates/app/src/actions.rs"
@@ -132,10 +132,6 @@ reason = "Its tests to move into instance/tests.rs; by #897"
 [[inline-tests]]
 path = "crates/app/src/library.rs"
 reason = "Its tests to move into library/tests.rs by #872"
-
-[[inline-tests]]
-path = "crates/app/src/main.rs"
-reason = "Its tests to move into src/tests/ by topic by #870"
 
 [[inline-tests]]
 path = "crates/app/src/menus.rs"

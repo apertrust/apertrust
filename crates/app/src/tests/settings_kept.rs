@@ -1,0 +1,356 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Settings kept: what Settings changes and what a new shell reads back.
+
+use super::*;
+
+/// What Settings changes reaches the shell, which keeps it, and the main window, which
+/// shows it at once; the dialog's own drawing is the dialog's (`settings_dialog::tests`)
+/// and the host's (`dialog_host::tests`), on every platform.
+#[test]
+fn settings_change_the_theme_and_the_language_at_once() {
+    let (mut keeper, settings) = Keeper::nowhere();
+    let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Windows);
+    let ctx = egui::Context::default();
+    apertrust_ui::install(&ctx, Theme::default());
+    set_in_settings(&mut shell, &mut keeper, "theme", "light", &ctx);
+    assert_eq!(shell.theme, Builtin::Light);
+    assert_eq!(theme(&ctx).colors, Theme::builtin(Builtin::Light).colors);
+    set_in_settings(&mut shell, &mut keeper, "locale", "uk", &ctx);
+    assert_eq!(
+        (shell.locale, shell.kept_locale),
+        (Locale::Uk, Some(Locale::Uk))
+    );
+    assert_eq!(apertrust_ui::translator(&ctx).locale(), Locale::Uk);
+    // Reset, the language follows the system's again.
+    let reset = settings_dialog::Change::Reset("locale");
+    apply_settings(&[reset], &mut shell, &mut keeper, &ctx);
+    assert_eq!((shell.locale, shell.kept_locale), (Locale::EnGb, None));
+    // The dialog it opens shows what is kept.
+    let view = settings_dialog::Settings::new(&keeper, true);
+    let theme = view.row("theme").expect("the theme's row");
+    assert_eq!(theme.value, Some("light".into()));
+    assert!(theme.changed());
+}
+
+/// A row `--conf` sets for this run is handed to the dialog as overridden, which draws
+/// it disabled, saying why (decision 43; drawn in `settings_dialog::tests`), and the
+/// run keeps the value it gives.
+#[test]
+fn settings_set_by_conf_are_drawn_disabled_saying_why() {
+    let overrides = settings::overrides(&["theme=light".to_owned(), "locale=pl".to_owned()]);
+    let (keeper, settings) = Keeper::open_in(None, &overrides.expect("read"));
+    let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Windows);
+    assert_eq!((shell.theme, shell.locale), (Builtin::Light, Locale::Pl));
+    let view = settings_dialog::Settings::new(&keeper, true);
+    let overridden: Vec<&str> = view
+        .rows
+        .iter()
+        .filter(|row| row.overridden)
+        .map(|row| row.id)
+        .collect();
+    assert_eq!(overridden, ["theme", "locale"]);
+    // In each language, with the flag as it is typed.
+    for (locale, words) in [
+        (Locale::Uk, "Задано через --conf для цього запуску"),
+        (Locale::Pl, "Ustawione przez --conf na to uruchomienie"),
+    ] {
+        let mut args = apertrust_ui::i18n::Args::new();
+        args.set("flag", CONF_FLAG);
+        let said = Translator::new(locale).text_with("settings-overridden", Some(&args));
+        assert_eq!(said, words);
+    }
+}
+
+/// The shell and its settings' keeper, as the app's frame runs them.
+struct Kept {
+    shell: Shell,
+    keeper: Keeper,
+    changes: Vec<settings_dialog::Change>,
+}
+
+#[test]
+fn the_theme_and_the_language_survive_a_new_shell() {
+    let folder = settings::testing::Folder::new("survive");
+    let windows = OperatingSystem::Windows;
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, windows);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, kept: &mut Kept| {
+                let ctx = ui.ctx().clone();
+                // What Settings' window changed, as `App::logic` hands it on.
+                let changes = std::mem::take(&mut kept.changes);
+                apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+            },
+            Kept {
+                shell,
+                keeper,
+                changes: Vec::new(),
+            },
+        );
+    harness.run();
+    harness.state_mut().changes = vec![
+        settings_dialog::Change::Set("theme", "light".into()),
+        settings_dialog::Change::Set("locale", "uk".into()),
+    ];
+    harness.run();
+    // The app ends, and starts again.
+    harness.state_mut().keeper.flush();
+    drop(harness);
+    let (_, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, windows);
+    assert_eq!(shell.theme, Builtin::Light);
+    assert_eq!(
+        (shell.locale, shell.kept_locale),
+        (Locale::Uk, Some(Locale::Uk))
+    );
+    // The next start's first frame is in them.
+    let ctx = egui::Context::default();
+    prepare(&ctx, &shell, settings.scale);
+    assert_eq!(theme(&ctx).colors, Theme::builtin(Builtin::Light).colors);
+    assert_eq!(
+        tr(&ctx, "settings-close"),
+        Translator::new(Locale::Uk).text("settings-close")
+    );
+}
+
+/// Settings › Import's Default folder and Subfolder are written to `settings.toml` and
+/// kept by the shell, so the frames after the change keep them, and the next Import
+/// opens with them, as the next start does.
+#[test]
+fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
+    let folder = settings::testing::Folder::new("import-folders");
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, kept: &mut Kept| {
+                let ctx = ui.ctx().clone();
+                let changes = std::mem::take(&mut kept.changes);
+                apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+            },
+            Kept {
+                shell,
+                keeper,
+                changes: Vec::new(),
+            },
+        );
+    harness.run();
+    let (inbox, by_year) = ("~/Photos/Inbox", "$(YEAR)");
+    harness.state_mut().changes = vec![
+        settings_dialog::Change::Set("import.default_folder", inbox.into()),
+        settings_dialog::Change::Set("import.subfolder", by_year.into()),
+    ];
+    harness.run();
+    harness.run();
+    harness.state_mut().keeper.flush();
+    let text = folder.text();
+    assert!(
+        text.contains(r#"default_folder = "~/Photos/Inbox""#),
+        "{text}"
+    );
+    assert!(text.contains(r#"subfolder = "$(YEAR)""#), "{text}");
+    // What the next Import opens with (`Shell::open_import`).
+    let opened = (harness.state().shell.import).settings(export::places());
+    assert_eq!(
+        (opened.default_folder.as_str(), opened.subfolder.as_str()),
+        (inbox, by_year)
+    );
+    drop(harness);
+    let (_, settings) = Keeper::open(folder.storage());
+    let import = settings.import;
+    assert_eq!(
+        (import.default_folder.as_str(), import.subfolder.as_str()),
+        (inbox, by_year)
+    );
+}
+
+/// Settings › Import's Open Import is written to `settings.toml` and kept by the shell,
+/// so the frames after the change keep it, and the next Import opens as it says, as the
+/// next start does (decision 114).
+#[test]
+fn open_import_from_settings_reaches_the_file_and_the_next_import() {
+    let folder = settings::testing::Folder::new("import-window");
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, kept: &mut Kept| {
+                let ctx = ui.ctx().clone();
+                let changes = std::mem::take(&mut kept.changes);
+                apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+            },
+            Kept {
+                shell,
+                keeper,
+                changes: Vec::new(),
+            },
+        );
+    harness.run();
+    // How the next Import opens (`App::open_task`).
+    let opens = |harness: &Harness<'_, Kept>| {
+        task::presentation(harness.state().shell.import_opens, false, false)
+    };
+    assert_eq!(opens(&harness), task::Presentation::Window);
+    let inside = settings_dialog::Change::Set("import.window", "inside".into());
+    harness.state_mut().changes = vec![inside];
+    harness.run();
+    harness.run();
+    harness.state_mut().keeper.flush();
+    let text = folder.text();
+    assert!(text.contains(r#"window = "inside""#), "{text}");
+    assert_eq!(opens(&harness), task::Presentation::Inside);
+    drop(harness);
+    let (_, settings) = Keeper::open(folder.storage());
+    assert_eq!(settings.import_opens, components::ImportWindow::Inside);
+}
+
+#[test]
+fn a_collapsible_group_opened_stays_open_in_the_next_run() {
+    use apertrust_engine::session::{ControlState, ToolState};
+    use apertrust_tools::ProcessingTool as _;
+    use apertrust_tools::testing::Sample;
+
+    let folder = settings::testing::Folder::new("groups");
+    let windows = OperatingSystem::Windows;
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, windows);
+    let definition = Sample.definition();
+    let state = ToolState {
+        tool: definition.tool.id,
+        always_on: definition.always_on,
+        off: false,
+        enabled: true,
+        edited: false,
+        hidden: false,
+        controls: definition
+            .controls
+            .iter()
+            .map(|control| ControlState {
+                control: control.id,
+                value: control.default(),
+                default: control.default(),
+                mark: None,
+                available: true,
+                options: Vec::new(),
+                range: None,
+                visible: true,
+                label_value: None,
+            })
+            .collect(),
+        presets: Vec::new(),
+        views: Vec::new(),
+        computed: Vec::new(),
+        readouts: Vec::new(),
+        actions: Vec::new(),
+        warnings: Vec::new(),
+    };
+    // Its Shape tab, where the Midtones group is.
+    let mut panels = tools::Panels::default();
+    panels.apply(&Change::Tab {
+        tool: "sample",
+        tab: 1,
+    });
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 300.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            move |ui, kept: &mut Kept| {
+                let ctx = ui.ctx().clone();
+                let shell = &kept.shell;
+                let groups = |group: &str| shell.group_open("sample", group);
+                let changes = tools::section(
+                    ui,
+                    &Sample,
+                    &state,
+                    tools::Head {
+                        open: true,
+                        ..tools::Head::default()
+                    },
+                    &panels,
+                    &groups,
+                    true,
+                    None,
+                    &tools::Pickers::NONE,
+                );
+                for change in changes {
+                    if let Change::Group { tool, group } = change {
+                        kept.shell.toggle_group(tool, group);
+                    }
+                }
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+            },
+            Kept {
+                shell,
+                keeper,
+                changes: Vec::new(),
+            },
+        );
+    harness.run();
+    let midtones = "tool-sample-collapsible-midtones";
+    let group = harness.get_by_role_and_label(Role::Button, midtones);
+    assert_eq!(group.accesskit_node().data().is_expanded(), Some(false));
+    group.click();
+    harness.run();
+    let group = harness.get_by_role_and_label(Role::Button, midtones);
+    assert_eq!(group.accesskit_node().data().is_expanded(), Some(true));
+    // The app ends, and starts again: open, the others still closed.
+    harness.state_mut().keeper.flush();
+    drop(harness);
+    let (_, settings) = Keeper::open(folder.storage());
+    let open = BTreeMap::from([("midtones".to_owned(), true)]);
+    assert_eq!(
+        settings.edit.groups,
+        BTreeMap::from([("sample".to_owned(), open)])
+    );
+    let shell = Shell::new(&settings, Locale::EnGb, windows);
+    assert!(shell.group_open("sample", "midtones"));
+    assert!(!shell.group_open("sample", "grain"));
+    assert!(!shell.group_open("exposure", "midtones"));
+}
+
+#[test]
+fn the_system_s_language_is_kept_only_once_the_user_chooses_one() {
+    let shell = Shell::new(&Settings::default(), Locale::Pl, OperatingSystem::Nix);
+    assert_eq!(shell.locale, Locale::Pl);
+    let ctx = egui::Context::default();
+    assert_eq!(shell.to_settings(&ctx).locale, None);
+    let chosen = Settings {
+        locale: Some(Locale::Uk),
+        ..Settings::default()
+    };
+    let shell = Shell::new(&chosen, Locale::Pl, OperatingSystem::Nix);
+    assert_eq!(shell.locale, Locale::Uk);
+    assert_eq!(shell.to_settings(&ctx).locale, Some(Locale::Uk));
+}
+
+#[test]
+fn the_pseudo_locale_is_only_a_debug_build_s() {
+    assert!(offered(Locale::Pseudo, true));
+    assert!(!offered(Locale::Pseudo, false));
+    assert!(offered(Locale::Uk, false));
+}

@@ -1,0 +1,80 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The app's tests, by what they test, beside the harnesses they share (`benches`).
+
+use super::*;
+use crate::dialog_host::testing::FakeHost;
+use crate::mirror::{Shown, reported, show};
+use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
+use apertrust_plugin::ImageContext;
+use apertrust_tools::ProcessingTool;
+use apertrust_ui::components::{Section, SliderRow};
+use benches::{
+    ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,
+    SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert,
+    any_zoom, apart, ask_export, ask_overwrite, asked_alerts, at_with_its_photo, bench, bench_in,
+    bench_with, closing, commanded, covered, default_enabled, default_tools, dialogged,
+    draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
+    export_again, export_command, exposure_slider, fitted, focused, focused_name, folder_opened,
+    frame, graph_says_in, kept, kept_last, kept_tab, last, listed, menu_line, menu_open, offs,
+    on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_arw, photo_shown, photo_values,
+    pointer, press, press_action, processing, read, recording, right_click_at, run_frame, send_job,
+    sender, set_in_settings, show_toolbar, shown_id, side, spot_on, start_export, thumbnail,
+    titles, told_alone, tools_opened, tools_panel, tools_panel_in, turned, window, window_in,
+    with_alerts, with_drawn_alerts, zoomed_shell, zoomed_to,
+};
+use egui::accesskit::{Role, Toggled};
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use std::path::Path;
+
+mod arguments;
+mod benches;
+mod browser_selection;
+mod context_menus;
+mod cursor_well;
+mod customising;
+mod dialog_windows;
+mod disk_cache;
+mod drops;
+mod editing;
+mod export_alerts;
+mod find_tool;
+mod history_tab;
+mod import_window;
+mod keys;
+mod menu_bar;
+mod open_folders;
+mod opening;
+mod panning;
+mod photo_opening;
+mod quitting;
+mod reveals;
+mod scopes_section;
+mod second_start;
+mod settings_kept;
+mod start_window;
+mod switching;
+mod tool_layout;
+mod toolbar_list;
+mod tools_panel;
+mod undo_redo;
+mod window_frame;
+mod window_layout;
+mod window_place;
+mod zooming;

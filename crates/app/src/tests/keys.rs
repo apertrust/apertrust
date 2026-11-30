@@ -1,0 +1,1028 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Keys: what each reaches, and in which order.
+
+use super::*;
+
+#[test]
+fn a_key_from_settings_runs_its_action_and_a_clashing_one_is_refused() {
+    let settings = Settings {
+        keys: BTreeMap::from([
+            ("settings".to_owned(), vec!["Ctrl+K".to_owned()]),
+            // Ctrl+Q quits.
+            ("full-screen".to_owned(), vec!["Ctrl+Q".to_owned()]),
+        ]),
+        ..Settings::default()
+    };
+    let mut harness = bench_with(OperatingSystem::Windows, &settings);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
+    harness.run();
+    assert!(!harness.state().settings_open());
+    let keymap = &harness.state().shell.keymap;
+    let keys: Vec<_> = keymap
+        .keys(ActionId::SETTINGS)
+        .iter()
+        .map(|k| k.text(OperatingSystem::Windows))
+        .collect();
+    assert_eq!(keys, ["Ctrl+K"]);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    harness.run();
+    assert!(harness.state().settings_open());
+    let keymap = &harness.state().shell.keymap;
+    assert_eq!(
+        keymap.keys(ActionId::FULL_SCREEN),
+        Keymap::defaults(OperatingSystem::Windows).keys(ActionId::FULL_SCREEN)
+    );
+    // Both stay in settings as they were.
+    assert_eq!(keymap.overrides(), &settings.keys);
+}
+
+/// The app's keys read first, as its frame reads them, then a point picker on the photo
+/// (`docs/pickers.md`, On the photo), of the kinds it takes, and what each asked for.
+struct Picking {
+    shell: Shell,
+    kind: PickerKind,
+    pressed: Vec<ActionId>,
+    sent: Vec<PickerCommand>,
+}
+
+/// With the picker on the photo focused, its keys reach it before the app's actions,
+/// as a focused slider's do: → and Space are Next Photo's, ← and Backspace Previous
+/// Photo's, and here ↑ and Delete open Settings. Without the focus, the actions take
+/// them and the picker hears none. Space switches only a picker that takes both kinds;
+/// one that takes a point alone keeps it from Next Photo all the same (decision 105).
+#[test]
+fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
+    use apertrust_engine::session::{PickerRef, Region};
+    let settings = Settings {
+        keys: BTreeMap::from([(
+            "settings".to_owned(),
+            vec!["ArrowUp".to_owned(), "Delete".to_owned()],
+        )]),
+        ..Settings::default()
+    };
+    for kind in [PickerKind::PointArea, PickerKind::Point] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(800.0, 600.0))
+            .with_context_setup(|ctx| {
+                apertrust_ui::install(ctx, Theme::default());
+                registry_keys_only(ctx);
+            })
+            .build_ui_state(
+                |ui, picking: &mut Picking| {
+                    let ctx = ui.ctx().clone();
+                    let state = State {
+                        photos: 2,
+                        ..picking.shell.state(&ctx, true, false)
+                    };
+                    let keys = actions::read(&ctx, &picking.shell.keymap, &state);
+                    picking.pressed.extend(keys.pressed);
+                    let photo = egui::Rect::from_min_size(
+                        egui::pos2(100.0, 100.0),
+                        egui::vec2(400.0, 300.0),
+                    );
+                    let on = pickers::OnPhoto {
+                        picker: PickerRef::ColourPicker,
+                        kind: picking.kind,
+                        area: photo,
+                        photo,
+                        fitted: photo.size(),
+                        pixels: [400, 300],
+                        region: Region::Point([0.5, 0.5]),
+                        switched: Region::Area([0.02, 0.02, 0.98, 0.98]),
+                        colour: egui::Color32::GRAY,
+                        name: "",
+                        label: "",
+                        badge: apertrust_ui::Icon::Pick,
+                        panning: false,
+                    };
+                    picking.sent.extend(pickers::on_photo(ui, &on).commands);
+                },
+                Picking {
+                    shell: Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac),
+                    kind,
+                    pressed: Vec::new(),
+                    sent: Vec::new(),
+                },
+            );
+        harness.run();
+        let keys = [
+            Key::ArrowRight,
+            Key::Space,
+            Key::ArrowLeft,
+            Key::Backspace,
+            Key::ArrowUp,
+            Key::Delete,
+        ];
+        for key in keys {
+            harness.key_press(key);
+            harness.run();
+        }
+        assert_eq!(
+            harness.state().pressed,
+            [ActionId::SETTINGS, ActionId::SETTINGS]
+        );
+        assert_eq!(harness.state().sent, []);
+
+        harness.state_mut().pressed.clear();
+        harness
+            .get_by(|node| node.role() == Role::Group && node.value().is_some())
+            .focus();
+        harness.run();
+        for key in keys.into_iter().chain([Key::Escape]) {
+            harness.key_press(key);
+            harness.run();
+        }
+        assert_eq!(harness.state().pressed, []);
+        let point = |x: f32, y: f32| PickerCommand::Point {
+            at: [x, y],
+            done: true,
+            keys: Default::default(),
+        };
+        let switched = (kind == PickerKind::PointArea).then_some(PickerCommand::Switch);
+        let sent: Vec<_> = [
+            Some(point(0.5 + 1.0 / 400.0, 0.5)),
+            switched,
+            Some(point(0.5 - 1.0 / 400.0, 0.5)),
+            Some(PickerCommand::Reset),
+            Some(point(0.5, 0.5 - 1.0 / 300.0)),
+            Some(PickerCommand::Reset),
+            Some(PickerCommand::Off),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        assert_eq!(harness.state().sent, sent, "{kind:?}");
+    }
+}
+
+#[test]
+fn a_press_a_window_move_was_handed_off_from_is_released_for_egui() {
+    let ctx = egui::Context::default();
+    let at = egui::pos2(300.0, 20.0);
+    let press = egui::RawInput {
+        events: vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+        ..Default::default()
+    };
+    run_frame(&ctx, press, |_| {});
+    assert!(ctx.input(|i| i.pointer.primary_down()));
+    let mut next = egui::RawInput::default();
+    release_after_drag(&ctx, &mut next);
+    let releases = |input: &egui::RawInput| {
+        input
+            .events
+            .iter()
+            .filter(|e| matches!(e, egui::Event::PointerButton { pressed: false, .. }))
+            .count()
+    };
+    assert_eq!(releases(&next), 1);
+    run_frame(&ctx, next, |_| {});
+    assert!(!ctx.input(|i| i.pointer.primary_down()));
+    // Once released, nothing more is given.
+    let mut after = egui::RawInput::default();
+    release_after_drag(&ctx, &mut after);
+    assert_eq!(releases(&after), 0);
+}
+
+/// The rating's keys (decision 110) on the active photo, here rejected with 2 stars
+/// and the red label: 3 rates it 3 stars; R and a label go the way the photo lacks
+/// them, R and F1 off, F4 on. With no photo that takes a rating they rest, and with a
+/// slider focused its digits are the slider's, F1 still the label's.
+#[test]
+fn the_rating_keys_rate_the_active_photo_and_a_focused_slider_keeps_the_digits() {
+    use apertrust_engine::session::{Rating, RatingChange};
+    let rated = Rating {
+        stars: 2,
+        rejected: true,
+        labels: 0b1,
+    };
+    // Each pressed and let go, so a second press is no repeat.
+    let change = |harness: &mut Harness<'_, Bench>, key: Key| {
+        press(harness, Modifiers::NONE, key, key);
+        harness.event(egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+        let rate = harness.state_mut().shell.rate.take();
+        rate.map(|rate| rate.change(rated))
+    };
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.state_mut().rating = Some(rated);
+    harness.run();
+    assert_eq!(
+        change(&mut harness, Key::Num3),
+        Some(RatingChange::Stars(3))
+    );
+    assert_eq!(
+        change(&mut harness, Key::Num0),
+        Some(RatingChange::Stars(0))
+    );
+    let unrejected = Some(RatingChange::Rejected(false));
+    assert_eq!(change(&mut harness, Key::R), unrejected);
+    let red_off = Some(RatingChange::Label {
+        label: 0,
+        on: false,
+    });
+    assert_eq!(change(&mut harness, Key::F1), red_off);
+    let blue_on = Some(RatingChange::Label { label: 3, on: true });
+    assert_eq!(change(&mut harness, Key::F4), blue_on);
+    harness.state_mut().rating = None;
+    assert_eq!(change(&mut harness, Key::Num3), None);
+    harness.state_mut().rating = Some(rated);
+    (harness.get_by_role_and_label(Role::Slider, "Brightness")).focus();
+    harness.run();
+    assert_eq!(change(&mut harness, Key::Num3), None);
+    assert_eq!(change(&mut harness, Key::F1), red_off);
+}
+
+#[test]
+fn ctrl_comma_opens_settings() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    assert!(harness.query_by_label("Close").is_none());
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
+    harness.run();
+    assert!(harness.state().settings_open());
+    // In a modal window of the host's, with its Close button, as Windows and Linux
+    // have it.
+    let hosted = harness.state().host.0.borrow().shown;
+    assert_eq!(hosted.map(|s| s.form), Some(dialog_host::Form::Modal));
+    assert!(harness.state().host.0.borrow().settings[0].0.close_button);
+    // While the dialog is open, Ctrl+, again changes nothing, and Ctrl+O opens no file
+    // dialog over it: the window is modal.
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
+    harness.run();
+    assert!(harness.state().settings_open());
+    assert_eq!(harness.state().host.0.borrow().settings.len(), 1);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::O);
+    harness.run();
+    assert!(harness.state().dialog.asked.is_empty());
+}
+
+#[test]
+fn a_double_click_on_about_s_item_or_back_leaves_about_open() {
+    use about::Page;
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    // Two clicks 0.12 s apart, within egui's 0.3 s for a double-click, with frames
+    // between them as a window repaints, in which the dialog lays itself out and
+    // shows: the first click opens it, the second lands on it or on the scrim.
+    let double_click = |harness: &mut Harness<'_, Bench>, at: egui::Pos2| {
+        harness.run_steps(30);
+        let click = vec![
+            egui::Event::PointerMoved(at),
+            pointer(at, true),
+            pointer(at, false),
+        ];
+        let frames = [click.clone(), Vec::new(), Vec::new(), Vec::new(), click];
+        for events in frames {
+            let now = harness.ctx.input(|i| i.time);
+            harness.input_mut().time = Some(now + 0.03);
+            frame(harness, events);
+        }
+        // The harness keeps a time it is given: back to its own steps.
+        harness.input_mut().time = None;
+        harness.run();
+    };
+    // Help › About Apertrust, in the menu button's menu.
+    alt(&mut harness, Key::H, Some("h"));
+    let item = harness
+        .get_by_role_and_label(Role::MenuItem, "About Apertrust")
+        .rect()
+        .center();
+    double_click(&mut harness, item);
+    assert_eq!(harness.state().shell.about.page(), Some(Page::About));
+    // Back's second click lands outside About, narrower than Credits.
+    harness
+        .get_by_role_and_label(Role::Button, "Credits")
+        .click();
+    harness.run();
+    let back = harness
+        .get_by_role_and_label(Role::Button, "Back")
+        .rect()
+        .center();
+    double_click(&mut harness, back);
+    assert_eq!(harness.state().shell.about.page(), Some(Page::About));
+}
+
+/// A click at `at`: the pointer there, pressed and let go in one frame.
+fn click_at(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
+    harness.run_steps(30);
+    frame(
+        harness,
+        [
+            egui::Event::PointerMoved(at),
+            pointer(at, true),
+            pointer(at, false),
+        ],
+    );
+    harness.run();
+}
+
+/// About chosen from the menu by Return, not a click, gives the focus back on closing to
+/// the menu button that opened the menu, not to the menu's item, which is gone.
+#[test]
+fn about_chosen_by_return_gives_the_focus_back_to_the_menu_button() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Menu").focus();
+    harness.run();
+    alt(&mut harness, Key::H, Some("h"));
+    // A letter moves to the next item starting with it, About Apertrust.
+    alt_with(&mut harness, Modifiers::NONE, Key::A, Some("a"));
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().shell.about.page(), Some(about::Page::About));
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().shell.about.page(), None);
+    assert!(
+        harness
+            .get_by_role_and_label(Role::Button, "Menu")
+            .is_focused()
+    );
+}
+
+#[test]
+fn help_opens_about_and_its_pages_go_one_step_in_and_back() {
+    use about::Page;
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    let page = |harness: &Harness<'_, Bench>| harness.state().shell.about.page();
+    // Help › About Apertrust, the menu opened by its keys with the menu button focused,
+    // which gets the focus back as the menu closes.
+    let open = |harness: &mut Harness<'_, Bench>| {
+        harness.get_by_role_and_label(Role::Button, "Menu").focus();
+        harness.run();
+        alt(harness, Key::H, Some("h"));
+        harness
+            .get_by_role_and_label(Role::MenuItem, "About Apertrust")
+            .click();
+        harness.run();
+    };
+    let focused = |harness: &Harness<'_, Bench>, name: &str| {
+        harness
+            .get_by_role_and_label(Role::Button, name)
+            .is_focused()
+    };
+    // The item runs the action: About opens, named for screen readers, its version the
+    // banner's, nothing focused, so no button is drawn highlighted.
+    open(&mut harness);
+    assert_eq!(page(&harness), Some(Page::About));
+    harness.get_by_role_and_label(Role::Dialog, "About Apertrust");
+    let version = apertrust_base::log::full_version(apertrust_base::program!());
+    assert!(
+        harness
+            .query_by_label(&format!("Version {version}"))
+            .is_some()
+    );
+    assert!(!focused(&harness, "Credits"));
+    // Tab goes between the version line and its buttons alone: the dialog itself is no
+    // Tab stop.
+    let line = format!("Version {version}");
+    for button in [line.as_str(), "Credits", "Licence", line.as_str()] {
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert!(focused(&harness, button), "{button}");
+    }
+    // While it is open, the view's keys rest.
+    assert!(
+        harness
+            .state()
+            .shell
+            .state(&harness.ctx, true, false)
+            .dialog
+    );
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(page(&harness), None);
+    // Closed, it gives the focus back to what had it as it opened: the menu button the
+    // menu gave it back to.
+    assert!(focused(&harness, "Menu"));
+
+    // A click outside it closes it, and so does a click on it off its buttons.
+    open(&mut harness);
+    click_at(&mut harness, egui::pos2(20.0, 580.0));
+    assert_eq!(page(&harness), None);
+    assert!(focused(&harness, "Menu"));
+    open(&mut harness);
+    let logo = harness
+        .get_by_role_and_label(Role::Image, "Apertrust")
+        .rect();
+    click_at(&mut harness, logo.center());
+    assert_eq!(page(&harness), None);
+    assert!(focused(&harness, "Menu"));
+
+    // Credits and Licence go one step in; a click there moves no focus, so no button is
+    // drawn highlighted. A click inside stays, and Esc comes back, the button they were
+    // opened from focused, since Esc is a key.
+    for (button, title) in [("Credits", "Credits"), ("Licence", "Licence")] {
+        open(&mut harness);
+        harness.get_by_role_and_label(Role::Button, button).click();
+        harness.run();
+        let shown = if button == "Credits" {
+            Page::Credits
+        } else {
+            Page::Licence
+        };
+        assert_eq!(page(&harness), Some(shown));
+        assert!(!focused(&harness, "Back"));
+        let heading = harness.get_by_label(title).rect();
+        click_at(&mut harness, heading.center());
+        assert_eq!(page(&harness), Some(shown));
+        harness.key_press(Key::Escape);
+        harness.run();
+        assert_eq!(page(&harness), Some(Page::About));
+        assert!(focused(&harness, button));
+        harness.get_by_role_and_label(Role::Button, button).click();
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, "Back").click();
+        harness.run();
+        assert_eq!(page(&harness), Some(Page::About));
+        // From a page, a click outside closes the dialog.
+        harness.get_by_role_and_label(Role::Button, button).click();
+        harness.run();
+        click_at(&mut harness, egui::pos2(20.0, 580.0));
+        assert_eq!(page(&harness), None);
+    }
+
+    // Steps taken with the mouse move no focus, so no button is drawn highlighted:
+    // into Credits and back again.
+    open(&mut harness);
+    let credits = harness
+        .get_by_role_and_label(Role::Button, "Credits")
+        .rect();
+    click_at(&mut harness, credits.center());
+    assert_eq!(page(&harness), Some(Page::Credits));
+    assert!(!focused(&harness, "Back"));
+    let back = harness.get_by_role_and_label(Role::Button, "Back").rect();
+    click_at(&mut harness, back.center());
+    assert_eq!(page(&harness), Some(Page::About));
+    assert!(!focused(&harness, "Credits"));
+
+    // By keyboard the focus follows: Tab past the version line to Credits, Enter goes
+    // in with Back focused, Esc comes back with Credits focused.
+    for _ in 0..2 {
+        harness.key_press(Key::Tab);
+        harness.run();
+    }
+    assert!(focused(&harness, "Credits"));
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.run();
+    assert_eq!(page(&harness), Some(Page::Credits));
+    assert!(focused(&harness, "Back"));
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.run();
+    assert_eq!(page(&harness), Some(Page::About));
+    assert!(focused(&harness, "Credits"));
+}
+
+#[test]
+fn ctrl_1_to_5_choose_the_tools_panel_s_tabs() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    let keys = [Key::Num2, Key::Num4, Key::Num5];
+    let names = ["Adjust", "Geometry", "Effects"];
+    for (tab, (key, name)) in [1, 3, 4].into_iter().zip(keys.into_iter().zip(names)) {
+        harness.key_press_modifiers(Modifiers::COMMAND, key);
+        harness.run();
+        assert_eq!(harness.state().shell.panel_tab, tab);
+        let node = harness.get_by_role_and_label(Role::Tab, name);
+        let selected = node.accesskit_node().toggled();
+        assert_eq!(selected, Some(egui::accesskit::Toggled::True), "{name}");
+    }
+    // Detail, with no tool built yet, is drawn disabled and its key does nothing.
+    let detail = harness.get_by_role_and_label(Role::Tab, "Detail");
+    assert!(detail.accesskit_node().is_disabled());
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num3);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, 4);
+    // The Photos tab is the first: chosen by Ctrl+1, and not drawn disabled.
+    let photos = harness.get_by_role_and_label(Role::Tab, "Photos");
+    assert!(!photos.accesskit_node().is_disabled());
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    // A click on a tab runs the same action.
+    harness.get_by_role_and_label(Role::Tab, "Geometry").click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, 3);
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+}
+
+/// Raw and History, the sixth and seventh tabs, have their actions, `panel-tab-6` and
+/// `panel-tab-7`, with no default key: Ctrl+6 is Ctrl+− on French AZERTY keyboards, so
+/// the keymap refuses it as scale-down's. A key Settings gives one chooses its tab, and
+/// a click on the tab does, where it has room and from », where it folds.
+#[test]
+fn the_history_tab_is_chosen_by_its_action_its_click_and_a_key_given_it() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num6);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    assert!(harness.state().pressed.is_empty());
+    // At the panel's usual width History folds into », whose item chooses it.
+    harness.get_by_label("More tabs").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "History")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert!(harness.state().pressed.is_empty());
+    // So does Raw, which folds with it.
+    harness.get_by_label("More tabs").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::MenuItem, "Raw").click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, 5);
+    // Wide enough for every tab, a click on it.
+    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.state_mut().shell.panel_width = Some(560.0);
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "History").click();
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+
+    let given = |key: &str| Settings {
+        keys: BTreeMap::from([("panel-tab-7".to_owned(), vec![key.to_owned()])]),
+        ..Settings::default()
+    };
+    let (_, warnings) = Keymap::load(OperatingSystem::Windows, &given("Ctrl+6").keys);
+    assert_eq!(
+        warnings,
+        ["keys.panel-tab-7: Ctrl+6 clashes with zoom-out; default keys kept"]
+    );
+    let settings = given("Ctrl+Shift+Y");
+    let (_, warnings) = Keymap::load(OperatingSystem::Windows, &settings.keys);
+    assert_eq!(warnings, Vec::<String>::new());
+    let mut harness = bench_with(OperatingSystem::Windows, &settings);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Y);
+    harness.run();
+    assert_eq!(harness.state().pressed, [ActionId::PANEL_TABS[6]]);
+    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+}
+
+#[test]
+fn holding_h_still_peeks_but_not_while_typing_nor_in_a_dialog() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    let header = harness
+        .get_by_role_and_label(Role::Button, "Exposure")
+        .rect();
+    harness.hover_at(header.center());
+    harness.key_down(Key::H);
+    harness.run();
+    assert_eq!(harness.state().held, vec![ActionId::PEEK]);
+    assert!(harness.state().peeking);
+    harness.key_up(Key::H);
+    harness.run();
+    assert!(!harness.state().peeking);
+
+    // With the header in focus, the pointer elsewhere.
+    harness
+        .get_by_role_and_label(Role::Button, "Exposure")
+        .focus();
+    harness.event(egui::Event::PointerGone);
+    harness.key_down(Key::H);
+    harness.run();
+    assert!(harness.state().peeking);
+    harness.key_up(Key::H);
+    harness.run();
+
+    // An H typed in a value field is typing: Enter on the slider opens its field.
+    harness
+        .get_by_role_and_label(Role::Slider, "Brightness")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(harness.query_by_label("Brightness: exact value").is_some());
+    harness.hover_at(header.center());
+    harness.key_down(Key::H);
+    harness.run();
+    assert!(harness.state().held.is_empty());
+    assert!(!harness.state().peeking);
+    harness.key_up(Key::H);
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    // Nor does the view's H reach behind a dialog.
+    harness.state_mut().shell.settings = true;
+    harness.run();
+    harness.hover_at(header.center());
+    harness.key_down(Key::H);
+    harness.run();
+    assert!(harness.state().held.is_empty());
+    assert!(!harness.state().peeking);
+}
+
+#[test]
+fn a_tooltip_carries_its_key_in_the_platform_s_spelling() {
+    for (os, keys) in [
+        (OperatingSystem::Windows, "Ctrl+Shift+C"),
+        (OperatingSystem::Nix, "Ctrl+Shift+C"),
+        (OperatingSystem::Mac, "Shift+Cmd+C"),
+    ] {
+        let mut harness = bench(os);
+        harness.run();
+        let copy = harness.get_by_role_and_label(Role::Button, "Copy edit");
+        assert_eq!(copy.accesskit_node().data().keyboard_shortcut(), Some(keys));
+        copy.hover();
+        harness.run();
+        let tip = format!("Copy edit ({keys})");
+        assert!(harness.query_by_label(&tip).is_some(), "{tip}");
+    }
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let geometry = harness.get_by_role_and_label(Role::Tab, "Geometry");
+    assert_eq!(
+        geometry.accesskit_node().data().keyboard_shortcut(),
+        Some("Cmd+4")
+    );
+    geometry.hover();
+    harness.run();
+    assert!(harness.query_by_label("Geometry (Cmd+4)").is_some());
+    // The Photos tab is the first.
+    let photos = harness.get_by_role_and_label(Role::Tab, "Photos");
+    assert_eq!(
+        photos.accesskit_node().data().keyboard_shortcut(),
+        Some("Cmd+1")
+    );
+    photos.hover();
+    harness.run();
+    assert!(harness.query_by_label("Photos (Cmd+1)").is_some());
+    // Reset has no key by default, as darktable's discard history, so its tooltip is
+    // its name alone.
+    let reset = harness.get_by_role_and_label(Role::Button, "Reset");
+    assert_eq!(reset.accesskit_node().data().keyboard_shortcut(), None);
+}
+
+/// This restates egui-winit's substitution rather than testing it: egui has no Й, so
+/// egui-winit sends Ctrl+Й on a Ukrainian keyboard with the key it sits on, Q, in the
+/// logical key's place, the same event as a Latin Ctrl+Q. The registry needs nothing
+/// more for Ctrl shortcuts, which type no text.
+#[test]
+fn ctrl_with_a_ukrainian_letter_arrives_as_the_latin_key_it_sits_on() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    press(&harness, Modifiers::COMMAND, Key::Q, Key::Q);
+    harness.run();
+    assert_eq!(harness.state().pressed, vec![ActionId::QUIT]);
+    // Ctrl+Б, on the comma's key.
+    press(&harness, Modifiers::COMMAND, Key::Comma, Key::Comma);
+    harness.run();
+    assert!(harness.state().settings_open());
+}
+
+/// A plain L in one frame, as egui-winit sends it: the press, what it typed, the release.
+fn type_l(harness: &mut Harness<'_, Bench>, typed: &str) {
+    let key = |pressed| egui::Event::Key {
+        key: Key::L,
+        physical_key: Some(Key::L),
+        pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let events = &mut harness.input_mut().events;
+    events.extend([key(true), egui::Event::Text(typed.to_owned()), key(false)]);
+    harness.run();
+}
+
+#[test]
+fn a_plain_letter_runs_unless_its_press_typed_another_key_s_character() {
+    let mut harness = bench(OperatingSystem::Windows);
+    // L chooses Collections' tab from another.
+    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.run();
+    // AltGr+L types ł on a Polish keyboard, and arrives as L.
+    type_l(&mut harness, "ł");
+    assert!(harness.state().pressed.is_empty());
+    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    // Д is the Ukrainian layout's own letter on the L key.
+    type_l(&mut harness, "д");
+    assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS]);
+    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    harness.state_mut().shell.panel_tab = ADJUST;
+    type_l(&mut harness, "l");
+    assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS; 2]);
+}
+
+#[test]
+fn a_digit_under_a_symbol_still_chooses_its_tab_but_a_letter_under_one_does_not_quit() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    // French AZERTY types ' on the 4 key.
+    press(&harness, Modifiers::COMMAND, Key::Quote, Key::Num4);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, 3);
+    // Dvorak types ' where QWERTY has Q: Ctrl+' is not Ctrl+Q.
+    press(&harness, Modifiers::COMMAND, Key::Quote, Key::Q);
+    harness.run();
+    assert_eq!(harness.state().pressed, vec![ActionId::PANEL_TABS[3]]);
+    // Czech types + on the 1 key: the digit comes before Ctrl++, so the press is the
+    // Photos tab's, and never zooms.
+    press(&harness, Modifiers::COMMAND, Key::Plus, Key::Num1);
+    harness.run();
+    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(
+        harness.state().pressed.last(),
+        Some(&ActionId::PANEL_TABS[0])
+    );
+    assert_eq!(harness.ctx.zoom_factor(), 1.0);
+}
+
+#[test]
+fn a_disabled_action_s_key_does_nothing() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    for (modifiers, key) in [
+        // Nothing to undo or redo yet, nor any edit to copy, nor a next photo.
+        (Modifiers::COMMAND, Key::Z),
+        (Modifiers::COMMAND, Key::Y),
+        (Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::C),
+        (Modifiers::NONE, Key::Space),
+        // Can't run now: Edit is showing, the photo is at Fit, the largest scale yet.
+        (Modifiers::NONE, Key::E),
+        (Modifiers::COMMAND, Key::Equals),
+    ] {
+        harness.key_press_modifiers(modifiers, key);
+        harness.run();
+    }
+    assert!(harness.state().pressed.is_empty());
+    assert!(harness.state().commands.is_empty());
+    assert_eq!(harness.state().shell.zoom, zoom::Zoomed::FIT);
+    assert_eq!(harness.ctx.zoom_factor(), 1.0);
+    // And their buttons are drawn disabled.
+    for name in ["Undo", "Reset"] {
+        let node = harness.get_by_role_and_label(Role::Button, name);
+        assert!(node.accesskit_node().is_disabled(), "{name}");
+    }
+}
+
+#[test]
+fn ctrl_minus_equals_0_and_z_zoom_the_photo_in_order_of_scale() {
+    for os in [OperatingSystem::Windows, OperatingSystem::Mac] {
+        let mut harness = bench(os);
+        // A 3:2 photo in a 3:2 room, Fit and Fill both 40%, as the Viewer gives it.
+        harness.state_mut().shell.room = Some(zoom::Room {
+            extent: [6000, 4000],
+            bounds: (2400, 1600),
+        });
+        harness.run();
+        let zoom = |harness: &Harness<'_, Bench>| harness.state().shell.zoom.scale;
+        let command = Modifiers::COMMAND;
+        for (modifiers, key, scale) in [
+            (command, Key::Minus, zoom::Scale::Small),
+            (command, Key::Equals, zoom::Scale::Fit),
+            (command, Key::Minus, zoom::Scale::Small),
+            (command, Key::Num0, zoom::Scale::Fit),
+            // With Shift, every photo, which with one is the same; Ctrl++ on a US
+            // keyboard is Ctrl+Shift+=.
+            (
+                command.plus(Modifiers::SHIFT),
+                Key::Minus,
+                zoom::Scale::Small,
+            ),
+            (command.plus(Modifiers::SHIFT), Key::Plus, zoom::Scale::Fit),
+            // Up from Fit to 50%, then Z to 100% and back to Fit.
+            (command, Key::Equals, zoom::Scale::Factor(0.5)),
+            (Modifiers::NONE, Key::Z, zoom::Scale::Factor(1.0)),
+            (Modifiers::NONE, Key::Z, zoom::Scale::Fit),
+        ] {
+            harness.key_press_modifiers(modifiers, key);
+            harness.run();
+            assert_eq!(zoom(&harness), scale, "{os:?}: {modifiers:?} {key:?}");
+        }
+        // The interface keeps its size.
+        assert_eq!(harness.ctx.zoom_factor(), 1.0, "{os:?}");
+    }
+}
+
+#[test]
+fn z_at_the_pointer_zooms_there() {
+    let mut harness = bench(OperatingSystem::Windows);
+    // A 6000 × 4000 photo fitted at 15% in a room of 900 × 600, the pointer over it
+    // 300 pixels right of its middle.
+    let area = egui::Rect::from_center_size(egui::pos2(600.0, 320.0), egui::vec2(900.0, 600.0));
+    harness.state_mut().shell.room = Some(zoom::Room {
+        extent: [6000, 4000],
+        bounds: (900, 600),
+    });
+    harness.state_mut().shell.pointed = Some(area);
+    let pointer = area.center() + egui::vec2(300.0, 0.0);
+    harness.hover_at(pointer);
+    harness.run();
+    harness.key_press(Key::Z);
+    harness.run();
+    // At 100%, the photo's point that was under it, 0.5 + 300 / (6000 × 0.15) across,
+    // still is.
+    let zoomed = harness.state().shell.zoom;
+    assert_eq!(zoomed.scale, zoom::Scale::Factor(1.0));
+    let under = zoomed.centre[0] + 300.0 / 6000.0;
+    assert!((under - (0.5 + 300.0 / 900.0)).abs() < 1e-5, "{zoomed:?}");
+    assert_eq!(zoomed.centre[1], 0.5);
+    // Ctrl+= steps about it too: from Fit to 50%.
+    let fit = |harness: &mut Harness<'_, Bench>| {
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::Num0);
+        harness.run();
+        assert_eq!(harness.state().shell.zoom, zoom::Zoomed::FIT);
+    };
+    fit(&mut harness);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Equals);
+    harness.run();
+    let zoomed = harness.state().shell.zoom;
+    assert_eq!(zoomed.scale, zoom::Scale::Factor(0.5));
+    let under = zoomed.centre[0] + 300.0 / (6000.0 * 0.5);
+    assert!((under - (0.5 + 300.0 / 900.0)).abs() < 1e-5, "{zoomed:?}");
+    // With the pointer elsewhere, about the view's centre.
+    fit(&mut harness);
+    harness.hover_at(egui::pos2(5.0, 5.0));
+    harness.run();
+    harness.key_press(Key::Z);
+    harness.run();
+    let centred = zoom::Zoomed {
+        scale: zoom::Scale::Factor(1.0),
+        centre: [0.5, 0.5],
+    };
+    assert_eq!(harness.state().shell.zoom, centred);
+    // A menu's choice zooms about the view's centre, wherever the pointer is.
+    fit(&mut harness);
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 600.0));
+    harness.state_mut().shell.pointed = Some(window);
+    alt(&mut harness, Key::V, Some("v"));
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Zoom to 100%")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().shell.zoom, centred);
+}
+
+#[test]
+fn interface_size_keeps_its_menu_items_without_keys() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    alt(&mut harness, Key::V, Some("v"));
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Interface Size")
+        .click();
+    harness.run();
+    assert!(menu_open(&harness, "Interface Size"));
+    let item = Role::MenuItem;
+    assert_eq!(
+        menu_line(&harness, item, "Larger interface"),
+        (true, None, None)
+    );
+    assert_eq!(
+        menu_line(&harness, item, "Smaller interface"),
+        (true, None, None)
+    );
+    // At its normal size already.
+    assert_eq!(
+        menu_line(&harness, item, "Normal interface size"),
+        (false, None, None)
+    );
+    harness
+        .get_by_role_and_label(item, "Larger interface")
+        .click();
+    harness.run();
+    assert_eq!(harness.ctx.zoom_factor(), 1.1);
+}
+
+#[test]
+fn f6_moves_the_focus_from_region_to_region() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    let region_of_focus = |harness: &Harness<'_, Bench>| {
+        let focused = harness.query_by(|node| node.is_focused())?;
+        let centre = focused.rect().center();
+        harness
+            .state()
+            .regions
+            .iter()
+            .position(|r| r.contains(centre))
+    };
+    // Into the Toolbar, on its first control: the menu button.
+    harness.key_press(Key::F6);
+    harness.run();
+    assert_eq!(region_of_focus(&harness), Some(0));
+    assert!(
+        harness
+            .get_by_role_and_label(Role::Button, "Menu")
+            .is_focused()
+    );
+    harness.key_press(Key::F6);
+    harness.run();
+    assert_eq!(region_of_focus(&harness), Some(1));
+    harness.key_press(Key::F6);
+    harness.run();
+    assert_eq!(region_of_focus(&harness), Some(0));
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::F6);
+    harness.run();
+    assert_eq!(region_of_focus(&harness), Some(1));
+    // On the Mac, with no menu button and no mark, on the first action that can run.
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    harness.key_press(Key::F6);
+    harness.run();
+    let bar = harness.get_by_role(Role::Toolbar).rect();
+    let first = harness
+        .get_all_by_role(Role::Button)
+        .filter(|b| bar.contains(b.rect().center()) && !b.accesskit_node().is_disabled())
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .expect("an action");
+    assert!(first.is_focused());
+    assert!(["Import…", "Export…"].contains(&focused_name(&harness).as_str()));
+}
+
+/// Presses and releases a key in a frame of its own, and says whether that frame asked
+/// to close the window.
+fn closes(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) -> bool {
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers,
+        });
+    }
+    harness.step();
+    harness
+        .output()
+        .viewport_output
+        .values()
+        .any(|v| v.commands.contains(&egui::ViewportCommand::Close))
+}
+
+#[test]
+fn only_the_registry_s_quit_key_closes_the_window() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    // egui's own Ctrl+Q would take these too.
+    let ctrl = Modifiers::CTRL.plus(Modifiers::COMMAND);
+    assert!(!closes(&mut harness, ctrl.plus(Modifiers::SHIFT), Key::Q));
+    assert!(!closes(&mut harness, ctrl.plus(Modifiers::ALT), Key::Q));
+    assert!(closes(&mut harness, ctrl, Key::Q));
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let cmd = Modifiers::MAC_CMD.plus(Modifiers::COMMAND);
+    assert!(!closes(&mut harness, cmd.plus(Modifiers::ALT), Key::Q));
+    assert!(closes(&mut harness, cmd, Key::Q));
+}
+
+#[test]
+fn full_screen_and_quit_have_their_platform_s_keys() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let control_command = Modifiers::CTRL
+        .plus(Modifiers::MAC_CMD)
+        .plus(Modifiers::COMMAND);
+    harness.key_press_modifiers(control_command, Key::F);
+    harness.key_press_modifiers(Modifiers::MAC_CMD.plus(Modifiers::COMMAND), Key::Q);
+    harness.run();
+    assert_eq!(
+        harness.state().pressed,
+        vec![ActionId::FULL_SCREEN, ActionId::QUIT]
+    );
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    harness.key_press(Key::F11);
+    harness.run();
+    assert_eq!(harness.state().pressed, vec![ActionId::FULL_SCREEN]);
+}

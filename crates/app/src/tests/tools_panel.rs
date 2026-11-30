@@ -1,0 +1,488 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The Tools panel: its tabs, sections and workspaces.
+
+use super::*;
+
+/// History is alone in a tab holding it and nothing else, pinned or in the order.
+#[test]
+fn history_is_alone_pinned_or_not() {
+    assert!(only_history(&[], &[history::ID]));
+    assert!(only_history(&[history::ID], &[]));
+    assert!(!only_history(&[history::ID], &["export"]));
+    assert!(!only_history(&["scopes"], &[history::ID]));
+    assert!(!only_history(&[], &[]));
+}
+
+#[test]
+fn the_default_workspace_s_tabs_are_where_the_tests_choose_them() {
+    let workspace = layout::Workspace::builtin_default();
+    assert_eq!(workspace.position("photos"), Some(PHOTOS));
+    assert_eq!(workspace.position("adjust"), Some(ADJUST));
+    assert_eq!(workspace.position("history"), Some(HISTORY));
+    assert_eq!(workspace.holding(library::ID), Some(COLLECTIONS));
+    assert_eq!(workspace.opening(), ADJUST);
+    assert_eq!(workspace.tabs().len(), HISTORY + 1);
+}
+
+#[test]
+fn with_no_photo_every_edit_tab_draws_its_tools_and_scopes_disabled_at_defaults() {
+    let folder = settings::testing::Folder::new("panel-no-photo");
+    let mut harness = editing(&folder);
+    for tab in (ADJUST..HISTORY).filter(|tab| default_enabled()[*tab]) {
+        harness.state_mut().shell.panel_tab = tab;
+        harness.run();
+        draws_no_photo(&harness, tab);
+    }
+    // Exposure at its definition's default.
+    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.run();
+    assert_eq!(exposure_slider(&harness), (String::from("+0.000 EV"), true));
+}
+
+/// As drawn, a processing tool no one has opened or closed is closed, as its
+/// declaration says (`ToolDefinition::open_at_first`): Exposure's header collapsed,
+/// its slider not drawn.
+#[test]
+fn a_processing_tool_is_drawn_closed_at_first() {
+    let folder = settings::testing::Folder::new("panel-closed-at-first");
+    let mut harness = editing(&folder);
+    let fresh = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
+    harness.state_mut().shell = fresh;
+    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.run();
+    let header = harness.get_by_role_and_label(Role::Button, "Exposure");
+    assert_eq!(header.accesskit_node().data().is_expanded(), Some(false));
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Exposure")
+            .is_none()
+    );
+}
+
+/// A section starts as its tool declares it (`ToolDefinition::open_at_first`): every
+/// processing tool closed, Collections, Scopes and History open, Export closed; a state
+/// the person chose, kept in `[edit.sections]`, wins over it both ways, read again as
+/// the app starts.
+#[test]
+fn a_section_starts_as_declared_and_a_kept_state_wins_both_ways() {
+    let exposure = &apertrust_tools::exposure::Exposure.definition().tool;
+    let (collections, scopes) = (&library::declared().tool, &scopes::declared().tool);
+    let (history, export) = (&history::declared().tool, &export::definition().tool);
+    let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
+    let at_first = |shell: &Shell| {
+        [exposure, collections, scopes, history, export].map(|tool| shell.section_open(tool))
+    };
+    assert_eq!(at_first(&shell), [false, true, true, true, false]);
+    // Each opened or closed against its declaration, then the app starts again.
+    let mut settings = Settings::default();
+    settings.edit.sections = BTreeMap::from([
+        ("exposure".to_owned(), true),
+        ("collections".to_owned(), false),
+        ("scopes".to_owned(), false),
+        ("history".to_owned(), false),
+        ("export".to_owned(), true),
+    ]);
+    let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+    assert_eq!(at_first(&shell), [true, false, false, false, true]);
+    // Toggled, the kept state flips and is kept, whichever way the tool started.
+    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
+    shell.toggle_section(exposure, false);
+    shell.toggle_section(collections, false);
+    assert!(shell.section_open(exposure) && !shell.section_open(collections));
+    assert_eq!(shell.sections.get("exposure"), Some(&true));
+    assert_eq!(shell.sections.get("collections"), Some(&false));
+}
+
+/// Whether White balance, Exposure, Grain and Scopes are open, in that order.
+fn four_open(shell: &Shell) -> [bool; 4] {
+    let tools = [
+        processing("temperature"),
+        processing("exposure"),
+        processing("grain"),
+        &scopes::declared().tool,
+    ];
+    tools.map(|tool| shell.section_open(tool))
+}
+
+/// Off, a processing tool opens and closes alone; on, opening one closes the tab shown's
+/// other processing tools, never a utility nor another tab's, and closing one closes it
+/// alone. Shift on its header does the opposite either way, as darktable's
+/// `single_module` and Shift-click.
+#[test]
+fn one_tool_at_a_time_closes_the_tab_s_other_processing_tools_and_shift_inverts_it() {
+    let exposure = processing("exposure");
+    let mut shell = one_tool_at_a_time(false);
+    shell.toggle_section(exposure, false);
+    assert_eq!(four_open(&shell), [true, true, true, true]);
+    // Shift: the others in Adjust close.
+    let mut shell = one_tool_at_a_time(false);
+    shell.toggle_section(exposure, true);
+    assert_eq!(four_open(&shell), [false, true, true, true]);
+
+    let mut shell = one_tool_at_a_time(true);
+    shell.toggle_section(exposure, false);
+    assert_eq!(four_open(&shell), [false, true, true, true]);
+    // Closed, alone: nothing opens again.
+    shell.toggle_section(exposure, false);
+    assert_eq!(four_open(&shell), [false, false, true, true]);
+    // A utility opened or closed leaves the processing tools as they are.
+    shell.sections.insert("temperature".to_owned(), true);
+    let scopes = &scopes::declared().tool;
+    shell.toggle_section(scopes, true);
+    shell.toggle_section(scopes, false);
+    assert_eq!(four_open(&shell), [true, false, true, true]);
+    // Shift: the others stay.
+    shell.toggle_section(exposure, true);
+    assert_eq!(four_open(&shell), [true, true, true, true]);
+    // Closed sections are not written as closed: only those that were open.
+    assert_eq!(shell.sections.get("agx"), None);
+}
+
+/// White balance's picker on, opening Exposure with Open one processing tool at a time
+/// on closes White balance and turns its picker off, as its own close would; with the
+/// setting off, or another tool's picker on, it stays (decision 104).
+#[test]
+fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
+    let exposure = processing("exposure");
+    let mut shell = one_tool_at_a_time(true);
+    shell.toggle_section(exposure, false);
+    assert_eq!(
+        shell.closed_picker(Some(SPOT_PICKER)),
+        Some(cursors::Ended::Closed("temperature".to_owned()))
+    );
+    // Taken once.
+    assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
+    let exposure_picker = PickerRef::Tool {
+        tool: "exposure",
+        picker: "spot",
+    };
+    let mut shell = one_tool_at_a_time(true);
+    shell.toggle_section(exposure, false);
+    assert_eq!(shell.closed_picker(Some(exposure_picker)), None);
+    let mut shell = one_tool_at_a_time(false);
+    shell.toggle_section(exposure, false);
+    assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
+}
+
+/// A reveal, as Add Tool ▸'s and History's Shift-click, closes every other section of
+/// the tab it shows the tool in, Grain and the pinned Scopes, whether Open one
+/// processing tool at a time is on or off; a tool opened in Find Tool…'s results
+/// follows the setting.
+#[test]
+fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
+    for on in [true, false] {
+        let mut shell = one_tool_at_a_time(on);
+        shell.reveal("vignette");
+        assert_eq!(shown_id(&shell), "effects");
+        assert!(shell.section_open(processing("vignette")));
+        assert_eq!(four_open(&shell), [true, false, false, false], "{on}");
+    }
+
+    // Find Tool…: among the tools found, for the search alone.
+    let mut shell = one_tool_at_a_time(true);
+    shell.toggle_find();
+    let search = shell.find.as_mut().expect("open");
+    search.text = "e".to_owned();
+    search.refresh(&Translator::new(Locale::EnGb));
+    assert!(search.found().holds("exposure") && search.found().holds("toneequal"));
+    search.opened.insert("toneequal".to_owned());
+    shell.set_section_open("exposure", true);
+    let search = shell.find.as_ref().expect("open");
+    assert!(search.opened.contains("exposure") && !search.opened.contains("toneequal"));
+    // The tab beneath comes back as it was.
+    shell.toggle_find();
+    assert_eq!(four_open(&shell), [true, false, true, true]);
+}
+
+#[test]
+fn a_tab_kept_by_its_id_opens_and_is_kept_again() {
+    let workspace = layout::Workspace::builtin_default();
+    for (tab, shown) in workspace.tabs().iter().enumerate() {
+        if !shown.enabled() {
+            continue;
+        }
+        let shell = opened_on(&shown.id);
+        assert_eq!(shell.panel_tab, tab, "{}", shown.id);
+        assert_eq!(kept_tab(&shell), Some(shown.id.as_str()));
+    }
+    let mut shell = opened_on("adjust");
+    shell.choose_tab(3);
+    assert_eq!(kept_tab(&shell), Some("geometry"));
+    let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+    assert_eq!(shell.panel_tab, ADJUST);
+    assert_eq!(kept_tab(&shell), None);
+}
+
+/// An older build's tab is read as any unknown id is, under decision 43: darktable's
+/// groups' ids, which earlier builds kept for Edit, `library`, which they kept for the
+/// Photos tab, and the development builds' `profile`, `optics` and `presets` are no
+/// tab of the Default workspace's, never given to another (decision 38). Adjust is
+/// shown, and the id stays in `state.toml` until the user chooses a tab.
+#[test]
+fn a_tab_this_build_lacks_stays_kept_until_the_user_chooses_one() {
+    for old in [
+        "base", "color", "correct", "effect", "library", "profile", "optics", "presets",
+    ] {
+        let mut shell = opened_on(old);
+        assert_eq!(shell.panel_tab, ADJUST, "{old}");
+        assert_eq!(kept_tab(&shell), Some(old));
+        shell.choose_tab(3);
+        assert_eq!(kept_tab(&shell), Some("geometry"));
+    }
+}
+
+/// A tab that cannot be chosen yet, Detail until its first tool, is kept by its id
+/// but opens Adjust, and stays kept until the user chooses a tab (decision 38).
+#[test]
+fn a_tab_drawn_disabled_opens_adjust_and_is_kept() {
+    let workspace = layout::Workspace::builtin_default();
+    let detail = workspace.position("detail").unwrap();
+    assert!(!workspace.enabled()[detail]);
+    let mut shell = opened_on("detail");
+    assert_eq!(shell.panel_tab, ADJUST);
+    assert_eq!(kept_tab(&shell), Some("detail"));
+    shell.choose_tab(5);
+    assert_eq!(kept_tab(&shell), Some("raw"));
+}
+
+/// The History tab, drawn disabled before its section was built, is kept and opened
+/// by its id as every tab is; the Photos tab's opens the Photos tab.
+#[test]
+fn the_history_tab_is_kept_and_opened_by_its_id() {
+    assert_eq!(opened_on("photos").panel_tab, PHOTOS);
+    let shell = opened_on("history");
+    assert_eq!(shell.panel_tab, HISTORY);
+    assert_eq!(kept_tab(&shell), Some("history"));
+    assert_eq!(shell.workspace.position("history"), Some(HISTORY));
+}
+
+/// `settings.toml`'s `workspace` is kept as read, one with no workspace too, which
+/// shows the Default workspace until another is chosen (decision 96).
+#[test]
+fn the_workspace_settings_name_is_kept_as_read() {
+    let ctx = egui::Context::default();
+    let settings = Settings {
+        workspace: "portraits".to_owned(),
+        ..Settings::default()
+    };
+    let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix);
+    let (workspace, warnings) = layout::Workspace::open(None, &settings.workspace);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    shell.open_workspace(workspace);
+    assert_eq!(shell.workspace.id, layout::DEFAULT);
+    assert_eq!(shell.to_settings(&ctx).workspace, "portraits");
+}
+
+/// View › Workspace's items and the shell's switching (decision 96): the built-in
+/// workspaces, then a person's own by its file's name, the one shown checked. Choosing
+/// one shows it on the tab last shown in it, else the tab it opens on, Essentials'
+/// Adjust, a tab kept that it lacks too; keeps it in settings and its tab in
+/// `state.toml`, each workspace its own; chosen again, nothing changes.
+#[test]
+fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
+    let ctx = egui::Context::default();
+    ctx.set_os(OperatingSystem::Nix);
+    apertrust_ui::set_locale(&ctx, Locale::EnGb);
+    let folder = settings::testing::Folder::new("switching");
+    let files = folder.0.join("workspaces");
+    std::fs::create_dir_all(&files).expect("made");
+    let own = "name = \"Portraits\"\n[[tabs]]\nid = \"photos\"\n\
+               [[tabs]]\nid = \"skin\"\ntitle = \"Skin\"\n\
+               [order]\nphotos = [\"collections\", \"export\"]\nskin = [\"exposure\"]\n";
+    std::fs::write(files.join("portraits.toml"), own).expect("written");
+    let (workspaces, warnings) = layout::Workspaces::read(Some(&files));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    for listed in workspaces.listed() {
+        actions::workspace(&listed.id);
+    }
+    let (recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
+    let mut shell = Shell {
+        recents,
+        workspaces,
+        ..Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix)
+    };
+    shell.open_workspace(layout::Workspace::builtin_default());
+    let choose = |shell: &mut Shell, id: &str| {
+        let state = shell.state(&ctx, false, false);
+        shell.run(actions::workspace(id), &state, &ctx, &[]);
+    };
+    shell.choose_tab(5);
+    choose(&mut shell, layout::ESSENTIALS);
+    assert_eq!(shell.workspace.id, layout::ESSENTIALS);
+    let adjust = shell.workspace.position("adjust").expect("Adjust");
+    assert_eq!(shell.panel_tab, adjust);
+    assert_eq!(shell.to_settings(&ctx).workspace, layout::ESSENTIALS);
+    let history = shell.workspace.position("history").expect("History");
+    shell.choose_tab(history);
+    choose(&mut shell, layout::DEFAULT);
+    assert_eq!(
+        (shell.workspace.id.as_str(), shell.panel_tab),
+        ("default", 5)
+    );
+    choose(&mut shell, layout::ESSENTIALS);
+    assert_eq!(shell.panel_tab, history);
+    shell.recents.flush();
+    let kept = std::fs::read_to_string(folder.0.join("state.toml")).expect("written");
+    assert!(kept.contains("default = \"raw\""), "{kept}");
+    assert!(kept.contains("essentials = \"history\""), "{kept}");
+    // Chosen again, nothing changes.
+    choose(&mut shell, layout::ESSENTIALS);
+    assert_eq!(shell.panel_tab, history);
+    // A tab kept that this workspace lacks opens the one it opens on.
+    shell.recents.set_tab(layout::ESSENTIALS, "raw");
+    choose(&mut shell, layout::DEFAULT);
+    choose(&mut shell, layout::ESSENTIALS);
+    assert_eq!(shell.panel_tab, adjust);
+    // A person's own, from its file, listed by its name and checked once shown.
+    choose(&mut shell, "portraits");
+    assert_eq!(shell.workspace.id, "portraits");
+    assert_eq!(
+        shell.workspace.tab(shell.panel_tab).expect("a tab").id,
+        "skin"
+    );
+    assert_eq!(shell.to_settings(&ctx).workspace, "portraits");
+    let state = shell.state(&ctx, false, false);
+    let items = shell.workspace_items(&ctx);
+    let lists = menus::Lists {
+        recents: &[],
+        workspaces: &items,
+    };
+    let anchor = egui::Rect::NOTHING;
+    let menu = menus::request(&ctx, &shell.keymap, &state, lists, &shell.steps, anchor);
+    let workspace = menu
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            popup::Entry::Submenu(menu) => Some(menu),
+            _ => None,
+        })
+        .flat_map(|menu| &menu.entries)
+        .find_map(|entry| match entry {
+            popup::Entry::Submenu(submenu) if submenu.id == "menu-workspace" => Some(submenu),
+            _ => None,
+        })
+        .expect("View › Workspace");
+    let shown: Vec<(&str, &str, Option<bool>)> = workspace
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            popup::Entry::Item(item) => (item.id.as_str(), item.text.as_str(), item.checked),
+            other => panic!("not a workspace: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("workspace-default", "Default", Some(false)),
+            ("workspace-essentials", "Essentials", Some(false)),
+            ("workspace-portraits", "Portraits", Some(true)),
+        ]
+    );
+}
+
+/// Where `--conf` sets `workspace` for the run, it is shown, and no other can be chosen,
+/// as the settings store refuses the change: View › Workspace's items are disabled,
+/// each saying why, as a Settings row does, and choosing one changes nothing (decision
+/// 43).
+#[test]
+fn a_workspace_given_by_conf_cannot_be_switched() {
+    let ctx = egui::Context::default();
+    ctx.set_os(OperatingSystem::Nix);
+    apertrust_ui::set_locale(&ctx, Locale::EnGb);
+    let folder = settings::testing::Folder::new("workspace-given");
+    let given = settings::overrides(&["workspace=essentials".to_owned()]).expect("read");
+    let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
+    let mut shell = Shell {
+        workspace_given: keeper.overridden(&settings::registry::WORKSPACE),
+        ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix)
+    };
+    let (workspace, _) = shell.workspaces.open(&settings.workspace);
+    shell.open_workspace(workspace);
+    assert_eq!(shell.workspace.id, layout::ESSENTIALS);
+    let state = shell.state(&ctx, false, false);
+    shell.run(actions::workspace(layout::DEFAULT), &state, &ctx, &[]);
+    assert_eq!(shell.workspace.id, layout::ESSENTIALS);
+    assert_eq!(shell.to_settings(&ctx).workspace, layout::ESSENTIALS);
+    let workspaces = shell.workspace_items(&ctx);
+    let lists = menus::Lists {
+        recents: &[],
+        workspaces: &workspaces,
+    };
+    let anchor = egui::Rect::NOTHING;
+    let menu = menus::request(&ctx, &shell.keymap, &state, lists, &shell.steps, anchor);
+    fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
+        let each = entries.iter().flat_map(|entry| match entry {
+            popup::Entry::Item(item) => vec![item],
+            popup::Entry::Submenu(submenu) => items(&submenu.entries),
+            popup::Entry::Separator | popup::Entry::Heading(_) => Vec::new(),
+        });
+        each.collect()
+    }
+    let drawn = items(&menu.entries);
+    for id in ["workspace-default", "workspace-essentials"] {
+        let item = drawn.iter().find(|item| item.id == id).expect(id);
+        assert!(!item.enabled, "{id}");
+        assert_eq!(
+            item.tip.as_deref(),
+            Some("Set by --conf for this run"),
+            "{id}"
+        );
+    }
+}
+
+/// The tab an earlier build kept in settings, `edit.tab`, moves once into `state.toml`
+/// as the Default workspace's, as the app starts (`main`); one this build lacks, or one
+/// that cannot be chosen yet, opens Adjust and is forgotten once the user chooses a tab,
+/// after Geometry and then Adjust, which the next start opens. `settings.toml` keeps
+/// the old key as it was, never read again (decision 96).
+#[test]
+fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
+    let ctx = egui::Context::default();
+    for old in ["optics", "base", "detail", "raw"] {
+        let folder = settings::testing::Folder::new(&format!("moved-tab-{old}"));
+        let text = format!("version = 1\n\n[edit]\ntab = \"{old}\"\n");
+        std::fs::write(folder.settings(), text).expect("written");
+        let state = folder.0.join("state.toml");
+        let start = || {
+            let (keeper, settings) = Keeper::open(folder.storage());
+            let (mut recents, _) = Recents::open(state.clone(), Vec::new);
+            recents.move_tab(layout::DEFAULT, || keeper.old_tab());
+            let mut shell = Shell {
+                recents,
+                ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix)
+            };
+            shell.open_workspace(layout::Workspace::builtin_default());
+            shell
+        };
+        let mut shell = start();
+        assert_eq!(kept_tab(&shell), Some(old));
+        let opens = if old == "raw" { 5 } else { ADJUST };
+        assert_eq!(shell.panel_tab, opens, "{old}");
+        for tab in [3, ADJUST] {
+            shell.apply(Intent::PanelTab(tab), &ctx, &[]);
+        }
+        shell.recents.flush();
+        drop(shell);
+        let written = std::fs::read_to_string(&state).expect("written");
+        assert!(written.contains("default = \"adjust\""), "{old}: {written}");
+        assert!(folder.text().contains(&format!("tab = \"{old}\"")));
+        let shell = start();
+        assert_eq!(shell.panel_tab, ADJUST, "{old}");
+        assert_eq!(kept_tab(&shell), Some("adjust"));
+    }
+}
