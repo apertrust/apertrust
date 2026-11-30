@@ -45,7 +45,9 @@ use std::time::{Duration, Instant};
 use crate::fields::{Fields, Rating};
 use crate::sidecar::{Edits, Newer};
 
-use crate::listing::{Error, Event, FileStat, Folder, Listing, Options, Orphan, Photo, Summary};
+use crate::listing::{
+    Error, Event, FileStat, Folder, ListedPhoto, Listing, Options, Orphan, Summary,
+};
 
 /// How many sidecars are read at once (decision 53).
 pub const READERS: usize = 16;
@@ -205,7 +207,7 @@ fn build(
     // already.
     let mut to_read = Vec::new();
     let mut photos: Vec<Entry> = Vec::with_capacity(listed.photos.len());
-    for Photo {
+    for ListedPhoto {
         name,
         raw,
         sidecar,

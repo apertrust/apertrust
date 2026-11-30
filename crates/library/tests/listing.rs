@@ -32,7 +32,7 @@ fn list(dir: &Path) -> apertrust_library::Folder {
     Listing::start(dir, Options::default()).collect().unwrap()
 }
 
-fn names(photos: &[apertrust_library::Photo]) -> Vec<&str> {
+fn names(photos: &[apertrust_library::ListedPhoto]) -> Vec<&str> {
     photos.iter().map(|p| p.name.as_str()).collect()
 }
 
