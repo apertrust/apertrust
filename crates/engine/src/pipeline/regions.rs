@@ -373,7 +373,7 @@ pub(super) struct Staged {
 /// before geometry, its every operation making the whole image or the pipe's region.
 #[expect(
     clippy::too_many_lines,
-    reason = "darktable's regions, forward through each geometry then back, as its pixel pipe works them out; #877 moves it to pipeline/regions.rs"
+    reason = "darktable's regions, forward through each geometry then back, as its pixel pipe works them out"
 )]
 pub(super) fn regions(
     ordered: &[&Instance],
