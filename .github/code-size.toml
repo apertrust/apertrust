@@ -94,10 +94,6 @@ reason = "Declarations of data: the wireframe's fixed sizes, one token each, as 
 # Inline test modules.
 
 [[inline-tests]]
-path = "crates/app/src/actions.rs"
-reason = "Its tests to move into actions/tests.rs by #872"
-
-[[inline-tests]]
 path = "crates/app/src/alerts.rs"
 reason = "Its tests to move into alerts/tests.rs; by #897"
 
@@ -122,20 +118,8 @@ path = "crates/app/src/instance.rs"
 reason = "Its tests to move into instance/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/app/src/library.rs"
-reason = "Its tests to move into library/tests.rs by #872"
-
-[[inline-tests]]
 path = "crates/app/src/recovery.rs"
 reason = "Its tests to move into recovery/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/app/src/selection.rs"
-reason = "Its tests to move into selection/tests.rs by #872"
-
-[[inline-tests]]
-path = "crates/app/src/settings.rs"
-reason = "Its tests to move into settings/tests.rs by #872"
 
 [[inline-tests]]
 path = "crates/app/src/task.rs"
