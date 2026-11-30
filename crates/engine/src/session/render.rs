@@ -590,9 +590,11 @@ impl Engine {
             let instances = &after;
             // As made: a plan taken in place may use less of its buffers than they hold.
             let fitted_bytes = pipeline.bytes();
+            // What the fitted pipeline leaves, its source the detail's too; the detail's own
+            // buffers come off it in `Results::plan`, once its whole-image scratch is at the
+            // size it keeps.
             let left = if fitted_bytes <= limits.budget {
-                let taken = fitted_bytes - source.buffer().size();
-                (limits.budget).saturating_sub(taken + pipeline::detail_bytes(&planned))
+                (limits.budget).saturating_sub(fitted_bytes - source.buffer().size())
             } else {
                 limits.budget
             };

@@ -144,9 +144,10 @@ impl Results {
     /// out, its later passes binding the result held, of which only the scratch they bind
     /// takes memory. A result is borrowed from `fitted` where it holds it at full
     /// resolution (decision 15), or else, where its key changed, takes a round: tiles of
-    /// its stage within `left` bytes, what both pipelines leave of the budget, for an
-    /// operation that opts in, or where none fit within `limits`' budget, logged (decision
-    /// 99), the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
+    /// its stage within what both pipelines leave of the budget, `left`, what the fitted
+    /// pipeline leaves, less the detail's own buffers with each result's scratch at the
+    /// size the detail keeps, for an operation that opts in, or where none fit within
+    /// `limits`' budget, logged (decision 99), the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
     /// allows ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
     #[allow(
         clippy::too_many_arguments,
@@ -197,11 +198,18 @@ impl Results {
         let whole =
             pipeline::plan_as(&through, image, plan.input, pipe, limits, as_region)?.keyed_on(key);
         export::held_scratch_binds(&whole, &runs, limits)?;
+        // Each whole-image pass left out first, each result's scratch at the size the
+        // detail keeps: the detail's own buffers then, which the rounds' tiles fit beside.
+        // Its plan as given holds that scratch whole, 4981 MiB of a 1344 by 1280 region of
+        // a 61 MP photo with the Colour equalizer, which the round counts again.
+        let bound = (runs.iter())
+            .map(|&run| bound_sizes(&mut plan, &whole, run))
+            .collect::<Result<Vec<_>, _>>()?;
+        let left = left.saturating_sub(pipeline::detail_bytes(&plan));
         let mut held: Vec<Held> = Vec::new();
         let mut due = Vec::new();
         let mut largest = 0;
-        for &run in &runs {
-            let sizes = bound_sizes(&mut plan, &whole, run)?;
+        for (&run, sizes) in runs.iter().zip(bound) {
             let lent = fitted.and_then(|fitted| fitted.result_at_full_resolution(run));
             let borrowed =
                 (lent.clone()).filter(|(_, buffers)| fits(&sizes, buffers.iter().map(Some)));
