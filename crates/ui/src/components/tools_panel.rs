@@ -158,6 +158,10 @@ impl<'a> TabBar<'a> {
         self
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     pub fn show(self, ui: &mut Ui) -> Option<TabBarAction> {
         let t = theme(ui.ctx());
         let (tile_w, tile_h) = tile(self.names);

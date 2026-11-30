@@ -278,6 +278,10 @@ struct Line {
 /// header; where that side has less than `about.room`, under the header inside the panel,
 /// or over it near the window's foot. Kept inside the window. Its sizes are the theme's
 /// (`Theme::about`, the spacing scale).
+#[expect(
+    clippy::too_many_lines,
+    reason = "the About popover's placement and painting, in order"
+)]
 pub(super) fn paint(ui: &Ui, id: Id, about: &About, name: Option<&str>, header: Rect) {
     let ctx = ui.ctx();
     let t = crate::theme(ctx);

@@ -1,0 +1,6 @@
+# Clippy's settings for the workspace; its lints' levels are in the root Cargo.toml's
+# [workspace.lints.clippy].
+
+# A function over 150 lines is a prompt to look again, never a limit: one past it carries
+# #[expect(clippy::too_many_lines, reason = "…")] (decision 119).
+too-many-lines-threshold = 150

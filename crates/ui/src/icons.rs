@@ -467,6 +467,10 @@ impl Icon {
     /// The one place each icon is mapped to its file, `assets/icons/<name>.svg`: its
     /// name, the size it is drawn at, the file's text and the Lucide icon it is derived
     /// from, which the file's first line names (`assets/icons/README.md`).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "declarations of data: one arm per icon, its file"
+    )]
     fn file(self) -> File {
         macro_rules! derived {
             ($name:literal, $lucide:literal, $size:literal) => {

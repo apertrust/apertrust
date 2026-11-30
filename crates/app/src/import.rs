@@ -1146,6 +1146,10 @@ impl task::Content for ImportSheet {
         egui::vec2(place.column + grid_whole(ZOOM), self.least().y)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the Import sheet's column and grid laid out together, in the order egui needs them"
+    )]
     fn show(
         &mut self,
         ui: &mut egui::Ui,

@@ -520,6 +520,10 @@ impl Setup {
 /// scale (all of it but in a tile of an export), at `scale` pixels of the pipe per pixel
 /// at full resolution, in the working space `profile` (darktable's `process`). Every
 /// setting is ported, so it always succeeds; the `Result` is the operation interface's.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's set-up for colorequal, pass by pass in its order"
+)]
 pub fn prepare(
     settings: &Settings,
     input: &ImageDesc,

@@ -301,6 +301,10 @@ impl<'a> Curve<'a> {
         .draw(ui)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     fn draw(self, ui: &mut Ui) -> Option<CurveAction> {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());

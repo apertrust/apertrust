@@ -467,6 +467,10 @@ impl Engine {
 
     /// Starts the live photo's thumbnail job for its saved edit of `hash`, unless the cache
     /// holds that render already or it cannot be made.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "starting one thumbnail job, step by step (decision 87)"
+    )]
     fn start_thumbnail(&mut self, path: PathBuf, hash: [u8; 32]) {
         let Some(upkeep) = self.cache.clone() else {
             return;

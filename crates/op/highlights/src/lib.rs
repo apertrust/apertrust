@@ -135,6 +135,10 @@ impl Operation for Highlights {
 
     /// darktable's `commit_params` and `_process_opposed` set-up: the clipping level of
     /// each colour, the late correction, and the masks' grid.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "darktable's commit_params and _process_opposed set-up, in their order"
+    )]
     fn prepare(
         &self,
         params: &ParamValues,

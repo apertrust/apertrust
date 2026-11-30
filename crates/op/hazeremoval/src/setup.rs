@@ -186,6 +186,10 @@ const ONE_WORKGROUP: Option<[u32; 2]> = Some([WORKGROUP, WORKGROUP]);
 /// detail between Fit and 100% is a region of it (decision 99). The scratch then takes
 /// 24 bytes a pixel of the full resolution, and 4 of the whole image at the pipe's
 /// scale.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's set-up for haze removal, pass by pass in its order"
+)]
 pub fn prepare(
     settings: &Settings,
     input: &ImageDesc,

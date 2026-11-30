@@ -206,6 +206,10 @@ fn away_from_zero(v: f32, floor: f32) -> f32 {
 /// or the u'v' denominators, `powf` giving NaN for a negative base, and `f32::max` and
 /// `min` ignoring a NaN, as C's `fmaxf` and `fminf` do. With guards, as the kernel
 /// computes it.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's _loop_switch per-pixel code restated in its order, as the reference it is"
+)]
 fn restated(p: &Prepared, rgb: [f32; 3], guards: bool) -> Restated {
     let mut t = Trace {
         guards,

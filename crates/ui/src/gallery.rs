@@ -1583,6 +1583,10 @@ fn slider_warnings(ui: &mut Ui, t: &Theme) {
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
 fn pickers(ui: &mut Ui, t: &Theme) {
     const COLUMN: f32 = 84.0;
     let opening = {
@@ -2545,6 +2549,10 @@ impl Default for SettingsDemo {
 /// chips, a text area, a number waiting for a restart, a pattern, two texts after a glyph,
 /// a star's and a label's, a folder, a readout and an action; then the switch in each
 /// state.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
 fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo) {
     use crate::components::settings::{
         Button as SettingButton, Chips, Combo, Folder, Number, Readout, RowGlyph, Search,
@@ -2799,6 +2807,10 @@ const ILLUMINANTS: [&str; 4] = [
     "Custom",
 ];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
 fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let rows: [DemoRow; 9] = [
         ("Exposure", "Exposure", -4.0..=4.0, 0.01, 2, Some(EV)),
@@ -3543,6 +3555,10 @@ fn mask_histogram(overflowing: bool) -> (Vec<f32>, [f32; 2]) {
 /// The Tools panel as Edit's Adjust tab shows it (decision 38): Scopes and Layers pinned,
 /// the tools below. Photos, Detail and History, with nothing behind them here, are drawn
 /// disabled. Its edge, here at its end as for a panel at the window's start, resizes it.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
 fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
     let ids = [
         (Icon::Folder, "tab-photos", false),
@@ -4224,6 +4240,10 @@ fn toolbar_customising(ui: &mut Ui, t: &Theme) {
 
 /// The shell's parts, with sample state: the Toolbar, the viewer bar, the caption and
 /// the Browser.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one gallery demo, a sample of each state"
+)]
 fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let ctx = ui.ctx().clone();
     let disabled = ["redo", "apply-edit"];

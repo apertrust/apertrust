@@ -1628,6 +1628,10 @@ struct Staged {
 /// the fitted scale, rounded as `fit` rounds the output, so a quarter turn swaps the
 /// sides exactly. `None` when no instance moves pixels: such a plan is planned as
 /// before geometry, its every operation making the whole image or the pipe's region.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's regions, forward through each geometry then back, as its pixel pipe works them out; #877 moves it to pipeline/regions.rs"
+)]
 fn regions(
     ordered: &[&Instance],
     image: &ImageContext,
@@ -1888,6 +1892,10 @@ struct Planning<'a> {
 
 /// Plans the ordered instances, the viewport's in tiles if `tiling` says, with the lines
 /// to log, each with whether it is detail.
+#[expect(
+    clippy::too_many_lines,
+    reason = "planning in one pass over the ordered instances; #877 moves it to pipeline/plan.rs"
+)]
 fn build(at: &Planning, tiling: Option<&Tiling>) -> Result<(Plan, Vec<String>), PlanError> {
     let Planning {
         ordered,
@@ -4449,6 +4457,10 @@ impl Pipeline {
 
     /// Compiles the plan's passes over the input `kept` holds, taking the kernels and the
     /// buffers it keeps and making every other buffer.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one plan's passes and buffers compiled in order; #877 keeps it in pipeline.rs with impl Pipeline"
+    )]
     async fn build(gpu: &GpuContext, plan: Plan, kept: Kept) -> Result<Self, ComputeError> {
         let kept_bytes = kept.bytes();
         let Kept {
@@ -4715,6 +4727,10 @@ impl Pipeline {
     /// moves to the same place in the new plan when it is the size the new plan makes
     /// there, for its memory only; the rest are freed here, before the new pipeline makes
     /// its own.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "what a new plan keeps of the old, kernel by kernel and cache point by cache point (decision 28)"
+    )]
     fn keep(self, plan: &Plan) -> Kept {
         let Self {
             plan: old,

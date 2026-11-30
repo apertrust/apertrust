@@ -195,6 +195,10 @@ impl<'a> SettingRow<'a> {
 
     /// Draws the row across the width `ui` has, the control drawn by `control` in the
     /// column; returns what it and the row did.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     pub fn show<R>(self, ui: &mut Ui, control: impl FnOnce(&mut Ui) -> R) -> RowOutput<R> {
         let ctx = ui.ctx().clone();
         let t = theme(&ctx);

@@ -175,6 +175,7 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
+too_many_lines = "warn"
 todo = "warn"
 
 # Each crate's place in the layers, which tools/check-crate-deps.py checks every manifest

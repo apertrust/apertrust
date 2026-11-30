@@ -448,6 +448,10 @@ impl Fields {
     /// Draws the field `row` in its labels' `column`, of the photos `held` summarises where
     /// several are selected, a commit going into `commands`.
     #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one Metadata field row's drawing and its input, for each kind of field, in egui's order"
+    )]
     pub fn draw(
         &mut self,
         ui: &mut egui::Ui,

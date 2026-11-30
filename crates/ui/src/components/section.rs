@@ -366,6 +366,10 @@ impl<'a> Section<'a> {
     }
 
     /// Draws the header, then `body` under it while open; none for a header alone.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the section's header and body, drawn with their input in the order egui needs them"
+    )]
     fn draw(self, ui: &mut Ui, body: Option<Body<'_>>) -> SectionOutput {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());

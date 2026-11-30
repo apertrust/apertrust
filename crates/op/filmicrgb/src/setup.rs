@@ -482,6 +482,10 @@ pub fn compute_spline(settings: &Settings) -> Spline<f32> {
 }
 
 /// [`compute_spline`] in `T`, from `p`'s floats and `settings`' choices.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's dt_iop_filmic_rgb_compute_spline, ported in its order"
+)]
 pub fn spline_of<T: Real>(p: &Floats<T>, settings: &Settings) -> Spline<T> {
     let f = T::f;
     let zero = f(0.0);

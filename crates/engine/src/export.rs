@@ -222,6 +222,10 @@ enum Turns<'a> {
 }
 
 /// [`export_at`], its renders reaching the GPU as `turns` says.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one export's render, step by step, in the order its work reaches the GPU"
+)]
 async fn render_export(
     gpu: &GpuContext,
     instances: &[Instance<'_>],

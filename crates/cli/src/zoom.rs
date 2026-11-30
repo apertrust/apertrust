@@ -355,6 +355,10 @@ pub(crate) fn run(path: &Path, options: Options, engine: engine::Options) -> Res
     result
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one timing run of the zoomed view, step by step: open, zoom, pans, changes, report"
+)]
 fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> {
     let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
     println!("GPU: {}", gpu.adapter.get_info().name);

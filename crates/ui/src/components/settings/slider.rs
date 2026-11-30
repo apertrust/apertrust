@@ -173,6 +173,10 @@ impl<'a> Slider<'a> {
     }
 
     /// Draws it across `ui`'s width; returns the value set this frame.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     pub fn show(self, ui: &mut Ui) -> Option<f64> {
         let ctx = ui.ctx().clone();
         let t = theme(&ctx);
