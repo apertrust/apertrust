@@ -156,6 +156,14 @@ repos:
         language: system
         files: ((^|/)Cargo\.toml|^tools/check-crate-deps\.py)$
         pass_filenames: false
+      # The files, structs and inline test modules past their prompt to look again, each
+      # with its reason in .github/code-size.toml (decision 119).
+      - id: code-size
+        name: Code size
+        entry: tools/check-code-size.py
+        language: system
+        files: (\.rs|^\.github/code-size\.toml|^tools/(check-code-size|rust_source)\.py)$
+        pass_filenames: false
       # Every kernel, about 25 seconds, once a Slang or generated file or the scripts
       # change. Its first run downloads the pinned slangc (tools/fetch-slang.sh).
       - id: kernels
