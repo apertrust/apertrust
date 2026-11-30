@@ -10,7 +10,7 @@ The question: how a processing tool's header shows whether the tool is applied, 
 
 ## Decision
 
-**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences). Built: 115.1, a switched tool off with its values kept and `Command::Enable` in the engine; 115.2, the rocker and the header's slot in the design system; 115.3's first part, the rockers in every processing tool's header, utilities' icons (`UtilityDefinition::icon`), ↺ following `edited` and the screen readers' words.
+**A slot at the start of every tool's header, in place of the chevron:** a processing tool's rocker, which shows and sets whether the tool is applied, keeping its values while it is off; a utility's own icon, which is no button. The History tab's eye becomes the rocker's second control, a toggle of the same on state, no longer a held peek. All of it is planned, in the steps under [Consequences](#consequences). Built: 115.1, a switched tool off with its values kept and `Command::Enable` in the engine; 115.2, the rocker and the header's slot in the design system; 115.3's first part, the rockers in every processing tool's header, utilities' icons (`UtilityDefinition::icon`), ↺ following `edited` and the screen readers' words; its next, `tool-<tool>-enable` for each switched tool, its toggle sending `Enable` as the rocker does.
 
 ### The slot
 
