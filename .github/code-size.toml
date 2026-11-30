@@ -41,10 +41,6 @@ reason = "Split by #876 (protocol, handle, edit writer) and #887 (each concept's
 path = "crates/tools/src/definition.rs"
 reason = "Split by #885 into definition/ (tool, menus, preset, control, row, setting_row, widget, error, consistent)"
 
-[[file]]
-path = "crates/ui/src/gallery.rs"
-reason = "The design system's gallery, a developer tool with one demo per component; to split into gallery/ by family of component (controls, rows, curves and scopes, overlays and pickers, the Tools panel) by #898"
-
 # Structs.
 
 [[struct]]
