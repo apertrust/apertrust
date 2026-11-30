@@ -16,9 +16,11 @@
 
 use std::collections::HashSet;
 
+use apertrust_tools::{MenuEntry, MenuItem, Section};
 use apertrust_ui::{Locale, Translator};
 use eframe::egui::{Key, Modifiers};
 
+use super::context::*;
 use super::toolbar::*;
 use super::*;
 use crate::actions::{ACTIONS, Trigger, View};
