@@ -294,7 +294,7 @@ pub struct Settings {
 }
 
 /// The Import tool's settings as the store keeps them, those the library declares
-/// (`apertrust_library::settings::registry`): Folder, the default folder, Subfolder and
+/// (`apertrust_library::import::settings::registry`): Folder, the default folder, Subfolder and
 /// Import name; and the app's own, Source's place and folder last used, each a path, empty
 /// for none (`import.place`, `import.folder`); written at once as they change, with no
 /// history step (decision 85).
@@ -311,7 +311,7 @@ pub struct Import {
 impl Default for Import {
     /// The schema's defaults, darktable's.
     fn default() -> Self {
-        use apertrust_library::settings::registry::*;
+        use apertrust_library::import::settings::registry::*;
         Import {
             base_folder: IMPORT_BASE_FOLDER.default().to_owned(),
             default_folder: IMPORT_DEFAULT_FOLDER.default().to_owned(),
@@ -326,7 +326,7 @@ impl Default for Import {
 impl Import {
     /// What `store` holds.
     fn read(store: &Store) -> Self {
-        use apertrust_library::settings::registry::*;
+        use apertrust_library::import::settings::registry::*;
         Import {
             base_folder: store.get(&IMPORT_BASE_FOLDER),
             default_folder: store.get(&IMPORT_DEFAULT_FOLDER),
@@ -339,7 +339,7 @@ impl Import {
 
     /// Writes into `store` what differs from `was`.
     fn write(&self, store: &mut Store, was: &Import) {
-        use apertrust_library::settings::registry::*;
+        use apertrust_library::import::settings::registry::*;
         if self.base_folder != was.base_folder {
             store.set(&IMPORT_BASE_FOLDER, self.base_folder.clone());
         }
@@ -375,7 +375,7 @@ impl Import {
     }
 
     /// As the preview and the copy are given them, with the client's `places`.
-    pub fn settings(&self, places: apertrust_library::settings::Places) -> ImportSettings {
+    pub fn settings(&self, places: apertrust_library::import::settings::Places) -> ImportSettings {
         ImportSettings {
             base_folder: self.base_folder.clone(),
             default_folder: self.default_folder.clone(),
@@ -1327,7 +1327,7 @@ fn registries() -> Vec<&'static dyn Declared> {
     let engine = engine::registry::ALL.iter();
     let export = apertrust_export::settings::registry::ALL.iter();
     let tools = apertrust_tools::settings::registry::ALL.iter();
-    let import = apertrust_library::settings::registry::ALL.iter();
+    let import = apertrust_library::import::settings::registry::ALL.iter();
     registry::ALL
         .iter()
         .chain(engine)
@@ -1953,7 +1953,7 @@ mod tests {
     fn declared() -> impl Iterator<Item = &'static str> {
         let export = apertrust_export::settings::registry::ALL.iter();
         let tools = apertrust_tools::settings::registry::ALL.iter();
-        let import = apertrust_library::settings::registry::ALL.iter();
+        let import = apertrust_library::import::settings::registry::ALL.iter();
         let (page, old) = (SETTINGS_WINDOW_PAGE.id, LIBRARY_RECENT_FOLDERS.id);
         let (reopen, old_tab) = (LIBRARY_REOPEN_LAST.id, EDIT_TAB.id);
         registry::ALL

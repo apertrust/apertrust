@@ -22,7 +22,7 @@
 //! and tested on every system against the mounts each system reports ([`shown`], [`name`],
 //! [`volume_for`]): the system's own volumes, the boot volume's system parts, recovery,
 //! snapshots and virtual file systems, are left out. A card is the card rule's
-//! ([`crate::source::card_at`]); which cards came in or went between two reads is
+//! ([`crate::import::source::card_at`]); which cards came in or went between two reads is
 //! [`card_changes`]'s, pure too. Nothing is written on any volume.
 
 use std::ffi::OsStr;
@@ -37,7 +37,7 @@ pub struct Volume {
     /// Its name as the system's file manager shows it: its label, such as `EOS_DIGITAL`.
     pub name: String,
     pub mount_point: PathBuf,
-    /// Whether it holds a `DCIM` folder at its top ([`crate::source::card_at`]).
+    /// Whether it holds a `DCIM` folder at its top ([`crate::import::source::card_at`]).
     pub card: bool,
     /// Whether the system takes it for removable, a card in a reader or a USB drive.
     pub removable: bool,
@@ -232,7 +232,7 @@ pub fn volumes(mounts: &[Mount], system: System) -> Vec<Volume> {
         .map(|mount| Volume {
             name: name(mount, system),
             mount_point: mount.mount_point.clone(),
-            card: crate::source::card_at(&mount.mount_point, &mount.mount_point).is_some(),
+            card: crate::import::source::card_at(&mount.mount_point, &mount.mount_point).is_some(),
             removable: mount.removable,
             available: mount.available,
             total: mount.total,

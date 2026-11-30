@@ -16,7 +16,7 @@
 
 //! Generates Import's settings, those the settings schema gives `owner = "import"`
 //! (`data/settings.schema.toml`), as typed statics in `OUT_DIR/settings.rs`, which
-//! `src/settings.rs` includes as its `registry` (decisions 43 and 85). The generator
+//! `src/import/settings.rs` includes as its `registry` (decisions 43 and 85). The generator
 //! embeds the schema, so a change to it reruns this script; one it refuses fails the
 //! build, naming the line.
 

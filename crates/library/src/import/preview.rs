@@ -37,12 +37,12 @@ use serde::{Deserialize, Serialize};
 use super::plan::{self, Place};
 use super::{Ended, Fingerprints, LibraryEvent, SourceState, Trees, confirm, raw_state};
 use crate::copy::PhotoFiles;
-use crate::destination::{self, Patterns, Row, Shot, Uses};
-use crate::imported::{self, Sought, Walked};
+use crate::import::destination::{self, Patterns, Row, Shot, Uses};
+use crate::import::imported::{self, Sought, Walked};
+use crate::import::settings::ImportSettings;
+use crate::import::source::{self, Listed, SourceFile};
 use crate::index::READERS;
 use crate::listing::is_raw;
-use crate::settings::ImportSettings;
-use crate::source::{self, Listed, SourceFile};
 use crate::volumes::FreeSpace;
 
 /// The photos an import takes: the source's folder listed, the card's `DCIM` or the folder,

@@ -1375,7 +1375,7 @@ looks! {
 #[test]
 fn every_key_the_import_tool_names_is_a_text_setting_of_the_schema() {
     use apertrust_base::settings::Kind;
-    use apertrust_library::settings::registry::ALL;
+    use apertrust_library::import::settings::registry::ALL;
     use apertrust_tools::utility::import;
     for (widget, key) in import::KEYS {
         let declared = ALL.iter().find(|declared| declared.id() == *key);

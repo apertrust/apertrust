@@ -5569,7 +5569,7 @@ impl App {
             show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
-            import_given: (apertrust_library::settings::registry::ALL.iter())
+            import_given: (apertrust_library::import::settings::registry::ALL.iter())
                 .copied()
                 .chain([
                     &settings::registry::IMPORT_PLACE as &dyn apertrust_base::settings::Declared,

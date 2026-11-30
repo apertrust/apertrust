@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::TempDir;
 
 use super::*;
-use crate::source::LeftOut;
+use crate::import::source::LeftOut;
 
 /// The events listing `source` sent, in chunks of `chunk`, as a card where `card` is its
 /// volume's mount point, and the listing it ended with.
@@ -283,9 +283,7 @@ fn imported() -> Imported {
     }
     fs::write(shoot.join("IMG_0003_01.CR2"), b"raw number 3").unwrap();
     let mut edits = crate::sidecar::Edits::new("test");
-    edits
-        .other
-        .push(crate::imported::tests::preserved("IMG_0003.CR2"));
+    edits.other.push(crate::testing::preserved("IMG_0003.CR2"));
     let sidecar = shoot.join("IMG_0003_01.CR2.apxmp");
     fs::write(&sidecar, edits.to_xml()).unwrap();
     // Its name and size, not its bytes.
@@ -385,9 +383,9 @@ fn an_empty_source_is_checked_with_no_walk() {
         fs::create_dir_all(folder).unwrap();
     }
     let tree = PathBuf::from(pattern(&destination));
-    crate::imported::crash::mark(&tree);
-    let sought = crate::imported::Sought::new([]);
-    let walked = crate::imported::candidates(&[tree], &card, &[], sought, &|| false);
+    crate::import::imported::crash::mark(&tree);
+    let sought = crate::import::imported::Sought::new([]);
+    let walked = crate::import::imported::candidates(&[tree], &card, &[], sought, &|| false);
     assert_eq!(walked, Walked::Found(Vec::new()));
     let (events, ended) = checked(&card, &trees(&destination, &destination), CHUNK, &|| false);
     assert_eq!(ended, Ended::Listed);
@@ -411,7 +409,7 @@ fn an_empty_source_is_checked_with_no_walk() {
 #[test]
 fn a_walk_that_crashes_tells_every_photo_new() {
     let at = imported();
-    crate::imported::crash::mark(&PathBuf::from(pattern(&at.destination)));
+    crate::import::imported::crash::mark(&PathBuf::from(pattern(&at.destination)));
     let trees = trees(&at.destination, &at.destination);
     let (events, ended) = checked(&at.card, &trees, 4, &|| false);
     assert_eq!(ended, Ended::Listed);

@@ -360,7 +360,7 @@ fn main() -> Result<()> {
 /// (decisions 43, 56 and 85).
 fn registries() -> Vec<&'static dyn Declared> {
     let export = export_settings::registry::ALL.iter();
-    let import = apertrust_library::settings::registry::ALL.iter();
+    let import = apertrust_library::import::settings::registry::ALL.iter();
     engine::registry::ALL
         .iter()
         .chain(export)
