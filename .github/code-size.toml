@@ -26,10 +26,6 @@ path = "crates/app/src/tools.rs"
 reason = "Split by #879 into tool_panel/ (header, page, processing rows, curves, picker rows), its Pending into mirror/pending.rs"
 
 [[file]]
-path = "crates/cli/src/main.rs"
-reason = "Split by #886 into a module per command (edit, export, preview, info) and sidecar_edit.rs"
-
-[[file]]
 path = "crates/engine/src/session.rs"
 reason = "Split by #876 (protocol, handle, edit writer) and #887 (each concept's impl Engine in session/<concept>.rs)"
 

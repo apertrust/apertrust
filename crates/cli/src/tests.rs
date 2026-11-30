@@ -20,6 +20,7 @@ use apertrust_plugin::Value;
 use apertrust_tools::testing::Sample;
 
 use super::*;
+use crate::info::{adapter_lines, backends_line};
 
 const WITH_SAMPLE: &[&dyn ProcessingTool] = &[&Sample];
 

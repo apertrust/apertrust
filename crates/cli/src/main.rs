@@ -69,7 +69,6 @@ use apertrust_export::size::Request;
 use apertrust_export::{Format, Places, png, variables};
 use apertrust_library::presets;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues};
-use apertrust_raw::{CfaColor, Pixels, Rect};
 use apertrust_tools::{Control, ControlKind, ControlValue, Mark, ProcessingTool, ToolValues};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
@@ -77,6 +76,7 @@ mod beside;
 mod cache;
 mod history;
 mod import;
+mod info;
 mod library;
 mod zoom;
 
@@ -515,9 +515,9 @@ fn main() -> Result<()> {
     };
     match cli.command {
         Command::Gpu { adapter, backend } => {
-            pollster::block_on(show_gpu(engine(&store(), adapter, backend)))
+            pollster::block_on(info::show_gpu(engine(&store(), adapter, backend)))
         }
-        Command::Info { file } => show_info(&file),
+        Command::Info { file } => info::show_info(&file),
         Command::Library { command } => library::run(command),
         Command::Import(args) => import::run(args, &store(), places()),
         Command::Cache { command } => cache::run(command, folders.as_ref(), &store()),
@@ -2516,226 +2516,6 @@ fn gpu_times(timings: &Timings) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-fn show_info(path: &Path) -> Result<()> {
-    let start = Instant::now();
-    let raw = apertrust_raw::decode_file(path)?;
-    let decoded = start.elapsed();
-
-    let camera = &raw.camera;
-    if camera.alias == camera.model {
-        println!("Camera: {} {}", camera.make, camera.model);
-    } else {
-        println!(
-            "Camera: {} {}, an alias of the {}",
-            camera.make, camera.alias, camera.model
-        );
-    }
-    println!(
-        "Size: {}×{}, {} value(s) per pixel, orientation {:?}",
-        raw.width, raw.height, raw.components, raw.orientation
-    );
-    let rect = |r: Rect| format!("{}×{} at ({}, {})", r.width, r.height, r.x, r.y);
-    println!(
-        "Active area: {}; default crop: {}; {} masked area(s)",
-        rect(raw.active_area),
-        raw.default_crop.map_or("none".to_owned(), rect),
-        raw.masked_areas.len()
-    );
-    match &raw.cfa {
-        Some(cfa) => {
-            let rows: Vec<String> = cfa
-                .colors
-                .chunks(cfa.width as usize)
-                .map(|row| row.iter().map(|&c| cfa_letter(c)).collect())
-                .collect();
-            println!("Mosaic: {}×{}, {}", cfa.width, cfa.height, rows.join(" "));
-        }
-        None => println!("Mosaic: none"),
-    }
-    let black = &raw.black_level;
-    println!(
-        "Levels: black {}×{} {:?}, white {:?}",
-        black.width, black.height, black.values, raw.white_levels
-    );
-    if let Some(masked) = raw.masked_black() {
-        println!(
-            "Black measured from the masked areas, as darktable measures it: {:?}",
-            masked.values
-        );
-    }
-    match &raw.white_balance {
-        Some(wb) => println!("White balance as shot: {wb:?}"),
-        None => println!("White balance as shot: none"),
-    }
-    match raw.iso {
-        Some(iso) => println!("ISO: {iso}"),
-        None => println!("ISO: none recorded"),
-    }
-    match raw.exposure_bias {
-        Some(ev) => println!("Exposure bias: {ev:+.2} EV"),
-        None => println!("Exposure bias: none recorded"),
-    }
-    if let Some(limit) = raw.linear_response_limit {
-        println!("Linear response limit: {limit}");
-    }
-    for matrix in &raw.color_matrices {
-        println!(
-            "XYZ to camera ({:?}): {:?}",
-            matrix.illuminant, matrix.xyz_to_camera
-        );
-    }
-    let (min, max) = match &raw.pixels {
-        Pixels::U16(values) => {
-            let (min, max) = values
-                .iter()
-                .fold((u16::MAX, 0), |(lo, hi), &v| (lo.min(v), hi.max(v)));
-            (f64::from(min), f64::from(max))
-        }
-        Pixels::F32(values) => values.iter().fold((f64::MAX, f64::MIN), |(lo, hi), &v| {
-            (lo.min(f64::from(v)), hi.max(f64::from(v)))
-        }),
-    };
-    println!("Values: {min} to {max}");
-    println!("Read and decoded in {:.0} ms", decoded.as_secs_f64() * 1e3);
-    Ok(())
-}
-
-fn cfa_letter(color: CfaColor) -> char {
-    match color {
-        CfaColor::Red => 'R',
-        CfaColor::Green => 'G',
-        CfaColor::Blue => 'B',
-        CfaColor::Cyan => 'C',
-        CfaColor::Magenta => 'M',
-        CfaColor::Yellow => 'Y',
-        CfaColor::White => 'W',
-        CfaColor::FujiGreen => 'g',
-        CfaColor::Unknown => '?',
-    }
-}
-
-async fn show_gpu(engine: engine::Options) -> Result<()> {
-    // A backend this build lacks lists nothing: said before anything is listed.
-    gpu::check_backend(&engine.gpu)?;
-    // What the instance asks for, of what this build has: wgpu's primary set names Metal
-    // on every platform. wgpu says nothing of which of them loaded: one that did not lists
-    // no adapter.
-    let asked =
-        gpu::instance_descriptor(&engine.gpu).backends & wgpu::Instance::enabled_backend_features();
-    let variable = std::env::var(engine::BACKEND_VARIABLE).ok();
-    println!(
-        "{}",
-        backends_line(
-            asked,
-            engine.gpu.backend,
-            engine.sources[2],
-            variable.as_deref()
-        )
-    );
-    let adapters: Vec<wgpu::AdapterInfo> = gpu::adapters(&gpu::instance(&engine.gpu))
-        .await
-        .iter()
-        .map(wgpu::Adapter::get_info)
-        .collect();
-    print!("{}", adapter_lines(&adapters, gpu::power_preference()));
-
-    let gpu = GpuContext::new(&engine.gpu).await?;
-    let info = gpu.adapter.get_info();
-    let limits = gpu.device.limits();
-    const MIB: u64 = 1 << 20;
-    println!();
-    println!(
-        "Engine device: {} ({:?}, {:?})",
-        info.name, info.backend, info.device_type
-    );
-    if !info.driver.is_empty() {
-        println!("  Driver: {} {}", info.driver, info.driver_info);
-    }
-    println!("  Max buffer: {} MiB", limits.max_buffer_size / MIB);
-    println!(
-        "  Max storage buffer binding: {} MiB",
-        limits.max_storage_buffer_binding_size / MIB
-    );
-    Ok(())
-}
-
-/// The graphics APIs' names, as the app's Settings names them.
-fn api_name(backend: wgpu::Backend) -> &'static str {
-    match backend {
-        wgpu::Backend::Dx12 => "Direct3D 12",
-        wgpu::Backend::Vulkan => "Vulkan",
-        wgpu::Backend::Metal => "Metal",
-        wgpu::Backend::Gl => "OpenGL",
-        wgpu::Backend::BrowserWebGpu => "WebGPU",
-        wgpu::Backend::Noop => "none",
-    }
-}
-
-/// `gpu`'s line of the backends the engine's instance `asked` for, as this build has them,
-/// and why: `engine.backend`'s `chosen` value and where it came from, `from`, or
-/// `WGPU_BACKEND`'s text, `variable`, where it came first (decision 82).
-fn backends_line(
-    asked: wgpu::Backends,
-    chosen: gpu::Backend,
-    from: Source,
-    variable: Option<&str>,
-) -> String {
-    let every = [
-        wgpu::Backend::Dx12,
-        wgpu::Backend::Vulkan,
-        wgpu::Backend::Metal,
-        wgpu::Backend::Gl,
-        wgpu::Backend::BrowserWebGpu,
-    ];
-    let names: Vec<&str> = every
-        .into_iter()
-        .filter(|backend| asked.contains(wgpu::Backends::from(*backend)))
-        .map(api_name)
-        .collect();
-    let names = names.join(", ");
-    let why = match (from, variable) {
-        (Source::Variable(name), Some(text)) => format!("from {name}={text}"),
-        (from, _) => {
-            let chosen = match chosen {
-                gpu::Backend::Auto => "Automatic",
-                gpu::Backend::Dx12 => "Direct3D 12",
-                gpu::Backend::Vulkan => "Vulkan",
-            };
-            let source = match from {
-                Source::Default => "the default".to_owned(),
-                Source::File => "the settings file".to_owned(),
-                other => other.to_string(),
-            };
-            format!("{chosen}, from {source}")
-        }
-    };
-    format!("Backends asked for: {names} ({why})")
-}
-
-/// `gpu`'s list of `adapters`, in wgpu's order, each with its name, backend and kind, the
-/// one Automatic opens for `preference` marked, and the software adapter marked as CPU,
-/// which `--adapter cpu` opens; its own name kept, as this is a tool for finding out.
-fn adapter_lines(adapters: &[wgpu::AdapterInfo], preference: wgpu::PowerPreference) -> String {
-    let kinds: Vec<wgpu::DeviceType> = adapters.iter().map(|info| info.device_type).collect();
-    let automatic = gpu::automatic(&kinds, preference);
-    let mut text = String::from("Adapters:\n");
-    for (at, info) in adapters.iter().enumerate() {
-        let mut line = format!(
-            "  {} ({:?}, {:?})",
-            info.name, info.backend, info.device_type
-        );
-        if info.device_type == wgpu::DeviceType::Cpu {
-            line.push_str("  CPU, --adapter cpu");
-        }
-        if automatic == Some(at) {
-            line.push_str("  <- Automatic");
-        }
-        text.push_str(&line);
-        text.push('\n');
-    }
-    text
 }
 
 #[cfg(test)]
