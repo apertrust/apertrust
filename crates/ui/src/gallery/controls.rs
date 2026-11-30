@@ -147,7 +147,7 @@ pub(super) fn button_states(ui: &mut Ui, t: &Theme) {
 /// a click on it turning the tool on and off and never opening it; a tool every photo runs,
 /// its rocker fixed; and a utility's icon, a click on it the header's. Every title starts
 /// at one edge.
-pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
+pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
     const COLUMN: f32 = 84.0;
     let label = |ui: &mut Ui, text: &str| {
         ui.allocate_ui(vec2(COLUMN, t.sizes.control), |ui| {
@@ -229,7 +229,7 @@ pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
 
 /// Exposure, −4 to +4 EV, at its minimum, its default and its maximum, the marker in use
 /// whole and flush at the track's ends, and once more for the tests to drag.
-pub(super) fn slider_markers(ui: &mut Ui, demo: &mut Demo) {
+pub(super) fn slider_markers(ui: &mut Ui, demo: &mut ControlsDemo) {
     let names = [
         "Exposure, at its minimum",
         "Exposure, at its default",
@@ -278,14 +278,14 @@ pub(super) fn slider_warnings(ui: &mut Ui, t: &Theme) {
 
 /// A slider's sample state.
 #[derive(Clone, Debug)]
-pub(super) struct DemoSlider {
+struct DemoSlider {
     value: f64,
     default: f64,
     mark: Mark,
 }
 
 impl DemoSlider {
-    pub(super) fn new(value: f64, default: f64, mark: Mark) -> Self {
+    fn new(value: f64, default: f64, mark: Mark) -> Self {
         DemoSlider {
             value,
             default,
@@ -402,7 +402,7 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         ),
     ];
     for (i, (label, name, range, step, decimals, unit)) in rows.into_iter().enumerate() {
-        let sample = &demo.sliders[i];
+        let sample = &demo.controls.sliders[i];
         let mut row = SliderRow::new(label, sample.value, range)
             .name(name)
             .promise("The control's promise: what it changes and what it keeps. 0 = untouched.")
@@ -417,7 +417,7 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             3 => row.track(Track::temperature()).no_fill().quad(Quad {
                 icon: Icon::Pick,
                 name: "Pick a neutral on the photo",
-                active: demo.picking,
+                active: demo.controls.picking,
             }),
             4 => row.track(Track::hue()).no_fill(),
             7 => row.no_fill().enabled(false),
@@ -426,9 +426,9 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         };
         if let Some(action) = row.show(ui) {
             if action == SliderAction::Quad {
-                demo.picking = !demo.picking;
+                demo.controls.picking = !demo.controls.picking;
             }
-            demo.sliders[i].apply(action);
+            demo.controls.sliders[i].apply(action);
             demo.last = format!("{name}: {action:?}");
         }
     }
@@ -448,15 +448,17 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             .enabled(false)
             .show(ui);
         ui.add_space(t.spacing.l);
-        if let Some(i) = Segmented::new("Scale", &["Linear", "Log"], demo.scale).show(ui) {
-            demo.scale = i;
+        if let Some(i) = Segmented::new("Scale", &["Linear", "Log"], demo.controls.scale).show(ui) {
+            demo.controls.scale = i;
         }
     });
     ui.add_space(t.spacing.s);
     // Dropdown rows, Boxed as everywhere but tool panels; then the same rows Blended, as
     // tool panels draw them, at the Tools panel's width under a slider row whose value
     // their options end with, stacked as a section stacks rows.
-    ui.push_id("boxed", |ui| choices(ui, t, demo, ChoiceStyle::Boxed));
+    ui.push_id("boxed", |ui| {
+        choices(ui, t, &mut demo.controls, ChoiceStyle::Boxed)
+    });
     ui.add_space(t.spacing.s);
     let column = t.sizes.tools_panel - 2.0 * t.spacing.l;
     ui.push_id("blended", |ui| {
@@ -467,29 +469,37 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 .decimals(2)
                 .unit(EV)
                 .show(ui);
-            choices(ui, t, demo, ChoiceStyle::Blended);
+            choices(ui, t, &mut demo.controls, ChoiceStyle::Blended);
         });
     });
     ui.add_space(t.spacing.s);
     // A segmented row in a tool: the options across the width, with no label.
-    if let Some(i) = Segmented::new("Retouch tool", &["Heal", "Clone", "AI erase"], demo.tool)
-        .full_width()
-        .show(ui)
+    if let Some(i) = Segmented::new(
+        "Retouch tool",
+        &["Heal", "Clone", "AI erase"],
+        demo.controls.tool,
+    )
+    .full_width()
+    .show(ui)
     {
-        demo.tool = i;
+        demo.controls.tool = i;
     }
     // A segmented row with an option disabled, its reason the tooltip: an edit from a raw
     // holding Automatic on an image that is not one, Manual still to choose; then, with
     // Manual chosen there, nothing left to choose: it stays as drawn anywhere, only
     // Automatic disabled.
     let automatic = [(1, "Automatic needs a raw photo's histogram")];
-    if let Some(i) = Segmented::new("Mode, pasted", &["Manual", "Automatic"], demo.exposure_mode)
-        .full_width()
-        .promise("Manual sets the exposure by hand.")
-        .disabled_options(&automatic)
-        .show(ui)
+    if let Some(i) = Segmented::new(
+        "Mode, pasted",
+        &["Manual", "Automatic"],
+        demo.controls.exposure_mode,
+    )
+    .full_width()
+    .promise("Manual sets the exposure by hand.")
+    .disabled_options(&automatic)
+    .show(ui)
     {
-        demo.exposure_mode = i;
+        demo.controls.exposure_mode = i;
     }
     Segmented::new("Mode, not a raw", &["Manual", "Automatic"], 0)
         .full_width()
@@ -497,13 +507,13 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         .show(ui);
     // A boolean's row, live with the photo's value after its label, and disabled off and
     // on, as on a photo that records no camera bias.
-    if let Some(on) = ToggleRow::new("Use camera bias", demo.camera_bias)
+    if let Some(on) = ToggleRow::new("Use camera bias", demo.controls.camera_bias)
         .name("Use the camera's exposure bias")
         .value("−⅔ EV")
         .promise("Undoes the exposure compensation set on the camera.")
         .show(ui)
     {
-        demo.camera_bias = on;
+        demo.controls.camera_bias = on;
     }
     ToggleRow::new("Use camera bias", true)
         .name("Use the camera's exposure bias, no bias recorded")
@@ -575,8 +585,8 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             fill: SwatchFill::Spectrum,
         },
     ];
-    if let Some(i) = Swatches::new("Colour range", &swatches, demo.range).show(ui) {
-        demo.range = i;
+    if let Some(i) = Swatches::new("Colour range", &swatches, demo.controls.range).show(ui) {
+        demo.controls.range = i;
     }
     ui.add_space(t.spacing.s);
     curves(ui, t, demo);
@@ -605,7 +615,7 @@ type GroupRow = (
 /// each cut at its end, and narrower still share less. Blended, as in a tool panel, the
 /// controls have the kept marker, the first kept, and the preset row, which stores
 /// nothing, has none.
-fn choices(ui: &mut Ui, t: &Theme, demo: &mut Demo, style: ChoiceStyle) {
+fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) {
     let blended = style == ChoiceStyle::Blended;
     let marked = |row: Choice<'static>, mark: Mark| {
         if blended { row.mark(mark) } else { row }
@@ -727,10 +737,10 @@ fn groups(ui: &mut Ui, demo: &mut Demo) {
             .show(ui);
     });
     for (g, (title, rows)) in GROUPS.iter().enumerate() {
-        let sliders = &mut demo.group_sliders[2 * g..2 * g + 2];
+        let sliders = &mut demo.controls.group_sliders[2 * g..2 * g + 2];
         let set = sliders.iter().filter(|s| s.value != s.default).count();
         let mut changed = None;
-        let toggled = CollapsibleGroup::new(title, demo.groups[g])
+        let toggled = CollapsibleGroup::new(title, demo.controls.groups[g])
             .set(set)
             .show(ui, |ui| {
                 for (i, ((label, name, range, decimals, unit), sample)) in
@@ -755,7 +765,7 @@ fn groups(ui: &mut Ui, demo: &mut Demo) {
             demo.last = format!("{}: {action:?}", rows[i].1);
         }
         if toggled {
-            demo.groups[g] = !demo.groups[g];
+            demo.controls.groups[g] = !demo.controls.groups[g];
             demo.last = format!("{title}: toggled");
         }
     }
@@ -777,4 +787,72 @@ fn groups(ui: &mut Ui, demo: &mut Demo) {
     CollapsibleGroup::new("Show curve", false)
         .disabled("Coming in a later version")
         .show(ui, |_| {});
+}
+
+/// The controls' sample values, one of each state the wireframe draws.
+#[derive(Clone, Debug)]
+pub(super) struct ControlsDemo {
+    sliders: Vec<DemoSlider>,
+    picking: bool,
+    scale: usize,
+    adaptation: usize,
+    /// The Blended Adaptation's kept marker, as a tool's choice has one.
+    adaptation_mark: Mark,
+    /// White balance's Mode, a preset row: none of its options while the light is the
+    /// user's own, the box then showing Custom.
+    mode: Option<usize>,
+    tool: usize,
+    /// Exposure's Mode switch, pasted as Automatic onto an image that is not a raw.
+    exposure_mode: usize,
+    camera_bias: bool,
+    /// The collapsible groups ([`GROUPS`]): which are open, and their sliders' values,
+    /// two to a group.
+    groups: [bool; 3],
+    group_sliders: Vec<DemoSlider>,
+    range: usize,
+    /// The slider markers' rows: Exposure at its minimum, its default, its maximum, and
+    /// one for the snapshot tests to drag.
+    markers: [f64; 4],
+    /// The header slots' tool, on or off by its rocker, and the two sections, open or not.
+    rocker_on: bool,
+    slot_open: [bool; 2],
+}
+
+impl Default for ControlsDemo {
+    fn default() -> Self {
+        ControlsDemo {
+            sliders: vec![
+                DemoSlider::new(0.42, 0.0, Mark::Auto),
+                DemoSlider::new(12.0, 0.0, Mark::Kept),
+                DemoSlider::new(0.0, 0.0, Mark::None),
+                DemoSlider::new(5600.0, 5600.0, Mark::None),
+                DemoSlider::new(215.0, 0.0, Mark::Kept),
+                DemoSlider::new(-100.0, 0.0, Mark::None),
+                DemoSlider::new(100.0, 0.0, Mark::None),
+                DemoSlider::new(18.0, 18.0, Mark::None),
+                DemoSlider::new(1600.0, 1600.0, Mark::None),
+            ],
+            picking: false,
+            scale: 0,
+            adaptation: 0,
+            adaptation_mark: Mark::Kept,
+            mode: None,
+            tool: 0,
+            exposure_mode: 1,
+            camera_bias: true,
+            groups: [false, false, true],
+            group_sliders: vec![
+                DemoSlider::new(0.0, 0.0, Mark::None),
+                DemoSlider::new(100.0, 100.0, Mark::None),
+                DemoSlider::new(1.0, 1.0, Mark::None),
+                DemoSlider::new(-0.05, 0.0, Mark::Kept),
+                DemoSlider::new(20.0, 0.0, Mark::Kept),
+                DemoSlider::new(50.0, 50.0, Mark::None),
+            ],
+            range: 0,
+            markers: [-4.0, 0.0, 4.0, 1.28],
+            rocker_on: true,
+            slot_open: [false; 2],
+        }
+    }
 }

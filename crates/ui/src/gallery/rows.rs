@@ -880,3 +880,24 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
         }
     });
 }
+
+/// The rows' sample state.
+#[derive(Clone, Debug)]
+pub(super) struct RowsDemo {
+    /// The line rows' Reverse all, which dims Set from above while on.
+    pub(super) reverse_all: bool,
+    /// The fields row's width and height in pixels.
+    pub(super) fields: [f64; 2],
+    /// The Settings controls' values.
+    pub(super) settings: SettingsDemo,
+}
+
+impl Default for RowsDemo {
+    fn default() -> Self {
+        RowsDemo {
+            reverse_all: false,
+            fields: [2048.0, 1365.0],
+            settings: SettingsDemo::default(),
+        }
+    }
+}
