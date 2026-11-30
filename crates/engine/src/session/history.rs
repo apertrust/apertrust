@@ -1471,7 +1471,7 @@ impl PhotoHistory {
 /// source and note (`docs/history.md`, What makes a step): a client's plain commands are
 /// of source You, and a `Step` holding any command but `SetControl { done: false }` is of
 /// its own.
-fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
+pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
     match command {
         Command::SetControl { done, .. } => done.then_some((StepSource::You, None)),
         Command::ResetControl { .. }
@@ -1492,7 +1492,39 @@ fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
             note,
             commands,
         } if commands.iter().any(|command| !goes_on(command)) => Some((*source, note.clone())),
-        _ => None,
+        // A `Step` of a gesture's changes alone goes on with it.
+        Command::Step { .. } => None,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::CancelGesture { .. }
+        | Command::Set { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
     }
 }
 
@@ -1515,12 +1547,49 @@ fn take_state(edit: &mut Edit, from: &Edit, entries: &[Entry]) {
 /// What `command` resets, the edit or a tool, or a `Step`'s commands in turn: a tool the
 /// history leaves not applied it applies, the edit's every tool (decision 78), and is a
 /// step though it moves no value.
-fn resets(command: &Command) -> Vec<Wrote> {
+pub(super) fn resets(command: &Command) -> Vec<Wrote> {
     match command {
         Command::Reset => vec![Wrote::All],
         Command::ResetTool { tool } => vec![Wrote::Tool(tool.clone())],
         Command::Step { commands, .. } => commands.iter().flat_map(resets).collect(),
-        _ => Vec::new(),
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::SetControl { .. }
+        | Command::ResetControl { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => Vec::new(),
     }
 }
 
@@ -1541,18 +1610,108 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
             source,
             note,
             commands,
-        } if commands.iter().all(goes_on) => match commands.last()? {
-            Command::SetControl { tool, .. } => Some((tool, *source, note.as_ref())),
-            _ => None,
-        },
-        _ => None,
+        } if commands.iter().all(goes_on) => {
+            let Command::SetControl { tool, .. } = commands.last()? else {
+                return None;
+            };
+            Some((tool, *source, note.as_ref()))
+        }
+        // A completed change, or a `Step` holding one.
+        Command::SetControl { done: true, .. }
+        | Command::Step { .. }
+        | Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Reset
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
+    }
+}
+
+/// Whether `command`, no change of a gesture ([`gesture_of`]), leaves the gesture under way
+/// as it was: a cancel, which puts it back itself, and a retried save.
+pub(super) fn keeps_gesture(command: &Command) -> bool {
+    match command {
+        Command::CancelGesture { .. } | Command::RetrySave => true,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::SetControl { .. }
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Reset
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => false,
     }
 }
 
 /// Whether `command` writes `tool`: names it, or, as `Reset`, writes every tool. An
 /// `Enable` is left out, so a `Step` turning a tool on or off never takes in a gesture on
 /// it: it never merges with a control's change (decision 115).
-fn writes(command: &Command, tool: &str) -> bool {
+pub(super) fn writes(command: &Command, tool: &str) -> bool {
     match command {
         Command::SetControl { tool: named, .. }
         | Command::ResetControl { tool: named, .. }
@@ -1561,14 +1720,47 @@ fn writes(command: &Command, tool: &str) -> bool {
         | Command::Keep { tool: named, .. }
         | Command::ApplyPreset { tool: named, .. } => named == tool,
         Command::Reset => true,
-        _ => false,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Set { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => false,
     }
 }
 
 /// What `command` writes: the tool it names, the operation a `Set` names, or every tool
 /// and operation for `Reset`; nothing for any other, a `Step`'s left to
 /// [`Engine::apply_step`], which knows which of its commands changed the edit.
-fn wrote(command: &Command) -> Vec<Wrote> {
+pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
     match command {
         Command::SetControl { tool, .. }
         | Command::ResetControl { tool, .. }
@@ -1579,7 +1771,38 @@ fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::ApplyPreset { tool, .. } => vec![Wrote::Tool(tool.clone())],
         Command::Set { operation, .. } => vec![Wrote::Operation(operation.clone())],
         Command::Reset => vec![Wrote::All],
-        _ => Vec::new(),
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::CancelGesture { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => Vec::new(),
     }
 }
 
@@ -1588,7 +1811,7 @@ fn wrote(command: &Command) -> Vec<Wrote> {
 /// names, or a `Step`'s one command's; `None` for a change of several, as a `Step` of
 /// several commands, or of none, as a tool reset, a tool's values set whole, a keep, a
 /// `Set` or `Reset`.
-fn target(command: &Command) -> Option<Target> {
+pub(super) fn target(command: &Command) -> Option<Target> {
     match command {
         Command::SetControl { tool, control, .. } | Command::ResetControl { tool, control } => {
             Some(Target::Control {
@@ -1605,24 +1828,90 @@ fn target(command: &Command) -> Option<Target> {
             [command] => target(command),
             _ => None,
         },
-        _ => None,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::Set { .. }
+        | Command::Reset
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
     }
 }
 
 /// Whether a `Step` may hold `command`: the edit's own commands alone.
-fn in_step(command: &Command) -> bool {
-    matches!(
-        command,
+pub(super) fn in_step(command: &Command) -> bool {
+    match command {
         Command::SetControl { .. }
-            | Command::ResetControl { .. }
-            | Command::ResetTool { .. }
-            | Command::SetTool { .. }
-            | Command::Enable { .. }
-            | Command::Keep { .. }
-            | Command::ApplyPreset { .. }
-            | Command::Set { .. }
-            | Command::Reset
-    )
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Set { .. }
+        | Command::Reset => true,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::CancelGesture { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Step { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::Picker(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => false,
+    }
 }
 
 impl Engine {
@@ -1697,8 +1986,8 @@ impl Engine {
                 };
                 (gesture.as_ref().is_some_and(takes_in), false)
             }
-            (Command::CancelGesture { .. } | Command::RetrySave, None) => (false, true),
-            _ => (false, false),
+            // Any other, no change of a gesture, ends it, but a cancel or a retried save.
+            (command, None) => (false, keeps_gesture(command)),
         };
         // The gesture's own step: of the source and note of the change that began it.
         let ended = gesture.map(|(_, source, note)| (source, note));
