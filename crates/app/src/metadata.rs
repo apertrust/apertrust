@@ -1485,7 +1485,7 @@ impl UtilityTool for Metadata {
                     checked: Ok(holds(preset)),
                 })
                 .collect();
-            let title = words.text(&format!("section-{ID}"));
+            let title = crate::tool_panel::tool_title(words, ID);
             let own = (presets::read_settings(&menu.folder, ID).into_iter())
                 .map(|preset| Line {
                     item: PresetItem::Apply(preset.name.clone()),

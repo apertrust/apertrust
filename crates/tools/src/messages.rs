@@ -611,6 +611,11 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     ids
 }
 
+/// A utility's title: `section-<utility>`, as Export's.
+pub fn utility_title(utility: &str) -> String {
+    format!("section-{utility}")
+}
+
 /// A utility's own ↺'s name (`Reset::Own`): `<utility>-reset`, as Export's.
 pub fn utility_reset(utility: &str) -> String {
     format!("{utility}-reset")

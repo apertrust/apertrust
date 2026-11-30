@@ -131,7 +131,7 @@ pub fn layout_items(
         };
         if !can {
             let mut args = Args::new();
-            args.set("tool", crate::tool_panel::header::title(&tr, tool));
+            args.set("tool", crate::tool_panel::tool_title(&tr, tool));
             args.set("list", list);
             moves = moves.tip(tr.text_with(why, Some(&args)));
         }
@@ -141,7 +141,7 @@ pub fn layout_items(
     if let Some(hide) = item(ActionId::SECTION_HIDE) {
         let tip = if placing.removable {
             let mut args = Args::new();
-            args.set("tool", crate::tool_panel::header::title(&tr, tool));
+            args.set("tool", crate::tool_panel::tool_title(&tr, tool));
             tr.text_with("section-hide-tip", Some(&args))
         } else {
             tr.text("section-hide-export")

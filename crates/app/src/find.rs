@@ -37,19 +37,10 @@ use apertrust_ui::i18n::fold;
 use apertrust_ui::{Locale, Translator};
 
 use crate::layout;
+use crate::tool_panel::title_message;
 
 /// The title's attribute that holds a tool's other words.
 const SEARCH: &str = "search";
-
-/// The message of `tool`'s title: a processing tool's `tool-<id>-title`, a utility's
-/// `section-<id>`.
-pub fn title(tool: &str) -> String {
-    if layout::processing(tool) {
-        apertrust_tools::messages::title(tool)
-    } else {
-        format!("section-{tool}")
-    }
-}
 
 /// The words every tool of the Tools panel is found by in one language, folded, in the
 /// order ties are listed in.
@@ -83,7 +74,7 @@ impl Index {
         let tools = ids
             .into_iter()
             .map(|id| {
-                let message = title(id);
+                let message = title_message(id);
                 let search = words.attribute(&message, SEARCH).unwrap_or_default();
                 let others = std::iter::once(english.text(&message))
                     .chain(search.split('|').map(str::to_owned))
@@ -221,7 +212,7 @@ mod tests {
         for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
             let words = Translator::new(locale);
             for id in layout::known() {
-                let search = words.attribute(&title(id), SEARCH);
+                let search = words.attribute(&title_message(id), SEARCH);
                 assert!(
                     search.is_some_and(|s| !s.trim().is_empty()),
                     "{}: {id} has no .search",

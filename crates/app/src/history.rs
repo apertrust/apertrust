@@ -2028,7 +2028,7 @@ fn definition(tools: &[&dyn ProcessingTool], id: &str) -> Option<&'static Proces
 /// A tool's title, or the stored name of one the app does not know.
 fn title(tools: &[&dyn ProcessingTool], id: &str, tr: &Translator) -> String {
     match known(tools, id) {
-        Some(id) => tr.text(&messages::title(id)),
+        Some(id) => crate::tool_panel::tool_title(tr, id),
         None => id.to_owned(),
     }
 }

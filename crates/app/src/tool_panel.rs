@@ -71,7 +71,8 @@
 use std::collections::BTreeMap;
 
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
-use apertrust_tools::{Controls, Track};
+use apertrust_tools::{Controls, Track, messages};
+use apertrust_ui::Translator;
 use apertrust_ui::components::{self as parts, PickerAction};
 use eframe::egui;
 
@@ -84,6 +85,20 @@ pub mod page;
 pub mod picker_rows;
 pub mod processing;
 pub mod utility;
+
+/// The message of the tool or utility `id`'s title: a utility's `section-<id>`, a
+/// processing tool's `tool-<id>-title`.
+pub fn title_message(id: &str) -> String {
+    match apertrust_tools::utility::utility(id) {
+        Some(_) => messages::utility_title(id),
+        None => messages::title(id),
+    }
+}
+
+/// The title of the tool or utility `id`, in `words`.
+pub fn tool_title(words: &Translator, id: &str) -> String {
+    words.text(&title_message(id))
+}
 
 /// What the user did to a tool's section this frame.
 #[derive(Debug, Clone, PartialEq)]

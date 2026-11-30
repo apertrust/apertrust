@@ -7063,3 +7063,11 @@ fn a_hue_curve_whose_tool_panics_draws_no_curve_and_moves_nothing() {
         harness.state().changes
     );
 }
+
+#[test]
+fn a_tool_s_title_is_its_own_message_a_utility_s_its_section_s() {
+    let words = Translator::new(Locale::EnGb);
+    assert_eq!(tool_title(&words, "exposure"), "Exposure");
+    assert_eq!(tool_title(&words, "export"), "Export");
+    assert_eq!(title_message("history"), "section-history");
+}

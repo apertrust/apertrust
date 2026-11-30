@@ -571,10 +571,10 @@ fn about(words: &Translator, definition: &ToolDefinition) -> Option<parts::About
     (words.has(&messages::description(id))).then(|| tool_panel::header::about(words, id, None))
 }
 
-/// The utility `definition`'s title, `section-<id>`, its ↺'s name, and its presets
-/// button's name where it has one, else empty.
+/// The utility `definition`'s title, its ↺'s name, and its presets button's name where it
+/// has one, else empty.
 fn titles(words: &Translator, definition: &ToolDefinition) -> [String; 3] {
-    let title = words.text(&format!("section-{}", definition.id));
+    let title = words.text(&messages::utility_title(definition.id));
     let reset = tool_panel::header::reset_name(words, definition, &title);
     let name = if definition.presets {
         words.text(&messages::utility_presets(definition.id))

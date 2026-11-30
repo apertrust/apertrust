@@ -49,7 +49,7 @@ use apertrust_library::listing::browser_order;
 use apertrust_library::presets::{Stored, builtin_styles};
 use apertrust_library::sidecar::same_style;
 use apertrust_tools::utility::UtilityDefinition;
-use apertrust_tools::{ProcessingTool, ToolValues, Widget, messages};
+use apertrust_tools::{ProcessingTool, ToolValues, Widget};
 use apertrust_ui::components::settings::Search;
 use apertrust_ui::components::{context_click, menu_asked, menu_of};
 use apertrust_ui::i18n::Args;
@@ -1064,11 +1064,6 @@ pub fn pressed(pressed: &Pressed) -> Option<Action> {
         Pressed::Own(id) if id == MODE_REPLACE => Some(Action::Mode(StyleMode::Replace)),
         _ => None,
     }
-}
-
-/// The title of the tool `id`, as a style's tooltip names it.
-pub fn title(words: &Translator, id: &str) -> String {
-    words.text(&messages::title(id))
 }
 
 #[cfg(test)]
