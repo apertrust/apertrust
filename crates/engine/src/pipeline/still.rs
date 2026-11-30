@@ -141,6 +141,10 @@ impl Pipeline {
     /// live pipe holds at the same keys, reading both in place ([`Sources`]). Its own
     /// working buffers, scratch, uniforms and tables keep it from writing anything of the
     /// live pipe's. Nothing is submitted here. `budget` bounds the bytes it makes.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one still recorded step by step, from the live pipe's cache point to the thumbnail"
+    )]
     pub(crate) async fn still(
         &mut self,
         gpu: &GpuContext,

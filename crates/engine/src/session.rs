@@ -2079,6 +2079,10 @@ impl Session {
         clippy::too_many_arguments,
         reason = "`start`'s, and the raws a test puts in their place"
     )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the session thread and its loop; #876 moves it into session/handle.rs"
+    )]
     pub(crate) fn spawn(
         gpu: GpuContext,
         operations: &'static [&'static dyn Operation],
@@ -4293,6 +4297,10 @@ impl Engine {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one turn of the engine; #891 gives it one rule for the photos a command reaches and a turn accumulator"
+    )]
     fn apply_batch(&mut self, batch: Vec<(Instant, Command)>) -> Vec<Event> {
         let Some(&(since, _)) = batch.first() else {
             return Vec::new();
@@ -5030,6 +5038,10 @@ impl Engine {
 
     /// Applies one command to the open photo's edit as it stands, once
     /// [`Self::edit_command`] has let it through and followed the gesture through it.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per edit command: the session's classifier, kept whole"
+    )]
     fn apply_command(&mut self, command: Command) -> Result<Effect, SessionError> {
         let (changed, completes) = match command {
             Command::SetControl {
@@ -6220,6 +6232,10 @@ impl Engine {
     /// subfolders asked for before it. An open outside [`Self::tree`] becomes the tree's
     /// root, whose whole tree is walked ([`Self::walk_tree`]); the root opened again is
     /// walked again; a folder inside it keeps the tree and its walk.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per library command; #887 moves it into session/library.rs"
+    )]
     fn library(&mut self, command: LibraryCommand, events: &mut Vec<Event>) {
         let source = match command {
             LibraryCommand::Thumbnails { photos, size } => {
@@ -7234,6 +7250,10 @@ impl Engine {
 
     /// [`Self::render`]'s one try, measuring at the tool picker's operation with
     /// `probe`; `reduced` says whether a reduction there went into its submission.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one try at a frame, step by step; #887 moves it into session/render.rs"
+    )]
     fn render_frame(
         &mut self,
         since: Instant,
@@ -7920,6 +7940,10 @@ impl Open {
         Some(changed)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "every control's value, tool by tool; #887 moves it into session/values.rs"
+    )]
     fn values(
         &mut self,
         operations: &[&dyn Operation],
@@ -18317,6 +18341,10 @@ mod tests {
         /// keep the source raws and sidecars untouched.
         #[test]
         #[ignore = "needs 24 MP and 61 MP raws on the timing machine"]
+        #[expect(
+            clippy::too_many_lines,
+            reason = "one timing run, step by step; moves out with the tests by #871"
+        )]
         fn time_rendered_thumbnails() {
             let haze = std::env::var_os("APERTRUST_THUMBNAIL_HAZE").is_some();
             let paths = std::env::split_paths(

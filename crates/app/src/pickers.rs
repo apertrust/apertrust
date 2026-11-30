@@ -1077,6 +1077,10 @@ pub struct PhotoPicked {
 /// this frame. Its node takes the focus where asked ([`focus_photo`]); Esc's `Off` gives
 /// it back to the picker's button. The pointer over it is the crosshair, the move pointer
 /// while an area is dragged.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the picker's marks over the photo with their pointer and keys, in the order egui needs them"
+)]
 pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
     let ctx = ui.ctx().clone();
     let id = photo_id();

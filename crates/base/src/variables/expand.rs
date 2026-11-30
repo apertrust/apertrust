@@ -138,6 +138,10 @@ fn substring(text: &str, offset: i64, length: Option<i64>) -> String {
 }
 
 /// A variable's value before its operation: `_get_base_value`'s branch for its name.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per variable, as darktable's _get_base_value branches"
+)]
 fn base_value(variable: &Variable, values: &Values) -> String {
     let now = &values.now;
     // darktable rebuilds the photo's time from whole seconds (`dt_datetime_img_to_gdatetime`)

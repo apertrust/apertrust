@@ -553,6 +553,10 @@ impl Settings {
     /// Sets in `store` what differs from the app's reading of it ([`Settings::read`]). A
     /// setting `--conf` gives that the user changed, as the scale by its keys, is offered
     /// each frame and refused by the store, so the file keeps its own value.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one write per setting, field for field; #882 writes the window places once"
+    )]
     fn write(&self, store: &mut Store) {
         let (s, was) = (self, &Settings::read(store));
         if s.theme != was.theme {
@@ -1996,6 +2000,7 @@ mod tests {
     /// tables, never the schema's. A file of every key read back writes the same bytes, and
     /// a change to one leaves every other line as it was.
     #[test]
+    #[expect(clippy::too_many_lines, reason = "one scenario, step by step")]
     fn every_key_is_written_byte_for_byte_as_before() {
         let folder = Folder::new("every-key");
         change(&folder, &everything());

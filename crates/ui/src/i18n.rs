@@ -1254,6 +1254,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "a table: every message, every locale, with a value for each argument"
+    )]
     fn every_message_formats_without_errors() {
         for locale in Locale::ALL {
             let bundle = bundle(locale);

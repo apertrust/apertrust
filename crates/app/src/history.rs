@@ -1471,6 +1471,10 @@ struct Clicked {
 /// tool ([`eye_button`]), its tool's name struck through in `text_secondary` while the
 /// session reports it `hidden`. Returns what a click, or Enter, asked for, the eye held, and
 /// a step's menu asked for ([`step_menu`]).
+#[expect(
+    clippy::too_many_lines,
+    reason = "one History line's drawing and its input, in the order egui needs them"
+)]
 fn line_row(
     ui: &mut egui::Ui,
     id: egui::Id,

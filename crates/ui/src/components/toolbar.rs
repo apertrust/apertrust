@@ -912,6 +912,10 @@ impl<'a> Toolbar<'a> {
         drawn
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the Toolbar's drawing and its input, in the order egui needs them"
+    )]
     pub fn show(mut self, ui: &mut Ui) -> Option<ToolbarAction> {
         let mut well = self.cursors.take();
         let t = theme(ui.ctx());

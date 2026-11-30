@@ -141,6 +141,10 @@ fn places() -> Places {
 
 /// At least one value of every command a client sends, and of every variant of the
 /// commands it carries.
+#[expect(
+    clippy::too_many_lines,
+    reason = "declarations of data: a sample of every command"
+)]
 pub(super) fn every_command() -> Vec<Command> {
     let tool = || "exposure".to_owned();
     let set = Command::SetControl {
@@ -545,6 +549,10 @@ fn session_error(error: SessionError) -> Event {
 
 /// At least one value of every event but a frame, and of every variant of the events and
 /// errors it carries.
+#[expect(
+    clippy::too_many_lines,
+    reason = "declarations of data: a sample of every event"
+)]
 fn every_event() -> Vec<Event> {
     let mut image = apertrust_tools::testing::image();
     let mut counts = vec![0; RAW_HISTOGRAM_BINS];
@@ -1891,6 +1899,10 @@ fn values_are_due_through_the_last_command_that_reports_them() {
 /// Each command's access, as `docs/session-protocol.md`'s Commands table gives it: every
 /// command, by its content where that decides it.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a table: every command's access, as docs/session-protocol.md lists it"
+)]
 fn every_command_states_its_access() {
     let tool = || "exposure".to_owned();
     let tool_picker = PickerRef::Tool {

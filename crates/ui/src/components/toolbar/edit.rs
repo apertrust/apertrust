@@ -215,6 +215,10 @@ struct Slot<'e> {
     width: f32,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the Toolbar's customise mode, its drawing and its input in the order egui needs them"
+)]
 pub(super) fn show(
     toolbar: &Toolbar<'_>,
     edit: Customising,

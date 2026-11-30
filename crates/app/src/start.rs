@@ -206,6 +206,10 @@ fn short_version(version: &str) -> &str {
 
 /// Draws the start window over the whole of `ui`'s window: `recents`, newest first, `list`
 /// the one chosen, as `shown` says. Returns what the person asked for, in order.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the start window's drawing and its input, in the order egui needs them"
+)]
 pub fn show(
     ui: &mut egui::Ui,
     recents: &[Recent<'_>],

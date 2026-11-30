@@ -780,6 +780,10 @@ impl Theme {
 
     /// Checks the theme for readable text and controls, for a menu's chosen line that
     /// shows, for a neutral surround, and for a slider row tall enough for its parts.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one check per rule a theme holds to, in order"
+    )]
     pub fn check(&self) -> Vec<Issue> {
         let c = &self.colors;
         let pairs = [

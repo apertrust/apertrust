@@ -805,6 +805,10 @@ impl Mirror {
 
     /// Takes in one event, but for one an earlier open left on its way while another opens
     /// ([`PhotoState::stale`]), and returns what the app owes in reply.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per event; #890 gives each fact its part, which apply then delegates to"
+    )]
     pub fn apply(&mut self, event: Event) -> Vec<Reaction> {
         let mut reactions = Vec::new();
         // An open that failed selected nothing, stale or not: its own ask stops showing.

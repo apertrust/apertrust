@@ -1839,6 +1839,10 @@ fn filmicrgb_settings(xmp: &str) -> Result<filmicrgb::Settings> {
     filmicrgb_from_params(params.version, &params.bytes)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's filmicrgb params, every version's fields in order; #875 moves it into ports/filmicrgb.rs"
+)]
 fn filmicrgb_from_params(version: u32, bytes: &[u8]) -> Result<filmicrgb::Settings> {
     use filmicrgb::{ColorScience, CurveType, Noise, Norm, Settings, SplineVersion};
     // Each version's size: 12 floats and an int, then 17, 18 or 18 floats and 7, 8, 10,

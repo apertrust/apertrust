@@ -513,6 +513,10 @@ impl<'a> GridCell<'a> {
     }
 
     /// Draws the cell in `rect`, of its [`GridCell::size`], as the widget `id`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     pub fn show_at(self, ui: &mut Ui, rect: Rect, id: Id) -> GridCellOutput {
         let t = theme(ui.ctx());
         let response = ui.interact(rect, id, Sense::click());

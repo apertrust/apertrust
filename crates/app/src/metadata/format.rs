@@ -151,6 +151,10 @@ impl Source<'_> {
 }
 
 /// The value of the row `id` of the photo in `source`, with what its tooltip adds.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per Metadata row, each row's value and tooltip"
+)]
 pub fn fact(id: &str, source: &Source<'_>) -> Shown {
     let exif = source.exif();
     let photo = &source.of;

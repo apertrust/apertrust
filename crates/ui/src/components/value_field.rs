@@ -157,6 +157,10 @@ impl<'a> ValueField<'a> {
 
     /// Draws the field filling `ui`'s width; returns its response and, when the user
     /// commits a new number, the value, snapped and within the range.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget's drawing and its input, in the order egui needs them"
+    )]
     pub fn show(self, ui: &mut Ui) -> (Response, Option<f64>) {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());

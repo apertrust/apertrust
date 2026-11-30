@@ -218,6 +218,10 @@ enum Outcome {
     clippy::too_many_arguments,
     reason = "the command's own and what the job hands every photo"
 )]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one import, photo by photo, step by step"
+)]
 pub(crate) fn import_in(
     import: u64,
     photos: &ImportPhotos,

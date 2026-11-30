@@ -2044,6 +2044,10 @@ impl ProcessingDefinition {
     /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own and turns
     /// on a picker of the tool, in Pick, no picker with two, on the Viewer alone, with no
     /// gestures and no amounts ([`ToolCursor`]).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one check per rule of a definition; #885 moves it and its helpers into definition/consistent.rs"
+    )]
     pub fn check(&self) -> Result<(), DefinitionError> {
         if !is_id(self.tool.id) {
             return Err(DefinitionError::Id(self.tool.id));

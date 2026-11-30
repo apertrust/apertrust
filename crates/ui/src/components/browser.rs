@@ -490,6 +490,10 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         self
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the Browser's drawing and its input, in the order egui needs them"
+    )]
     pub fn show(self, ui: &mut Ui) -> BrowserOutput {
         let t = theme(ui.ctx());
         let column = self.position.is_column();

@@ -379,6 +379,10 @@ fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Ite
     ]
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the app's start in order; #878 moves its launch and window parts into launch.rs and window.rs"
+)]
 fn main() -> eframe::Result {
     // When this start began, which its own command line's paths count as arriving at, for
     // the hand-offs joined with them (`instance::Join`).
@@ -4992,6 +4996,10 @@ impl Shell {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per Intent; #880 moves the dispatch into actions/dispatch.rs"
+    )]
     fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
             Intent::About => self.about.open(ctx),
@@ -5530,6 +5538,10 @@ impl App {
     /// settings say so. `launch` says whether it reopens what was open last, how it
     /// restarts, and what a start that did not finish has it say.
     #[allow(clippy::too_many_arguments, reason = "what the app is made of, once")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "App and Shell made once, field by field; shorter as #893 gives each concept one owner"
+    )]
     fn new(
         cc: &eframe::CreationContext<'_>,
         paths: Vec<PathBuf>,
@@ -7680,6 +7692,10 @@ impl App {
     /// The tab bar and the tab's sections, as the mirror's photo has them, which peek
     /// while `peek` holds ([`edit_tab`]). What the sections ask for is sent or applied once
     /// they are drawn. Returns the action of the tab clicked.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the tab bar and its sections, drawn then applied in egui's order; #889 moves it into shell/workspace.rs"
+    )]
     fn tools_panel(&mut self, ui: &mut egui::Ui, peek: bool) -> Option<ActionId> {
         let state = self.state_in_window(ui.ctx());
         self.shell.find_escape(ui.ctx(), &state);
@@ -8195,6 +8211,10 @@ impl App {
     /// The viewer bar, the photo and its caption. Returns the viewer bar's rectangle, a
     /// region for F6, and the action a choice in its right-click menu runs.
     /// `panel_resized`: the Tools panel's width or the Browser's rows changed this frame.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the Viewer's bar, photo and caption in egui's order; to split into the bar, the photo and its overlays by #900"
+    )]
     fn viewer(
         &mut self,
         ui: &mut egui::Ui,
@@ -10053,6 +10073,10 @@ fn context_popup(
 }
 
 impl eframe::App for App {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the frame: each panel in the order egui lays them out"
+    )]
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         if let Err(e) = apertrust_display::tag_window(frame, ColorSpace::Srgb)
             && !self.tag_failed
@@ -15059,6 +15083,7 @@ mod tests {
     /// which shows 0.2 to 0.8 across as its centre, and most move the photo 600 pixels, a
     /// tenth of it, on the way; each ends with the retained centre and the session's.
     #[test]
+    #[expect(clippy::too_many_lines, reason = "one scenario, step by step")]
     fn the_zoom_s_centre_carries_the_session_s() {
         type Steps = fn(&mut ZoomRun);
         let cases: [(&str, f32, Steps, (f32, f32)); 15] = [
@@ -25587,6 +25612,10 @@ mod tests {
     }
 
     /// The bench `size` points large, in `theme`, at `scale` pixels a point.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the bench's Shell, made field by field as App::new makes it; #896 drives the real frame instead"
+    )]
     fn bench_in(
         os: OperatingSystem,
         settings: &Settings,

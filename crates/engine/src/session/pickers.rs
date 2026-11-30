@@ -747,6 +747,10 @@ impl Engine {
     }
 
     /// [`PickerCommand::On`], and [`PickerCommand::Once`] as `start` says.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "turning one picker on, step by step (decision 79)"
+    )]
     fn picker_on(
         &mut self,
         picker: PickerRef,
