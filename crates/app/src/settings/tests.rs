@@ -19,10 +19,10 @@ use apertrust_ui::components::{Scale, Scope, SortKey};
 use eframe::egui::os::OperatingSystem;
 use toml::{Table, Value};
 
-use super::testing::Folder;
 use super::*;
 use crate::PANEL_WIDTHS;
 use crate::actions::{ActionId, Keymap, Shortcut};
+use crate::testing::settings::Folder;
 
 /// Settings with every field off its default.
 fn everything() -> Settings {

@@ -334,7 +334,7 @@ fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Dr
         })
         .build_ui_state(
             move |ui, state: &mut Drawn| {
-                let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
+                let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let mut cx = Context {
                     mirror: Some(&mirror),

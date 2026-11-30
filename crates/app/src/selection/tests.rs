@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::mirror::tests::mirror;
+use crate::testing::mirror::mirror;
 use apertrust_engine::session::library::Photo;
 use apertrust_engine::session::{Event, LibraryEvent, Selection, SessionError};
 use apertrust_ui::components::{Sort, SortKey};
@@ -767,7 +767,7 @@ fn previous_selection_then_a_command_that_tells_nothing_still_shows_its_photo() 
         PhotoState::Opening { path, open } if *path == at("a") && *open == previous));
     let opened = apertrust_engine::session::Photo {
         path: at("a"),
-        ..crate::mirror::tests::photo(previous)
+        ..crate::testing::mirror::photo(previous)
     };
     f.m.apply(Event::Opened(opened));
     assert!(matches!(&f.m.photo, PhotoState::Open(photo) if photo.open == previous));
@@ -897,7 +897,7 @@ fn next_and_previous_wait_for_what_invert_selected() {
 /// [`Folder::new`] opened as command 1.
 fn opened_a(f: &mut Folder, view_only: bool) {
     use apertrust_engine::sidecar::{Problem, Reason, ViewOnly};
-    let mut photo = crate::mirror::tests::photo(1);
+    let mut photo = crate::testing::mirror::photo(1);
     if view_only {
         photo.view_only = Some(ViewOnly {
             build: None,
@@ -1193,8 +1193,8 @@ fn edit_s_selection_items_rest_among_photos_alone_as_in_a_folder() {
         ..alone
     };
     assert_eq!(selectable(&f.m), opening);
-    f.m.apply(Event::Opened(crate::mirror::tests::photo(1)));
-    f.m.apply(Event::Values(crate::mirror::tests::report(0.0, 1)));
+    f.m.apply(Event::Opened(crate::testing::mirror::photo(1)));
+    f.m.apply(Event::Values(crate::testing::mirror::report(0.0, 1)));
     assert_eq!(selectable(&f.m), alone);
     f.told(&["a", "b", "c"], Some("a"));
     let every = Selectable {
@@ -1234,8 +1234,8 @@ fn edit_s_selection_items_act_over_photos_alone() {
     let mut f = Folder::new("a");
     f.alone(&["c", "a", "b"]);
     f.told(&["a"], Some("a"));
-    f.m.apply(Event::Opened(crate::mirror::tests::photo(1)));
-    let edited = crate::mirror::tests::report(0.5, 1);
+    f.m.apply(Event::Opened(crate::testing::mirror::photo(1)));
+    let edited = crate::testing::mirror::report(0.5, 1);
     f.m.apply(Event::Values(apertrust_engine::session::Values {
         edited: true,
         ..edited

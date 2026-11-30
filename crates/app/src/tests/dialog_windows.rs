@@ -38,11 +38,11 @@ fn a_job_the_user_started_opens_the_jobs_window_beside_a_dialog_and_a_system_job
     let mut dialogs = dialog_host::AppDialogs::new(host.clone());
     let ctx = egui::Context::default();
     let mut mirror = jobs::Mirror::new(None);
-    let ids = jobs::tests::ids(3);
+    let ids = crate::testing::jobs::ids(3);
 
     // A system job turns the spinner and shows in the window, if it is open; it opens
     // nothing.
-    let thumbnails = jobs::tests::added(ids[0], Queue::SystemBackground, None);
+    let thumbnails = crate::testing::jobs::added(ids[0], Queue::SystemBackground, None);
     let (show, view) = jobs_after(&mut mirror, &[thumbnails]);
     jobs::refresh(&view, Vec::new(), &mut dialogs, show, None, &ctx);
     assert_eq!(view.len(), 1);
@@ -54,7 +54,7 @@ fn a_job_the_user_started_opens_the_jobs_window_beside_a_dialog_and_a_system_job
         form: dialog_host::Form::Sheet,
         focused: true,
     });
-    let export = jobs::tests::added(ids[1], Queue::UserExport, Some(1));
+    let export = crate::testing::jobs::added(ids[1], Queue::UserExport, Some(1));
     let (show, view) = jobs_after(&mut mirror, &[export]);
     jobs::refresh(&view, Vec::new(), &mut dialogs, show, None, &ctx);
     let hosted = host.0.borrow();
@@ -64,7 +64,7 @@ fn a_job_the_user_started_opens_the_jobs_window_beside_a_dialog_and_a_system_job
     drop(hosted);
 
     // Another system job while it is open shows in it, and does not bring it forward.
-    let later = jobs::tests::added(ids[2], Queue::SystemForeground, None);
+    let later = crate::testing::jobs::added(ids[2], Queue::SystemForeground, None);
     let (show, view) = jobs_after(&mut mirror, &[later]);
     jobs::refresh(&view, Vec::new(), &mut dialogs, show, None, &ctx);
     let hosted = host.0.borrow();
@@ -80,8 +80,8 @@ fn the_spinner_opens_the_jobs_window_or_brings_it_to_the_front() {
     let mut dialogs = dialog_host::AppDialogs::new(host.clone());
     let ctx = egui::Context::default();
     let mut mirror = jobs::Mirror::new(None);
-    let id = jobs::tests::ids(1)[0];
-    let thumbnails = jobs::tests::added(id, Queue::SystemBackground, None);
+    let id = crate::testing::jobs::ids(1)[0];
+    let thumbnails = crate::testing::jobs::added(id, Queue::SystemBackground, None);
     let (_, view) = jobs_after(&mut mirror, &[thumbnails]);
 
     // Closed: a click opens it and it takes the focus.
@@ -142,11 +142,15 @@ fn view_jobs_opens_the_jobs_window_or_brings_it_forward_and_it_never_closes_itse
     let mut harness = dialogged(host.clone());
     harness.run();
     let ctx = harness.ctx.clone();
-    let ids = jobs::tests::ids(2);
+    let ids = crate::testing::jobs::ids(2);
     // An export that has finished: its row waits in the window, which is closed.
     let mirror = &mut harness.state_mut().jobs;
-    mirror.apply(&jobs::tests::added(ids[0], Queue::UserExport, Some(1)));
-    mirror.apply(&jobs::tests::ended(ids[0], State::Finished, None));
+    mirror.apply(&crate::testing::jobs::added(
+        ids[0],
+        Queue::UserExport,
+        Some(1),
+    ));
+    mirror.apply(&crate::testing::jobs::ended(ids[0], State::Finished, None));
 
     // Closed: View › Jobs opens it with the focus, the finished row in it.
     press_action(&mut harness, ActionId::SHOW_JOBS);
@@ -174,14 +178,18 @@ fn view_jobs_opens_the_jobs_window_or_brings_it_forward_and_it_never_closes_itse
     // Closed again, a new export opens it by itself, to close once that export ends...
     host.0.borrow_mut().jobs = None;
     let mirror = &mut harness.state_mut().jobs;
-    let show = mirror.apply(&jobs::tests::added(ids[1], Queue::UserExport, Some(2)));
+    let show = mirror.apply(&crate::testing::jobs::added(
+        ids[1],
+        Queue::UserExport,
+        Some(2),
+    ));
     assert_eq!(show, jobs::Show::Open);
     let view = mirror.view(&Translator::new(Locale::EnGb));
     let opened = mirror.opened();
     let dialogs = &mut harness.state_mut().dialogs;
     jobs::refresh(&view, opened, dialogs, show, None, &ctx);
     let mirror = &mut harness.state_mut().jobs;
-    mirror.apply(&jobs::tests::ended(ids[1], State::Finished, None));
+    mirror.apply(&crate::testing::jobs::ended(ids[1], State::Finished, None));
     let view = mirror.view(&Translator::new(Locale::EnGb));
     let dialogs = &mut harness.state_mut().dialogs;
     jobs::refresh(&view, Vec::new(), dialogs, jobs::Show::Update, None, &ctx);
@@ -201,8 +209,8 @@ fn closing_the_jobs_window_stops_no_job_and_a_later_user_job_opens_it_again() {
     harness.run();
     let ctx = harness.ctx.clone();
     let mut mirror = jobs::Mirror::new(None);
-    let ids = jobs::tests::ids(2);
-    let export = jobs::tests::added(ids[0], Queue::UserExport, Some(1));
+    let ids = crate::testing::jobs::ids(2);
+    let export = crate::testing::jobs::added(ids[0], Queue::UserExport, Some(1));
     let (show, view) = jobs_after(&mut mirror, &[export]);
     jobs::refresh(
         &view,
@@ -235,7 +243,7 @@ fn closing_the_jobs_window_stops_no_job_and_a_later_user_job_opens_it_again() {
         command: None,
     };
     assert_eq!(mirror.apply(&progress), jobs::Show::Update);
-    let import = jobs::tests::added(ids[1], Queue::UserForeground, Some(2));
+    let import = crate::testing::jobs::added(ids[1], Queue::UserForeground, Some(2));
     let (show, view) = jobs_after(&mut mirror, &[import]);
     jobs::refresh(
         &view,
@@ -269,8 +277,8 @@ fn the_jobs_window_opens_where_the_user_left_it_kept_in_settings() {
 
     // Opened again, there; the host keeps it on a screen or centres it.
     let mut mirror = jobs::Mirror::new(None);
-    let id = jobs::tests::ids(1)[0];
-    let export = jobs::tests::added(id, Queue::UserExport, Some(1));
+    let id = crate::testing::jobs::ids(1)[0];
+    let export = crate::testing::jobs::added(id, Queue::UserExport, Some(1));
     let (show, view) = jobs_after(&mut mirror, &[export]);
     let place = harness.state().shell.jobs_window;
     jobs::refresh(
@@ -294,7 +302,7 @@ fn the_jobs_window_opens_where_the_user_left_it_kept_in_settings() {
 
 #[test]
 fn the_jobs_window_s_place_reaches_the_file_when_quit_closes_it() {
-    let folder = settings::testing::Folder::new("jobs-window-quit");
+    let folder = crate::testing::settings::Folder::new("jobs-window-quit");
     let (mut keeper, kept) = Keeper::open(folder.storage());
     let mut shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Mac);
     let host = FakeHost::default();

@@ -104,8 +104,6 @@ use crate::task;
 
 mod alert_dialog;
 pub mod platform;
-#[cfg(test)]
-pub(crate) mod testing;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
 /// host. Each dialog's context has its own root viewport; this one names it to eframe's
@@ -2503,7 +2501,7 @@ mod tests {
     /// nothing, and the same view again changes nothing.
     #[test]
     fn settings_takes_storage_s_view_open_or_asked_for() {
-        let view = crate::storage::tests::sample();
+        let view = crate::testing::storage::sample();
         let (keeper, _) = Keeper::nowhere();
         let settings =
             || -> Box<dyn Dialog> { Box::new(settings_dialog::Settings::new(&keeper, false)) };

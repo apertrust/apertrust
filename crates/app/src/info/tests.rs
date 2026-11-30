@@ -25,9 +25,9 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-use crate::metadata::tests::photo;
 use crate::mirror::PhotoState;
 use crate::settings::Settings;
+use crate::testing::metadata::photo;
 use crate::tools::Head;
 
 /// The Lisbon photo with its white balance recorded as auto.
@@ -261,7 +261,7 @@ struct Scene {
 }
 
 fn scene(photo: Option<Photo>) -> Scene {
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     if let Some(photo) = photo {
         mirror.photo = PhotoState::Open(Box::new(photo));
     }
@@ -340,7 +340,9 @@ fn the_photo_left_stays_until_the_next_one_s_metadata() {
     state.mirror.apply(Event::Opened(left.clone()));
     state
         .mirror
-        .apply(Event::Values(crate::mirror::tests::report(0.0, left.open)));
+        .apply(Event::Values(crate::testing::mirror::report(
+            0.0, left.open,
+        )));
     let next = PathBuf::from("/Users/ana/Pictures/2026-07 Lisbon/R0001226.DNG");
     state
         .mirror

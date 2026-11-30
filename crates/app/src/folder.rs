@@ -1285,7 +1285,7 @@ mod tests {
 
     #[test]
     fn a_reading_cancelled_through_its_job_ends_the_open_with_no_reason() {
-        let ids = crate::jobs::tests::ids(2);
+        let ids = crate::testing::jobs::ids(2);
         let (first, second) = (ids[0], ids[1]);
         let mut state = FolderState::default();
         state.opening(PathBuf::from("/photos/slow"), 5);

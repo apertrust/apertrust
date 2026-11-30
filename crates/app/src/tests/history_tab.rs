@@ -23,8 +23,8 @@ use super::*;
 /// to one. The other tabs have no History section.
 #[test]
 fn the_history_tab_lists_the_photo_s_history() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-history");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-history");
     let mut harness = editing(&folder);
     harness.state_mut().shell.panel_tab = HISTORY;
     harness.run();
@@ -38,8 +38,8 @@ fn the_history_tab_lists_the_photo_s_history() {
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 2)));
-    let steps = vec![history::tests::step(7, &["exposure"], None)];
-    mirror.apply(Event::History(history::tests::history(
+    let steps = vec![crate::testing::history::step(7, &["exposure"], None)];
+    mirror.apply(Event::History(crate::testing::history::history(
         2, steps, None, None,
     )));
     harness.run();
@@ -60,19 +60,19 @@ fn the_history_tab_lists_the_photo_s_history() {
 /// held it, does not make a plain click a Shift-click: the click's own event says.
 #[test]
 fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::session::StepId;
-    let folder = settings::testing::Folder::new("panel-history-steps");
+    let folder = crate::testing::settings::Folder::new("panel-history-steps");
     let mut harness = tools_panel(&folder);
     harness.state_mut().shell.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 3)));
     let steps = vec![
-        history::tests::step(7, &["exposure"], None),
-        history::tests::step(8, &["grain"], None),
+        crate::testing::history::step(7, &["exposure"], None),
+        crate::testing::history::step(8, &["grain"], None),
     ];
-    mirror.apply(Event::History(history::tests::history(
+    mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
     )));
     harness.run();
@@ -132,7 +132,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
 /// The History tab, on a photo `opened` with `values`, holding three steps, Exposure,
 /// Grain and Vignetting, all applied.
 fn three_steps(
-    folder: &settings::testing::Folder,
+    folder: &crate::testing::settings::Folder,
     opened: Photo,
     values: Values,
 ) -> Harness<'static, Editing> {
@@ -142,11 +142,11 @@ fn three_steps(
     mirror.apply(Event::Opened(opened));
     mirror.apply(Event::Values(values));
     let steps = vec![
-        history::tests::step(7, &["exposure"], None),
-        history::tests::step(8, &["grain"], None),
-        history::tests::step(9, &["vignette"], None),
+        crate::testing::history::step(7, &["exposure"], None),
+        crate::testing::history::step(8, &["grain"], None),
+        crate::testing::history::step(9, &["vignette"], None),
     ];
-    mirror.apply(Event::History(history::tests::history(
+    mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
     )));
     harness.run();
@@ -170,9 +170,9 @@ fn step_menu_items(harness: &Harness<'_, Editing>, step: &str) -> Vec<(String, b
 /// Go to Step, and with nothing after it Truncate after Here, are disabled.
 #[test]
 fn a_step_s_menu_sends_its_command_with_the_step() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::session::StepId;
-    let folder = settings::testing::Folder::new("panel-history-step-menu");
+    let folder = crate::testing::settings::Folder::new("panel-history-step-menu");
     let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
     let at = |harness: &Harness<'_, Editing>, name: &str| {
         let item = harness.get_by_role_and_label(Role::TreeItem, name);
@@ -237,9 +237,9 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
 /// the keys choose as a pointer does.
 #[test]
 fn the_keys_open_a_focused_step_s_menu() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::session::StepId;
-    let folder = settings::testing::Folder::new("panel-history-step-menu-keys");
+    let folder = crate::testing::settings::Folder::new("panel-history-step-menu-keys");
     let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
     let focus = |harness: &mut Harness<'_, Editing>| {
         harness
@@ -279,7 +279,7 @@ fn the_keys_open_a_focused_step_s_menu() {
 /// Shift-click does.
 #[test]
 fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::sidecar::Newer;
     let newer = Photo {
         view_only: Some(ViewOnly {
@@ -301,7 +301,7 @@ fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
         ("panel-history-step-menu-loading", photo(1), loading),
     ];
     for (name, opened, values) in cases {
-        let folder = settings::testing::Folder::new(name);
+        let folder = crate::testing::settings::Folder::new(name);
         let mut harness = three_steps(&folder, opened, values);
         assert!(!harness.state().mirror.takes_edits(), "{name}");
         let line = harness.get_by_role_and_label(Role::TreeItem, "Step 1: Exposure");
@@ -338,9 +338,9 @@ fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
 /// on Original opens none, and sends nothing.
 #[test]
 fn a_group_s_line_and_original_open_no_menu() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::session::HistoryStep;
-    let folder = settings::testing::Folder::new("panel-history-step-menu-none");
+    let folder = crate::testing::settings::Folder::new("panel-history-step-menu-none");
     let mut harness = tools_panel(&folder);
     harness.state_mut().shell.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
@@ -349,15 +349,15 @@ fn a_group_s_line_and_original_open_no_menu() {
     let default = |id, tool| {
         Arc::new(HistoryStep {
             source: StepSource::Default,
-            ..(*history::tests::step(id, &[tool], None)).clone()
+            ..(*crate::testing::history::step(id, &[tool], None)).clone()
         })
     };
     let steps = vec![
         default(5, "exposure"),
         default(6, "grain"),
-        history::tests::step(7, &["vignette"], None),
+        crate::testing::history::step(7, &["vignette"], None),
     ];
-    mirror.apply(Event::History(history::tests::history(
+    mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
     )));
     harness.run();
@@ -376,18 +376,18 @@ fn a_group_s_line_and_original_open_no_menu() {
 /// Step on a step the history no longer holds sends nothing.
 #[test]
 fn a_step_s_menu_on_a_step_gone_sends_nothing() {
-    let folder = settings::testing::Folder::new("panel-history-step-menu-gone");
-    let opened = crate::mirror::tests::photo(1);
+    let folder = crate::testing::settings::Folder::new("panel-history-step-menu-gone");
+    let opened = crate::testing::mirror::photo(1);
     let mut harness = three_steps(&folder, opened, photo_values(1.5, 3));
     let line = harness.get_by_role_and_label(Role::TreeItem, "Step 1: Exposure");
     let line = line.rect().center();
     right_click_at(&mut harness, line);
     // Another program's edit, say, taken in while the menu is open: step 1 is gone.
     let steps = vec![
-        history::tests::step(8, &["grain"], None),
-        history::tests::step(9, &["vignette"], None),
+        crate::testing::history::step(8, &["grain"], None),
+        crate::testing::history::step(9, &["vignette"], None),
     ];
-    let history = history::tests::history(4, steps, None, None);
+    let history = crate::testing::history::history(4, steps, None, None);
     harness.state_mut().mirror.apply(Event::History(history));
     harness.run();
     harness
@@ -405,8 +405,8 @@ fn a_step_s_menu_on_a_step_gone_sends_nothing() {
 /// open closes it, and nothing is sent.
 #[test]
 fn a_step_s_menu_closes_as_another_photo_opens() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-history-step-menu-photo");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-history-step-menu-photo");
     let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
     let line = harness.get_by_role_and_label(Role::TreeItem, "Step 1: Exposure");
     let line = line.rect().center();
@@ -436,21 +436,21 @@ fn a_step_s_menu_closes_as_another_photo_opens() {
 /// nothing.
 #[test]
 fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     use apertrust_engine::sidecar::Newer;
-    let folder = settings::testing::Folder::new("panel-history-rocker");
+    let folder = crate::testing::settings::Folder::new("panel-history-rocker");
     let mut harness = editing(&folder);
     harness.state_mut().shell.panel_tab = HISTORY;
     let steps = || {
         vec![
-            history::tests::step(7, &["exposure"], None),
-            history::tests::step(8, &["grain"], None),
+            crate::testing::history::step(7, &["exposure"], None),
+            crate::testing::history::step(8, &["grain"], None),
         ]
     };
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 3)));
-    mirror.apply(Event::History(history::tests::history(
+    mirror.apply(Event::History(crate::testing::history::history(
         3,
         steps(),
         None,
@@ -507,7 +507,7 @@ fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
         ..photo(2)
     }));
     mirror.apply(Event::Values(photo_values(1.5, 5)));
-    mirror.apply(Event::History(history::tests::history(
+    mirror.apply(Event::History(crate::testing::history::history(
         5,
         steps(),
         None,
@@ -529,8 +529,8 @@ fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
 /// shows it off, and a click asks its rocker's change turning it on.
 #[test]
 fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-history-rocker-off");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-history-rocker-off");
     let mut harness = editing(&folder);
     harness.state_mut().shell.panel_tab = HISTORY;
     let mut values = photo_values(1.5, 3);
@@ -541,8 +541,8 @@ fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(values));
-    let steps = vec![history::tests::step(7, &["exposure"], None)];
-    mirror.apply(Event::History(history::tests::history(
+    let steps = vec![crate::testing::history::step(7, &["exposure"], None)];
+    mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
     )));
     harness.run();
@@ -565,7 +565,7 @@ fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
 /// section, as the Tools panel draws it.
 #[test]
 fn a_click_on_the_history_tab_shows_the_history_section() {
-    let folder = settings::testing::Folder::new("panel-history-click");
+    let folder = crate::testing::settings::Folder::new("panel-history-click");
     let mut harness = tools_panel(&folder);
     harness.run();
     assert!(

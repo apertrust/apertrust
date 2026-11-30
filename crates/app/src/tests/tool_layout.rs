@@ -26,7 +26,7 @@ use super::*;
 #[test]
 fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let ctx = egui::Context::default();
-    let folder = settings::testing::Folder::new("show-hidden");
+    let folder = crate::testing::settings::Folder::new("show-hidden");
     let mut shell = essentials(&folder, false);
     let adjust = shell.workspace.position("adjust").expect("Adjust");
     assert_eq!(shell.panel_tab, adjust);
@@ -101,7 +101,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
 #[test]
 fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     let ctx = egui::Context::default();
-    let folder = settings::testing::Folder::new("reveal-hidden");
+    let folder = crate::testing::settings::Folder::new("reveal-hidden");
     let mut shell = essentials(&folder, false);
     shell.reveal("grain");
     assert_eq!(shown_id(&shell), layout::HIDDEN);
@@ -130,10 +130,10 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
 /// the Hidden tab shows. The mirror never names a utility among the edited tools.
 #[test]
 fn the_dot_names_the_hidden_tools_that_change_the_photo() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("hidden-dot");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("hidden-dot");
     let mut shell = essentials(&folder, false);
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     // Each named edited, a switched one on too, as the session reports a tool moved.
     let edited = |tools: &[&str]| {
@@ -188,10 +188,10 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
 /// none (decision 115); turned on again, it names it.
 #[test]
 fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("hidden-dot-off");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("hidden-dot-off");
     let shell = essentials(&folder, false);
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     let vignette = |on: bool| {
         let mut values = photo_values(0.0, 2);
         let state = (values.tools.iter_mut())
@@ -214,12 +214,12 @@ fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
 /// not.
 #[test]
 fn the_dot_names_a_hidden_tool_on_by_default_turned_off() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("hidden-dot-on-by-default");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("hidden-dot-on-by-default");
     let mut shell = essentials(&folder, false);
     // Exposure hidden, as Remove Tool leaves it.
     shell.workspace.shown.hidden.push("exposure");
-    let mut mirror = crate::mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     let exposure = |enabled: bool, off: bool| {
         let mut values = photo_values(0.0, 2);
         let state = (values.tools.iter_mut())
@@ -244,8 +244,8 @@ fn the_dot_names_a_hidden_tool_on_by_default_turned_off() {
 /// usable, the dot gone (decision 96).
 #[test]
 fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-hidden-dot");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-hidden-dot");
     let mut harness = tools_panel(&folder);
     let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
@@ -317,7 +317,7 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
 /// checked, and a choice there switches as the menu's does (decision 96).
 #[test]
 fn the_tools_panel_s_options_switch_workspaces() {
-    let folder = settings::testing::Folder::new("panel-workspaces");
+    let folder = crate::testing::settings::Folder::new("panel-workspaces");
     let mut harness = tools_panel(&folder);
     harness
         .state_mut()
@@ -344,7 +344,7 @@ fn the_tools_panel_s_options_switch_workspaces() {
 /// why, as a Settings row does, and running it changes nothing (decision 43).
 #[test]
 fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
-    let folder = settings::testing::Folder::new("show-hidden-given");
+    let folder = crate::testing::settings::Folder::new("show-hidden-given");
     let given = settings::overrides(&["tools_panel.show_hidden=true".to_owned()]).unwrap();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
     let mut harness = tools_panel(&folder);
@@ -377,7 +377,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
 /// its one hidden tool, is in a tab.
 #[test]
 fn the_hidden_tab_with_nothing_hidden_says_so() {
-    let folder = settings::testing::Folder::new("panel-hidden-empty");
+    let folder = crate::testing::settings::Folder::new("panel-hidden-empty");
     let mut harness = tools_panel(&folder);
     let shown = layout::Move::ToTab {
         tool: info::ID,
@@ -399,7 +399,7 @@ fn the_hidden_tab_and_the_dot() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for show_hidden in [true, false] {
-            let folder = settings::testing::Folder::new("hidden-snapshot");
+            let folder = crate::testing::settings::Folder::new("hidden-snapshot");
             let mut shell = essentials(&folder, show_hidden);
             if show_hidden {
                 shell.choose_hidden();
@@ -479,7 +479,7 @@ fn announced(harness: &Harness<'_, Editing>) -> String {
 /// reaches the session (decisions 83 and 96).
 #[test]
 fn alt_arrows_move_a_focused_header_in_its_list() {
-    let folder = settings::testing::Folder::new("layout-alt-arrows");
+    let folder = crate::testing::settings::Folder::new("layout-alt-arrows");
     let mut harness = effects_tab(&folder);
     let before = effects_order(&harness);
     assert_eq!(before[0], "vignette");
@@ -516,7 +516,7 @@ fn alt_arrows_move_a_focused_header_in_its_list() {
 /// none can run while no header has it (decisions 83 and 96).
 #[test]
 fn the_layout_s_actions_act_on_the_focused_header() {
-    let folder = settings::testing::Folder::new("layout-registry");
+    let folder = crate::testing::settings::Folder::new("layout-registry");
     let mut harness = effects_tab(&folder);
     let ctx = harness.ctx.clone();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -556,7 +556,7 @@ fn the_layout_s_actions_act_on_the_focused_header() {
 /// be chosen; Export never removed; hidden, only a move to a tab.
 #[test]
 fn the_layout_s_actions_run_where_they_can() {
-    let folder = settings::testing::Folder::new("layout-available");
+    let folder = crate::testing::settings::Folder::new("layout-available");
     let mut shell = essentials(&folder, false);
     let ctx = egui::Context::default();
     let state = |shell: &Shell, tool| State {
@@ -619,7 +619,7 @@ fn the_layout_s_actions_run_where_they_can() {
 #[test]
 fn screen_readers_move_a_tool_from_its_header() {
     use egui::accesskit::{Action, ActionData, ActionRequest};
-    let folder = settings::testing::Folder::new("layout-screen-readers");
+    let folder = crate::testing::settings::Folder::new("layout-screen-readers");
     let mut harness = effects_tab(&folder);
     let custom = |harness: &Harness<'_, Editing>| -> Vec<(i32, String)> {
         let header = harness.get_by_role_and_label(Role::Button, "Vignetting");
@@ -670,7 +670,7 @@ fn screen_readers_move_a_tool_from_its_header() {
 /// they came (decision 83).
 #[test]
 fn two_moves_in_a_frame_go_in_their_order() {
-    let folder = settings::testing::Folder::new("layout-two-moves");
+    let folder = crate::testing::settings::Folder::new("layout-two-moves");
     let mut harness = effects_tab(&folder);
     let before = effects_order(&harness);
     harness
@@ -701,7 +701,7 @@ fn two_moves_in_a_frame_go_in_their_order() {
 /// nothing (decision 83).
 #[test]
 fn bound_moves_in_one_frame_see_each_other() {
-    let folder = settings::testing::Folder::new("layout-bound-moves");
+    let folder = crate::testing::settings::Folder::new("layout-bound-moves");
     let mut harness = effects_tab(&folder);
     let before = effects_order(&harness);
     harness
@@ -730,7 +730,7 @@ fn bound_moves_in_one_frame_see_each_other() {
 /// focused, on it.
 #[test]
 fn a_bound_pin_acts_on_the_header_focused_as_it_runs() {
-    let folder = settings::testing::Folder::new("layout-pin-after-f6");
+    let folder = crate::testing::settings::Folder::new("layout-pin-after-f6");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -762,7 +762,7 @@ fn a_bound_pin_acts_on_the_header_focused_as_it_runs() {
 /// it there, as it follows a tool to another tab.
 #[test]
 fn the_focus_follows_a_tool_pinned_and_unpinned() {
-    let folder = settings::testing::Folder::new("layout-pin-focus");
+    let folder = crate::testing::settings::Folder::new("layout-pin-focus");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -787,7 +787,7 @@ fn the_focus_follows_a_tool_pinned_and_unpinned() {
 /// so the reorder keys go on working.
 #[test]
 fn a_tool_moved_away_is_no_longer_the_focused_one() {
-    let folder = settings::testing::Folder::new("layout-moved-away");
+    let folder = crate::testing::settings::Folder::new("layout-moved-away");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -809,7 +809,7 @@ fn a_tool_moved_away_is_no_longer_the_focused_one() {
 /// into view as it takes the focus.
 #[test]
 fn an_unpinned_tool_s_header_is_scrolled_into_view() {
-    let folder = settings::testing::Folder::new("layout-unpin-reveal");
+    let folder = crate::testing::settings::Folder::new("layout-unpin-reveal");
     let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 320.0), Theme::default());
     let shell = &mut harness.state_mut().shell;
     shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
@@ -851,7 +851,7 @@ fn an_unpinned_tool_s_header_is_scrolled_into_view() {
 /// focus and nothing scrolls back to it.
 #[test]
 fn a_reveal_wins_over_a_move_s_focus() {
-    let folder = settings::testing::Folder::new("layout-pin-then-reveal");
+    let folder = crate::testing::settings::Folder::new("layout-pin-then-reveal");
     let mut harness = effects_tab(&folder);
     let ctx = harness.ctx.clone();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -872,7 +872,7 @@ fn a_reveal_wins_over_a_move_s_focus() {
 /// none.
 #[test]
 fn a_tab_chosen_after_a_pin_cancels_its_focus() {
-    let folder = settings::testing::Folder::new("layout-pin-then-tab");
+    let folder = crate::testing::settings::Folder::new("layout-pin-then-tab");
     let mut harness = effects_tab(&folder);
     let ctx = harness.ctx.clone();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -893,7 +893,7 @@ fn a_tab_chosen_after_a_pin_cancels_its_focus() {
 /// the Pin asked the focus for gives way.
 #[test]
 fn a_region_move_wins_over_a_pin_s_focus() {
-    let folder = settings::testing::Folder::new("layout-pin-then-f6");
+    let folder = crate::testing::settings::Folder::new("layout-pin-then-f6");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -917,7 +917,7 @@ fn a_region_move_wins_over_a_pin_s_focus() {
 /// frame: the headers of the tab left no longer count, so the Pin acts on nothing.
 #[test]
 fn a_pin_after_a_tab_s_key_acts_on_nothing() {
-    let folder = settings::testing::Folder::new("layout-tab-then-pin");
+    let folder = crate::testing::settings::Folder::new("layout-tab-then-pin");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -947,7 +947,7 @@ fn a_pin_after_a_tab_s_key_acts_on_nothing() {
 /// region.
 #[test]
 fn two_moves_in_a_frame_are_each_said() {
-    let folder = settings::testing::Folder::new("layout-two-said");
+    let folder = crate::testing::settings::Folder::new("layout-two-said");
     let mut harness = effects_tab(&folder);
     let of = effects_order(&harness).len() + 1;
     harness
@@ -985,7 +985,7 @@ fn two_moves_in_a_frame_are_each_said() {
 /// workspace is shown again, in its one line and to screen readers.
 #[test]
 fn a_newer_file_found_while_away_is_said_on_return() {
-    let folder = settings::testing::Folder::new("layout-newer-away");
+    let folder = crate::testing::settings::Folder::new("layout-newer-away");
     let files = folder.0.join("workspaces");
     let mut harness = effects_tab(&folder);
     let ctx = egui::Context::default();
@@ -1019,7 +1019,7 @@ fn a_newer_file_found_while_away_is_said_on_return() {
 /// go, so a layout action in the same frame acts on nothing of the workspace left.
 #[test]
 fn a_switch_forgets_the_focused_header() {
-    let folder = settings::testing::Folder::new("layout-switch-focus");
+    let folder = crate::testing::settings::Folder::new("layout-switch-focus");
     let mut harness = effects_tab(&folder);
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -1045,7 +1045,7 @@ fn a_switch_forgets_the_focused_header() {
 /// in its one line, the moves lasting for the session (decision 96).
 #[test]
 fn a_newer_file_found_by_a_write_is_said_and_never_written() {
-    let folder = settings::testing::Folder::new("layout-newer-found");
+    let folder = crate::testing::settings::Folder::new("layout-newer-found");
     let files = folder.0.join("workspaces");
     let mut harness = effects_tab(&folder);
     let ctx = egui::Context::default();
@@ -1083,7 +1083,7 @@ fn a_newer_file_found_by_a_write_is_said_and_never_written() {
 /// next header in its tab, else the one before, else the tab's icon (decision 96).
 #[test]
 fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
-    let folder = settings::testing::Folder::new("layout-hide-focus");
+    let folder = crate::testing::settings::Folder::new("layout-hide-focus");
     let mut harness = effects_tab(&folder);
     let order = effects_order(&harness);
     let ctx = harness.ctx.clone();
@@ -1126,7 +1126,7 @@ fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
 /// (decision 83).
 #[test]
 fn a_move_to_a_folded_tab_focuses_more() {
-    let folder = settings::testing::Folder::new("layout-folded");
+    let folder = crate::testing::settings::Folder::new("layout-folded");
     let size = egui::vec2(240.0, 1200.0);
     let mut harness = tools_panel_in(&folder, size, Theme::default());
     let shell = &mut harness.state_mut().shell;
@@ -1154,7 +1154,7 @@ fn a_move_to_a_folded_tab_focuses_more() {
 /// actions.
 #[test]
 fn no_layout_action_is_offered_under_a_modal() {
-    let folder = settings::testing::Folder::new("layout-modal");
+    let folder = crate::testing::settings::Folder::new("layout-modal");
     let mut harness = effects_tab(&folder);
     let custom = |harness: &Harness<'_, Editing>| {
         let header = harness.get_by_role_and_label(Role::Button, "Vignetting");
@@ -1173,7 +1173,7 @@ fn no_layout_action_is_offered_under_a_modal() {
 /// back and moving again says nothing more (decision 96).
 #[test]
 fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
-    let folder = settings::testing::Folder::new("layout-newer-warning");
+    let folder = crate::testing::settings::Folder::new("layout-newer-warning");
     let files = folder.0.join("workspaces");
     std::fs::create_dir_all(&files).unwrap();
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\nicon = \"folder\"\n\
@@ -1235,7 +1235,7 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
 /// move is said, never that changes will not be kept, in the workspace shown now.
 #[test]
 fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
-    let folder = settings::testing::Folder::new("layout-newer-switch");
+    let folder = crate::testing::settings::Folder::new("layout-newer-switch");
     let files = folder.0.join("workspaces");
     std::fs::create_dir_all(&files).unwrap();
     let newer = "version = 2\n[[tabs]]\nid = \"effects\"\nicon = \"effect\"\n\
@@ -1284,7 +1284,7 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
 /// written is the workspace's, once the move is let be.
 #[test]
 fn a_move_writes_the_workspace_s_file_alone() {
-    let folder = settings::testing::Folder::new("layout-no-edit");
+    let folder = crate::testing::settings::Folder::new("layout-no-edit");
     let sidecar = folder.0.join("IMG_0001.CR3.apxmp");
     let edit = b"<x:xmpmeta>the edit</x:xmpmeta>\n";
     std::fs::write(&sidecar, edit).unwrap();
@@ -1329,7 +1329,7 @@ fn menu_item(harness: &Harness<'_, Editing>, words: &str) -> bool {
 /// Scopes', a utility with no ↺ and no items of its own, the layout's alone.
 #[test]
 fn a_tool_s_options_hold_the_app_s_items_then_the_layout_s() {
-    let folder = settings::testing::Folder::new("app-options");
+    let folder = crate::testing::settings::Folder::new("app-options");
     let mut harness = effects_tab(&folder);
     open_options(&mut harness, "Vignetting");
     let top = |h: &Harness<'_, Editing>, words: &str| {
@@ -1358,7 +1358,7 @@ fn a_tool_s_options_hold_the_app_s_items_then_the_layout_s() {
 /// it does; a choice there moves the tool, as its action does (decisions 83 and 96).
 #[test]
 fn a_tool_s_options_end_with_the_layout_s_items() {
-    let folder = settings::testing::Folder::new("layout-options");
+    let folder = crate::testing::settings::Folder::new("layout-options");
     let mut harness = effects_tab(&folder);
     open_options(&mut harness, "Vignetting");
     assert!(menu_item(&harness, "Pin Tool"));
@@ -1423,7 +1423,7 @@ fn up_and_down(shell: &Shell, tool: &'static str) -> [(bool, Option<String>); 2]
 /// list and the scrolling one each its own, each saying why (decisions 91 and 96).
 #[test]
 fn move_tool_up_and_down_rest_at_their_list_s_ends() {
-    let folder = settings::testing::Folder::new("layout-up-down-ends");
+    let folder = crate::testing::settings::Folder::new("layout-up-down-ends");
     let harness = effects_tab(&folder);
     let shell = &harness.state().shell;
     assert_eq!(effects_order(&harness), ["vignette", "grain", "soften"]);
@@ -1465,12 +1465,12 @@ fn move_tool_up_and_down_rest_at_their_list_s_ends() {
 /// (decisions 83 and 96).
 #[test]
 fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
-    let folder = settings::testing::Folder::new("layout-up-down-options");
+    let folder = crate::testing::settings::Folder::new("layout-up-down-options");
     let sidecar = folder.0.join("IMG_0001.CR3.apxmp");
     let edit = b"<x:xmpmeta>the edit</x:xmpmeta>\n";
     std::fs::write(&sidecar, edit).unwrap();
     let mut by_menu = effects_tab(&folder);
-    let keys_folder = settings::testing::Folder::new("layout-up-down-keys");
+    let keys_folder = crate::testing::settings::Folder::new("layout-up-down-keys");
     let mut by_keys = effects_tab(&keys_folder);
     by_keys
         .get_by_role_and_label(Role::Button, "Vignetting")
@@ -1514,7 +1514,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
 /// tool back; one still to come, Detail, disabled, saying so.
 #[test]
 fn an_emptied_tab_is_offered_in_move_tool_to_tab() {
-    let folder = settings::testing::Folder::new("layout-emptied-tab");
+    let folder = crate::testing::settings::Folder::new("layout-emptied-tab");
     let mut shell = essentials(&folder, false);
     shell.open_workspace(layout::Workspace::builtin_default());
     let ctx = egui::Context::default();
@@ -1550,7 +1550,7 @@ fn an_emptied_tab_is_offered_in_move_tool_to_tab() {
 /// Export's Remove Tool is disabled, saying it stays in every workspace (decision 90).
 #[test]
 fn export_s_remove_tool_is_disabled() {
-    let folder = settings::testing::Folder::new("layout-export");
+    let folder = crate::testing::settings::Folder::new("layout-export");
     let mut shell = essentials(&folder, false);
     let ctx = egui::Context::default();
     let state = shell.state(&ctx, false, false);
@@ -1573,7 +1573,7 @@ fn export_s_remove_tool_is_disabled() {
 /// it back (decision 96).
 #[test]
 fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
-    let folder = settings::testing::Folder::new("layout-hidden-options");
+    let folder = crate::testing::settings::Folder::new("layout-hidden-options");
     let mut harness = effects_tab(&folder);
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -1607,7 +1607,7 @@ fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
 }
 
 /// The Effects tab with Grain hidden, the tab bar's menu closed.
-fn effects_without_grain(folder: &settings::testing::Folder) -> Harness<'static, Editing> {
+fn effects_without_grain(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     let mut harness = effects_tab(folder);
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -1636,7 +1636,7 @@ fn added_here(harness: &Harness<'_, Editing>, tool: &str, tab: &str) {
 /// into it, a hidden one is shown there, each opened (decision 96).
 #[test]
 fn add_tool_in_the_tools_panel_s_options_moves_or_shows_a_tool_here() {
-    let folder = settings::testing::Folder::new("add-tool-options");
+    let folder = crate::testing::settings::Folder::new("add-tool-options");
     let mut harness = effects_without_grain(&folder);
     harness.get_by_label("Tab options").click();
     harness.run();
@@ -1674,7 +1674,7 @@ fn add_tool_in_the_tools_panel_s_options_moves_or_shows_a_tool_here() {
 /// adds to the tab shown (decision 96).
 #[test]
 fn add_tool_on_another_tab_s_icon_adds_to_that_tab() {
-    let folder = settings::testing::Folder::new("add-tool-icon");
+    let folder = crate::testing::settings::Folder::new("add-tool-icon");
     let mut harness = effects_without_grain(&folder);
     let adjust = harness.get_by_role_and_label(Role::Tab, "Adjust").rect();
     right_click_at(&mut harness, adjust.center());
@@ -1711,7 +1711,7 @@ fn add_tool_on_another_tab_s_icon_adds_to_that_tab() {
 /// opens there, and ⋮ has no Add Tool ▸ while the Hidden tab is shown (decision 96).
 #[test]
 fn add_tool_is_not_offered_on_the_hidden_tab_or_a_tab_to_come() {
-    let folder = settings::testing::Folder::new("add-tool-hidden");
+    let folder = crate::testing::settings::Folder::new("add-tool-hidden");
     let mut harness = effects_without_grain(&folder);
     harness.state_mut().shell.choose_hidden();
     harness.run();
@@ -1729,7 +1729,7 @@ fn add_tool_is_not_offered_on_the_hidden_tab_or_a_tab_to_come() {
 /// menu, whose items name the tabs of the workspace left (decision 96).
 #[test]
 fn a_workspace_switch_closes_the_tab_bar_s_menu() {
-    let folder = settings::testing::Folder::new("add-tool-switch");
+    let folder = crate::testing::settings::Folder::new("add-tool-switch");
     let mut harness = effects_without_grain(&folder);
     right_click_at(&mut harness, egui::pos2(200.0, 2900.0));
     assert!(tab_menu_open(&harness));
@@ -1768,7 +1768,7 @@ fn a_tab_chosen_by_its_key_closes_the_tab_bar_s_menu() {
 /// as a processing tool is (decision 96).
 #[test]
 fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
-    let folder = settings::testing::Folder::new("add-tool-scroll");
+    let folder = crate::testing::settings::Folder::new("add-tool-scroll");
     let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 900.0), Theme::default());
     let shell = &mut harness.state_mut().shell;
     let adjust = shell.workspace.position("adjust").unwrap();
@@ -1816,7 +1816,7 @@ fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
 /// bar's menu on a right-click under its list too (decision 96).
 #[test]
 fn the_empty_space_under_history_alone_opens_the_tab_bar_s_menu() {
-    let folder = settings::testing::Folder::new("add-tool-history");
+    let folder = crate::testing::settings::Folder::new("add-tool-history");
     let mut harness = tools_panel(&folder);
     let shell = &mut harness.state_mut().shell;
     let history = shell.workspace.position("history").unwrap();
@@ -1839,7 +1839,7 @@ fn the_empty_space_under_history_alone_opens_the_tab_bar_s_menu() {
 /// (decisions 91 and 96).
 #[test]
 fn the_empty_space_under_the_tools_opens_the_tab_bar_s_menu() {
-    let folder = settings::testing::Folder::new("add-tool-space");
+    let folder = crate::testing::settings::Folder::new("add-tool-space");
     let mut harness = effects_without_grain(&folder);
     harness
         .get_by_role_and_label(Role::Button, "Vignetting")
@@ -1873,7 +1873,7 @@ fn the_layout_s_items_are_photographed() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for hidden in [false, true] {
-            let folder = settings::testing::Folder::new("layout-snapshot");
+            let folder = crate::testing::settings::Folder::new("layout-snapshot");
             let size = egui::vec2(320.0, 420.0);
             let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
             let shell = &mut harness.state_mut().shell;
@@ -1907,7 +1907,7 @@ fn the_layout_s_items_are_photographed() {
 fn add_tool_is_photographed() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
-        let folder = settings::testing::Folder::new("add-tool-snapshot");
+        let folder = crate::testing::settings::Folder::new("add-tool-snapshot");
         let size = egui::vec2(560.0, 740.0);
         let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
         let ctx = egui::Context::default();

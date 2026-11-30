@@ -1034,7 +1034,7 @@ mod tests {
     /// bit, as `apertrust-cli export` renders it before rounding to 8 bits (principle 2).
     #[test]
     fn the_100_percent_view_shows_the_export_s_pixels() {
-        use crate::mirror::tests::{Live, scratch};
+        use crate::testing::mirror::{Live, scratch};
         use apertrust_engine::compute::GpuImage;
         use apertrust_engine::edit::{self, Edit};
         use apertrust_engine::export::{Tiling, export};

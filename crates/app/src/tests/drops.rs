@@ -24,7 +24,7 @@ use super::*;
 /// opens it. Unlike a drop, they wait for a modal dialog to go, and then open.
 #[test]
 fn open_with_s_files_open_as_a_drop_and_wait_for_a_modal_dialog() {
-    let folder = settings::testing::Folder::new("open-with");
+    let folder = crate::testing::settings::Folder::new("open-with");
     let (raw, library) = (folder.0.join("IMG_1.CR3"), folder.0.join("Home.aplibrary"));
     for file in [&raw, &library] {
         std::fs::write(file, b"").expect("a file");
@@ -184,7 +184,7 @@ fn open_opens_the_first_raw_chosen_and_cancelling_opens_nothing() {
 /// as the drop's thread gave it, opening what it opens within the same run.
 fn drop_onto(harness: &mut Harness<'_, Bench>, paths: &[&Path]) {
     for path in paths {
-        let file = dropped::tests::File(path.to_path_buf());
+        let file = crate::testing::dropped::File(path.to_path_buf());
         harness.input_mut().dropped_files.push(Arc::new(file));
     }
     harness.step();
@@ -194,7 +194,7 @@ fn drop_onto(harness: &mut Harness<'_, Bench>, paths: &[&Path]) {
 
 #[test]
 fn a_folder_or_raws_dropped_open_as_open_folder_and_open_do() {
-    let folder = settings::testing::Folder::new("drop-onto");
+    let folder = crate::testing::settings::Folder::new("drop-onto");
     let (wedding, portraits) = (folder.0.join("Wedding"), folder.0.join("Portraits"));
     for made in [&wedding, &portraits] {
         std::fs::create_dir(made).expect("a folder");
@@ -237,7 +237,7 @@ fn a_folder_or_raws_dropped_open_as_open_folder_and_open_do() {
 
 #[test]
 fn a_drop_that_opens_nothing_says_why_and_none_is_taken_under_a_modal_dialog() {
-    let folder = settings::testing::Folder::new("drop-refused");
+    let folder = crate::testing::settings::Folder::new("drop-refused");
     let (notes, library) = (folder.0.join("notes.txt"), folder.0.join("Home.aplibrary"));
     let raw = folder.0.join("IMG_1.CR3");
     for file in [&notes, &library, &raw] {
@@ -277,7 +277,7 @@ fn a_drop_that_opens_nothing_says_why_and_none_is_taken_under_a_modal_dialog() {
 /// nothing opens.
 fn dropped_untaken(harness: &mut Harness<'_, Bench>, path: &Path) {
     let before = harness.state().commands.len();
-    let file = dropped::tests::File(path.to_path_buf());
+    let file = crate::testing::dropped::File(path.to_path_buf());
     harness.input_mut().dropped_files.push(Arc::new(file));
     harness.run();
     assert!(!harness.state().drops.looking());
@@ -286,7 +286,7 @@ fn dropped_untaken(harness: &mut Harness<'_, Bench>, path: &Path) {
 
 #[test]
 fn no_drop_is_taken_under_about_the_open_dialog_or_an_alert() {
-    let folder = settings::testing::Folder::new("drop-modal");
+    let folder = crate::testing::settings::Folder::new("drop-modal");
     let (raw, notes) = (folder.0.join("IMG_1.CR3"), folder.0.join("notes.txt"));
     for file in [&raw, &notes] {
         std::fs::write(file, b"").expect("a file");
@@ -317,12 +317,12 @@ fn no_drop_is_taken_under_about_the_open_dialog_or_an_alert() {
 
 #[test]
 fn a_drop_looked_at_while_a_modal_dialog_opens_opens_nothing() {
-    let folder = settings::testing::Folder::new("drop-meanwhile");
+    let folder = crate::testing::settings::Folder::new("drop-meanwhile");
     let raw = folder.0.join("IMG_1.CR3");
     std::fs::write(&raw, b"").expect("a raw");
     let mut harness = bench(OperatingSystem::Windows);
     harness.run();
-    let file = dropped::tests::File(raw.clone());
+    let file = crate::testing::dropped::File(raw.clone());
     harness.input_mut().dropped_files.push(Arc::new(file));
     // One frame, so none takes the answer before About opens.
     harness.step();

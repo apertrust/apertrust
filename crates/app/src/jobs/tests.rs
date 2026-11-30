@@ -20,7 +20,6 @@
 
 use std::time::Duration;
 
-use apertrust_base::jobs::{Control, Job as ControlJob};
 use apertrust_engine::session::{CACHE_READ, CACHE_REMOVE, Cause};
 use apertrust_ui::components::JobPhase;
 use apertrust_ui::{Builtin, Locale, Theme};
@@ -30,58 +29,10 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::dialog_host;
+use crate::testing::jobs::{added, added_stoppable, ended, ids, import_added, job};
 
-/// `count` job numbers, real ones from a control, which gives the only way to make them.
-pub(crate) fn ids(count: usize) -> Vec<JobId> {
-    let control = Control::start(|_| {});
-    (0..count)
-        .map(|_| {
-            let job = ControlJob::new("test", "a job to number", |_| Ok(()));
-            control.add(Queue::SystemBackground, job)
-        })
-        .collect()
-}
-
-/// A job added to `queue`, by the command numbered `command` where it names one: an export
-/// with nothing but its title.
-pub(crate) fn added(job: JobId, queue: Queue, command: Option<u64>) -> Event {
-    Event::Job {
-        event: JobEvent::Added {
-            job,
-            kind: "export",
-            queue: Some(queue),
-            title: Message::new("job-export-photo"),
-            cancellable: true,
-            destination: None,
-            detail: None,
-            progress: Progress::default(),
-            retries: None,
-            quiet: false,
-        },
-        command,
-    }
-}
-
-fn job(event: JobEvent) -> Event {
-    Event::Job {
-        event,
-        command: None,
-    }
-}
-
-pub(crate) fn state(job_id: JobId, state: State) -> Event {
+fn state(job_id: JobId, state: State) -> Event {
     job(JobEvent::State { job: job_id, state })
-}
-
-pub(crate) fn ended(job_id: JobId, state: State, failure: Option<Failure>) -> Event {
-    job(JobEvent::Ended {
-        job: job_id,
-        state,
-        outcome: None,
-        failure,
-        at: SystemTime::UNIX_EPOCH,
-        offers: Vec::new(),
-    })
 }
 
 fn english() -> Translator {
@@ -1053,7 +1004,7 @@ fn outputs(harness: &Harness<'_, Bench>) -> Vec<dialog_host::Output> {
 /// which opens it.
 fn open_menu(harness: &mut Harness<'_, Bench>, asked: RowMenu, items: JobItems) {
     let keymap = Keymap::defaults(OperatingSystem::Mac);
-    let state = crate::actions::tests::everything();
+    let state = crate::testing::actions::everything();
     let menu = row_menu(&harness.ctx, asked, items, &keymap, &state);
     harness.state_mut().content.open_menu(asked.job, menu);
     harness.run();
@@ -1485,30 +1436,6 @@ fn clear_finished_takes_every_finished_and_cancelled_row_and_leaves_a_failed_or_
 
 // What quitting asks about.
 
-/// A job added to `queue` that `cancellable` says can or cannot be stopped.
-pub(crate) fn added_stoppable(
-    job: JobId,
-    queue: Queue,
-    command: Option<u64>,
-    cancellable: bool,
-) -> Event {
-    Event::Job {
-        event: JobEvent::Added {
-            job,
-            kind: "delete",
-            queue: Some(queue),
-            title: Message::new("job-delete"),
-            cancellable,
-            destination: None,
-            detail: None,
-            progress: Progress::default(),
-            retries: None,
-            quiet: false,
-        },
-        command,
-    }
-}
-
 #[test]
 fn quitting_counts_the_jobs_on_the_user_queues_that_have_not_ended() {
     let jobs = ids(5);
@@ -1687,37 +1614,6 @@ fn the_last_exports_failure_is_what_the_export_tool_reads() {
     assert_eq!(mirror.failed_export(), Some((0, 3)));
     mirror.act(ActivityAction::Dismiss(ids[2].get()));
     assert_eq!(mirror.failed_export(), None);
-}
-
-/// Where an import of the card copies its photos.
-const WEDDING: &str = "/Users/anna/Pictures/Apertrust/20261115_Wedding";
-
-/// An import of `total` photos as the session adds it, by this app's command `command`,
-/// or a retry of `retries`.
-pub(crate) fn import_added(
-    job: JobId,
-    total: usize,
-    command: u64,
-    retries: Option<JobId>,
-) -> Event {
-    Event::Job {
-        event: JobEvent::Added {
-            job,
-            kind: "import",
-            queue: Some(Queue::UserForeground),
-            title: Message::new("job-import").with("count", total),
-            cancellable: true,
-            destination: Some(Destination::Folder(PathBuf::from(WEDDING))),
-            detail: None,
-            progress: Progress {
-                done: 0,
-                total: Some(total as u64),
-            },
-            retries,
-            quiet: false,
-        },
-        command: Some(command),
-    }
 }
 
 /// The import `job` ending in `state` with `outcome`, `failure` and `offers`.

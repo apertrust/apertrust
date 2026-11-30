@@ -138,7 +138,7 @@ fn a_picture_after_no_preview_replaces_it() {
 /// and take the new set's in its command's number.
 #[test]
 fn photos_alone_opened_again_keep_the_thumbnails_of_those_still_among_them() {
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
     let [a, b, c] = ["/photos/a.ARW", "/photos/b.ARW", "/trips/c.ARW"].map(PathBuf::from);
     open_alone(
@@ -178,12 +178,12 @@ fn photos_alone_opened_again_keep_the_thumbnails_of_those_still_among_them() {
 /// just them, and a click on another opens it, the photos staying. With none, nothing.
 #[test]
 fn photos_alone_are_told_the_session_and_leave_the_recents_untouched() {
-    let scratch = settings::testing::Folder::new("alone-recents");
+    let scratch = crate::testing::settings::Folder::new("alone-recents");
     let file = scratch.0.join("state.toml");
     let (mut recents, _) = Recents::open(file.clone(), Vec::new);
     recents.flush();
     let before = std::fs::read(&file).ok();
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let (a, b) = (
         PathBuf::from("/photos/a.ARW"),
         PathBuf::from("/trips/b.ARW"),
@@ -206,8 +206,8 @@ fn photos_alone_are_told_the_session_and_leave_the_recents_untouched() {
     // The open after the library's and the view.
     let open = m.photo.open().expect("the photo opening");
     assert_eq!(open, 3);
-    let mut reactions = m.apply(Event::Opened(mirror::tests::photo(open)));
-    reactions.extend(m.apply(Event::Values(mirror::tests::report(1.0, open))));
+    let mut reactions = m.apply(Event::Opened(crate::testing::mirror::photo(open)));
+    reactions.extend(m.apply(Event::Values(crate::testing::mirror::report(1.0, open))));
     for reaction in reactions {
         if let Reaction::FolderOpened(path) = reaction {
             recents.opened(recents::OpenKind::Folder, path);
@@ -235,12 +235,12 @@ fn photos_alone_are_told_the_session_and_leave_the_recents_untouched() {
 /// sent.
 #[test]
 fn close_closes_the_photo_and_the_folder_and_shows_the_start_window() {
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
     let folder = PathBuf::from("/photos");
     open_folder(folder.clone(), &mut m, &mut sender(&mut sent));
     open_listed(folder.join("a.ARW"), &mut m, &mut sender(&mut sent));
-    m.apply(Event::Opened(mirror::tests::photo(2)));
+    m.apply(Event::Opened(crate::testing::mirror::photo(2)));
     assert!(!shows_start(opened(&m), false, false, false));
     sent.clear();
     close(&mut Remembered::default(), &mut m, &mut sender(&mut sent));
@@ -254,16 +254,16 @@ fn close_closes_the_photo_and_the_folder_and_shows_the_start_window() {
     // Collections' tree has no root after it.
     assert_eq!(m.folder.root(), None);
     assert_eq!(library::Empty::of(&m.folder.folder), library::Empty::Start);
-    m.apply(Event::Values(mirror::tests::report(1.0, 3)));
+    m.apply(Event::Values(crate::testing::mirror::report(1.0, 3)));
     assert_eq!(m.shown(), Shown::Nothing);
     assert!(matches!(m.photo, PhotoState::None));
     // Another photo opened takes its events again.
     let mut more = Vec::new();
     open_listed(folder.join("a.ARW"), &mut m, &mut sender(&mut more));
-    m.apply(Event::Opened(mirror::tests::photo(1)));
+    m.apply(Event::Opened(crate::testing::mirror::photo(1)));
     assert!(matches!(m.photo, PhotoState::Open(_)));
     // Nothing open: nothing to close.
-    let mut nothing = mirror::tests::mirror();
+    let mut nothing = crate::testing::mirror::mirror();
     let mut none = Vec::new();
     close(
         &mut Remembered::default(),
@@ -279,7 +279,7 @@ fn close_closes_the_photo_and_the_folder_and_shows_the_start_window() {
 fn the_browser_bar_counts_the_selection_over_the_photos_shown() {
     use apertrust_engine::session::Selection;
 
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     assert_eq!(browser_count(&m), (0, 0));
     let at = PathBuf::from("/photos/AT");
     open_folder(at.clone(), &mut m, &mut sender(&mut sent));
@@ -553,8 +553,8 @@ fn the_closed_photo_s_late_events_change_nothing() {
         &mut sender(&mut sent),
     );
     // The photo was opened by command 2.
-    m.apply(Event::Opened(mirror::tests::photo(2)));
-    m.apply(Event::Values(mirror::tests::report(1.0, 2)));
+    m.apply(Event::Opened(crate::testing::mirror::photo(2)));
+    m.apply(Event::Values(crate::testing::mirror::report(1.0, 2)));
     assert_eq!(photo_shown(&m), None);
     assert_eq!(m.shown(), Shown::Nothing);
     m.apply(folder_opened(4, &new));
@@ -580,7 +580,7 @@ fn the_closed_photo_s_late_events_change_nothing() {
 /// folder named by a relative path is the photo's absolute folder.
 #[test]
 fn the_photo_s_own_folder_keeps_it_whatever_its_path_is_written_as() {
-    let mut m = mirror::tests::mirror();
+    let mut m = crate::testing::mirror::mirror();
     let alone = vec![PathBuf::from("/photos/a.ARW")];
     open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut Vec::new()));
     let (mut sent, mut remembered) = (Vec::new(), Remembered::default());
@@ -606,7 +606,7 @@ fn the_photo_s_own_folder_keeps_it_whatever_its_path_is_written_as() {
 
     let relative = PathBuf::from("relative-photos");
     let absolute = std::path::absolute(&relative).unwrap();
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     open_folder(relative.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &absolute));
     m.apply(listed(1, &["x.ARW"], true));
@@ -653,7 +653,7 @@ fn close_forgets_the_photos_remembered_this_run() {
 fn a_reading_cancelled_while_its_photo_waits_ends_the_wait() {
     use apertrust_engine::jobs::{Message, Progress, Queue, State};
     let (mut m, mut sent, mut remembered, _) = waiting_for_at();
-    let job = crate::jobs::tests::ids(1)[0];
+    let job = crate::testing::jobs::ids(1)[0];
     let added = apertrust_engine::session::JobEvent::Added {
         job,
         kind: "folder",
@@ -988,7 +988,7 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                     card: None,
                 };
                 // As the Photos tab draws it ([`photos_tool`]).
-                let (mirror, settings) = (crate::mirror::tests::mirror(), Settings::default());
+                let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let mut cx = utility::Context {
                     mirror: Some(&mirror),

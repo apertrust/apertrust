@@ -17,8 +17,8 @@
 //! The app's tests, by what they test, beside the harnesses they share (`benches`).
 
 use super::*;
-use crate::dialog_host::testing::FakeHost;
 use crate::mirror::{Shown, reported, show};
+use crate::testing::dialog_host::FakeHost;
 use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::ProcessingTool;

@@ -422,20 +422,12 @@ pub fn start(relaunch: Relaunch) {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
+    use crate::testing::restart::launcher;
 
     fn os(args: &[&str]) -> Vec<OsString> {
         args.iter().map(OsString::from).collect()
-    }
-
-    /// The app this test starts in place of its own.
-    pub(crate) fn launcher() -> std::io::Result<Launcher> {
-        Ok(Launcher {
-            program: PathBuf::from("apertrust"),
-            first: Vec::new(),
-            answers: false,
-        })
     }
 
     fn unfound() -> std::io::Result<Launcher> {

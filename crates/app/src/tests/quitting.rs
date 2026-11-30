@@ -30,8 +30,9 @@ fn quit_with_nothing_running_asks_nothing_and_a_system_job_does_not_count() {
     let host = with_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
-    let job = jobs::tests::ids(1)[0];
-    let thumbnails = jobs::tests::added(job, apertrust_engine::jobs::Queue::SystemBackground, None);
+    let job = crate::testing::jobs::ids(1)[0];
+    let thumbnails =
+        crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::SystemBackground, None);
     harness.state_mut().jobs.apply(&thumbnails);
     press_action(&mut harness, ActionId::QUIT);
     assert!(closing(&harness));
@@ -252,11 +253,12 @@ fn confirming_waits_for_a_job_that_cannot_be_stopped_and_stops_only_the_others()
     let mut harness = dialogged(host.clone());
     harness.run();
     // Two numbers from one control, since each control numbers its own jobs from 1.
-    let numbers = jobs::tests::ids(2);
+    let numbers = crate::testing::jobs::ids(2);
     let (export, stuck) = (numbers[0], numbers[1]);
-    let event = jobs::tests::added(export, apertrust_engine::jobs::Queue::UserExport, None);
+    let event =
+        crate::testing::jobs::added(export, apertrust_engine::jobs::Queue::UserExport, None);
     harness.state_mut().jobs.apply(&event);
-    let delete = jobs::tests::added_stoppable(
+    let delete = crate::testing::jobs::added_stoppable(
         stuck,
         apertrust_engine::jobs::Queue::UserForeground,
         None,
@@ -276,7 +278,7 @@ fn confirming_waits_for_a_job_that_cannot_be_stopped_and_stops_only_the_others()
     end_export(&mut harness, export);
     harness.step();
     assert!(!closing(&harness), "the delete still runs");
-    let ended = jobs::tests::ended(stuck, apertrust_engine::jobs::State::Finished, None);
+    let ended = crate::testing::jobs::ended(stuck, apertrust_engine::jobs::State::Finished, None);
     harness.state_mut().jobs.apply(&ended);
     harness.step();
     assert!(closing(&harness));
@@ -433,7 +435,7 @@ fn restart_now_quits_as_quit_does_and_then_hands_main_the_relaunch() {
     };
     assert_eq!(taken(&harness), None, "nothing before the app has ended");
     // As `on_exit`, with a photo open alone, the graphics settings as they started.
-    let folder = settings::testing::Folder::new("restart-photo");
+    let folder = crate::testing::settings::Folder::new("restart-photo");
     let photo = folder.0.join("IMG_1.CR3");
     std::fs::write(&photo, b"").expect("a raw");
     let open = restart::Open::Photos(vec![photo.clone()]);

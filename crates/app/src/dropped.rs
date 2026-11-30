@@ -394,25 +394,12 @@ pub fn show_target(ctx: &egui::Context, rect: egui::Rect) {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use apertrust_ui::Theme;
     use egui_kittest::Harness;
 
     use super::*;
-
-    /// A file as winit drops it: its path alone.
-    #[derive(Debug)]
-    pub(crate) struct File(pub PathBuf);
-
-    impl egui::DroppedFile for File {
-        fn path(&self) -> &Path {
-            &self.0
-        }
-
-        fn bytes(&self) -> Result<Vec<u8>, String> {
-            std::fs::read(&self.0).map_err(|e| e.to_string())
-        }
-    }
+    use crate::testing::dropped::File;
 
     fn paths(names: &[&str]) -> Vec<PathBuf> {
         names.iter().map(PathBuf::from).collect()
@@ -424,7 +411,7 @@ pub(crate) mod tests {
     }
 
     /// The kinds the disk would answer, by name: a folder where the name has no dot.
-    pub(crate) fn by_name(path: &Path) -> Kind {
+    fn by_name(path: &Path) -> Kind {
         let name = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -644,7 +631,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_disk_says_what_a_path_is_and_a_folder_may_have_a_dot() {
-        let folder = crate::settings::testing::Folder::new("drop-kinds");
+        let folder = crate::testing::settings::Folder::new("drop-kinds");
         let dated = folder.0.join("Wedding 2026.10");
         std::fs::create_dir(&dated).expect("a folder");
         for name in ["IMG_1.CR3", "notes.txt", "Home.aplibrary"] {
@@ -704,7 +691,7 @@ pub(crate) mod tests {
     /// its name and the folder where it lies.
     #[test]
     fn the_command_line_s_paths_are_resolved_and_open_as_a_drop_s() {
-        let scratch = crate::settings::testing::Folder::new("given-paths");
+        let scratch = crate::testing::settings::Folder::new("given-paths");
         let days = scratch.0.join("Days");
         std::fs::create_dir(&days).expect("a folder");
         let raw = scratch.0.join("IMG_1.CR3");
@@ -842,7 +829,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_drop_is_taken_unless_a_modal_dialog_is_up_and_opens_once_looked_at() {
-        let folder = crate::settings::testing::Folder::new("drop-take");
+        let folder = crate::testing::settings::Folder::new("drop-take");
         let raw = folder.0.join("IMG_1.CR3");
         std::fs::write(&raw, b"").expect("a raw");
         let mut harness = Harness::builder().build_ui_state(

@@ -24,45 +24,10 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-
-/// A step of source You touching `tools`, one, or a reset's several, with `note`.
-pub fn step(id: u64, tools: &[&'static str], note: Option<Note>) -> Arc<HistoryStep> {
-    Arc::new(HistoryStep {
-        id: StepId(id),
-        clock: Clock::at(0, None, MachineId::UNKNOWN),
-        source: StepSource::You,
-        note,
-        batch: None,
-        changes: tools
-            .iter()
-            .map(|tool| ToolChange {
-                tool: (*tool).into(),
-                enabled: None,
-                controls: Vec::new(),
-            })
-            .collect(),
-    })
-}
-
-/// A history including `through` commands, its `steps` all applied, with `undo` and
-/// `redo` as given.
-pub fn history(
-    through: u64,
-    steps: Vec<Arc<HistoryStep>>,
-    undo: Option<Move>,
-    redo: Option<Move>,
-) -> History {
-    History {
-        through,
-        end: steps.len(),
-        steps,
-        undo,
-        redo,
-    }
-}
+use crate::testing::history::{history, step};
 
 /// `steps`, one change's of several tools, sharing the batch `batch`.
-pub fn batched(batch: u64, steps: Vec<Arc<HistoryStep>>) -> Vec<Arc<HistoryStep>> {
+fn batched(batch: u64, steps: Vec<Arc<HistoryStep>>) -> Vec<Arc<HistoryStep>> {
     (steps.into_iter())
         .map(|step| {
             Arc::new(HistoryStep {
@@ -74,7 +39,7 @@ pub fn batched(batch: u64, steps: Vec<Arc<HistoryStep>>) -> Vec<Arc<HistoryStep>
 }
 
 /// Undo or Redo moving the `count` steps from the step `first` on.
-pub fn moving(first: u64, count: usize) -> Move {
+fn moving(first: u64, count: usize) -> Move {
     Move::Steps {
         first: StepId(first),
         count,
@@ -820,7 +785,7 @@ fn scene_on(
                     discard: o.discard,
                     unreadable: o.unreadable,
                     discard_why: discard_why(o),
-                    ..crate::actions::tests::everything()
+                    ..crate::testing::actions::everything()
                 };
                 let keymap = crate::actions::Keymap::defaults(ui.ctx().os());
                 let head = Head {

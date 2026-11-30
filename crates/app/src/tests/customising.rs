@@ -36,7 +36,7 @@ fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
 
 /// The bench with a person's own Default workspace written into `folder`, Undo's place
 /// right-clicked and Customise Toolbar… chosen: the mode on, Undo selected.
-fn customising_bench(folder: &settings::testing::Folder) -> Harness<'static, Bench> {
+fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'static, Bench> {
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().title_bar = Some(0.0);
@@ -58,7 +58,7 @@ fn customising_bench(folder: &settings::testing::Folder) -> Harness<'static, Ben
 /// ends the writer; none where it holds none.
 fn written(
     harness: &mut Harness<'_, Bench>,
-    folder: &settings::testing::Folder,
+    folder: &crate::testing::settings::Folder,
 ) -> Option<Vec<String>> {
     harness.state_mut().shell.workspace_files.flush();
     let files = folder.0.join("workspaces");
@@ -72,7 +72,7 @@ fn written(
 /// back, nothing written.
 #[test]
 fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
-    let folder = settings::testing::Folder::new("customise-enter");
+    let folder = crate::testing::settings::Folder::new("customise-enter");
     let mut harness = customising_bench(&folder);
     assert!(harness.state().shell.customising.is_some());
     let dialog = harness.get_by_role(Role::Dialog);
@@ -108,7 +108,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
 /// writes nothing; the same then Done writes `Move::Toolbar` once, the whole list.
 #[test]
 fn done_writes_the_draft_once_and_esc_writes_nothing() {
-    let folder = settings::testing::Folder::new("customise-done");
+    let folder = crate::testing::settings::Folder::new("customise-done");
     let mut harness = customising_bench(&folder);
     let before = harness.state().shell.workspace.toolbar().to_vec();
     harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
@@ -150,7 +150,7 @@ fn done_writes_the_draft_once_and_esc_writes_nothing() {
 /// writes nothing.
 #[test]
 fn the_labels_are_the_draft_s_until_done() {
-    let folder = settings::testing::Folder::new("customise-labels");
+    let folder = crate::testing::settings::Folder::new("customise-labels");
     let mut harness = customising_bench(&folder);
     assert!(harness.state().shell.toolbar_labels);
     let customise = |harness: &mut Harness<'_, Bench>, id: ActionId| {
@@ -180,7 +180,7 @@ fn the_labels_are_the_draft_s_until_done() {
 /// Tools panel's tabs chooses none.
 #[test]
 fn the_dimmed_window_takes_no_input() {
-    let folder = settings::testing::Folder::new("customise-scrim");
+    let folder = crate::testing::settings::Folder::new("customise-scrim");
     let mut harness = customising_bench(&folder);
     let tab = harness.state().shell.panel_tab;
     let other = (harness.query_all_by_role(Role::Tab))
@@ -210,7 +210,7 @@ fn the_dimmed_window_takes_no_input() {
 /// writes nothing.
 #[test]
 fn add_and_remove_change_the_draft_and_quit_cancels() {
-    let folder = settings::testing::Folder::new("customise-add");
+    let folder = crate::testing::settings::Folder::new("customise-add");
     let mut harness = customising_bench(&folder);
     let undo = harness
         .get_by_role_and_label(Role::ListBoxOption, "Undo")
@@ -264,7 +264,7 @@ fn the_customise_mode_is_photographed() {
     ];
     for (frame, os) in frames {
         for (which, theme_name, width, scale) in looks {
-            let folder = settings::testing::Folder::new("customise-snapshot");
+            let folder = crate::testing::settings::Folder::new("customise-snapshot");
             let size = egui::vec2(width, 600.0);
             let settings = Settings::default();
             let mut harness = bench_in(os, &settings, size, Theme::builtin(which), scale);
@@ -305,7 +305,7 @@ fn the_customise_mode_is_photographed() {
 /// at rest Ctrl+1 still chooses Photos.
 #[test]
 fn the_tools_panel_s_keys_rest_while_customising() {
-    let folder = settings::testing::Folder::new("customise-panel-keys");
+    let folder = crate::testing::settings::Folder::new("customise-panel-keys");
     let mut harness = customising_bench(&folder);
     let tab = harness.state().shell.panel_tab;
     assert_ne!(tab, PHOTOS, "Photos chosen already");
@@ -385,7 +385,7 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
 /// removed item back, and takes the list out of the file, its tabs kept.
 #[test]
 fn reset_toolbar_brings_the_default_toolbar_back() {
-    let folder = settings::testing::Folder::new("toolbar-menu-reset");
+    let folder = crate::testing::settings::Folder::new("toolbar-menu-reset");
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().title_bar = Some(0.0);

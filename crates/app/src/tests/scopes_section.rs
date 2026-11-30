@@ -35,7 +35,7 @@ fn counted(histogram: bool, waveform: bool, vectorscope: bool) -> Command {
 
 #[test]
 fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
-    let folder = settings::testing::Folder::new("scopes-pinned");
+    let folder = crate::testing::settings::Folder::new("scopes-pinned");
     let mut harness = side(&folder);
     harness.run();
     assert_eq!(harness.state().shell.panel_tab, ADJUST);
@@ -69,10 +69,10 @@ fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
 
 #[test]
 fn the_latest_reading_reaches_the_scopes() {
-    let folder = settings::testing::Folder::new("scopes-reading");
+    let folder = crate::testing::settings::Folder::new("scopes-reading");
     let mut harness = side(&folder);
     harness.run();
-    let reading = scopes::testing::reading(true, false, false);
+    let reading = crate::testing::scopes::reading(true, false, false);
     harness.state_mut().mirror.scopes.receive(&reading);
     harness.run();
     assert_eq!(
@@ -85,7 +85,7 @@ fn the_latest_reading_reaches_the_scopes() {
         .click();
     harness.run();
     assert_eq!(graph_says(&harness, "Waveform"), "Nothing measured yet");
-    let reading = scopes::testing::reading(false, true, false);
+    let reading = crate::testing::scopes::reading(false, true, false);
     harness.state_mut().mirror.scopes.receive(&reading);
     harness.run();
     assert_eq!(
@@ -100,7 +100,7 @@ fn the_latest_reading_reaches_the_scopes() {
 
 #[test]
 fn the_scopes_ask_again_as_the_graph_changes_and_the_section_opens_and_closes() {
-    let folder = settings::testing::Folder::new("scopes-asking");
+    let folder = crate::testing::settings::Folder::new("scopes-asking");
     let mut harness = side(&folder);
     harness.run();
     let sent = |harness: &Harness<'_, Side>| harness.state().sent.clone();
@@ -141,7 +141,7 @@ fn the_scopes_ask_again_as_the_graph_changes_and_the_section_opens_and_closes() 
 
 #[test]
 fn the_vectorscope_is_counted_while_it_is_chosen_and_open_and_shown_on_the_next_run() {
-    let folder = settings::testing::Folder::new("scopes-vectorscope");
+    let folder = crate::testing::settings::Folder::new("scopes-vectorscope");
     let mut harness = side(&folder);
     harness.run();
     harness
@@ -176,7 +176,7 @@ fn the_vectorscope_is_counted_while_it_is_chosen_and_open_and_shown_on_the_next_
 
 #[test]
 fn a_reading_with_the_vectorscope_reaches_its_graph() {
-    let folder = settings::testing::Folder::new("scopes-vectorscope-reading");
+    let folder = crate::testing::settings::Folder::new("scopes-vectorscope-reading");
     let mut harness = side(&folder);
     harness.run();
     harness
@@ -192,12 +192,12 @@ fn a_reading_with_the_vectorscope_reaches_its_graph() {
         })
     };
     // A reading without it, as one counted before it was chosen, measures nothing.
-    let histogram = scopes::testing::reading(true, false, false);
+    let histogram = crate::testing::scopes::reading(true, false, false);
     harness.state_mut().mirror.scopes.receive(&histogram);
     harness.run();
     assert_eq!(graph_says(&harness, "Vectorscope"), "Nothing measured yet");
     assert!(!drawn(&harness));
-    let reading = scopes::testing::reading(false, false, true);
+    let reading = crate::testing::scopes::reading(false, false, true);
     harness.state_mut().mirror.scopes.receive(&reading);
     harness.run();
     assert_eq!(

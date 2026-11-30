@@ -31,7 +31,7 @@ struct Browsing {
 }
 
 fn browsing() -> Harness<'static, Browsing> {
-    let (mut mirror, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut mirror, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let folder = PathBuf::from("/photos");
     open_folder(folder.clone(), &mut mirror, &mut sender(&mut sent));
     mirror.apply(folder_opened(1, &folder));

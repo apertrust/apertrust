@@ -101,7 +101,7 @@ fn starting_the_app_fits() {
         assert_eq!(shell.zoom.view(), apertrust_engine::view::View::default());
     }
     let kept = last(Some("b.ARW"));
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &kept.path));
     m.apply(listed(1, &["a.ARW", "b.ARW"], true));
@@ -134,7 +134,7 @@ fn a_way_in_clears_what_the_zoom_s_live_region_said() {
 /// tells it, `b.ARW` open as a click in the Browser opens it; and the photos' paths in
 /// the Browser's order.
 fn burst() -> (Mirror, Vec<Command>, Vec<PathBuf>) {
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let burst = PathBuf::from("/photos/Burst");
     open_folder(burst.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &burst));
@@ -448,7 +448,8 @@ impl ZoomRun {
     fn report_values(&mut self, extent: [u32; 2], live: bool) {
         let open = self.mirror.photo.open().expect("a photo opening");
         if !matches!(self.mirror.photo, PhotoState::Open(_)) {
-            self.mirror.apply(Event::Opened(mirror::tests::photo(open)));
+            self.mirror
+                .apply(Event::Opened(crate::testing::mirror::photo(open)));
         }
         let through = self.sent.len() as u64;
         self.mirror.apply(Event::Values(Values {
@@ -807,7 +808,7 @@ fn a_failed_open_keeps_the_zoom_for_the_next_photo() {
 /// A live photo whose camera records the EXIF orientation 6, darktable's flip bits 6,
 /// a quarter turn anticlockwise, open by command 2, for the shell to follow its turns.
 fn turning() -> (Shell, Mirror) {
-    let mut mirror = mirror::tests::mirror();
+    let mut mirror = crate::testing::mirror::mirror();
     mirror.opening(PathBuf::from("/photos/a.ARW"), 2, Instant::now());
     let mut image = apertrust_tools::testing::image();
     if let Some(camera) = &mut image.camera {
@@ -815,7 +816,7 @@ fn turning() -> (Shell, Mirror) {
     }
     mirror.apply(Event::Opened(Photo {
         image: Box::new(image),
-        ..mirror::tests::photo(2)
+        ..crate::testing::mirror::photo(2)
     }));
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
     (shell, mirror)

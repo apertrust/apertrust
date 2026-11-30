@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use apertrust_ui::Translator;
 use apertrust_ui::i18n::Locale;
 
-use crate::settings::testing::Folder;
+use crate::testing::settings::Folder;
 
 /// The Default workspace's tabs and their tools as decision 38 records them, top to
 /// bottom, by tool id, those still to build included: Adjust in editing order, with the

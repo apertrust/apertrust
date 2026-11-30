@@ -113,7 +113,7 @@ pub(super) fn folder_opened(open: u64, folder: &Path) -> Event {
 /// The folder `AT` open with `R0001176.DNG` active, opening as a click in the
 /// Browser opens it, its subfolders `New 1`, empty, and `Day 2`.
 pub(super) fn at_with_its_photo() -> (Mirror, Vec<Command>, Remembered, PathBuf) {
-    let (mut m, mut sent) = (mirror::tests::mirror(), Vec::new());
+    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let at = PathBuf::from("/photos/AT");
     open_folder(at.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &at));
@@ -239,7 +239,7 @@ pub(super) struct Side {
 }
 
 /// The Tools panel with the settings in `folder`.
-pub(super) fn side(folder: &settings::testing::Folder) -> Harness<'static, Side> {
+pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static, Side> {
     use apertrust_engine::session::{ControlState, ToolState};
 
     let (keeper, settings) = Keeper::open(folder.storage());
@@ -277,8 +277,8 @@ pub(super) fn side(folder: &settings::testing::Folder) -> Harness<'static, Side>
         actions: Vec::new(),
         warnings: Vec::new(),
     };
-    let mut mirror = crate::mirror::tests::mirror();
-    mirror.apply(Event::Opened(crate::mirror::tests::photo(1)));
+    let mut mirror = crate::testing::mirror::mirror();
+    mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
     mirror.apply(Event::Values(Values {
         tools: vec![untouched],
         settings: Vec::new(),
@@ -387,7 +387,7 @@ pub(super) fn tools_opened(mut shell: Shell) -> Shell {
     shell
 }
 
-pub(super) fn editing(folder: &settings::testing::Folder) -> Harness<'static, Editing> {
+pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     let (_, settings) = Keeper::open(folder.storage());
     Harness::builder()
         // Tall enough for every section of a tab to be laid out.
@@ -430,7 +430,7 @@ pub(super) fn editing(folder: &settings::testing::Folder) -> Harness<'static, Ed
             },
             Editing {
                 shell: tools_opened(Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac)),
-                mirror: crate::mirror::tests::mirror(),
+                mirror: crate::testing::mirror::mirror(),
                 history: Vec::new(),
                 sent: Vec::new(),
                 changes: Vec::new(),
@@ -508,13 +508,13 @@ pub(super) fn exposure_slider<S>(harness: &Harness<'_, S>) -> (String, bool) {
 /// a tab clicked runs its action, and what the History section asks for is carried
 /// out as the app does ([`Shell::history_asked`]), the commands it sends kept in
 /// `sent`.
-pub(super) fn tools_panel(folder: &settings::testing::Folder) -> Harness<'static, Editing> {
+pub(super) fn tools_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     tools_panel_in(folder, egui::vec2(560.0, 3000.0), Theme::default())
 }
 
 /// [`tools_panel`] at `size`, in `theme`.
 pub(super) fn tools_panel_in(
-    folder: &settings::testing::Folder,
+    folder: &crate::testing::settings::Folder,
     size: egui::Vec2,
     theme: Theme,
 ) -> Harness<'static, Editing> {
@@ -563,7 +563,7 @@ pub(super) fn tools_panel_in(
             },
             Editing {
                 shell: Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac),
-                mirror: crate::mirror::tests::mirror(),
+                mirror: crate::testing::mirror::mirror(),
                 history: Vec::new(),
                 sent: Vec::new(),
                 changes: Vec::new(),
@@ -572,7 +572,7 @@ pub(super) fn tools_panel_in(
 }
 
 /// The Essentials workspace's shell, kept in `folder`'s `state.toml`, as built.
-pub(super) fn essentials(folder: &settings::testing::Folder, show_hidden: bool) -> Shell {
+pub(super) fn essentials(folder: &crate::testing::settings::Folder, show_hidden: bool) -> Shell {
     let (recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
     let settings = Settings {
         show_hidden,
@@ -594,7 +594,7 @@ pub(super) fn shown_id(shell: &Shell) -> &str {
 
 /// The Tools panel of the Default workspace on its Effects tab, its workspace's file
 /// kept in `folder`'s `workspaces`.
-pub(super) fn effects_tab(folder: &settings::testing::Folder) -> Harness<'static, Editing> {
+pub(super) fn effects_tab(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     let mut harness = tools_panel(folder);
     let shell = &mut harness.state_mut().shell;
     shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
@@ -607,7 +607,7 @@ pub(super) fn effects_tab(folder: &settings::testing::Folder) -> Harness<'static
 /// Every tool's values as the session reports them for a photo, every control live,
 /// Exposure's at `exposure`, after `through` commands.
 pub(super) fn photo_values(exposure: f32, through: u64) -> Values {
-    let mut values = crate::mirror::tests::mirror().values;
+    let mut values = crate::testing::mirror::mirror().values;
     for state in &mut values.tools {
         for control in &mut state.controls {
             control.available = true;
@@ -1145,7 +1145,7 @@ pub(super) fn bench_in(
                             card: card.as_deref(),
                         };
                         let (mirror, settings) =
-                            (crate::mirror::tests::mirror(), Settings::default());
+                            (crate::testing::mirror::mirror(), Settings::default());
                         let (words, mut commands) = (translator(&ctx), Vec::new());
                         let mut cx = utility::Context {
                             mirror: Some(&mirror),
@@ -1351,7 +1351,7 @@ pub(super) fn bench_in(
                 drops: dropped::Drops::default(),
                 opened: dropped::Drops::default(),
                 refused: Vec::new(),
-                mirror: mirror::tests::mirror(),
+                mirror: crate::testing::mirror::mirror(),
                 alerts: alerts::Alerts::default(),
                 asked: Vec::new(),
                 export: export::Export::new(export::Values::default()),
@@ -1721,7 +1721,7 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
                 again: export_again::Again::default(),
                 sent: Vec::new(),
                 quit_held: false,
-                open: PathBuf::from(export_again::tests::PHOTO),
+                open: PathBuf::from(crate::testing::export_again::PHOTO),
                 view_only: false,
                 export: export::Export::new(export::Values::default()),
                 edit: TestEdit::Saved,
@@ -1730,7 +1730,7 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
                     true,
                     relaunch.clone(),
                 )
-                .finding(restart::tests::launcher),
+                .finding(crate::testing::restart::launcher),
                 relaunch,
                 photo: Some(alerts::Discarding {
                     open: 1,
@@ -1786,15 +1786,15 @@ pub(super) fn answer_alert(host: &FakeHost, answer: dialog_host::Answer) {
 
 /// An export of the user's starts running in the harness's jobs.
 pub(super) fn start_export(harness: &mut Harness<'_, Dialogged>) -> apertrust_engine::jobs::JobId {
-    let job = jobs::tests::ids(1)[0];
-    let event = jobs::tests::added(job, apertrust_engine::jobs::Queue::UserExport, None);
+    let job = crate::testing::jobs::ids(1)[0];
+    let event = crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::UserExport, None);
     harness.state_mut().jobs.apply(&event);
     job
 }
 
 /// The export ends, cancelled as the engine reports it.
 pub(super) fn end_export(harness: &mut Harness<'_, Dialogged>, job: apertrust_engine::jobs::JobId) {
-    let event = jobs::tests::ended(job, apertrust_engine::jobs::State::Cancelled, None);
+    let event = crate::testing::jobs::ended(job, apertrust_engine::jobs::State::Cancelled, None);
     harness.state_mut().jobs.apply(&event);
 }
 
@@ -1844,7 +1844,7 @@ pub(super) fn on_toolbar<'h>(
 
 pub(super) fn show_toolbar(
     harness: &mut Harness<'_, Bench>,
-    folder: &settings::testing::Folder,
+    folder: &crate::testing::settings::Folder,
     list: &[&str],
 ) {
     let files = folder.0.join("workspaces");

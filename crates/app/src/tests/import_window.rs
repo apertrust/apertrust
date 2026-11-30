@@ -349,11 +349,11 @@ fn an_import_s_destination_opens_as_a_way_in_with_the_first_day_chosen_once_open
 /// kept by its own number; Try again on an export does not.
 #[test]
 fn try_again_on_an_import_keeps_its_copies() {
-    let ids = jobs::tests::ids(2);
+    let ids = crate::testing::jobs::ids(2);
     let mut jobs = jobs::Mirror::new(None);
-    jobs.apply(&jobs::tests::import_added(ids[0], 3, 7, None));
+    jobs.apply(&crate::testing::jobs::import_added(ids[0], 3, 7, None));
     let export = apertrust_base::jobs::Queue::UserExport;
-    jobs.apply(&jobs::tests::added(ids[1], export, Some(8)));
+    jobs.apply(&crate::testing::jobs::added(ids[1], export, Some(8)));
     assert!(lands(&Command::RetryJob { job: ids[0] }, &jobs));
     assert!(!lands(&Command::RetryJob { job: ids[1] }, &jobs));
     assert!(!lands(&Command::Close, &jobs));
@@ -557,7 +557,7 @@ fn the_import_window_s_keys_reach_its_sheet_and_esc_closes_it() {
 #[test]
 fn import_opens_by_itself_only_where_nothing_is_up() {
     use dialog_host::Form;
-    let state = actions::tests::everything();
+    let state = crate::testing::actions::everything();
     assert!(import_free(&state, None));
     assert!(import_free(&in_start(state), None));
     for form in [Form::Modal, Form::Sheet, Form::Modeless] {
@@ -579,7 +579,7 @@ fn under_a_focused_task_window_exactly_the_allowed_actions_stay_available() {
         form: dialog_host::Form::Modal,
         focused: true,
     };
-    let state = with_dialogs(actions::tests::everything(), false, Some(shown));
+    let state = with_dialogs(crate::testing::actions::everything(), false, Some(shown));
     assert!(state.dialog && state.modal && state.dialog_window);
     let available: BTreeSet<&str> = (actions::all())
         .filter(|action| action.enabled(&state))
@@ -692,8 +692,8 @@ fn a_job_a_task_window_started_is_taken_before_the_frame_s_events() {
     }
     assert_eq!(jobs.running().waiting, 1, "Quit waits for it");
     assert!(shell.landed.contains_key(&7), "its copies kept");
-    let ids = jobs::tests::ids(1);
-    let added = jobs::tests::import_added(ids[0], 3, 7, None);
+    let ids = crate::testing::jobs::ids(1);
+    let added = crate::testing::jobs::import_added(ids[0], 3, 7, None);
     assert_eq!(jobs.apply(&added), jobs::Show::Open);
     assert_eq!(jobs.running().waiting, 0);
     let ctx = egui::Context::default();
@@ -708,7 +708,7 @@ fn a_job_a_task_window_started_is_taken_before_the_frame_s_events() {
 }
 
 /// The Import sheet inside the main window of the bench, handed what the app hands it.
-impl crate::import::tests::Told for Harness<'static, Bench> {
+impl crate::testing::import::Told for Harness<'static, Bench> {
     fn receive(&mut self, event: apertrust_engine::session::LibraryEvent) {
         let inside = (self.state_mut().shell.inside.as_mut()).expect("open inside");
         inside.hand(task::Handed::Library(event));
@@ -761,10 +761,10 @@ fn import_inside_the_main_window_looks_as_its_snapshots_show() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for (size, across) in [((1440.0, 900.0), 1392.0), ((1024.0, 640.0), 976.0)] {
-            let sheet = crate::import::tests::on_card();
+            let sheet = crate::testing::import::on_card();
             let size = egui::Vec2::from(size);
             let mut harness = inside_bench(OperatingSystem::Nix, size, which, Box::new(sheet));
-            crate::import::tests::ready_in(&mut harness);
+            crate::testing::import::ready_in(&mut harness);
             harness.run();
             let region = harness.get_by_role_and_label(Role::Region, "Import, EOS_DIGITAL");
             assert_eq!(region.rect().width(), across, "{size:?}");
@@ -1032,13 +1032,13 @@ fn inside_the_main_window_exactly_a_task_window_s_actions_stay_available() {
         dialog: flags.dialog,
         modal: flags.modal,
         dialog_window: flags.dialog_window,
-        ..actions::tests::everything()
+        ..crate::testing::actions::everything()
     };
     let shown = dialog_host::Shown {
         form: dialog_host::Form::Modal,
         focused: true,
     };
-    let window = with_dialogs(actions::tests::everything(), false, Some(shown));
+    let window = with_dialogs(crate::testing::actions::everything(), false, Some(shown));
     let available = |state: &State| -> BTreeSet<&str> {
         (actions::all())
             .filter(|action| action.enabled(state))

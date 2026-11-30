@@ -212,8 +212,8 @@ fn a_utility_s_setting_reaches_it_and_the_shell_and_an_overwrite_then_asks_first
 
 #[test]
 fn export_again_exports_the_settings_as_last_kept_at_once_where_it_asks_nothing() {
+    use crate::testing::export_again::PHOTO;
     use apertrust_export::settings::OnConflict;
-    use export_again::tests::PHOTO;
     // Only Overwrite asks (darktable's rule): the others export at once, a file there
     // or not, and no dialog opens.
     for conflict in [
@@ -551,9 +551,9 @@ fn an_export_sent_and_not_yet_added_is_asked_about_when_quitting() {
     harness.step();
     assert!(harness.state().stopped.is_empty());
     assert!(!closing(&harness));
-    let job = jobs::tests::ids(1)[0];
+    let job = crate::testing::jobs::ids(1)[0];
     let queue = apertrust_engine::jobs::Queue::UserExport;
-    let added = jobs::tests::added(job, queue, Some(7));
+    let added = crate::testing::jobs::added(job, queue, Some(7));
     harness.state_mut().jobs.apply(&added);
     end_export(&mut harness, job);
     harness.step();

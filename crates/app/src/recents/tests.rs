@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::settings::testing::Folder;
+use crate::testing::settings::Folder;
 
 fn paths(recents: &Recents) -> Vec<PathBuf> {
     recents.entries().map(|e| e.path.clone()).collect()

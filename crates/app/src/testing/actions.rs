@@ -1,0 +1,95 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The actions' state in which everything built can run.
+
+use apertrust_ui::Background;
+use apertrust_ui::components::ToolsPanelPosition;
+
+use crate::actions::{Selectable, State, View, first_tabs, workspace};
+
+/// A state in which everything built can run.
+pub(crate) fn everything() -> State {
+    State {
+        view: View::Edit,
+        photo: true,
+        rating: Some(Default::default()),
+        waiting: false,
+        editable: true,
+        tool_actions: u64::MAX,
+        view_only: false,
+        edited: true,
+        styles: true,
+        copy: true,
+        apply: true,
+        undo: true,
+        redo: true,
+        compress: true,
+        truncate: true,
+        discard: true,
+        unreadable: false,
+        discard_why: None,
+        exportable: true,
+        text: false,
+        select: Selectable {
+            all: true,
+            none: true,
+            invert: true,
+            unedited: true,
+            previous: true,
+        },
+        next: true,
+        previous: true,
+        photos: 2,
+        exported: 2,
+        opened: true,
+        recents: [Some(true); crate::recents::MOST],
+        tabs: first_tabs(7),
+        hidden_tab: Some(false),
+        show_hidden: false,
+        scale: 1.5,
+        zoom_in: true,
+        zoom_out: true,
+        fitted: true,
+        at_100: false,
+        zoomed: true,
+        dialog: false,
+        modal: false,
+        dialog_window: false,
+        full_screen: false,
+        toolbar_labels: true,
+        toolbar_kept: false,
+        customising: false,
+        toolbar_place: None,
+        panel_tab: 0,
+        workspace: workspace(crate::layout::DEFAULT),
+        workspace_given: false,
+        show_hidden_given: false,
+        panel_position: ToolsPanelPosition::Right,
+        panel_position_given: false,
+        section: None,
+        step: None,
+        job: None,
+        browser: crate::settings::BrowserSettings::default(),
+        shown: true,
+        background: Some(Background::Dark),
+        // A type that takes a flip, so every flip can run.
+        guides: true,
+        guide: apertrust_ui::guides::Guide::GoldenMean,
+        guide_flip: apertrust_ui::guides::GuideFlip::None,
+        escape_kept: false,
+    }
+}

@@ -658,7 +658,7 @@ mod tests {
             .with_size(egui::vec2(320.0, 80.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
             .build_ui(|ui| {
-                let mirror = crate::mirror::tests::mirror();
+                let mirror = crate::testing::mirror::mirror();
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let settings = Settings::default();
                 let mut cx = Context {
@@ -771,7 +771,7 @@ mod tests {
             .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
             .build_ui_state(
                 |ui, scene: &mut Scene| {
-                    let mirror = crate::mirror::tests::mirror();
+                    let mirror = crate::testing::mirror::mirror();
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
                         mirror: Some(&mirror),
@@ -977,7 +977,7 @@ mod tests {
             .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
             .build_ui_state(
                 |ui, scene: &mut Scene| {
-                    let mirror = crate::mirror::tests::mirror();
+                    let mirror = crate::testing::mirror::mirror();
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
                         mirror: Some(&mirror),
@@ -1206,7 +1206,7 @@ mod tests {
                 })
                 .build_ui_state(
                     |ui, sizer: &mut Sizer| {
-                        let mirror = crate::mirror::tests::mirror();
+                        let mirror = crate::testing::mirror::mirror();
                         let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                         let settings = Settings::default();
                         let mut cx = Context {

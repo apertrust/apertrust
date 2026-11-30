@@ -72,7 +72,7 @@ use crate::utility;
 pub mod cards;
 pub mod source;
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
 pub mod tool;
 
 /// The grid's Zoom, its cells' size: the size it draws, asks its pictures at and needs

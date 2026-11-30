@@ -94,16 +94,15 @@ impl Again {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use std::path::PathBuf;
 
     use apertrust_export::settings::OnConflict;
 
     use super::*;
+    use crate::testing::export_again::PHOTO;
 
-    pub(crate) const PHOTO: &str = "/Users/anna/Pictures/IMG_2041.ARW";
-
-    pub(crate) fn places() -> Places {
+    fn places() -> Places {
         Places {
             home: Some(PathBuf::from("/Users/anna")),
             pictures: None,
@@ -113,7 +112,7 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) fn values(on_conflict: OnConflict) -> Values {
+    fn values(on_conflict: OnConflict) -> Values {
         Values {
             path: "$(FILE_FOLDER)/kept/$(FILE_NAME)".to_owned(),
             on_conflict,

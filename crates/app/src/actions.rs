@@ -3698,4 +3698,4 @@ pub fn next_region(
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

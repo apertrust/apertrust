@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 
-use apertrust_engine::session::library::{self, Places};
+use apertrust_engine::session::library;
 use apertrust_ui::popup::Entry;
 use apertrust_ui::{Builtin, Theme};
 use eframe::egui::accesskit::Role;
@@ -25,114 +25,10 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::task::Content as _;
-
-/// The listing's number in these tests: the first command the bench sends.
-const LISTING: u64 = 1;
-
-/// Anna's settings: Folder and the default folder in her Pictures.
-fn settings() -> ImportSettings {
-    ImportSettings {
-        base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        subfolder: "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)".to_owned(),
-        job_code: "Wedding".to_owned(),
-        places: Places {
-            home: Some(PathBuf::from("/Users/anna")),
-            pictures: Some(PathBuf::from("/Users/anna/Pictures")),
-            desktop: None,
-            user_name: "anna".to_owned(),
-            open_folder: None,
-        },
-    }
-}
-
-/// The import's day in these tests, 15 November 2026.
-fn today() -> chrono::NaiveDate {
-    chrono::NaiveDate::from_ymd_opt(2026, 11, 15).expect("a date")
-}
-
-/// The card EOS_DIGITAL, its DCIM as Source chooses it.
-fn card() -> Source {
-    Source {
-        folder: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM"),
-        name: "EOS_DIGITAL".to_owned(),
-        card: true,
-    }
-}
-
-/// A raw of the card's `100CANON`, of `size` bytes, on the disk.
-fn file(name: &str, size: u64) -> SourceFile {
-    SourceFile {
-        path: PathBuf::from("100CANON").join(name),
-        size,
-        modified: Some(UNIX_EPOCH + std::time::Duration::from_secs(1_763_215_320)),
-        local: true,
-    }
-}
-
-/// A chunk of the listing numbered `open`.
-fn listed(open: u64, files: Vec<SourceFile>, done: bool) -> LibraryEvent {
-    LibraryEvent::SourceListed {
-        open,
-        folder: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM"),
-        files,
-        done,
-        left_out: done.then(Default::default),
-    }
-}
-
-/// A clock's time on 15 November 2026, at `hour`:`minute`.
-fn at(hour: u8, minute: u8) -> DateTime {
-    DateTime {
-        year: 2026,
-        month: 11,
-        day: 15,
-        hour,
-        minute,
-        second: 0,
-        millisecond: 0,
-        offset_minutes: None,
-    }
-}
-
-/// The capture times of the listing numbered `open`, each by a Canon EOS R5.
-fn taken(open: u64, times: &[Option<DateTime>]) -> LibraryEvent {
-    let shots = (times.iter())
-        .map(|taken| SourceShot {
-            taken: *taken,
-            make: Some("Canon".to_owned()),
-            model: Some("Canon EOS R5".to_owned()),
-        })
-        .collect();
-    LibraryEvent::SourceTaken { open, shots }
-}
-
-/// A chunk of the check numbered `check` of the listing numbered `open`: `states` ending at
-/// `checked` of `of`.
-fn checked(
-    open: u64,
-    check: u64,
-    states: Vec<SourceState>,
-    checked: usize,
-    of: usize,
-) -> LibraryEvent {
-    LibraryEvent::SourceChecked {
-        open,
-        check,
-        folders: vec![PathBuf::from("/Users/anna/Pictures/Apertrust")],
-        states,
-        checked,
-        of,
-        done: checked == of,
-    }
-}
-
-/// A photo imported before, its copy in the Studio's folder of the trees.
-fn before(name: &str) -> SourceState {
-    SourceState::ImportedBefore {
-        copy: PathBuf::from("/Users/anna/Pictures/Apertrust/20261108_Studio").join(name),
-    }
-}
+use crate::testing::import::{
+    LISTING, Told, anna_s_tool, answer, at, before, card, checked, file, forty, last_preview,
+    listed, on_the_card, preview_into, ready_in, settings, subfolders, taken, today, volumes,
+};
 
 /// A list of the commands sent, numbered from 1, and what sends to it.
 fn sender(sent: &mut Vec<Command>) -> impl FnMut(Command) -> u64 + '_ {
@@ -437,44 +333,6 @@ struct Bench {
     column: f32,
 }
 
-/// The Import tool over Anna's settings, on 15 November 2026.
-fn anna_s_tool() -> tool::Tool {
-    tool::Tool::new(settings()).today(today())
-}
-
-/// Anna's tool with the card EOS_DIGITAL her place last used, its DCIM the folder.
-fn on_the_card() -> tool::Tool {
-    let card = "/Volumes/EOS_DIGITAL";
-    anna_s_tool().source(card, &format!("{card}/DCIM"))
-}
-
-/// The volumes mounted: the drive Backup, then the card EOS_DIGITAL, as the system lists
-/// them.
-fn volumes() -> LibraryEvent {
-    let volume = |name: &str, card: bool| library::Volume {
-        name: name.to_owned(),
-        mount_point: PathBuf::from("/Volumes").join(name),
-        card,
-        removable: true,
-        available: 40_000_000_000,
-        total: 64_000_000_000,
-        id: None,
-    };
-    LibraryEvent::Volumes {
-        volumes: vec![volume("Backup", false), volume("EOS_DIGITAL", true)],
-    }
-}
-
-/// The subfolders of `folder`, the answer to the `SourceSubfolders` asking for them.
-fn subfolders(folder: &str, names: &[&str]) -> LibraryEvent {
-    LibraryEvent::SubfoldersOf {
-        open: 0,
-        folder: PathBuf::from(folder),
-        names: names.iter().map(|name| (*name).to_owned()).collect(),
-        unreadable: None,
-    }
-}
-
 /// The sheet for `source` in a 1280 × 800 window, in the dark theme and British English.
 fn bench(source: Option<Source>) -> Harness<'static, Bench> {
     bench_in(source, Builtin::Dark, Locale::EnGb)
@@ -558,22 +416,6 @@ fn tell(harness: &mut Harness<'static, Bench>, event: LibraryEvent) {
     harness.run();
 }
 
-/// Where an Import sheet is drawn for these states: this bench, or the app's with Import
-/// inside the main window (decision 114).
-pub(crate) trait Told {
-    /// Hands the sheet `event`, with no frame.
-    fn receive(&mut self, event: LibraryEvent);
-    /// A frame.
-    fn frame(&mut self);
-    /// What the sheet sent, in order, each numbered by its place from 1.
-    fn sent(&self) -> Vec<Command>;
-    /// Hands the sheet `event`, then a frame.
-    fn tell(&mut self, event: LibraryEvent) {
-        self.receive(event);
-        self.frame();
-    }
-}
-
 impl Told for Harness<'static, Bench> {
     fn receive(&mut self, event: LibraryEvent) {
         self.state_mut().sheet.receive(&event);
@@ -584,33 +426,6 @@ impl Told for Harness<'static, Bench> {
     fn sent(&self) -> Vec<Command> {
         self.state().sent.clone()
     }
-}
-
-/// The Import sheet on the card, Anna's tool on it, as these states start.
-pub(crate) fn on_card() -> ImportSheet {
-    ImportSheet::with(Some(card()), on_the_card())
-}
-
-/// Forty photos of the card, DSCF1001 to DSCF1040 by capture time, the first ten imported
-/// before, told to the bench whose listing is numbered 1.
-fn forty(harness: &mut impl Told) {
-    let files: Vec<SourceFile> = (0..40)
-        .map(|i| file(&format!("DSCF{}.RAF", 1001 + i), 30_000_000))
-        .collect();
-    harness.tell(listed(LISTING, files, true));
-    let times: Vec<Option<DateTime>> = (0..40).map(|i| Some(at(10, i as u8))).collect();
-    harness.tell(taken(LISTING, &times));
-    let states = (0..40)
-        .map(|i| {
-            if i < 10 {
-                before(&format!("DSCF{}.RAF", 1001 + i))
-            } else {
-                SourceState::New
-            }
-        })
-        .collect();
-    harness.tell(checked(LISTING, 1, states, 40, 40));
-    harness.frame();
 }
 
 /// The check box named `name`, "Import DSCF1001.RAF".
@@ -953,28 +768,6 @@ fn home() -> Option<&'static Path> {
     Some(Path::new("/Users/anna"))
 }
 
-/// A preview of `photos` photos into `folders`, each new or with its raws there, 6.2 GB on
-/// Macintosh HD's 412 GB free.
-fn preview_into(folders: &[(&str, Option<usize>)], imported_before: usize) -> ImportPreview {
-    ImportPreview {
-        folders: (folders.iter())
-            .map(|(folder, there)| library::FolderPreview {
-                folder: PathBuf::from(folder),
-                photos: 1,
-                there: *there,
-            })
-            .collect(),
-        imported_before,
-        size: 6_200_000_000,
-        free: Some(library::FreeSpace {
-            volume: "Macintosh HD".to_owned(),
-            available: 412_000_000_000,
-            total: 994_000_000_000,
-        }),
-        ..ImportPreview::default()
-    }
-}
-
 #[test]
 fn the_footer_says_the_count_the_size_the_free_space_and_the_destination() {
     let words = Translator::new(Locale::EnGb);
@@ -1067,25 +860,6 @@ fn a_problem_in_the_footer_names_its_row() {
         problem_words(&space, &words, home()),
         "Folder: needs 6.2 GB; 4.1 GB is free on Macintosh HD."
     );
-}
-
-/// The number of the last `PreviewImport` the bench sent, and the files it asked about.
-fn last_preview(harness: &impl Told) -> Option<(u64, usize)> {
-    let sent = harness.sent();
-    (sent.iter().enumerate())
-        .rev()
-        .find_map(|(at, command)| match command {
-            Command::Library(LibraryCommand::PreviewImport { photos, .. }) => {
-                Some((at as u64 + 1, photos.files.len()))
-            }
-            _ => None,
-        })
-}
-
-/// The answer to the preview numbered `open`.
-fn answer(harness: &mut impl Told, open: u64, preview: ImportPreview) {
-    let preview = Box::new(preview);
-    harness.tell(LibraryEvent::ImportPreview { open, preview });
 }
 
 /// The footer's first line, as screen readers read it.
@@ -1265,35 +1039,6 @@ fn with_every_photo_imported_before_the_grid_says_so_and_none_is_checked() {
 /// preview's answer.
 fn ready(harness: &mut Harness<'static, Bench>) {
     ready_in(harness);
-}
-
-/// The ready sheet where `harness` draws it.
-pub(crate) fn ready_in(harness: &mut impl Told) {
-    harness.tell(volumes());
-    harness.tell(subfolders("/Volumes/EOS_DIGITAL", &["DCIM", "MISC"]));
-    forty(harness);
-    for i in 0..40u8 {
-        // A small gradient, a little different for each photo.
-        let pixels: Vec<u8> = (0..12u8)
-            .flat_map(|p| [40 + 4 * i, 90 + 8 * (p % 4), 140 - 2 * i, 255])
-            .collect();
-        let image = Thumbnail {
-            width: 4,
-            height: 3,
-            pixels: Arc::from(pixels),
-        };
-        let photo = format!("100CANON/DSCF{}.RAF", 1001 + u32::from(i));
-        let thumbnail = LibraryEvent::Thumbnail {
-            open: LISTING,
-            photo,
-            size: 256,
-            image: Some(image),
-        };
-        harness.receive(thumbnail);
-    }
-    let (open, _) = last_preview(harness).expect("asked at opening");
-    let wedding = "/Users/anna/Pictures/Apertrust/20261115_Wedding";
-    answer(harness, open, preview_into(&[(wedding, None)], 0));
 }
 
 /// The ready sheet with a problem on Subfolder.

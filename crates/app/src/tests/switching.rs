@@ -58,14 +58,16 @@ fn work_exposure_slider(harness: &mut Harness<'_, Editing>) {
 /// before the switch; the next photo's values replace them in one frame.
 #[test]
 fn a_switch_draws_the_photo_left_until_the_next_one_s_values_arrive() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     let report = photo_values;
-    let folder = settings::testing::Folder::new("panel-switch");
+    let folder = crate::testing::settings::Folder::new("panel-switch");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(report(1.5, 1)));
-    mirror.apply(Event::Scopes(scopes::testing::reading(true, false, false)));
+    mirror.apply(Event::Scopes(crate::testing::scopes::reading(
+        true, false, false,
+    )));
     harness.run();
     assert_eq!(
         exposure_slider(&harness),
@@ -150,8 +152,8 @@ fn a_switch_draws_the_photo_left_until_the_next_one_s_values_arrive() {
 /// open fails, or once it has gone [`mirror::HELD_FOR`] with none of its values.
 #[test]
 fn a_switch_that_fails_or_is_slow_ends_in_no_photo() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-switch-ends");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-switch-ends");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
@@ -195,8 +197,8 @@ fn a_switch_that_fails_or_is_slow_ends_in_no_photo() {
 /// it never reaches the next photo, even one live by the next frame.
 #[test]
 fn a_value_typed_before_a_switch_never_reaches_the_next_photo() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-switch-draft");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-switch-draft");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
@@ -237,8 +239,8 @@ fn a_value_typed_before_a_switch_never_reaches_the_next_photo() {
 /// with the switch, so moving on once the next photo is live changes nothing of it.
 #[test]
 fn a_drag_begun_before_a_switch_never_reaches_the_next_photo() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-switch-drag");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-switch-drag");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
@@ -294,7 +296,7 @@ fn a_drag_begun_before_a_switch_never_reaches_the_next_photo() {
 /// sets nothing on the next photo.
 #[test]
 fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
-    use crate::mirror::tests::photo;
+    use crate::testing::mirror::photo;
     // Each frame as the app runs it: the open photo's number checked before it
     // (`App::raw_input_hook`), which the bench does not run.
     let mut seen = None;
@@ -303,7 +305,7 @@ fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
         let_go_on_switch(&harness.ctx, open, &mut seen, false);
         harness.run();
     };
-    let folder = settings::testing::Folder::new("panel-switch-drag-live");
+    let folder = crate::testing::settings::Folder::new("panel-switch-drag-live");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
@@ -377,8 +379,8 @@ fn a_drag_in_the_customise_mode_is_kept_through_a_switch() {
 /// taking no input; from then on disabled, saying why, until it is live.
 #[test]
 fn the_next_photo_opening_draws_plain_until_held_plain() {
-    use crate::mirror::tests::photo;
-    let folder = settings::testing::Folder::new("panel-switch-stage-two");
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-switch-stage-two");
     let mut harness = editing(&folder);
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));

@@ -869,4 +869,4 @@ impl Window {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
