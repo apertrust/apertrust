@@ -111,8 +111,8 @@ use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetI
 
 use crate::actions::Stepping;
 use crate::menus::Steps;
+use crate::tool_panel::header::{Applied, Head, Pressed};
 use crate::tool_panel::utility::{Context, UtilityTool};
-use crate::tool_panel::{Applied, Head, Pressed};
 
 /// The section's id, by which settings keep whether it is open.
 pub const ID: &str = "history";

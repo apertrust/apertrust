@@ -59,7 +59,7 @@
 //!   as toggle buttons at the row's end, each on while its picker is the active one, and
 //!   disabled with the reason on a photo not yet live or open for viewing only. A press
 //!   comes back as [`Change::Picker`]. Only the tools whose pick is built draw theirs
-//!   ([`PICKING`]): a quad with nothing behind it is not drawn.
+//!   ([`PICKING`](picker_rows::PICKING)): a quad with nothing behind it is not drawn.
 //! - Values, defaults and marks come from the mirror, a control that can change nothing on
 //!   the photo, or that another control's value disables (decision 30), is drawn disabled
 //!   as the mirror reports it, keeping its value, and everything the user does comes back
@@ -77,24 +77,12 @@ use eframe::egui;
 
 use crate::actions::ActionId;
 
-pub mod header;
-pub use header::{
-    Applied, Found, Head, Pressed, about, enable_said, header, layout_asked, pressed, reset_name,
-    title,
-};
-
-pub mod picker_rows;
-pub use picker_rows::{PICKING, Pickers, reference_photo};
-
 mod curves;
-
-pub mod page;
-pub use page::{Note, Rows, page};
+pub mod header;
 pub mod line_rows;
-pub use line_rows::{action_writes, icon, published};
+pub mod page;
+pub mod picker_rows;
 pub mod processing;
-pub(crate) use page::{follows_setting, tool_setting};
-pub use processing::section;
 pub mod utility;
 
 /// What the user did to a tool's section this frame.

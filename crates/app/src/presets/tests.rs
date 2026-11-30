@@ -25,7 +25,9 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::testing::presets::{drawn, state_of};
-use crate::tool_panel::{self, Change, Head, Panels, Pickers};
+use crate::tool_panel::header::Head;
+use crate::tool_panel::picker_rows::Pickers;
+use crate::tool_panel::{self, Change, Panels};
 
 /// A folder of the test's own, emptied first.
 fn scratch(name: &str) -> PathBuf {
@@ -105,7 +107,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
                     presets: Some(panel.menu.clone()),
                     ..Head::default()
                 };
-                let changes = tool_panel::section(
+                let changes = tool_panel::processing::section(
                     ui,
                     &Exposure,
                     &panel.state,

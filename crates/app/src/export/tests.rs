@@ -186,12 +186,12 @@ fn tool_on(
                     let state = crate::testing::actions::everything();
                     crate::menus::options(ui.ctx(), ID, &keymap, &state)
                 });
-                let head = crate::tool_panel::Head {
+                let head = crate::tool_panel::header::Head {
                     open: bench.open,
                     options: options.unwrap_or_default(),
                     enabled: true,
                     presets: bench.presets.clone(),
-                    ..crate::tool_panel::Head::default()
+                    ..crate::tool_panel::header::Head::default()
                 };
                 let (mut changes, mut asked) = (Vec::new(), Asked::default());
                 // As the Photos tab tells it Export… revealed it.

@@ -151,23 +151,23 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                 let colours = &t.colors;
                 (ui.painter()).rect_filled(ctx.content_rect(), 0.0, colours.photo_surround);
                 ui.painter().rect_filled(PANEL, 0.0, colours.panel);
-                let pickers = tool_panel::Pickers {
+                let pickers = tool_panel::picker_rows::Pickers {
                     drawn: &["sample"],
                     on: scene.mirror.active(),
                     enabled: true,
                     why: None,
-                    ..tool_panel::Pickers::NONE
+                    ..tool_panel::picker_rows::Pickers::NONE
                 };
                 let state = &scene.values.tools[0];
                 let changes = ui
                     .scope_builder(UiBuilder::new().max_rect(PANEL), |ui| {
-                        tool_panel::section(
+                        tool_panel::processing::section(
                             ui,
                             &Sample,
                             state,
-                            tool_panel::Head {
+                            tool_panel::header::Head {
                                 open: true,
-                                ..tool_panel::Head::default()
+                                ..tool_panel::header::Head::default()
                             },
                             &Panels::default(),
                             &|_: &str| false,

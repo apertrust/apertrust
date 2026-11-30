@@ -226,7 +226,7 @@ pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static
                     false,
                     true,
                     None,
-                    &tool_panel::Pickers::NONE,
+                    &tool_panel::picker_rows::Pickers::NONE,
                     &mut |_, _, _| {},
                 );
                 for change in scopes {
@@ -1018,9 +1018,9 @@ pub(super) fn bench_in(
                         // tool.
                         let revealed = bench.shell.revealing();
                         let shown = ExportShown {
-                            head: tool_panel::Head {
+                            head: tool_panel::header::Head {
                                 open: bench.shell.section_open(&export::definition().tool),
-                                ..tool_panel::Head::default()
+                                ..tool_panel::header::Head::default()
                             },
                             shown: export::Shown {
                                 summary: export::SUMMARY_OPEN,
@@ -1063,7 +1063,7 @@ pub(super) fn bench_in(
                         };
                         let export = &mut bench.export;
                         let mut shown = PhotosShown {
-                            collections: tool_panel::Head::default(),
+                            collections: tool_panel::header::Head::default(),
                             styles: None,
                             metadata: None,
                             info: None,

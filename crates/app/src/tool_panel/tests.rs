@@ -44,8 +44,11 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::curves::equalizer_curve;
+use super::header::{Head, about, enable_said};
+use super::line_rows::{action_writes, published};
 use super::page::draw_row;
-use super::processing::{Page, label_value, slider_row};
+use super::picker_rows::{PICKING, Pickers};
+use super::processing::{Page, label_value, section, slider_row};
 use super::*;
 use crate::actions;
 use crate::mirror::pending::{Pending, control, control_mut, values};

@@ -1379,10 +1379,10 @@ impl Shell {
     }
 
     /// Carries out what the headers drawn this frame asked of the layout
-    /// ([`tool_panel::layout_asked`]), each on its own section, and keeps the headers drawn, for
-    /// the registry's layout actions to find the one with the focus.
+    /// ([`tool_panel::header::layout_asked`]), each on its own section, and keeps the
+    /// headers drawn, for the registry's layout actions to find the one with the focus.
     fn layout_asked(&mut self, state: &State, ctx: &egui::Context) {
-        let asked = tool_panel::layout_asked(ctx);
+        let asked = tool_panel::header::layout_asked(ctx);
         self.headers = asked.headers;
         // The header a move asked the focus for, drawn this frame where the move put it:
         // the one after a hidden tool's, or a tool's pinned or unpinned. A move this frame
@@ -1576,7 +1576,7 @@ impl Shell {
     /// a rocker's click, "Vignetting applied" (decision 115).
     fn say_change(&mut self, change: &Change, ctx: &egui::Context) {
         if let Change::Enable { tool, on } = *change {
-            self.say(tool_panel::enable_said(&translator(ctx), tool, on));
+            self.say(tool_panel::header::enable_said(&translator(ctx), tool, on));
         }
     }
 
@@ -1608,7 +1608,7 @@ impl Shell {
         let words = translator(ctx);
         let tool = change.tool().unwrap_or_default();
         let mut args = apertrust_ui::i18n::Args::new();
-        args.set("tool", tool_panel::title(&words, tool));
+        args.set("tool", tool_panel::header::title(&words, tool));
         let at = |id: &str| self.workspace.position(id);
         let tab = |id: &str| match at(id).and_then(|at| self.workspace.tab(at)) {
             Some(tab) => tab_name(ctx, tab),
@@ -1726,7 +1726,7 @@ impl Shell {
     /// The name of the tab `tool` lives in while Find Tool… lists it, the first tab shown
     /// that holds it, or Hidden: what its header says after its title (decision 96). None
     /// while the search is closed.
-    fn found(&self, ctx: &egui::Context, tool: &str) -> Option<tool_panel::Found> {
+    fn found(&self, ctx: &egui::Context, tool: &str) -> Option<tool_panel::header::Found> {
         self.find.as_ref()?;
         Some(
             match self
@@ -1734,11 +1734,11 @@ impl Shell {
                 .holding(tool)
                 .and_then(|i| self.workspace.tab(i))
             {
-                Some(tab) => tool_panel::Found {
+                Some(tab) => tool_panel::header::Found {
                     place: tab_name(ctx, tab),
                     hidden: false,
                 },
-                None => tool_panel::Found {
+                None => tool_panel::header::Found {
                     place: tr(ctx, "tab-hidden"),
                     hidden: true,
                 },
@@ -2122,8 +2122,8 @@ impl Shell {
         definition: &ToolDefinition,
         state: &State,
         peek: bool,
-    ) -> tool_panel::Head {
-        let head = tool_panel::Head {
+    ) -> tool_panel::header::Head {
+        let head = tool_panel::header::Head {
             open: self.section_open(definition),
             peek,
             options: menus::options(ctx, definition.id, &self.keymap, state),
@@ -2143,12 +2143,12 @@ impl Shell {
 
     /// The Styles tool's header (decision 106): its declared ⋯ item, Create a Style…, then its
     /// own, Mode ▸ and the later ones (`styles::tool::options`), then the layout's.
-    fn styles_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::Head {
+    fn styles_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::header::Head {
         let definition = &styles::tool::declared().tool;
         let mut options = menus::options(ctx, definition.id, &self.keymap, state);
         let (mode, given) = (self.style_mode, self.style_mode_given);
         options.extend(styles::tool::options(&translator(ctx), mode, given));
-        let head = tool_panel::Head {
+        let head = tool_panel::header::Head {
             open: self.section_open(definition),
             peek: false,
             options,
@@ -2170,7 +2170,7 @@ impl Shell {
         ctx: &egui::Context,
         tool: &'static str,
         state: &State,
-    ) -> tool_panel::Head {
+    ) -> tool_panel::header::Head {
         let state = State {
             section: self.placing(tool).filter(|_| !state.modal),
             ..*state
@@ -2182,10 +2182,10 @@ impl Shell {
                 enabled: receives,
             })
             .collect();
-        tool_panel::Head {
+        tool_panel::header::Head {
             options: menus::layout_items(ctx, tool, &self.keymap, &state, &tabs),
             layout: state.section,
-            ..tool_panel::Head::default()
+            ..tool_panel::header::Head::default()
         }
     }
 
@@ -2196,21 +2196,21 @@ impl Shell {
     /// tool's rocker's change ([`edit_tab`]).
     fn history_asked(
         &mut self,
-        pressed: Vec<tool_panel::Pressed>,
+        pressed: Vec<tool_panel::header::Pressed>,
         actions: &[history::Action],
         ctx: &egui::Context,
     ) -> Option<ActionId> {
         let mut run = None;
         for pressed in pressed {
             match pressed {
-                tool_panel::Pressed::Toggle => {
+                tool_panel::header::Pressed::Toggle => {
                     self.toggle_section(&history::declared().tool, false)
                 }
-                tool_panel::Pressed::Run(id) => run = Some(id),
-                tool_panel::Pressed::Tab(_)
-                | tool_panel::Pressed::Reset
-                | tool_panel::Pressed::Own(_)
-                | tool_panel::Pressed::Preset(_) => {}
+                tool_panel::header::Pressed::Run(id) => run = Some(id),
+                tool_panel::header::Pressed::Tab(_)
+                | tool_panel::header::Pressed::Reset
+                | tool_panel::header::Pressed::Own(_)
+                | tool_panel::header::Pressed::Preset(_) => {}
             }
         }
         for action in actions {
@@ -2881,7 +2881,7 @@ impl Shell {
                     // A tool's own action is prefixed by its tool's title, as its tooltip is.
                     let name = match placed.kind {
                         toolbar::Kind::Tool(tool) if id.starts_with("tool-") => {
-                            format!("{}: {name}", tool_panel::title(&words, tool))
+                            format!("{}: {name}", tool_panel::header::title(&words, tool))
                         }
                         _ => name,
                     };
@@ -3539,7 +3539,7 @@ impl Shell {
         let listed: Vec<menus::AddTool> = (self.workspace.addable(tab, shown)?.into_iter())
             .map(|(tool, at)| menus::AddTool {
                 tool,
-                name: tool_panel::title(&words, tool),
+                name: tool_panel::header::title(&words, tool),
                 place: match at.and_then(|at| self.workspace.tab(at)) {
                     Some(holding) => tab_name(ctx, holding),
                     None => hidden.clone(),
@@ -5178,9 +5178,11 @@ impl App {
                             _ => None,
                         };
                         for (setting, value) in settings {
-                            let Some(of) =
-                                tool_panel::reference_photo(self.mirror.tools(), tool, setting)
-                            else {
+                            let Some(of) = tool_panel::picker_rows::reference_photo(
+                                self.mirror.tools(),
+                                tool,
+                                setting,
+                            ) else {
                                 self.shell.tool_settings.set(tool, setting, value);
                                 continue;
                             };
@@ -5378,14 +5380,14 @@ impl App {
                 };
                 // The facts it reads, from the publishing tools as the mirror shows them, so
                 // a button and its registry action, which both come here, read the same.
-                let read = tool_panel::published(
+                let read = tool_panel::line_rows::published(
                     self.mirror.tools(),
                     &self.mirror.values.tools,
                     tool,
                     action,
                     &photo.image,
                 );
-                let writes = tool_panel::action_writes(
+                let writes = tool_panel::line_rows::action_writes(
                     self.mirror.tools(),
                     tool,
                     action,
@@ -6487,7 +6489,7 @@ impl App {
         let declared = &export::definition().tool;
         let head = self.shell.head(ui.ctx(), declared, &state, false);
         let mut photos_shown = PhotosShown {
-            styles: styling.then(|| tool_panel::Head {
+            styles: styling.then(|| tool_panel::header::Head {
                 photo: self.mirror.photo.open(),
                 ..self.shell.styles_head(ui.ctx(), &state)
             }),
@@ -6495,7 +6497,7 @@ impl App {
             info: glancing.then(|| self.info_head(ui.ctx(), &state)),
             collections: (self.shell).layout_head(ui.ctx(), library::ID, &state),
             export: exporting.then(|| ExportShown {
-                head: tool_panel::Head {
+                head: tool_panel::header::Head {
                     photo: self.mirror.photo.open(),
                     ..head
                 },
@@ -6686,14 +6688,14 @@ impl App {
 
     /// The Metadata tool's header (decision 110): its own ⋯ items, Copy Information and Copy
     /// Coordinates, then the layout's, with the photo they act on, and its presets.
-    fn metadata_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::Head {
+    fn metadata_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::header::Head {
         let own = self.metadata.options(&translator(ctx), &self.mirror);
         self.own_head(ctx, &metadata::definition().tool, own, state)
     }
 
     /// The Info tool's header: its own ⋯ items, Copy Information and Show in Metadata, then
     /// the layout's.
-    fn info_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::Head {
+    fn info_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::header::Head {
         let own = info::options(&translator(ctx), &self.mirror);
         self.own_head(ctx, &info::definition().tool, own, state)
     }
@@ -6706,13 +6708,13 @@ impl App {
         definition: &ToolDefinition,
         mut own: Vec<apertrust_ui::popup::Entry>,
         state: &State,
-    ) -> tool_panel::Head {
+    ) -> tool_panel::header::Head {
         let head = self.shell.head(ctx, definition, state, false);
         if !head.options.is_empty() {
             own.push(apertrust_ui::popup::Entry::Separator);
         }
         own.extend(head.options);
-        tool_panel::Head {
+        tool_panel::header::Head {
             options: own,
             photo: self.mirror.photo.open(),
             ..head
@@ -8820,7 +8822,7 @@ struct EditTab {
     history: Vec<history::Action>,
     /// What the utilities' headers asked for beyond their own: History's toggle, and the
     /// registry actions ↺ and ⋯ run.
-    pressed: Vec<tool_panel::Pressed>,
+    pressed: Vec<tool_panel::header::Pressed>,
     /// The commands the utilities sent, History's `GoTo`.
     commands: Vec<Command>,
 }
@@ -8876,7 +8878,7 @@ fn edit_tab(
         let mut history = history::HistoryTool { alone: true };
         let definition = &history::declared().tool;
         let head = shell.head(ui.ctx(), definition, state, peek);
-        let head = tool_panel::Head {
+        let head = tool_panel::header::Head {
             // ⋯ opens while there is a history, or the layout's items are in it.
             enabled: mirror.history.is_some() || head.layout.is_some(),
             photo: mirror.photo.open(),
@@ -8901,8 +8903,8 @@ fn edit_tab(
     // open for viewing only, whose notice says why.
     let view_only = view_only_words(mirror, &words);
     let gone = |path: &str| shell.references.gone(path);
-    let pickers = tool_panel::Pickers {
-        drawn: tool_panel::PICKING,
+    let pickers = tool_panel::picker_rows::Pickers {
+        drawn: tool_panel::picker_rows::PICKING,
         on: mirror.pickers.active(),
         enabled: shown.editable(),
         why: opening.as_deref().or(view_only.as_deref()),
@@ -9071,7 +9073,7 @@ fn only_history(pinned: &[&str], order: &[&str]) -> bool {
 /// told each frame, and whether Export… asked for it to be scrolled into view.
 #[derive(Debug)]
 struct ExportShown {
-    head: tool_panel::Head,
+    head: tool_panel::header::Head,
     shown: export::Shown,
     reveal: bool,
 }
@@ -9083,13 +9085,13 @@ struct ExportShown {
 struct PhotosShown {
     /// What the layout gives Collections' header, where it is and ⋯'s layout items
     /// (`Shell::layout_head`), the rest of its header its own.
-    collections: tool_panel::Head,
+    collections: tool_panel::header::Head,
     /// The Styles tool's header, where the tab shown holds it.
-    styles: Option<tool_panel::Head>,
+    styles: Option<tool_panel::header::Head>,
     /// The Metadata tool's header, where the tab shown holds it.
-    metadata: Option<tool_panel::Head>,
+    metadata: Option<tool_panel::header::Head>,
     /// The Info tool's, where the tab shown holds it.
-    info: Option<tool_panel::Head>,
+    info: Option<tool_panel::header::Head>,
     export: Option<ExportShown>,
 }
 
@@ -9131,7 +9133,7 @@ struct PhotosDrawn {
     /// Whether Export was drawn.
     exported: bool,
     /// Where Collections lives while Find Tool… lists it, which its header says.
-    found: Option<tool_panel::Found>,
+    found: Option<tool_panel::header::Found>,
     /// What the Styles tool asked for, its page's and its header's own.
     styles: Vec<styles::tool::Action>,
     /// Whether the Styles tool's header was toggled.
@@ -9210,8 +9212,8 @@ fn photos_tool(
         let section = tool_panel::utility::section(ui, styles, cx, head, false);
         for pressed in &section.pressed {
             match pressed {
-                tool_panel::Pressed::Run(id) => out.run.push(*id),
-                tool_panel::Pressed::Toggle => out.styles_toggle = true,
+                tool_panel::header::Pressed::Run(id) => out.run.push(*id),
+                tool_panel::header::Pressed::Toggle => out.styles_toggle = true,
                 pressed => out.styles.extend(styles::tool::pressed(pressed)),
             }
         }
@@ -9221,7 +9223,7 @@ fn photos_tool(
         // The active photo's open, so a ⋯ choice made before another photo opened is
         // dropped, never run on the new photo's folder.
         let layout = std::mem::take(&mut shown.collections);
-        let head = tool_panel::Head {
+        let head = tool_panel::header::Head {
             photo: cx.mirror().photo.open(),
             found: out.found.clone(),
             ..library::head(ui, collections)
@@ -9230,7 +9232,7 @@ fn photos_tool(
         let section = tool_panel::utility::section(ui, collections, cx, head, false);
         for pressed in &section.pressed {
             match pressed {
-                tool_panel::Pressed::Run(id) => out.run.push(*id),
+                tool_panel::header::Pressed::Run(id) => out.run.push(*id),
                 pressed => out.actions.extend(library::pressed(collections, pressed)),
             }
         }
@@ -9262,7 +9264,7 @@ fn metadata_section(
     ui: &mut egui::Ui,
     metadata: &mut metadata::Metadata,
     cx: &mut tool_panel::utility::Context<'_>,
-    head: tool_panel::Head,
+    head: tool_panel::header::Head,
     out: &mut PhotosDrawn,
 ) {
     out.metadata_drawn = true;
@@ -9275,13 +9277,13 @@ fn metadata_section(
     let section = tool_panel::utility::section(ui, metadata, cx, head, false);
     for pressed in &section.pressed {
         match pressed {
-            tool_panel::Pressed::Run(id) => out.run.push(*id),
-            tool_panel::Pressed::Toggle => out.metadata_toggle = true,
-            tool_panel::Pressed::Preset(id) => out.metadata_preset = presets::Item::of(id),
-            tool_panel::Pressed::Own(id) if id == metadata::CLEAR_FIELDS => {
+            tool_panel::header::Pressed::Run(id) => out.run.push(*id),
+            tool_panel::header::Pressed::Toggle => out.metadata_toggle = true,
+            tool_panel::header::Pressed::Preset(id) => out.metadata_preset = presets::Item::of(id),
+            tool_panel::header::Pressed::Own(id) if id == metadata::CLEAR_FIELDS => {
                 out.metadata_clear = true
             }
-            tool_panel::Pressed::Own(id) => out.copied = metadata.copied(id, cx),
+            tool_panel::header::Pressed::Own(id) => out.copied = metadata.copied(id, cx),
             _ => {}
         }
     }
@@ -9296,19 +9298,19 @@ fn metadata_section(
 fn info_section(
     ui: &mut egui::Ui,
     cx: &mut tool_panel::utility::Context<'_>,
-    head: tool_panel::Head,
+    head: tool_panel::header::Head,
     out: &mut PhotosDrawn,
 ) {
     let section = tool_panel::utility::section(ui, &mut info::Info, cx, head, false);
     for pressed in &section.pressed {
         match pressed {
-            tool_panel::Pressed::Run(id) => out.run.push(*id),
-            tool_panel::Pressed::Toggle => out.info_toggle = true,
-            tool_panel::Pressed::Own(id) if id == info::COPY_INFORMATION => {
+            tool_panel::header::Pressed::Run(id) => out.run.push(*id),
+            tool_panel::header::Pressed::Toggle => out.info_toggle = true,
+            tool_panel::header::Pressed::Own(id) if id == info::COPY_INFORMATION => {
                 let photo = metadata::active_photo(cx.mirror());
                 out.copied = photo.map(|photo| info::Card::of(photo, cx.words).copied);
             }
-            tool_panel::Pressed::Own(id) if id == info::SHOW_IN_METADATA => {
+            tool_panel::header::Pressed::Own(id) if id == info::SHOW_IN_METADATA => {
                 out.show_metadata = true
             }
             _ => {}
@@ -9323,7 +9325,7 @@ fn info_section(
 type Body = (
     Vec<scopes::Change>,
     Vec<Change>,
-    Vec<tool_panel::Pressed>,
+    Vec<tool_panel::header::Pressed>,
     Vec<history::Action>,
 );
 
@@ -9356,7 +9358,7 @@ fn panel_body(
     peek: bool,
     editable: bool,
     opening: Option<&str>,
-    pickers: &tool_panel::Pickers,
+    pickers: &tool_panel::picker_rows::Pickers,
     others: &mut Others<'_>,
 ) -> Body {
     let Some(tab) = shell.shown_tab() else {
@@ -9381,7 +9383,9 @@ fn panel_body(
                 changes.extend(drawn.changes);
                 for header in drawn.pressed {
                     match header {
-                        tool_panel::Pressed::Toggle => scopes_asked.push(scopes::Change::Toggle),
+                        tool_panel::header::Pressed::Toggle => {
+                            scopes_asked.push(scopes::Change::Toggle)
+                        }
                         other => pressed.push(other),
                     }
                 }
@@ -9391,7 +9395,7 @@ fn panel_body(
                 let mut history = history::HistoryTool { alone: false };
                 let definition = &history::declared().tool;
                 let head = shell.head(&ctx, definition, state, peek);
-                let head = tool_panel::Head {
+                let head = tool_panel::header::Head {
                     // ⋯ opens while there is a history, or the layout's items are in it.
                     enabled: mirror.history.is_some() || head.layout.is_some(),
                     photo: mirror.photo.open(),
@@ -9410,7 +9414,7 @@ fn panel_body(
                 let tool = tools.iter().find(|tool| tool.definition().tool.id == id);
                 let state_of = values.tools.iter().find(|state| state.tool == id);
                 if let (Some(tool), Some(tool_state)) = (tool, state_of) {
-                    let head = tool_panel::Head {
+                    let head = tool_panel::header::Head {
                         enabled: true,
                         photo: mirror.photo.open(),
                         ..shell.head(&ctx, &tool.definition().tool, state, peek)
@@ -9420,7 +9424,7 @@ fn panel_body(
                     // sliders of one name, as Vignetting's and Soften's Brightness, never
                     // share one.
                     let drawn = ui.push_id(id, |ui| {
-                        tool_panel::section(
+                        tool_panel::processing::section(
                             ui, *tool, tool_state, head, panels, &groups, editable, opening,
                             pickers,
                         )
