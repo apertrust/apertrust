@@ -25,6 +25,7 @@ use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
+use crate::session::outbox::Drain;
 
 pub(super) fn gpu() -> GpuContext {
     pollster::block_on(GpuContext::new(&GpuOptions::default()))

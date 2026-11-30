@@ -59,6 +59,7 @@ use crate::export_preview::{
     ActiveSize, Fate, FolderCheck, OutputSize, PathProblem, PhotoName, SizeProblem,
 };
 use crate::scopes::{Histogram, Totals, Vectorscope, Waveform};
+use crate::session::handle::Counter;
 use crate::view::View;
 
 /// A value read from its JSON, for the types whose fields are private: a job's id and a
