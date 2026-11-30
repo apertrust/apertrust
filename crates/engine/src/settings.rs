@@ -149,8 +149,10 @@ impl Options {
     ///
     /// [`Session::start`]: crate::session::Session::start
     pub fn view(&self, gpu: &GpuContext) -> ViewOptions {
+        let memory = self.memory(gpu);
         ViewOptions {
-            budget: self.budget(gpu),
+            budget: memory.budget,
+            ceiling: memory.ceiling,
             anticipate_move: self.anticipate_move,
         }
     }
@@ -159,7 +161,18 @@ impl Options {
     /// the file or `--conf` gives it, an override for a GPU whose measurement does not
     /// work, else measured from `gpu` (decision 117; [`memory::measured`]).
     pub fn budget(&self, gpu: &GpuContext) -> u64 {
-        self.budget.unwrap_or_else(|| memory::measured(gpu))
+        self.memory(gpu).budget
+    }
+
+    /// [`Self::budget`] and the ceiling beside it, which only a measured budget has.
+    fn memory(&self, gpu: &GpuContext) -> memory::Memory {
+        match self.budget {
+            Some(budget) => memory::Memory {
+                budget,
+                ceiling: None,
+            },
+            None => memory::measured(gpu),
+        }
     }
 
     /// The engine's settings in `store`, which a binary opened on a registry holding

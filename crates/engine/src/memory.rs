@@ -17,6 +17,8 @@
 //! The memory budget measured from the GPU (decision 117): what the engine plans within
 //! where `engine.memory_budget` gives none, from the GPU's heaps as its driver reports
 //! them (`apertrust-gpu-memory`), less a margin; [`BUDGET`] where nothing can be read.
+//! Beside it the ceiling, the free memory less `MARGIN_FLOOR`, which a zoomed view's
+//! whole-image round may take the pipelines to where no tile fits the budget.
 
 use apertrust_gpu_memory::Heap;
 
@@ -26,12 +28,23 @@ use crate::pipeline::{BUDGET, mebibytes};
 /// The share of the free memory kept free, a fifth, for other programs, which may take
 /// memory at any time, and for the estimate's error.
 const MARGIN_SHARE: u64 = 5;
-/// The least kept free, on a GPU with little memory.
+/// The least kept free, on a GPU with little memory, and under the ceiling.
 const MARGIN_FLOOR: u64 = 512 << 20;
 /// The least budget, `engine.memory_budget`'s least.
 const LEAST: u64 = 256 << 20;
 
-/// The budget `heaps` give, `None` where they give none: no device-local heap, no budget
+/// What the engine plans within: the budget, and the ceiling where it was measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Memory {
+    pub budget: u64,
+    /// The free memory less `MARGIN_FLOOR`, never under the budget: what a zoomed
+    /// view's pipelines may take together where a whole-image round finds no tile within
+    /// the budget (decision 99). `None` where nothing was measured: the round then takes
+    /// tiles within the budget beside the pipelines, as on a GPU whose memory is unknown.
+    pub ceiling: Option<u64>,
+}
+
+/// The budget `heaps` give, and the ceiling, `None` where they give none: no device-local heap, no budget
 /// reported for it, or figures that make no sense, a heap whose usage or budget passes its
 /// size, as RADV's usage can after an imported dmabuf is freed (gfx-rs/wgpu#9742).
 ///
@@ -42,9 +55,10 @@ const LEAST: u64 = 256 << 20;
 ///   the host-visible heaps are system memory, where wgpu places no buffer of the
 ///   pipeline's.
 ///
-/// Then the larger of a fifth and `MARGIN_FLOOR` stays free, and the budget is never
-/// under `LEAST`.
-pub fn from_heaps(heaps: &[Heap], integrated: bool) -> Option<u64> {
+/// Then the larger of a fifth and `MARGIN_FLOOR` stays free, but the budget is never
+/// under `LEAST`, which leaves less free where less than both together is free; the
+/// ceiling keeps `MARGIN_FLOOR` alone free.
+pub fn from_heaps(heaps: &[Heap], integrated: bool) -> Option<Memory> {
     if heaps
         .iter()
         .any(|heap| heap.usage > heap.size || heap.budget > heap.size)
@@ -68,14 +82,19 @@ pub fn from_heaps(heaps: &[Heap], integrated: bool) -> Option<u64> {
     }
     let free = pool.saturating_sub(used);
     let margin = (free / MARGIN_SHARE).max(MARGIN_FLOOR);
-    Some(free.saturating_sub(margin).max(LEAST))
+    let budget = free.saturating_sub(margin).max(LEAST);
+    let ceiling = free.saturating_sub(MARGIN_FLOOR).max(budget);
+    Some(Memory {
+        budget,
+        ceiling: Some(ceiling),
+    })
 }
 
-/// The budget of `gpu`: measured from its heaps where they can be read, else [`BUDGET`]:
-/// on a software GPU, whose one heap is all of the computer's memory, on another backend
-/// than Vulkan, or on a device without its memory budget. Logs what it found under
-/// `-d memory`.
-pub fn measured(gpu: &GpuContext) -> u64 {
+/// The budget and ceiling of `gpu`: measured from its heaps where they can be read, else
+/// [`BUDGET`] and no ceiling: on a software GPU, whose one heap is all of the computer's
+/// memory, on another backend than Vulkan, or on a device without its memory budget. Logs
+/// what it found under `-d memory`.
+pub fn measured(gpu: &GpuContext) -> Memory {
     let info = gpu.adapter.get_info();
     let fallback = |why: &str| {
         tracing::debug!(
@@ -84,7 +103,10 @@ pub fn measured(gpu: &GpuContext) -> u64 {
             mebibytes(BUDGET),
             info.name
         );
-        BUDGET
+        Memory {
+            budget: BUDGET,
+            ceiling: None,
+        }
     };
     if info.device_type == wgpu::DeviceType::Cpu {
         return fallback("a software GPU");
@@ -104,18 +126,20 @@ pub fn measured(gpu: &GpuContext) -> u64 {
         );
     }
     let integrated = info.device_type == wgpu::DeviceType::IntegratedGpu;
-    let Some(budget) = from_heaps(&heaps, integrated) else {
+    let Some(memory) = from_heaps(&heaps, integrated) else {
         return fallback("no device-local heap with a budget, or its figures make no sense");
     };
     let kind = if integrated { "integrated" } else { "discrete" };
     tracing::debug!(
         target: "memory",
-        "budget: {:.0} MiB, measured on {} ({kind}), a fifth or at least {:.0} MiB kept free",
-        mebibytes(budget),
+        "budget: {:.0} MiB, measured on {} ({kind}): the free memory less a fifth or at least {:.0} MiB, never under {:.0} MiB; ceiling {:.0} MiB",
+        mebibytes(memory.budget),
         info.name,
-        mebibytes(MARGIN_FLOOR)
+        mebibytes(MARGIN_FLOOR),
+        mebibytes(LEAST),
+        mebibytes(memory.ceiling.unwrap_or(memory.budget))
     );
-    budget
+    memory
 }
 
 #[cfg(test)]
@@ -124,6 +148,10 @@ mod tests {
 
     const GIB: u64 = 1 << 30;
     const MIB: u64 = 1 << 20;
+
+    fn budget(heaps: &[Heap], integrated: bool) -> Option<u64> {
+        from_heaps(heaps, integrated).map(|memory| memory.budget)
+    }
 
     fn heap(size: u64, budget: u64, usage: u64, device_local: bool) -> Heap {
         Heap {
@@ -145,9 +173,9 @@ mod tests {
             heap(8947851264, 6807355392, 204 * MIB, true),
         ];
         let free = 8947851264 - 204 * MIB;
-        assert_eq!(from_heaps(&heaps, true), Some(free - free / 5));
+        assert_eq!(budget(&heaps, true), Some(free - free / 5));
         let free = 6807355392 - 204 * MIB;
-        assert_eq!(from_heaps(&heaps, false), Some(free - free / 5));
+        assert_eq!(budget(&heaps, false), Some(free - free / 5));
     }
 
     /// An integrated GPU whose budgets together are less than its device-local heap
@@ -159,7 +187,7 @@ mod tests {
             heap(4 * GIB, GIB, 0, false),
             heap(8 * GIB, 2 * GIB, GIB, true),
         ];
-        assert_eq!(from_heaps(&heaps, true), Some(2 * GIB - 512 * MIB));
+        assert_eq!(budget(&heaps, true), Some(2 * GIB - 512 * MIB));
     }
 
     /// A discrete GPU with 16 GiB of VRAM, 14 of it its budget and 1 in use: a fifth of
@@ -171,17 +199,17 @@ mod tests {
             heap(16 * GIB, 14 * GIB, GIB, true),
         ];
         let free = 13 * GIB;
-        assert_eq!(from_heaps(&heaps, false), Some(free - free / 5));
+        assert_eq!(budget(&heaps, false), Some(free - free / 5));
     }
 
-    /// Where a fifth is under 512 MiB, 512 MiB stays free, and the budget is never
-    /// under 256 MiB.
+    /// Where a fifth is under 512 MiB, 512 MiB stays free, but the budget is never
+    /// under 256 MiB, which leaves less free where under 768 MiB is.
     #[test]
     fn a_small_gpu_keeps_512_mib_free_and_plans_within_256_mib_at_least() {
         let small = [heap(2 * GIB, GIB, 0, true)];
-        assert_eq!(from_heaps(&small, false), Some(512 * MIB));
+        assert_eq!(budget(&small, false), Some(512 * MIB));
         let tiny = [heap(GIB, 600 * MIB, 0, true)];
-        assert_eq!(from_heaps(&tiny, false), Some(LEAST));
+        assert_eq!(budget(&tiny, false), Some(LEAST));
     }
 
     /// No device-local heap, or none with a budget reported, gives nothing to measure; nor
@@ -196,5 +224,21 @@ mod tests {
         assert_eq!(from_heaps(&[], false), None);
         assert_eq!(from_heaps(&[heap(8 * GIB, 6 * GIB, 0, false)], true), None);
         assert_eq!(from_heaps(&[heap(8 * GIB, 0, 0, true)], false), None);
+    }
+
+    /// The ceiling keeps 512 MiB alone free: on the Radeon 780M's heaps 8.33 GiB less the
+    /// 204 MiB in use and 512 MiB, past the budget's fifth; never under the budget, as on
+    /// a small GPU whose margin is the floor already.
+    #[test]
+    fn the_ceiling_keeps_512_mib_free() {
+        let heaps = [
+            heap(4473921536, 3307073536, 0, false),
+            heap(8947851264, 6807355392, 204 * MIB, true),
+        ];
+        let memory = from_heaps(&heaps, true).unwrap();
+        assert_eq!(memory.ceiling, Some(8947851264 - 204 * MIB - 512 * MIB));
+        assert!(memory.ceiling.unwrap() > memory.budget);
+        let small = from_heaps(&[heap(2 * GIB, GIB, 0, true)], false).unwrap();
+        assert_eq!(small.ceiling, Some(small.budget));
     }
 }

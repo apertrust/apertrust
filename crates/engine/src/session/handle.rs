@@ -109,6 +109,10 @@ pub struct ViewOptions {
     /// The GPU memory a photo is planned within, in bytes (decision 12):
     /// `engine.memory_budget`.
     pub budget: u64,
+    /// The most GPU memory the zoomed view's pipelines take together where a whole-image
+    /// round finds no tile within the budget, measured from the GPU (decision 117; `None`
+    /// where nothing was measured: the round's tiles then fit the budget alone).
+    pub ceiling: Option<u64>,
     /// How much larger than the visible rectangle, on each side, the zoomed view's detail
     /// renders, 1.0 to 2.0 (decision 99; [`crate::view::rendered`]):
     /// `viewer.anticipate_move`.
@@ -120,6 +124,7 @@ impl Default for ViewOptions {
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
+            ceiling: None,
             anticipate_move: crate::view::ANTICIPATE_MOVE,
         }
     }

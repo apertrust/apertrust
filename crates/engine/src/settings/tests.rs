@@ -195,8 +195,9 @@ fn a_conf_comes_after_a_flag_and_before_the_file() {
 }
 
 /// On the software adapter nothing is measured (decision 117): the budget is
-/// `pipeline::BUDGET`, `engine.memory_budget` replaces it, and the view takes the budget
-/// with `viewer.anticipate_move`. Skipped where there is no software adapter, as on macOS.
+/// `pipeline::BUDGET` with no ceiling, `engine.memory_budget` replaces it, still with
+/// none, and the view takes both with `viewer.anticipate_move`. Skipped where there is no
+/// software adapter, as on macOS.
 #[test]
 fn a_software_gpu_plans_within_the_fallback_and_a_given_budget_replaces_it() {
     let software = GpuOptions {
@@ -206,17 +207,22 @@ fn a_software_gpu_plans_within_the_fallback_and_a_given_budget_replaces_it() {
     let Ok(gpu) = pollster::block_on(GpuContext::new(&software)) else {
         return;
     };
-    assert_eq!(crate::memory::measured(&gpu), crate::pipeline::BUDGET);
+    let fallback = crate::memory::Memory {
+        budget: crate::pipeline::BUDGET,
+        ceiling: None,
+    };
+    assert_eq!(crate::memory::measured(&gpu), fallback);
     let measured = read_with("", &["viewer.anticipate_move=1.5"], Flags::default());
     assert_eq!(measured.budget(&gpu), crate::pipeline::BUDGET);
     let view = measured.view(&gpu);
     assert_eq!(
-        (view.budget, view.anticipate_move),
-        (crate::pipeline::BUDGET, 1.5)
+        (view.budget, view.ceiling, view.anticipate_move),
+        (crate::pipeline::BUDGET, None, 1.5)
     );
     let given = read_with("", &["engine.memory_budget=1024"], Flags::default());
     assert_eq!(given.budget(&gpu), 1024 << 20);
-    assert_eq!(given.view(&gpu).budget, 1024 << 20);
+    let view = given.view(&gpu);
+    assert_eq!((view.budget, view.ceiling), (1024 << 20, None));
 }
 
 /// `viewer.anticipate_move`, the zoomed view's margin (decision 99): `--conf` over the

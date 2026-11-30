@@ -211,6 +211,7 @@ impl Scene for Raw {
             &image,
             limits,
             limits.budget,
+            None,
             Some(fitted),
         )?;
         Ok((plan, rounds, source))
@@ -550,10 +551,12 @@ fn a_detail_whose_rounds_take_tiles_equals_the_exports_region() {
 fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
     // The tone equalizer's round, within a budget it fits whole, is cut into tiles within
     // the bytes the fitted pipeline leaves beside the detail where some fit them, and
-    // takes the budget where none does (decision 99); its tiles are an export's, which the
-    // tests above hold equal to the untiled round. The detail it is sized beside is the
-    // one kept, its whole-image scratch at the size its later passes bind, smaller than
-    // the region's plan as given, which holds that scratch over the whole image.
+    // takes the fallback, the budget, where none does (decision 99); where the GPU's
+    // ceiling leaves no more than that, none, and the round is refused (decision 117). Its
+    // tiles are an export's, which the tests above hold equal to the untiled round. The
+    // detail it is sized beside is the one kept, its whole-image scratch at the size its
+    // later passes bind, smaller than the region's plan as given, which holds that scratch
+    // over the whole image.
     let gpu = gpu();
     for scene in [bayer(), x_trans()] {
         let instances = scene.adding(
@@ -569,21 +572,30 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
             region: [10, 10, 40, 30],
             scale: 1.0,
         };
-        let tiles = |left: u64| {
+        let planned = |left: u64, ceiling: Option<u64>| {
             let planned = pipeline::plan(&after, &image, source.desc(), pipe, &Limits::NONE);
             let mut results = Results::default();
             let limits = &Limits::NONE;
             let fitted = Some(&fitted);
-            let planned = results.plan(planned.unwrap(), key, &after, &image, limits, left, fitted);
-            let (_, rounds) = planned.unwrap();
-            rounds.tiles()
+            let (planned, at) = (planned.unwrap(), (left, ceiling));
+            results.plan(planned, key, &after, &image, limits, at.0, at.1, fitted)
         };
+        let tiles = |left: u64| planned(left, None).unwrap().1.tiles();
         assert_eq!(tiles(u64::MAX), [1]);
         let given = pipeline::plan(&after, &image, source.desc(), pipe, &Limits::NONE).unwrap();
         let bytes = given.bytes();
         let limits = &Limits::NONE;
         let (kept, _) = (Results::default())
-            .plan(given, key, &after, &image, limits, u64::MAX, Some(&fitted))
+            .plan(
+                given,
+                key,
+                &after,
+                &image,
+                limits,
+                u64::MAX,
+                None,
+                Some(&fitted),
+            )
             .unwrap();
         assert!(kept.bytes() < bytes, "{} against {bytes}", kept.bytes());
         let left = std::iter::successors(Some(64u64 << 20), |left| Some(left * 15 / 16))
@@ -592,6 +604,20 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
             .expect("bytes left that cut the round into tiles");
         assert!(tiles(left)[0] > 1);
         assert_eq!(tiles(0), [1], "none fits: the budget's, whole");
+        assert!(
+            matches!(
+                planned(0, Some(0)),
+                Err(ExportError::NoTiles { budget: 0, .. })
+            ),
+            "nothing past what is left: refused, naming what the ceiling leaves"
+        );
+        assert!(
+            matches!(
+                planned(u64::MAX, Some(0)),
+                Err(ExportError::NoTiles { budget: 0, .. })
+            ),
+            "the whole budget left, as beside a fitted pipeline past it, still within the ceiling"
+        );
     }
 }
 
@@ -824,8 +850,16 @@ fn a_round_too_large_to_bind_refuses_the_view() {
     };
     let image = scene.image();
     let planned = pipeline::plan(&instances, &image, source, pipe, &limits).unwrap();
-    let refused =
-        Results::default().plan(planned, 0, &instances, &image, &limits, limits.budget, None);
+    let refused = Results::default().plan(
+        planned,
+        0,
+        &instances,
+        &image,
+        &limits,
+        limits.budget,
+        None,
+        None,
+    );
     match refused {
         Err(
             error @ ExportError::HeldScratch {
@@ -1363,7 +1397,16 @@ fn a_detail_whose_whole_image_scratch_cannot_bind_stops_its_tile_search() {
             op.output_desc
         );
     }
-    let refused = Results::default().plan(planned, 0, &after, &image, &limits, limits.budget, None);
+    let refused = Results::default().plan(
+        planned,
+        0,
+        &after,
+        &image,
+        &limits,
+        limits.budget,
+        None,
+        None,
+    );
     match refused {
         Err(ExportError::HeldScratch {
             operation, limit, ..
