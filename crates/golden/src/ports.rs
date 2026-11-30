@@ -130,6 +130,22 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
     }
 }
 
+/// The operations whose cases `--add` puts on both sides of the whole pipeline, those
+/// [`pipeline_values`] reads. Those with whole-image passes, the tone equalizer, haze
+/// removal, the colour equalizer, local contrast, bloom and soften, measure an export at a
+/// size (decision 15).
+pub const ADDABLE: [&str; 9] = [
+    "grain",
+    "vignette",
+    "toneequal",
+    "hazeremoval",
+    "colorequal",
+    "colorbalancergb",
+    "bilat",
+    "bloom",
+    "soften",
+];
+
 /// A grain, vignetting, tone equalizer, haze removal, colour equalizer, colour balance
 /// rgb, local contrast, bloom or soften case's module as the operation's parameter
 /// values, from its sidecar, for the whole pipeline (decisions 15 and 56, and the

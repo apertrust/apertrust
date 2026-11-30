@@ -1548,28 +1548,13 @@ fn grain_width(width: u32, resample: Option<Resample>) -> u32 {
     }
 }
 
-/// The operations whose cases `--add` puts on both sides of the whole pipeline.
-/// Those with whole-image passes, the tone equalizer, haze removal, the colour equalizer,
-/// local contrast, bloom and soften, measure an export at a size (decision 15).
-const ADDABLE: [&str; 9] = [
-    "grain",
-    "vignette",
-    "toneequal",
-    "hazeremoval",
-    "colorequal",
-    "colorbalancergb",
-    "bilat",
-    "bloom",
-    "soften",
-];
-
-/// Fails unless every one of `adds` is a case of an operation in [`ADDABLE`].
+/// Fails unless every one of `adds` is a case of an operation in [`ports::ADDABLE`].
 fn check_adds(adds: &[&Case]) -> Result<()> {
     for case in adds {
         ensure!(
-            ADDABLE.contains(&case.operation),
+            ports::ADDABLE.contains(&case.operation),
             "the whole pipeline adds cases of {}, not {} (a {} case)",
-            ADDABLE.join(", "),
+            ports::ADDABLE.join(", "),
             case.name,
             case.operation
         );
