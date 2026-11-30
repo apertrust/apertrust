@@ -29,6 +29,10 @@ use crate::actions::{ActionId, Keymap, Shortcut};
 use crate::testing::settings::Folder;
 
 /// Settings with every field off its default.
+#[expect(
+    clippy::too_many_lines,
+    reason = "a declaration of data, a value for each field"
+)]
 fn everything() -> Settings {
     Settings {
         theme: Builtin::HighContrast,
@@ -46,25 +50,33 @@ fn everything() -> Settings {
             }),
             maximized: true,
         },
-        settings_window: Some(Position {
-            pixels: [960.0, 520.0],
-            scale_factor: 2.0,
-        }),
-        jobs_window: Some(Position {
-            pixels: [1200.0, 160.0],
-            scale_factor: 2.0,
-        }),
+        settings_window: WindowPlace {
+            position: Some(Position {
+                pixels: [960.0, 520.0],
+                scale_factor: 2.0,
+            }),
+            size: None,
+        },
+        jobs_window: WindowPlace {
+            position: Some(Position {
+                pixels: [1200.0, 160.0],
+                scale_factor: 2.0,
+            }),
+            size: None,
+        },
         log: Log {
             keep: true,
             domains: vec![
                 apertrust_base::log::Domain::GPU,
                 apertrust_base::log::Domain::MEMORY,
             ],
-            window: Some(Position {
-                pixels: [400.0, 300.0],
-                scale_factor: 2.0,
-            }),
-            size: Some([720.0, 400.0]),
+            window: WindowPlace {
+                position: Some(Position {
+                    pixels: [400.0, 300.0],
+                    scale_factor: 2.0,
+                }),
+                size: Some([720.0, 400.0]),
+            },
             folder: Some(PathBuf::from("/photos/logs")),
         },
         tab_names: false,
@@ -167,7 +179,10 @@ fn everything() -> Settings {
             labels: ["Urgent", "Waiting", "Done", "Sky", "Sent to client"].map(str::to_owned),
         },
         sheet_column: 512.0,
-        import_window: Some([1100.0, 700.0]),
+        import_window: WindowPlace {
+            position: None,
+            size: Some([1100.0, 700.0]),
+        },
         import_opens: ImportWindow::Inside,
         card_connected: CardConnected::Open,
         import: Import {
@@ -261,15 +276,14 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 position: None,
                 maximized: false,
             },
-            settings_window: None,
-            jobs_window: None,
+            settings_window: WindowPlace::default(),
+            jobs_window: WindowPlace::default(),
             log: Log {
                 keep: false,
                 domains: ["gpu", "raw", "pipe", "perf", "settings", "control", "event"]
                     .map(|id| apertrust_base::settings::option(id, id))
                     .to_vec(),
-                window: None,
-                size: None,
+                window: WindowPlace::default(),
                 folder: None,
             },
             tab_names: true,
@@ -340,7 +354,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             // No notes until the person gives them.
             rating_notes: RatingNotes::default(),
             sheet_column: 440.0,
-            import_window: None,
+            import_window: WindowPlace::default(),
             import_opens: ImportWindow::Separate,
             card_connected: CardConnected::Mark,
             import: Import::default(),
@@ -1689,4 +1703,85 @@ fn a_conf_is_checked_against_the_app_s_settings_and_the_engine_s() {
     );
     let refused = conf(&["scale=1.2", "theme=solarized"]).expect_err("refused");
     assert_eq!(refused.to_string(), "--conf theme: cannot be \"solarized\"");
+}
+
+/// `Settings::default()` with `window`'s place at `position` and `size`.
+fn placed(window: &str, position: Option<Position>, size: Option<[f32; 2]>) -> Settings {
+    let mut settings = Settings::default();
+    let place = match window {
+        "settings" => &mut settings.settings_window,
+        "jobs" => &mut settings.jobs_window,
+        "log" => &mut settings.log.window,
+        "import" => &mut settings.import_window,
+        other => unreachable!("no window called {other}"),
+    };
+    *place = WindowPlace { position, size };
+    settings
+}
+
+/// Each window's place is read from its own keys and written back under them alone, byte
+/// for byte as before: Settings' and the jobs window's position with its scale factor, the
+/// log window's and its size, and the Import window's size alone (decision 113).
+#[test]
+fn each_window_s_place_is_read_and_written_under_its_own_keys() {
+    let head = "\
+# Apertrust's settings. Apertrust writes here only what changes, without comments;
+# keys it does not know stay.
+
+version = 2
+";
+    let at = Position {
+        pixels: [960.0, 520.0],
+        scale_factor: 2.0,
+    };
+    let size = [720.0, 400.0];
+    let position = "position = [960, 520]\nscale_factor = 2.0\n";
+    let cases = [
+        (
+            "settings",
+            format!("[settings_window]\n{position}"),
+            Some(at),
+            None,
+        ),
+        ("jobs", format!("[jobs_window]\n{position}"), Some(at), None),
+        (
+            "log",
+            format!("[log_window]\n{position}size = [720, 400]\n"),
+            Some(at),
+            Some(size),
+        ),
+        (
+            "import",
+            "[import]\nwindow_size = [720, 400]\n".to_owned(),
+            None,
+            Some(size),
+        ),
+    ];
+    for (window, table, position, size) in cases {
+        let text = format!("{head}{table}");
+        let (read, warnings) = read(&text);
+        assert_eq!(read, placed(window, position, size), "{window}");
+        assert!(warnings.is_empty(), "{window}: {warnings:?}");
+        // Written from the defaults: the same bytes, its keys alone.
+        let folder = Folder::new(&format!("place-{window}"));
+        change(&folder, &read);
+        assert_eq!(folder.text(), text, "{window}");
+        // Moved: its lines alone change.
+        let moved = Position {
+            pixels: [100.0, 80.0],
+            scale_factor: 1.5,
+        };
+        let size_moved = [800.0, 500.0];
+        let moved_settings = placed(window, position.map(|_| moved), size.map(|_| size_moved));
+        change(&folder, &moved_settings);
+        let expected = text
+            .replace("[960, 520]", "[100, 80]")
+            .replace("scale_factor = 2.0", "scale_factor = 1.5")
+            .replace("[720, 400]", "[800, 500]");
+        assert_eq!(folder.text(), expected, "{window}");
+        assert_eq!(Keeper::open(folder.storage()).1, moved_settings, "{window}");
+        // Unkept: its table goes with its keys.
+        change(&folder, &Settings::default());
+        assert_eq!(folder.text(), head, "{window}");
+    }
 }

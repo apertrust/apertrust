@@ -224,11 +224,12 @@ pub struct Settings {
     /// (decision 92).
     pub toolbar_labels: bool,
     pub window: Window,
-    /// Where Settings' own window was last left, on the Mac; None opens it centred over
+    /// Where Settings' own window was last left, on the Mac, its position alone; none
+    /// opens it centred over the main window.
+    pub settings_window: WindowPlace,
+    /// Where the jobs window was last left, its position alone; none opens it centred over
     /// the main window.
-    pub settings_window: Option<Position>,
-    /// Where the jobs window was last left; None opens it centred over the main window.
-    pub jobs_window: Option<Position>,
+    pub jobs_window: WindowPlace,
     /// The log kept in memory, and its window's place and folder.
     pub log: Log,
     /// Whether the Tools panel's tabs show their names.
@@ -283,9 +284,10 @@ pub struct Settings {
     pub rating_notes: RatingNotes,
     /// The Import window's tool column's width, `import.column_width` (decision 86).
     pub sheet_column: f32,
-    /// The size the Import window was last left at, in points without the host's frame,
-    /// `import.window_size` (decision 113); None opens it at its share of the main window.
-    pub import_window: Option<[f32; 2]>,
+    /// Where the Import window was last left, its size alone, in points without the host's
+    /// frame, `import.window_size` (decision 113); none opens it at its share of the
+    /// main window.
+    pub import_window: WindowPlace,
     /// Where Import opens, in its window or inside the main window, `import.window`
     /// (decision 114).
     pub import_opens: ImportWindow,
@@ -408,8 +410,8 @@ impl Default for Settings {
                 position: None,
                 maximized: WINDOW_MAXIMIZED.default(),
             },
-            settings_window: None,
-            jobs_window: None,
+            settings_window: WindowPlace::default(),
+            jobs_window: WindowPlace::default(),
             log: Log::default(),
             tab_names: TOOLS_PANEL_TAB_NAMES.default(),
             wheel_scrolls_panel: TOOLS_PANEL_WHEEL_SCROLLS_PANEL.default(),
@@ -438,7 +440,7 @@ impl Default for Settings {
             style_mode: STYLES_MODE.default(),
             rating_notes: RatingNotes::default(),
             sheet_column: IMPORT_COLUMN_WIDTH.default(),
-            import_window: None,
+            import_window: WindowPlace::default(),
             import_opens: IMPORT_WINDOW.default(),
             card_connected: IMPORT_CARD_CONNECTED.default(),
             import: Import::default(),
@@ -451,25 +453,6 @@ impl Settings {
     /// window's size and place, the Tools panel's width, Edit's tab) as kept, the rest as
     /// their values, kept or their defaults.
     fn read(store: &Store) -> Settings {
-        let position = |pixels: Option<[f32; 2]>, scale_factor| {
-            Some(Position {
-                pixels: pixels?,
-                scale_factor: scale_factor?,
-            })
-        };
-        let window = position(store.get(&WINDOW_POSITION), store.get(&WINDOW_SCALE_FACTOR));
-        let settings_window = position(
-            store.get(&SETTINGS_WINDOW_POSITION),
-            store.get(&SETTINGS_WINDOW_SCALE_FACTOR),
-        );
-        let jobs_window = position(
-            store.get(&JOBS_WINDOW_POSITION),
-            store.get(&JOBS_WINDOW_SCALE_FACTOR),
-        );
-        let log_window = position(
-            store.get(&LOG_WINDOW_POSITION),
-            store.get(&LOG_WINDOW_SCALE_FACTOR),
-        );
         let shown = store.get(&SCOPES_CHANNELS);
         Settings {
             theme: store.get(&THEME),
@@ -481,16 +464,15 @@ impl Settings {
             toolbar_labels: store.get(&TOOLBAR_LABELS),
             window: Window {
                 size: store.kept(&WINDOW_SIZE),
-                position: window,
+                position: read_position(store, MAIN_WINDOW),
                 maximized: store.get(&WINDOW_MAXIMIZED),
             },
-            settings_window,
-            jobs_window,
+            settings_window: WindowPlace::read(store, &WindowKeys::SETTINGS),
+            jobs_window: WindowPlace::read(store, &WindowKeys::JOBS),
             log: Log {
                 keep: store.get(&LOG_KEEP),
                 domains: store.get(&LOG_DOMAINS),
-                window: log_window,
-                size: store.get(&LOG_WINDOW_SIZE),
+                window: WindowPlace::read(store, &WindowKeys::LOG),
                 folder: store.get(&LOG_WINDOW_FOLDER).map(PathBuf::from),
             },
             tab_names: store.get(&TOOLS_PANEL_TAB_NAMES),
@@ -546,7 +528,7 @@ impl Settings {
                 labels: LABELS_NOTES.map(|setting| store.get(setting)),
             },
             sheet_column: store.get(&IMPORT_COLUMN_WIDTH),
-            import_window: store.get(&IMPORT_WINDOW_SIZE),
+            import_window: WindowPlace::read(store, &WindowKeys::IMPORT),
             import_opens: store.get(&IMPORT_WINDOW),
             card_connected: store.get(&IMPORT_CARD_CONNECTED),
             import: Import::read(store),
@@ -558,7 +540,7 @@ impl Settings {
     /// each frame and refused by the store, so the file keeps its own value.
     #[expect(
         clippy::too_many_lines,
-        reason = "one write per setting, field for field; #882 writes the window places once"
+        reason = "one write per setting, field for field, as `read` reads them"
     )]
     fn write(&self, store: &mut Store) {
         let (s, was) = (self, &Settings::read(store));
@@ -589,21 +571,12 @@ impl Settings {
         // Each position and its scale factor, kept and removed together: neither while
         // `--conf` gives one, so the file never holds one without the other.
         if s.window.position != was.window.position {
-            keep_position(
-                store,
-                &WINDOW_POSITION,
-                &WINDOW_SCALE_FACTOR,
-                s.window.position,
-            );
+            keep_position(store, MAIN_WINDOW, s.window.position);
         }
-        if s.settings_window != was.settings_window {
-            let (pixels, scale_factor) = (&SETTINGS_WINDOW_POSITION, &SETTINGS_WINDOW_SCALE_FACTOR);
-            keep_position(store, pixels, scale_factor, s.settings_window);
-        }
-        if s.jobs_window != was.jobs_window {
-            let (pixels, scale_factor) = (&JOBS_WINDOW_POSITION, &JOBS_WINDOW_SCALE_FACTOR);
-            keep_position(store, pixels, scale_factor, s.jobs_window);
-        }
+        s.settings_window
+            .write(store, was.settings_window, &WindowKeys::SETTINGS);
+        s.jobs_window
+            .write(store, was.jobs_window, &WindowKeys::JOBS);
         let (log, before) = (&s.log, &was.log);
         if log.keep != before.keep {
             store.set(&LOG_KEEP, log.keep);
@@ -611,13 +584,7 @@ impl Settings {
         if log.domains != before.domains {
             store.set(&LOG_DOMAINS, log.domains.clone());
         }
-        if log.window != before.window {
-            let (pixels, scale_factor) = (&LOG_WINDOW_POSITION, &LOG_WINDOW_SCALE_FACTOR);
-            keep_position(store, pixels, scale_factor, log.window);
-        }
-        if log.size != before.size {
-            store.set(&LOG_WINDOW_SIZE, log.size);
-        }
+        log.window.write(store, before.window, &WindowKeys::LOG);
         if log.folder != before.folder {
             let folder = log.folder.as_ref();
             store.set(
@@ -649,9 +616,8 @@ impl Settings {
         if s.sheet_column != was.sheet_column {
             store.set(&IMPORT_COLUMN_WIDTH, s.sheet_column);
         }
-        if s.import_window != was.import_window {
-            store.set(&IMPORT_WINDOW_SIZE, s.import_window);
-        }
+        s.import_window
+            .write(store, was.import_window, &WindowKeys::IMPORT);
         if s.import_opens != was.import_opens {
             store.set(&IMPORT_WINDOW, s.import_opens);
         }
@@ -782,12 +748,19 @@ pub const LABELS_NOTES: [&Setting<&'static str>; 5] = [
     &LABELS_NOTE_PURPLE,
 ];
 
+/// The position `store` holds under `(pixels, scale_factor)`; None unless it holds both.
+fn read_position(store: &Store, (pixels, scale_factor): PositionKeys) -> Option<Position> {
+    Some(Position {
+        pixels: store.get(pixels)?,
+        scale_factor: store.get(scale_factor)?,
+    })
+}
+
 /// Keeps `position` in `pixels` and `scale_factor`, or removes both for None, unless
 /// `--conf` gives either, so the file never holds one without the other.
 fn keep_position(
     store: &mut Store,
-    pixels: &Setting<Option<[f32; 2]>>,
-    scale_factor: &Setting<Option<f32>>,
+    (pixels, scale_factor): PositionKeys,
     position: Option<Position>,
 ) {
     if store.overridden(pixels) || store.overridden(scale_factor) {
@@ -809,25 +782,21 @@ fn keep<T: Stored>(store: &mut Store, setting: &Setting<T>, value: Option<T::Own
 /// each after where it came from, the file or `--conf`: a position without its scale
 /// factor, the main window's, Settings', the jobs window's or the log window's.
 fn warnings(store: &Store) -> Vec<(&str, String)> {
-    [
-        (&WINDOW_POSITION, &WINDOW_SCALE_FACTOR),
-        (&SETTINGS_WINDOW_POSITION, &SETTINGS_WINDOW_SCALE_FACTOR),
-        (&JOBS_WINDOW_POSITION, &JOBS_WINDOW_SCALE_FACTOR),
-        (&LOG_WINDOW_POSITION, &LOG_WINDOW_SCALE_FACTOR),
-    ]
-    .into_iter()
-    .filter(|(pixels, scale_factor)| {
-        store.get(*pixels).is_some() && store.get(*scale_factor).is_none()
-    })
-    .map(|(pixels, _)| {
-        let from = if store.overridden(pixels) {
-            CONF_FLAG
-        } else {
-            store.location().unwrap_or_default()
-        };
-        (from, format!("{} has no scale factor; not used", pixels.id))
-    })
-    .collect()
+    let others = WindowKeys::ALL.iter().filter_map(|keys| keys.position);
+    std::iter::once(MAIN_WINDOW)
+        .chain(others)
+        .filter(|(pixels, scale_factor)| {
+            store.get(*pixels).is_some() && store.get(*scale_factor).is_none()
+        })
+        .map(|(pixels, _)| {
+            let from = if store.overridden(pixels) {
+                CONF_FLAG
+            } else {
+                store.location().unwrap_or_default()
+            };
+            (from, format!("{} has no scale factor; not used", pixels.id))
+        })
+        .collect()
 }
 
 /// The margins round the Viewer's photo and its caption, and the background behind
@@ -870,10 +839,9 @@ pub struct Log {
     pub keep: bool,
     /// The domains it keeps, and `verbose`'s detail where it holds it, in `-d`'s order.
     pub domains: Vec<apertrust_base::log::Domain>,
-    /// Where the log window was last left; None opens it centred over the main window.
-    pub window: Option<Position>,
-    /// The size it was last left at, in points; None opens it at its design's.
-    pub size: Option<[f32; 2]>,
+    /// Where the log window was last left, None opening it centred over the main window,
+    /// and the size it was left at, in points, None opening it at its design's.
+    pub window: WindowPlace,
     /// The folder Save to file… last wrote to; None opens its dialog in Downloads.
     pub folder: Option<PathBuf>,
 }
@@ -883,8 +851,7 @@ impl Default for Log {
         Log {
             keep: LOG_KEEP.default(),
             domains: LOG_DOMAINS.default().to_vec(),
-            window: None,
-            size: None,
+            window: WindowPlace::default(),
             folder: None,
         }
     }
@@ -996,6 +963,78 @@ pub struct Window {
 pub struct Position {
     pub pixels: [f32; 2],
     pub scale_factor: f32,
+}
+
+/// Where a window other than the main one was last left and the size it was left at, in
+/// points without the host's frame, each only where the window keeps it ([`WindowKeys`]),
+/// none until it has closed once (`docs/gui.md`, Dialogs and alerts).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WindowPlace {
+    pub position: Option<Position>,
+    pub size: Option<[f32; 2]>,
+}
+
+impl WindowPlace {
+    /// The place `store` holds under `keys`.
+    fn read(store: &Store, keys: &WindowKeys) -> WindowPlace {
+        WindowPlace {
+            position: keys.position.and_then(|keys| read_position(store, keys)),
+            size: keys.size.and_then(|size| store.get(size)),
+        }
+    }
+
+    /// Writes into `store`, under `keys`, what differs from `was`.
+    fn write(self, store: &mut Store, was: WindowPlace, keys: &WindowKeys) {
+        if let Some(position) = keys.position
+            && self.position != was.position
+        {
+            keep_position(store, position, self.position);
+        }
+        if let Some(size) = keys.size
+            && self.size != was.size
+        {
+            store.set(size, self.size);
+        }
+    }
+}
+
+/// A position's keys: its pixels, and the display's scale factor then.
+type PositionKeys = (
+    &'static Setting<Option<[f32; 2]>>,
+    &'static Setting<Option<f32>>,
+);
+
+/// The main window's position's keys, `window.position` and `window.scale_factor`.
+const MAIN_WINDOW: PositionKeys = (&WINDOW_POSITION, &WINDOW_SCALE_FACTOR);
+
+/// The keys a window's place is kept under, each where it keeps one: Settings' window on
+/// the Mac and the jobs window keep their position, the log window its position and size,
+/// and the Import window, a task window, its size alone (decision 113). A new window's keys
+/// go in [`WindowKeys::ALL`] too, so its position is warned of as the others' are.
+struct WindowKeys {
+    position: Option<PositionKeys>,
+    size: Option<&'static Setting<Option<[f32; 2]>>>,
+}
+
+impl WindowKeys {
+    const SETTINGS: WindowKeys = WindowKeys {
+        position: Some((&SETTINGS_WINDOW_POSITION, &SETTINGS_WINDOW_SCALE_FACTOR)),
+        size: None,
+    };
+    const JOBS: WindowKeys = WindowKeys {
+        position: Some((&JOBS_WINDOW_POSITION, &JOBS_WINDOW_SCALE_FACTOR)),
+        size: None,
+    };
+    const LOG: WindowKeys = WindowKeys {
+        position: Some((&LOG_WINDOW_POSITION, &LOG_WINDOW_SCALE_FACTOR)),
+        size: Some(&LOG_WINDOW_SIZE),
+    };
+    const IMPORT: WindowKeys = WindowKeys {
+        position: None,
+        size: Some(&IMPORT_WINDOW_SIZE),
+    };
+    /// Each of them, in the order their warnings are given.
+    const ALL: [WindowKeys; 4] = [Self::SETTINGS, Self::JOBS, Self::LOG, Self::IMPORT];
 }
 
 /// A view's own state: the tab last shown is `state.toml`'s, by workspace (decision 96).

@@ -54,7 +54,7 @@ reason = "#890 moves the selection's fields into mirror/selection.rs, and the fa
 [[struct]]
 path = "crates/app/src/settings.rs"
 name = "Settings"
-reason = "#882 gathers its four window places into one WindowPlace; the rest is the app's settings file, a field each"
+reason = "One concept: the app's settings file, a field for each setting or table of them, each window's place one WindowPlace"
 
 [[struct]]
 path = "crates/base/src/variables/mod.rs"
