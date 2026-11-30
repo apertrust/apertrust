@@ -8456,14 +8456,19 @@ fn take_dialogs(
             dialog_host::Output::Storage(asked) => storage.push(asked),
             // Settings' Restart now: the registry's action, run as the keys' are.
             dialog_host::Output::Restart => actions.push(ActionId::RESTART),
-            dialog_host::Output::Placed(place) => shell.settings_window.position = Some(place),
-            dialog_host::Output::JobsPlaced(place) => shell.jobs_window.position = Some(place),
+            dialog_host::Output::Placed { dialog, at } => match dialog {
+                dialog_host::KeptWindow::Settings => shell.settings_window.position = Some(at),
+                dialog_host::KeptWindow::Jobs => shell.jobs_window.position = Some(at),
+                dialog_host::KeptWindow::Log => shell.log.window.position = Some(at),
+            },
+            // Kept in whole points, as the schema has it; only the log window's size is kept.
+            dialog_host::Output::Sized { dialog, size } => match dialog {
+                dialog_host::KeptWindow::Log => {
+                    shell.log.window.size = Some([size.x.round(), size.y.round()]);
+                }
+                dialog_host::KeptWindow::Settings | dialog_host::KeptWindow::Jobs => {}
+            },
             dialog_host::Output::Jobs(action) => jobs.push(action),
-            dialog_host::Output::LogPlaced(place) => shell.log.window.position = Some(place),
-            // Kept in whole points, as the schema has it.
-            dialog_host::Output::LogSized(size) => {
-                shell.log.window.size = Some([size.x.round(), size.y.round()]);
-            }
             dialog_host::Output::Log(asked) => log.push(asked),
             dialog_host::Output::Preset(asked) => presets.push(asked),
             dialog_host::Output::Style(asked) => styles.push(asked),

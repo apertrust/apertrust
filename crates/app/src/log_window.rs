@@ -49,7 +49,7 @@ use eframe::egui::{
     WidgetInfo, pos2, vec2,
 };
 
-use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output, Resize};
+use crate::dialog_host::{Asks, Dialog, Form, KeptWindow, Keys, Look, Output, Resize};
 use crate::settings::Position;
 
 /// The window's size until the person resizes it, in points, as its design has it: its
@@ -674,7 +674,10 @@ impl Dialog for Window {
     }
 
     fn placed(&self, at: Position) -> Option<Output> {
-        Some(Output::LogPlaced(at))
+        Some(Output::Placed {
+            dialog: KeptWindow::Log,
+            at,
+        })
     }
 
     fn wake_with(&mut self, waker: Waker) {
@@ -689,7 +692,10 @@ impl Dialog for Window {
     }
 
     fn sized(&self, size: egui::Vec2) -> Option<Output> {
-        Some(Output::LogSized(size))
+        Some(Output::Sized {
+            dialog: KeptWindow::Log,
+            size,
+        })
     }
 }
 

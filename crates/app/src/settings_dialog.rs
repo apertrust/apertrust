@@ -81,7 +81,7 @@ use toml::Value;
 use apertrust_engine::gpu::Backend;
 use apertrust_engine::settings::registry::{ENGINE_ADAPTER, ENGINE_BACKEND};
 
-use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output};
+use crate::dialog_host::{Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
 use crate::hardware::{self, Hardware};
 use crate::settings::{self, Keeper, Position};
 use crate::storage;
@@ -310,7 +310,10 @@ impl Dialog for Settings {
     }
 
     fn placed(&self, at: Position) -> Option<Output> {
-        Some(Output::Placed(at))
+        Some(Output::Placed {
+            dialog: KeptWindow::Settings,
+            at,
+        })
     }
 }
 

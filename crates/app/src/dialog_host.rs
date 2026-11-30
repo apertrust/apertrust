@@ -326,20 +326,19 @@ pub enum Output {
     Storage(crate::storage::Asked),
     /// Settings' Restart now was pressed, for the app to run its `restart` action.
     Restart,
-    /// Where Settings' own window was left as it closed, for it to open there next time;
-    /// the one dialog whose place is kept.
-    Placed(Position),
+    /// Where a modeless window, `dialog`, was left as it closed, for it to open there next
+    /// time ([`Dialog::placed`]).
+    Placed { dialog: KeptWindow, at: Position },
+    /// The size a window the person resized, `dialog`, was left at as it closed, in points
+    /// without the host's frame, which it opens at next time ([`Dialog::sized`]).
+    Sized {
+        dialog: KeptWindow,
+        size: egui::Vec2,
+    },
     /// What the user pressed in the jobs window, for the app to do.
     Jobs(ActivityAction),
-    /// Where the jobs window was left as it closed, for it to open there next time.
-    JobsPlaced(Position),
     /// What the log window asked of the app: Settings, or its lines saved.
     Log(log_window::Asked),
-    /// Where the log window was left as it closed, for it to open there next time.
-    LogPlaced(Position),
-    /// The size the log window was left at as it closed, in points, which it opens at
-    /// next time.
-    LogSized(egui::Vec2),
     /// Key presses a dialog's window left alone, for the app's keymap to read, as Quit's.
     Keys(Unread),
     /// What Save as Preset… or Rename… asked as its button was pressed.
@@ -357,6 +356,18 @@ pub enum Output {
     },
     /// What a task window asked of the app, with the task's id (decision 113).
     Task(&'static str, task::Asked),
+}
+
+/// A window whose place, or size, the app keeps in settings for it to open there next
+/// time ([`Output::Placed`], [`Output::Sized`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeptWindow {
+    /// Settings' own window, on the Mac.
+    Settings,
+    /// The jobs window.
+    Jobs,
+    /// The log window, its size too.
+    Log,
 }
 
 /// The key presses a dialog's window left alone in a frame: none of Escape, Cmd+W and

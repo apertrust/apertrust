@@ -59,7 +59,7 @@ use eframe::egui;
 use eframe::egui::os::OperatingSystem;
 
 use crate::actions::{self, Emit, Intent, JobItem, JobItems, Keymap};
-use crate::dialog_host::{AppDialogs, Asks, Dialog, Form, Keys, Look, Output};
+use crate::dialog_host::{AppDialogs, Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
 use crate::menus;
 use crate::reveal::{FILE_MANAGER, Reveal};
 use crate::settings::Position;
@@ -711,7 +711,10 @@ impl Dialog for Window {
     }
 
     fn placed(&self, at: Position) -> Option<Output> {
-        Some(Output::JobsPlaced(at))
+        Some(Output::Placed {
+            dialog: KeptWindow::Jobs,
+            at,
+        })
     }
 }
 
