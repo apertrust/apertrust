@@ -10,7 +10,7 @@ It drives one operation, `colorin` (camera RGB 28, [../ports/colorin.md](../port
 
 **Status:** built, in `crates/tools/src/processing/input_colour_profile.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in Edit's Raw tab.
 
-- Its rows are tests in `crates/tools/tests/input_colour_profile.rs` and the tool's source, and the panel's in `crates/app/src/tools.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/input_colour_profile.rs` and the tool's source, and the panel's in `crates/app/src/tools/tests.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own default, so none has a proposed tolerance; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -109,6 +109,6 @@ What darktable's page has or does that the panel does not yet:
 - **Input profile's default** is colorin's for the photo, which this crate cannot call, so it repeats colorin's rule; I5 holds the two together.
 - **The promises:** Input profile "The colour profile the camera's colours are read in.", Working profile "The colour space every tool after this one works in.", since darktable's tooltips name folders Apertrust does not read and would promise files; Gamut clipping's is darktable's tooltip, "Confine Lab values to gamut of RGB colour space."
 - **Rows:** I0 to I6. No first step, since every photo runs colorin, and no order row, since only Input profile can move.
-- **The panel's test:** in `crates/app/src/tools.rs`, beside every other tool's, with its snapshots, the page and its Input profile list open, in `crates/app/tests/snapshots/input-colour-profile.png` and `input-colour-profile-list.png`.
+- **The panel's test:** in `crates/app/src/tools/tests.rs`, beside every other tool's, with its snapshots, the page and its Input profile list open, in `crates/app/tests/snapshots/input-colour-profile.png` and `input-colour-profile-list.png`.
 - **Row ids:** I, for Input colour profile.
 - **In `TOOLS`:** after Demosaic, before AgX, its place in the pipeline among the Raw tab's tools.

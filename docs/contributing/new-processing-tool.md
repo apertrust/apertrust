@@ -538,7 +538,7 @@ A new widget is a design system change: a new `Widget` variant, a component in `
 
 ### 6.8 Testing the page
 
-The app's panel tests draw a tool and check its rows, as `vignetting_draws_darktable_s_page_in_order` and `vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on` in `crates/app/src/tools.rs`. Snapshots, where a tool has them, are accepted with `UPDATE_SNAPSHOTS=1` and reviewed like golden images ([gui.md](../gui.md#testing)).
+The app's panel tests draw a tool and check its rows, as `vignetting_draws_darktable_s_page_in_order` and `vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on` in `crates/app/src/tools/tests.rs`. Snapshots, where a tool has them, are accepted with `UPDATE_SNAPSHOTS=1` and reviewed like golden images ([gui.md](../gui.md#testing)).
 
 ## 7. Running it
 

@@ -10,7 +10,7 @@ It drives one operation, `demosaic` ([../ports/demosaic.md](../ports/demosaic.md
 
 **Status:** built, in `crates/tools/src/processing/demosaic.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Raw, after Highlight reconstruction and before Input colour profile, in processing order (decision 38; [README.md](README.md)).
 
-- Its rows are tests in `crates/tools/tests/demosaic.rs` and the tool's source, and the panel's in `crates/app/src/tools.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/demosaic.rs` and the tool's source, and the panel's in `crates/app/src/tools/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -163,6 +163,6 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 - **What is not ported:** the method's and the two lists' options not ported are listed and refused, as Vignetting's Dithering. Dual and edge threshold, LMMSE refine and capture sharpening's six controls are not ported at all, taking only their defaults, as Exposure's deflicker controls, since no ported method reads them.
 - **Defaults:** the operation's for the photo: darktable's `reload_defaults` for the method, the operation's 0.4 for contrast sensitivity ([Deliberate differences](#deliberate-differences)).
 - **Rows:** D0 to D5. No first step, since every raw runs demosaic, and no order row, since only the method can move.
-- **The panel's test:** in `crates/app/src/tools.rs`, beside every other tool's.
+- **The panel's test:** in `crates/app/src/tools/tests.rs`, beside every other tool's.
 - **Row ids:** D, for Demosaic.
 - **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before AgX.
