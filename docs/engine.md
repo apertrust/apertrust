@@ -1951,8 +1951,8 @@ In `apertrust-tools`, `apertrust-engine::edit` and `session`.
   - So every temperature is held in range at a colour raw's as-shot tint instead, which holds on the corpus too. The whole grid for it is an ignored test, kept until what the coefficients' range should hold is decided (decision 30; `docs/tools/white-balance.md`, Results), and the session refuses those coordinates (`EditError::Coordinate`).
 - **The rows in the panel** ([gui.md](gui.md), Tool panels from definitions): a `SliderRow` showing the coordinate's `CoordinateState`, sending `SetControl`, `ResetControl` and `Keep` with its id.
   - The app shows a pending change through `ProcessingTool::view` and `unview` (`tools::Pending::show` in `crates/app`), the coordinates it shows standing in for the session's held ones. So a drag of one leaves the others exactly as the session holds them, and every other view of the same controls shows the tool's view of the values, as `Held` drops its hold.
-  - It calls them with the image context `Photo` carries (decision 27), and a test in `crates/app/src/main.rs` holds a White balance temperature drag to the coefficients the camera's matrix gives, not sRGB's.
-  - A test in `crates/app/src/main.rs` runs one sequence of changes through `Edit` with `Held` and through the pending display, comparing every control, mark and coordinate after each.
+  - It calls them with the image context `Photo` carries (decision 27), and a test in `crates/app/src/tests/editing.rs` holds a White balance temperature drag to the coefficients the camera's matrix gives, not sRGB's.
+  - A test in `crates/app/src/tests/editing.rs` runs one sequence of changes through `Edit` with `Held` and through the pending display, comparing every control, mark and coordinate after each.
 - **Still to come:** the CLI's `--set` taking a coordinate, and a `Row::Custom` widget naming coordinates. The tone equalizer's bands as a curve need none, nor the colour equalizer's nodes: each graph shows the controls themselves on their own axes, the identity view, so its custom row names them (`Widget::Equalizer`, `Widget::HueCurve`) and sends `SetControl` on them.
 
 ## Scopes
