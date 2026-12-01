@@ -57,7 +57,14 @@ pub(crate) trait Platform {
     fn reopened(&mut self) -> bool;
 
     /// Whether the system asks apps to reduce motion, read as an animation begins.
-    fn reduce_motion(&self) -> bool;
+    fn reduce_motion(&self) -> bool {
+        (self.motion())()
+    }
+
+    /// How the system's preference for less motion is read ([`Platform::reduce_motion`]),
+    /// for the shell, which holds no platform, to read as the Toolbar's customise mode
+    /// begins.
+    fn motion(&self) -> fn() -> bool;
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
@@ -106,7 +113,7 @@ impl Platform for Desktop {
         apertrust_display::take_reopened()
     }
 
-    fn reduce_motion(&self) -> bool {
-        apertrust_display::reduce_motion()
+    fn motion(&self) -> fn() -> bool {
+        apertrust_display::reduce_motion
     }
 }

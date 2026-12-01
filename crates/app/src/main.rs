@@ -1889,6 +1889,7 @@ impl App {
         };
         // On the tab last shown in it, which the recents' `state.toml` keeps.
         shell.open_workspace(workspace);
+        shell.customising.reduce_motion = Some(platform.motion());
         // Its settings `--conf` gives for this run drawn read-only, and kept by its ↺.
         let given = apertrust_export::settings::registry::ALL
             .iter()
