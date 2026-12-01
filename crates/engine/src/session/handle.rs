@@ -481,3 +481,6 @@ impl Counter {
         self.sent
     }
 }
+
+#[cfg(test)]
+mod tests;
