@@ -18,7 +18,8 @@
 //! the count on the GPU and its readback, and their failure, which turns them off for the
 //! session, never the frame.
 
-use super::{Event, SessionError};
+use super::{Engine, Event, SessionError};
+use crate::compute::ComputeError;
 use crate::scopes::{Graphs, Meter};
 
 /// The scopes (decision 19): what they count of each frame, their count and readback, and
@@ -47,5 +48,51 @@ impl Scopes {
         self.meter = None;
         self.failed = true;
         events.push(Event::Failed(SessionError::Scopes(error)));
+    }
+}
+
+impl Engine {
+    /// The scopes' readings that have arrived, never waiting.
+    pub(super) fn scopes(&mut self) -> Vec<Event> {
+        if !self.scopes.reading() {
+            return Vec::new();
+        }
+        let mut readings = Vec::new();
+        let (polled, error) = self.caught(|engine| match &mut engine.scopes.meter {
+            Some(meter) => meter.poll(&engine.gpu, &mut readings),
+            None => Ok(()),
+        });
+        let mut events: Vec<Event> = readings.into_iter().map(Event::Scopes).collect();
+        if let Some(error) = polled.err().map(|e| e.to_string()).or(error) {
+            self.scopes.fail(error, &mut events);
+        }
+        events
+    }
+
+    /// Counts the frame in `buffer`, of `size` pixels, for the scopes, if a client asks
+    /// for them, in a submission of its own after the frame's copy. A meter that cannot be
+    /// made, or a count the GPU refuses, turns the scopes off, never the frame.
+    pub(super) fn count(
+        &mut self,
+        buffer: &wgpu::Buffer,
+        size: [u32; 2],
+        through: u64,
+        events: &mut Vec<Event>,
+    ) {
+        let (Some(graphs), false) = (self.scopes.graphs, self.scopes.failed) else {
+            return;
+        };
+        let (counted, error) = self.caught(|engine| -> Result<(), ComputeError> {
+            if engine.scopes.meter.is_none() {
+                engine.scopes.meter = Some(pollster::block_on(Meter::new(&engine.gpu))?);
+            }
+            if let Some(meter) = &mut engine.scopes.meter {
+                meter.measure_buffer(&engine.gpu, buffer, size, graphs, through);
+            }
+            Ok(())
+        });
+        if let Some(error) = counted.err().map(|e| e.to_string()).or(error) {
+            self.scopes.fail(error, events);
+        }
     }
 }
