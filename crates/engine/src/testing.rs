@@ -15,14 +15,17 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What the engine's tests share across its modules (decision 119): [`Hold`], which holds a
-//! job's step until the test lets it go, and a photo's folder of a test's own, [`scratch`]
-//! and [`remove`].
+//! job's step until the test lets it go; a photo's folder of a test's own, [`scratch`] and
+//! [`remove`]; and an export's path, [`path_in`], and a photo's title in its sidecar,
+//! darktable's or its own ([`darktable_title`], [`sidecar_title`]).
 
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+use crate::sidecar;
 
 /// Holds the first step of an export's render, on the engine thread, as a long step
 /// would: it tells the test it has begun, then waits for the test's permit, or for the
@@ -151,4 +154,45 @@ pub fn remove(path: &Path) {
             Err(error) => panic!("removing {}: {error}", folder.display()),
         }
     }
+}
+
+/// An export's path of `rest` in `folder`, its folders written with `/`: a path reads
+/// `\` as an escape, so Windows' own separator would vanish, as in darktable.
+pub fn path_in(folder: &Path, rest: &str) -> String {
+    format!("{}/{rest}", folder.to_string_lossy().replace('\\', "/"))
+}
+
+/// A darktable sidecar beside `photo` holding the title `title`.
+pub fn darktable_title(photo: &Path, title: &str) {
+    let xmp = format!(
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description
+        xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt>
+        <rdf:li xml:lang="x-default">{title}</rdf:li></rdf:Alt></dc:title>
+        </rdf:Description></rdf:RDF></x:xmpmeta>"#
+    );
+    std::fs::write(apertrust_library::darktable::path_for(photo), xmp).unwrap();
+}
+
+/// An `.apxmp` beside `photo` of `copies` copies with no edit, its first titled
+/// `title`.
+pub fn sidecar_title(photo: &Path, title: &str, copies: usize) {
+    use apertrust_library::clock::{Clock, MachineId};
+    use apertrust_library::fields::{self, FieldValue};
+    let path = sidecar::path_for(photo);
+    let edit = crate::edit::Edit::default();
+    let operations = apertrust_operations::OPERATIONS;
+    sidecar::write(&path, &edit, operations, &[], "0.4.0").unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    let mut file = sidecar::Edits::parse(&xml, 0).unwrap();
+    let alt = FieldValue::LangAlt(vec![("x-default".to_owned(), title.to_owned())]);
+    let clock = Clock::at(1_000, None, MachineId::UNKNOWN);
+    fields::set_in(&mut file.copies[0], "dc:title", Some(alt), clock);
+    for number in 1..copies {
+        let mut copy = file.copies[0].clone();
+        copy.id = format!("{number:08x}");
+        copy.number = number.to_string();
+        file.copies.push(copy);
+    }
+    std::fs::write(&path, file.to_xml()).unwrap();
 }

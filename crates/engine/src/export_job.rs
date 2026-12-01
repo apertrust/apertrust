@@ -1041,56 +1041,12 @@ fn write(
     Ok(())
 }
 
-/// What the tests hold an export with, and the paths they send it.
+/// What the tests hold an export with.
 #[cfg(test)]
 pub(crate) mod testing {
-    use std::path::Path;
-
     use crate::gpu::GpuContext;
     use crate::jobs::{GpuTask, Step};
-    use crate::sidecar;
     use crate::testing::Hold;
-
-    /// An export's path of `rest` in `folder`, its folders written with `/`: a path reads
-    /// `\` as an escape, so Windows' own separator would vanish, as in darktable.
-    pub(crate) fn path_in(folder: &Path, rest: &str) -> String {
-        format!("{}/{rest}", folder.to_string_lossy().replace('\\', "/"))
-    }
-
-    /// A darktable sidecar beside `photo` holding the title `title`.
-    pub(crate) fn darktable_title(photo: &Path, title: &str) {
-        let xmp = format!(
-            r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
-            xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description
-            xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt>
-            <rdf:li xml:lang="x-default">{title}</rdf:li></rdf:Alt></dc:title>
-            </rdf:Description></rdf:RDF></x:xmpmeta>"#
-        );
-        std::fs::write(apertrust_library::darktable::path_for(photo), xmp).unwrap();
-    }
-
-    /// An `.apxmp` beside `photo` of `copies` copies with no edit, its first titled
-    /// `title`.
-    pub(crate) fn sidecar_title(photo: &Path, title: &str, copies: usize) {
-        use apertrust_library::clock::{Clock, MachineId};
-        use apertrust_library::fields::{self, FieldValue};
-        let path = sidecar::path_for(photo);
-        let edit = crate::edit::Edit::default();
-        let operations = apertrust_operations::OPERATIONS;
-        sidecar::write(&path, &edit, operations, &[], "0.4.0").unwrap();
-        let xml = std::fs::read_to_string(&path).unwrap();
-        let mut file = sidecar::Edits::parse(&xml, 0).unwrap();
-        let alt = FieldValue::LangAlt(vec![("x-default".to_owned(), title.to_owned())]);
-        let clock = Clock::at(1_000, None, MachineId::UNKNOWN);
-        fields::set_in(&mut file.copies[0], "dc:title", Some(alt), clock);
-        for number in 1..copies {
-            let mut copy = file.copies[0].clone();
-            copy.id = format!("{number:08x}");
-            copy.number = number.to_string();
-            file.copies.push(copy);
-        }
-        std::fs::write(&path, file.to_xml()).unwrap();
-    }
 
     /// A GPU task whose first step waits for its hold first.
     pub(super) struct Held<T> {
@@ -1159,6 +1115,7 @@ mod tests {
     use crate::jobs::{JobEvent, JobId, Progress, Queue, State};
     use crate::session::open::{self, Metadata, Mosaic};
     use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand};
+    use crate::testing::{darktable_title, path_in, sidecar_title};
 
     /// The build the tests' sessions record.
     const BUILD: &str = "0.4.0+12~g1a2b3c4";
@@ -1241,7 +1198,7 @@ mod tests {
         Command::Export {
             photos: photos.iter().map(|p| p.to_path_buf()).collect(),
             settings: ExportSettings {
-                path: testing::path_in(folder, "$(FILE_NAME)"),
+                path: path_in(folder, "$(FILE_NAME)"),
                 on_conflict: OnConflict::CreateUniqueFilename,
                 format: Format::Png(png::Options::default()),
                 size: Request::default(),
@@ -1757,7 +1714,7 @@ mod tests {
         else {
             unreachable!("an export");
         };
-        settings.path = testing::path_in(&folder, "$(NO.SUCH.VARIABLE)");
+        settings.path = path_in(&folder, "$(NO.SUCH.VARIABLE)");
         let command = client.send(Command::Export {
             photos,
             settings,
@@ -2054,7 +2011,7 @@ mod tests {
         else {
             unreachable!("an export");
         };
-        settings.path = testing::path_in(folder, rest);
+        settings.path = path_in(folder, rest);
         settings.on_conflict = on_conflict;
         Command::Export {
             photos,
@@ -2134,8 +2091,8 @@ mod tests {
         let folder = scratch("titles");
         let [live, saved, darktable, none] =
             ["live.ARW", "saved.ARW", "dt.ARW", "none.ARW"].map(|name| folder.join(name));
-        testing::sidecar_title(&saved, "Harbour", 2);
-        testing::darktable_title(&darktable, "Lighthouse");
+        sidecar_title(&saved, "Harbour", 2);
+        darktable_title(&darktable, "Lighthouse");
         let out = folder.join("out");
         let mut client = Client::beside_a_viewport(&gpu, &live);
         client.send(Command::SetMetadata {
