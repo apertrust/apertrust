@@ -214,6 +214,30 @@ fn open_opens_the_first_raw_chosen_and_cancelling_opens_nothing() {
     }
 }
 
+/// Open… asked while Open Folder…'s chooser is still open is kept rather than dropped, and
+/// its chooser opens once the first has closed.
+#[test]
+fn open_asked_while_a_chooser_is_open_waits_for_it_to_close() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    harness.state_mut().shell.ask(Ask::OpenFolder);
+    harness.step();
+    harness.state_mut().shell.ask(Ask::Open);
+    harness.step();
+    let picks = harness.state().stand.person().picks.clone();
+    assert_eq!(picks, [dialogs::Pick::Folder]);
+    let asked = &harness.state().shell.asked;
+    let waiting = asked.iter().any(|ask| matches!(ask, Ask::Open));
+    assert!(waiting, "Open… waits");
+    // Open Folder… cancelled: the chooser closes that frame, and Open…'s opens the next.
+    harness.state().stand.person().answer = Some(None);
+    harness.step();
+    harness.step();
+    let picks = [dialogs::Pick::Folder, dialogs::Pick::Files];
+    assert_eq!(harness.state().stand.person().picks, picks);
+    assert!(harness.state().stand.person().asking);
+}
+
 /// `paths` dropped onto the bench's window, as winit drops them, then the frame that
 /// takes them and, once they have been looked at, the frames that open what they open.
 /// One frame takes them, never a run, whose frames would take the answer too as soon
