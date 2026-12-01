@@ -58,6 +58,7 @@ fn counts(reading: &Reading, pixels: &[[f32; 4]]) -> bool {
 fn awaits(driven: &mut Driven, through: u64) -> bool {
     driven
         .engine
+        .scopes
         .meter
         .as_mut()
         .is_some_and(|meter| meter.awaits(through))
@@ -68,7 +69,7 @@ fn nothing_is_counted_until_asked_then_every_frame_as_asked() {
     let path = scratch("scopes");
     let mut driven = Driven::new(&[&Sample]);
     let events = driven.open(&path);
-    assert!(driven.engine.meter.is_none() && !driven.engine.reading());
+    assert!(driven.engine.scopes.meter.is_none() && !driven.engine.scopes.reading());
     let (pixels, through) = frame_pixels(&driven.gpu, &events);
 
     // Asking counts the frame shown at once, rendering nothing.
@@ -113,7 +114,7 @@ fn nothing_is_counted_until_asked_then_every_frame_as_asked() {
 
     // Back to the totals alone, which counts nothing again; then nothing at all.
     driven.run([Command::Scopes(Some(Graphs::default()))]);
-    assert!(!driven.engine.reading());
+    assert!(!driven.engine.scopes.reading());
     let events = driven.run([set("brightness", ControlValue::Number(0.2), true)]);
     let (pixels, through) = frame_pixels(&driven.gpu, &events);
     let readings = driven.readings();
@@ -124,7 +125,7 @@ fn nothing_is_counted_until_asked_then_every_frame_as_asked() {
     driven.run([Command::Scopes(None)]);
     let events = driven.run([set("brightness", ControlValue::Number(0.3), true)]);
     frame_pixels(&driven.gpu, &events);
-    assert!(!driven.engine.reading());
+    assert!(!driven.engine.scopes.reading());
     remove(&path);
 }
 
@@ -205,7 +206,7 @@ fn a_failure_of_the_scopes_is_reported_once_and_the_frames_go_on() {
         let events = driven.run([set("brightness", ControlValue::Number(value), true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         frame_pixels(&driven.gpu, &events);
-        assert!(driven.engine.meter.is_none() && !driven.engine.reading());
+        assert!(driven.engine.scopes.meter.is_none() && !driven.engine.scopes.reading());
     }
     remove(&path);
 }

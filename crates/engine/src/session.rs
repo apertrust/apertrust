@@ -125,6 +125,7 @@ mod pickers;
 mod protocol;
 mod render;
 mod save;
+mod scopes;
 mod seams;
 mod selection;
 mod styles;
@@ -359,12 +360,8 @@ struct Engine {
     /// How many commands have been applied.
     applied: u64,
     writer: Writer,
-    /// What the scopes count of each frame: nothing, or the totals and these graphs.
-    graphs: Option<Graphs>,
-    /// The scopes' count and readback, made with the first frame counted.
-    meter: Option<Meter>,
-    /// Whether the scopes failed, which turns them off for the session.
-    scopes_failed: bool,
+    /// The scopes (decision 19): what they count of each frame, and their count.
+    scopes: scopes::Scopes,
     /// The colour pickers (decision 79): view state, never in the edit.
     pickers: pickers::Pickers,
     /// The session's jobs and the GPU tasks they hand it (decision 57).
@@ -1024,10 +1021,8 @@ impl Engine {
             display: None,
             applied: 0,
             writer,
-            graphs: None,
-            meter: None,
             pickers: Default::default(),
-            scopes_failed: false,
+            scopes: scopes::Scopes::default(),
             jobs,
             cache: None,
             preview: None,
@@ -1157,25 +1152,19 @@ impl Engine {
 
     /// The scopes' readings that have arrived, never waiting.
     fn scopes(&mut self) -> Vec<Event> {
-        if !self.reading() {
+        if !self.scopes.reading() {
             return Vec::new();
         }
         let mut readings = Vec::new();
-        let (polled, error) = self.caught(|engine| match &mut engine.meter {
+        let (polled, error) = self.caught(|engine| match &mut engine.scopes.meter {
             Some(meter) => meter.poll(&engine.gpu, &mut readings),
             None => Ok(()),
         });
         let mut events: Vec<Event> = readings.into_iter().map(Event::Scopes).collect();
         if let Some(error) = polled.err().map(|e| e.to_string()).or(error) {
-            self.scopes_fail(error, &mut events);
+            self.scopes.fail(error, &mut events);
         }
         events
-    }
-
-    /// Whether a scopes reading is on its way, so the thread looks at the GPU between
-    /// commands.
-    fn reading(&self) -> bool {
-        self.meter.as_ref().is_some_and(Meter::pending)
     }
 
     /// Runs `work`, the GPU's errors on this thread becoming events rather than the
@@ -1191,7 +1180,7 @@ impl Engine {
                 open.detail = None;
             }
             self.display = None;
-            if let Some(meter) = &mut self.meter {
+            if let Some(meter) = &mut self.scopes.meter {
                 meter.discard();
             }
             self.pickers.discard();
@@ -1234,30 +1223,21 @@ impl Engine {
         through: u64,
         events: &mut Vec<Event>,
     ) {
-        let (Some(graphs), false) = (self.graphs, self.scopes_failed) else {
+        let (Some(graphs), false) = (self.scopes.graphs, self.scopes.failed) else {
             return;
         };
         let (counted, error) = self.caught(|engine| -> Result<(), ComputeError> {
-            if engine.meter.is_none() {
-                engine.meter = Some(pollster::block_on(Meter::new(&engine.gpu))?);
+            if engine.scopes.meter.is_none() {
+                engine.scopes.meter = Some(pollster::block_on(Meter::new(&engine.gpu))?);
             }
-            if let Some(meter) = &mut engine.meter {
+            if let Some(meter) = &mut engine.scopes.meter {
                 meter.measure_buffer(&engine.gpu, buffer, size, graphs, through);
             }
             Ok(())
         });
         if let Some(error) = counted.err().map(|e| e.to_string()).or(error) {
-            self.scopes_fail(error, events);
+            self.scopes.fail(error, events);
         }
-    }
-
-    /// Turns the scopes off for the rest of the session, reporting why once: the frames go
-    /// on without them.
-    fn scopes_fail(&mut self, error: String, events: &mut Vec<Event>) {
-        tracing::error!(target: "pipe", "scopes off: {error}");
-        self.meter = None;
-        self.scopes_failed = true;
-        events.push(Event::Failed(SessionError::Scopes(error)));
     }
 
     /// Drops the photo and everything rendered from it, unsaved, with the readings of its
@@ -1286,7 +1266,7 @@ impl Engine {
         }
         self.tell_live_frame();
         self.display = None;
-        if let Some(meter) = &mut self.meter {
+        if let Some(meter) = &mut self.scopes.meter {
             meter.discard();
         }
         self.pickers.clear();
@@ -1450,11 +1430,11 @@ impl Engine {
                     Ok(())
                 }
                 Command::Scopes(graphs) => {
-                    turn.recount |= match (graphs, self.graphs) {
+                    turn.recount |= match (graphs, self.scopes.graphs) {
                         (Some(asked), Some(counted)) => asked.adds_to(counted),
                         (asked, _) => asked.is_some(),
                     };
-                    self.graphs = graphs;
+                    self.scopes.graphs = graphs;
                     Ok(())
                 }
                 // View state: its values say so, and the frame shows it.

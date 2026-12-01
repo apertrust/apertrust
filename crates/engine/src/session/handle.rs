@@ -257,7 +257,7 @@ impl Session {
                     // picker reading or a GPU task's step is on its way, or a task waits for
                     // one, looks at the GPU between them, as often as `GpuContext::wait`
                     // does.
-                    let polling = engine.reading()
+                    let polling = engine.scopes.reading()
                         || engine.pickers.pending()
                         || engine.jobs.background.waiting();
                     // Else until the thumbnail is due, or a task asleep wakes, whichever is
