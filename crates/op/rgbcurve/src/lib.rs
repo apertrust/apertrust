@@ -140,10 +140,7 @@ static SCHEMA: Schema = Schema {
                 choices: &["linked_channels", "independent_channels"],
             },
         },
-        Param {
-            name: "compensate_middle_grey",
-            kind: Kind::Bool { default: false },
-        },
+        Param::flag("compensate_middle_grey", false),
         Param {
             name: "preserve_colors",
             kind: Kind::Choice {

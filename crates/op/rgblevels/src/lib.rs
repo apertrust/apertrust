@@ -72,14 +72,7 @@ static MANIFEST: Manifest = Manifest {
 };
 
 const fn level(name: &'static str, default: f32) -> Param {
-    Param {
-        name,
-        kind: Kind::Float {
-            default,
-            min: 0.0,
-            max: 1.0,
-        },
-    }
+    Param::float(name, default, 0.0, 1.0)
 }
 
 /// darktable `dt_iop_rgblevels_params_t` version 1, by its field names, with its

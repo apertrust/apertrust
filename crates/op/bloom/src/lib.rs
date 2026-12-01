@@ -29,8 +29,8 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -79,30 +79,9 @@ static MANIFEST: Manifest = Manifest {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        Param {
-            name: "size",
-            kind: Kind::Float {
-                default: 20.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "threshold",
-            kind: Kind::Float {
-                default: 90.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "strength",
-            kind: Kind::Float {
-                default: 25.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
+        Param::float("size", 20.0, 0.0, 100.0),
+        Param::float("threshold", 90.0, 0.0, 100.0),
+        Param::float("strength", 25.0, 0.0, 100.0),
     ],
 };
 
@@ -163,6 +142,8 @@ impl Operation for Bloom {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_plugin::Kind;
+
     use super::*;
 
     #[test]

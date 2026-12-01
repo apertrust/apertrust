@@ -29,8 +29,8 @@
 mod setup;
 
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -78,22 +78,8 @@ static MANIFEST: Manifest = Manifest {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        Param {
-            name: "strength",
-            kind: Kind::Float {
-                default: 0.2,
-                min: -1.0,
-                max: 1.0,
-            },
-        },
-        Param {
-            name: "distance",
-            kind: Kind::Float {
-                default: 0.2,
-                min: 0.0,
-                max: 1.0,
-            },
-        },
+        Param::float("strength", 0.2, -1.0, 1.0),
+        Param::float("distance", 0.2, 0.0, 1.0),
     ],
 };
 
@@ -163,6 +149,8 @@ impl Operation for HazeRemoval {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_plugin::Kind;
+
     use super::*;
 
     #[test]

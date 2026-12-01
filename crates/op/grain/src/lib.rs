@@ -27,8 +27,8 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -77,30 +77,14 @@ static MANIFEST: Manifest = Manifest {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        Param {
-            name: "scale",
-            kind: Kind::Float {
-                default: (1600.0 / SCALE_FACTOR) as f32,
-                min: (20.0 / SCALE_FACTOR) as f32,
-                max: (6400.0 / SCALE_FACTOR) as f32,
-            },
-        },
-        Param {
-            name: "strength",
-            kind: Kind::Float {
-                default: 25.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "midtones_bias",
-            kind: Kind::Float {
-                default: 100.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
+        Param::float(
+            "scale",
+            (1600.0 / SCALE_FACTOR) as f32,
+            (20.0 / SCALE_FACTOR) as f32,
+            (6400.0 / SCALE_FACTOR) as f32,
+        ),
+        Param::float("strength", 25.0, 0.0, 100.0),
+        Param::float("midtones_bias", 100.0, 0.0, 100.0),
     ],
 };
 
@@ -147,7 +131,7 @@ impl Operation for Grain {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use apertrust_plugin::Value;
+    use apertrust_plugin::{Kind, Value};
 
     #[test]
     fn schema_defaults_are_darktables() {
