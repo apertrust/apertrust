@@ -40,7 +40,7 @@ fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
 fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'static, Bench> {
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.caption_buttons = true;
     harness.state_mut().shell.workspace.files = layout::Files::new(files);
     harness.run();
     let undo = harness
@@ -101,7 +101,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
     harness.key_press(Key::Escape);
     harness.run();
     assert!(harness.state().shell.customising.draft.is_none());
-    harness.get_by_role(Role::Toolbar);
+    toolbar(&harness);
     assert!(harness.query_by_role(Role::ListBox).is_none());
     assert_eq!(written(&mut harness, &folder), None);
 }
@@ -277,14 +277,17 @@ fn the_customise_mode_is_photographed() {
             let folder = crate::testing::settings::Folder::new("customise-snapshot");
             let size = egui::vec2(width, 600.0);
             let settings = Settings::default();
-            let mut harness = bench_in(os, &settings, size, Theme::builtin(which), scale);
+            let settings = Settings {
+                theme: which,
+                ..settings
+            };
+            let mut harness = bench_in(os, &settings, size, scale);
             let bench = harness.state_mut();
-            if os == OperatingSystem::Mac {
-                bench.title_bar = Some(78.0);
-            } else {
-                // Linux's frame on whatever machine draws it, libadwaita's buttons too.
-                bench.title_bar = Some(0.0);
-                bench.caption = Some(false);
+            // The Mac's frame with room for the traffic lights where the window cannot be
+            // reached, as on every machine a test draws; Linux's on whatever machine draws
+            // it, libadwaita's buttons too.
+            if os != OperatingSystem::Mac {
+                bench.shell.caption_buttons = true;
                 bench.shell.caption_style = CaptionStyle::Linux;
             }
             bench.shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
@@ -350,7 +353,7 @@ fn the_tools_panel_s_keys_rest_while_customising() {
 #[test]
 fn the_toolbar_menu_at_rest_holds_no_hide() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     let labels = |harness: &Harness<'_, Bench>| -> Vec<String> {
         let items = (harness.query_all_by_role(Role::MenuItem))
@@ -398,7 +401,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     let folder = crate::testing::settings::Folder::new("toolbar-menu-reset");
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.caption_buttons = true;
     harness.state_mut().shell.workspace.files = layout::Files::new(files.clone());
     harness.run();
     let before = harness.state().shell.workspace.shown.toolbar().to_vec();
@@ -465,18 +468,14 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
 #[test]
 fn guides_on_the_toolbar_is_a_toggle_pressed_while_on() {
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().photo = false;
     harness.run();
     let guides = |harness: &Harness<'_, Bench>| {
         let node = harness.get_by_role_and_label(Role::Button, "Guides");
         let node = node.accesskit_node();
         (node.is_disabled(), node.toggled())
     };
-    assert_eq!(guides(&harness), (true, Some(Toggled::False)));
-    harness.state_mut().photo = true;
-    harness.run();
     assert_eq!(guides(&harness), (false, Some(Toggled::False)));
-    let well = harness.get_by_role(Role::RadioGroup).rect();
+    let well = well(&harness);
     let button = harness.get_by_role_and_label(Role::Button, "Guides").rect();
     assert!(button.left() > well.right(), "{button:?}, {well:?}");
     harness
@@ -495,6 +494,10 @@ fn guides_on_the_toolbar_is_a_toggle_pressed_while_on() {
             .count(),
         1
     );
+    // With no photo, disabled.
+    harness.state_mut().no_photo();
+    harness.run();
+    assert_eq!(guides(&harness), (true, Some(Toggled::False)));
 }
 
 /// Decision 92: Shift+F10 on the focused Guides, as its right-click, opens its own menu,
@@ -505,8 +508,7 @@ fn guides_on_the_toolbar_is_a_toggle_pressed_while_on() {
 fn the_keys_on_guides_open_its_own_menu_whose_type_turns_the_guides_on() {
     use apertrust_ui::guides::Guide;
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().photo = true;
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     let guides = harness.get_by_role_and_label(Role::Button, "Guides");
     guides.hover();
@@ -549,8 +551,7 @@ fn the_keys_on_guides_open_its_own_menu_whose_type_turns_the_guides_on() {
 #[test]
 fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().caption = Some(false);
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     assert!(harness.state().shell.toolbar_labels);
     for on in [false, true] {
@@ -567,7 +568,7 @@ fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() 
             [egui::Event::PointerMoved(empty), right(true), right(false)],
         );
         harness.run();
-        assert!(harness.state().system.menus.is_empty());
+        assert!(harness.state().stand.window().menus.is_empty());
         let customise = harness.get_by_label("Customise toolbar…");
         assert!(!customise.accesskit_node().is_disabled());
         harness
@@ -575,7 +576,7 @@ fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() 
             .click();
         harness.run();
         assert_eq!(harness.state().shell.toolbar_labels, on);
-        let bar = harness.get_by_role(Role::Toolbar).rect();
+        let bar = toolbar(&harness);
         assert_eq!(bar.height(), if on { 62.0 } else { 44.0 });
         assert_eq!(Toolbar::height(&theme(&harness.ctx), on), bar.height());
     }
@@ -586,7 +587,7 @@ fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() 
 #[test]
 fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     let menu = harness
         .get_by_role_and_label(Role::Button, "Menu")
@@ -605,7 +606,7 @@ fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
     );
     harness.run();
     let ppp = harness.ctx.pixels_per_point();
-    assert_eq!(harness.state().system.menus, vec![menu * ppp]);
+    assert_eq!(harness.state().stand.window().menus, vec![menu * ppp]);
     assert!(harness.query_by_label("Customise toolbar…").is_none());
 }
 
@@ -615,8 +616,7 @@ fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
 fn esc_closes_the_toolbar_menu_before_it_ends_a_picker() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().caption = Some(false);
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     spot_on(&mut harness);
     offs(&mut harness);

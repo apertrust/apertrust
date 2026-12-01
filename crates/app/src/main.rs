@@ -3900,9 +3900,11 @@ impl App {
     /// full screen, where the system hides them, nor where it draws the title bar itself.
     /// Every frame, since the system lays them out again as the window changes. Buttons
     /// that cannot be placed keep the Toolbar the title bar, with room for them where
-    /// they are, so the window can still be moved. Where the app draws the caption
-    /// buttons itself ([`CAPTION_BUTTONS`]), at the panel's end, none at its start, and
-    /// no title bar where the system draws it ([`Shell::title_bar`]).
+    /// they are, so the window can still be moved: on the Mac, as `ctx` names the
+    /// platform, the room AppKit's own title bar gives them, so a test's frame with no
+    /// window is the Mac's on any machine. Where the app draws the caption buttons itself
+    /// ([`Shell::caption_buttons`], [`CAPTION_BUTTONS`]), at the panel's end, none at its
+    /// start, and no title bar where the system draws it ([`Shell::title_bar`]).
     fn window_buttons(
         &mut self,
         frame: &eframe::Frame,
@@ -3910,7 +3912,7 @@ impl App {
         height: f32,
     ) -> Option<f32> {
         let full_screen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-        if CAPTION_BUTTONS {
+        if self.shell.caption_buttons {
             return self.shell.title_bar(full_screen);
         }
         // The window system's points are egui's times the interface's scale.
@@ -3927,7 +3929,8 @@ impl App {
             Err(e) => failed(e),
             Ok(_) => {}
         }
-        button_room(placed.ok(), zoom, full_screen, OWN_TITLE_BAR)
+        let mac = ctx.os() == OperatingSystem::Mac;
+        button_room(placed.ok(), zoom, full_screen, mac)
     }
 
     /// The tab bar and the tab's sections, as the mirror's photo has them, which peek

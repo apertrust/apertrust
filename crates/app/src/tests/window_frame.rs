@@ -31,13 +31,13 @@ fn asked(harness: &Harness<'_, Bench>, command: &egui::ViewportCommand) -> bool 
 #[test]
 fn where_the_toolbar_is_the_title_bar_its_empty_areas_move_and_zoom_the_window() {
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().title_bar = Some(90.0);
     harness.run();
-    // The window's buttons keep the room they take.
+    // The window's buttons keep the room they take: here, where the window cannot be
+    // reached, the room AppKit's own title bar gives them.
     let import = harness
         .get_by_role_and_label(Role::Button, "Import…")
         .rect();
-    assert!(import.left() >= 90.0, "{import:?}");
+    assert!(import.left() >= 78.0, "{import:?}");
     let empty = empty_point(&harness);
 
     // A double-click does what the system's setting says, zooming after the frame.
@@ -54,17 +54,17 @@ fn where_the_toolbar_is_the_title_bar_its_empty_areas_move_and_zoom_the_window()
     frame(&mut harness, double_click.clone());
     assert!(asked(&harness, &zoom));
     // Where the platform zooms the window itself, egui is not asked to.
-    harness.state_mut().system.native = true;
+    harness.state().stand.window().native = true;
     harness.run_steps(30);
     frame(&mut harness, double_click.clone());
-    assert_eq!(harness.state().system.zooms, 2);
+    assert_eq!(harness.state().stand.window().zooms, 2);
     assert!(!asked(&harness, &zoom) && !asked(&harness, &unzoom));
-    harness.state_mut().system.native = false;
-    harness.state_mut().system.double_click = DoubleClick::Minimise;
+    harness.state().stand.window().native = false;
+    harness.state().stand.window().double_click = DoubleClick::Minimise;
     harness.run_steps(30);
     frame(&mut harness, double_click.clone());
     assert!(asked(&harness, &minimise));
-    harness.state_mut().system.double_click = DoubleClick::Nothing;
+    harness.state().stand.window().double_click = DoubleClick::Nothing;
     harness.run_steps(30);
     frame(&mut harness, double_click);
     let window = |harness: &Harness<'_, Bench>| {
@@ -86,22 +86,22 @@ fn where_the_toolbar_is_the_title_bar_its_empty_areas_move_and_zoom_the_window()
     frame(&mut harness, [egui::Event::PointerMoved(moved)]);
     assert!(asked(&harness, &start));
     frame(&mut harness, [pointer(moved, false)]);
-    assert_eq!(harness.state().system.drags, 1);
+    assert_eq!(harness.state().stand.window().drags, 1);
     // Where the platform moves the window itself, egui's `StartDrag` is not sent too.
-    harness.state_mut().system.native = true;
+    harness.state().stand.window().native = true;
     harness.run_steps(30);
     frame(
         &mut harness,
         [egui::Event::PointerMoved(empty), pointer(empty, true)],
     );
     frame(&mut harness, [egui::Event::PointerMoved(moved)]);
-    assert_eq!(harness.state().system.drags, 2);
+    assert_eq!(harness.state().stand.window().drags, 2);
     assert!(!asked(&harness, &start));
     frame(&mut harness, [pointer(moved, false)]);
-    harness.state_mut().system.native = false;
+    harness.state().stand.window().native = false;
 
     // Not from Undo, disabled until it is built: still a button, not an empty area.
-    harness.state_mut().system.double_click = DoubleClick::Zoom;
+    harness.state().stand.window().double_click = DoubleClick::Zoom;
     harness.run_steps(30);
     let undo = harness
         .get_by_role_and_label(Role::Button, "Undo")
@@ -134,8 +134,7 @@ fn where_the_toolbar_is_the_title_bar_its_empty_areas_move_and_zoom_the_window()
 #[test]
 fn the_caption_buttons_ask_the_window() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().caption = Some(false);
+    harness.state_mut().shell.caption_buttons = true;
     harness.run();
     let minimise = egui::ViewportCommand::Minimized(true);
     harness
@@ -155,7 +154,8 @@ fn the_caption_buttons_ask_the_window() {
     harness.step();
     assert!(asked(&harness, &egui::ViewportCommand::Close));
     // A maximised window's middle button restores it.
-    harness.state_mut().caption = Some(true);
+    let root = harness.input_mut().viewports.entry(egui::ViewportId::ROOT);
+    root.or_default().maximized = Some(true);
     harness.run_steps(30);
     assert!(harness.query_by_label("Maximise").is_none());
     harness.get_by_role_and_label(Role::Button, "Restore");
@@ -172,8 +172,6 @@ fn framed(
     let bench = harness.state_mut();
     bench.shell.caption_buttons = true;
     bench.shell.caption_style = style;
-    bench.title_bar = bench.shell.title_bar(false);
-    bench.caption = bench.shell.caption(bench.title_bar, false);
     harness.run();
     harness
 }
@@ -192,11 +190,12 @@ fn with_the_system_s_title_bar_the_toolbar_draws_no_caption_buttons() {
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
         for style in [CaptionStyle::Windows, CaptionStyle::Linux] {
             let mut harness = framed(os, style, &on);
-            assert_eq!(harness.state().title_bar, None, "{os:?}, {style:?}");
+            let title_bar = harness.state().shell.title_bar(false);
+            assert_eq!(title_bar, None, "{os:?}, {style:?}");
             for name in caption {
                 assert!(harness.query_by_label(name).is_none(), "{os:?}: {name}");
             }
-            let bar = harness.get_by_role(Role::Toolbar).rect();
+            let bar = toolbar(&harness);
             let first = (harness.get_all_by_role(Role::Button))
                 .filter(|b| bar.contains(b.rect().center()))
                 .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
@@ -224,7 +223,7 @@ fn with_the_system_s_title_bar_the_toolbar_draws_no_caption_buttons() {
                 ],
             );
             assert!(!asked(&harness, &egui::ViewportCommand::Maximized(true)));
-            assert_eq!(harness.state().system.drags, 0);
+            assert_eq!(harness.state().stand.window().drags, 0);
             // Off, the caption buttons are back at the Toolbar's end.
             let harness = framed(os, style, &Settings::default());
             for name in caption {

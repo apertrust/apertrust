@@ -34,7 +34,7 @@ fn quit_with_nothing_running_asks_nothing_and_a_system_job_does_not_count() {
     let job = crate::testing::jobs::ids(1)[0];
     let thumbnails =
         crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::SystemBackground, None);
-    harness.state_mut().jobs.apply(&thumbnails);
+    harness.state().queue(thumbnails);
     press_action(&mut harness, ActionId::QUIT);
     assert!(closing(&harness));
     assert_eq!(asked_alerts(&host), 0);
@@ -45,13 +45,13 @@ fn quit_waits_for_the_edit_s_write_and_leaves_once_it_is_saved() {
     let host = with_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
-    harness.state_mut().edit = TestEdit::Writing;
+    let through = harness.state_mut().change_edit();
     press_action(&mut harness, ActionId::QUIT);
     harness.step();
     assert!(!closing(&harness));
     assert_eq!(asked_alerts(&host), 0);
     // Confirmed: Quit runs again by itself, and leaves.
-    harness.state_mut().edit = TestEdit::Saved;
+    harness.state().saved(through);
     harness.step();
     assert!(closing(&harness));
     assert_eq!(asked_alerts(&host), 0);
@@ -63,9 +63,9 @@ fn quit_after_a_failed_write_asks_with_cancel_the_default_and_quit_anyway() {
     let mut harness = dialogged(host.clone());
     harness.run();
     // The last write is under way, then fails: Quit asks once it knows.
-    harness.state_mut().edit = TestEdit::Writing;
+    let through = harness.state_mut().change_edit();
     press_action(&mut harness, ActionId::QUIT);
-    harness.state_mut().edit = TestEdit::Failed("disk full".to_owned());
+    harness.state().save_failed(through, "disk full");
     harness.step();
     assert!(!closing(&harness));
     assert_eq!(asked_alerts(&host), 1);
@@ -111,7 +111,7 @@ fn quit_with_an_export_running_asks_once_and_stays_while_the_alert_is_up() {
     press_action(&mut harness, ActionId::CLOSE_WINDOW);
     assert_eq!(asked_alerts(&host), 1);
     assert!(!closing(&harness));
-    assert!(harness.state().stopped.is_empty());
+    assert!(stopped(harness.state()).is_empty());
 }
 
 #[test]
@@ -137,10 +137,12 @@ fn under_a_drawn_alert_quit_and_close_window_do_nothing_as_under_the_mac_s() {
     let host = with_drawn_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
-    harness.state_mut().edit = TestEdit::Failed("disk full".to_owned());
+    let through = harness.state_mut().change_edit();
+    harness.state().save_failed(through, "disk full");
+    harness.run();
     let ctx = harness.ctx.clone();
     let request = alerts::save_request(&ctx, "photo.raw", "disk full");
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let purpose = alerts::Purpose::Save;
     state
         .alerts
@@ -205,7 +207,7 @@ fn cancelling_the_quit_alert_keeps_the_app_and_the_job_and_the_next_quit_asks_ag
         answer_alert(&host, answer);
         harness.step();
         assert!(!closing(&harness), "{answer:?}");
-        assert!(harness.state().stopped.is_empty(), "{answer:?}");
+        assert!(stopped(harness.state()).is_empty(), "{answer:?}");
         assert!(!harness.state().quit.confirmed(), "{answer:?}");
         press_action(&mut harness, ActionId::QUIT);
         assert_eq!(asked_alerts(&host), 2, "{answer:?}");
@@ -222,7 +224,7 @@ fn confirming_the_quit_alert_stops_the_export_and_the_app_leaves_once_it_has_end
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     // The export is asked to stop, and the app stays until the engine says it has.
-    assert_eq!(harness.state().stopped, [job]);
+    assert_eq!(stopped(harness.state()), [job]);
     assert!(!closing(&harness));
     harness.step();
     assert!(!closing(&harness));
@@ -238,14 +240,15 @@ fn quit_after_the_engine_stops_mid_export_leaves_without_asking_or_waiting() {
     let mut harness = dialogged(host.clone());
     harness.run();
     start_export(&mut harness);
+    harness.run();
     // A second export sent and never added, as when the engine dies before adding it.
-    harness.state_mut().jobs.starting(8);
-    let show = harness.state_mut().jobs.engine_stopped();
+    harness.state_mut().mirror.jobs.starting(8);
+    let show = harness.state_mut().mirror.jobs.engine_stopped();
     assert_eq!(show, jobs::Show::Update);
     press_action(&mut harness, ActionId::QUIT);
     assert!(closing(&harness));
     assert_eq!(asked_alerts(&host), 0);
-    assert!(harness.state().stopped.is_empty());
+    assert!(stopped(harness.state()).is_empty());
 }
 
 #[test]
@@ -258,14 +261,14 @@ fn confirming_waits_for_a_job_that_cannot_be_stopped_and_stops_only_the_others()
     let (export, stuck) = (numbers[0], numbers[1]);
     let event =
         crate::testing::jobs::added(export, apertrust_engine::jobs::Queue::UserExport, None);
-    harness.state_mut().jobs.apply(&event);
+    harness.state().queue(event);
     let delete = crate::testing::jobs::added_stoppable(
         stuck,
         apertrust_engine::jobs::Queue::UserForeground,
         None,
         false,
     );
-    harness.state_mut().jobs.apply(&delete);
+    harness.state().queue(delete);
     press_action(&mut harness, ActionId::QUIT);
     // The message says both: some stop, the app waits for the others.
     let message = host.0.borrow().alerts[0].message.clone();
@@ -275,12 +278,12 @@ fn confirming_waits_for_a_job_that_cannot_be_stopped_and_stops_only_the_others()
     );
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert_eq!(harness.state().stopped, [export]);
+    assert_eq!(stopped(harness.state()), [export]);
     end_export(&mut harness, export);
     harness.step();
     assert!(!closing(&harness), "the delete still runs");
     let ended = crate::testing::jobs::ended(stuck, apertrust_engine::jobs::State::Finished, None);
-    harness.state_mut().jobs.apply(&ended);
+    harness.state().queue(ended);
     harness.step();
     assert!(closing(&harness));
 }
@@ -496,7 +499,15 @@ fn a_dialog_that_closes_gives_the_focus_back_to_the_control_that_had_it() {
     let host = FakeHost::default();
     let mut harness = dialogged(host.clone());
     harness.run();
-    let button = harness.state().button.expect("the button is drawn");
+    // The Toolbar's Import… had the focus as the dialog was asked for, and lost it.
+    (harness.get_by_role_and_label(Role::Button, "Import…")).focus();
+    harness.run();
+    let button = harness
+        .ctx
+        .memory(|m| m.focused())
+        .expect("Import… focused");
+    harness.ctx.memory_mut(|m| m.surrender_focus(button));
+    harness.run();
     assert!(!harness.ctx.memory(|m| m.has_focus(button)));
     // The host read the button's focus as the dialog was asked for.
     host.gone(Some(button));

@@ -63,7 +63,8 @@ apertrust-engine = { workspace = true, features = ["testing"] }
 apertrust-base = { workspace = true, features = ["jobs"] }
 # Its `testing::Sample` tool, whose rows the renderer's tests draw too.
 apertrust-tools = { workspace = true, features = ["testing"] }
-egui_kittest.workspace = true
+# `build_eframe`: the tests run the app's own `logic` and `ui` (decision 120).
+egui_kittest = { workspace = true, features = ["eframe"] }
 naga.workspace = true
 # The app icon's platform files, rendered from its SVGs by `examples/icons.rs`
 # (tools/build-icons.sh), and the disk image's background by `examples/dmg_background.rs`

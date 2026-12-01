@@ -24,12 +24,18 @@ fn reset_runs_from_its_button_once_there_is_an_edit() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Reset").click();
     harness.run();
-    assert!(harness.state().commands.is_empty());
-    harness.state_mut().edited = true;
+    assert!(harness.state().commands().is_empty());
+    // An edit: Exposure changed, as the session reports it.
+    let through = harness.state().record.count();
+    let edited = Values {
+        edited: true,
+        ..photo_values(1.0, through)
+    };
+    harness.state().queue(Event::Values(edited));
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Reset").click();
     harness.run();
-    assert_eq!(harness.state().commands, vec![Command::Reset]);
+    assert_eq!(harness.state().commands(), vec![Command::Reset]);
 }
 
 /// A history of one step, Exposure, with `undo` and `redo` as given.
@@ -59,16 +65,16 @@ fn undo_and_redo_send_their_commands_from_their_keys_once_there_is_a_step() {
         harness.run();
         harness.key_press_modifiers(command, Key::Z);
         harness.run();
-        assert!(harness.state().commands.is_empty(), "{os:?}");
+        assert!(harness.state().commands().is_empty(), "{os:?}");
         // A step to take back: Ctrl+Z (Cmd+Z), and its button, undo it.
-        harness.state_mut().history = Some(one_step(
+        harness.state().queue(Event::History(one_step(
             Some(Move::Steps {
                 first: StepId(7),
                 count: 1,
                 photos: 1,
             }),
             None,
-        ));
+        )));
         harness.run();
         harness.key_press_modifiers(command, Key::Z);
         harness.run();
@@ -76,17 +82,17 @@ fn undo_and_redo_send_their_commands_from_their_keys_once_there_is_a_step() {
         harness.run();
         harness.key_press_modifiers(shift, Key::Z);
         harness.run();
-        assert_eq!(harness.state().commands, [Command::Undo, Command::Undo]);
+        assert_eq!(harness.state().commands(), [Command::Undo, Command::Undo]);
         // Then one to put back: Shift+Ctrl+Z, and Ctrl+Y off the Mac.
-        harness.state_mut().history = Some(one_step(
+        harness.state().queue(Event::History(one_step(
             None,
             Some(Move::Steps {
                 first: StepId(7),
                 count: 1,
                 photos: 1,
             }),
-        ));
-        harness.state_mut().commands.clear();
+        )));
+        harness.state_mut().forget_sent();
         harness.run();
         harness.key_press_modifiers(command, Key::Z);
         harness.run();
@@ -95,9 +101,9 @@ fn undo_and_redo_send_their_commands_from_their_keys_once_there_is_a_step() {
         harness.key_press_modifiers(command, Key::Y);
         harness.run();
         let redone = if os == OperatingSystem::Mac { 1 } else { 2 };
-        assert_eq!(harness.state().commands, vec![Command::Redo; redone]);
+        assert_eq!(harness.state().commands(), vec![Command::Redo; redone]);
         // Held, each repeat is one more.
-        harness.state_mut().commands.clear();
+        harness.state_mut().forget_sent();
         harness.event_modifiers(
             egui::Event::Key {
                 key: Key::Z,
@@ -109,15 +115,15 @@ fn undo_and_redo_send_their_commands_from_their_keys_once_there_is_a_step() {
             shift,
         );
         harness.run();
-        assert_eq!(harness.state().commands, [Command::Redo]);
+        assert_eq!(harness.state().commands(), [Command::Redo]);
         // A photo with nothing to take back or put back: nothing.
-        harness.state_mut().history = Some(one_step(None, None));
-        harness.state_mut().commands.clear();
+        harness.state().queue(Event::History(one_step(None, None)));
+        harness.state_mut().forget_sent();
         harness.run();
         harness.key_press_modifiers(command, Key::Z);
         harness.key_press_modifiers(shift, Key::Z);
         harness.run();
-        assert!(harness.state().commands.is_empty());
+        assert!(harness.state().commands().is_empty());
         for name in ["Undo", "Redo"] {
             let node = harness.get_by_role_and_label(Role::Button, name);
             assert!(node.accesskit_node().is_disabled(), "{name}");
@@ -142,7 +148,7 @@ fn edit_s_undo_and_redo_name_their_steps_and_send_their_commands() {
             }),
             Some(Move::GoTo),
         );
-        harness.state_mut().history = Some(history);
+        harness.state().queue(Event::History(history));
         harness.run();
         alt(&mut harness, Key::E, Some("e"));
         let undo = harness.get_by_role_and_label(Role::MenuItem, "Undo Exposure");
@@ -158,15 +164,15 @@ fn edit_s_undo_and_redo_name_their_steps_and_send_their_commands() {
         );
         undo.click();
         harness.run();
-        assert_eq!(harness.state().commands, [Command::Undo]);
+        assert_eq!(harness.state().commands(), [Command::Undo]);
         alt(&mut harness, Key::E, Some("e"));
         harness
             .get_by_role_and_label(Role::MenuItem, "Redo Go to Step")
             .click();
         harness.run();
-        assert_eq!(harness.state().commands, [Command::Undo, Command::Redo]);
+        assert_eq!(harness.state().commands(), [Command::Undo, Command::Redo]);
         // Nothing to take back: Undo alone, disabled.
-        harness.state_mut().history = Some(one_step(None, None));
+        harness.state().queue(Event::History(one_step(None, None)));
         harness.run();
         alt(&mut harness, Key::E, Some("e"));
         let undo = harness.get_by_role_and_label(Role::MenuItem, "Undo");

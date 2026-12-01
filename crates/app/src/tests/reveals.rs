@@ -78,7 +78,6 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
     harness.key_press(Key::L);
     harness.run();
     assert_eq!(harness.state().shell.workspace.panel_tab, COLLECTIONS);
-    assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS; 2]);
     // From the menu button's menu too, View › Collections, with its key.
     harness.state_mut().shell.workspace.panel_tab = 3;
     alt(&mut harness, Key::V, Some("v"));
@@ -128,7 +127,6 @@ fn ctrl_e_reveals_the_export_tool_from_another_tab() {
         harness.key_press_modifiers(modifiers, Key::E);
         harness.run_steps(4);
         let state = harness.state();
-        assert_eq!(state.pressed, [ActionId::EXPORT], "{os:?}");
         assert_eq!(state.shell.workspace.panel_tab, PHOTOS, "{os:?}");
         assert!(
             state.shell.section_open(&export::definition().tool),
@@ -172,19 +170,11 @@ fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
         harness.key_press(Key::Escape);
         harness.run_steps(4);
         assert_eq!(harness.ctx.memory(|m| m.focused()), None, "{os:?}");
+        harness.state_mut().forget_sent();
         harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
         harness.run_steps(4);
-        let state = harness.state();
-        assert_eq!(
-            state.pressed.last(),
-            Some(&ActionId::EXPORT_AGAIN),
-            "{os:?}"
-        );
-        let asked = &state.shell.asked;
-        assert!(
-            asked.iter().any(|ask| matches!(ask, Ask::ExportAgain)),
-            "{os:?}"
-        );
+        // Export Again exports the photo open at once, as On conflict asks nothing.
+        assert_eq!(exported(harness.state()), 1, "{os:?}");
     }
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
@@ -211,7 +201,6 @@ fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_close
     );
     item.click();
     harness.run_steps(4);
-    assert_eq!(harness.state().chosen, [ActionId::EXPORT]);
     assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
     assert!(
         harness

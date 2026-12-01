@@ -19,6 +19,13 @@
 use super::*;
 use crate::testing::actions::registry;
 
+/// Whether the app asked the session to open the folder at `path` since the test last
+/// looked.
+fn opens_folder(harness: &mut Harness<'_, Bench>, path: &Path) -> bool {
+    let open = Command::Library(LibraryCommand::Open(Source::Folder(path.to_owned())));
+    harness.state_mut().take_commands().contains(&open)
+}
+
 #[test]
 fn the_menu_button_comes_first_and_opens_the_menus() {
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
@@ -72,10 +79,10 @@ fn the_menu_button_comes_first_and_opens_the_menus() {
             .query_by_role_and_label(Role::Button, "About Apertrust")
             .is_none()
     );
-    let bar = harness.get_by_role(Role::Toolbar);
+    let bar = toolbar(&harness);
     let first = harness
         .get_all_by_role(Role::Button)
-        .filter(|b| bar.rect().contains(b.rect().center()))
+        .filter(|b| bar.contains(b.rect().center()))
         .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
         .expect("a button");
     assert_eq!(first.accesskit_node().label().as_deref(), Some("Import…"));
@@ -150,6 +157,7 @@ fn f10_opens_the_menu_at_its_top_and_closes_it() {
 fn alt_with_a_menu_s_access_key_opens_the_menu_at_that_menu() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
+    harness.state_mut().forget_sent();
     alt(&mut harness, Key::F, Some("f"));
     assert!(menu_open(&harness, "Menu") && menu_open(&harness, "File"));
     assert_eq!(focused_name(&harness), "Open…");
@@ -163,7 +171,8 @@ fn alt_with_a_menu_s_access_key_opens_the_menu_at_that_menu() {
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
     // Neither the press nor its letter reached anything else.
-    assert!(harness.state().pressed.is_empty());
+    assert!(harness.state().commands().is_empty());
+    assert!(!harness.state().settings_open());
     // A letter no menu has, Alt with Shift or Ctrl, and AltGr, which egui never sees
     // as Alt, open nothing.
     alt(&mut harness, Key::Q, Some("q"));
@@ -321,35 +330,43 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
 }
 
 /// File › Close: Ctrl+W on Windows and Linux, and the menu button's File › Close, with
-/// something open; with nothing open both rest.
+/// something open; with nothing open, the start window, Ctrl+W is Close Window's, which
+/// closes it and leaves.
 #[test]
 fn close_runs_by_ctrl_w_and_from_the_drawn_file_menu_with_something_open() {
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
+        let close = |harness: &mut Harness<'_, Bench>| {
+            harness
+                .state_mut()
+                .take_commands()
+                .contains(&Command::Close)
+        };
+        // Nothing open: the start window, whose Close Window Ctrl+W runs, which closes
+        // it, and the app with it, on Windows and Linux; File › Close rests.
+        let mut harness = bench(os);
+        harness.run();
+        harness.state_mut().close();
+        harness.run();
+        harness.state_mut().forget_sent();
+        press_in_frame(&mut harness, Modifiers::COMMAND, Key::W);
+        // Quit runs before the next frame.
+        harness.step();
+        assert!(commanded(&harness, &egui::ViewportCommand::Close), "{os:?}");
+        assert!(!close(&mut harness), "{os:?}: nothing open");
+        // A photo open.
         let mut harness = bench(os);
         harness.run();
         harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
         harness.run();
-        let close = |harness: &Harness<'_, Bench>| {
-            (harness.state().shell.asked.iter()).any(|ask| matches!(ask, Ask::Close))
-        };
-        assert!(!close(&harness), "{os:?}: nothing open");
-        harness.state_mut().anything_open = true;
+        assert!(close(&mut harness), "{os:?}");
+        let mut harness = bench(os);
         harness.run();
-        harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
-        harness.run();
-        let taken = harness
-            .state_mut()
-            .shell
-            .take_ask(|ask| matches!(ask, Ask::Close));
-        assert!(taken.is_some(), "{os:?}");
-        assert_eq!(harness.state().pressed, [ActionId::CLOSE], "{os:?}");
         alt(&mut harness, Key::F, Some("f"));
         harness
             .get_by_role_and_label(Role::MenuItem, "Close")
             .click();
         harness.run();
-        assert!(close(&harness), "{os:?}");
-        assert_eq!(harness.state().chosen, [ActionId::CLOSE], "{os:?}");
+        assert!(close(&mut harness), "{os:?}");
     }
 }
 
@@ -387,9 +404,7 @@ fn the_drawn_open_recent_opens_a_recent_and_clear_menu_empties_it() {
         .get_by_role_and_label(item, "Folder: Wedding")
         .click();
     harness.run();
-    assert_eq!(harness.state().chosen, [ActionId::OPEN_RECENT[0]]);
-    let taken = (harness.state_mut().shell).take_ask(|ask| matches!(ask, Ask::OpenRecent(_)));
-    assert!(matches!(taken, Some(Ask::OpenRecent(path)) if path == wedding));
+    assert!(opens_folder(&mut harness, &wedding));
     open_recent(&mut harness);
     harness.get_by_role_and_label(item, "Clear menu").click();
     harness.run();
@@ -427,9 +442,7 @@ fn a_choice_in_the_drawn_open_recent_opens_what_it_showed_though_the_list_change
         .get_by_role_and_label(Role::MenuItem, "Folder: Newer")
         .click();
     harness.run();
-    assert_eq!(harness.state().chosen, [ActionId::OPEN_RECENT[0]]);
-    let taken = (harness.state_mut().shell).take_ask(|ask| matches!(ask, Ask::OpenRecent(_)));
-    assert!(matches!(taken, Some(Ask::OpenRecent(path)) if path == newer));
+    assert!(opens_folder(&mut harness, &newer));
 }
 
 #[test]
@@ -442,10 +455,11 @@ fn a_choice_in_the_menu_runs_its_action_once() {
         .click();
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
-    assert_eq!(harness.state().chosen, vec![ActionId::SETTINGS]);
+    let opened = |harness: &Harness<'_, Bench>| harness.state().host.0.borrow().settings.len();
+    assert_eq!(opened(&harness), 1);
     assert!(harness.state().settings_open());
     harness.run_steps(10);
-    assert_eq!(harness.state().chosen, vec![ActionId::SETTINGS]);
+    assert_eq!(opened(&harness), 1);
     // From the keys too: Enter on File's first item opens the open dialog, once, once
     // Settings has gone.
     harness.state().host.gone(None);
@@ -453,21 +467,22 @@ fn a_choice_in_the_menu_runs_its_action_once() {
     alt(&mut harness, Key::F, Some("f"));
     harness.key_press(Key::Enter);
     harness.run();
-    assert_eq!(
-        harness.state().chosen,
-        vec![ActionId::SETTINGS, ActionId::OPEN]
-    );
-    assert_eq!(harness.state().dialog.asked.len(), 1);
+    assert_eq!(opened(&harness), 1);
+    assert_eq!(harness.state().stand.person().asked.len(), 1);
     // A disabled item does nothing.
-    harness.state_mut().dialog.answer = Some(None);
+    harness.state().stand.person().answer = Some(None);
     harness.run();
-    alt(&mut harness, Key::F, Some("f"));
+    harness.state_mut().forget_sent();
+    // Edit's Undo, with no step to take back.
+    alt(&mut harness, Key::E, Some("e"));
     let disabled = (harness.get_all_by_role(Role::MenuItem))
         .find(|item| item.accesskit_node().is_disabled())
         .expect("a disabled item");
     disabled.click();
     harness.run();
-    assert_eq!(harness.state().chosen.len(), 2);
+    assert_eq!(harness.state().commands(), vec![], "no Undo sent");
+    assert_eq!(opened(&harness), 1);
+    assert_eq!(harness.state().stand.person().asked.len(), 1);
 }
 
 #[test]
@@ -499,7 +514,8 @@ fn a_key_that_runs_an_action_closes_the_menu_and_a_dialog_keeps_the_focus() {
     harness.key_press(Key::F10);
     harness.run();
     assert!(menu_open(&harness, "Menu"));
-    harness.state_mut().shell.ask(Ask::Settings);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().answer(Ask::Settings, &ctx);
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
 }

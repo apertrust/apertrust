@@ -143,14 +143,14 @@ fn hosted_window(
 }
 
 /// The task window for `content` the shell of `harness` makes, as `App::open_task`
-/// makes it, its commands recorded in `sent`, opened in its host.
+/// makes it, its commands sent to `sent`, opened in its host.
 fn open_task(
     harness: &mut Harness<'static, Dialogged>,
     content: Box<dyn task::Content>,
-    sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>,
+    sent: &Recorded,
 ) {
     let ctx = harness.ctx.clone();
-    let window = (harness.state().shell).task_window(content, recording(sent), &ctx);
+    let window = (harness.state().shell).task_window(content, sent.sender(), &ctx);
     harness.state_mut().dialogs.open(window, None, &ctx);
     harness.step();
 }
@@ -163,7 +163,7 @@ fn a_task_window_s_grid_taller_than_it_scrolls_with_the_wheel() {
     let mut harness = dialogged(host.clone());
     harness.run();
     let stub = StubSheet::new(200, &std::rc::Rc::default());
-    open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+    open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
     window.run();
     let first = window.get_by_role_and_label(Role::ListItem, "DSCF1001.RAF");
@@ -197,11 +197,11 @@ fn closing_the_import_window_cancels_its_listing_once_however_it_goes() {
         let host = FakeHost::on(OperatingSystem::Mac);
         let mut harness = dialogged(host.clone());
         harness.run();
-        let sent = std::rc::Rc::default();
+        let sent = Recorded::default();
         let sheet = import::ImportSheet::new(Some(source.clone()), Default::default());
         open_task(&mut harness, Box::new(sheet), &sent);
         let mut window = hosted_window(&host, OperatingSystem::Mac, egui::vec2(1024.0, 720.0));
-        let listing = (sent.borrow().iter()).position(|command| {
+        let listing = (sent.sent().iter()).position(|command| {
             matches!(command, Command::Library(LibraryCommand::ListSource { .. }))
         });
         let listing = listing.expect("listed") as u64 + 1;
@@ -218,7 +218,7 @@ fn closing_the_import_window_cancels_its_listing_once_however_it_goes() {
         harness.step();
         window.run();
         let cancel = Command::Library(LibraryCommand::CancelListing { listing });
-        let cancels = sent.borrow().iter().filter(|c| **c == cancel).count();
+        let cancels = sent.sent().iter().filter(|c| **c == cancel).count();
         assert_eq!(cancels, 1, "{way}");
     }
 }
@@ -229,7 +229,6 @@ fn closing_the_import_window_cancels_its_listing_once_however_it_goes() {
 #[test]
 fn under_the_import_window_the_main_window_rests_as_under_any_modal_dialog() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().photo = true;
     harness.run();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
     harness.run();
@@ -249,16 +248,14 @@ fn under_the_import_window_the_main_window_rests_as_under_any_modal_dialog() {
     }
     assert!(!harness.state().shell.guides);
     assert_eq!(harness.state().shell.workspace.panel_tab, tab);
-    let pressed = &harness.state().pressed;
-    assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
-    assert_eq!(
-        pressed.iter().filter(|id| **id == ActionId::IMPORT).count(),
-        1,
-        "Import… once"
+    assert_eq!(exported(harness.state()), 0, "no export");
+    assert!(
+        harness.state().host.0.borrow().queued.is_none(),
+        "no second Import…"
     );
     harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::J);
     harness.run();
-    assert!(harness.state().pressed.contains(&ActionId::SHOW_JOBS));
+    assert_eq!(harness.state().host.0.borrow().jobs_opened.len(), 1, "jobs");
     let state = harness.state().state(&harness.ctx);
     assert!(state.dialog && state.modal && state.dialog_window);
 }
@@ -275,10 +272,9 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
         name: "EOS_DIGITAL".to_owned(),
         new,
     };
-    // The mirror's cards into the shell, as `App::drain` takes them.
-    let tell = |harness: &mut Harness<'static, Bench>, cards: &mut import::cards::Cards, event| {
-        cards.apply(&event);
-        harness.state_mut().shell.import.card = cards.marked().cloned();
+    // The session tells the cards, which the next frame's drain takes in.
+    let tell = |harness: &mut Harness<'static, Bench>, event| {
+        harness.state().queue(Event::Library(event));
         harness.run_steps(2);
     };
     // The accent dots drawn in the last frame, by their centres.
@@ -298,8 +294,7 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
         harness.state_mut().shell.workspace.panel_tab = PHOTOS;
         harness.run_steps(2);
         assert!(dots(&harness).is_empty(), "{labels}");
-        let mut cards = import::cards::Cards::default();
-        tell(&mut harness, &mut cards, card_in(214));
+        tell(&mut harness, card_in(214));
         let toolbar = on_toolbar(&harness, "Import…").expect("drawn");
         assert_eq!(described(&toolbar).as_deref(), Some(says), "{labels}");
         let (bar, top) = (toolbar.rect(), toolbar.rect().top());
@@ -322,18 +317,18 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
         };
         assert_eq!(live(&harness), 1);
         // Every photo on it imported: no dot, nothing said.
-        tell(&mut harness, &mut cards, card_in(0));
+        tell(&mut harness, card_in(0));
         assert!(dots(&harness).is_empty(), "{labels}");
         let toolbar = on_toolbar(&harness, "Import…").expect("drawn");
         assert_ne!(described(&toolbar).as_deref(), Some(says));
         assert_eq!(live(&harness), 0);
         // New photos again, then the card out.
-        tell(&mut harness, &mut cards, card_in(3));
+        tell(&mut harness, card_in(3));
         assert_eq!(dots(&harness).len(), 2, "{labels}");
         let out = LibraryEvent::CardOut {
             mount_point: PathBuf::from("/Volumes/EOS_DIGITAL"),
         };
-        tell(&mut harness, &mut cards, out);
+        tell(&mut harness, out);
         assert!(dots(&harness).is_empty(), "{labels}");
     }
 }
@@ -367,7 +362,6 @@ fn file_import(shell: &Shell, ctx: &egui::Context, state: &State) -> popup::Item
 fn ctrl_i_file_import_and_the_toolbar_open_the_import_window() {
     for way in ["keys", "menu", "toolbar"] {
         let mut harness = bench(OperatingSystem::Nix);
-        harness.state_mut().photo = true;
         harness.run();
         let state = harness.state().state(&harness.ctx);
         let item = file_import(&harness.state().shell, &harness.ctx, &state);
@@ -377,8 +371,7 @@ fn ctrl_i_file_import_and_the_toolbar_open_the_import_window() {
             "menu" => {
                 let ctx = harness.ctx.clone();
                 let bench = harness.state_mut();
-                let state = bench.state(&ctx);
-                bench.shell.run(ActionId::IMPORT, &state, &ctx, &[]);
+                bench.run_actions([ActionId::IMPORT], &ctx, &[]);
             }
             _ => harness
                 .get_by_role_and_label(Role::Button, "Import…")
@@ -413,7 +406,7 @@ fn the_import_window_s_keys_reach_its_sheet_and_esc_closes_it() {
     harness.run();
     let pressed = std::rc::Rc::new(std::cell::Cell::new(0));
     let stub = StubSheet::new(3, &pressed);
-    open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+    open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
     window.run();
     window.key_press(Key::Enter);
@@ -497,7 +490,7 @@ fn the_import_window_s_column_width_is_kept() {
     let mut harness = dialogged(host.clone());
     harness.run();
     let stub = StubSheet::new(3, &std::rc::Rc::default());
-    open_task(&mut harness, Box::new(stub), &std::rc::Rc::default());
+    open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Mac, egui::vec2(1024.0, 720.0));
     let edge = window.get_by_role_and_label(Role::Splitter, "Tool column width");
     edge.focus();
@@ -510,7 +503,7 @@ fn the_import_window_s_column_width_is_kept() {
     assert_eq!(kept.sheet_column, 450.0);
     let ctx = harness.ctx.clone();
     let next = StubSheet::new(3, &std::rc::Rc::default());
-    let send = recording(&std::rc::Rc::default());
+    let send = Recorded::default().sender();
     let next = harness
         .state()
         .shell
@@ -530,7 +523,7 @@ fn the_import_window_s_size_is_kept() {
     harness.run();
     let opening = |harness: &Harness<'static, Dialogged>| {
         let stub = StubSheet::new(3, &std::rc::Rc::default());
-        let send = recording(&std::rc::Rc::default());
+        let send = Recorded::default().sender();
         let shell = &harness.state().shell;
         let window = shell.task_window(Box::new(stub), send, &harness.ctx);
         window.resize().map(|resize| resize.size)
@@ -609,7 +602,14 @@ impl crate::testing::import::Told for Harness<'static, Bench> {
         self.run();
     }
     fn sent(&self) -> Vec<Command> {
-        self.state().task_sent.borrow().clone()
+        self.state().record.sent()
+    }
+    fn listing(&self) -> u64 {
+        let sent = self.state().record.sent();
+        let listing = (sent.iter()).position(|command| {
+            matches!(command, Command::Library(LibraryCommand::ListSource { .. }))
+        });
+        listing.expect("listed") as u64 + 1
     }
 }
 
@@ -626,9 +626,15 @@ fn inside_bench(
         import_opens: components::ImportWindow::Inside,
         ..Settings::default()
     };
-    let mut harness = bench_in(os, &settings, size, Theme::builtin(which), 1.0);
+    let settings = Settings {
+        theme: which,
+        ..settings
+    };
+    let mut harness = bench_in(os, &settings, size, 1.0);
     harness.run();
-    harness.state_mut().shell.ask(Ask::Task(content));
+    // As the Import… action's ask is answered ([`App::answer`]).
+    let ctx = harness.ctx.clone();
+    harness.state_mut().answer(Ask::Task(content), &ctx);
     harness.run();
     assert!(harness.state().shell.inside.is_some(), "opened inside");
     harness
@@ -678,7 +684,7 @@ fn closing_import_inside_the_main_window_cancels_its_listing_once_however_it_goe
         let size = egui::vec2(1440.0, 900.0);
         let mut harness = inside_bench(os, size, Builtin::Dark, Box::new(eos_digital()));
         assert!(harness.state().host.0.borrow().dialog.is_none(), "{way}");
-        let listing = (harness.state().task_sent.borrow().iter()).position(|command| {
+        let listing = (harness.state().record.sent().iter()).position(|command| {
             matches!(command, Command::Library(LibraryCommand::ListSource { .. }))
         });
         let listing = listing.expect("listed") as u64 + 1;
@@ -702,7 +708,7 @@ fn closing_import_inside_the_main_window_cancels_its_listing_once_however_it_goe
         assert!(harness.state().shell.inside.is_none(), "{way}");
         assert_eq!(harness.state().shell.leaving, way == "quit", "{way}");
         let cancel = Command::Library(LibraryCommand::CancelListing { listing });
-        let sent = harness.state().task_sent.borrow().clone();
+        let sent = harness.state().record.sent();
         let cancels = sent.iter().filter(|c| **c == cancel).count();
         assert_eq!(cancels, 1, "{way}");
     }
@@ -721,10 +727,7 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
     guides.click();
     harness.run();
     assert!(!harness.state().shell.guides);
-    let (commands, pressed) = (
-        harness.state().commands.len(),
-        harness.state().pressed.len(),
-    );
+    let commands = harness.state().commands().len();
     // In the margin at the window's left, over the Browser, and at its bottom right,
     // over the Tools panel.
     for at in [egui::pos2(8.0, 450.0), egui::pos2(1432.0, 892.0)] {
@@ -744,8 +747,7 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
         harness.state().shell.inside.is_some(),
         "a press closes nothing"
     );
-    assert_eq!(harness.state().commands.len(), commands);
-    assert_eq!(harness.state().pressed.len(), pressed);
+    assert_eq!(harness.state().commands().len(), commands);
     let tab = harness.state().shell.workspace.panel_tab;
     for (modifiers, key) in [
         (Modifiers::NONE, Key::G),
@@ -758,12 +760,14 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
     }
     assert!(!harness.state().shell.guides);
     assert_eq!(harness.state().shell.workspace.panel_tab, tab);
-    let pressed = &harness.state().pressed;
-    assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
-    assert!(!pressed.contains(&ActionId::IMPORT), "{pressed:?}");
+    assert_eq!(exported(harness.state()), 0, "no export");
+    assert!(
+        harness.state().host.0.borrow().dialog.is_none(),
+        "no Import…"
+    );
     harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::J);
     harness.run();
-    assert!(harness.state().pressed.contains(&ActionId::SHOW_JOBS));
+    assert_eq!(harness.state().host.0.borrow().jobs_opened.len(), 1, "jobs");
     let state = harness.state().state(&harness.ctx);
     assert!(state.dialog && state.modal && state.dialog_window);
     assert!(
@@ -789,17 +793,17 @@ fn inside_the_main_window_what_the_scrim_covers_is_hidden_from_screen_readers() 
     };
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
-    assert!(!hidden(&harness, Role::Slider, "Brightness"));
+    assert!(!hidden(&harness, Role::Tab, "Photos"));
     let stub = StubSheet::new(3, &std::rc::Rc::default());
     let size = egui::vec2(1200.0, 600.0);
     let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
-    assert!(hidden(&harness, Role::Slider, "Brightness"));
+    assert!(hidden(&harness, Role::Tab, "Photos"));
     assert!(!hidden(&harness, Role::Button, "Guides"));
     assert!(!hidden(&harness, Role::Region, "Import, CARD"));
     harness.key_press(Key::Escape);
     harness.run();
     assert!(harness.state().shell.inside.is_none());
-    assert!(!hidden(&harness, Role::Slider, "Brightness"));
+    assert!(!hidden(&harness, Role::Tab, "Photos"));
 }
 
 /// Decision 114: from the start window Import opens in its own window whatever
@@ -810,9 +814,11 @@ fn from_the_start_window_import_opens_in_its_window_whatever_the_setting() {
         import_opens: components::ImportWindow::Inside,
         ..Settings::default()
     };
+    // Nothing open: the start window.
     let mut harness = bench_with(OperatingSystem::Nix, &settings);
-    harness.state_mut().start_shown = true;
+    harness.state_mut().close();
     harness.run();
+    assert!(harness.state().start.shown);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
     harness.run();
     harness.run();
@@ -871,7 +877,7 @@ fn cmd_w_and_ctrl_w_close_import_inside_the_main_window() {
         harness.run();
         assert!(harness.state().shell.inside.is_none(), "{os:?}");
         assert!(!harness.state().shell.leaving, "{os:?}");
-        let sent = harness.state().task_sent.borrow().clone();
+        let sent = harness.state().record.sent();
         let cancel =
             |c: &&Command| matches!(c, Command::Library(LibraryCommand::CancelListing { .. }));
         assert_eq!(sent.iter().filter(cancel).count(), 1, "{os:?}");
@@ -890,7 +896,7 @@ fn inside_the_main_window_the_toolbar_s_menus_open_nothing() {
     };
     for name in ["More actions", "Pick cursors"] {
         let settings = Settings::default();
-        let mut harness = bench_in(OperatingSystem::Nix, &settings, size, Theme::default(), 1.0);
+        let mut harness = bench_in(OperatingSystem::Nix, &settings, size, 1.0);
         harness.run();
         press(&mut harness, name);
         assert_eq!(menus(&harness), 1, "{name} at rest");
@@ -912,12 +918,7 @@ fn inside_the_main_window_exactly_a_task_window_s_actions_stay_available() {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
     let ctx = egui::Context::default();
     let stub = StubSheet::new(3, &std::rc::Rc::default());
-    shell.open_inside(
-        Box::new(stub),
-        recording(&std::rc::Rc::default()),
-        true,
-        &ctx,
-    );
+    shell.open_inside(Box::new(stub), Recorded::default().sender(), true, &ctx);
     let flags = shell.state(&ctx, true, true);
     assert!(flags.dialog && flags.modal && flags.dialog_window);
     let inside = State {
@@ -950,14 +951,14 @@ fn close_window_closes_import_inside_first_but_never_under_an_alert() {
         let mut harness = dialogged(host);
         harness.run();
         let ctx = harness.ctx.clone();
-        let sent = std::rc::Rc::default();
-        let send = recording(&sent);
+        let sent = Recorded::default();
+        let send = sent.sender();
         let shell = &mut harness.state_mut().shell;
         shell.open_inside(Box::new(eos_digital()), send, true, &ctx);
         (harness, sent)
     };
-    let cancelled = |sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>| {
-        let sent = sent.borrow();
+    let cancelled = |sent: &Recorded| {
+        let sent = sent.sent();
         let cancel = |c: &&Command| {
             matches!(
                 c,
@@ -1021,19 +1022,18 @@ fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
         ..Settings::default()
     };
     let mac = OperatingSystem::Mac;
-    let mut harness = bench_in(mac, &settings, size, Theme::default(), 1.0);
+    let mut harness = bench_in(mac, &settings, size, 1.0);
     harness.run();
     let ctx = harness.ctx.clone();
-    let state = harness.state().state(&ctx);
     harness
         .state_mut()
-        .shell
-        .run(ActionId::SETTINGS, &state, &ctx, &[]);
+        .run_actions([ActionId::SETTINGS], &ctx, &[]);
     harness.run();
     let form = harness.state().host.0.borrow().shown.map(|s| s.form);
     assert_eq!(form, Some(dialog_host::Form::Modeless));
     let stub = StubSheet::new(3, &std::rc::Rc::default());
-    harness.state_mut().shell.ask(Ask::Task(Box::new(stub)));
+    let ctx = harness.ctx.clone();
+    harness.state_mut().answer(Ask::Task(Box::new(stub)), &ctx);
     harness.run();
     assert!(
         harness.state().host.0.borrow().closing,

@@ -38,7 +38,7 @@ fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
         assert!(on_toolbar(&harness, gone).is_none(), "{gone}");
     }
     assert!(harness.query_by_role(Role::RadioGroup).is_none(), "no well");
-    let bar = harness.get_by_role(Role::Toolbar).rect();
+    let bar = toolbar(&harness);
     let settings = harness
         .get_by_role_and_label(Role::Button, "Settings")
         .rect();
@@ -54,7 +54,7 @@ fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
     harness.run();
     assert!(on_toolbar(&harness, "Import…").is_some());
     assert!((harness.query_by_role_and_label(Role::Button, "Settings")).is_none());
-    assert!(harness.query_by_role(Role::RadioGroup).is_some());
+    well(&harness);
 }
 
 /// The Toolbar's Copy edit and Apply edit are enabled exactly when their actions can
@@ -98,14 +98,17 @@ fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
     harness.run();
     let tip = "Apply edit (Shift+Cmd+V)\nCopied from IMG_2041.ARW: 1 tool";
     assert!(harness.query_by_label(tip).is_some(), "{tip}");
+    harness.state_mut().forget_sent();
     let button = on_toolbar(&harness, "Apply edit").expect("drawn");
     let says = button.accesskit_node().description();
     assert_eq!(says.as_deref(), Some("Copied from IMG_2041.ARW: 1 tool"));
     button.click();
     harness.run();
-    let asked = &harness.state().shell.asked;
-    let apply = asked.iter().any(|ask| matches!(ask, Ask::ApplyEdit));
-    assert!(apply, "for the app to apply");
+    let commands = harness.state().commands();
+    let apply = commands
+        .iter()
+        .any(|c| matches!(c, Command::ApplyEdit { .. }));
+    assert!(apply, "applied: {commands:?}");
     // Several selected: named by how many photos it applies to, the photo copied from
     // among them.
     let paths: Vec<PathBuf> = ["a", "b", "c"]
@@ -148,7 +151,7 @@ fn f6_lands_on_the_list_s_first_control_or_skips_an_empty_toolbar() {
     show_toolbar(&mut harness, &folder, &[]);
     harness.key_press(Key::F6);
     harness.run();
-    let bar = harness.get_by_role(Role::Toolbar).rect();
+    let bar = toolbar(&harness);
     let focused = harness.get_by(|node| node.is_focused()).rect();
     assert!(focused.top() >= bar.bottom(), "{focused:?} in {bar:?}");
 }
@@ -162,7 +165,7 @@ fn a_list_without_the_menu_button_still_draws_it_first() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
     show_toolbar(&mut harness, &folder, &["import", "undo"]);
-    let bar = harness.get_by_role(Role::Toolbar).rect();
+    let bar = toolbar(&harness);
     let button = harness.get_by_role_and_label(Role::Button, "Menu").rect();
     assert_eq!(button.left(), bar.left() + 8.0);
     let import = on_toolbar(&harness, "Import…").expect("drawn");
@@ -195,7 +198,7 @@ fn an_old_file_s_menu_button_draws_nothing_where_it_stands() {
             list,
             "{os:?}"
         );
-        let bar = harness.get_by_role(Role::Toolbar).rect();
+        let bar = toolbar(&harness);
         let mut drawn: Vec<(f32, String)> = (harness.get_all_by_role(Role::Button))
             .filter(|b| bar.contains(b.rect().center()))
             .filter_map(|b| Some((b.rect().left(), b.accesskit_node().label()?.to_string())))

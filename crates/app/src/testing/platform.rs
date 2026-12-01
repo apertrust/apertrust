@@ -14,17 +14,23 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Stand-ins for the platform: the open dialog with the person answering it, and the
-//! window's gestures, for the tests of every module that opens a dialog or moves the
-//! window.
+//! Stand-ins for the platform (decision 120): the open dialog with the person answering
+//! it, the window's gestures, and the files the system asks the app to open, for the
+//! tests of every module that opens a dialog or moves the window, and the app's own
+//! ([`Standing`]).
 
+use std::cell::{RefCell, RefMut};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use apertrust_display::DoubleClick;
 use eframe::egui;
 
+use crate::dialog_host::Parent;
 use crate::dialogs;
-use crate::window::WindowControl;
+use crate::platform::Platform;
+use crate::window::{TitleBar, WindowControl, run_title_bar};
 
 /// A stand-in for the open dialog and the person answering it: `answer` is what they
 /// will choose, raws or a folder, or None to cancel, and None while they have not
@@ -92,5 +98,77 @@ impl WindowControl for Stub {
 
     fn menu(&mut self, at: egui::Pos2) {
         self.menus.push(at);
+    }
+}
+
+impl Default for Stub {
+    /// A window whose double-click zooms it, through egui.
+    fn default() -> Stub {
+        Stub {
+            double_click: DoubleClick::Zoom,
+            native: false,
+            drags: 0,
+            zooms: 0,
+            menus: Vec::new(),
+        }
+    }
+}
+
+/// The app's platform in a test: the person answering the open dialog, the window's
+/// stand-in, and the files the system asks the app to open, in turn; the Dock icon is
+/// never clicked. A clone is a handle on the same, the test's beside the app's.
+#[derive(Clone, Default)]
+pub(crate) struct Standing(Rc<RefCell<Stand>>);
+
+#[derive(Default)]
+struct Stand {
+    person: Person,
+    window: Stub,
+    opened: VecDeque<Vec<PathBuf>>,
+}
+
+impl Standing {
+    /// The person answering the open dialog.
+    pub(crate) fn person(&self) -> RefMut<'_, Person> {
+        RefMut::map(self.0.borrow_mut(), |stand| &mut stand.person)
+    }
+
+    /// The window, as the title bar's gestures find it.
+    pub(crate) fn window(&self) -> RefMut<'_, Stub> {
+        RefMut::map(self.0.borrow_mut(), |stand| &mut stand.window)
+    }
+
+    /// The system asks the app to open `files`, as Finder does.
+    pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
+        self.0.borrow_mut().opened.push_back(files);
+    }
+}
+
+impl Platform for Standing {
+    fn asking(&self) -> bool {
+        dialogs::OpenDialog::asking(&self.0.borrow().person)
+    }
+
+    fn open(
+        &mut self,
+        asked: Option<dialogs::Pick>,
+        folder: &mut dyn FnMut() -> Option<PathBuf>,
+        _: &dyn Parent,
+        _: &egui::Context,
+    ) -> Option<dialogs::Chosen> {
+        dialogs::open(&mut *self.person(), asked, folder)
+    }
+
+    fn title_bar(&mut self, gesture: TitleBar, ctx: &egui::Context, _: &eframe::Frame) -> bool {
+        run_title_bar(gesture, ctx, &mut *self.window());
+        false
+    }
+
+    fn opened_files(&mut self) -> Option<Vec<PathBuf>> {
+        self.0.borrow_mut().opened.pop_front()
+    }
+
+    fn reopened(&mut self) -> bool {
+        false
     }
 }
