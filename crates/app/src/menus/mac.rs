@@ -488,3 +488,6 @@ pub fn key_equivalent(key: Shortcut) -> Option<KeyAccelerator> {
     }?;
     Some(KeyAccelerator::new(held, logical))
 }
+
+#[cfg(test)]
+mod tests;

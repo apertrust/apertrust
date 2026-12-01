@@ -50,7 +50,7 @@ use crate::actions::{ActionId, Registry};
 #[cfg(not(target_os = "macos"))]
 use crate::actions::{Bound, State};
 
-mod bar;
+pub(crate) mod bar;
 mod context;
 mod panel;
 mod toolbar;

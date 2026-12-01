@@ -26,6 +26,7 @@ pub mod hardware;
 pub mod history;
 pub mod import;
 pub mod jobs;
+pub mod menus;
 pub mod metadata;
 pub mod mirror;
 pub mod opening;

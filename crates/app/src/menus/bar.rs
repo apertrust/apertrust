@@ -849,3 +849,6 @@ pub(super) fn drawn(
     }
     popup::Submenu::new(menu.title, tr.text(menu.title), entries)
 }
+
+#[cfg(test)]
+mod tests;

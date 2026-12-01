@@ -646,3 +646,6 @@ pub(super) fn pared(entries: Vec<popup::Entry>, waits: bool) -> Vec<popup::Entry
     }
     kept
 }
+
+#[cfg(test)]
+mod tests;
