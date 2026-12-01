@@ -23,4 +23,5 @@ mod cursors;
 pub(crate) mod edit;
 mod export;
 mod presets;
+mod styles;
 pub(crate) mod turn;
