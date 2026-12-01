@@ -60,6 +60,8 @@ mod library;
 mod preview;
 mod set_flags;
 mod sidecar_edit;
+#[cfg(test)]
+mod testing;
 mod zoom;
 
 /// The operations and the tools the CLI hands the engine, as the app hands them.

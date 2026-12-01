@@ -493,3 +493,6 @@ pub(crate) fn wrote(args: &EditArgs, sets: &[ControlSet]) -> Vec<Wrote> {
         .chain(placed.into_iter().map(|(_, wrote)| wrote))
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

@@ -140,3 +140,6 @@ pub(crate) fn write_history(
     let xml = sidecar::log_xml(&file, log, clocks, (operations, tools), build);
     write_if_unchanged(&path, read, xml.as_bytes())
 }
+
+#[cfg(test)]
+mod tests;

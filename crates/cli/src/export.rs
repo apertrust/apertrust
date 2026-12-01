@@ -878,3 +878,6 @@ fn parse_bool(value: &str) -> Result<bool, String> {
         _ => Err(format!("{value} is none of 0, 1, false and true")),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -611,3 +611,6 @@ pub(crate) fn interval_ms(value: &str) -> Result<f64, String> {
         _ => Err(format!("milliseconds above 0, not '{value}'")),
     }
 }
+
+#[cfg(test)]
+mod tests;
