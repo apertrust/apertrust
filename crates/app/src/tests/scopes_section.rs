@@ -19,7 +19,7 @@
 use super::*;
 
 /// What the scopes' graph, `name`, says to screen readers.
-fn graph_says(harness: &Harness<'_, Side>, name: &str) -> String {
+fn graph_says(harness: &Harness<'_, Bench>, name: &str) -> String {
     let graph = harness.get_by_role_and_label(Role::Image, name);
     let said = graph.accesskit_node().description();
     said.unwrap_or_default().to_owned()
@@ -36,7 +36,7 @@ fn counted(histogram: bool, waveform: bool, vectorscope: bool) -> Command {
 #[test]
 fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
     let folder = crate::testing::settings::Folder::new("scopes-pinned");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
     let scopes = harness.get_by_role_and_label(Role::Button, "Scopes").rect();
@@ -58,19 +58,19 @@ fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
         let control = harness.get_by_label(name).accesskit_node();
         assert!(control.is_disabled(), "{name}");
     }
-    assert_eq!(harness.state().sent, [counted(true, false, false)]);
+    assert_eq!(scopes_sent(&harness), [counted(true, false, false)]);
     // Every editing tab pins it.
     harness.get_by_role_and_label(Role::Tab, "Geometry").click();
     harness.run();
     assert_eq!(harness.state().shell.workspace.panel_tab, 3);
     harness.get_by_role_and_label(Role::Button, "Scopes");
-    assert_eq!(harness.state().sent, [counted(true, false, false)]);
+    assert_eq!(scopes_sent(&harness), [counted(true, false, false)]);
 }
 
 #[test]
 fn the_latest_reading_reaches_the_scopes() {
     let folder = crate::testing::settings::Folder::new("scopes-reading");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     let reading = crate::testing::scopes::reading(true, false, false);
     harness.state_mut().mirror.scopes.receive(&reading);
@@ -101,9 +101,9 @@ fn the_latest_reading_reaches_the_scopes() {
 #[test]
 fn the_scopes_ask_again_as_the_graph_changes_and_the_section_opens_and_closes() {
     let folder = crate::testing::settings::Folder::new("scopes-asking");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
-    let sent = |harness: &Harness<'_, Side>| harness.state().sent.clone();
+    let sent = |harness: &Harness<'_, Bench>| scopes_sent(harness);
     assert_eq!(sent(&harness), [counted(true, false, false)]);
     // The waveform's counts serve the RGB parade too.
     for graph in ["Waveform", "RGB parade"] {
@@ -117,7 +117,7 @@ fn the_scopes_ask_again_as_the_graph_changes_and_the_section_opens_and_closes() 
         [counted(true, false, false), counted(false, true, false)]
     );
     // Closed, the totals alone; open again, the graph shown.
-    let graph = |harness: &Harness<'_, Side>| {
+    let graph = |harness: &Harness<'_, Bench>| {
         let parade = harness.query_by_role_and_label(Role::Image, "RGB parade");
         parade.is_some()
     };
@@ -142,13 +142,13 @@ fn the_scopes_ask_again_as_the_graph_changes_and_the_section_opens_and_closes() 
 #[test]
 fn the_vectorscope_is_counted_while_it_is_chosen_and_open_and_shown_on_the_next_run() {
     let folder = crate::testing::settings::Folder::new("scopes-vectorscope");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     harness
         .get_by_role_and_label(Role::RadioButton, "Vectorscope")
         .click();
     harness.run();
-    let sent = |harness: &Harness<'_, Side>| harness.state().sent.clone();
+    let sent = |harness: &Harness<'_, Bench>| scopes_sent(harness);
     let vectorscope = counted(false, false, true);
     assert_eq!(
         sent(&harness),
@@ -168,7 +168,7 @@ fn the_vectorscope_is_counted_while_it_is_chosen_and_open_and_shown_on_the_next_
     // Kept in settings, the next run shows it and asks for it from the start.
     harness.state_mut().keeper.flush();
     drop(harness);
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     harness.get_by_role_and_label(Role::Image, "Vectorscope");
     assert_eq!(sent(&harness), [vectorscope]);
@@ -177,14 +177,14 @@ fn the_vectorscope_is_counted_while_it_is_chosen_and_open_and_shown_on_the_next_
 #[test]
 fn a_reading_with_the_vectorscope_reaches_its_graph() {
     let folder = crate::testing::settings::Folder::new("scopes-vectorscope-reading");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     harness
         .get_by_role_and_label(Role::RadioButton, "Vectorscope")
         .click();
     harness.run();
     // The vectorscope's counts, as a texture as tall as the graph.
-    let drawn = |harness: &Harness<'_, Side>| {
+    let drawn = |harness: &Harness<'_, Bench>| {
         harness.output().shapes.iter().any(|clipped| {
             matches!(&clipped.shape, egui::Shape::Mesh(mesh)
                 if mesh.texture_id != egui::TextureId::default()

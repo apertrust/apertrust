@@ -134,28 +134,48 @@ fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     assert_eq!(shell.browser.rows, 1);
 }
 
-fn browser_list(harness: &Harness<'_, Window>) -> egui::Rect {
+/// The app with the shell as `settings` leave it, `size` points large, a folder of 30
+/// photos open in its Browser, none active.
+fn window_in(settings: &Settings, size: egui::Vec2) -> Harness<'static, Bench> {
+    let mut harness = bench_in(OperatingSystem::Mac, settings, size, 1.0);
+    let names: Vec<String> = (0..30).map(|i| format!("IMG_{i:04}.ARW")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    harness.state_mut().open_folder_at("/photos/Lisbon", &names);
+    harness.run();
+    harness
+}
+
+/// [`window_in`] 1400 × 900 points.
+fn window(settings: &Settings) -> Harness<'static, Bench> {
+    window_in(settings, egui::vec2(1400.0, 900.0))
+}
+
+/// The Tools panel's rectangle as the last frame laid it out, kept by egui under the
+/// panel's id in the window's root.
+fn tools_rect(harness: &Harness<'_, Bench>) -> egui::Rect {
+    let salt = egui::IdSalt::new("tools panel");
+    let id = (harness.ctx).root_ui(|ui| ui.scope_id().with_salt(salt));
+    let panel = egui::containers::panel::PanelState::load(&harness.ctx, id);
+    panel.expect("the Tools panel laid out").outer_rect
+}
+
+/// The Viewer's width, as its bar spans it, and its top, under the Toolbar.
+fn viewer(harness: &Harness<'_, Bench>) -> egui::Rect {
+    let bar = harness.get_by_role_and_label(Role::Toolbar, "Viewer bar");
+    bar.rect()
+}
+
+fn browser_list(harness: &Harness<'_, Bench>) -> egui::Rect {
     harness.get_by_role_and_label(Role::List, "Browser").rect()
 }
 
 /// Right-clicks the browser bar's empty part, its middle between Sort at its start and
 /// Zoom at its far end, and chooses Position's `place`.
-fn move_browser(harness: &mut Harness<'_, Window>, place: &str) {
+fn move_browser(harness: &mut Harness<'_, Bench>, place: &str) {
     let bar = harness
         .get_by_role_and_label(Role::Toolbar, "Browser bar")
         .rect();
-    let at = bar.center();
-    harness.hover_at(at);
-    harness.run();
-    for pressed in [true, false] {
-        harness.event(egui::Event::PointerButton {
-            pos: at,
-            button: egui::PointerButton::Secondary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        });
-    }
-    harness.run();
+    right_click_at(harness, bar.center());
     harness.get_by_label("Position").click();
     harness.run();
     harness
@@ -177,15 +197,13 @@ fn the_browser_bar_s_options_move_the_panel_and_each_place_keeps_its_lines() {
         },
         ..Settings::default()
     };
-    let mut harness = window(&settings, 30);
-    harness.run();
-    // At the bottom, under the photo and beside the Tools panel, two rows high; the
-    // harness's ui keeps 8 points round the window.
+    let mut harness = window(&settings);
+    // At the bottom, under the photo and beside the Tools panel, two rows high.
     let list = browser_list(&harness);
-    let side = harness.state().side;
+    let side = tools_rect(&harness);
     assert_eq!(list.right(), side.left());
-    assert_eq!(list.bottom(), 900.0 - 8.0);
-    let height = |harness: &Harness<'_, Window>| {
+    assert_eq!(list.bottom(), 900.0);
+    let height = |harness: &Harness<'_, Bench>| {
         harness
             .get_by_role_and_label(Role::Splitter, "Browser height")
             .accesskit_node()
@@ -200,8 +218,8 @@ fn the_browser_bar_s_options_move_the_panel_and_each_place_keeps_its_lines() {
     );
     let list = browser_list(&harness);
     assert_eq!(list.right(), side.left());
-    assert_eq!(list.top(), 8.0);
-    let width = |harness: &Harness<'_, Window>| {
+    assert_eq!(list.top(), toolbar(&harness).bottom());
+    let width = |harness: &Harness<'_, Bench>| {
         harness
             .get_by_role_and_label(Role::Splitter, "Browser width")
             .accesskit_node()
@@ -211,7 +229,7 @@ fn the_browser_bar_s_options_move_the_panel_and_each_place_keeps_its_lines() {
     // At the left, at the window's left edge.
     move_browser(&mut harness, "Left");
     let list = browser_list(&harness);
-    assert_eq!(list.left(), 8.0);
+    assert_eq!(list.left(), 0.0);
     assert_eq!(width(&harness), Some(3.0));
     // Back at the bottom with its two rows; the place is kept.
     move_browser(&mut harness, "Bottom");
@@ -228,7 +246,7 @@ fn placed(
     panel: ToolsPanelPosition,
     browser: BrowserPosition,
     size: egui::Vec2,
-) -> Harness<'static, Window> {
+) -> Harness<'static, Bench> {
     let settings = Settings {
         panel_position: panel,
         browser: settings::BrowserSettings {
@@ -237,39 +255,36 @@ fn placed(
         },
         ..Settings::default()
     };
-    let mut harness = window_in(&settings, 30, size);
-    harness.run();
-    harness
+    window_in(&settings, size)
 }
 
 /// The Tools panel's edge's middle, as screen readers find it, in a [`window()`].
-fn window_panel_edge(harness: &Harness<'_, Window>) -> egui::Pos2 {
+fn window_panel_edge(harness: &Harness<'_, Bench>) -> egui::Pos2 {
     let edge = harness.get_by_role_and_label(Role::Splitter, "Tools panel width");
     edge.rect().center()
 }
 
 /// The six layouts of `docs/gui.md`'s table (Its position): the Tools panel the
-/// window's height at its right or left edge, outside the Browser on its side, the
-/// Viewer over the Browser at the bottom with the panel beside both; the panel as wide
-/// either side, its edge towards the Viewer.
+/// window's height under the Toolbar at its right or left edge, outside the Browser on
+/// its side, the Viewer over the Browser at the bottom with the panel beside both; the
+/// panel as wide either side, its edge towards the Viewer.
 #[test]
 fn the_tools_panel_and_the_browser_take_the_six_layouts() {
     use ToolsPanelPosition::{Left, Right};
-    // The harness's ui keeps 8 points round the window.
     let (width, height) = (1400.0, 900.0);
-    let (first, last) = (8.0, width - 8.0);
     for panel in [Right, Left] {
         for browser in BrowserPosition::ALL {
             let harness = placed(panel, browser, egui::vec2(width, height));
-            let Window {
-                side,
-                browser: list,
-                viewer,
-                ..
-            } = *harness.state();
+            let (side, list, viewer) = (
+                tools_rect(&harness),
+                browser_list(&harness),
+                viewer(&harness),
+            );
+            let under = toolbar(&harness).bottom();
             let case = format!("{panel:?}, {browser:?}");
-            assert_eq!((side.top(), side.bottom()), (8.0, height - 8.0), "{case}");
+            assert_eq!((side.top(), side.bottom()), (under, height), "{case}");
             assert_eq!(side.width(), 320.0, "{case}");
+            assert_eq!(viewer.top(), under, "{case}");
             // Left to right, as the table reads.
             let across: Vec<egui::Rect> = match (panel, browser) {
                 (Right, BrowserPosition::Left) => vec![list, viewer, side],
@@ -279,18 +294,17 @@ fn the_tools_panel_and_the_browser_take_the_six_layouts() {
                 (Left, BrowserPosition::Right) => vec![side, viewer, list],
                 (Left, BrowserPosition::Bottom) => vec![side, viewer],
             };
-            assert_eq!(across[0].left(), first, "{case}");
-            assert_eq!(across[across.len() - 1].right(), last, "{case}");
+            assert_eq!(across[0].left(), 0.0, "{case}");
+            assert_eq!(across[across.len() - 1].right(), width, "{case}");
             for pair in across.windows(2) {
                 assert_eq!(pair[0].right(), pair[1].left(), "{case}");
             }
             if browser == BrowserPosition::Bottom {
                 // The Viewer over the Browser, the two as wide as each other.
-                assert_eq!(viewer.bottom(), list.top(), "{case}");
-                assert_eq!(list.bottom(), height - 8.0, "{case}");
+                assert_eq!(list.bottom(), height, "{case}");
                 assert_eq!(viewer.x_range(), list.x_range(), "{case}");
             } else {
-                assert_eq!((list.top(), list.bottom()), (8.0, height - 8.0), "{case}");
+                assert_eq!((list.top(), list.bottom()), (under, height), "{case}");
             }
             // The edge on the side towards the Viewer, at the panel's inner side.
             let edge = window_panel_edge(&harness).x;
@@ -332,17 +346,16 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
         panel_width: Some(400.0),
         ..settings
     };
-    let mut harness = window(&settings, 30);
-    harness.run();
-    assert_eq!(harness.state().side.right(), 1400.0 - 8.0);
+    let mut harness = window(&settings);
+    assert_eq!(tools_rect(&harness).right(), 1400.0);
     harness.get_by_label("Tab options").click();
     harness.run();
-    let top = |harness: &Harness<'_, Window>, label: &str| harness.get_by_label(label).rect().top();
+    let top = |harness: &Harness<'_, Bench>, label: &str| harness.get_by_label(label).rect().top();
     assert!(top(&harness, "Workspace") < top(&harness, "Position"));
     assert!(top(&harness, "Position") < top(&harness, "Show tab names"));
     harness.get_by_label("Position").click();
     harness.run();
-    let toggled = |harness: &Harness<'_, Window>, place: &str| {
+    let toggled = |harness: &Harness<'_, Bench>, place: &str| {
         let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, place);
         item.accesskit_node().toggled()
     };
@@ -358,13 +371,13 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
         .get_by_role_and_label(Role::MenuItemCheckBox, "Left")
         .click();
     harness.run();
-    let side = harness.state().side;
+    let left = tools_rect(&harness);
     assert_eq!(
         harness.state().shell.panel_position,
         ToolsPanelPosition::Left
     );
-    assert_eq!((side.left(), side.width()), (8.0, 400.0));
-    assert!((window_panel_edge(&harness).x - side.right()).abs() <= 1.0);
+    assert_eq!((left.left(), left.width()), (0.0, 400.0));
+    assert!((window_panel_edge(&harness).x - left.right()).abs() <= 1.0);
     // The ⋮ shows Left checked now.
     harness.get_by_label("Tab options").click();
     harness.run();
@@ -393,7 +406,7 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
     let state = shell.state(&ctx, false, false);
     shell.run(ActionId::TOOLS_PANEL_POSITION[1], &state, &ctx, &[]);
     harness.run();
-    assert_eq!(harness.state().side.right(), 1400.0 - 8.0);
+    assert_eq!(tools_rect(&harness).right(), 1400.0);
 }
 
 /// Where `--conf` sets `tools_panel.position` for the run, the Tools panel cannot move,
@@ -404,13 +417,11 @@ fn a_tools_panel_position_given_by_conf_cannot_be_changed() {
     let folder = crate::testing::settings::Folder::new("panel-position-given");
     let given = settings::overrides(&["tools_panel.position=left".to_owned()]).unwrap();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
-    let mut harness = window(&settings, 30);
-    harness.state_mut().shell = Shell {
-        panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
-        ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac)
-    };
+    let mut harness = window(&settings);
+    harness.state_mut().shell.panel_position_given =
+        keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION);
     harness.run();
-    assert_eq!(harness.state().side.left(), 8.0);
+    assert_eq!(tools_rect(&harness).left(), 0.0);
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
     assert!(state.panel_position_given);
@@ -454,8 +465,7 @@ fn the_browser_bar_s_show_labels_turns_the_captions_off_and_the_panel_loses_thei
         },
         ..Settings::default()
     };
-    let mut harness = window(&settings, 30);
-    harness.run();
+    let mut harness = window(&settings);
     let ctx = harness.ctx.clone();
     let size = ThumbnailSize::Medium;
     assert_eq!(
@@ -463,7 +473,7 @@ fn the_browser_bar_s_show_labels_turns_the_captions_off_and_the_panel_loses_thei
         browser_height(&ctx, size, true, 1)
     );
     // Show Labels, in the browser bar's options menu.
-    let show_labels = |harness: &mut Harness<'_, Window>| {
+    let show_labels = |harness: &mut Harness<'_, Bench>| {
         let bar = harness
             .get_by_role_and_label(Role::Toolbar, "Browser bar")
             .rect();
@@ -526,7 +536,7 @@ fn every_browser_bar_choice_is_an_action() {
 #[test]
 fn the_scopes_view_and_whether_they_are_open_survive_a_new_shell() {
     let folder = crate::testing::settings::Folder::new("scopes-kept");
-    let mut harness = side(&folder);
+    let mut harness = kept_bench(&folder);
     harness.run();
     harness
         .get_by_role_and_label(Role::RadioButton, "RGB parade")
@@ -566,61 +576,23 @@ fn the_tools_panel_may_take_at_most_half_the_window() {
     assert_eq!(panel_widths(400.0), 240.0..=240.0);
 }
 
-/// The shell beside the photo, with the actions the keys ran.
-struct Panels {
-    shell: Shell,
-    pressed: Vec<ActionId>,
-}
-
-/// The Tools panel and the photo as the app's frame lays them out, the keys read first,
-/// in a harness `width` points wide, whose ui keeps 8 points either side; the shell as
-/// `settings` leave it, with two photos, so ← and → would go from one to the other.
-fn panels(width: f32, settings: &Settings) -> Harness<'static, Panels> {
-    Harness::builder()
-        .with_size(egui::vec2(width, 600.0))
-        // Frames a sixtieth of a second apart, so two clicks make a double-click.
-        .with_step_dt(1.0 / 60.0)
-        .with_context_setup(|ctx| {
-            apertrust_ui::install(ctx, Theme::default());
-            registry_keys_only(ctx);
-        })
-        .build_ui_state(
-            |ui, panels: &mut Panels| {
-                let ctx = ui.ctx().clone();
-                let shell = &mut panels.shell;
-                let state = State {
-                    photos: 2,
-                    ..shell.state(&ctx, true, false)
-                };
-                let keys = actions::read(&ctx, shell.bound(), &state);
-                panels.pressed.extend(keys.pressed);
-                let name = tr(&ctx, "tools-panel-width");
-                let edge = shell.panel_edge(&ctx, ui.available_width(), &name);
-                let panel = (shell.panel_frame(edge.width(&ctx)))
-                    .show(ui, |ui| shell.tab_bar(ui, &state, &[]));
-                egui::CentralPanel::default().show(ui, |_| {});
-                if let Some(action) = edge.show(ui, panel.response.rect) {
-                    shell.resize_panel(action);
-                }
-            },
-            Panels {
-                shell: Shell::new(settings, Locale::EnGb, OperatingSystem::Mac),
-                pressed: Vec::new(),
-            },
-        )
+/// The app `width` points wide with the shell as `settings` leave it, its photo open,
+/// its frames a sixtieth of a second apart, so two clicks make a double-click.
+fn panels(width: f32, settings: &Settings) -> Harness<'static, Bench> {
+    quick_bench(OperatingSystem::Mac, settings, egui::vec2(width, 600.0))
 }
 
 /// The Tools panel's edge, as screen readers find it: its value is the panel's width.
-fn panel_edge<'h>(harness: &'h Harness<'_, Panels>) -> egui_kittest::Node<'h> {
+fn panel_edge<'h>(harness: &'h Harness<'_, Bench>) -> egui_kittest::Node<'h> {
     harness.get_by_role_and_label(Role::Splitter, "Tools panel width")
 }
 
-fn shown_width(harness: &Harness<'_, Panels>) -> Option<f64> {
+fn shown_width(harness: &Harness<'_, Bench>) -> Option<f64> {
     panel_edge(harness).accesskit_node().numeric_value()
 }
 
 /// Drags the Tools panel's edge `by` points along the window.
-fn drag_panel_edge(harness: &mut Harness<'_, Panels>, by: f32) {
+fn drag_panel_edge(harness: &mut Harness<'_, Bench>, by: f32) {
     let from = panel_edge(harness).rect().center();
     let to = from + egui::vec2(by, 0.0);
     harness.hover_at(from);
@@ -642,7 +614,7 @@ fn the_tools_panel_keeps_the_width_its_edge_was_dragged_to() {
     assert_eq!(harness.state().shell.panel_width, Some(400.0));
     assert_eq!(shown_width(&harness), Some(400.0));
     let ctx = egui::Context::default();
-    let kept = |harness: &Harness<'_, Panels>| harness.state().shell.to_settings(&ctx);
+    let kept = |harness: &Harness<'_, Bench>| harness.state().shell.to_settings(&ctx);
     assert_eq!(kept(&harness).panel_width, Some(400.0));
     // Never wider than its widths.
     drag_panel_edge(&mut harness, -400.0);
@@ -694,7 +666,7 @@ fn the_tools_panel_never_takes_more_than_half_the_window() {
         panel_width: Some(600.0),
         ..Settings::default()
     };
-    let mut harness = panels(976.0, &settings);
+    let mut harness = panels(960.0, &settings);
     harness.run();
     assert_eq!(shown_width(&harness), Some(480.0));
     let edge = panel_edge(&harness);
@@ -713,7 +685,8 @@ fn the_tools_panel_never_takes_more_than_half_the_window() {
 
 #[test]
 fn the_focused_tools_panel_edge_keeps_its_keys_from_the_actions() {
-    // ← and → are the photos' keys, which do nothing yet, so End opens Settings here.
+    // ← and → are the photos' keys, which do nothing with no folder open, so End opens
+    // Settings here.
     let settings = Settings {
         keys: BTreeMap::from([("settings".to_owned(), vec!["End".to_owned()])]),
         ..Settings::default()
@@ -722,12 +695,14 @@ fn the_focused_tools_panel_edge_keeps_its_keys_from_the_actions() {
     harness.run();
     harness.key_press(Key::End);
     harness.run();
-    assert_eq!(harness.state().pressed, vec![ActionId::SETTINGS]);
-    harness.state_mut().pressed.clear();
+    assert!(harness.state().settings_open());
+    harness.state().host.gone(None);
+    harness.run();
+    harness.state_mut().forget_sent();
 
     panel_edge(&harness).focus();
     harness.run();
-    let width = |harness: &Harness<'_, Panels>| harness.state().shell.panel_width;
+    let width = |harness: &Harness<'_, Bench>| harness.state().shell.panel_width;
     harness.key_press(Key::ArrowLeft);
     harness.run();
     assert_eq!(width(&harness), Some(330.0));
@@ -753,5 +728,6 @@ fn the_focused_tools_panel_edge_keeps_its_keys_from_the_actions() {
     harness.run();
     assert_eq!(width(&harness), None);
     assert!(panel_edge(&harness).is_focused());
-    assert_eq!(harness.state().pressed, vec![]);
+    assert!(!harness.state().settings_open(), "End opened nothing");
+    assert_eq!(harness.state_mut().take_commands(), []);
 }

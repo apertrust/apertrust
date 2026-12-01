@@ -17,7 +17,6 @@
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
 use super::*;
-use crate::testing::actions::registry;
 
 /// The Default workspace's tabs by place, as the tests choose them: Photos first, which
 /// holds Collections, Adjust, which it opens on, and History last
@@ -135,116 +134,20 @@ pub(super) fn turned(
     );
 }
 
-/// The Tools panel as the app draws it with a photo open, Exposure untouched in the
-/// mirror: what Scopes asks for applied to the shell, what the session is asked to
-/// count sent as `App::ui` sends it, and the settings kept as the app's frame keeps
-/// them.
-pub(super) struct Side {
-    pub(super) shell: Shell,
-    pub(super) keeper: Keeper,
-    /// Its photo open and live, its readings in its `scopes`.
-    pub(super) mirror: Mirror,
-    pub(super) sent: Vec<Command>,
+/// The bench with the settings in `folder`, kept there by the app's keeper as its frame
+/// keeps them, for a later bench on the same folder to start from.
+pub(super) fn kept_bench(folder: &crate::testing::settings::Folder) -> Harness<'static, Bench> {
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let mut harness = bench_with(OperatingSystem::Mac, &settings);
+    harness.state_mut().keeper = keeper;
+    harness
 }
 
-/// The Tools panel with the settings in `folder`.
-pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static, Side> {
-    use apertrust_engine::session::{ControlState, ToolState};
-
-    let (keeper, settings) = Keeper::open(folder.storage());
-    let exposure = apertrust_tools::TOOLS
-        .iter()
-        .find(|tool| tool.definition().tool.id == "exposure")
-        .expect("Exposure is built in")
-        .definition();
-    let untouched = ToolState {
-        tool: exposure.tool.id,
-        always_on: exposure.always_on,
-        off: false,
-        enabled: true,
-        edited: false,
-        hidden: false,
-        controls: exposure
-            .controls
-            .iter()
-            .map(|control| ControlState {
-                control: control.id,
-                value: control.default(),
-                default: control.default(),
-                mark: None,
-                available: true,
-                options: Vec::new(),
-                range: None,
-                visible: true,
-                label_value: None,
-            })
-            .collect(),
-        presets: Vec::new(),
-        views: Vec::new(),
-        computed: Vec::new(),
-        readouts: Vec::new(),
-        actions: Vec::new(),
-        warnings: Vec::new(),
-    };
-    let mut mirror = crate::testing::mirror::mirror();
-    mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
-    mirror.apply(Event::Values(Values {
-        tools: vec![untouched],
-        settings: Vec::new(),
-        edited: false,
-        through: 1,
-        extent: [84, 62],
-        live: true,
-        styles: Vec::new(),
-    }));
-    Harness::builder()
-        .with_size(egui::vec2(360.0, 700.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
-        .build_ui_state(
-            |ui, side: &mut Side| {
-                let ctx = ui.ctx().clone();
-                let state = side.shell.state(&ctx, true, false);
-                if let Some(id) = side.shell.tab_bar(ui, &state, &[]) {
-                    side.shell.run(id, &state, &ctx, &[]);
-                }
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let shell = &side.shell;
-                let panels = tool_panel::Panels::default();
-                let (settings, words) = (shell.to_settings(&ctx), translator(&ctx));
-                let mut commands = Vec::new();
-                let mut cx = tool_panel::utility::Context {
-                    mirror: Some(&side.mirror),
-                    registry: Some(registry()),
-                    settings: &settings,
-                    words: &words,
-                    commands: &mut commands,
-                };
-                let (scopes, _, _, _) = panel_body(
-                    ui,
-                    shell,
-                    &mut cx,
-                    &state,
-                    &panels,
-                    false,
-                    true,
-                    None,
-                    &tool_panel::picker_rows::Pickers::NONE,
-                    &mut |_, _, _| {},
-                );
-                for change in scopes {
-                    side.shell.scopes_change(change);
-                }
-                let wanted = side.shell.scopes_wanted();
-                side.sent.extend(side.mirror.scopes.ask(wanted));
-                keep(&mut side.shell, &mut side.keeper, &ctx, true);
-            },
-            Side {
-                shell: Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac),
-                keeper,
-                mirror,
-                sent: Vec::new(),
-            },
-        )
+/// What the app asked the session's scopes to count, from its start, in order.
+pub(super) fn scopes_sent(harness: &Harness<'_, Bench>) -> Vec<Command> {
+    let sent = harness.state().record.sent().into_iter();
+    sent.filter(|command| matches!(command, Command::Scopes(_)))
+        .collect()
 }
 
 /// The Tools panel's editing tab as the app draws it from its mirror ([`edit_tab`]),
@@ -653,103 +556,6 @@ pub(super) fn thumbnail(live: bool) -> Harness<'static, Thumbnail> {
         )
 }
 
-/// The window as the app's frame lays out the Tools panel, with its tab bar, the
-/// Browser, with `count` photos, and the Viewer; what the browser bar and the tab bar's
-/// ⋮ choose runs as the app runs it, and each edge resizes its panel as the app keeps
-/// it. The rects are each part's, as the last frame laid them out.
-pub(super) struct Window {
-    pub(super) shell: Shell,
-    pub(super) count: usize,
-    pub(super) side: egui::Rect,
-    pub(super) browser: egui::Rect,
-    pub(super) viewer: egui::Rect,
-}
-
-pub(super) fn window(settings: &Settings, count: usize) -> Harness<'static, Window> {
-    window_in(settings, count, egui::vec2(1400.0, 900.0))
-}
-
-/// [`window()`] `size` points in size.
-pub(super) fn window_in(
-    settings: &Settings,
-    count: usize,
-    size: egui::Vec2,
-) -> Harness<'static, Window> {
-    Harness::builder()
-        .with_size(size)
-        .with_step_dt(1.0 / 60.0)
-        .with_context_setup(|ctx| {
-            apertrust_ui::install(ctx, Theme::default());
-            registry_keys_only(ctx);
-        })
-        .build_ui_state(
-            |ui, window: &mut Window| {
-                let ctx = ui.ctx().clone();
-                let shell = &mut window.shell;
-                let state = shell.state(&ctx, false, false);
-                let name = tr(&ctx, "tools-panel-width");
-                let panel_edge = shell.panel_edge(&ctx, ui.available_width(), &name);
-                let fill = egui::Frame::NONE.fill(theme(&ctx).colors.panel);
-                let side = (shell.panel_frame(panel_edge.width(&ctx)))
-                    .frame(fill)
-                    .show(ui, |ui| shell.tab_bar(ui, &state, &[]));
-                window.side = side.response.rect;
-                if let Some(id) = side.inner {
-                    shell.run(id, &state, &ctx, &[]);
-                }
-                let browser = shell.browser;
-                let (frame, edge, lines) = shell.browser_frame(&ctx);
-                let names: Vec<String> = (0..window.count)
-                    .map(|i| format!("IMG_{i:04}.ARW"))
-                    .collect();
-                let panel = frame.show(ui, |ui| {
-                    let thumb = |i: usize| Thumb {
-                        name: &names[i],
-                        edited: false,
-                        status: None,
-                        selected: false,
-                        picture: None,
-                        no_preview: false,
-                        rating: None,
-                    };
-                    Browser::new(names.len(), None, thumb)
-                        .sort(browser.sort)
-                        .size(browser.thumbnails)
-                        .lines(lines)
-                        .position(browser.position)
-                        .labels(browser.labels)
-                        .show(ui)
-                        .bar
-                });
-                let surround = theme(&ctx).colors.photo_surround;
-                let viewer = egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE.fill(surround))
-                    .show(ui, |_| {});
-                (window.browser, window.viewer) = (panel.response.rect, viewer.response.rect);
-                if let Some(action) = panel_edge.show(ui, window.side) {
-                    shell.resize_panel(action);
-                }
-                if let Some(action) = edge.show(ui, panel.response.rect) {
-                    shell.resize_browser(action);
-                }
-                if let Some(chosen) = panel.inner {
-                    let state = State {
-                        shown: !names.is_empty(),
-                        ..shell.state(&ctx, false, false)
-                    };
-                    shell.run(ActionId(chosen.id()), &state, &ctx, &[]);
-                }
-            },
-            Window {
-                shell: Shell::new(settings, Locale::EnGb, OperatingSystem::Mac),
-                count,
-                side: egui::Rect::NOTHING,
-                browser: egui::Rect::NOTHING,
-                viewer: egui::Rect::NOTHING,
-            },
-        )
-}
-
 /// Runs a frame of `ctx` with `input`, without a painter to take the font atlas.
 pub(super) fn run_frame(ctx: &egui::Context, input: egui::RawInput, f: impl FnMut(&mut egui::Ui)) {
     ctx.run_ui(input, f).textures_delta.clear();
@@ -1079,6 +885,19 @@ pub(super) fn bench_in(
     bench_on(os, settings, size, scale, FakeHost::on(os), restart)
 }
 
+/// [`bench_in`] at one point a pixel, its frames a sixtieth of a second apart rather than a
+/// quarter, so two clicks on one place make a double-click: egui_kittest runs a click's
+/// press and release in frames of their own.
+pub(super) fn quick_bench(
+    os: OperatingSystem,
+    settings: &Settings,
+    size: egui::Vec2,
+) -> Harness<'static, Bench> {
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let builder = Harness::builder().with_step_dt(1.0 / 60.0);
+    bench_from(builder, os, settings, size, 1.0, FakeHost::on(os), restart)
+}
+
 /// The bench with the dialog host `host` and Restart now made by `restart` on its slot.
 pub(super) fn bench_on(
     os: OperatingSystem,
@@ -1088,8 +907,21 @@ pub(super) fn bench_on(
     host: FakeHost,
     restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
 ) -> Harness<'static, Bench> {
+    bench_from(Harness::builder(), os, settings, size, scale, host, restart)
+}
+
+/// [`bench_on`], built from `builder`.
+fn bench_from(
+    builder: egui_kittest::HarnessBuilder<Bench>,
+    os: OperatingSystem,
+    settings: &Settings,
+    size: egui::Vec2,
+    scale: f32,
+    host: FakeHost,
+    restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
+) -> Harness<'static, Bench> {
     let settings = settings.clone();
-    let mut harness = Harness::builder()
+    let mut harness = builder
         .with_size(size)
         .with_pixels_per_point(scale)
         .with_os(os)
