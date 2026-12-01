@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::collections::Action;
+use crate::collections;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -428,16 +428,19 @@ fn what_it_asks_of_the_folders_is_collections_s() {
     let path = PathBuf::from("/photos/Wedding");
     assert_eq!(
         Asked::Open(path.clone()).library(),
-        Some(Action::Open(path.clone()))
+        Some(collections::Asked::Open(path.clone()))
     );
-    assert_eq!(Asked::OpenFolder.library(), Some(Action::OpenFolder));
+    assert_eq!(
+        Asked::OpenFolder.library(),
+        Some(collections::Asked::OpenFolder)
+    );
     assert_eq!(
         Asked::Locate(path.clone()).library(),
-        Some(Action::Locate(path.clone()))
+        Some(collections::Asked::Locate(path.clone()))
     );
     assert_eq!(
         Asked::Remove(path.clone()).library(),
-        Some(Action::Remove(path))
+        Some(collections::Asked::Remove(path))
     );
     for own in [Asked::Close, Asked::Move, Asked::Menu] {
         assert_eq!(own.library(), None);

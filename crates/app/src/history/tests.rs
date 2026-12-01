@@ -732,9 +732,9 @@ struct Scene {
     /// The tools that are not always on, each as its header's rocker shows it, from the
     /// mirror's values: every one on at its defaults at first.
     toggleable: Vec<(&'static str, Applied)>,
-    actions: Vec<Action>,
+    actions: Vec<Pressed>,
     /// What its header asked for.
-    pressed: Vec<Pressed>,
+    pressed: Vec<header::Pressed>,
     /// The Tools panel's width; the theme's where none.
     panel: Option<f32>,
     /// Whether History is alone in its tab ([`HistoryTool::alone`]).
@@ -886,9 +886,9 @@ fn a_click_goes_to_a_step_and_shift_click_opens_its_tool() {
     assert_eq!(
         harness.state().actions,
         [
-            Action::GoTo(Some(StepId(0xa1))),
-            Action::GoTo(Some(StepId(0xa5))),
-            Action::GoTo(None),
+            Pressed::GoTo(Some(StepId(0xa1))),
+            Pressed::GoTo(Some(StepId(0xa5))),
+            Pressed::GoTo(None),
         ]
     );
     harness.state_mut().actions.clear();
@@ -902,7 +902,7 @@ fn a_click_goes_to_a_step_and_shift_click_opens_its_tool() {
     shift_click(&mut harness, "Original");
     assert_eq!(
         harness.state().actions,
-        [Action::Open("grain"), Action::Open("exposure")]
+        [Pressed::Open("grain"), Pressed::Open("exposure")]
     );
     // On a photo that takes no edit, a click goes nowhere; Shift-click still opens.
     harness.state_mut().actions.clear();
@@ -913,7 +913,7 @@ fn a_click_goes_to_a_step_and_shift_click_opens_its_tool() {
     item(&harness, "Step 2: Grain").click();
     harness.run();
     shift_click(&mut harness, "Step 2: Grain");
-    assert_eq!(harness.state().actions, [Action::Open("grain")]);
+    assert_eq!(harness.state().actions, [Pressed::Open("grain")]);
 }
 
 /// The rocker named `name`, if drawn: its pressed state, a toggle's.
@@ -943,8 +943,8 @@ fn turned(harness: &mut Harness<'_, Scene>, tool: &str, on: bool) {
 }
 
 /// The rocker's toggle of `tool`, turning it on where `on`.
-fn enable(tool: &'static str, on: bool) -> Action {
-    Action::Enable { tool, on }
+fn enable(tool: &'static str, on: bool) -> Pressed {
+    Pressed::Enable { tool, on }
 }
 
 /// The primary button pressed or let go at `at`.
@@ -1219,7 +1219,7 @@ fn a_press_where_no_rocker_is_offered_toggles_nothing_when_the_end_moves() {
     harness.run();
     let actions = &harness.state().actions;
     assert!(
-        !actions.iter().any(|a| matches!(a, Action::Enable { .. })),
+        !actions.iter().any(|a| matches!(a, Pressed::Enable { .. })),
         "{actions:?}"
     );
 }
@@ -1292,13 +1292,13 @@ fn a_context_click_on_the_rocker_opens_the_step_s_menu_and_never_toggles() {
         }
         let actions = &harness.state().actions;
         assert!(
-            !actions.iter().any(|a| matches!(a, Action::Enable { .. })),
+            !actions.iter().any(|a| matches!(a, Pressed::Enable { .. })),
             "{os:?}: {actions:?}"
         );
         assert!(
             matches!(
                 actions[..],
-                [Action::Menu(StepMenu {
+                [Pressed::Menu(StepMenu {
                     step: StepId(0xa2),
                     number: 2,
                     ..
@@ -1395,9 +1395,9 @@ fn a_click_on_the_defaults_goes_to_their_last_step() {
     assert_eq!(
         harness.state().actions,
         [
-            Action::GoTo(Some(StepId(0xd9))),
-            Action::GoTo(Some(StepId(0xd0))),
-            Action::Open("demosaic"),
+            Pressed::GoTo(Some(StepId(0xd9))),
+            Pressed::GoTo(Some(StepId(0xd0))),
+            Pressed::Open("demosaic"),
         ]
     );
 }
@@ -1440,7 +1440,7 @@ fn at_end_0_a_click_on_original_goes_nowhere() {
     assert!(harness.state().actions.is_empty());
     item(&harness, "Step 11: Exposure").click();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xa1)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xa1)))]);
 }
 
 /// What the options offer, from what `History` tells: Compress where a step follows the
@@ -1532,8 +1532,8 @@ fn open_options(harness: &mut Harness<'_, Scene>) {
 }
 
 /// The registry action `id`, as History's header runs it.
-fn run(id: crate::actions::ActionId) -> Pressed {
-    Pressed::Run(id)
+fn run(id: crate::actions::ActionId) -> header::Pressed {
+    header::Pressed::Run(id)
 }
 
 /// The header's ⋯, its declared items: Compress History, Truncate History, an item of
@@ -1707,7 +1707,7 @@ fn reset_in_the_header_runs_while_the_edit_holds_anything() {
         .get_by_role_and_label(AccessRole::Button, "History")
         .click();
     harness.run();
-    assert_eq!(harness.state().pressed, [Pressed::Toggle]);
+    assert_eq!(harness.state().pressed, [header::Pressed::Toggle]);
 }
 
 #[test]
@@ -1738,7 +1738,7 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     harness.run();
     harness.key_press(egui::Key::Enter);
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xa4)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xa4)))]);
     // Home the newest line, End Original, and neither leaves the list.
     let focused = |harness: &Harness<'_, Scene>, name| item(harness, name).is_focused();
     harness.key_press(egui::Key::End);
@@ -1783,7 +1783,7 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     harness.state_mut().actions.clear();
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
     harness.run();
-    assert_eq!(harness.state().actions, [Action::Open("channelmixerrgb")]);
+    assert_eq!(harness.state().actions, [Pressed::Open("channelmixerrgb")]);
     harness.key_press(egui::Key::ArrowLeft);
     harness.run();
     assert!(focused(&harness, group));
@@ -2488,7 +2488,7 @@ fn a_group_opens_on_its_chevron_and_a_click_goes_to_its_last_step() {
     harness.run();
     item(&harness, "Steps 3 to 5: Warm film").click();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xc5)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xc5)))]);
     harness.state_mut().actions.clear();
     chevron(&mut harness, "Steps 3 to 5: Warm film");
     assert!(harness.state().actions.is_empty());
@@ -2499,7 +2499,7 @@ fn a_group_opens_on_its_chevron_and_a_click_goes_to_its_last_step() {
     // A step inside goes to itself; ← on it goes to its group's line, ← there closes it.
     item(&harness, "Step 4: Grain").click();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xc4)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xc4)))]);
     item(&harness, "Step 4: Grain").focus();
     harness.run();
     harness.key_press(egui::Key::ArrowLeft);
@@ -2563,7 +2563,7 @@ fn a_group_opens_itself_when_the_end_lands_inside_it() {
     // A click on it still goes to its last step.
     item(&harness, "Steps 3 to 5: Warm film").click();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xc5)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xc5)))]);
 }
 
 /// Sends a screen reader's `action` to the line named `name`.
@@ -2604,7 +2604,7 @@ fn screen_readers_open_and_close_a_group_by_its_own_actions() {
     assert!(harness.state().actions.is_empty());
     item(&harness, group).click_accesskit();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::GoTo(Some(StepId(0xc5)))]);
+    assert_eq!(harness.state().actions, [Pressed::GoTo(Some(StepId(0xc5)))]);
     assert!(shows(&harness, "Step 4: Grain"));
     act(&harness, group, Ask::Collapse);
     harness.run();

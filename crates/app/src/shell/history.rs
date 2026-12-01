@@ -35,7 +35,7 @@ impl Shell {
     pub(crate) fn history_asked(
         &mut self,
         pressed: Vec<tool_panel::header::Pressed>,
-        actions: &[history::Action],
+        actions: &[history::Pressed],
         ctx: &egui::Context,
     ) -> Option<ActionId> {
         let mut run = None;
@@ -52,7 +52,7 @@ impl Shell {
             }
         }
         for action in actions {
-            if let history::Action::Open(tool) = action {
+            if let history::Pressed::Open(tool) = action {
                 self.reveal(tool);
                 ctx.request_repaint();
             }
@@ -72,7 +72,7 @@ impl Shell {
     pub(crate) fn step_menu(
         &mut self,
         ctx: &egui::Context,
-        actions: &[history::Action],
+        actions: &[history::Pressed],
         history: Option<&History>,
         state: &State,
         photo: Option<&Path>,
@@ -80,7 +80,7 @@ impl Shell {
         let id = egui::Id::unique("history step menu");
         let kept = id.with("step");
         let asked = actions.iter().find_map(|action| match action {
-            history::Action::Menu(menu) => Some(*menu),
+            history::Pressed::Menu(menu) => Some(*menu),
             _ => None,
         });
         if let Some(asked) = asked {

@@ -46,7 +46,7 @@ use eframe::egui::{
     self, Align, Key, Layout, Modifiers, Rect, Sense, UiBuilder, accesskit::Role, pos2, vec2,
 };
 
-use crate::collections::{Missing, Recent};
+use crate::collections::{self, Missing, Recent};
 use crate::format::{home_relative, last_part};
 
 /// The start window's size, in points: the wireframe's.
@@ -104,13 +104,12 @@ impl Asked {
     /// What it asks as Collections would ask it, which the app carries out as Collections':
     /// a recent opened as a way in, Open Folder…'s dialog, Locate… and Remove from the
     /// List; None for what is the window's own.
-    pub fn library(&self) -> Option<crate::collections::Action> {
-        use crate::collections::Action;
+    pub fn library(&self) -> Option<collections::Asked> {
         match self {
-            Asked::Open(path) => Some(Action::Open(path.clone())),
-            Asked::OpenFolder => Some(Action::OpenFolder),
-            Asked::Locate(path) => Some(Action::Locate(path.clone())),
-            Asked::Remove(path) => Some(Action::Remove(path.clone())),
+            Asked::Open(path) => Some(collections::Asked::Open(path.clone())),
+            Asked::OpenFolder => Some(collections::Asked::OpenFolder),
+            Asked::Locate(path) => Some(collections::Asked::Locate(path.clone())),
+            Asked::Remove(path) => Some(collections::Asked::Remove(path.clone())),
             Asked::Close | Asked::Move | Asked::Menu => None,
         }
     }

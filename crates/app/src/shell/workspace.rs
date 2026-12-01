@@ -923,7 +923,7 @@ impl Shell {
     }
 
     /// Opens or closes Collections, or its Folders, as Collections' header or the Folders'
-    /// row asked (`collections::Action::Toggle`, `ToggleFolders`), for this run and the next.
+    /// row asked (`collections::Asked::Toggle`, `ToggleFolders`), for this run and the next.
     pub(crate) fn toggle_collections(&mut self, folders: bool) {
         let open = self.collections_open();
         if folders {

@@ -22,7 +22,7 @@ use crate::tool_panel::utility::PanelTool;
 /// Collections drawn as the Tools panel draws it (`utility_section`): its header every
 /// tool's, open as `collections.open` says, with its own ⋯ items, its page through its
 /// `UtilityTool`. Returns what it asked for.
-fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
+fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Asked> {
     let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
     let mut cx = Context {
@@ -37,7 +37,7 @@ fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
         enabled: true,
         ..Head::default()
     };
-    let mut asked = Asked::default();
+    let mut asked = utility::Asked::default();
     let layout = Head::default();
     PanelTool::draw(collections, ui, &mut cx, head, layout, false, &mut asked);
     crate::testing::collections(asked.requests)
@@ -130,16 +130,16 @@ fn recent() -> Vec<Recent<'static>> {
 
 fn sized(
     size: egui::Vec2,
-    draw: impl Fn(&mut egui::Ui, &mut Vec<Action>) + 'static,
-) -> Harness<'static, Vec<Action>> {
+    draw: impl Fn(&mut egui::Ui, &mut Vec<Asked>) + 'static,
+) -> Harness<'static, Vec<Asked>> {
     themed(Theme::default(), size, draw)
 }
 
 fn themed(
     theme: Theme,
     size: egui::Vec2,
-    draw: impl Fn(&mut egui::Ui, &mut Vec<Action>) + 'static,
-) -> Harness<'static, Vec<Action>> {
+    draw: impl Fn(&mut egui::Ui, &mut Vec<Asked>) + 'static,
+) -> Harness<'static, Vec<Asked>> {
     Harness::builder()
         .with_size(size)
         .with_context_setup(move |ctx| {
@@ -147,7 +147,7 @@ fn themed(
             apertrust_ui::set_locale(ctx, Locale::EnGb);
         })
         .build_ui_state(
-            move |ui, actions: &mut Vec<Action>| draw(ui, actions),
+            move |ui, actions: &mut Vec<Asked>| draw(ui, actions),
             Vec::new(),
         )
 }
@@ -175,7 +175,7 @@ fn collections_drawn(
     recent: impl Fn() -> Vec<Recent<'static>> + 'static,
     open: Open,
     tree: bool,
-) -> Harness<'static, Vec<Action>> {
+) -> Harness<'static, Vec<Asked>> {
     sized(size, move |ui, actions| {
         let (folder, recent, keys) = (folder(), recent(), keys());
         // The open folder closed where `tree` is false.
@@ -200,7 +200,7 @@ fn collections_drawn(
     })
 }
 
-fn wedding_collections() -> Harness<'static, Vec<Action>> {
+fn wedding_collections() -> Harness<'static, Vec<Asked>> {
     collections_drawn(egui::vec2(320.0, 700.0), wedding, recent, OPEN_ALL, true)
 }
 
@@ -233,7 +233,7 @@ fn the_tree_holds_the_open_folder_and_its_subfolders_a_level_in() {
     harness.run();
     assert_eq!(
         *harness.state(),
-        [Action::Choose(PathBuf::from("/photos/Wedding/Edits"))]
+        [Asked::Choose(PathBuf::from("/photos/Wedding/Edits"))]
     );
     // → and ← on the open folder show and hide its subfolders.
     harness
@@ -244,7 +244,7 @@ fn the_tree_holds_the_open_folder_and_its_subfolders_a_level_in() {
     harness.run();
     assert_eq!(
         harness.state().last(),
-        Some(&Action::ToggleTree(PathBuf::from("/photos/Wedding")))
+        Some(&Asked::ToggleTree(PathBuf::from("/photos/Wedding")))
     );
 }
 
@@ -345,15 +345,15 @@ fn a_subfolder_opens_a_level_of_its_own() {
         .state()
         .iter()
         .cloned()
-        .partition(|action| matches!(action, Action::Ask(_)));
+        .partition(|action| matches!(action, Asked::Ask(_)));
     assert!(
-        asks.iter().all(|ask| *ask == Action::Ask(selects.clone())),
+        asks.iter().all(|ask| *ask == Asked::Ask(selects.clone())),
         "{asks:?}"
     );
     assert!(!asks.is_empty());
     assert_eq!(
         rest,
-        [Action::ToggleTree(PathBuf::from("/photos/Wedding/Edits"))]
+        [Asked::ToggleTree(PathBuf::from("/photos/Wedding/Edits"))]
     );
 }
 
@@ -384,14 +384,14 @@ fn an_open_folder_not_listed_asks_and_its_open_subfolder_asks_after_it() {
             PanelBody::new().show(ui, |ui| actions.extend(drawn(ui, &mut collections)));
         });
         harness.run();
-        let mut asks: Vec<Action> = harness.state().clone();
+        let mut asks: Vec<Asked> = harness.state().clone();
         asks.dedup();
         asks
     };
     // Opened again, nothing is listed: Edits asks, and Picks waits for it.
-    assert_eq!(asked(HashMap::new()), [Action::Ask(edits.clone())]);
+    assert_eq!(asked(HashMap::new()), [Asked::Ask(edits.clone())]);
     let listed = HashMap::from([(edits.clone(), Ok(vec!["Picks".to_owned()]))]);
-    assert_eq!(asked(listed), [Action::Ask(picks)]);
+    assert_eq!(asked(listed), [Asked::Ask(picks)]);
 }
 
 /// A folder whose subfolders could not be listed keeps its chevron and offers to try
@@ -425,7 +425,7 @@ fn a_folder_that_could_not_be_listed_offers_to_try_again() {
         .get_by_role_and_label(Role::Button, "Could not be read. Try Again")
         .click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::Retry(edits)]);
+    assert_eq!(*harness.state(), [Asked::Retry(edits)]);
 }
 
 /// Hidden, the subfolders leave the tree, and the open folder says it is closed.
@@ -498,8 +498,8 @@ fn collections_grows_with_its_tree_up_to_its_cap_and_keeps_its_top_line_as_it_sc
     short.run();
     let mut long = drawn(60);
     long.run();
-    let end = |harness: &Harness<'_, Vec<Action>>| harness.get_by_label("After Collections").rect();
-    let row = |harness: &Harness<'_, Vec<Action>>, name: &str| {
+    let end = |harness: &Harness<'_, Vec<Asked>>| harness.get_by_label("After Collections").rect();
+    let row = |harness: &Harness<'_, Vec<Asked>>, name: &str| {
         harness.get_by_role_and_label(Role::TreeItem, name).rect()
     };
     // A short tree: its last row, then only the body's bottom margin and its hairline.
@@ -660,8 +660,8 @@ fn a_chosen_subfolder_leaves_the_root_at_the_top() {
     assert_eq!(
         *harness.state(),
         [
-            Action::Choose(portraits.to_owned()),
-            Action::Choose(portraits.join("Selects")),
+            Asked::Choose(portraits.to_owned()),
+            Asked::Choose(portraits.join("Selects")),
         ]
     );
     // ⋯'s Show in Finder shows the root, which the top line names.
@@ -673,7 +673,7 @@ fn a_chosen_subfolder_leaves_the_root_at_the_top() {
     let show = translator(&harness.ctx).text(reveal::FILE_MANAGER.show_message());
     harness.get_by_role_and_label(Role::MenuItem, &show).click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::Reveal(portraits.to_owned())]);
+    assert_eq!(*harness.state(), [Asked::Reveal(portraits.to_owned())]);
 }
 
 /// The top line says what is open, and its list holds the recents: choosing one opens
@@ -698,7 +698,7 @@ fn the_top_line_says_what_is_open_and_lists_the_recents() {
     harness.run();
     assert_eq!(
         *harness.state(),
-        [Action::Open(PathBuf::from("/photos/Portraits"))]
+        [Asked::Open(PathBuf::from("/photos/Portraits"))]
     );
 }
 
@@ -748,7 +748,7 @@ fn a_recent_chosen_after_the_list_changed_is_the_one_shown() {
     harness.run();
     assert_eq!(
         *harness.state(),
-        [Action::Open(PathBuf::from("/photos/Portraits"))]
+        [Asked::Open(PathBuf::from("/photos/Portraits"))]
     );
 }
 
@@ -821,7 +821,7 @@ fn a_recent_that_failed_can_be_tried_again() {
     harness.run();
     assert_eq!(
         *harness.state(),
-        [Action::Open(PathBuf::from("/photos/Gone"))]
+        [Asked::Open(PathBuf::from("/photos/Gone"))]
     );
 }
 
@@ -846,7 +846,7 @@ fn a_folder_row_s_menu_opens_from_the_keyboard() {
         harness.run();
         assert_eq!(
             *harness.state(),
-            [Action::Choose(PathBuf::from("/photos/Wedding/Edits"))],
+            [Asked::Choose(PathBuf::from("/photos/Wedding/Edits"))],
             "{key:?}"
         );
     }
@@ -855,7 +855,7 @@ fn a_folder_row_s_menu_opens_from_the_keyboard() {
 /// The open folder's chevron, and →, show its subfolders; ← hides them.
 #[test]
 fn the_open_folder_s_chevron_and_arrows_show_and_hide_its_subfolders() {
-    let toggle = Action::ToggleTree(PathBuf::from("/photos/Wedding"));
+    let toggle = Asked::ToggleTree(PathBuf::from("/photos/Wedding"));
     let mut hidden = collections_drawn(egui::vec2(320.0, 700.0), wedding, recent, OPEN_ALL, false);
     hidden.run();
     hidden
@@ -900,10 +900,10 @@ fn the_open_folder_s_chevron_and_arrows_show_and_hide_its_subfolders() {
 #[test]
 fn a_missing_recent_offers_locate_and_remove() {
     for (item, action) in [
-        ("Locate…", Action::Locate(PathBuf::from("/photos/Gone"))),
+        ("Locate…", Asked::Locate(PathBuf::from("/photos/Gone"))),
         (
             "Remove from the List",
-            Action::Remove(PathBuf::from("/photos/Gone")),
+            Asked::Remove(PathBuf::from("/photos/Gone")),
         ),
     ] {
         let mut harness = wedding_collections();
@@ -959,7 +959,7 @@ fn the_recents_end_with_clear_menu_disabled_with_none() {
     assert!(!clear.accesskit_node().is_disabled());
     clear.click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::ClearRecents]);
+    assert_eq!(*harness.state(), [Asked::ClearRecents]);
 
     let mut none = collections_drawn(egui::vec2(320.0, 700.0), wedding, Vec::new, OPEN_ALL, true);
     none.run();
@@ -987,7 +987,7 @@ fn plus_opens_a_folder_or_a_photo_and_offers_what_comes_later_disabled() {
     harness.get_by_role_and_label(Role::MenuItem, "Open…");
     folder.click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::OpenFolder]);
+    assert_eq!(*harness.state(), [Asked::OpenFolder]);
     // Its Open… is File › Open…'s, with its key.
     harness
         .get_by_role_and_label(Role::Button, "New or open")
@@ -1002,7 +1002,7 @@ fn plus_opens_a_folder_or_a_photo_and_offers_what_comes_later_disabled() {
     open.click();
     harness.run();
     assert_eq!(keys.as_deref(), Some("Ctrl+O"));
-    assert_eq!(*harness.state(), [Action::OpenFolder, Action::OpenFiles]);
+    assert_eq!(*harness.state(), [Asked::OpenFolder, Asked::OpenFiles]);
 }
 
 /// Decision 90: Import… after ＋, in the focus order too, at the Tools panel's 320
@@ -1019,7 +1019,7 @@ fn import_follows_plus_and_goes_into_it_where_the_box_would_be_too_narrow() {
     assert!(import.rect().left() > plus.right());
     import.click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::Import]);
+    assert_eq!(*harness.state(), [Asked::Import]);
 
     let mut narrow = collections_drawn(egui::vec2(240.0, 700.0), wedding, recent, OPEN_ALL, true);
     narrow.run();
@@ -1041,7 +1041,7 @@ fn import_follows_plus_and_goes_into_it_where_the_box_would_be_too_narrow() {
     assert_eq!(keys.as_deref(), Some("Ctrl+I"));
     item.click();
     narrow.run();
-    assert_eq!(*narrow.state(), [Action::Import]);
+    assert_eq!(*narrow.state(), [Asked::Import]);
 }
 
 /// ⋯ shows the open folder in the platform's file manager.
@@ -1059,7 +1059,7 @@ fn collections_s_options_show_the_open_folder_in_the_file_manager() {
     harness.run();
     assert_eq!(
         *harness.state(),
-        [Action::Reveal(PathBuf::from("/photos/Wedding"))]
+        [Asked::Reveal(PathBuf::from("/photos/Wedding"))]
     );
 }
 
@@ -1116,7 +1116,7 @@ fn of_several_photos_alone_the_active_one_s_folder_opens() {
         .click();
     harness.run();
     let mountains = PathBuf::from("/Users/me/Pictures/Mountains");
-    assert_eq!(*harness.state(), [Action::Open(mountains)]);
+    assert_eq!(*harness.state(), [Asked::Open(mountains)]);
 }
 
 /// Collections for a photo alone: its top line names the photo, and Folders holds Open
@@ -1146,14 +1146,14 @@ fn a_photo_alone_offers_its_folder_as_open_this_folder() {
     );
     this.click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::Open(lisbon.clone())]);
+    assert_eq!(*harness.state(), [Asked::Open(lisbon.clone())]);
     let words = translator(&harness.ctx);
     let show = words.text(reveal::FILE_MANAGER.show_message());
     for (item, action) in [
-        ("Open This Folder", Action::Open(lisbon.clone())),
+        ("Open This Folder", Asked::Open(lisbon.clone())),
         (
             show.as_str(),
-            Action::ShowInFolder(lisbon.join("IMG_2041.ARW")),
+            Asked::ShowInFolder(lisbon.join("IMG_2041.ARW")),
         ),
     ] {
         harness.state_mut().clear();
@@ -1174,11 +1174,11 @@ fn a_folder_row_s_right_click_shows_it_in_its_folder_or_opens_it() {
     for (item, action) in [
         (
             show.as_str(),
-            Action::ShowInFolder(PathBuf::from("/photos/Wedding/Selects")),
+            Asked::ShowInFolder(PathBuf::from("/photos/Wedding/Selects")),
         ),
         (
             "Open",
-            Action::Choose(PathBuf::from("/photos/Wedding/Selects")),
+            Asked::Choose(PathBuf::from("/photos/Wedding/Selects")),
         ),
     ] {
         let mut harness = wedding_collections();
@@ -1223,7 +1223,7 @@ fn collections_holds_folders_alone_and_its_header_and_the_folders_row_toggle() {
         .get_by_role_and_label(Role::Button, "Folders")
         .click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::Toggle, Action::ToggleFolders]);
+    assert_eq!(*harness.state(), [Asked::Toggle, Asked::ToggleFolders]);
 }
 
 /// With Folders closed, Collections keeps its top line and hides the tree.
@@ -1278,11 +1278,11 @@ fn a_long_name_is_cut_in_its_middle() {
 }
 
 /// The Viewer's empty state over a slot, with what it asked for.
-fn card(what: Folder) -> Harness<'static, Vec<Action>> {
+fn card(what: Folder) -> Harness<'static, Vec<Asked>> {
     card_sized(egui::vec2(320.0, 700.0), what)
 }
 
-fn card_sized(size: egui::Vec2, what: Folder) -> Harness<'static, Vec<Action>> {
+fn card_sized(size: egui::Vec2, what: Folder) -> Harness<'static, Vec<Asked>> {
     sized(size, move |ui, actions| {
         let slot = ui.ctx().content_rect();
         let surround = theme(ui.ctx()).colors.photo_surround;
@@ -1327,7 +1327,7 @@ fn a_failed_folder_s_card_offers_both_ways_to_open() {
     harness.run();
     harness.get_by_label("Open…").click();
     harness.run();
-    assert_eq!(*harness.state(), [Action::OpenFolder, Action::OpenFiles]);
+    assert_eq!(*harness.state(), [Asked::OpenFolder, Asked::OpenFiles]);
 }
 
 #[test]

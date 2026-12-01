@@ -157,7 +157,7 @@ pub(super) struct Editing {
     pub(super) shell: Shell,
     pub(super) mirror: Mirror,
     /// What the History section asked for, on the History tab.
-    pub(super) history: Vec<history::Action>,
+    pub(super) history: Vec<history::Pressed>,
     /// The commands it sent, where the test carries out its actions as the app does.
     pub(super) sent: Vec<Command>,
     /// What the sections asked to change of the edit, which [`App::change`] would send.

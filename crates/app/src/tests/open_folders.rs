@@ -340,8 +340,8 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 });
                 for action in actions {
                     match action {
-                        collections::Action::Toggle => shell.toggle_collections(false),
-                        collections::Action::ToggleFolders => shell.toggle_collections(true),
+                        collections::Asked::Toggle => shell.toggle_collections(false),
+                        collections::Asked::ToggleFolders => shell.toggle_collections(true),
                         other => panic!("{other:?}"),
                     }
                 }

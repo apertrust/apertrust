@@ -55,7 +55,7 @@ use apertrust_ui::popup::{Entry, Item, Submenu};
 use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
-use crate::tool_panel::header::Pressed;
+use crate::tool_panel::header;
 use crate::tool_panel::utility::{self, Asked, Context, Request, UtilityTool};
 use crate::tree_row::{LEVEL_INDENT, TreeRow};
 
@@ -261,7 +261,7 @@ impl Default for Kept {
 
 /// What the tool asks of the app.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Action {
+pub enum Pressed {
     /// A style applied, by its file ([`Listed::file`]), which a built-in's and a person's
     /// of the same name do not share, nor two files of one name.
     Apply(String),
@@ -272,7 +272,7 @@ pub enum Action {
         file: String,
     },
     /// Rename Style…, Delete Style… and Copy to Custom Styles…, by the style's file, as
-    /// [`Apply`](Action::Apply).
+    /// [`Apply`](Pressed::Apply).
     Rename(String),
     Delete(String),
     Copy(String),
@@ -359,7 +359,7 @@ fn tree_entry() -> egui::Id {
 }
 
 impl UtilityTool for StylesTool<'_> {
-    type Action = Action;
+    type Action = Pressed;
 
     fn definition(&self) -> &'static UtilityDefinition {
         declared()
@@ -373,21 +373,21 @@ impl UtilityTool for StylesTool<'_> {
     }
 
     /// Mode ▸'s options choose the mode.
-    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
+    fn pressed(&mut self, pressed: header::Pressed, _cx: &Context<'_>, out: &mut Asked) {
         match pressed {
-            Pressed::Own(_) => out
+            header::Pressed::Own(_) => out
                 .requests
                 .extend(self::pressed(&pressed).map(Request::Styles)),
             pressed => utility::pressed(&declared().tool, pressed, out),
         }
     }
 
-    fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
+    fn rows_asked(&mut self, actions: Vec<Pressed>, out: &mut Asked) {
         out.requests
             .extend(actions.into_iter().map(Request::Styles));
     }
 
-    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Action> {
+    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Pressed> {
         let mut actions = Vec::new();
         if widget != Widget::Styles {
             return actions;
@@ -551,7 +551,7 @@ impl StylesTool<'_> {
 
     /// Find style, with × at its end while it holds text: ↓ gives the tree's first row the
     /// focus, Return applies the first style the tree shows, the field keeping the focus.
-    fn find(&self, ui: &mut egui::Ui, words: &Translator, actions: &mut Vec<Action>) {
+    fn find(&self, ui: &mut egui::Ui, words: &Translator, actions: &mut Vec<Pressed>) {
         let t = theme(ui.ctx());
         let name = words.text("styles-find");
         let id = Search::id_of("styles find");
@@ -562,7 +562,7 @@ impl StylesTool<'_> {
         // Its text now, changed this frame where it was, as a paste and Return together.
         let find = field.inner.as_deref().unwrap_or(&self.kept.find);
         if let Some(text) = &field.inner {
-            actions.push(Action::Find(text.clone()));
+            actions.push(Pressed::Find(text.clone()));
         }
         let focused = ui.memory(|m| m.has_focus(id));
         let down = || ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown));
@@ -577,7 +577,7 @@ impl StylesTool<'_> {
                     .first_shown(find, words)
                     .filter(|style| style.tools.is_some())
             {
-                actions.push(Action::Apply(first.file()));
+                actions.push(Pressed::Apply(first.file()));
             }
         }
         if !self.kept.find.is_empty() {
@@ -594,7 +594,7 @@ impl StylesTool<'_> {
                 .show(&mut inside)
                 .clicked();
             if pressed {
-                actions.push(Action::Find(String::new()));
+                actions.push(Pressed::Find(String::new()));
                 ui.memory_mut(|m| m.request_focus(id));
             }
         }
@@ -602,7 +602,7 @@ impl StylesTool<'_> {
 
     /// The tree's rows, the first drawn, folder or style, taking the id ↓ in Find style
     /// gives the focus.
-    fn tree(&self, ui: &mut egui::Ui, words: &Translator, actions: &mut Vec<Action>) {
+    fn tree(&self, ui: &mut egui::Ui, words: &Translator, actions: &mut Vec<Pressed>) {
         let (nodes, finding) = self.nodes(&self.kept.find, words);
         let mut first = Some(tree_entry());
         self.rows(ui, words, &nodes, (1, finding), &mut first, actions);
@@ -615,7 +615,7 @@ impl StylesTool<'_> {
         nodes: &[Node<'_>],
         (level, finding): (usize, bool),
         first: &mut Option<egui::Id>,
-        actions: &mut Vec<Action>,
+        actions: &mut Vec<Pressed>,
     ) {
         for node in nodes {
             match node {
@@ -647,7 +647,7 @@ impl StylesTool<'_> {
                     };
                     let (left, right) = (key(egui::Key::ArrowLeft), key(egui::Key::ArrowRight));
                     if response.clicked() || (left && open) || (right && !open) {
-                        actions.push(Action::Toggle(path.clone()));
+                        actions.push(Pressed::Toggle(path.clone()));
                     }
                     if open && children.is_empty() {
                         empty_row(ui, &words.text("styles-empty"), level + 1);
@@ -672,7 +672,7 @@ impl StylesTool<'_> {
         words: &Translator,
         style: &Listed,
         (id, level): (egui::Id, usize),
-        actions: &mut Vec<Action>,
+        actions: &mut Vec<Pressed>,
     ) {
         let t = theme(ui.ctx());
         let applied_as = self.applied_as(style);
@@ -726,7 +726,7 @@ impl StylesTool<'_> {
         let response = response.on_hover_text(tip);
         let mac_menu = context_click(ui.ctx(), &response);
         if response.clicked() && !mac_menu && can_apply {
-            actions.push(Action::Apply(style.file()));
+            actions.push(Pressed::Apply(style.file()));
         }
         // A built-in is read-only: no key renames or deletes it.
         let own = style.builtin.is_none();
@@ -735,10 +735,10 @@ impl StylesTool<'_> {
             |key: egui::Key| focused && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         // A newer Apertrust's file is never rewritten, so never renamed.
         if !style.newer && pressed(egui::Key::F2) {
-            actions.push(Action::Rename(style.file()));
+            actions.push(Pressed::Rename(style.file()));
         }
         if self.alerts && (pressed(egui::Key::Delete) || pressed(egui::Key::Backspace)) {
-            actions.push(Action::Delete(style.file()));
+            actions.push(Pressed::Delete(style.file()));
         }
         let keys = menu_asked(ui.ctx(), &response);
         let asked = response.secondary_clicked() || mac_menu || keys;
@@ -769,14 +769,14 @@ impl StylesTool<'_> {
         let chosen = menu_of(ui, &response, &menu, (asked, keys), entries);
         let file = style.file();
         actions.extend(match chosen.as_deref() {
-            Some(APPLY) => Some(Action::Apply(file)),
-            Some(CLEAR) => applied_as.map(|name| Action::Clear {
+            Some(APPLY) => Some(Pressed::Apply(file)),
+            Some(CLEAR) => applied_as.map(|name| Pressed::Clear {
                 name: name.to_owned(),
                 file,
             }),
-            Some(RENAME) => Some(Action::Rename(file)),
-            Some(DELETE) => Some(Action::Delete(file)),
-            Some(COPY) => Some(Action::Copy(file)),
+            Some(RENAME) => Some(Pressed::Rename(file)),
+            Some(DELETE) => Some(Pressed::Delete(file)),
+            Some(COPY) => Some(Pressed::Copy(file)),
             _ => None,
         });
     }
@@ -811,7 +811,7 @@ impl StylesTool<'_> {
         ui: &mut egui::Ui,
         applied: &[StyleState],
         words: &Translator,
-        actions: &mut Vec<Action>,
+        actions: &mut Vec<Pressed>,
     ) {
         let t = theme(ui.ctx());
         let label = words.text("styles-applied");
@@ -850,7 +850,7 @@ impl StylesTool<'_> {
                     if menu_of(ui, &response, &menu, (asked, keys), entries).as_deref()
                         == Some(CLEAR)
                     {
-                        actions.push(Action::Clear {
+                        actions.push(Pressed::Clear {
                             name: style.name.clone(),
                             file: style.file.clone(),
                         });
@@ -935,10 +935,10 @@ const IMPORT: &str = "import-style";
 const EXPORT: &str = "export-style";
 
 /// What the tool's header asked for, `pressed`, of its own: Mode's items.
-pub fn pressed(pressed: &Pressed) -> Option<Action> {
+pub fn pressed(pressed: &header::Pressed) -> Option<Pressed> {
     match pressed {
-        Pressed::Own(id) if id == MODE_APPEND => Some(Action::Mode(StyleMode::Append)),
-        Pressed::Own(id) if id == MODE_REPLACE => Some(Action::Mode(StyleMode::Replace)),
+        header::Pressed::Own(id) if id == MODE_APPEND => Some(Pressed::Mode(StyleMode::Append)),
+        header::Pressed::Own(id) if id == MODE_REPLACE => Some(Pressed::Mode(StyleMode::Replace)),
         _ => None,
     }
 }

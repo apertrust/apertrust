@@ -1099,7 +1099,7 @@ impl Metadata {
             Subject::None => return None,
             Subject::One(photo) => End {
                 why: String::new(),
-                action: Some(collections::Action::ShowInFolder(photo.path.clone())),
+                action: Some(collections::Asked::ShowInFolder(photo.path.clone())),
             },
             Subject::Several { .. } if !cx.mirror().selection_settled() => End {
                 why: String::new(),
@@ -1113,7 +1113,7 @@ impl Metadata {
                 match shared {
                     Some(folder) => End {
                         why: String::new(),
-                        action: Some(collections::Action::Reveal(folder.to_owned())),
+                        action: Some(collections::Asked::Reveal(folder.to_owned())),
                     },
                     None => End {
                         why: cx.words.text("metadata-several-folders"),
@@ -1235,11 +1235,11 @@ struct Drawn {
 /// and why, where it says.
 struct End {
     why: String,
-    action: Option<collections::Action>,
+    action: Option<collections::Asked>,
 }
 
 impl UtilityTool for Metadata {
-    type Action = collections::Action;
+    type Action = collections::Asked;
 
     fn definition(&self) -> &'static UtilityDefinition {
         definition()
@@ -1285,7 +1285,7 @@ impl UtilityTool for Metadata {
     }
 
     /// Show in Folder's, as Collections' are carried out.
-    fn rows_asked(&mut self, actions: Vec<collections::Action>, out: &mut Asked) {
+    fn rows_asked(&mut self, actions: Vec<collections::Asked>, out: &mut Asked) {
         out.requests
             .extend(actions.into_iter().map(Request::Collections));
     }
@@ -1298,7 +1298,7 @@ impl UtilityTool for Metadata {
         widget: Widget,
         ui: &mut egui::Ui,
         cx: &mut Context<'_>,
-    ) -> Vec<collections::Action> {
+    ) -> Vec<collections::Asked> {
         let words = cx.words;
         match widget {
             Widget::MetadataRating | Widget::MetadataLabels => {
@@ -1342,7 +1342,7 @@ impl UtilityTool for Metadata {
         ui: &mut egui::Ui,
         facts: &[&Fact],
         cx: &mut Context<'_>,
-    ) -> Vec<collections::Action> {
+    ) -> Vec<collections::Asked> {
         let column = self.column(ui, cx.words);
         let drawn = self.rows(facts, cx);
         // The platform's words, as the Jobs window's Show in Finder.
@@ -1405,7 +1405,7 @@ impl UtilityTool for Metadata {
         ui: &mut egui::Ui,
         field: &FieldRow,
         cx: &mut Context<'_>,
-    ) -> Vec<collections::Action> {
+    ) -> Vec<collections::Asked> {
         let several = cx.mirror().selected_count() > 1;
         let held = self.held(cx.mirror());
         // Copy where the photo has several copies, or where several photos' copies have a

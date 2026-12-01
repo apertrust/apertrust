@@ -367,7 +367,7 @@ struct Scene {
     tool: Metadata,
     mirror: Mirror,
     folder: PathBuf,
-    actions: Vec<collections::Action>,
+    actions: Vec<collections::Asked>,
     copied: Vec<String>,
     /// The commands it sent, the first numbered 1.
     asked: Vec<Command>,
@@ -636,7 +636,7 @@ fn show_in_finder_shows_the_photo_s_file_or_the_folder_the_photos_share() {
     enum Shows {
         None,
         Disabled,
-        Runs(collections::Action),
+        Runs(collections::Asked),
     }
     let file = PathBuf::from(format!("{FOLDER}/R0001225.DNG"));
     let mut open = scene(Some(photo()));
@@ -654,19 +654,19 @@ fn show_in_finder_shows_the_photo_s_file_or_the_folder_the_photos_share() {
             "a photo alone",
             scene(Some(photo())),
             None,
-            Shows::Runs(collections::Action::ShowInFolder(file.clone())),
+            Shows::Runs(collections::Asked::ShowInFolder(file.clone())),
         ),
         (
             "a photo in its open folder",
             open,
             None,
-            Shows::Runs(collections::Action::ShowInFolder(file)),
+            Shows::Runs(collections::Asked::ShowInFolder(file)),
         ),
         (
             "several in one folder",
             twelve(),
             Some(twelve_in(None, false)),
-            Shows::Runs(collections::Action::Reveal(PathBuf::from(FOLDER))),
+            Shows::Runs(collections::Asked::Reveal(PathBuf::from(FOLDER))),
         ),
         (
             "several in two folders",

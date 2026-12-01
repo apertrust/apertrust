@@ -413,7 +413,7 @@ impl App {
         ui: &mut egui::Ui,
         at: &PhotoSlot,
         drawn: &Drawn,
-    ) -> Vec<collections::Action> {
+    ) -> Vec<collections::Asked> {
         let PhotoSlot {
             slot, block, open, ..
         } = *at;

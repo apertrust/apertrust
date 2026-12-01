@@ -282,7 +282,7 @@ pub(crate) struct EditTab {
     pub(crate) changes: Vec<Change>,
     /// History's list's: a tool opened, a step's menu and the rocker's toggle, which is in
     /// `changes` too.
-    pub(crate) history: Vec<history::Action>,
+    pub(crate) history: Vec<history::Pressed>,
     /// What the utilities' headers asked for beyond their own: History's toggle, and the
     /// registry actions ↺ and ⋯ run.
     pressed: Vec<tool_panel::header::Pressed>,
@@ -400,9 +400,9 @@ pub(crate) fn edit_tab(
 /// The History tab's rocker's toggles among `actions` (decision 115), each the change its
 /// tool's rocker makes, `Enable`, so [`App::change`] sends it, shows it at once and says it
 /// as it does the rocker's.
-fn rocker_toggles(actions: &[history::Action]) -> impl Iterator<Item = Change> + '_ {
+fn rocker_toggles(actions: &[history::Pressed]) -> impl Iterator<Item = Change> + '_ {
     actions.iter().filter_map(|action| match *action {
-        history::Action::Enable { tool, on } => Some(Change::Enable { tool, on }),
+        history::Pressed::Enable { tool, on } => Some(Change::Enable { tool, on }),
         _ => None,
     })
 }
@@ -487,7 +487,7 @@ type Body = (
     Vec<scopes::Change>,
     Vec<Change>,
     Vec<tool_panel::header::Pressed>,
-    Vec<history::Action>,
+    Vec<history::Pressed>,
 );
 
 /// Scrolls the section drawn last, from `top` to `ui`'s cursor, its header to the top of

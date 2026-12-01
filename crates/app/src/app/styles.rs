@@ -49,18 +49,18 @@ impl App {
     /// dialogs, each refusing a name a style holds, built in or the person's; Delete
     /// Style…'s alert; a folder of the tree opened or closed; Find style's text; and the
     /// mode.
-    pub(crate) fn styles_asked(&mut self, action: styles::tool::Action, ctx: &egui::Context) {
-        use styles::tool::Action;
+    pub(crate) fn styles_asked(&mut self, action: styles::tool::Pressed, ctx: &egui::Context) {
+        use styles::tool::Pressed;
         match action {
             // Not while the photo takes no edit yet, opening, or none at all; with
             // several selected, a view-only active photo is skipped by the batch.
-            Action::Apply(_)
+            Pressed::Apply(_)
                 if self.mirror.selection_pending()
                     || !self.mirror.takes_edits()
                         && !(self.mirror.takes_batches()
                             && selection::batched(&self.mirror).len() > 1) => {}
-            Action::Clear { .. } if !self.mirror.takes_edits() => {}
-            Action::Apply(file) => {
+            Pressed::Clear { .. } if !self.mirror.takes_edits() => {}
+            Pressed::Apply(file) => {
                 let Some(style) = self.listed_style(&file).cloned() else {
                     return;
                 };
@@ -76,10 +76,10 @@ impl App {
                     }
                 }
             }
-            Action::Clear { name, file } => {
+            Pressed::Clear { name, file } => {
                 self.send_edit(styles::tool::clear(&name, &file));
             }
-            Action::Rename(ref file) | Action::Copy(ref file) => {
+            Pressed::Rename(ref file) | Pressed::Copy(ref file) => {
                 let Some(folder) = self.shell.presets.styles() else {
                     return;
                 };
@@ -90,12 +90,12 @@ impl App {
                 let refused = styles::refused(&folder, &words);
                 let file = file.clone();
                 let dialog = match action {
-                    Action::Copy(_) => styles::RenameDialog::copy(name, file, refused, &words),
+                    Pressed::Copy(_) => styles::RenameDialog::copy(name, file, refused, &words),
                     _ => styles::RenameDialog::new(name, file, refused),
                 };
                 self.dialogs.open(presets::Sheet(dialog), None, ctx);
             }
-            Action::Delete(file) => {
+            Pressed::Delete(file) => {
                 let Some(style) = self.listed_style(&file) else {
                     return;
                 };
@@ -106,14 +106,14 @@ impl App {
                     self.preset_asked = Some(presets::Confirming::Style { file });
                 }
             }
-            Action::Toggle(path) => {
+            Pressed::Toggle(path) => {
                 let open = &mut self.shell.styles.open;
                 if !open.remove(&path) {
                     open.insert(path);
                 }
             }
-            Action::Find(text) => self.shell.styles.find = text,
-            Action::Mode(mode) => self.shell.style_mode = mode,
+            Pressed::Find(text) => self.shell.styles.find = text,
+            Pressed::Mode(mode) => self.shell.style_mode = mode,
         }
         ctx.request_repaint();
     }

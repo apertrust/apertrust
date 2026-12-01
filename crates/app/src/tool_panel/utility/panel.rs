@@ -73,9 +73,9 @@ pub struct Asked {
 pub enum Request {
     /// Collections' action, its header's own items among them, and the Metadata tool's Show
     /// in Folder, carried out as Collections' are.
-    Collections(collections::Action),
+    Collections(collections::Asked),
     /// The Styles tool's, its header's own items among them.
-    Styles(styles::tool::Action),
+    Styles(styles::tool::Pressed),
     /// The Metadata tool's Clear Metadata Fields…: its alert first.
     ClearMetadata,
     /// Export's, each frame it is drawn: the settings changed, Export pressed and the

@@ -137,46 +137,46 @@ impl App {
     /// Collections' header, its Folders' row and the tree's folders open or close them, the
     /// file manager is started, and a missing recent is taken out of the recents or
     /// located.
-    pub(crate) fn carry_out(&mut self, actions: Vec<collections::Action>, ctx: &egui::Context) {
+    pub(crate) fn carry_out(&mut self, actions: Vec<collections::Asked>, ctx: &egui::Context) {
         let mut repaint = false;
         for action in actions {
             // An ask comes each frame a folder waits for its listing, and needs no frame.
-            repaint |= !matches!(action, collections::Action::Ask(_));
+            repaint |= !matches!(action, collections::Asked::Ask(_));
             match action {
-                collections::Action::OpenFolder => self.shell.ask(Ask::OpenFolder),
-                collections::Action::Import => self.run_actions([ActionId::IMPORT], ctx, &[]),
-                collections::Action::OpenFiles => self.shell.ask(Ask::Open),
+                collections::Asked::OpenFolder => self.shell.ask(Ask::OpenFolder),
+                collections::Asked::Import => self.run_actions([ActionId::IMPORT], ctx, &[]),
+                collections::Asked::OpenFiles => self.shell.ask(Ask::Open),
                 // A field's draft goes to its photos before another folder leaves them.
-                collections::Action::Open(path) => {
+                collections::Asked::Open(path) => {
                     self.send_drafts(ctx);
                     self.open_folder(path);
                 }
-                collections::Action::Choose(path) => {
+                collections::Asked::Choose(path) => {
                     self.send_drafts(ctx);
                     self.choose_folder(path);
                 }
-                collections::Action::Toggle => self.shell.toggle_collections(false),
-                collections::Action::ToggleFolders => self.shell.toggle_collections(true),
-                collections::Action::ToggleTree(path) => {
+                collections::Asked::Toggle => self.shell.toggle_collections(false),
+                collections::Asked::ToggleFolders => self.shell.toggle_collections(true),
+                collections::Asked::ToggleTree(path) => {
                     let root = self.mirror.folder.root() == Some(path.as_path());
                     self.shell.toggle_tree(&path, root);
                 }
                 // Asked while the tree is drawn, sent once an open.
-                collections::Action::Ask(folder) => {
+                collections::Asked::Ask(folder) => {
                     if self.mirror.folder.ask_inside(&folder) {
                         let command = LibraryCommand::Subfolders { folder };
                         self.session.send(Command::Library(command));
                     }
                 }
-                collections::Action::Retry(folder) => self.mirror.folder.forget_inside(&folder),
-                collections::Action::Reveal(path) => reveal::reveal(&reveal::Reveal::Folder(path)),
-                collections::Action::ShowInFolder(path) => {
+                collections::Asked::Retry(folder) => self.mirror.folder.forget_inside(&folder),
+                collections::Asked::Reveal(path) => reveal::reveal(&reveal::Reveal::Folder(path)),
+                collections::Asked::ShowInFolder(path) => {
                     reveal::reveal(&reveal::Reveal::File(path))
                 }
-                collections::Action::Remove(path) => self.shell.forget_recent(&path),
-                collections::Action::Locate(path) => self.shell.ask(Ask::Locate(path)),
+                collections::Asked::Remove(path) => self.shell.forget_recent(&path),
+                collections::Asked::Locate(path) => self.shell.ask(Ask::Locate(path)),
                 // Open Recent's Clear Menu, run as its item runs, on the list as it stands.
-                collections::Action::ClearRecents => {
+                collections::Asked::ClearRecents => {
                     self.shell.show_recents(ctx);
                     let state = self.state(ctx);
                     self.shell.run(ActionId::CLEAR_RECENT, &state, ctx, &[]);
