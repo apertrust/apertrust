@@ -60,14 +60,7 @@ static MANIFEST: Manifest = Manifest {
 };
 
 const fn coefficient(name: &'static str) -> Param {
-    Param {
-        name,
-        kind: Kind::Float {
-            default: 1.0,
-            min: 0.0,
-            max: 8.0,
-        },
-    }
+    Param::float(name, 1.0, 0.0, 8.0)
 }
 
 /// darktable's presets, in its order.
@@ -96,10 +89,7 @@ static SCHEMA: Schema = Schema {
         // darktable's `piece->enabled`, which its `commit_params` reads: false only while
         // White balance is off (decision 115), when no pass runs but the late correction
         // the preset asks for is still handed to colorin.
-        Param {
-            name: "enabled",
-            kind: Kind::Bool { default: true },
-        },
+        Param::flag("enabled", true),
     ],
 };
 

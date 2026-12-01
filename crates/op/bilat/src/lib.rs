@@ -90,38 +90,10 @@ static SCHEMA: Schema = Schema {
                 choices: &Mode::NAMES,
             },
         },
-        Param {
-            name: "sigma_r",
-            kind: Kind::Float {
-                default: 0.5,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "sigma_s",
-            kind: Kind::Float {
-                default: 0.5,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "detail",
-            kind: Kind::Float {
-                default: 0.25,
-                min: -1.0,
-                max: 4.0,
-            },
-        },
-        Param {
-            name: "midtone",
-            kind: Kind::Float {
-                default: 0.5,
-                min: 0.001,
-                max: 1.0,
-            },
-        },
+        Param::float("sigma_r", 0.5, 0.0, 100.0),
+        Param::float("sigma_s", 0.5, 0.0, 100.0),
+        Param::float("detail", 0.25, -1.0, 4.0),
+        Param::float("midtone", 0.5, 0.001, 1.0),
     ],
 };
 

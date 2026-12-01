@@ -104,10 +104,7 @@ static SCHEMA: Schema = Schema {
                 choices: &GAMUT_CLIPPING,
             },
         },
-        Param {
-            name: "blue_mapping",
-            kind: Kind::Bool { default: false },
-        },
+        Param::flag("blue_mapping", false),
         Param {
             name: "type_work",
             kind: Kind::Choice {

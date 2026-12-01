@@ -89,47 +89,13 @@ static SCHEMA: Schema = Schema {
                 choices: &MODES,
             },
         },
-        Param {
-            name: "black",
-            kind: Kind::Float {
-                // darktable's -0.000244140625, exactly -2^-12.
-                default: -1.0 / 4096.0,
-                min: -1.0,
-                max: 1.0,
-            },
-        },
-        Param {
-            name: "exposure",
-            kind: Kind::Float {
-                default: 0.7,
-                min: -18.0,
-                max: 18.0,
-            },
-        },
-        Param {
-            name: "deflicker_percentile",
-            kind: Kind::Float {
-                default: PERCENTILE,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "deflicker_target_level",
-            kind: Kind::Float {
-                default: TARGET_LEVEL,
-                min: -18.0,
-                max: 18.0,
-            },
-        },
-        Param {
-            name: "compensate_exposure_bias",
-            kind: Kind::Bool { default: true },
-        },
-        Param {
-            name: "compensate_hilite_pres",
-            kind: Kind::Bool { default: true },
-        },
+        // darktable's -0.000244140625, exactly -2^-12.
+        Param::float("black", -1.0 / 4096.0, -1.0, 1.0),
+        Param::float("exposure", 0.7, -18.0, 18.0),
+        Param::float("deflicker_percentile", PERCENTILE, 0.0, 100.0),
+        Param::float("deflicker_target_level", TARGET_LEVEL, -18.0, 18.0),
+        Param::flag("compensate_exposure_bias", true),
+        Param::flag("compensate_hilite_pres", true),
     ],
 };
 

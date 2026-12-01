@@ -29,8 +29,8 @@ pub mod hsl;
 mod setup;
 
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -79,38 +79,10 @@ static MANIFEST: Manifest = Manifest {
 static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
-        Param {
-            name: "size",
-            kind: Kind::Float {
-                default: 50.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "saturation",
-            kind: Kind::Float {
-                default: 100.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
-        Param {
-            name: "brightness",
-            kind: Kind::Float {
-                default: 0.33,
-                min: -2.0,
-                max: 2.0,
-            },
-        },
-        Param {
-            name: "amount",
-            kind: Kind::Float {
-                default: 50.0,
-                min: 0.0,
-                max: 100.0,
-            },
-        },
+        Param::float("size", 50.0, 0.0, 100.0),
+        Param::float("saturation", 100.0, 0.0, 100.0),
+        Param::float("brightness", 0.33, -2.0, 2.0),
+        Param::float("amount", 50.0, 0.0, 100.0),
     ],
 };
 
@@ -185,6 +157,8 @@ impl Operation for Soften {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_plugin::Kind;
+
     use super::*;
 
     #[test]

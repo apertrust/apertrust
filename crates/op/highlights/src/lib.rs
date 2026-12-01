@@ -80,14 +80,7 @@ static SCHEMA: Schema = Schema {
                 choices: METHODS,
             },
         },
-        Param {
-            name: "clip",
-            kind: Kind::Float {
-                default: 1.0,
-                min: 0.0,
-                max: 2.0,
-            },
-        },
+        Param::float("clip", 1.0, 0.0, 2.0),
     ],
 };
 
