@@ -23,6 +23,7 @@
 //! Collections' in [`recents::CollectionsView`], the cursors' in [`cursors::CursorsView`].
 
 mod asks;
+mod collections;
 pub(crate) mod cursors;
 mod history;
 mod menus;

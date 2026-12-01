@@ -15,10 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The recent folders as the shell keeps them (decision 46; `docs/gui.md`, File › Open
-//! Recent): a folder opened as a way in remembered, Collections' tree opened or closed for
-//! the run, a recent forgotten or located, and Open Recent's items, each with whether it
-//! can be opened, asking nothing of the disk. The list and its file are
-//! [`crate::recents`]'s.
+//! Recent): a folder opened as a way in remembered, a recent forgotten or located, and
+//! Open Recent's items, each with whether it can be opened, asking nothing of the disk.
+//! The list and its file are [`crate::recents`]'s.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,7 +25,6 @@ use std::path::{Path, PathBuf};
 use apertrust_ui::translator;
 use eframe::egui;
 
-use crate::actions::ActionId;
 use crate::opening::{recent_states, told_apart};
 use crate::{Shell, collections, menus, recents};
 
@@ -63,14 +61,6 @@ impl Shell {
         }
         self.recents.opened(recents::OpenKind::Folder, path);
         self.recents.save();
-    }
-
-    /// Opens or closes `folder` in Collections' tree, for the run; `root` says it is the
-    /// tree's root, which starts open, the others closed. Returns whether it is open now.
-    pub(crate) fn toggle_tree(&mut self, folder: &Path, root: bool) -> bool {
-        let now = !self.collections.tree.get(folder).copied().unwrap_or(root);
-        self.collections.tree.insert(folder.to_owned(), now);
-        now
     }
 
     /// Remove from the List: `path` taken out of the recents, and its failure this run
@@ -163,16 +153,5 @@ impl Shell {
     /// Whether each of Open Recent's items as last shown can be opened ([`recent_states`]).
     pub(crate) fn recent_states(&self) -> [Option<bool>; recents::MOST] {
         recent_states(&self.recents, &self.menu_recents)
-    }
-
-    /// The keys that open a folder and a raw, as the platform writes them.
-    pub(crate) fn open_keys(&self, ctx: &egui::Context) -> collections::Keys {
-        let words = translator(ctx);
-        let os = ctx.os();
-        collections::Keys {
-            folder: self.keymap.tip(ActionId::OPEN_FOLDER, os, &words),
-            files: self.keymap.tip(ActionId::OPEN, os, &words),
-            import: self.keymap.tip(ActionId::IMPORT, os, &words),
-        }
     }
 }

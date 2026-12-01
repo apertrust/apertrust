@@ -33,8 +33,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, collections, cursors, declaration, dialog_host, export, find, menus, pickers,
-    tool_panel, workspaces, zoom,
+    Shell, actions, cursors, declaration, dialog_host, export, find, menus, pickers, tool_panel,
+    workspaces, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -908,29 +908,6 @@ impl Shell {
         }
         let groups = self.groups.entry(tool.to_owned()).or_default();
         groups.insert(group.to_owned(), open);
-    }
-
-    /// Whether Collections and its Folders are open, as the user left them.
-    pub(crate) fn collections_open(&self) -> collections::Open {
-        collections::Open {
-            collections: self.section_open(&collections::declared().tool),
-            folders: self.group_open_or(
-                collections::ID,
-                collections::FOLDERS,
-                collections::FOLDERS_OPEN,
-            ),
-        }
-    }
-
-    /// Opens or closes Collections, or its Folders, as Collections' header or the Folders'
-    /// row asked (`collections::Asked::Toggle`, `ToggleFolders`), for this run and the next.
-    pub(crate) fn toggle_collections(&mut self, folders: bool) {
-        let open = self.collections_open();
-        if folders {
-            self.set_group_open(collections::ID, collections::FOLDERS, !open.folders);
-        } else {
-            self.set_section_open(collections::ID, !open.collections);
-        }
     }
 
     /// The workspace shown's name in the interface's language.
