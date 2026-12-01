@@ -21,12 +21,12 @@
 
 use std::path::PathBuf;
 
-use apertrust_engine::session::Session;
 use apertrust_ui::Locale;
 use eframe::egui_wgpu;
 
 use crate::launch::Launch;
 use crate::recents::Recents;
+use crate::session_link::SessionLink;
 use crate::settings::{Keeper, Settings};
 use crate::{dialog_host, hardware, layout, presets, recovery, storage};
 
@@ -55,8 +55,8 @@ pub(crate) struct Parts {
     /// Whether it reopens what was open last, how it restarts, its start marker and the
     /// second starts' hand-offs.
     pub(crate) launch: Launch,
-    /// The session, started on the window's device.
-    pub(crate) session: Session,
+    /// The session: the engine's, started on the window's device, or a test's.
+    pub(crate) session: Box<dyn SessionLink>,
     /// The dialogs' windows (decision 41).
     pub(crate) dialogs: dialog_host::AppDialogs,
     /// What Settings › Processing's Hardware acceleration group is handed.

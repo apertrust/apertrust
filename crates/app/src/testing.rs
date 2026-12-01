@@ -32,6 +32,7 @@ pub mod opening;
 pub mod presets;
 pub mod restart;
 pub mod scopes;
+pub mod session;
 pub mod settings;
 pub mod storage;
 pub mod tool_panel;

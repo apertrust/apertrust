@@ -16,7 +16,11 @@
 
 //! The zoom carried from photo to photo, and turned with it.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use super::*;
+use crate::testing::session::Recorded;
 use crate::window::RESIZE_SETTLED;
 
 /// Where the commands `sent` hold `command`, first.
@@ -264,7 +268,7 @@ fn a_portrait_after_a_landscape_clamps_the_centre() {
 /// turn of the live photo maps it with the session's function ([`zoom::reoriented`]),
 /// as the turn is reported, where the session maps it as it applies the turn. Each
 /// change of the view placed or its placement is told as `Event::View`, in `facts`
-/// until the app drains them.
+/// until the recorded session it answers for queues them ([`SessionView::answering`]).
 struct SessionView {
     view: apertrust_engine::view::View,
     bounds: (u32, u32),
@@ -343,30 +347,31 @@ impl SessionView {
     }
 }
 
-/// The send of a [`ZoomRun`]: each command taken by the session's model, then kept in
-/// `sent`, numbered as the session numbers it.
-fn taking<'a>(
-    sent: &'a mut Vec<Command>,
-    session: &'a mut SessionView,
-) -> impl FnMut(Command) -> u64 + 'a {
-    move |command| {
-        let number = sent.len() as u64 + 1;
-        session.take(&command, number);
-        sent.push(command);
-        number
+impl SessionView {
+    /// `model` as the responder of a recorded session: each command taken in order, the
+    /// facts it tells queued as the session's events.
+    fn answering(
+        model: &Rc<RefCell<SessionView>>,
+    ) -> impl FnMut(&Command, u64) -> Vec<Event> + 'static {
+        let model = Rc::clone(model);
+        move |command, number| {
+            let mut model = model.borrow_mut();
+            model.take(command, number);
+            model.facts.drain(..).map(Event::View).collect()
+        }
     }
 }
 
 /// The Viewer's zoom through a run of frames, as `App::viewer` drives it
 /// ([`ViewSync`], [`Shell::follow_photo`]), over the folder [`burst`] with `b.ARW` live,
-/// the commands it sends taken by a [`SessionView`] in order, whose facts the mirror
-/// takes at each frame's start, as `App::drain` does.
+/// the commands it sends to a recorded session answered by a [`SessionView`] in order,
+/// whose facts the mirror takes at each frame's start, as `App::drain` does.
 struct ZoomRun {
     shell: Shell,
     mirror: Mirror,
     sync: ViewSync,
-    session: SessionView,
-    sent: Vec<Command>,
+    model: Rc<RefCell<SessionView>>,
+    session: Recorded,
     paths: Vec<PathBuf>,
     now: Instant,
     size: (u32, u32),
@@ -378,7 +383,7 @@ impl ZoomRun {
         let (mirror, sent, paths) = burst();
         let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
         shell.zoom.zoomed = zoom;
-        let session = SessionView {
+        let model = Rc::new(RefCell::new(SessionView {
             view: zoom.view(),
             bounds: (0, 0),
             extent: None,
@@ -387,13 +392,19 @@ impl ZoomRun {
             told: None,
             told_opening: false,
             facts: Vec::new(),
-        };
+        }));
+        // The folder's opening sent before the model answers.
+        let session = Recorded::default();
+        for command in sent {
+            session.send(command);
+        }
+        session.answer(SessionView::answering(&model));
         let mut run = ZoomRun {
             shell,
             mirror,
             sync: ViewSync::default(),
+            model,
             session,
-            sent,
             paths,
             now: Instant::now(),
             size: (2400, 1600),
@@ -406,13 +417,14 @@ impl ZoomRun {
     /// `App::viewer` takes it: the session's facts, then the size and what the session
     /// reports at its start, the view at its end.
     fn frame(&mut self, size: (u32, u32), resized: bool) {
-        for state in std::mem::take(&mut self.session.facts) {
-            self.mirror.apply(Event::View(state));
+        for event in self.session.events() {
+            self.mirror.apply(event);
         }
         self.now += Duration::from_millis(16);
         self.size = size;
         {
-            let send = &mut taking(&mut self.sent, &mut self.session);
+            let session = &self.session;
+            let send = &mut |command| session.send(command);
             let (shell, mirror) = (&mut self.shell, &self.mirror);
             self.sync
                 .start(shell, mirror, size, resized, self.now, send);
@@ -422,7 +434,8 @@ impl ZoomRun {
         self.shell.zoom.room = room.filter(|_| live);
         let view = self.shell.zoom.zoomed.view();
         let extent = room.map(|room| room.extent);
-        let send = &mut taking(&mut self.sent, &mut self.session);
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
         self.sync.end(view, extent, live, self.now, send);
     }
 
@@ -455,15 +468,23 @@ impl ZoomRun {
             self.mirror
                 .apply(Event::Opened(crate::testing::mirror::photo(open)));
         }
-        let through = self.sent.len() as u64;
+        let through = self.session.count();
         self.mirror.apply(Event::Values(Values {
             extent,
             live,
             ..photo_values(0.0, through)
         }));
         // The photo's own orientation, no turn.
-        self.session.oriented = self.mirror.orientation;
-        self.session.placing(Some(extent), live, through);
+        self.model.borrow_mut().oriented = self.mirror.orientation;
+        self.model.borrow_mut().placing(Some(extent), live, through);
+        self.queue_facts();
+    }
+
+    /// The facts the model told outside a command, queued as the session's.
+    fn queue_facts(&self) {
+        for fact in self.model.borrow_mut().facts.drain(..) {
+            self.session.queue(Event::View(fact));
+        }
     }
 
     /// The photo opening fails to.
@@ -479,8 +500,9 @@ impl ZoomRun {
             open,
             error: Box::new(SessionError::NotAMosaic),
         }));
-        let through = self.sent.len() as u64;
-        self.session.placing(None, false, through);
+        let through = self.session.count();
+        self.model.borrow_mut().placing(None, false, through);
+        self.queue_facts();
     }
 
     /// The person moves the photo `dx` physical pixels across in the room drawn.
@@ -494,7 +516,8 @@ impl ZoomRun {
     /// Next Photo or Previous Photo, then the photo it opens up to its values.
     fn step(&mut self, next: bool, extent: [u32; 2]) {
         {
-            let send = &mut taking(&mut self.sent, &mut self.session);
+            let session = &self.session;
+            let send = &mut |command| session.send(command);
             selection::step(next, &mut self.mirror, send);
         }
         self.frame(self.size, false);
@@ -504,7 +527,8 @@ impl ZoomRun {
     /// A click on the Browser's photo `index` ([`burst`]'s), with no frame drawn.
     fn click(&mut self, index: usize) {
         let path = self.paths[index].clone();
-        let send = &mut taking(&mut self.sent, &mut self.session);
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
         open_listed(path, &mut self.mirror, send);
     }
 
@@ -512,7 +536,8 @@ impl ZoomRun {
     /// before each action and `App::ui` before the panels.
     fn flush(&mut self) {
         let view = self.shell.zoom.zoomed.view();
-        let send = &mut taking(&mut self.sent, &mut self.session);
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
         self.sync.flush(view, self.now, send);
     }
 
@@ -520,7 +545,7 @@ impl ZoomRun {
     fn across(&self) -> (f32, f32) {
         (
             self.shell.zoom.zoomed.centre[0],
-            self.session.view.centre[0],
+            self.model.borrow().view.centre[0],
         )
     }
 }
@@ -643,11 +668,11 @@ fn the_zoom_s_centre_carries_the_session_s() {
             0.8,
             |run| {
                 run.step(true, [4000, 4000]);
-                let before = run.sent.len();
+                let before = run.session.sent().len();
                 run.frame((2000, 1600), true);
                 run.settle();
                 // The size alone, no view again while the photo opens.
-                let sent = &run.sent[before..];
+                let sent = &run.session.sent()[before..];
                 assert!(
                     !sent.iter().any(|c| matches!(c, Command::View(_))),
                     "{sent:?}"
@@ -784,7 +809,8 @@ fn the_zoom_s_centre_carries_the_session_s() {
                 run.pan(600.0);
                 let raw = vec![PathBuf::from("/trips/x.ARW")];
                 {
-                    let send = &mut taking(&mut run.sent, &mut run.session);
+                    let session = &run.session;
+                    let send = &mut |command| session.send(command);
                     open_alone(raw, &mut run.shell.zoom.zoomed, &mut run.mirror, send);
                 }
                 run.frame(run.size, false);
@@ -918,12 +944,15 @@ impl ZoomRun {
 
     /// [`Self::report`] with no frame drawn.
     fn report_turn(&mut self, choice: u32) {
-        let through = self.sent.len() as u64;
+        let through = self.session.count();
         let values = oriented(choice, false, through, &self.mirror.photo.image());
         let extent = values.extent;
         self.mirror.apply(Event::Values(values));
         let orientation = self.mirror.orientation;
-        self.session.turning(orientation, extent, through);
+        self.model
+            .borrow_mut()
+            .turning(orientation, extent, through);
+        self.queue_facts();
     }
 }
 
@@ -1030,7 +1059,7 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
     for (case, from, steps, to) in cases {
         let mut run = ZoomRun::new(zoomed_to(zoom::Scale::Factor(1.0), from));
         steps(&mut run, cw, half);
-        let (kept, session) = (run.shell.zoom.zoomed.centre, run.session.view.centre);
+        let (kept, session) = (run.shell.zoom.zoomed.centre, run.model.borrow().view.centre);
         assert!(near(kept, to), "{case}: kept {kept:?}");
         assert!(near(session, to), "{case}: the session's {session:?}");
     }
