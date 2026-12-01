@@ -198,10 +198,12 @@ fn field(os: OperatingSystem) -> Harness<'static, Field> {
             |ui, field: &mut Field| {
                 let ctx = ui.ctx().clone();
                 // A step on each side, so Undo and Redo can run.
-                let state = |ctx: &egui::Context, shell: &Shell| State {
-                    undo: true,
-                    redo: true,
-                    ..shell.state(ctx, true, true)
+                let state = |ctx: &egui::Context, shell: &Shell| {
+                    let mut state = shell.state(ctx, true, true);
+                    state
+                        .can
+                        .extend([(ActionId::UNDO, true), (ActionId::REDO, true)]);
+                    state
                 };
                 let now = state(&ctx, &field.shell);
                 let keys = actions::read(&ctx, field.shell.bound(), &now);

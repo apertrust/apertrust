@@ -271,13 +271,11 @@ pub(super) fn editing_state(
     let takes = mirror.takes_edits();
     let open = matches!(mirror.photo, PhotoState::Open(_));
     let options = history_options(mirror, shell.discard, ctx.os());
-    let state = State {
+    let mut state = State {
         editable: takes,
-        compress: options.compress,
-        truncate: options.truncate,
-        discard: options.discard,
         ..shell.state(ctx, open, takes && mirror.resettable())
     };
+    state.can.extend(options.can());
     (shell.drawn_settings(ctx), state)
 }
 
@@ -1291,17 +1289,22 @@ impl Bench {
     /// The actions' availability, the shell's with the host's dialog, as the app has it.
     pub(super) fn state(&self, ctx: &egui::Context) -> State {
         let history = self.history.as_ref();
-        let shell = State {
-            opened: self.anything_open,
-            undo: history.is_some_and(|h| h.undo.is_some()),
-            redo: history.is_some_and(|h| h.redo.is_some()),
+        let mut shell = State {
             rating: self.rating,
-            // As `App::shell_state` has them, from the mirror and the edit copied.
-            copy: styles::can_copy(&self.mirror, 0),
-            apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
             photos: (self.mirror.selected_count()).max(usize::from(self.photo)),
             ..self.shell.state(ctx, self.photo, self.edited)
         };
+        // As `App::shell_state` has them, from the mirror and the edit copied.
+        shell.can.extend([
+            (ActionId::CLOSE, self.anything_open),
+            (ActionId::UNDO, history.is_some_and(|h| h.undo.is_some())),
+            (ActionId::REDO, history.is_some_and(|h| h.redo.is_some())),
+            (ActionId::COPY_EDIT, styles::can_copy(&self.mirror, 0)),
+            (
+                ActionId::APPLY_EDIT,
+                styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
+            ),
+        ]);
         // The open dialog asking and an alert up, as `App::asking_modal`.
         let asking = self.dialog.asking || self.alerts.pending().is_some();
         with_dialogs(shell, asking, self.dialogs.shown())
@@ -1517,10 +1520,8 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
                         return None;
                     }
                     // A photo whose history Discard History can clear.
-                    let state = State {
-                        discard: true,
-                        ..d.shell.state(&ctx, true, true)
-                    };
+                    let mut state = d.shell.state(&ctx, true, true);
+                    state.can.set(ActionId::DISCARD_HISTORY, true);
                     let asking = d.alerts.pending().is_some();
                     let state = with_dialogs(state, asking, d.dialogs.shown());
                     let running = d.jobs.running();

@@ -359,10 +359,8 @@ fn close_window_on_the_mac_s_main_window_does_what_close_does() {
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    let open = State {
-        opened: true,
-        ..shell.state(&ctx, true, false)
-    };
+    let mut open = shell.state(&ctx, true, false);
+    open.can.set(ActionId::CLOSE, true);
     let mac = OperatingSystem::Mac;
     assert_eq!(close_window_runs(registry(), mac, &open), ActionId::CLOSE);
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {

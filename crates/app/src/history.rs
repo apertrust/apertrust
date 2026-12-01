@@ -109,7 +109,7 @@ use apertrust_ui::i18n::{Args, local_day};
 use apertrust_ui::{Icon, Translator, fonts, theme, translator};
 use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetInfo, pos2, vec2};
 
-use crate::actions::Stepping;
+use crate::actions::{ActionId, Stepping};
 use crate::menus::Steps;
 use crate::tool_panel::header::{Applied, Head, Pressed};
 use crate::tool_panel::utility::{Asked, Context, UtilityTool};
@@ -163,7 +163,7 @@ pub fn stepping(history: Option<&History>, step: StepId, tool: bool) -> Option<S
 }
 
 /// What the section's ⋯ items can do now ([`options`]), each drawn disabled where it
-/// cannot, as the actions' state carries them (`actions::State`).
+/// cannot, as the actions' state carries them ([`Options::can`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     pub compress: bool,
@@ -175,6 +175,20 @@ pub struct Options {
     /// Whether Discard History cannot run only because it would ask and the platform shows
     /// no alert, its tip saying so; the app's to set.
     pub no_alert: bool,
+}
+
+impl Options {
+    /// The actions these say whether there is something for, as the actions' state holds
+    /// them (`actions::State::can`): Compress History and a step's Compress up to Here,
+    /// Truncate History and Discard History.
+    pub fn can(self) -> [(ActionId, bool); 4] {
+        [
+            (ActionId::COMPRESS_HISTORY, self.compress),
+            (ActionId::STEP_COMPRESS, self.compress),
+            (ActionId::TRUNCATE_HISTORY, self.truncate),
+            (ActionId::DISCARD_HISTORY, self.discard),
+        ]
+    }
 }
 
 /// Why Discard History… cannot run, where only the platform's missing alert stops it
