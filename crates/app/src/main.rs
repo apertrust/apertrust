@@ -81,6 +81,7 @@ mod menus;
 mod metadata;
 mod mirror;
 mod opening;
+mod parts;
 mod paths;
 mod pickers;
 mod popups;
@@ -152,6 +153,7 @@ use opening::{
     close, destination, destination_opened, dropped_opens, forget_last, keep_at_exit, lands,
     open_alone, open_destination, reopen, reopened, stay_closed,
 };
+use parts::Parts;
 use recents::Recents;
 use settings::{Keeper, Settings};
 use shell::Ask;
@@ -1632,24 +1634,21 @@ fn apply_settings(
 }
 
 impl App {
-    /// The app as `settings` left it, before its first frame, opening the paths the command
-    /// line gave, `paths`, and the files Finder gave it at the launch, once they have been
-    /// looked at; `keeper` writes them back. Its window was made at `built`'s placement, as
-    /// the start window where it says so, and is given the other where the start turns out
-    /// otherwise, before it first shows.
-    /// Its session plans within `engine`'s budget, `engine.memory_budget`, zooms with its
-    /// margin, `viewer.anticipate_move`, and keeps `cache`, the disk cache, if the app
-    /// could open one; Settings says whether the adapter in use is the one `engine`
-    /// chose. The Tools panel shows `workspace`, on the
-    /// tab the recents' `state.toml` kept for it, and View › Workspace lists `workspaces`,
-    /// as read. Its dialogs are the host's. It keeps the session's log in `kept` while
-    /// settings say so. `launch` says whether it reopens what was open last, how it
-    /// restarts, and what a start that did not finish has it say.
+    /// The app in its window, before its first frame: what needs the window, its render
+    /// state or the GPU (decision 120), then the rest made by [`App::with`]. The window,
+    /// made at `built`'s placement, as the start window where it says so, is placed and
+    /// given its shadow, the GPU's adapters logged and its errors kept from ending the app,
+    /// the viewport's drawing installed, the dialog host attached to the window, and the
+    /// session started on the window's device, planning within `engine`'s budget,
+    /// `engine.memory_budget`, zooming with its margin, `viewer.anticipate_move`, and
+    /// keeping `cache`, the disk cache, if the app could open one; Settings says whether
+    /// the adapter in use is the one `engine` chose. It opens the paths the command line
+    /// gave, `paths`, and the files Finder gave it at the launch. Once the app is made, the
+    /// Mac's menus and popups are installed, in its language, the window given the other
+    /// window's size and place where the start turned out otherwise than `built` says,
+    /// before it first shows, and Finder's later files and the Dock's click made to wake
+    /// it.
     #[allow(clippy::too_many_arguments, reason = "what the app is made of, once")]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "App and Shell made once, field by field; shorter as #893 gives each concept one owner"
-    )]
     fn new(
         cc: &eframe::CreationContext<'_>,
         paths: Vec<PathBuf>,
@@ -1671,75 +1670,8 @@ impl App {
         kept: apertrust_base::log::Kept,
         launch: Launch,
     ) -> Self {
+        // The log kept from the start, the GPU's and the session's lines among it.
         keep_log(&kept, &settings.log);
-        let ask = &apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
-        let discard = &settings::registry::HISTORY_ASK_BEFORE_DISCARD;
-        // Whether each recent entry is there, asked as the window shows, off this thread,
-        // so a slow share never holds a frame; again as it gains the focus and as
-        // Collections comes into sight.
-        let mut recents = recents;
-        recents.check();
-        let base = Shell::listing(&settings, system_locale(), cc.egui_ctx.os(), workspaces);
-        let mut shell = Shell {
-            workspace: shell::workspace::WorkspaceView {
-                files: folder.map_or_else(layout::Files::nowhere, |folder| {
-                    // A newer build's file found while the window rests: a frame to say so.
-                    let ctx = cc.egui_ctx.clone();
-                    layout::Files::waking(folder, move || ctx.request_repaint())
-                }),
-                given: keeper.overridden(&settings::registry::WORKSPACE),
-                show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
-                ..base.workspace
-            },
-            overwrite: alerts::Question::overwrite(
-                settings.ask_before_overwrite,
-                keeper.overridden(ask),
-            ),
-            discard: alerts::Question::discard(
-                settings.ask_before_discard,
-                keeper.overridden(discard),
-            ),
-            recents,
-            presets,
-            panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
-            style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
-            import: shell::tasks::ImportState {
-                given: (apertrust_library::import::settings::registry::ALL.iter())
-                    .copied()
-                    .chain([
-                        &settings::registry::IMPORT_PLACE
-                            as &dyn apertrust_base::settings::Declared,
-                        &settings::registry::IMPORT_FOLDER,
-                    ])
-                    .filter(|declared| keeper.overridden(*declared))
-                    .map(|declared| declared.id().to_owned())
-                    .collect(),
-                ..base.import
-            },
-            ..base
-        };
-        // On the tab last shown in it, which the recents' `state.toml` keeps.
-        shell.open_workspace(workspace);
-        // Its settings `--conf` gives for this run drawn read-only, and kept by its ↺.
-        let given = apertrust_export::settings::registry::ALL
-            .iter()
-            .filter(|declared| keeper.overridden(**declared))
-            .map(|declared| declared.id().to_owned());
-        let mut export = export::Export::new(shell.kept_export.clone())
-            .alerts(dialog_host::platform::shows_alerts(cc.egui_ctx.os()))
-            .given(given);
-        // The person's Export presets, so the Summary names the one in use (decision 106).
-        if let Some(folder) = shell.presets.folder(export::ID) {
-            export.set_presets(presets::read_settings(&folder, export::ID));
-        }
-        // The Metadata tool's view, its settings `--conf` gives kept by ＋ and its presets.
-        let given = apertrust_tools::settings::registry::ALL
-            .iter()
-            .filter(|declared| declared.id().starts_with("metadata."))
-            .filter(|declared| keeper.overridden(**declared))
-            .map(|declared| declared.id().to_owned());
-        let metadata = metadata::Metadata::new(shell.kept_metadata.clone()).given(given);
-        prepare(&cc.egui_ctx, &shell, settings.scale);
         let (placement, built_start) = built;
         if let Some(window) = cc.winit_window() {
             frame_shadow(window);
@@ -1749,9 +1681,6 @@ impl App {
         if OWN_TITLE_BAR && let Err(e) = apertrust_display::content_never_moves_window(cc) {
             tracing::warn!(target: "gpu", "window moves not kept to the Toolbar: {e}");
         }
-        // Now the window exists, in the language `prepare` set.
-        let menus = menus::NativeMenus::install(&cc.egui_ctx, &shell.registry);
-        popups::install(&cc.egui_ctx);
         let state = cc
             .wgpu_render_state
             .as_ref()
@@ -1796,17 +1725,9 @@ impl App {
             started: hardware::Started::of(settings::shown(), |s| keeper.value(s)),
             restart_failed: None,
         };
-        let Launch {
-            reopen_last,
-            restart,
-            run,
-            marker,
-            hand_offs,
-            began,
-        } = launch;
         // What a start that did not finish has the window say, by what opened: where the
         // CPU was asked for and the API has none, wgpu's choice opened again.
-        let notice = run.notice(info.device_type == egui_wgpu::wgpu::DeviceType::Cpu);
+        let notice = (launch.run).notice(info.device_type == egui_wgpu::wgpu::DeviceType::Cpu);
         let wayland = cc
             .winit_window()
             .is_some_and(|w| dialog_host::platform::wayland(w));
@@ -1814,23 +1735,186 @@ impl App {
         if let Some(mode) = present_mode {
             tracing::debug!(target: "gpu", "present mode: {mode:?}, NVIDIA's FIFO on Wayland left");
         }
-        let places = export::places();
         let ctx = cc.egui_ctx.clone();
-        let tools = apertrust_tools::TOOLS;
-        let cache_limit = keeper.cache_limit();
         let cache = cache.map(|cache| CacheOptions {
             cache,
-            limit: cache_limit,
+            limit: keeper.cache_limit(),
         });
         let session = Session::start(
             gpu,
             apertrust_operations::OPERATIONS,
-            tools,
+            apertrust_tools::TOOLS,
             apertrust_base::program!().version,
             engine.view(),
             cache,
             move || ctx.request_repaint(),
         );
+        // Finder's files at the launch, which macOS hands over as it finishes launching,
+        // before the window, opened with the command line's paths.
+        let mut paths = paths;
+        paths.extend(apertrust_display::take_opened_files().unwrap_or_default());
+        let (kept_window, scale) = (settings.window, settings.scale);
+        let mut app = App::with(
+            &cc.egui_ctx,
+            Parts {
+                paths,
+                keeper,
+                settings,
+                system: system_locale(),
+                recents,
+                workspaces,
+                workspace,
+                workspaces_folder: folder,
+                presets,
+                storage_folders,
+                kept,
+                launch,
+                session,
+                dialogs,
+                hardware,
+                notice,
+                present_mode,
+            },
+        );
+        // Now the window exists, in the language `App::with` set.
+        app.menus = menus::NativeMenus::install(&cc.egui_ctx, &app.shell.registry);
+        popups::install(&cc.egui_ctx);
+        // The window given the other's size and place where the start turned out otherwise.
+        if app.start.shown != built_start
+            && let Some(window) = cc.winit_window()
+        {
+            let starts = app.start.shown;
+            let placement = if starts {
+                start_placement(&kept_window, scale)
+            } else {
+                kept_window
+            };
+            reshape(&cc.egui_ctx, window, &placement, starts);
+            if !starts {
+                app.start.settling = Some(start::SIZE * scale);
+            }
+        }
+        // Finder's files, at the launch and later, and a click on the Dock icon wake the app
+        // as they come.
+        let ctx = cc.egui_ctx.clone();
+        apertrust_display::on_opened_files(move || ctx.request_repaint());
+        let ctx = cc.egui_ctx.clone();
+        apertrust_display::on_reopen(move || ctx.request_repaint());
+        app
+    }
+
+    /// The app made of `parts` in `ctx`, needing no window, render state or device
+    /// (decision 120): as `parts.settings` left it, before its first frame, opening
+    /// `parts.paths` once they have been looked at, and whether it starts as the start
+    /// window, nothing being open or to open. The Tools panel shows the workspace the
+    /// settings name, on the tab the recents' `state.toml` kept for it, and View ›
+    /// Workspace lists the workspaces, as read. It keeps the session's log while settings
+    /// say so. The launch says whether it reopens what was open last, how it restarts, and
+    /// what a start that did not finish has it say. The tests make their app here.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "App and Shell made once, field by field; shorter as #893 gives each concept one owner"
+    )]
+    fn with(ctx: &egui::Context, parts: Parts) -> App {
+        let Parts {
+            paths,
+            keeper,
+            settings,
+            system,
+            recents,
+            workspaces,
+            workspace,
+            workspaces_folder,
+            presets,
+            storage_folders,
+            kept,
+            launch,
+            session,
+            dialogs,
+            hardware,
+            notice,
+            present_mode,
+        } = parts;
+        keep_log(&kept, &settings.log);
+        let ask = &apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
+        let discard = &settings::registry::HISTORY_ASK_BEFORE_DISCARD;
+        // Whether each recent entry is there, asked as the window shows, off this thread,
+        // so a slow share never holds a frame; again as it gains the focus and as
+        // Collections comes into sight.
+        let mut recents = recents;
+        recents.check();
+        let base = Shell::listing(&settings, system, ctx.os(), workspaces);
+        let mut shell = Shell {
+            workspace: shell::workspace::WorkspaceView {
+                files: workspaces_folder.map_or_else(layout::Files::nowhere, |folder| {
+                    // A newer build's file found while the window rests: a frame to say so.
+                    let ctx = ctx.clone();
+                    layout::Files::waking(folder, move || ctx.request_repaint())
+                }),
+                given: keeper.overridden(&settings::registry::WORKSPACE),
+                show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
+                ..base.workspace
+            },
+            overwrite: alerts::Question::overwrite(
+                settings.ask_before_overwrite,
+                keeper.overridden(ask),
+            ),
+            discard: alerts::Question::discard(
+                settings.ask_before_discard,
+                keeper.overridden(discard),
+            ),
+            recents,
+            presets,
+            panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
+            style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
+            import: shell::tasks::ImportState {
+                given: (apertrust_library::import::settings::registry::ALL.iter())
+                    .copied()
+                    .chain([
+                        &settings::registry::IMPORT_PLACE
+                            as &dyn apertrust_base::settings::Declared,
+                        &settings::registry::IMPORT_FOLDER,
+                    ])
+                    .filter(|declared| keeper.overridden(*declared))
+                    .map(|declared| declared.id().to_owned())
+                    .collect(),
+                ..base.import
+            },
+            ..base
+        };
+        // On the tab last shown in it, which the recents' `state.toml` keeps.
+        shell.open_workspace(workspace);
+        // Its settings `--conf` gives for this run drawn read-only, and kept by its ↺.
+        let given = apertrust_export::settings::registry::ALL
+            .iter()
+            .filter(|declared| keeper.overridden(**declared))
+            .map(|declared| declared.id().to_owned());
+        let mut export = export::Export::new(shell.kept_export.clone())
+            .alerts(dialog_host::platform::shows_alerts(ctx.os()))
+            .given(given);
+        // The person's Export presets, so the Summary names the one in use (decision 106).
+        if let Some(folder) = shell.presets.folder(export::ID) {
+            export.set_presets(presets::read_settings(&folder, export::ID));
+        }
+        // The Metadata tool's view, its settings `--conf` gives kept by ＋ and its presets.
+        let given = apertrust_tools::settings::registry::ALL
+            .iter()
+            .filter(|declared| declared.id().starts_with("metadata."))
+            .filter(|declared| keeper.overridden(**declared))
+            .map(|declared| declared.id().to_owned());
+        let metadata = metadata::Metadata::new(shell.kept_metadata.clone()).given(given);
+        prepare(ctx, &shell, settings.scale);
+        let Launch {
+            reopen_last,
+            restart,
+            run: _,
+            marker,
+            hand_offs,
+            began,
+        } = launch;
+        let places = export::places();
+        let tools = apertrust_tools::TOOLS;
+        let cache_limit = keeper.cache_limit();
         // The setting of the thumbnails of photos with no edit, before any is asked for.
         let raw_thumbnails = keeper.raw_thumbnails();
         session.send(Command::Library(LibraryCommand::RawThumbnails(
@@ -1853,7 +1937,7 @@ impl App {
             handed_off: false,
             resize: None,
             keeper,
-            menus,
+            menus: None,
             asking: None,
             drops: dropped::Drops::default(),
             opened: dropped::Drops::default(),
@@ -1906,20 +1990,18 @@ impl App {
             window_min: WindowMin::default(),
             extent_before: None,
         };
-        // The command line's paths, Finder's files at the launch, which macOS hands over as
-        // it finishes launching, before the window, and the paths second starts handed over
-        // meanwhile win over what was open last, looked at as a drop's are once the window
-        // shows, together; any that come later open over them (decision 89).
+        // The paths to open, the command line's and Finder's at the launch, and the paths
+        // second starts handed over meanwhile win over what was open last, looked at as a
+        // drop's are once the window shows, together; any that come later open over them
+        // (decision 89).
         // The cards coming in watched from the start, Import…'s mark (decision 85).
         app.follow_cards(false);
-        let mut paths = paths;
-        paths.extend(apertrust_display::take_opened_files().unwrap_or_default());
         app.join = instance::Join::new(paths, began, instance::Join::platform());
         if let Some(inbox) = hand_offs {
-            let ctx = cc.egui_ctx.clone();
-            inbox.wake_with(move || ctx.request_repaint());
+            let wake = ctx.clone();
+            inbox.wake_with(move || wake.request_repaint());
             app.hand_offs = Some(inbox);
-            app.take_hand_offs(&cc.egui_ctx, None);
+            app.take_hand_offs(ctx, None);
         }
         if !app.join.pending() {
             let session = &app.session;
@@ -1927,30 +2009,9 @@ impl App {
             let last = app.shell.recents.last();
             app.reopening = reopen(last, reopen_last, &mut app.mirror, send);
         }
-        // With nothing to open, the start window in place of the main window; the window
-        // given the other's size and place where the start turned out otherwise.
+        // With nothing to open, the start window in place of the main window.
         let looking = app.opened.looking() || app.join.pending();
-        let starts = shows_start(opened(&app.mirror), looking, false, false);
-        app.start.shown = starts;
-        if starts != built_start
-            && let Some(window) = cc.winit_window()
-        {
-            let placement = if starts {
-                start_placement(&settings.window, settings.scale)
-            } else {
-                settings.window
-            };
-            reshape(&cc.egui_ctx, window, &placement, starts);
-            if !starts {
-                app.start.settling = Some(start::SIZE * settings.scale);
-            }
-        }
-        // Finder's files, at the launch and later, and a click on the Dock icon wake the app
-        // as they come.
-        let ctx = cc.egui_ctx.clone();
-        apertrust_display::on_opened_files(move || ctx.request_repaint());
-        let ctx = cc.egui_ctx.clone();
-        apertrust_display::on_reopen(move || ctx.request_repaint());
+        app.start.shown = shows_start(opened(&app.mirror), looking, false, false);
         app
     }
 
