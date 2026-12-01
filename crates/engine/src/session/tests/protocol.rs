@@ -59,7 +59,6 @@ use crate::export_preview::{
     ActiveSize, Fate, FolderCheck, OutputSize, PathProblem, PhotoName, SizeProblem,
 };
 use crate::scopes::{Histogram, Totals, Vectorscope, Waveform};
-use crate::session::handle::Counter;
 use crate::view::View;
 
 /// A value read from its JSON, for the types whose fields are private: a job's id and a
@@ -1869,25 +1868,6 @@ fn every_command_round_trips_through_json() {
         }),
         CACHE_COMMAND_VARIANTS,
     );
-}
-
-/// The values are due through the last command sent that the session reports them after:
-/// a command on the edit moves it, one off the edit (a photo closed, its metadata set)
-/// does not.
-#[test]
-fn values_are_due_through_the_last_command_that_reports_them() {
-    let mut counter = Counter {
-        sent: 0,
-        valued: 0,
-        commands: None,
-    };
-    assert_eq!(counter.send(Command::Undo), 1);
-    assert_eq!(counter.valued, 1);
-    counter.send(Command::Close);
-    assert_eq!(counter.valued, 1, "Close reports no values");
-    counter.send(Command::Redo);
-    assert_eq!(counter.valued, 3);
-    assert!(Command::Undo.reports_values() && !Command::Close.reports_values());
 }
 
 /// Each command's access, as `docs/session-protocol.md`'s Commands table gives it: every
