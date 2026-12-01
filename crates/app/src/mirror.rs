@@ -75,6 +75,7 @@ use crate::scopes::Scopes;
 
 pub mod pending;
 use pending::Pending;
+mod export_preview;
 mod selection;
 use selection::{Ask, Asked};
 
@@ -652,20 +653,6 @@ impl Mirror {
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
-    }
-
-    /// The Export tool was shown, or the photo changed, and it asked for the preview
-    /// numbered `number`: an answer to an earlier command is from an earlier showing.
-    pub fn previews_from(&mut self, number: u64) {
-        self.export_floor = number;
-    }
-
-    /// What makes the Export tool's preview stale while its photo and settings stay: a
-    /// change of the photo's history or of its Metadata fields and copy, which file names
-    /// take, the photo becoming live, which gives its output size, or the end of an
-    /// export, whose files are then there. It only grows.
-    pub fn preview_generation(&self) -> u64 {
-        self.edit_changes + self.jobs.exports_ended()
     }
 
     /// Shows `pending`, sent as command `number`, until a report includes it. Only this
