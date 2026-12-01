@@ -162,7 +162,9 @@ pub use apertrust_tools::{
 };
 use apertrust_tools::{Controls, Moment, ProcessingTool};
 
-use crate::compute::{ComputeError, GpuImage, POLL_INTERVAL};
+#[cfg(test)]
+use crate::compute::ComputeError;
+use crate::compute::{GpuImage, POLL_INTERVAL};
 use crate::detail::Results;
 use crate::edit::{self, Edit, EditError, Held, panic_message};
 use crate::export_job::Numbering;
@@ -183,7 +185,6 @@ pub use crate::picker::{
 #[cfg(test)]
 use crate::pipeline;
 use crate::pipeline::{Kernels, Limits, Pipeline};
-use crate::scopes::Meter;
 pub use crate::scopes::{Graphs, Reading};
 use crate::sidecar::{self, Stamp};
 pub use crate::sidecar::{Entry, Parked, ViewOnly, tool_entry, tool_values};
@@ -1092,23 +1093,6 @@ impl Engine {
         self.guarded(|engine| engine.take_stage(stage))
     }
 
-    /// The scopes' readings that have arrived, never waiting.
-    fn scopes(&mut self) -> Vec<Event> {
-        if !self.scopes.reading() {
-            return Vec::new();
-        }
-        let mut readings = Vec::new();
-        let (polled, error) = self.caught(|engine| match &mut engine.scopes.meter {
-            Some(meter) => meter.poll(&engine.gpu, &mut readings),
-            None => Ok(()),
-        });
-        let mut events: Vec<Event> = readings.into_iter().map(Event::Scopes).collect();
-        if let Some(error) = polled.err().map(|e| e.to_string()).or(error) {
-            self.scopes.fail(error, &mut events);
-        }
-        events
-    }
-
     /// Runs `work`, the GPU's errors on this thread becoming events rather than the
     /// panics wgpu makes of them.
     fn guarded(&mut self, work: impl FnOnce(&mut Self) -> Vec<Event>) -> Vec<Event> {
@@ -1153,33 +1137,6 @@ impl Engine {
         let errors = [validation.pop(), memory.pop()].map(pollster::block_on);
         let error = errors.into_iter().flatten().next();
         (result, error.map(|error| error.to_string()))
-    }
-
-    /// Counts the frame in `buffer`, of `size` pixels, for the scopes, if a client asks
-    /// for them, in a submission of its own after the frame's copy. A meter that cannot be
-    /// made, or a count the GPU refuses, turns the scopes off, never the frame.
-    fn count(
-        &mut self,
-        buffer: &wgpu::Buffer,
-        size: [u32; 2],
-        through: u64,
-        events: &mut Vec<Event>,
-    ) {
-        let (Some(graphs), false) = (self.scopes.graphs, self.scopes.failed) else {
-            return;
-        };
-        let (counted, error) = self.caught(|engine| -> Result<(), ComputeError> {
-            if engine.scopes.meter.is_none() {
-                engine.scopes.meter = Some(pollster::block_on(Meter::new(&engine.gpu))?);
-            }
-            if let Some(meter) = &mut engine.scopes.meter {
-                meter.measure_buffer(&engine.gpu, buffer, size, graphs, through);
-            }
-            Ok(())
-        });
-        if let Some(error) = counted.err().map(|e| e.to_string()).or(error) {
-            self.scopes.fail(error, events);
-        }
     }
 
     /// Drops the photo and everything rendered from it, unsaved, with the readings of its
