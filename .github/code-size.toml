@@ -272,19 +272,3 @@ reason = "Its tests to move into testing/tests.rs; by #897"
 [[inline-tests]]
 path = "crates/tools/src/utility.rs"
 reason = "Its tests to move into utility/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/ui/src/guides.rs"
-reason = "Its tests to move into guides/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/ui/src/i18n.rs"
-reason = "Its tests to move into i18n/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/ui/src/icons.rs"
-reason = "Its tests to move into icons/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/ui/src/theme.rs"
-reason = "Its tests to move into theme/tests.rs; by #897"
