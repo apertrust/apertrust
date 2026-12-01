@@ -17,8 +17,6 @@
 //! The session's tests' harness, `Driven`, a session started on the synthetic photo, and the
 //! helpers several of the tests' files use.
 
-use std::io;
-
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::grain::Grain;
@@ -480,32 +478,6 @@ pub(super) fn direct(
 pub(super) fn slot_of(path: &Path, size: u32) -> Vec<u8> {
     let fingerprint = sidecar::read_fingerprint(path).expect("the raw's fingerprint");
     library::thumbnail_slot(&fingerprint, library::thumbnail_copy(path).as_deref(), size)
-}
-
-/// A photo's path in a folder of the test's own, emptied first.
-pub(super) fn scratch(name: &str) -> PathBuf {
-    let directory =
-        std::env::temp_dir().join(format!("apertrust-session-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory).unwrap();
-    directory.join("synthetic.ARW")
-}
-
-/// Removes `path`'s folder, trying again for a while should a write still under way,
-/// the edit writer's temporary file beside the edit, land in it meanwhile.
-pub(super) fn remove(path: &Path) {
-    let folder = path.parent().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        match std::fs::remove_dir_all(folder) {
-            Ok(()) => return,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return,
-            Err(_) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            Err(error) => panic!("removing {}: {error}", folder.display()),
-        }
-    }
 }
 
 /// Sample's method lists camera only on a photo that records an exposure bias.
