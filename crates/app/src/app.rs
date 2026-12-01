@@ -22,6 +22,7 @@ mod alerts;
 pub(crate) mod browser;
 pub(crate) mod cards;
 mod cursors;
+pub(crate) mod dialogs;
 pub(crate) mod edit;
 mod export;
 mod hand_offs;
