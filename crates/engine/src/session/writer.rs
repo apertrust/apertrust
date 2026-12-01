@@ -44,11 +44,11 @@ use crate::sidecar::{self, Stamp};
 /// `apertrust-cli edit` writes ([`Writer::write_over`], decision 109). Each file keeps its own
 /// generation, so a write is dropped only for its own file's sake.
 pub(super) struct Writer {
-    pub(super) jobs: Option<mpsc::Sender<Order>>,
+    jobs: Option<mpsc::Sender<Order>>,
     state: Arc<(Mutex<Writes>, Condvar)>,
     /// The live photo's sidecar as last read or written, apart from `state`, which a write
     /// takes only once it is done.
-    pub(super) files: Arc<Mutex<Files>>,
+    files: Arc<Mutex<Files>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -70,7 +70,7 @@ impl Reads {
 }
 
 /// What the writer is asked, in order.
-pub(super) enum Order {
+enum Order {
     Write(Job),
     /// Write a photo that is not live over its sidecar as read, once the writes before are
     /// done.
@@ -92,19 +92,19 @@ pub(super) enum Order {
 }
 
 /// One edit to write: its file, its XMP, and how many commands it includes.
-pub(super) struct Job {
-    pub(super) path: PathBuf,
-    pub(super) xml: String,
-    pub(super) through: u64,
+struct Job {
+    path: PathBuf,
+    xml: String,
+    through: u64,
     /// Whether the file holds it already, as the edit a cancelled gesture puts back
     /// (decision 42): reported saved, and written only after a failed write.
-    pub(super) held: bool,
+    held: bool,
     /// Its file's generation as it was handed over ([`Files::generation`]): one handed
     /// before a newer file of it was taken in, or before its photo was watched or left, is
     /// dropped unwritten.
-    pub(super) generation: u64,
+    generation: u64,
     /// What the file holds once it is written, which a newer file is then compared with.
-    pub(super) base: Arc<history::Base>,
+    base: Arc<history::Base>,
 }
 
 #[derive(Default)]
@@ -136,7 +136,7 @@ pub(super) struct Files {
     /// `None` where there was no file: a write finding another first writes nothing. Held
     /// as it was until the session takes a newer file in, so a newer file it could not read
     /// is never written over.
-    pub(super) known: Option<(PathBuf, Option<Stamp>)>,
+    known: Option<(PathBuf, Option<Stamp>)>,
     /// What it holds as the session last read it or the writer last wrote it.
     base: Arc<history::Base>,
     /// Each file's generation, kept by file (decision 109), raised as its photo is watched
@@ -151,7 +151,7 @@ pub(super) struct Files {
 
 impl Files {
     /// The file at `path`'s generation, 0 for one never raised.
-    pub(super) fn generation(&self, path: &Path) -> u64 {
+    fn generation(&self, path: &Path) -> u64 {
         self.generations.get(path).copied().unwrap_or_default()
     }
 
@@ -163,7 +163,7 @@ impl Files {
 
 /// A write over a sidecar as it was read (decision 109), of a photo that is not live: made
 /// only where the file still has the stamp `read`, `None` for no file, answered on `answer`.
-pub(super) struct WriteOver {
+struct WriteOver {
     path: PathBuf,
     xml: String,
     read: Option<sidecar::FileStamp>,
@@ -732,7 +732,7 @@ fn write_edits(
 /// metadata could not be read after the rename. Read again from the path, another
 /// program's file put there in that instant would be taken for this one's: a window of
 /// the same kind as the one around the rename (`docs/library.md`, Comparing two copies).
-pub(super) fn written_stamp(path: &Path, read: Option<Stamp>) -> Option<Stamp> {
+fn written_stamp(path: &Path, read: Option<Stamp>) -> Option<Stamp> {
     read.or_else(|| {
         #[cfg(test)]
         slow_stamp(path);
@@ -745,7 +745,7 @@ pub(super) fn written_stamp(path: &Path, read: Option<Stamp>) -> Option<Stamp> {
 #[cfg(test)]
 type SlowStamp = (PathBuf, mpsc::Sender<()>, mpsc::Receiver<()>);
 #[cfg(test)]
-pub(super) static SLOW_STAMPS: Mutex<Vec<SlowStamp>> = Mutex::new(Vec::new());
+static SLOW_STAMPS: Mutex<Vec<SlowStamp>> = Mutex::new(Vec::new());
 
 /// Holds the writer as it looks at `path` for its stamp, where a test asked it to, until
 /// the test lets it go.
