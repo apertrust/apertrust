@@ -16,7 +16,8 @@
 
 //! The fixtures the tests of the Tools panel's files share: a processing tool's section
 //! drawn as the app draws it, its values changed as the mirror shows them, and its
-//! state as the session reports it on the sample photo.
+//! state as the session reports it on the sample photo; and Exposure's picker reading,
+//! which the pickers' tests share with them.
 
 use crate::mirror::pending::{Pending, values};
 use crate::testing::actions::registry;
@@ -461,4 +462,37 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
         );
     harness.run();
     harness
+}
+
+/// The reading of Exposure's picker whose pick showed an input of L 45.2 and gave a
+/// lightness of 61 back, as a picker that measures a setting does: the reference
+/// picker's, to come (decision 88).
+pub(crate) fn exposure_reading() -> apertrust_engine::session::PickerReading {
+    use apertrust_tools::pick::{Patch, Shown, Stats};
+    let stats = Stats {
+        mean: [0.15; 4],
+        min: [0.15; 4],
+        max: [0.15; 4],
+    };
+    apertrust_engine::session::PickerReading {
+        through: 3,
+        picker: PickerRef::Tool {
+            tool: "exposure",
+            picker: "exposure",
+        },
+        region: apertrust_engine::session::Region::Area([0.2, 0.2, 0.4, 0.4]),
+        tool: Some(apertrust_engine::session::ToolReading {
+            input: Some(stats),
+            output: None,
+            picked: Some(Shown {
+                patch: Some(Patch {
+                    srgb: [0.42; 3],
+                    lch: [45.2, 0.0, 0.0],
+                }),
+                settings: vec![("lightness", ControlValue::Number(61.0))],
+                ..Shown::default()
+            }),
+        }),
+        frame: None,
+    }
 }
