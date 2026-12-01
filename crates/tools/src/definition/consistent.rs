@@ -697,7 +697,7 @@ impl ToolDefinition {
     /// Every row in the order the panel lists them, each before the rows inside it, with
     /// where it shows: its tab, its group, its modes and the settings it follows. A lone
     /// tab draws no tab strip, so its rows show beside those before and after it.
-    pub(super) fn placed(&self) -> Vec<Placed<'static>> {
+    pub(crate) fn placed(&self) -> Vec<Placed<'static>> {
         let mut placed = Vec::new();
         let strip = self.tabs.len() > 1;
         let tabs = self.tabs.iter().enumerate();
@@ -713,28 +713,28 @@ impl ToolDefinition {
         }
         placed
     }
+}
 
-    /// The first setting that rows follow ([`Row::WhenSetting`]) but that is not sure to
-    /// show wherever they do, as two settings each among the rows the other hides; none
-    /// where every such setting shows. A setting the page lacks is no concern of this.
-    pub(crate) fn hidden_setting(&self) -> Option<&'static str> {
-        let placed = self.placed();
-        placed.iter().find_map(|Placed { row, at }| {
-            let Row::WhenSetting { setting, .. } = row else {
-                return None;
-            };
-            let its = placed.iter().find_map(|its| match its.row {
-                Row::Setting(found) if found.id == *setting => Some(&its.at),
-                _ => None,
-            })?;
-            (!its.shows_wherever(at)).then_some(*setting)
-        })
-    }
+/// The first setting that rows follow ([`Row::WhenSetting`]) but that is not sure to show
+/// wherever they do, as two settings each among the rows the other hides; none where every
+/// such setting shows. `placed` is a page's rows ([`ToolDefinition::placed`]). A setting
+/// the page lacks is no concern of this.
+pub(crate) fn hidden_setting(placed: &[Placed]) -> Option<&'static str> {
+    placed.iter().find_map(|Placed { row, at }| {
+        let Row::WhenSetting { setting, .. } = row else {
+            return None;
+        };
+        let its = placed.iter().find_map(|its| match its.row {
+            Row::Setting(found) if found.id == *setting => Some(&its.at),
+            _ => None,
+        })?;
+        (!its.shows_wherever(at)).then_some(*setting)
+    })
 }
 
 /// A row, and where its definition puts it.
-pub(super) struct Placed<'d> {
-    pub(super) row: &'d Row,
+pub(crate) struct Placed<'d> {
+    pub(crate) row: &'d Row,
     pub(super) at: Where,
 }
 

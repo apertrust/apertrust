@@ -48,7 +48,7 @@ mod setting_row;
 mod tool;
 mod widget;
 
-pub(crate) use consistent::{is_id, shows_setting};
+pub(crate) use consistent::{Placed, hidden_setting, is_id, shows_setting};
 pub use control::{Control, ControlKind, MAX_POINTS, MIN_GAP, Range, Slider, Unit, slider_step};
 pub use cursor::{CursorDef, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor};
 pub use error::{ControlError, DefinitionError};

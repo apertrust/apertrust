@@ -30,7 +30,7 @@ pub mod metadata;
 use std::collections::BTreeSet;
 
 use crate::about::WorksOn;
-use crate::definition::{is_id, shows_setting};
+use crate::definition::{Placed, hidden_setting, is_id, shows_setting};
 use crate::{
     ControlKind, DefinitionError, GroupKind, LineStart, MenuEntry, MenuItem, Place, Reset, Row,
     Section, Tab, ToolDefinition, ToolbarItem, Widget, check_menus, check_toolbar,
@@ -96,10 +96,9 @@ impl UtilityDefinition {
         if !matches!(tool.tabs, [Tab { id: None, .. }]) {
             return Err(DefinitionError::Tabs);
         }
+        let placed = tool.placed();
         let mut seen = Seen::default();
-        for rows in [tool.before, tool.tabs[0].rows, tool.after] {
-            self.check_rows(rows, &mut seen)?;
-        }
+        Self::check_rows(&placed, &mut seen)?;
         // Each id is titled once, as a title is found by its id alone.
         let mut titled_once = std::collections::BTreeSet::new();
         if let Some((id, _)) = self.titles.iter().find(|(id, _)| !titled_once.insert(*id)) {
@@ -123,7 +122,7 @@ impl UtilityDefinition {
             return Err(DefinitionError::OpensEmpty(id));
         }
         // Each setting rows follow shows wherever they do, never hidden by rows it hides.
-        if let Some(setting) = tool.hidden_setting() {
+        if let Some(setting) = hidden_setting(&placed) {
             return Err(DefinitionError::Hidden(setting));
         }
         // A utility's cursors wait for the Colour readout's design (`docs/cursors.md`).
@@ -135,9 +134,10 @@ impl UtilityDefinition {
         check_menus(tool.menus)
     }
 
-    /// Checks `rows` and the rows inside them, as [`Self::check`] says.
-    fn check_rows(&self, rows: &'static [Row], seen: &mut Seen) -> Result<(), DefinitionError> {
-        for row in rows {
+    /// Checks each of the rows `placed` lists, the page's ([`ToolDefinition::placed`]), as
+    /// [`Self::check`] says.
+    fn check_rows(placed: &[Placed], seen: &mut Seen) -> Result<(), DefinitionError> {
+        for &Placed { row, .. } in placed {
             if let Some(by) = edits(row) {
                 return Err(DefinitionError::Edits(by));
             }
@@ -174,7 +174,11 @@ impl UtilityDefinition {
                     if rows.is_empty() {
                         return Err(DefinitionError::Empty(setting));
                     }
-                    let options = match self.tool.setting(setting).map(|found| found.kind) {
+                    let found = placed.iter().find_map(|its| match its.row {
+                        Row::Setting(found) if found.id == *setting => Some(found.kind),
+                        _ => None,
+                    });
+                    let options = match found {
                         Some(ControlKind::Choice { options, .. }) => options,
                         _ => &[],
                     };
@@ -200,7 +204,6 @@ impl UtilityDefinition {
                 } => return Err(DefinitionError::UtilityAction(first.id())),
                 _ => {}
             }
-            self.check_rows(row.rows(), seen)?;
         }
         Ok(())
     }
