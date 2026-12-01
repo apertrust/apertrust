@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The app's window frame: the Toolbar as title bar, caption buttons, bands, the icon and the
-//! present mode.
+//! The app's window frame as the shell draws it: the Toolbar as title bar, caption buttons,
+//! bands and the shadow.
 
 use super::*;
 
