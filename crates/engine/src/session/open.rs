@@ -48,6 +48,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Instant;
 
 use apertrust_base::cache::THUMBNAILS;
+use apertrust_base::fs::file_name;
 use apertrust_base::jobs::{Context, Interrupted};
 use apertrust_library::ops::{self as library, Origin, RawStamp, RawThumbnails, Thumbnail};
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
@@ -232,7 +233,7 @@ impl RawFile for File {
                 (picture, size)
             }
             Err(error) => {
-                let name = sidecar::file_name(&self.path);
+                let name = file_name(&self.path);
                 tracing::debug!(target: "raw", "no embedded picture of {name}: {error}");
                 (None, None)
             }
@@ -482,7 +483,7 @@ fn since(started: Instant) -> f64 {
 }
 
 fn body(run: &Run, context: &Context<'_>, delivery: &mut Delivery) {
-    let (open, name) = (run.open, sidecar::file_name(&run.path));
+    let (open, name) = (run.open, file_name(&run.path));
     let cancelled = || context.cancelled();
     // Step 1, the rendered thumbnail; one of the photo with no edit made from the live
     // photo whatever the setting, while its raw is the one it records; one the rule made
@@ -706,7 +707,7 @@ fn edit(
     };
     // What the file names the photo by: its name, and its fingerprint (decision 53).
     let identify = |file: &mut Edits| {
-        file.photo = Some(sidecar::file_name(&run.path).into_owned());
+        file.photo = Some(file_name(&run.path).into_owned());
         if let Some(fingerprint) = fingerprint {
             file.fingerprint = Some(fingerprint.to_owned());
         }
@@ -736,12 +737,12 @@ fn edit(
             return Err(SessionError::Sidecar(sidecar::SidecarError::from(error)));
         }
     };
-    tracing::debug!(target: "pipe", "read {}", sidecar::file_name(&sidecar));
+    tracing::debug!(target: "pipe", "read {}", file_name(&sidecar));
     let start = std::time::Instant::now();
     let loaded = sidecar::from_xml_at(&xml, modified, run.operations, &run.tools, run.retired)?;
     let ms = start.elapsed().as_secs_f64() * 1e3;
     let steps = loaded.log.steps().len();
-    tracing::debug!(target: "perf", "read {}: {steps} steps in {ms:.1} ms", sidecar::file_name(&sidecar));
+    tracing::debug!(target: "perf", "read {}: {steps} steps in {ms:.1} ms", file_name(&sidecar));
     for warning in &loaded.warnings {
         tracing::warn!(target: "pipe", "{}: {warning}", sidecar.display());
     }
@@ -750,10 +751,7 @@ fn edit(
     }
     let view_only = loaded.view_only();
     if let Some(view_only) = &view_only {
-        let (name, by) = (
-            sidecar::file_name(&sidecar),
-            sidecar::writer(&view_only.build),
-        );
+        let (name, by) = (file_name(&sidecar), sidecar::writer(&view_only.build));
         tracing::warn!(target: "pipe", "view only: {name}, by {by}");
     }
     read.clocks = loaded.clocks().to_vec();
@@ -846,7 +844,7 @@ impl Engine {
             return events;
         };
         let (open, started, path) = (opening.open, opening.started, opening.path.clone());
-        let name = sidecar::file_name(&path);
+        let name = file_name(&path);
         let failure = match stage {
             Stage::Read { read: Ok(read), .. } => {
                 let photo = self.install(*read, open);

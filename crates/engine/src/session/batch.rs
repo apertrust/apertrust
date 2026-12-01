@@ -46,6 +46,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
+use apertrust_base::fs::file_name;
 use apertrust_library::clock::wall_clock;
 use apertrust_library::fields::{self as library_fields, FieldChange, Fields};
 use apertrust_library::listing;
@@ -179,7 +180,7 @@ impl Owned {
     fn batched(&self) -> Batched {
         match &self.applied {
             Applied::Style { name, .. } => Batched::Style(name.clone()),
-            Applied::Copied { from } => Batched::Edit(sidecar::file_name(from).into_owned()),
+            Applied::Copied { from } => Batched::Edit(file_name(from).into_owned()),
         }
     }
 
@@ -1297,7 +1298,7 @@ fn job(run: Run) -> Job {
     let description = match &pending.change {
         Change::Style(style) => match &style.applied {
             Applied::Style { name, .. } => format!("{kind} {name}"),
-            Applied::Copied { from } => format!("{kind} {}", sidecar::file_name(from)),
+            Applied::Copied { from } => format!("{kind} {}", file_name(from)),
         },
         Change::Rate(change) => format!("{kind} {change:?}"),
         Change::Metadata(set) => format!("{kind} {}", set.properties().join(", ")),
@@ -1363,9 +1364,7 @@ fn named(message: Message, pending: &Pending) -> Message {
     match &pending.change {
         Change::Style(style) => match &style.applied {
             Applied::Style { name, .. } => message.with("style", name.as_str()),
-            Applied::Copied { from } => {
-                message.with("photo", sidecar::file_name(from).into_owned())
-            }
+            Applied::Copied { from } => message.with("photo", file_name(from).into_owned()),
         },
         Change::Rate(_) => message,
         Change::Metadata(set) => match &set.properties()[..] {
@@ -1392,7 +1391,7 @@ fn body(run: &Run, context: &Context<'_>) -> Result<(), Failure> {
         if pending.to_come(&sidecar::path_for(photo)).is_none() {
             continue;
         }
-        let name = sidecar::file_name(photo).into_owned();
+        let name = file_name(photo).into_owned();
         context.set_detail(Some(
             Message::new("job-apply-style-now")
                 .with("done", done as u64)
@@ -1519,7 +1518,7 @@ fn hand_over(
     read: Option<sidecar::FileStamp>,
 ) -> Result<Handed, Interrupted> {
     // What the file names the photo by, as `apertrust-cli edit` writes it.
-    file.photo = Some(sidecar::file_name(photo).into_owned());
+    file.photo = Some(file_name(photo).into_owned());
     if let Ok(fingerprint) = sidecar::read_fingerprint(photo) {
         file.fingerprint = Some(fingerprint);
     }

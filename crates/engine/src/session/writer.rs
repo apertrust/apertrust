@@ -530,7 +530,7 @@ fn write_over(over: WriteOver, shared: &(Mutex<Writes>, Condvar), files: &Mutex<
         generation,
         answer,
     } = over;
-    let name = sidecar::file_name(&path);
+    let name = apertrust_base::fs::file_name(&path);
     let current = (files.lock().unwrap_or_else(PoisonError::into_inner)).generation(&path);
     let still = || -> io::Result<bool> { Ok(sidecar::FileStamp::read(&path)? == read) };
     let changed = || {
@@ -587,7 +587,7 @@ fn write_edits(
     ) in writes
     {
         let start = Instant::now();
-        let name = sidecar::file_name(&path);
+        let name = apertrust_base::fs::file_name(&path);
         let (current, known) = {
             let files = lock_files();
             let known =

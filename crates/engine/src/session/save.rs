@@ -21,6 +21,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use apertrust_base::fs::file_name;
 use apertrust_library::fields::FieldEntry;
 use apertrust_library::ops as library;
 use apertrust_tools::Moment;
@@ -262,7 +263,7 @@ impl Engine {
         if let Some(taking) = &mut self.seams.taking {
             taking();
         }
-        let name = sidecar::file_name(&open.sidecar.path).into_owned();
+        let name = file_name(&open.sidecar.path).into_owned();
         let (modified, stamp) = (snapshot.changed(), snapshot.stamp());
         let existed = stamp.is_some();
         let loaded = match snapshot.xml() {

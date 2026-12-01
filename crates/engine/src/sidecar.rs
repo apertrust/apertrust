@@ -72,7 +72,6 @@ use apertrust_tools::{
 };
 use thiserror::Error;
 
-pub(crate) use apertrust_base::fs::file_name;
 pub(crate) use apertrust_library::sidecar::writer;
 use apertrust_library::sidecar::{self as text, Document, FIRST_COPY, VirtualCopy};
 pub use apertrust_library::sidecar::{
