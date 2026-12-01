@@ -27,7 +27,7 @@ use crate::testing::actions::{PLATFORMS, everything};
 fn every_action_s_name_exists_in_every_language() {
     for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
         let tr = Translator::new(locale);
-        for action in &ACTIONS {
+        for action in ACTIONS {
             assert!(
                 tr.has(action.message),
                 "{} lacks {} for {}",

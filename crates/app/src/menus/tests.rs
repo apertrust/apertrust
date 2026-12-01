@@ -265,7 +265,7 @@ fn every_item_is_a_declared_action_placed_once_and_never_held() {
 fn every_action_is_placed_or_left_out_on_purpose() {
     for os in PLATFORMS {
         let ids = placed(os);
-        for action in &ACTIONS {
+        for action in ACTIONS {
             let placed = ids.contains(&action.id);
             let off_mac = os != OperatingSystem::Mac && MAC_ONLY.contains(&action.id);
             let left_out = LEFT_OUT.contains(&action.id) || off_mac;
