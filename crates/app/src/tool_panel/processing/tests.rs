@@ -18,8 +18,9 @@ use super::{Page, label_value, section, slider_row};
 use crate::mirror::pending::{Pending, control, control_mut};
 use crate::testing::actions::registry;
 use crate::testing::tool_panel::{
-    GRAPH, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along, camera_photo, on_photo, panel,
-    report_availability, set, shape, toned, twin_views, untouched, vignetting,
+    GRAPH, LOCAL_CONTRAST, LocalContrast, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along,
+    camera_photo, on_photo, panel, report_availability, set, shape, toned, twin_views, untouched,
+    vignetting,
 };
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
@@ -40,10 +41,7 @@ use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
-use apertrust_tools::{
-    ChoiceStyle, ControlKind, ProcessingDefinition, ProcessingTool, Reset, Row, Slider,
-    ToolDefinition,
-};
+use apertrust_tools::{ControlKind, ProcessingDefinition, ProcessingTool, Row, Slider};
 use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, translator};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
@@ -1425,127 +1423,6 @@ fn a_coordinate_resets_and_keeps_as_a_control() {
     );
 }
 
-/// A page as local contrast draws one, for the paths no built tool takes yet:
-/// `sigma_r` under its own label with the bilateral grid and under Highlights with the
-/// local Laplacian filter, and the mask display after every tab's rows. It binds
-/// nothing; its words are its message ids.
-struct LocalContrast;
-
-static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "bilat",
-        tabs: &[
-            apertrust_tools::Tab {
-                id: Some("main"),
-                rows: &[
-                    Row::Choice {
-                        control: "mode",
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                    Row::When {
-                        control: "mode",
-                        is: &["bilateral"],
-                        rows: &[Row::Slider(Slider::new("sigma_r"))],
-                    },
-                    Row::When {
-                        control: "mode",
-                        is: &["laplacian"],
-                        rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
-                    },
-                ],
-            },
-            apertrust_tools::Tab {
-                id: Some("detail"),
-                rows: &[Row::Slider(Slider::new("detail"))],
-            },
-        ],
-        before: &[],
-        after: &[Row::Toggle {
-            control: "mask",
-            end: &[],
-        }],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
-    version: 1,
-    layers: true,
-    auto: false,
-    switched: false,
-    always_on: false,
-    copy_safe: true,
-    in_styles: false,
-    publishes: &[],
-    controls: &[
-        apertrust_tools::Control {
-            id: "mode",
-            kind: ControlKind::Choice {
-                options: &["bilateral", "laplacian"],
-                default: 0,
-                unported: &[],
-            },
-            unit: None,
-            unported: false,
-        },
-        apertrust_tools::Control {
-            id: "sigma_r",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 1.0,
-                step: 0.01,
-                default: 0.5,
-            },
-            unit: None,
-            unported: false,
-        },
-        apertrust_tools::Control {
-            id: "detail",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 1.0,
-                step: 0.01,
-                default: 0.0,
-            },
-            unit: None,
-            unported: false,
-        },
-        apertrust_tools::Control {
-            id: "mask",
-            kind: ControlKind::Bool { default: false },
-            unit: None,
-            unported: false,
-        },
-    ],
-    preset_rows: &[],
-    views: &[],
-    pickers: &[],
-    facts: None,
-};
-
-impl ProcessingTool for LocalContrast {
-    fn definition(&self) -> &'static ProcessingDefinition {
-        &LOCAL_CONTRAST
-    }
-
-    fn owns(&self) -> &'static [apertrust_tools::Owned] {
-        &[]
-    }
-
-    fn bind(
-        &self,
-        _: &apertrust_tools::ToolValues,
-        _: &apertrust_plugin::ImageContext,
-        _: &apertrust_tools::Base,
-    ) -> Vec<apertrust_tools::Setting> {
-        Vec::new()
-    }
-}
-
 #[test]
 fn a_control_under_another_label_in_each_mode_shows_each_mode_s_words() {
     LOCAL_CONTRAST.check().unwrap();
@@ -1588,26 +1465,6 @@ fn a_control_under_another_label_in_each_mode_shows_each_mode_s_words() {
             done: true,
         })
     );
-}
-
-#[test]
-fn a_row_after_every_tab_s_shows_whichever_tab_is_open() {
-    let mut harness = panel(&LocalContrast, untouched(&LocalContrast));
-    harness.run();
-    let mask = "tool-bilat-control-mask-full";
-    harness.get_by_role_and_label(Role::Switch, mask);
-    harness
-        .get_by_role_and_label(Role::Tab, "tool-bilat-tab-detail")
-        .click();
-    harness.run();
-    harness.run();
-    harness.get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full");
-    // After the tab's rows, as the tone equalizer's mask display.
-    let detail = harness
-        .get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full")
-        .rect();
-    let below = harness.get_by_role_and_label(Role::Switch, mask).rect();
-    assert!(below.top() >= detail.bottom(), "{below:?} after {detail:?}");
 }
 
 #[test]
