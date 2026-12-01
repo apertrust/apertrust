@@ -759,10 +759,6 @@ fn asker_open(asker: Option<&std::rc::Rc<std::cell::Cell<bool>>>) -> bool {
     asker.is_none_or(|open| open.get())
 }
 
-/// The Toolbar's actions that go under » last as it narrows, after the status words; a
-/// tool's items go first, the app's own after them (decision 92).
-const TOOLBAR_LAST: [ActionId; 2] = [ActionId::UNDO, ActionId::REDO];
-
 /// The viewer bar's zoom menu entries that are actions too, whose keys they show.
 const ZOOM_MENU: [(ViewerBarAction, ActionId); 5] = [
     (ViewerBarAction::Zoom(Zoom::Small), ActionId::ZOOM_SMALL),
@@ -5304,23 +5300,6 @@ fn customise_dialog<R>(
     dialog.inner
 }
 
-/// What screen readers hear of an item of `list` added or moved to `at` (decision 92), the
-/// message `message`: "Undo moved after Redo, 5 of 15", or to the start.
-fn placed_words(ctx: &egui::Context, message: &str, list: &[&'static str], at: usize) -> String {
-    let words = translator(ctx);
-    let mut args = apertrust_ui::i18n::Args::new();
-    args.set("item", menus::add_words(&words, list[at]));
-    args.set("at", at + 1);
-    args.set("of", list.len());
-    match at.checked_sub(1).map(|before| list[before]) {
-        Some(before) => {
-            args.set("after", menus::add_words(&words, before));
-            words.text_with(message, Some(&args))
-        }
-        None => words.text_with(&format!("{message}-start"), Some(&args)),
-    }
-}
-
 /// The context menu `opened` this frame, if any, as the popup `id`, built from `keymap` and
 /// `state` (`menus::context`), and the action of the item chosen in it.
 ///
@@ -6586,45 +6565,6 @@ fn view_only_words(mirror: &Mirror, words: &Translator) -> Option<String> {
         PhotoState::Open(photo) => (photo.view_only.as_ref()).map(|v| view_only_notice(words, v)),
         _ => None,
     }
-}
-
-/// The name `tab` shows, in the interface's language: a tab a build knows by its message,
-/// one of a person's own as its file writes it.
-fn tab_name(ctx: &egui::Context, tab: &layout::Tab) -> String {
-    match &tab.title {
-        layout::Title::Message(message) => tr(ctx, message),
-        layout::Title::Own(title) => title.clone(),
-    }
-}
-
-/// What the dot on the Tools panel's ⋮ says while the hidden processing tools `changing`
-/// change the photo, in the interface's language: "Hidden tools change this photo:
-/// Exposure, Vignetting" (decision 96).
-fn hidden_change(ctx: &egui::Context, changing: &[&'static str]) -> String {
-    let words = translator(ctx);
-    let names: Vec<String> = changing
-        .iter()
-        .map(|tool| words.text(&apertrust_tools::messages::title(tool)))
-        .collect();
-    let mut args = apertrust_ui::i18n::Args::new();
-    // A comma between the names, as each of the four languages writes a list.
-    args.set("tools", names.join(", "));
-    words.text_with("tools-panel-hidden-change", Some(&args))
-}
-
-/// Whether something other than Find Tool…'s field has the keys this frame, so Escape is
-/// its own (decision 96): an open list or menu, a text field below the field, a value
-/// field in a tool found, or a widget outside the Tools panel, `panel`, as a tool found's
-/// picker on the photo, so the search stays open while that tool is used.
-fn inner_keys(ctx: &egui::Context, panel: egui::Rect) -> bool {
-    let field = components::FindBar::field_id();
-    let focused = ctx.memory(|m| m.focused());
-    let outside = focused
-        .filter(|id| *id != field)
-        .and_then(|id| ctx.read_response(id))
-        .is_some_and(|widget| !panel.contains_rect(widget.rect));
-    let text = ctx.text_edit_focused() && focused != Some(field);
-    popup::any_open(ctx) || text || outside
 }
 
 /// Whether `tab` holds History alone, which draws its header at the tab's top

@@ -17,6 +17,7 @@
 //! The tools' layout: hidden tools, moves, the tools' options and Add Tool.
 
 use super::*;
+use crate::shell::workspace::hidden_change;
 
 /// Show Hidden Tools (decision 96): a checked action, kept app-wide in settings; on,
 /// the Hidden tab shows last and is chosen, holding the workspace's hidden tools; off,
