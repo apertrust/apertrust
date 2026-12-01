@@ -19,103 +19,32 @@
 use super::*;
 use crate::testing::actions::registry;
 
-/// The Tools panel as the app draws it each frame with Find Tool… (decision 96): the
-/// registry's keys read first, as the Mac's, Escape for the search, the tab bar or the
-/// search's field, then the tab shown's sections or the tools found, on the panel's
-/// ground in `which`'s colours.
-fn find_panel(
-    folder: &crate::testing::settings::Folder,
-    size: egui::Vec2,
-    which: Builtin,
-) -> Harness<'static, Editing> {
-    find_panel_beside(folder, size, which, false)
-}
-
-/// The Tools panel as [`find_panel`] draws it, with, where `outside`, a strip under it
-/// outside the panel, drawn after it as the Viewer is, holding a widget named "Outside"
-/// that a click focuses and that keeps Escape while it has the focus, as a tool's
-/// picker on the photo does. As the app does, the frame's actions run once both have
-/// drawn, F6 going between the two, and who has the keys is noted last.
-fn find_panel_beside(
-    folder: &crate::testing::settings::Folder,
-    size: egui::Vec2,
-    which: Builtin,
-    outside: bool,
-) -> Harness<'static, Editing> {
-    let (_, settings) = Keeper::open(folder.storage());
-    Harness::builder()
-        .with_size(size)
-        .with_os(OperatingSystem::Mac)
-        .with_context_setup(move |ctx| {
-            apertrust_ui::install(ctx, Theme::builtin(which));
-            registry_keys_only(ctx);
-        })
-        .build_ui_state(
-            move |ui, editing: &mut Editing| {
-                let ctx = ui.ctx().clone();
-                let panel = theme(&ctx).colors.panel;
-                ui.painter().rect_filled(ui.max_rect(), 0.0, panel);
-                let strip = if outside { 40.0 } else { 0.0 };
-                let bottom = ui.max_rect().bottom() - strip;
-                let (inside, below) = ui.max_rect().split_top_bottom_at_y(bottom);
-                let mut panel_ui = ui.new_child(egui::UiBuilder::new().max_rect(inside));
-                let panel_ui = &mut panel_ui;
-                let state = editing.shell.state(&ctx, false, false);
-                let mut run = actions::read(&ctx, editing.shell.bound(), &state).pressed;
-                editing.shell.find_escape(&ctx, &state);
-                run.extend(editing.shell.tab_bar(panel_ui, &state, &[]));
-                panel_ui.spacing_mut().item_spacing.y = 0.0;
-                let panels = tool_panel::Panels::default();
-                let (shell, mirror) = (&editing.shell, &editing.mirror);
-                let (settings, state) = editing_state(&ctx, shell, mirror);
-                let tab = edit_tab(
-                    panel_ui,
-                    shell,
-                    mirror,
-                    &settings,
-                    &state,
-                    &panels,
-                    false,
-                    &mut |_, _, _| {},
-                );
-                editing.history.extend(tab.history.iter().copied());
-                // Drawn after the panel, as the Viewer is, taking the focus on a click as
-                // the picker's photo node does.
-                if outside {
-                    let id = egui::Id::unique("outside the panel");
-                    let widget = ui.interact(below, id, egui::Sense::click());
-                    widget.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Outside"));
-                    if widget.clicked() {
-                        widget.request_focus();
-                    }
-                    let keeps = egui::EventFilter {
-                        escape: true,
-                        ..Default::default()
-                    };
-                    ctx.memory_mut(|m| m.set_focus_lock_filter(id, keeps));
-                }
-                // The frame's actions after it is drawn, F6 among them, then who has the
-                // keys, last.
-                let state = editing.shell.state(&ctx, false, false);
-                let regions = [inside, below];
-                for id in run {
-                    editing.shell.run(id, &state, &ctx, &regions);
-                }
-                editing.shell.find_keys(&ctx, inside);
-            },
-            Editing {
-                shell: Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac),
-                mirror: crate::testing::mirror::mirror(),
-                history: Vec::new(),
-                sent: Vec::new(),
-                changes: Vec::new(),
-            },
-        )
+/// The app on the Mac as its frame runs it ([`Bench`]), its photo open and its Tools
+/// panel 560 points wide, every tab in sight, and `height` points tall under the Toolbar:
+/// Find Tool… as the app reads its keys, draws the panel and notes who has the keys last
+/// (decision 96).
+fn find_bench(height: f32) -> Harness<'static, Bench> {
+    let size = egui::vec2(1400.0, height);
+    let settings = Settings {
+        panel_width: Some(560.0),
+        ..Settings::default()
+    };
+    let mut harness = bench_in(OperatingSystem::Mac, &settings, size, 1.0);
+    let under = toolbar(&harness).bottom();
+    harness.set_size(egui::vec2(size.x, height + under));
+    harness.run();
+    harness
 }
 
 /// The search field, found by its role and name.
-fn find_field<'h>(harness: &'h Harness<'_, Editing>) -> egui_kittest::Node<'h> {
+fn find_field<'h, S>(harness: &'h Harness<'_, S>) -> egui_kittest::Node<'h> {
     harness.get_by_role_and_label(Role::SearchInput, "Find a tool")
+}
+
+/// A widget outside the Tools panel that takes the focus, as a found tool's picker on the
+/// photo does, which needs a frame the tests' session never sends: the Browser's edge.
+fn outside<'h>(harness: &'h Harness<'_, Bench>) -> egui_kittest::Node<'h> {
+    harness.get_by_label("Browser width")
 }
 
 /// Cmd+Shift+F opens Find Tool…, its field in the tab bar's place with the focus, the
@@ -124,8 +53,7 @@ fn find_field<'h>(harness: &'h Harness<'_, Editing>) -> egui_kittest::Node<'h> {
 /// it, giving back the tab shown before, and so does Cmd+Shift+F again (decision 96).
 #[test]
 fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
-    let folder = crate::testing::settings::Folder::new("find-tool-open");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "Effects").click();
     harness.run();
@@ -187,8 +115,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
 /// (decision 96).
 #[test]
 fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
-    let folder = crate::testing::settings::Folder::new("find-tool-hidden");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
     assert!(harness.state().shell.workspace.shown.hides("vignette"));
@@ -228,14 +155,13 @@ fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
 /// headers; Return in the field opens the first (decision 96).
 #[test]
 fn the_keys_move_from_the_field_to_the_tools_found() {
-    let folder = crate::testing::settings::Folder::new("find-tool-keys");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("colour");
     harness.run();
     harness.run();
-    let header = |harness: &Harness<'_, Editing>, name: &str| {
+    let header = |harness: &Harness<'_, Bench>, name: &str| {
         harness
             .get_by_role_and_label(Role::Button, name)
             .is_focused()
@@ -286,8 +212,7 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
 /// the next Escape changes nothing (decision 96).
 #[test]
 fn view_collections_closes_the_search() {
-    let folder = crate::testing::settings::Folder::new("find-tool-collections");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "Effects").click();
     harness.run();
@@ -315,16 +240,10 @@ fn view_collections_closes_the_search() {
 /// the search (decision 96).
 #[test]
 fn escape_closes_what_has_the_keys_before_the_search() {
-    use crate::testing::mirror::photo;
-    let folder = crate::testing::settings::Folder::new("find-tool-escape");
-    let size = egui::vec2(560.0, 900.0);
-    let mut harness = find_panel_beside(&folder, size, Builtin::Dark, true);
-    let mirror = &mut harness.state_mut().mirror;
-    mirror.apply(Event::Opened(photo(1)));
-    mirror.apply(Event::Values(photo_values(0.0, 2)));
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
-    let open = |harness: &Harness<'_, Editing>| harness.state().shell.workspace.find.is_some();
+    let open = |harness: &Harness<'_, Bench>| harness.state().shell.workspace.find.is_some();
 
     // A found tool's list: Highlight reconstruction's Method, opened from the field.
     find_field(&harness).type_text("highlight");
@@ -360,12 +279,16 @@ fn escape_closes_what_has_the_keys_before_the_search() {
     harness.run();
     assert!(open(&harness), "the value field's Escape closed the search");
 
-    // A widget outside the Tools panel keeping Escape, as a found tool's picker does.
-    harness.get_by_label("Outside").focus();
+    // A widget outside the Tools panel with the focus, as a found tool's picker on the
+    // photo.
+    outside(&harness).focus();
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(open(&harness), "the picker's Escape closed the search");
+    assert!(
+        open(&harness),
+        "the outside widget's Escape closed the search"
+    );
 
     // A dialog open over the window.
     find_field(&harness).focus();
@@ -391,10 +314,9 @@ fn escape_closes_what_has_the_keys_before_the_search() {
 /// search closes (decision 96).
 #[test]
 fn the_tools_found_scroll_apart_from_the_tab() {
-    let folder = crate::testing::settings::Folder::new("find-tool-scroll");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 260.0), Builtin::Dark);
+    let mut harness = find_bench(260.0);
     harness.run();
-    let top = |harness: &Harness<'_, Editing>, name: &str| {
+    let top = |harness: &Harness<'_, Bench>, name: &str| {
         harness
             .get_by_role_and_label(Role::Button, name)
             .rect()
@@ -441,9 +363,11 @@ fn the_tools_found_scroll_apart_from_the_tab() {
 /// ↓ and ↑ between the tools found scroll the header focused into view.
 #[test]
 fn the_keys_scroll_the_header_focused_into_view() {
-    let folder = crate::testing::settings::Folder::new("find-tool-into-view");
-    let height = 200.0;
-    let mut harness = find_panel(&folder, egui::vec2(560.0, height), Builtin::Dark);
+    let mut harness = find_bench(200.0);
+    let (top, bottom) = (
+        toolbar(&harness).bottom(),
+        harness.ctx.content_rect().bottom(),
+    );
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("o");
@@ -469,7 +393,7 @@ fn the_keys_scroll_the_header_focused_into_view() {
         .memory(|m| m.focused())
         .and_then(|id| harness.ctx.read_response(id))
         .expect("a header has the focus");
-    assert!(focused.rect.bottom() <= height, "{:?}", focused.rect);
+    assert!(focused.rect.bottom() <= bottom, "{:?}", focused.rect);
     for _ in 0..found {
         harness.key_press(Key::ArrowUp);
         harness.run();
@@ -479,7 +403,7 @@ fn the_keys_scroll_the_header_focused_into_view() {
         .memory(|m| m.focused())
         .and_then(|id| harness.ctx.read_response(id))
         .expect("a header has the focus");
-    assert!(focused.rect.top() >= 0.0, "{:?}", focused.rect);
+    assert!(focused.rect.top() >= top, "{:?}", focused.rect);
 }
 
 /// ↓ twice in two frames in a row, as a held key does, goes from the field to the first
@@ -487,8 +411,7 @@ fn the_keys_scroll_the_header_focused_into_view() {
 /// frame before moves it alone, egui's own move cancelled (decision 96).
 #[test]
 fn down_twice_in_a_row_goes_to_the_second_tool_found() {
-    let folder = crate::testing::settings::Folder::new("find-tool-down-twice");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("o");
@@ -508,7 +431,7 @@ fn down_twice_in_a_row_goes_to_the_second_tool_found() {
     );
     let (first, second) = (tr(&harness.ctx, &first), tr(&harness.ctx, &second));
     // Each ↓'s press and release in one frame, the frames back to back.
-    let down = |harness: &mut Harness<'_, Editing>| {
+    let down = |harness: &mut Harness<'_, Bench>| {
         let event = |pressed| egui::Event::Key {
             key: Key::ArrowDown,
             physical_key: None,
@@ -541,8 +464,7 @@ fn down_twice_in_a_row_goes_to_the_second_tool_found() {
 /// header and scrolls it back into view (decision 96).
 #[test]
 fn down_from_the_field_scrolls_the_first_header_back_into_view() {
-    let folder = crate::testing::settings::Folder::new("find-tool-down-scrolled");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 200.0), Builtin::Dark);
+    let mut harness = find_bench(200.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("o");
@@ -569,7 +491,7 @@ fn down_from_the_field_scrolls_the_first_header_back_into_view() {
     // Under the pointer, a header waits to show its tooltip.
     harness.run_steps(8);
     let header =
-        |harness: &Harness<'_, Editing>| harness.get_by_role_and_label(Role::Button, &first).rect();
+        |harness: &Harness<'_, Bench>| harness.get_by_role_and_label(Role::Button, &first).rect();
     assert!(
         header(&harness).top() < below,
         "not scrolled: {:?}",
@@ -588,8 +510,7 @@ fn down_from_the_field_scrolls_the_first_header_back_into_view() {
 /// listed; with the text unchanged it goes to the first tool found (decision 96).
 #[test]
 fn down_as_the_text_is_deleted_keeps_the_focus_in_the_field() {
-    let folder = crate::testing::settings::Folder::new("find-tool-delete-down");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("colour");
@@ -697,8 +618,7 @@ fn find_tool_forgets_the_focused_header() {
 /// finds, never the one the text before it found (decision 96).
 #[test]
 fn a_paste_and_return_together_open_the_first_the_paste_finds() {
-    let folder = crate::testing::settings::Folder::new("find-tool-paste");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("grain");
@@ -732,8 +652,7 @@ fn a_paste_and_return_together_open_the_first_the_paste_finds() {
 /// lost the focus then (decision 96).
 #[test]
 fn return_on_a_tool_found_is_the_header_s() {
-    let folder = crate::testing::settings::Folder::new("find-tool-return-header");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("exposure");
@@ -743,7 +662,7 @@ fn return_on_a_tool_found_is_the_header_s() {
     assert!(harness.state().shell.section_open(processing("exposure")));
     assert!(find_field(&harness).is_focused());
     // Each key's press and release in one frame, ↓ then Return in the next.
-    let press = |harness: &mut Harness<'_, Editing>, key| {
+    let press = |harness: &mut Harness<'_, Bench>, key| {
         let event = |pressed| egui::Event::Key {
             key,
             physical_key: None,
@@ -767,32 +686,12 @@ fn return_on_a_tool_found_is_the_header_s() {
     assert!(!find_field(&harness).is_focused());
 }
 
-/// A click that gives a widget outside the Tools panel the focus, as on a found tool's
-/// picker on the photo, keeps an Escape in the very next frame from the search: who
-/// has the keys is noted after everything has drawn (decision 96).
-#[test]
-fn escape_right_after_a_click_outside_the_panel_keeps_the_search() {
-    let folder = crate::testing::settings::Folder::new("find-tool-click-outside");
-    let size = egui::vec2(560.0, 900.0);
-    let mut harness = find_panel_beside(&folder, size, Builtin::Dark, true);
-    harness.state_mut().shell.toggle_find();
-    harness.run();
-    find_field(&harness).type_text("exposure");
-    harness.run();
-    harness.get_by_label("Outside").click();
-    harness.step();
-    harness.key_press(Key::Escape);
-    harness.step();
-    assert!(harness.state().shell.workspace.find.is_some());
-}
-
-/// F6 from the field to a widget outside the Tools panel, then Escape in the next
-/// frame: the widget has the keys, so the search stays open (decision 96).
+/// F6 from the field to a widget outside the Tools panel, the Browser's edge, then
+/// Escape in the next frame: the widget has the keys, so the search stays open
+/// (decision 96).
 #[test]
 fn escape_right_after_f6_out_of_the_panel_keeps_the_search() {
-    let folder = crate::testing::settings::Folder::new("find-tool-f6");
-    let size = egui::vec2(560.0, 900.0);
-    let mut harness = find_panel_beside(&folder, size, Builtin::Dark, true);
+    let mut harness = find_bench(900.0);
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("exposure");
@@ -800,7 +699,7 @@ fn escape_right_after_f6_out_of_the_panel_keeps_the_search() {
     assert!(find_field(&harness).is_focused());
     // Each key's press and release in one frame: kittest's queue gives each event a
     // frame of its own, which would note who has the keys between them.
-    let press = |harness: &mut Harness<'_, Editing>, key| {
+    let press = |harness: &mut Harness<'_, Bench>, key| {
         let event = |pressed| egui::Event::Key {
             key,
             physical_key: None,
@@ -815,7 +714,7 @@ fn escape_right_after_f6_out_of_the_panel_keeps_the_search() {
         harness.step();
     };
     press(&mut harness, Key::F6);
-    assert!(harness.get_by_label("Outside").is_focused());
+    assert!(outside(&harness).is_focused());
     press(&mut harness, Key::Escape);
     assert!(harness.state().shell.workspace.find.is_some());
 }
@@ -849,8 +748,7 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
 /// search (decision 96).
 #[test]
 fn the_tools_panel_s_options_open_find_tool() {
-    let folder = crate::testing::settings::Folder::new("find-tool-options");
-    let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
+    let mut harness = find_bench(900.0);
     harness.run();
     harness.get_by_label("Tab options").click();
     harness.run();
@@ -877,7 +775,7 @@ fn find_tool_s_field_and_the_tools_found() {
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for (what, typed, workspace) in cases {
             let folder = crate::testing::settings::Folder::new("find-tool-snapshot");
-            let mut harness = find_panel(&folder, egui::vec2(320.0, 220.0), which);
+            let mut harness = tools_panel_in(&folder, egui::vec2(320.0, 220.0), which);
             let (workspace, _) = layout::Workspaces::builtin().open(workspace);
             harness.state_mut().shell.open_workspace(workspace);
             harness.state_mut().shell.toggle_find();

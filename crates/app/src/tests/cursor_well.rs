@@ -173,46 +173,24 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
     );
 }
 
-/// A slider's value, as the app's frame reads the keys first and notes who has them
-/// last, and the cursor chosen ([`Esc`'s test](esc_in_a_slider_s_value_field_puts_the_value_back)).
-struct Sliding {
-    shell: Shell,
-    value: f64,
-}
-
 /// Esc in a slider's typed value cancels it, the value put back, as before the cursors
 /// had a key: egui takes the focus as Esc begins the frame, and the app leaves Esc to
 /// the field that had it. The next Esc, nothing focused, chooses Select (decision 104).
 #[test]
 fn esc_in_a_slider_s_value_field_puts_the_value_back() {
-    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    shell.cursors.mode.choose(cursors::Cursor::PAN);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(400.0, 200.0))
-        .with_os(OperatingSystem::Mac)
-        .with_context_setup(|ctx| {
-            apertrust_ui::install(ctx, Theme::default());
-            registry_keys_only(ctx);
-        })
-        .build_ui_state(
-            |ui, sliding: &mut Sliding| {
-                let ctx = ui.ctx().clone();
-                let state = sliding.shell.state(&ctx, true, false);
-                let keys = actions::read(&ctx, sliding.shell.bound(), &state);
-                for id in keys.pressed {
-                    sliding.shell.run(id, &state, &ctx, &[]);
-                }
-                let row = SliderRow::new("Brightness", sliding.value, -100.0..=100.0);
-                if let Some(components::SliderAction::Set { value, .. }) = row.show(ui) {
-                    sliding.value = value;
-                }
-                sliding.shell.find_keys(&ctx, ui.max_rect());
-            },
-            Sliding { shell, value: 0.0 },
-        );
-    harness.run();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state_mut().shell.set_section_open("exposure", true);
     harness
-        .get_by_role_and_label(Role::Slider, "Brightness")
+        .state_mut()
+        .shell
+        .cursors
+        .mode
+        .choose(cursors::Cursor::PAN);
+    harness.run();
+    let before = exposure_slider(&harness);
+    harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
         .focus();
     harness.run();
     harness.key_press(Key::Enter);
@@ -222,21 +200,17 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(harness.state().value, 0.0);
-    assert_eq!(
-        harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::PAN
-    );
+    assert_eq!(exposure_slider(&harness), before);
+    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
     // The slider took the focus back; the next Esc is its, the one after it Select's.
     for _ in 0..3 {
         harness.key_press(Key::Escape);
         harness.run();
     }
-    assert_eq!(harness.state().value, 0.0);
-    assert_eq!(
-        harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::SELECT
-    );
+    assert_eq!(exposure_slider(&harness), before);
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
+    let set = |command: &Command| matches!(command, Command::Set { .. });
+    assert!(!harness.state().commands().iter().any(set));
 }
 
 /// The well follows the picker on whichever door turned it on (decision 104;

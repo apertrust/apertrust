@@ -829,91 +829,53 @@ const STOP_VIEW: zoom::Zoomed = zoom::Zoomed {
     centre: [0.445, 0.325],
 };
 
-/// The regions F6 goes through as the app lays them out: the Toolbar's and the viewer
-/// bar's buttons, the photo a focus stop at [`STOP_VIEW`] where `zoomed` says, then the
-/// Tools panel's; the frame's keys read before and run after, as the app runs them.
-struct Stops {
-    shell: Shell,
-    zoomed: bool,
-}
-
-fn stops(zoomed: bool) -> Harness<'static, Stops> {
-    let rect = |x0, y0, x1, y1| egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
-    let (toolbar, bar) = (rect(0.0, 0.0, 800.0, 40.0), rect(0.0, 40.0, 600.0, 80.0));
-    let (photo, panel) = (
-        rect(20.0, 100.0, 580.0, 580.0),
-        rect(600.0, 40.0, 800.0, 600.0),
-    );
-    Harness::builder()
-        .with_size(egui::vec2(800.0, 600.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
-        .build_ui_state(
-            move |ui, stops: &mut Stops| {
-                let ctx = ui.ctx().clone();
-                let state = stops.shell.state(&ctx, true, false);
-                let keys = actions::read(&ctx, stops.shell.bound(), &state).pressed;
-                ui.put(toolbar.shrink(8.0), egui::Button::new("Open"));
-                ui.put(bar.shrink(8.0), egui::Button::new("Zoom"));
-                let words = translator(&ctx);
-                let scale = components::zoom_label(&ctx, STOP_VIEW.label());
-                let shown = STOP_ROOM.place(&STOP_VIEW);
-                let (name, value) = photo_view_words(&words, "IMG_2041.ARW", &scale, &shown);
-                let area = stops.zoomed.then_some(photo);
-                photo_stop(ui, area, &name, &value);
-                ui.put(panel.shrink(8.0), egui::Button::new("Exposure"));
-                let regions: Vec<egui::Rect> = [Some(toolbar), Some(bar), area, Some(panel)]
-                    .into_iter()
-                    .flatten()
-                    .collect();
-                for id in keys {
-                    stops.shell.run(id, &state, &ctx, &regions);
-                }
-            },
-            Stops {
-                shell: Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix),
-                zoomed,
-            },
-        )
-}
-
-fn press_on_stops(harness: &mut Harness<'_, Stops>, key: Key) {
-    harness.key_press(key);
-    harness.run();
-}
-
 /// F6 from the viewer bar reaches the photo while it is zoomed past Fit, and so does Tab
 /// from the bar's last control; at Fit F6 goes on to the Tools panel. The photo with the
-/// focus keeps no keys, and as the view fits the focus goes back to the zoom's button.
+/// focus keeps no keys, and as the view fits the focus goes back to the stop before it.
 #[test]
 fn f6_reaches_the_photo_only_while_zoomed() {
     for zoomed in [true, false] {
-        let mut harness = stops(zoomed);
+        let mut harness = bench(OperatingSystem::Nix);
+        harness.state().open_sized([6000, 4000]);
         harness.run();
-        press_on_stops(&mut harness, Key::F6);
-        press_on_stops(&mut harness, Key::F6);
-        let zoom_button = focused(&harness);
-        assert!(harness.get_by_label("Zoom").accesskit_node().is_focused());
-        press_on_stops(&mut harness, Key::F6);
+        if zoomed {
+            let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+            harness.state_mut().shell.zoom.zoomed = hundred;
+            harness.run();
+        }
+        // The Toolbar, then the viewer bar, on its first control.
+        for _ in 0..2 {
+            harness.key_press(Key::F6);
+            harness.run();
+        }
+        assert_eq!(focused_name(&harness), "Proof margin");
+        let first = focused(&harness).expect("the viewer bar's first control");
+        harness.key_press(Key::F6);
+        harness.run();
         if !zoomed {
-            assert!(
-                harness
-                    .get_by_label("Exposure")
-                    .accesskit_node()
-                    .is_focused()
-            );
+            // The Tools panel's tab bar.
+            assert_eq!(focused_name(&harness), "Photos");
             continue;
         }
         assert_eq!(focused(&harness), Some(zoom::photo_view_id()));
         assert_eq!(Focus::of(&harness.ctx), Focus::None);
-        // Tab from the zoom's button too.
-        let button = zoom_button.expect("the zoom's button focused");
-        harness.ctx.memory_mut(|m| m.request_focus(button));
+        // Tab from the viewer bar's first control on: its last gives the photo the focus.
+        harness.ctx.memory_mut(|m| m.request_focus(first));
         harness.run();
-        press_on_stops(&mut harness, Key::Tab);
+        let mut last = first;
+        for _ in 0..40 {
+            harness.key_press(Key::Tab);
+            harness.run();
+            match focused(&harness) {
+                Some(id) if id == zoom::photo_view_id() => break,
+                Some(id) => last = id,
+                None => panic!("Tab left the viewer bar for nothing"),
+            }
+        }
         assert_eq!(focused(&harness), Some(zoom::photo_view_id()));
-        // F6 from the zoom's button then ↑ in the very next frame, before the stop has
-        // drawn since taking the focus: it keeps the focus.
-        harness.ctx.memory_mut(|m| m.request_focus(button));
+        // F6 from the viewer bar then ↑ in the very next frame, before the stop has drawn
+        // since taking the focus: it keeps the focus.
+        harness.ctx.memory_mut(|m| m.request_focus(first));
         harness.run();
         for key in [Key::F6, Key::ArrowUp] {
             harness.event(egui::Event::Key {
@@ -927,17 +889,26 @@ fn f6_reaches_the_photo_only_while_zoomed() {
         }
         harness.run();
         assert_eq!(focused(&harness), Some(zoom::photo_view_id()));
-        // The view fits: the focus goes back to the zoom's button.
-        harness.state_mut().zoomed = false;
+        // The view fits: the focus goes back to the stop before it, the bar's last control.
+        harness.state_mut().shell.zoom.zoomed = zoom::Zoomed::FIT;
         harness.run();
-        assert_eq!(focused(&harness), zoom_button);
+        assert_eq!(focused(&harness), Some(last));
     }
 }
 
 #[test]
 fn the_photo_s_value_reads_the_scale_and_the_span() {
-    let mut harness = stops(true);
-    harness.run();
+    let harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            let words = translator(ui.ctx());
+            let scale = components::zoom_label(ui.ctx(), STOP_VIEW.label());
+            let shown = STOP_ROOM.place(&STOP_VIEW);
+            let (name, value) = photo_view_words(&words, "IMG_2041.ARW", &scale, &shown);
+            let area = egui::Rect::from_min_max(egui::pos2(20.0, 100.0), egui::pos2(580.0, 580.0));
+            photo_stop(ui, Some(area), &name, &value);
+        });
     let photo = harness.get_by_role_and_label(Role::Group, "Photo, IMG_2041.ARW");
     assert_eq!(
         photo.accesskit_node().value().as_deref(),
