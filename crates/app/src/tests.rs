@@ -36,7 +36,7 @@ use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components::{
-    Margin, PhotoFrame, SaveState, Section, SliderRow, Toggle, ViewerBar,
+    BrowserEdgeAction, Margin, PhotoFrame, SaveState, Section, SliderRow, Toggle, ViewerBar,
 };
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,

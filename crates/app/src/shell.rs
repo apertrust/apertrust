@@ -19,6 +19,7 @@
 //! concept's `impl Shell`, its methods `pub(crate)` where another module calls them.
 
 mod menus;
+mod panels;
 mod recents;
 mod tasks;
 mod toolbar;

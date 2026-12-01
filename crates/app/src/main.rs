@@ -131,10 +131,9 @@ use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
 use apertrust_tools::{ProcessingTool, ToolDefinition};
 use apertrust_ui::components::{
-    ActivityAction, Browser, BrowserAction, BrowserEdge, BrowserEdgeAction, BrowserPosition,
-    ButtonOrder, CaptionStyle, CellMenu, Marker, MenuButtonStyle, PanelBody, PanelEdge,
-    PanelEdgeAction, PickerAction, Placed, RatingNotes, ScopeView, SpaceMenu, Thumb, Toolbar,
-    ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, browser_lines, browser_thickness,
+    ActivityAction, Browser, BrowserAction, BrowserPosition, ButtonOrder, CaptionStyle, CellMenu,
+    Marker, MenuButtonStyle, PanelBody, PickerAction, Placed, RatingNotes, ScopeView, SpaceMenu,
+    Thumb, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
 };
 use apertrust_ui::{
     Background, Builtin, Locale, Theme, Translator, components, popup, theme, tr, translator,
@@ -1400,87 +1399,6 @@ impl Shell {
     fn scopes_wanted(&self) -> Option<Graphs> {
         let open = self.section_open(&scopes::declared().tool);
         scopes::wanted(self.scopes_shown(), open, self.scopes)
-    }
-
-    /// The Tools panel's edge, for the panel in a window `window` points wide, on the side
-    /// towards the Viewer: at the width the user dragged it to, or the theme's, within
-    /// [`panel_widths`], the same at either side; `name` is `tools-panel-width`'s message,
-    /// for screen readers.
-    fn panel_edge<'a>(&self, ctx: &egui::Context, window: f32, name: &'a str) -> PanelEdge<'a> {
-        let width = self.panel_width.unwrap_or(theme(ctx).sizes.tools_panel);
-        PanelEdge::new(name, width, panel_widths(window)).at_start(self.panel_position.at_start())
-    }
-
-    /// The Tools panel's egui panel where the shell keeps it, `width` points wide, laid out
-    /// before the Browser so that on the Browser's side it takes the outer place, at the
-    /// window's edge (`docs/gui.md`, Its position).
-    fn panel_frame(&self, width: f32) -> egui::Panel {
-        match self.panel_position {
-            ToolsPanelPosition::Left => egui::Panel::left("tools panel"),
-            ToolsPanelPosition::Right => egui::Panel::right("tools panel"),
-        }
-        .exact_size(width)
-        .resizable(false)
-    }
-
-    /// The Browser's edge, for a window `window` points in size: at the rows or columns
-    /// the user dragged it to where it is, as many as fit in half the window's height at
-    /// the bottom or half its width at a side (`docs/gui.md`, Its size).
-    fn browser_edge(&self, ctx: &egui::Context, window: egui::Vec2) -> BrowserEdge {
-        let (size, position) = (self.browser.thumbnails, self.browser.position);
-        let room = if position.is_column() {
-            window.x
-        } else {
-            window.y
-        };
-        let labels = self.browser.labels;
-        let most = browser_lines(ctx, position, size, labels, room / 2.0);
-        BrowserEdge::new(self.browser.lines(), most, size)
-            .labels(labels)
-            .position(position)
-    }
-
-    /// The Browser's egui panel where the shell keeps it, laid out after the Tools panel
-    /// so that on the panel's side it lies between the photo and the Tools panel: as thick as the
-    /// lines its edge gives this frame, a drag in progress included. With it, the edge, to
-    /// show after the Viewer, and those lines.
-    fn browser_frame(&self, ctx: &egui::Context) -> (egui::Panel, BrowserEdge, usize) {
-        let browser = self.browser;
-        let edge = self.browser_edge(ctx, ctx.content_rect().size());
-        let lines = edge.lines(ctx);
-        let panel = match browser.position {
-            BrowserPosition::Bottom => egui::Panel::bottom("browser"),
-            BrowserPosition::Left => egui::Panel::left("browser"),
-            BrowserPosition::Right => egui::Panel::right("browser"),
-        }
-        .exact_size(browser_thickness(
-            ctx,
-            browser.position,
-            browser.thumbnails,
-            browser.labels,
-            lines,
-        ))
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(egui::Frame::NONE);
-        (panel, edge, lines)
-    }
-
-    /// Keeps the rows or columns the Browser's edge was dragged to, or goes back to one.
-    fn resize_browser(&mut self, action: BrowserEdgeAction) {
-        self.browser.keep_lines(match action {
-            BrowserEdgeAction::Resize(lines) => lines,
-            BrowserEdgeAction::Reset => 1,
-        });
-    }
-
-    /// Keeps the width the Tools panel's edge was dragged to, for this run and the next, or
-    /// goes back to the theme's on a double-click.
-    fn resize_panel(&mut self, action: PanelEdgeAction) {
-        self.panel_width = match action {
-            PanelEdgeAction::Resize(width) => Some(width),
-            PanelEdgeAction::Reset => None,
-        };
     }
 
     /// What the actions' availability depends on this frame; `photo` and `edited` come
