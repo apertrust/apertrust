@@ -819,7 +819,7 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
 
 ### Menus
 
-In `src/menus/`, by what each menu belongs to: `bar.rs` the menu bar's model and the menu button's menu, `mac.rs` the Mac's menu bar, `context.rs` the context menus, `panel.rs` the Tools panel's menus and `toolbar.rs` the Toolbar's; `menus.rs` re-exports what the app calls.
+In `src/menus/`, by what each menu belongs to: `bar.rs` the menu bar's model and the menu button's menu, `mac.rs` the Mac's menu bar, `context.rs` the context menus, `panel.rs` the Tools panel's menus and `toolbar.rs` the Toolbar's; `menus.rs` re-exports what the app calls. Each file's tests are beside it (decision 119), `bar/tests.rs` and the rest, and `menus/tests.rs` holds the choice's by id alone; `testing::menus` holds what several share, the platforms, the actions the menu bar holds, the state in which everything built can run, and a drawn menu's lines.
 
 **The Mac's menu bar** (`src/menus/bar.rs` and `src/menus/mac.rs`, decision 39):
 
