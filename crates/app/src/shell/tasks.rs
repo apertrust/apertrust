@@ -19,13 +19,76 @@
 //! window of its own or inside the main window, and what a task asks for as it runs. The
 //! windows themselves are [`crate::task`]'s.
 
-use std::path::Path;
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use apertrust_engine::session::Places;
+use apertrust_ui::components;
 use eframe::egui;
 
 use super::Ask;
+use crate::settings::{self, Settings};
 use crate::{Shell, dialog_host, export, import, jobs, library, task};
+
+/// Import's state as the shell keeps it (decisions 85, 113 and 114): where its window
+/// opens and how it was left, its settings, the card in and what the app does as one
+/// comes, the folder `$(FOLDER.OPEN)` names, the photos its imports have landed, and its
+/// Folder button's chooser while the disk is asked where it starts.
+pub(crate) struct ImportState {
+    /// Where Import opens, `import.window` (decision 114), read as it opens.
+    pub(crate) opens: components::ImportWindow,
+    /// The Import window's tool column's width, `import.column_width`.
+    pub(crate) column: f32,
+    /// Where the Import window was last left, its size alone, in whole points without the
+    /// host's frame, `import.window_size`; none until it has closed once.
+    pub(crate) window: settings::WindowPlace,
+    /// The Import tool's settings, `import.*`, kept as its window leaves them (decision 85).
+    pub(crate) settings: settings::Import,
+    /// Those `--conf` gives for this run, by key in full, drawn disabled.
+    pub(crate) given: Vec<String>,
+    /// The folder the Browser shows as the latest action ran, none for photos opened alone
+    /// or nothing open: what Import's `$(FOLDER.OPEN)` expands to (decision 85).
+    pub(crate) folder_open: Option<PathBuf>,
+    /// The card in with new photos, as the mirror last told it: the dot on Import…, and the
+    /// card Import chooses as it opens (decision 85).
+    pub(crate) card: Option<import::cards::Card>,
+    /// What the app does as a card comes in, `import.card_connected` (decision 85).
+    pub(crate) card_connected: import::cards::CardConnected,
+    /// The card Import opens by itself for, newly in, by its mount point, chosen in place
+    /// of the card marked while Open Import runs Import… for it
+    /// ([`App::open_import_for`](crate::App::open_import_for)).
+    pub(crate) card_come: Option<PathBuf>,
+    /// The photos each import this app started has landed so far, by its command's
+    /// number, its own or Try again's, the copies' paths: where it ends with one, its
+    /// destination opens (decision 85).
+    pub(crate) landed: HashMap<u64, Vec<PathBuf>>,
+    /// Where the Import tool's folder chooser starts, as the disk says (`task::Asked::ChooseFolder`).
+    pub(crate) chooser: export::folder::Looking,
+    /// The open flag of the Import window whose folder chooser is being looked for or asks.
+    pub(crate) asker: Option<Rc<Cell<bool>>>,
+}
+
+impl ImportState {
+    /// Import as `settings` left it, with no card in and nothing landed.
+    pub(crate) fn new(settings: &Settings) -> ImportState {
+        ImportState {
+            opens: settings.import_opens,
+            column: settings.sheet_column,
+            window: settings.import_window,
+            settings: settings.import.clone(),
+            given: Vec::new(),
+            folder_open: None,
+            card: None,
+            card_connected: settings.card_connected,
+            card_come: None,
+            landed: HashMap::new(),
+            chooser: export::folder::Looking::default(),
+            asker: None,
+        }
+    }
+}
 
 impl Shell {
     /// Asks for the Import window (decisions 85, 86 and 113) with the import settings kept,
@@ -36,10 +99,10 @@ impl Shell {
     /// `$(FOLDER.OPEN)` is the folder the Browser shows.
     pub(crate) fn open_import(&mut self) {
         let places = Places {
-            open_folder: self.folder_open.clone(),
+            open_folder: self.import.folder_open.clone(),
             ..export::places()
         };
-        let settings = self.import.settings(places);
+        let settings = self.import.settings.settings(places);
         let groups = (self
             .groups
             .get(apertrust_tools::utility::import::ID)
@@ -55,12 +118,16 @@ impl Shell {
                 gone: recent.missing == Some(library::Missing::Gone),
             })
             .collect();
-        let marked = self.card.as_ref().map(|card| card.mount_point.as_path());
-        let card = self.card_come.as_deref().or(marked);
+        let marked = self
+            .import
+            .card
+            .as_ref()
+            .map(|card| card.mount_point.as_path());
+        let card = self.import.card_come.as_deref().or(marked);
         let tool = import::tool::Tool::new(settings)
             .groups(groups)
-            .given(self.import_given.iter().cloned())
-            .source(&self.import.place, &self.import.folder)
+            .given(self.import.given.iter().cloned())
+            .source(&self.import.settings.place, &self.import.settings.folder)
             .card(card)
             .recents(recents);
         let sheet = import::ImportSheet::with(None, tool);
@@ -86,7 +153,7 @@ impl Shell {
         } else {
             0.0
         };
-        let kept = self.import_window.size.map(egui::Vec2::from);
+        let kept = self.import.window.size.map(egui::Vec2::from);
         let size = task::opening_size(main, monitor, kept, content.least(), strip);
         task::TaskWindow::new(content, send, self.to_settings(ctx), place, size)
     }
@@ -95,7 +162,7 @@ impl Shell {
     /// width, its footer's buttons in this desktop's order.
     fn task_place(&self) -> task::Place {
         task::Place {
-            column: self.sheet_column,
+            column: self.import.column,
             at_start: self.panel_position.at_start(),
             order: self.sheet_order,
         }
@@ -159,7 +226,7 @@ impl Shell {
     /// waits for it, its jobs window opens as it is added, and the photos it lands are kept
     /// for its destination to open as it ends.
     pub(crate) fn note_started(&mut self, number: u64, jobs: &mut jobs::Mirror) {
-        self.landed.insert(number, Vec::new());
+        self.import.landed.insert(number, Vec::new());
         jobs.starting(number);
     }
 
@@ -177,7 +244,7 @@ impl Shell {
         match asked {
             task::Asked::Settings(settings) => {
                 for (key, value) in &settings {
-                    self.import.set(key, value);
+                    self.import.settings.set(key, value);
                 }
             }
             task::Asked::Groups(groups) => {
@@ -186,7 +253,7 @@ impl Shell {
                     kept.insert(group.to_owned(), open);
                 }
             }
-            task::Asked::Column(width) => self.sheet_column = width,
+            task::Asked::Column(width) => self.import.column = width,
             task::Asked::Started(number) => self.note_started(number, jobs),
             task::Asked::ChooseFolder(start) => {
                 let start = start.as_deref().map(Path::display);
@@ -194,7 +261,7 @@ impl Shell {
                 self.ask(Ask::ImportFolder(start));
             }
             task::Asked::Sized(size) => {
-                self.import_window.size = Some([size.x.round(), size.y.round()]);
+                self.import.window.size = Some([size.x.round(), size.y.round()]);
             }
         }
     }

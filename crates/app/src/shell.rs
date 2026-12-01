@@ -18,7 +18,7 @@
 //! the crate root, which these child modules see; each holds one concept's `impl Shell`,
 //! its methods `pub(crate)` where another module calls them. A concept with many fields
 //! keeps them in a part of its own, a field of `Shell`, beside its methods: the
-//! workspace's in [`workspace::WorkspaceView`].
+//! workspace's in [`workspace::WorkspaceView`], Import's in [`tasks::ImportState`].
 
 mod asks;
 mod cursors;
@@ -27,7 +27,7 @@ mod menus;
 mod panels;
 mod recents;
 mod scopes;
-mod tasks;
+pub(crate) mod tasks;
 mod toolbar;
 mod window;
 pub(crate) mod workspace;

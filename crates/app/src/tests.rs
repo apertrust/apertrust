@@ -16,6 +16,8 @@
 
 //! The app's tests, by what they test, beside the harnesses they share (`benches`).
 
+use std::collections::HashMap;
+
 use super::*;
 use crate::mirror::{reported, show};
 use crate::opening::{choose_folder, fit_view, open_folder, open_listed, told_apart};

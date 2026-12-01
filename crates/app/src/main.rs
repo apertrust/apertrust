@@ -110,7 +110,7 @@ mod viewport;
 mod window;
 mod zoom;
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -624,12 +624,8 @@ struct App {
     /// An import's destination opening and the subfolder to choose once it has, over
     /// several subfolders ([`destination_opened`]).
     choose_after: Option<(PathBuf, PathBuf)>,
-    /// Where the Import tool's folder chooser starts, as the disk says (`task::Asked::ChooseFolder`).
-    import_folder: export::folder::Looking,
     /// The open flag of the task window open now ([`task::TaskWindow::open`]).
     task_open: std::rc::Rc<std::cell::Cell<bool>>,
-    /// The open flag of the Import window whose folder chooser is being looked for or asks.
-    import_asker: Option<std::rc::Rc<std::cell::Cell<bool>>>,
     /// The photo Discard History was asked for, until its question is answered.
     discarding: Option<alerts::Discarding>,
     /// The tool and preset Update or Delete asked about, until its alert is answered.
@@ -787,32 +783,9 @@ struct Shell {
     /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
     /// modal dialog would.
     inside: Option<task::Inside>,
-    /// Where Import opens, `import.window` (decision 114), read as it opens.
-    import_opens: components::ImportWindow,
-    /// The Import window's tool column's width, `import.column_width`.
-    sheet_column: f32,
-    /// Where the Import window was last left, its size alone, in whole points without the
-    /// host's frame, `import.window_size`; none until it has closed once.
-    import_window: settings::WindowPlace,
-    /// The Import tool's settings, `import.*`, kept as its window leaves them (decision 85).
-    import: settings::Import,
-    /// Those `--conf` gives for this run, by key in full, drawn disabled.
-    import_given: Vec<String>,
-    /// The folder the Browser shows as the latest action ran, none for photos opened alone
-    /// or nothing open: what Import's `$(FOLDER.OPEN)` expands to (decision 85).
-    folder_open: Option<PathBuf>,
-    /// The card in with new photos, as the mirror last told it: the dot on Import…, and the
-    /// card Import chooses as it opens (decision 85).
-    card: Option<import::cards::Card>,
-    /// What the app does as a card comes in, `import.card_connected` (decision 85).
-    card_connected: import::cards::CardConnected,
-    /// The card Import opens by itself for, newly in, by its mount point, chosen in place
-    /// of the card marked while Open Import runs Import… for it ([`App::open_import_for`]).
-    card_come: Option<PathBuf>,
-    /// The photos each import this app started has landed so far, by its command's
-    /// number, its own or Try again's, the copies' paths: where it ends with one, its
-    /// destination opens (decision 85).
-    landed: HashMap<u64, Vec<PathBuf>>,
+    /// Import's state: its settings and window, the card in and what it does, and the
+    /// photos its imports landed (decision 85).
+    import: shell::tasks::ImportState,
     /// The order of a task's footer buttons on this desktop, read once at start.
     sheet_order: ButtonOrder,
     /// Where the customise menu open adds an item, by its place in the draft.
@@ -997,16 +970,7 @@ impl Shell {
             workspace: shell::workspace::WorkspaceView::new(settings),
             customising: None,
             inside: None,
-            import_opens: settings.import_opens,
-            sheet_column: settings.sheet_column,
-            import_window: settings.import_window,
-            import: settings.import.clone(),
-            import_given: Vec::new(),
-            folder_open: None,
-            card: None,
-            card_connected: settings.card_connected,
-            card_come: None,
-            landed: HashMap::new(),
+            import: shell::tasks::ImportState::new(settings),
             sheet_order: task::order(linux_desktop().as_deref()),
             adding_at: 0,
             panel_position_given: false,
@@ -1111,11 +1075,11 @@ impl Shell {
             ask_before_discard: self.discard.asks(),
             style_mode: self.style_mode,
             rating_notes: self.rating_notes.clone(),
-            sheet_column: self.sheet_column,
-            import_window: self.import_window,
-            import_opens: self.import_opens,
-            card_connected: self.card_connected,
-            import: self.import.clone(),
+            sheet_column: self.import.column,
+            import_window: self.import.window,
+            import_opens: self.import.opens,
+            card_connected: self.import.card_connected,
+            import: self.import.settings.clone(),
         }
     }
 
@@ -1507,9 +1471,9 @@ impl Shell {
         // Settings › Import's default folder and Subfolder, which the Import tool opens with
         // next, When a card is connected, which the app follows at its next drain
         // ([`App::follow_cards`]), and Open Import, where Import opens next (decision 114).
-        self.import.clone_from(&settings.import);
-        self.card_connected = settings.card_connected;
-        self.import_opens = settings.import_opens;
+        self.import.settings.clone_from(&settings.import);
+        self.import.card_connected = settings.card_connected;
+        self.import.opens = settings.import_opens;
         ctx.request_repaint();
     }
 }
@@ -1735,15 +1699,19 @@ impl App {
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
-            import_given: (apertrust_library::import::settings::registry::ALL.iter())
-                .copied()
-                .chain([
-                    &settings::registry::IMPORT_PLACE as &dyn apertrust_base::settings::Declared,
-                    &settings::registry::IMPORT_FOLDER,
-                ])
-                .filter(|declared| keeper.overridden(*declared))
-                .map(|declared| declared.id().to_owned())
-                .collect(),
+            import: shell::tasks::ImportState {
+                given: (apertrust_library::import::settings::registry::ALL.iter())
+                    .copied()
+                    .chain([
+                        &settings::registry::IMPORT_PLACE
+                            as &dyn apertrust_base::settings::Declared,
+                        &settings::registry::IMPORT_FOLDER,
+                    ])
+                    .filter(|declared| keeper.overridden(*declared))
+                    .map(|declared| declared.id().to_owned())
+                    .collect(),
+                ..base.import
+            },
             ..base
         };
         // On the tab last shown in it, which the recents' `state.toml` keeps.
@@ -1899,9 +1867,7 @@ impl App {
             metadata,
             export_folder: export::folder::Looking::default(),
             choose_after: None,
-            import_folder: export::folder::Looking::default(),
             task_open: std::rc::Rc::default(),
-            import_asker: None,
             discarding: None,
             preset_asked: None,
             quit_held: false,
@@ -2011,7 +1977,7 @@ impl App {
     /// none is marked, and those in are told anew, as at the start, once another choice
     /// watches again.
     fn follow_cards(&mut self, again: bool) {
-        let chosen = self.shell.card_connected;
+        let chosen = self.shell.import.card_connected;
         if chosen == import::cards::CardConnected::Nothing {
             self.mirror.cards = import::cards::Cards::default();
         }
@@ -2019,7 +1985,7 @@ impl App {
             open_folder: self.mirror.folder.shown().map(Path::to_owned),
             ..self.places.clone()
         };
-        let trees = import::trees(&self.shell.import.settings(places));
+        let trees = import::trees(&self.shell.import.settings.settings(places));
         let watched = &mut self.cards_watched;
         if let Some(command) = import::cards::watch(watched, trees, again, chosen) {
             self.session.send(command);
@@ -2032,14 +1998,14 @@ impl App {
     /// the Mac shows again for it, as for Import… chosen in the menus.
     fn open_import_for(&mut self, root: Option<PathBuf>, ctx: &egui::Context) {
         let free = import_free(&self.state(ctx), self.dialogs.dialog_shown());
-        let chosen = self.shell.card_connected;
+        let chosen = self.shell.import.card_connected;
         let Some(root) = import::cards::opens(chosen, root, free) else {
             return;
         };
         self.reveal(ctx);
-        self.shell.card_come = Some(root);
+        self.shell.import.card_come = Some(root);
         self.run_actions([ActionId::IMPORT], ctx, &[]);
-        self.shell.card_come = None;
+        self.shell.import.card_come = None;
     }
 
     /// Does what Settings › Storage asked: the sizes, a Clear, whose button stays disabled
@@ -2394,7 +2360,7 @@ impl App {
                 let import = lands(&command, &self.mirror.jobs);
                 let number = self.send_job(command);
                 if import {
-                    self.shell.landed.insert(number, Vec::new());
+                    self.shell.import.landed.insert(number, Vec::new());
                 }
                 true
             }
@@ -2566,7 +2532,7 @@ impl App {
                     // What an import this app started landed, kept until it ends.
                     Reaction::Import(event) => match *event {
                         apertrust_engine::session::LibraryEvent::Imported { open, photos } => {
-                            if let Some(landed) = self.shell.landed.get_mut(&open) {
+                            if let Some(landed) = self.shell.import.landed.get_mut(&open) {
                                 landed.extend(photos.into_iter().filter_map(|photo| {
                                     match photo.result {
                                         apertrust_engine::session::library::ImportResult::Copied {
@@ -2667,14 +2633,14 @@ impl App {
         let mut ended = false;
         for number in self.mirror.jobs.imports_ended() {
             ended = true;
-            if let Some(landed) = self.shell.landed.remove(&number) {
+            if let Some(landed) = self.shell.import.landed.remove(&number) {
                 self.open_destination(&landed, ctx);
             }
         }
         // The card in with new photos, Import…'s mark, counted again as an import ends or
         // the trees change.
         self.follow_cards(ended);
-        self.shell.card = self.mirror.cards.marked().cloned();
+        self.shell.import.card = self.mirror.cards.marked().cloned();
         // The spinner and the window show the jobs as they stand, in the language now.
         self.jobs_view = self.mirror.jobs.view(&translator(ctx));
         let place = self.shell.jobs_window.position;
@@ -3721,7 +3687,7 @@ impl App {
             let edit = quit_edit(&self.mirror.saving);
             let mut leave = alerts::Leave::new(&mut self.quit, running, edit);
             // The folder Import's `$(FOLDER.OPEN)` expands to, should this open its sheet.
-            self.shell.folder_open = self.mirror.folder.shown().map(Path::to_owned);
+            self.shell.import.folder_open = self.mirror.folder.shown().map(Path::to_owned);
             let (shell, dialogs) = (&mut self.shell, &mut self.dialogs);
             let command = run_action(shell, dialogs, id, &state, ctx, regions, &mut || {
                 leave.may()
@@ -3782,7 +3748,7 @@ impl App {
             Ask::Task(content) => {
                 // Touch mode, once built, always opens it inside; the start window never
                 // does.
-                let chosen = self.shell.import_opens;
+                let chosen = self.shell.import.opens;
                 let presentation = task::presentation(chosen, false, self.start.shown);
                 self.open_task(content, presentation, ctx);
             }
@@ -3818,9 +3784,11 @@ impl App {
             // Asked under the main window or the start window: its chooser opens a later
             // frame, once the disk has said what of Folder is there.
             Ask::ImportFolder(start) => {
-                self.import_folder
+                self.shell
+                    .import
+                    .chooser
                     .start(start, self.places.home.clone(), ctx);
-                self.import_asker = Some(std::rc::Rc::clone(&self.task_open));
+                self.shell.import.asker = Some(std::rc::Rc::clone(&self.task_open));
             }
             Ask::Locate(path) => return Some(dialogs::Pick::Locate(path)),
         }
@@ -3936,7 +3904,7 @@ impl App {
             Vec::new()
         };
         let keys = self.shell.open_keys(ui.ctx());
-        let card = (self.shell.card.as_ref()).map(|card| card.words(&translator(ui.ctx())));
+        let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(ui.ctx())));
         let mut library = library::Collections {
             folder: &self.mirror.folder.folder,
             root: self.mirror.folder.root(),
@@ -4687,12 +4655,12 @@ impl App {
         }
         // The Import tool's, over its window, at Folder where it is there; none where the
         // window that asked has gone meanwhile.
-        if !asker_open(self.import_asker.as_ref()) {
-            self.import_folder = export::folder::Looking::default();
-            self.import_asker = None;
+        if !asker_open(self.shell.import.asker.as_ref()) {
+            self.shell.import.chooser = export::folder::Looking::default();
+            self.shell.import.asker = None;
         }
         let import_folder = (open.is_none() && destination.is_none())
-            .then(|| self.import_folder.looked())
+            .then(|| self.shell.import.chooser.looked())
             .flatten();
         let asked = open
             .or_else(|| {
@@ -4728,10 +4696,12 @@ impl App {
             dialogs::Pick::ImportFolder => {
                 let folder = chosen.paths.first();
                 // To the task that asked, if it is still open.
-                if let Some(folder) = folder.filter(|_| asker_open(self.import_asker.as_ref())) {
+                if let Some(folder) =
+                    folder.filter(|_| asker_open(self.shell.import.asker.as_ref()))
+                {
                     self.hand_task(dialog_host::Handed::Folder(folder.clone()));
                 }
-                self.import_asker = None;
+                self.shell.import.asker = None;
                 None
             }
             _ => Some(chosen),
@@ -5336,7 +5306,7 @@ impl eframe::App for App {
         cursors::turned_region(ui, said_at, self.shell.cursors.turned());
         // A card with new photos coming in, said once, politely, as Import…'s dot appears
         // (decision 85).
-        let card = (self.shell.card.as_ref()).map(|card| card.words(&translator(&ctx)));
+        let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(&ctx)));
         import::cards::said_region(ui, said_at, card.as_deref().unwrap_or_default());
         self.follow_window_min(&ctx, frame);
         let mut window = None;

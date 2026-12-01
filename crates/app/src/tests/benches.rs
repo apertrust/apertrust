@@ -1001,7 +1001,7 @@ pub(super) fn bench_in(
                 run.extend(bench.shell.customise(&ctx, edited, &state));
                 bench.shell.scrim(&ctx, top.response.rect);
                 // The card's live region, as `App::ui` draws it after the Toolbar.
-                let card = (bench.shell.card.as_ref()).map(|card| card.words(&words));
+                let card = (bench.shell.import.card.as_ref()).map(|card| card.words(&words));
                 let said = card.as_deref().unwrap_or_default();
                 import::cards::said_region(ui, top.response.rect.left_bottom(), said);
                 let name = tr(&ctx, "tools-panel-width");
@@ -1037,8 +1037,8 @@ pub(super) fn bench_in(
                             reveal: revealed && bench.shell.workspace.reveal == Some(export::ID),
                         };
                         let collections_keys = library::Keys::default();
-                        let card =
-                            (bench.shell.card.as_ref()).map(|card| card.words(&translator(&ctx)));
+                        let card = (bench.shell.import.card.as_ref())
+                            .map(|card| card.words(&translator(&ctx)));
                         let mut collections = library::Collections {
                             folder: &folder::Folder::None,
                             root: None,
@@ -1158,7 +1158,7 @@ pub(super) fn bench_in(
                     bench.shell.take_ask(|ask| matches!(ask, Ask::Task(_)))
                 {
                     let send = recording(&bench.task_sent);
-                    let chosen = bench.shell.import_opens;
+                    let chosen = bench.shell.import.opens;
                     match task::presentation(chosen, false, bench.start_shown) {
                         task::Presentation::Window => {
                             let window = bench.shell.task_window(content, send, &ctx);
