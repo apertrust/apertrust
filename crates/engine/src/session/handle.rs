@@ -452,13 +452,13 @@ impl Sender {
 
 /// How many commands have been sent and where they go: the number taken and the command
 /// queued under one lock, so the inbox holds them in the order of their numbers.
-pub(super) struct Counter {
-    pub(super) sent: u64,
+struct Counter {
+    sent: u64,
     /// The number of the last command sent that the session reports [`Event::Values`]
     /// after ([`Command::reports_values`]), whichever handle sent it.
-    pub(super) valued: u64,
+    valued: u64,
     /// The engine thread's inbox, taken as the session's handle drops.
-    pub(super) commands: Option<mpsc::Sender<Inbox>>,
+    commands: Option<mpsc::Sender<Inbox>>,
 }
 
 impl Counter {
@@ -467,7 +467,7 @@ impl Counter {
         counter.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn send(&mut self, command: Command) -> u64 {
+    fn send(&mut self, command: Command) -> u64 {
         let valued = command.reports_values();
         if let Some(commands) = &self.commands {
             // The thread outlives the handle, so this only fails after it panicked,
