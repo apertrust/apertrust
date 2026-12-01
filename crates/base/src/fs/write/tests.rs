@@ -66,7 +66,7 @@ fn metadata_not_read_after_the_rename_is_no_error() {
     let path = folder.path().join("default.toml");
     let failed = io::Error::other("the metadata could not be read");
     assert!(written_metadata(&path, Err(failed)).is_none());
-    let (written, metadata) = write_metadata(&path, b"one").unwrap();
+    let (written, metadata) = write_if(&path, b"one", || Ok(true)).unwrap().unwrap();
     assert_eq!(written, Written::Replaced);
     assert_eq!(metadata.map(|m| m.len()), Some(3));
     assert_eq!(fs::read(&path).unwrap(), b"one");
@@ -264,7 +264,7 @@ fn a_file_changed_before_the_rename_is_not_replaced() {
         fs::write(&path, b"theirs")?;
         Ok(fs::read(&path)? == read)
     });
-    assert_eq!(written.unwrap(), None);
+    assert!(written.unwrap().is_none());
     assert_eq!(checked, 1);
     assert_eq!(fs::read(&path).unwrap(), b"theirs");
     assert_eq!(names(folder.path()), ["IMG.ARW.apxmp"]);
@@ -272,7 +272,9 @@ fn a_file_changed_before_the_rename_is_not_replaced() {
     // Still as read: replaced.
     let read = fs::read(&path).unwrap();
     let written = write_if(&path, b"ours", || Ok(fs::read(&path)? == read));
-    assert_eq!(written.unwrap(), Some(Written::Replaced));
+    let (written, metadata) = written.unwrap().expect("replaced");
+    assert_eq!(written, Written::Replaced);
+    assert_eq!(metadata.map(|metadata| metadata.len()), Some(4));
     assert_eq!(fs::read(&path).unwrap(), b"ours");
     assert_eq!(names(folder.path()), ["IMG.ARW.apxmp"]);
 

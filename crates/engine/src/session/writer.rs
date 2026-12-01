@@ -563,8 +563,9 @@ fn write_over(over: WriteOver, shared: &(Mutex<Writes>, Condvar), files: &Mutex<
 /// telling the client of each and the engine, which may wait for one, once it is done. A
 /// job handed over before the live photo's sidecar was taken in, or before its photo was
 /// watched or left, is dropped, and no other file's; one that finds the file changed since
-/// the session read it or this wrote it, held or not, writes nothing and leaves the file for
-/// the engine. No file is read, looked at or written while a lock is held.
+/// the session read it or this wrote it, held or not, before the write or, for a write,
+/// again just before its rename, writes nothing and leaves the file for the engine. No file
+/// is read, looked at or written while a lock is held.
 fn write_edits(
     writes: Vec<(Job, usize)>,
     shared: &(Mutex<Writes>, Condvar),
@@ -608,9 +609,7 @@ fn write_edits(
                 .contains(&path);
         // The live photo's sidecar changed since the session read it or this wrote it:
         // another program's write, which the engine takes in. Nothing is written or told.
-        if let Some(known) = known
-            && Stamp::of(&path) != known
-        {
+        let take_newer = || {
             tracing::debug!(target: "pipe", "{name} changed since it was read: taken in first");
             let snapshot = Snapshot::read(&path);
             let told = {
@@ -624,13 +623,25 @@ fn write_edits(
             if let Some(newer) = told.flatten() {
                 newer();
             }
+        };
+        if known.is_some_and(|known| Stamp::of(&path) != known) {
+            take_newer();
             continue;
         }
-        // The stamp of the file this wrote, from the file itself after its rename, so no
-        // other program's write after it is taken for it; `None` where nothing was written.
+        // Compared again just before the rename, so another program's write can slip in
+        // only between that and the rename. The stamp of the file this wrote, from the file
+        // itself after its rename, so no other program's write after it is taken for it;
+        // `None` where nothing was written.
+        let still = || Ok(known.is_none_or(|known| stamp_now(&path) == known));
         let result = if write {
-            apertrust_base::fs::write_metadata(&path, xml.as_bytes())
-                .map(|(_, metadata)| metadata.map(|metadata| Stamp::from_metadata(&metadata)))
+            match apertrust_base::fs::write_if(&path, xml.as_bytes(), still) {
+                Ok(None) => {
+                    take_newer();
+                    continue;
+                }
+                Ok(Some((_, metadata))) => Ok(metadata.as_ref().map(Stamp::from_metadata)),
+                Err(error) => Err(error),
+            }
         } else {
             Ok(None)
         };
@@ -733,11 +744,15 @@ fn write_edits(
 /// program's file put there in that instant would be taken for this one's: a window of
 /// the same kind as the one around the rename (`docs/library.md`, Comparing two copies).
 fn written_stamp(path: &Path, read: Option<Stamp>) -> Option<Stamp> {
-    read.or_else(|| {
-        #[cfg(test)]
-        slow_stamp(path);
-        Stamp::of(path)
-    })
+    read.or_else(|| stamp_now(path))
+}
+
+/// The stamp of the file at `path` as it is now, the writer held first where a test asked
+/// it to be, as on a slow mount.
+fn stamp_now(path: &Path) -> Option<Stamp> {
+    #[cfg(test)]
+    slow_stamp(path);
+    Stamp::of(path)
 }
 
 /// The sidecars a test makes slow to look at for a stamp, as on a slow mount: each with
@@ -747,8 +762,8 @@ type SlowStamp = (PathBuf, mpsc::Sender<()>, mpsc::Receiver<()>);
 #[cfg(test)]
 static SLOW_STAMPS: Mutex<Vec<SlowStamp>> = Mutex::new(Vec::new());
 
-/// Holds the writer as it looks at `path` for its stamp, where a test asked it to, until
-/// the test lets it go.
+/// Holds the writer as it looks at `path` for its stamp, just before a live save's rename or
+/// after a write that read none, where a test asked it to, until the test lets it go.
 #[cfg(test)]
 fn slow_stamp(path: &Path) {
     let mut slow = SLOW_STAMPS.lock().unwrap_or_else(PoisonError::into_inner);

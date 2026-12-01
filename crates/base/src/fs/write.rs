@@ -174,17 +174,6 @@ pub fn write(path: &Path, bytes: &[u8]) -> io::Result<Written> {
     Ok(written)
 }
 
-/// [`write`](fn@write), with the metadata of the file it wrote, read from the file itself
-/// once it is renamed into place, so another program's file at `path` after it is never
-/// taken for it; `None` where the file held the bytes already ([`Written::Unchanged`]), or
-/// where it is written but its metadata could not be read, with a warning: once the file
-/// is in place nothing turns into an error, which would say the old file is as it was.
-pub fn write_metadata(path: &Path, bytes: &[u8]) -> io::Result<(Written, Option<fs::Metadata>)> {
-    let (written, file) = write_file(path, bytes)?;
-    let metadata = file.and_then(|file| written_metadata(path, file.metadata()));
-    Ok((written, metadata))
-}
-
 /// [`write`](fn@write), the file replaced only where `still` says it may be, asked just
 /// before each try of the rename, once the bytes are in the temporary, flushed and synced:
 /// so a caller's check that the file is as it read it, made before the write, is made again
@@ -192,12 +181,17 @@ pub fn write_metadata(path: &Path, bytes: &[u8]) -> io::Result<(Written, Option<
 /// removed; its error likewise. No portable rename replaces a file only where it is still as
 /// it was, so another program's write between the last check and the rename is replaced
 /// all the same: the window is narrowed to that, never closed. A file that holds `bytes`
-/// already is left as it is, [`Written::Unchanged`], with no check.
+/// already is left as it is, [`Written::Unchanged`], with no check. With what it wrote, the
+/// metadata of the file it wrote, read from the file itself once it is renamed into place,
+/// so another program's file at `path` after it is never taken for it; `None` where the
+/// file held the bytes already, or where it is written but its metadata could not be read,
+/// with a warning: once the file is in place nothing turns into an error, which would say
+/// the old file is as it was.
 pub fn write_if(
     path: &Path,
     bytes: &[u8],
     mut still: impl FnMut() -> io::Result<bool>,
-) -> io::Result<Option<Written>> {
+) -> io::Result<Option<(Written, Option<fs::Metadata>)>> {
     let written = write_with(
         path,
         bytes,
@@ -213,7 +207,10 @@ pub fn write_if(
         },
     );
     match written {
-        Ok((written, _)) => Ok(Some(written)),
+        Ok((written, file)) => {
+            let metadata = file.and_then(|file| written_metadata(path, file.metadata()));
+            Ok(Some((written, metadata)))
+        }
         Err(error) if error.get_ref().is_some_and(|inner| inner.is::<Refused>()) => Ok(None),
         Err(error) => Err(error),
     }
