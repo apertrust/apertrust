@@ -1,0 +1,221 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The selection as the mirror shows it (decision 37): the session's last fact, with the
+//! selection commands and opens the app sent that no fact includes yet laid over it, and
+//! the photo a Previous Selection made active followed once a fact includes it.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use apertrust_engine::session::SelectionCommand;
+
+use super::Mirror;
+
+impl Mirror {
+    /// The photos selected: as the session last told them, with the app's commands it has
+    /// not told yet laid over them (decision 37).
+    fn shown_selection(&self) -> &HashSet<PathBuf> {
+        &self.selected_shown
+    }
+
+    /// Whether `path` is selected, as the Browser's cells mark it: with the app's selection
+    /// commands not yet told laid over the session's, as a value sent is ([`Mirror::selecting`]).
+    pub fn is_selected(&self, path: &Path) -> bool {
+        self.shown_selection().contains(path)
+    }
+
+    /// How many photos are selected, as [`Mirror::is_selected`] tells them: the viewer bar's
+    /// count.
+    pub fn selected_count(&self) -> usize {
+        self.shown_selection().len()
+    }
+
+    /// Whether `path` is selected alone, as [`Mirror::is_selected`] tells it.
+    #[cfg(test)]
+    pub fn selected_alone(&self, path: &Path) -> bool {
+        let photos = self.shown_selection();
+        photos.len() == 1 && photos.contains(path)
+    }
+
+    /// The app sent `command` as `number`: the selection is shown as the session will make
+    /// it, by its rules, laid over each fact until one includes the command, as a value
+    /// sent is, so a gesture before that fact reads what the last one did. A range runs
+    /// from the photo open or opening as it was sent, or from none should that open fail
+    /// first, as the session applies it; taking the active photo
+    /// out leaves the app to close it ([`Mirror::closing`]). All, Invert and Unedited, which
+    /// need the collection, and Previous, which needs the earlier selection the session
+    /// keeps, change nothing shown until the session tells them.
+    pub fn selecting(&mut self, command: &SelectionCommand, number: u64) {
+        let active = (self.photo.asked().map(Path::to_owned)).zip(self.photo.open());
+        self.ask(number, Ask::Select(command.clone(), active));
+        if *command == SelectionCommand::Previous {
+            self.previous = Some(number);
+        }
+    }
+
+    /// The first fact to include the Previous Selection numbered `previous` has come: the
+    /// photo the session made active is shown, opening under that number as the session
+    /// opened it, or none where it closed the one shown; the same photo, nothing. A failed
+    /// write the photo left reported before it is kept apart, as one reported after
+    /// ([`Saving::left`](super::Saving::left)).
+    pub(super) fn follow(&mut self, previous: u64) {
+        let active = self.selection.active.clone();
+        if active.as_deref() == self.photo.asked() {
+            return;
+        }
+        let failed = self.saving.departing();
+        match active {
+            Some(photo) => self.show_opening(photo, previous, Instant::now()),
+            None => self.show_closed(),
+        }
+        if failed.is_some() {
+            self.saving.left = failed;
+        }
+    }
+
+    /// Whether a selection command that needs the collection or the earlier selection, All,
+    /// Invert, Unedited or Previous, is sent and not yet told: what the selection is waits
+    /// for the session until then.
+    pub fn selection_pending(&self) -> bool {
+        self.asked.iter().any(|asked| {
+            matches!(
+                asked.ask,
+                Ask::Select(
+                    SelectionCommand::All
+                        | SelectionCommand::Invert
+                        | SelectionCommand::Unedited
+                        | SelectionCommand::Previous,
+                    _
+                )
+            )
+        })
+    }
+
+    /// Whether the selection shown is the session's: no selection command sent and not yet
+    /// told, and as many photos shown as its last fact names. What the Metadata tool shows
+    /// of several photos is of the session's selection, so it waits for it.
+    pub fn selection_settled(&self) -> bool {
+        let selecting = (self.asked.iter()).any(|asked| matches!(asked.ask, Ask::Select(..)));
+        !selecting && self.selected_count() == self.selection.photos.len()
+    }
+
+    /// Whether Previous Selection is sent and not yet told: the earlier selection the last
+    /// fact says the session keeps may be the one it has just put back.
+    pub fn previous_pending(&self) -> bool {
+        (self.asked.iter())
+            .any(|asked| matches!(asked.ask, Ask::Select(SelectionCommand::Previous, _)))
+    }
+
+    /// The open numbered `open` failed: it selected nothing, and a range sent after it runs
+    /// from no photo, as the session, with none active then, applies it.
+    pub(super) fn open_failed(&mut self, open: u64) {
+        let before = self.asked.len();
+        self.asked.retain(|asked| asked.number != open);
+        let mut changed = self.asked.len() != before;
+        // By the open's number, not its photo's: a later open of the same photo stands.
+        for asked in &mut self.asked {
+            if let Ask::Select(_, active) = &mut asked.ask
+                && active.as_ref().is_some_and(|(_, number)| *number == open)
+            {
+                *active = None;
+                changed = true;
+            }
+        }
+        if changed {
+            self.lay_over();
+        }
+    }
+
+    /// Lays `ask`, numbered `number`, over the selection until a fact includes it.
+    pub(super) fn ask(&mut self, number: u64, ask: Ask) {
+        self.asked.push(Asked { number, ask });
+        self.lay_over();
+    }
+
+    /// `selected_shown`: the session's selection, each command not yet told applied in order.
+    pub(super) fn lay_over(&mut self) {
+        let mut photos = self.selected.clone();
+        for asked in &self.asked {
+            asked.ask.apply(&mut photos);
+        }
+        self.selected_shown = photos;
+    }
+}
+
+/// A command the app sent that changes the selection, laid over the session's until a
+/// fact includes it ([`Mirror::selecting`]).
+#[derive(Debug)]
+pub(super) struct Asked {
+    /// Its number, as the session numbered it.
+    pub(super) number: u64,
+    ask: Ask,
+}
+
+/// What a command does to the selection, by the session's rules.
+#[derive(Debug)]
+pub(super) enum Ask {
+    /// A selection command, with the photo open or opening as it was sent and the number
+    /// of the open that asked for it, from which a range runs.
+    Select(SelectionCommand, Option<(PathBuf, u64)>),
+    /// An open: a photo outside the selection is selected alone.
+    Open(PathBuf),
+}
+
+impl Ask {
+    fn apply(&self, photos: &mut HashSet<PathBuf>) {
+        match self {
+            Ask::Open(path) => {
+                if !photos.contains(path) {
+                    *photos = HashSet::from([path.clone()]);
+                }
+            }
+            Ask::Select(SelectionCommand::Set(set), _) => *photos = set.iter().cloned().collect(),
+            Ask::Select(SelectionCommand::Add(photo), _) => {
+                photos.insert(photo.clone());
+            }
+            Ask::Select(SelectionCommand::Remove(photo), _) => {
+                photos.remove(photo);
+            }
+            Ask::Select(SelectionCommand::Range { to, order }, active) => {
+                let active = active.as_ref().map(|(photo, _)| photo.as_path());
+                let at = |photo: &Path| order.iter().position(|listed| listed == photo);
+                *photos = match active.and_then(at).zip(at(to)) {
+                    Some((from, to)) => {
+                        let (first, last) = (from.min(to), from.max(to));
+                        order[first..=last].iter().cloned().collect()
+                    }
+                    None => HashSet::new(),
+                };
+                photos.insert(to.clone());
+                photos.extend(active.map(Path::to_owned));
+            }
+            Ask::Select(SelectionCommand::Clear, _) => photos.clear(),
+            // They need the collection, or the earlier selection: as the session tells them.
+            Ask::Select(
+                SelectionCommand::All
+                | SelectionCommand::Invert
+                | SelectionCommand::Unedited
+                | SelectionCommand::Previous,
+                _,
+            ) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
