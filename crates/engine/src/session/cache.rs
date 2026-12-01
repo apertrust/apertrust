@@ -28,7 +28,7 @@
 //!   counts as an eviction running, so a request meanwhile is folded into it;
 //! - **`cache-evict`,** one at a time, asked for after a write that leaves the limited
 //!   kinds past the limit ([`Upkeep::check`]), and when the limit is lowered or turned on
-//!   ([`CacheCommand::Limit`](apertrust_base::cache::CacheCommand::Limit), [`Upkeep::set_limit`]); never while the cache is unlimited.
+//!   ([`CacheCommand::Limit`], [`Upkeep::set_limit`]); never while the cache is unlimited.
 //!   A request while one is queued is that one's, which reads the limit as it runs; a
 //!   request while one runs is folded into it, which walks and evicts once more before it
 //!   ends. One that panics leaves eviction free for the next request.
@@ -36,15 +36,13 @@
 //! The client's own commands add two more:
 //!
 //! - **a `cache-walk` for the sizes,** on the same queue, one at a time, for
-//!   [`CacheCommand::Sizes`](apertrust_base::cache::CacheCommand::Sizes): the engine
-//!   thread answers at once with the handle's count where a walk has run, and the walk
-//!   answers again with what other processes did meanwhile; a `Sizes` while it runs is
-//!   folded into a pass more;
+//!   [`CacheCommand::Sizes`]: the engine thread answers at once with the handle's count
+//!   where a walk has run, and the walk answers again with what other processes did
+//!   meanwhile; a `Sizes` while it runs is folded into a pass more;
 //! - **`cache-clear`,** on darktable's `UserBackground` queue with a progress, cancellable,
-//!   as darktable's Rebuild Cache, for
-//!   [`CacheCommand::Clear`](apertrust_base::cache::CacheCommand::Clear): its row's title,
-//!   detail and outcome are `job-cache-…` messages, and it answers the sizes as it ends.
-//!   One kind is cleared by one job at a time.
+//!   as darktable's Rebuild Cache, for [`CacheCommand::Clear`]: its row's title, detail
+//!   and outcome are `job-cache-…` messages, and it answers the sizes as it ends. One kind
+//!   is cleared by one job at a time.
 //!
 //! Only the engine thread adds jobs, since it owns the control: a worker that finds the
 //! limit passed asks it through the session's inbox. As the session ends, the tidy, the
@@ -62,10 +60,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use apertrust_base::cache::{Cache, CacheEvent, KINDS, Kind, Limit, Removed, Sizes};
+use apertrust_base::cache::{
+    Cache, CacheCommand, CacheEvent, KINDS, Kind, Limit, Policy, Removed, Sizes,
+};
 use apertrust_base::jobs::{Argument, Context, Control, Failure, Job, JobId, Message, Queue};
 
-use super::{Event, SessionError};
+use super::{Engine, Event, SessionError, cache};
 
 /// The disk cache a binary hands its session as it starts (decision 76).
 #[derive(Clone, Debug)]
@@ -74,8 +74,7 @@ pub struct CacheOptions {
     /// ([`Cache::create`]).
     pub cache: Arc<Cache>,
     /// The limit as the settings give it as the session starts
-    /// ([`crate::settings::cache_limit`]);
-    /// [`CacheCommand::Limit`](apertrust_base::cache::CacheCommand::Limit) changes it.
+    /// ([`crate::settings::cache_limit`]); [`CacheCommand::Limit`] changes it.
     pub limit: Limit,
 }
 
@@ -426,12 +425,11 @@ impl Upkeep {
         Some(CacheEvent::sizes(sizes, self.limit()))
     }
 
-    /// [`CacheCommand::Sizes`](apertrust_base::cache::CacheCommand::Sizes), the command
-    /// numbered `command`, from the engine thread: a `cache-walk` that tells the sizes it
-    /// finds through `tell`. One queued already takes the command in; one running walks
-    /// once more for it, as eviction folds a request in, so every `Sizes` is answered by a
-    /// walk begun after it. A walk that fails is told as [`SessionError::CacheWalk`] for
-    /// each command its pass answers.
+    /// [`CacheCommand::Sizes`], the command numbered `command`, from the engine thread: a
+    /// `cache-walk` that tells the sizes it finds through `tell`. One queued already takes
+    /// the command in; one running walks once more for it, as eviction folds a request in,
+    /// so every `Sizes` is answered by a walk begun after it. A walk that fails is told as
+    /// [`SessionError::CacheWalk`] for each command its pass answers.
     pub(crate) fn walk_for_sizes(&self, command: u64, control: &Control, tell: Tell) {
         {
             let mut state = self.lock();
@@ -535,8 +533,6 @@ impl Upkeep {
     /// sizes through `tell` as it ends, cancelled or not. Entries it could not remove fail
     /// the job, `cache-remove`, as does a kind's folder that cannot be listed,
     /// `cache-read`.
-    ///
-    /// [`CacheCommand::Clear`]: apertrust_base::cache::CacheCommand::Clear
     pub(crate) fn clear_job(
         &self,
         kind: Kind,
@@ -731,6 +727,59 @@ fn log_eviction(removed: &Removed, limit: Limit, took: Duration) {
         target: "perf",
         "cache evicted: {entries} entries, {bytes}, failed: {failed}, limit: {limit}, {ms:.1} ms{stopped}"
     );
+}
+
+impl Engine {
+    /// [`Command::Cache`], the command numbered [`Self::applied`] (decision 76): the limit
+    /// applied; the sizes told at once where the handle counts them, then walked again; a
+    /// limited kind cleared by a cancellable `UserBackground` job, as darktable's Rebuild
+    /// Cache runs. With no cache, a limit is nothing, the sizes say so in `events` and a
+    /// Clear is refused.
+    ///
+    /// [`Command::Cache`]: super::Command::Cache
+    pub(super) fn cache(
+        &mut self,
+        command: CacheCommand,
+        events: &mut Vec<Event>,
+    ) -> Result<(), SessionError> {
+        let Some(upkeep) = &self.cache else {
+            return match command {
+                CacheCommand::Limit(_) => Ok(()),
+                CacheCommand::Sizes => {
+                    events.push(Event::Cache(CacheEvent::NoCache));
+                    Ok(())
+                }
+                CacheCommand::Clear { .. } => Err(SessionError::NoCache),
+            };
+        };
+        let outbox = self.jobs.outbox.clone();
+        let tell: cache::Tell = Arc::new(move |event| outbox.send(event));
+        match command {
+            CacheCommand::Limit(limit) => upkeep.set_limit(limit, &self.jobs.control),
+            CacheCommand::Sizes => {
+                // Sent before the walk is added, so its answer never comes first.
+                upkeep.tell_counted(&tell);
+                upkeep.walk_for_sizes(self.applied, &self.jobs.control, tell);
+            }
+            CacheCommand::Clear { kind } => {
+                if kind.policy() == Policy::Kept {
+                    return Err(SessionError::CacheKept { kind });
+                }
+                if upkeep.clearing(kind, &self.jobs.control) {
+                    return Err(SessionError::CacheClearing { kind });
+                }
+                let job = upkeep.clear_job(
+                    kind,
+                    tell,
+                    #[cfg(test)]
+                    self.seams.clear.take(),
+                );
+                let job = self.jobs.add(self.applied, Queue::UserBackground, |_| job);
+                upkeep.clears(kind, job);
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
