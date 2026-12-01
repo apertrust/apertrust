@@ -19,6 +19,7 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::app::edit::{completes, enable_change, sent, tool_action_change};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
 use crate::mirror::{Reaction, reported, show};
 use crate::opening::{choose_folder, fit_view, open_folder, open_listed, reopened, told_apart};
@@ -36,7 +37,8 @@ use crate::viewer::{
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{
-    CacheCommand, Event, Graphs, LibraryEvent, Mark, Photo, SessionError,
+    CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, SessionError, StepSource,
+    Values,
 };
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;

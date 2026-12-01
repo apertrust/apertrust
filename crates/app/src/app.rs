@@ -18,4 +18,5 @@
 //! its fields private to the crate root, which these child modules see; each holds one
 //! concept's `impl App`, its methods `pub(crate)` where another module calls them.
 
+pub(crate) mod edit;
 pub(crate) mod turn;

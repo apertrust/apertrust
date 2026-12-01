@@ -127,12 +127,12 @@ use apertrust_display::{ColorSpace, WindowButtons};
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::{EditState, RawThumbnails};
 use apertrust_engine::session::{
-    BatchId, CacheOptions, Command, ControlValue, LibraryCommand, PickKeys, PickerCommand,
-    PickerRef, Places, Session, StepSource, StyleMode, Values, ViewOnly,
+    BatchId, CacheOptions, Command, LibraryCommand, PickKeys, PickerCommand, PickerRef, Places,
+    Session, StyleMode, ViewOnly,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
-use apertrust_tools::{ProcessingTool, ToolDefinition};
+use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
     ActivityAction, Browser, BrowserAction, BrowserPosition, ButtonOrder, CaptionStyle, CellMenu,
     Marker, MenuButtonStyle, PanelBody, PickerAction, Placed, RatingNotes, ScopeView, SpaceMenu,
@@ -1520,91 +1520,6 @@ fn open_cache(folder: &Path) -> Option<Arc<Cache>> {
     }
 }
 
-/// The command a tool section's change of the edit's values sends, and what the app
-/// shows of it until a report includes it: `SetControl`, `ResetControl`, `Keep`,
-/// `ResetTool` or `Enable`, or several of them as one `Step { source: You }` (decision 78),
-/// each shown as alone; none for any other change.
-fn sent(change: Change) -> Option<(Command, Vec<Pending>)> {
-    Some(match change {
-        Change::Set {
-            tool,
-            control,
-            value,
-            done,
-        } => (
-            Command::SetControl {
-                tool: tool.to_owned(),
-                control: control.to_owned(),
-                value: value.clone(),
-                done,
-            },
-            vec![Pending::Control {
-                tool,
-                control,
-                value,
-            }],
-        ),
-        Change::Reset { tool, control } => (
-            Command::ResetControl {
-                tool: tool.to_owned(),
-                control: control.to_owned(),
-            },
-            vec![Pending::Reset { tool, control }],
-        ),
-        Change::Keep {
-            tool,
-            control,
-            kept,
-        } => (
-            Command::Keep {
-                tool: tool.to_owned(),
-                control: control.to_owned(),
-                kept,
-            },
-            vec![Pending::Keep {
-                tool,
-                control,
-                kept,
-            }],
-        ),
-        Change::ResetTool { tool } => (
-            Command::ResetTool {
-                tool: tool.to_owned(),
-            },
-            vec![Pending::ResetTool { tool }],
-        ),
-        Change::Enable { tool, on } => (
-            Command::Enable {
-                tool: tool.to_owned(),
-                on,
-            },
-            vec![Pending::Enable { tool, on }],
-        ),
-        Change::Step(changes) => {
-            let (commands, shown): (Vec<_>, Vec<_>) = changes.into_iter().filter_map(sent).unzip();
-            let step = Command::Step {
-                source: StepSource::You,
-                note: None,
-                commands,
-            };
-            (step, shown.concat())
-        }
-        _ => return None,
-    })
-}
-
-/// Whether `command` completes a change, which saves the edit, as the engine's history
-/// says: a gesture's change is saved with the one that ends it and `Set` with the next, and
-/// a `Step` completes one when it holds any command but a gesture's change.
-fn completes(command: &Command) -> bool {
-    let goes_on = |command: &Command| matches!(command, Command::SetControl { done: false, .. });
-    match command {
-        Command::SetControl { done: false, .. } | Command::Set { .. } => false,
-        Command::Step { commands, .. } => !commands.iter().all(goes_on),
-        _ => true,
-    }
-}
-
 /// What the user changed in Settings, kept by `keeper` with the rest of settings and shown
 /// by the shell in the main window, `ctx`'s, in the order changed.
 fn apply_settings(
@@ -2535,206 +2450,6 @@ impl App {
         self.reopening = None;
     }
 
-    /// Sends a tool control's new value and shows it at once, kept, until the engine
-    /// reports it; `done` on the last change of a gesture, which saves the edit.
-    fn set_control(
-        &mut self,
-        tool: &'static str,
-        control: &'static str,
-        value: ControlValue,
-        done: bool,
-    ) {
-        self.send_change(Change::Set {
-            tool,
-            control,
-            value,
-            done,
-        });
-    }
-
-    /// Sends a change of the edit's values ([`sent`]) and shows it at once until a report
-    /// includes it.
-    fn send_change(&mut self, change: Change) {
-        let Some((command, shown)) = sent(change) else {
-            return;
-        };
-        let number = self.send_edit(command);
-        for pending in shown {
-            self.pend(number, pending);
-        }
-    }
-
-    /// Shows `pending`, sent as command `number`, until a report includes it
-    /// ([`Mirror::pend`]).
-    fn pend(&mut self, number: u64, pending: Pending) {
-        self.mirror.pend(number, pending);
-    }
-
-    /// Sends what a tool section asks of the session, shown at once until a report
-    /// includes it, or applies what it asks of the section's own state. A photo open for
-    /// viewing only takes no change of its edit, whose controls and resets are drawn
-    /// disabled, nor a tool's picker turned on.
-    fn change(&mut self, change: Change, ctx: &egui::Context) {
-        let edits = matches!(
-            change,
-            Change::Set { .. }
-                | Change::Reset { .. }
-                | Change::Keep { .. }
-                | Change::ResetTool { .. }
-                | Change::Enable { .. }
-                | Change::ApplyPreset { .. }
-                | Change::Action { .. }
-                | Change::Step(_)
-                | Change::Preset { .. }
-                | Change::Picker {
-                    action: PickerAction::On { .. },
-                    ..
-                }
-        );
-        // Only the open photo's values, once they have arrived, can be changed: not the
-        // defaults drawn with no photo or while one opens, nor a photo open for viewing
-        // only.
-        if edits && !self.mirror.takes_edits() {
-            return;
-        }
-        // No focused tool: a tool's picker on turns off as another tool's control changes
-        // or its own section closes (decision 104), before that change.
-        let open = |tool: &str| {
-            let mut tools = self.mirror.tools().iter().map(|t| &t.definition().tool);
-            tools
-                .find(|declared| declared.id == tool)
-                .is_some_and(|declared| self.shell.section_open(declared))
-        };
-        if let Some(why) = cursors::ended_by(&change, self.mirror.pickers.active(), open) {
-            self.picker_off(why, ctx);
-        }
-        match change {
-            change @ (Change::Set { .. }
-            | Change::Reset { .. }
-            | Change::Keep { .. }
-            | Change::ResetTool { .. }
-            | Change::Step(_)) => self.send_change(change),
-            // A rocker's click, said politely as it is sent (decision 115).
-            Change::Enable { .. } => {
-                self.shell.say_change(&change, ctx);
-                self.send_change(change);
-            }
-            // Nothing to show before the session reports it: the option's values are the
-            // photo's, which only the session knows.
-            Change::ApplyPreset {
-                tool,
-                preset,
-                option,
-            } => {
-                self.send_edit(Command::ApplyPreset {
-                    tool: tool.to_owned(),
-                    preset: preset.to_owned(),
-                    option: option.to_owned(),
-                });
-            }
-            // darktable's button, run on the values shown: each control it writes, one
-            // change, shown at once as a slider's is.
-            Change::Action {
-                tool,
-                action,
-                values,
-            } => {
-                let PhotoState::Open(photo) = &self.mirror.photo else {
-                    return;
-                };
-                // The facts it reads, from the publishing tools as the mirror shows them, so
-                // a button and its registry action, which both come here, read the same.
-                let read = tool_panel::line_rows::published(
-                    self.mirror.tools(),
-                    &self.mirror.values.tools,
-                    tool,
-                    action,
-                    &photo.image,
-                );
-                let writes = tool_panel::line_rows::action_writes(
-                    self.mirror.tools(),
-                    tool,
-                    action,
-                    &values,
-                    &read,
-                    &photo.image,
-                    self.view_only(),
-                );
-                for (control, value, done) in writes {
-                    self.set_control(tool, control, value, done);
-                }
-            }
-            Change::Toggle { tool, shift } => {
-                let mut tools = self
-                    .mirror
-                    .tools()
-                    .iter()
-                    .map(|tool| &tool.definition().tool);
-                match tools.find(|declared| declared.id == tool) {
-                    Some(declared) => self.shell.toggle_section(declared, shift),
-                    // Only a section the mirror's tools drew asks; any other is a bug.
-                    None => tracing::warn!(target: "control", "no tool {tool} to open or close"),
-                }
-            }
-            Change::Group { tool, group } => self.shell.toggle_group(tool, group),
-            Change::Tab { .. } => self.panels.apply(&change),
-            // An item of the tool's ⋯, run where it can run then, as its keys run it.
-            Change::Run(id) => self.run_actions([id], ctx, &[]),
-            Change::Preset { tool, item } => self.preset(tool, item, ctx),
-            Change::Picker {
-                tool,
-                picker,
-                action,
-                keys,
-            } => {
-                let settings = self.shell.tool_settings.of(tool);
-                let picker = PickerRef::Tool { tool, picker };
-                let command = pickers::pressed(picker, action, keys, settings);
-                self.send_picker(command, ctx);
-            }
-            // A utility's is routed to it as its section is drawn (`utility::route_settings`),
-            // never to the tools' settings: one here is a bug, dropped.
-            Change::Setting { tool, setting, .. }
-                if apertrust_tools::utility::utility(tool).is_some() =>
-            {
-                debug_assert!(false, "{tool}'s setting {setting} reached the app");
-                tracing::warn!(target: "settings", "{tool}: {setting} dropped, not routed to it");
-            }
-            // Kept as the user moves it; the session takes them as the gesture ends, and
-            // applies the tool's latest reading again by them, as darktable's settings
-            // callback does (`exposure.c:1170-1175`).
-            Change::Setting {
-                tool,
-                setting,
-                value,
-                done,
-            } => {
-                self.shell.tool_settings.set(tool, setting, value);
-                if done {
-                    let settings = self.shell.tool_settings.of(tool);
-                    self.send_picker(PickerCommand::Settings { tool, settings }, ctx);
-                }
-            }
-            // Both go together (decision 88); a picker toward it turns off in the session.
-            Change::ClearReference {
-                tool,
-                lightness,
-                photo,
-            } => {
-                (self.shell.tool_settings).clear_reference(tool, (lightness, photo));
-                let settings = self.shell.tool_settings.of(tool);
-                let active = self.mirror.pickers.active();
-                let ending = cursors::cleared_by(self.mirror.tools(), tool, &settings, active);
-                let number = self.send_picker(PickerCommand::Settings { tool, settings }, ctx);
-                if let Some(why) = ending {
-                    self.shell.cursors.mode.ending(number, why);
-                }
-                // A pick measured before it hands no reference back over the clear.
-                self.mirror.picked.settings_cleared(tool, number);
-            }
-        }
-    }
-
     /// Sends a colour picker's command (decision 79) and shows what it asks at once: a
     /// picker turned on, with the focus moved to the photo, or off, and a region moved; the
     /// live region waits for the reading of a command that applies one, and the save
@@ -3170,32 +2885,6 @@ impl App {
         self.send_edit(command);
     }
 
-    /// The processing tool `id`, among the mirror's.
-    fn tool(&self, id: &str) -> Option<&'static dyn ProcessingTool> {
-        (self.mirror.tools().iter())
-            .find(|tool| tool.definition().tool.id == id)
-            .copied()
-    }
-
-    /// Sends a command that changes the edit: the Toolbar's save state waits for the
-    /// session to report a write that includes it, one that completes a change at once.
-    fn send_edit(&mut self, command: Command) -> u64 {
-        // Why a tool's picker on turns off in the session, said as it does.
-        let ending = match self.mirror.pickers.active() {
-            Some(PickerRef::Tool { tool, .. }) => cursors::ending_of(&command, tool),
-            _ => None,
-        };
-        let completes = completes(&command);
-        let clears = pickers::Picked::clears(&command);
-        let number = self.session.send(command);
-        if let Some(why) = ending {
-            self.shell.cursors.mode.ending(number, why);
-        }
-        self.mirror.picked.sent(number, clears);
-        self.mirror.saving.sent(number, completes, Instant::now());
-        number
-    }
-
     /// The save warning pressed: why the edit's last write failed, with Try Again, which
     /// writes it again. Nothing while another alert is up.
     fn ask_why_not_saved(&mut self, ctx: &egui::Context) {
@@ -3207,14 +2896,6 @@ impl App {
         let request = alerts::save_request(ctx, &file_name(&photo.path), why);
         self.alerts
             .ask(&mut self.dialogs, alerts::Purpose::Save, &request, ctx);
-    }
-
-    /// Sends a rating's `command`, its change laid over the open photo's rating until a
-    /// report includes it, so a toggle pressed again before then goes back
-    /// ([`Mirror::rating_sent`]).
-    fn send_rating(&mut self, command: Command) {
-        let number = self.session.send(command.clone());
-        self.mirror.rating_sent(&command, number);
     }
 
     /// Edit › Discard History… and the History section's ⋯ item ([`alerts::discard`]): asks
@@ -3349,23 +3030,6 @@ impl App {
         state
     }
 
-    /// Runs `tool`'s own action `action` as pressing its button does (decision 91): on the
-    /// tool's values the mirror holds, through the same change, each control it writes one
-    /// change and one history step.
-    fn tool_action(&mut self, tool: &'static str, action: &'static str, ctx: &egui::Context) {
-        let change = tool_action_change(&self.mirror.values, tool, action);
-        self.change(change, ctx);
-    }
-
-    /// Turns `tool`, not always on, on or off from its `tool-<tool>-enable` (decision 115), as
-    /// its rocker does: the same change from the on state the mirror shows, its pending
-    /// changes included, said politely and one history step.
-    fn enable(&mut self, tool: &'static str, ctx: &egui::Context) {
-        if let Some(change) = enable_change(&self.mirror.values, tool) {
-            self.change(change, ctx);
-        }
-    }
-
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame
     /// (decision 104): why no pick can be made, the photo still opening or open for
     /// viewing only, as a tool's picker button says, and the photo open.
@@ -3418,23 +3082,6 @@ impl App {
     fn picker_off(&mut self, why: cursors::Ended, ctx: &egui::Context) {
         let number = self.send_picker(PickerCommand::Off, ctx);
         self.shell.cursors.mode.ending(number, why);
-    }
-
-    /// Whether the photo open is open for viewing only: a newer Apertrust wrote its edit,
-    /// which the session never changes (decision 43).
-    fn view_only(&self) -> bool {
-        matches!(&self.mirror.photo, PhotoState::Open(photo) if photo.view_only.is_some())
-    }
-
-    /// Each Metadata field's draft ended with no press, sent to the photos it began on while
-    /// they are still the session's (decision 110), before a command that leaves them: a
-    /// batch is refused while the next photo opens.
-    fn send_drafts(&mut self, ctx: &egui::Context) {
-        for command in self.metadata.drafts(ctx, &translator(ctx)) {
-            let sent = command.clone();
-            let number = self.send_edit(command);
-            self.metadata.command_sent(&sent, number);
-        }
     }
 
     /// Opens `content` as `presentation` says (decision 114), sending the session its
@@ -4831,32 +4478,6 @@ fn picture_rect(
     let size = egui::vec2(width as f32, height as f32) / ppp;
     let corner = egui::Rect::from_center_size(place.center(), size).min;
     egui::Rect::from_min_size(egui::emath::GuiRounding::round_to_pixels(corner, ppp), size)
-}
-
-/// What `tool`'s own action `action` asks of the session, run from the registry (decision
-/// 91): the change pressing its button makes, on the tool's controls in `values`.
-fn tool_action_change(values: &Values, tool: &'static str, action: &'static str) -> Change {
-    let mut controls = apertrust_tools::Controls::new();
-    let state = values.tools.iter().find(|state| state.tool == tool);
-    for shown in state.iter().flat_map(|state| &state.controls) {
-        controls.set(shown.control, shown.value.clone());
-    }
-    Change::Action {
-        tool,
-        action,
-        values: controls,
-    }
-}
-
-/// What `tool`'s `tool-<tool>-enable` asks of the session (decision 115): the change its
-/// rocker's click makes from the on state in `values`, the tool turned on where it is off
-/// and off where it is on; none for a tool always on for the photo.
-fn enable_change(values: &Values, tool: &'static str) -> Option<Change> {
-    let state = values.tools.iter().find(|state| state.tool == tool)?;
-    (!state.always_on).then_some(Change::Enable {
-        tool,
-        on: !state.enabled,
-    })
 }
 
 /// The photo a thumbnail's menu makes active as it opens, by a right-click or its keys
