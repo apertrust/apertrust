@@ -59,7 +59,7 @@ use super::values::{listed_options, photo_rows};
 use super::view::viewport_limits;
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
-    SessionError, history, open, save,
+    SessionError, history, open, save, thumbnail,
 };
 use crate::compute::GpuImage;
 use crate::edit::{self, Edit, Held};
@@ -978,11 +978,7 @@ impl Engine {
             .watch(Some((&sidecar::path_for(&path), stamp, base)));
         self.open = Some(Open {
             sidecar: save::Sidecar::read(&path, file, opened),
-            thumbnail_hash: hash,
-            thumbnail_saved_at: Some(Instant::now()),
-            thumbnail_through: None,
-            unedited: false,
-            shown_at: None,
+            thumbnail: thumbnail::rendered::Live::opened(hash),
             image,
             raw: Raw {
                 input: None,
@@ -1148,9 +1144,9 @@ impl Engine {
         // A photo opened with no edit: its thumbnail waits for a dwell from its first frame
         // drawn, this one or the first after a `Resize`.
         let unedited = (self.open.as_ref())
-            .is_some_and(|open| open.thumbnail_through.is_none() && self.renders_unedited(open));
+            .is_some_and(|open| open.thumbnail.through.is_none() && self.renders_unedited(open));
         if let Some(open) = &mut self.open {
-            open.unedited = unedited;
+            open.thumbnail.unedited = unedited;
         }
         let at = started.elapsed().as_secs_f64() * 1e3;
         tracing::debug!(target: "perf", "open {name}: live, at {at:.0} ms");

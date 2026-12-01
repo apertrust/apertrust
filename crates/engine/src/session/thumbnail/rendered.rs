@@ -73,6 +73,41 @@ struct Running {
 /// What a photo's thumbnail was done with for: its saved edit's hash and the raw's stamp.
 type Done = ([u8; 32], Option<library::RawStamp>);
 
+/// The live photo's rendered thumbnail: the saved edit it is made of and when it is due,
+/// after the write it waits for, or, never edited, after its first live frame.
+pub(in crate::session) struct Live {
+    /// The hash of the edit's file as its open read it, then of each write handed over;
+    /// none where its open read none.
+    pub(in crate::session) hash: Option<[u8; 32]>,
+    /// When the file as its open read it stood saved, which [`THUMBNAIL_SETTLE`] counts
+    /// from; none once a write was handed over, whose acknowledgement it waits for.
+    pub(in crate::session) saved_at: Option<Instant>,
+    /// The commands the last write handed over includes, which the writer reports it
+    /// saved by; none before the first.
+    pub(in crate::session) through: Option<u64>,
+    /// Whether the edit it opened with renders as a photo with no edit does, told as it
+    /// goes live, until a change is handed over to be written: while it is, its thumbnail
+    /// is due [`UNEDITED_SETTLE`] after its first live frame published (`shown_at`), none
+    /// before, and none is made as it leaves.
+    pub(in crate::session) unedited: bool,
+    /// When its first live frame was published, once the viewport's size is known.
+    pub(in crate::session) shown_at: Option<Instant>,
+}
+
+impl Live {
+    /// The thumbnail of a photo that opened on a file of `hash`, saved now: nothing handed
+    /// over yet, not yet told unedited, and not yet shown.
+    pub(in crate::session) fn opened(hash: Option<[u8; 32]>) -> Live {
+        Live {
+            hash,
+            saved_at: Some(Instant::now()),
+            through: None,
+            unedited: false,
+            shown_at: None,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     asked: Asked,
@@ -297,34 +332,34 @@ impl Engine {
         // Never edited, at the defaults: rendered once shown a dwell from its first frame
         // drawn, never before, and none as it leaves.
         let unedited = |path, hash| {
-            let due = open.shown_at.map(|at| at + UNEDITED_SETTLE);
+            let due = open.thumbnail.shown_at.map(|at| at + UNEDITED_SETTLE);
             (!leaving).then_some((path, hash, due))
         };
         if let Some((hash, at)) = self
             .writer
-            .saved_for(&open.sidecar.path, open.thumbnail_through)
+            .saved_for(&open.sidecar.path, open.thumbnail.through)
         {
             // A held save, as a cancelled gesture leaves a photo never edited, of the bytes
             // it opened with or of no sidecar: still never edited.
-            if open.unedited {
+            if open.thumbnail.unedited {
                 return unedited(path, hash);
             }
             return Some((path, hash, Some(at + THUMBNAIL_SETTLE)));
         }
-        if open.thumbnail_through.is_none() {
-            let hash = open.thumbnail_hash.unwrap_or(library::UNALTERED);
-            if open.unedited {
+        if open.thumbnail.through.is_none() {
+            let hash = open.thumbnail.hash.unwrap_or(library::UNALTERED);
+            if open.thumbnail.unedited {
                 return unedited(path, hash);
             }
-            let due = open.thumbnail_saved_at.map(|at| at + THUMBNAIL_SETTLE);
+            let due = open.thumbnail.saved_at.map(|at| at + THUMBNAIL_SETTLE);
             return Some((path, hash, due));
         }
         // A held save of a photo never edited not yet acknowledged, or failed: nothing, as
         // it leaves too.
-        if open.unedited {
+        if open.thumbnail.unedited {
             return None;
         }
-        let hash = open.thumbnail_hash?;
+        let hash = open.thumbnail.hash?;
         // Handed over and not yet acknowledged: the writer's read barrier checks the bytes
         // before the GPU starts.
         (leaving && !self.writer.failed(&open.sidecar.path)).then_some((path, hash, None))
@@ -413,7 +448,7 @@ impl Engine {
     /// Whether `open`'s edit as its file holds it renders as a photo with no edit does: no
     /// sidecar, or one at the defaults.
     pub(in crate::session) fn renders_unedited(&self, open: &Open) -> bool {
-        if open.thumbnail_hash.is_none() {
+        if open.thumbnail.hash.is_none() {
             return true;
         }
         let saved = open.saved_edit();
