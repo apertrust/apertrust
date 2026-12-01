@@ -1,0 +1,316 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::OPERATIONS;
+use apertrust_operations::toneequal::{self, ToneEqual};
+use apertrust_plugin::{Kind, Operation};
+
+use super::*;
+use crate::testing::DarktableSlider;
+use crate::values::ControlValue;
+use crate::{check, transfer};
+
+fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
+    let image = crate::testing::image();
+    let mut values = ToolValues::new();
+    for (control, value) in set {
+        values.set(control, value.clone());
+    }
+    let values = values.off_defaults(&ToneEqualizer.defaults(&image));
+    ToneEqualizer.bind(&values, &image, &Base::new(OPERATIONS, &image))
+}
+
+fn value(settings: &[Setting], param: &str) -> Option<Value> {
+    settings
+        .iter()
+        .find(|setting| setting.param == param)
+        .map(|setting| setting.value)
+}
+
+#[test]
+fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
+    DEFINITION.check().unwrap();
+    let (accepted, rejected) = check::accept(&[&ToneEqualizer], OPERATIONS);
+    assert!(rejected.is_empty(), "{rejected:?}");
+    assert_eq!(accepted.len(), 1);
+    for image in [crate::testing::image(), ImageContext::full(8, 8)] {
+        let problems = check::sweep(&ToneEqualizer, OPERATIONS, &image);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+}
+
+#[test]
+fn its_controls_are_darktable_s_in_gui_init_s_order() {
+    // The graph is a second view of the bands, which their sliders show first.
+    let shown: Vec<&str> = DEFINITION
+        .rows()
+        .filter(|row| !matches!(row, Row::Custom { .. }))
+        .flat_map(|row| row.controls().iter().copied())
+        .collect();
+    let mut expected = BANDS.to_vec();
+    expected.extend([
+        SMOOTHING,
+        "exposure_boost",
+        "contrast_boost",
+        METHOD,
+        DETAILS,
+        ITERATIONS,
+        "blending",
+        "feathering",
+        "quantization",
+    ]);
+    assert_eq!(shown, expected);
+    let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    assert_eq!(controls, expected);
+}
+
+#[test]
+fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
+    let schema = ToneEqual.schema();
+    let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
+    let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
+    assert_eq!(owned.len(), params.len());
+    for param in &params {
+        assert!(owned.contains(param), "{param}");
+    }
+    assert_eq!(BANDS, toneequal::BANDS);
+    for control in &CONTROLS {
+        let param = schema.param(control.id).unwrap();
+        match (control.kind, param.kind) {
+            // Curve smoothing shows σ as darktable's slider does.
+            (ControlKind::Number { .. }, _) if control.id == SMOOTHING => {}
+            (
+                ControlKind::Number {
+                    min, max, default, ..
+                },
+                Kind::Float {
+                    min: low,
+                    max: high,
+                    default: untouched,
+                },
+            ) => assert_eq!(
+                (min, max, default),
+                (low, high, untouched),
+                "{}",
+                control.id
+            ),
+            (
+                ControlKind::Number {
+                    min, max, default, ..
+                },
+                Kind::Int {
+                    min: low,
+                    max: high,
+                    default: untouched,
+                },
+            ) => assert_eq!(
+                (min, max, default),
+                (low as f32, high as f32, untouched as f32),
+                "{}",
+                control.id
+            ),
+            (
+                ControlKind::Choice {
+                    options, default, ..
+                },
+                Kind::Choice {
+                    choices,
+                    default: untouched,
+                },
+            ) => assert_eq!((options, default), (choices, untouched), "{}", control.id),
+            (kind, param) => panic!("{}: {kind:?} for {param:?}", control.id),
+        }
+    }
+}
+
+#[test]
+fn curve_smoothing_is_darktable_s_slider_for_sigma() {
+    let range = -2.33..=1.67;
+    transfer::check(&CurveSmoothing, range.clone()).unwrap();
+    assert!(transfer::increasing(&CurveSmoothing, range));
+    // At 0, darktable's default, √2; at the slider's ends, the schema's, exactly.
+    assert_eq!(smoothing(0.0), std::f32::consts::SQRT_2);
+    assert_eq!(smoothing(-2.33), toneequal::SMOOTHING_MIN);
+    assert_eq!(smoothing(1.67), toneequal::SMOOTHING_MAX);
+    // darktable's own round trip, `gui_update`'s log over log √2 less 1, gives σ back
+    // within an f32 step.
+    for sigma in [0.8_f32, 1.0, 1.2, 1.5, 2.0] {
+        let s = sigma.ln() / std::f32::consts::SQRT_2.ln() - 1.0;
+        let back = smoothing(s);
+        assert!(
+            (back - sigma).abs() <= 2.0 * f32::EPSILON * sigma,
+            "{sigma}: {back}"
+        );
+    }
+}
+
+const fn band(id: &'static str) -> DarktableSlider {
+    DarktableSlider::new(id, (-2.0, 2.0), 2)
+}
+
+/// darktable's tone equalizer sliders (`src/iop/toneequal.c`, the params and
+/// `gui_init`), in its parameters' units: `docs/tools/tone-equalizer.md`'s slider
+/// table. None shows a factor; Smoothing diameter's "%" format gives none, its range
+/// above ±10. Curve smoothing is a slider of no parameter, from
+/// `dt_bauhaus_slider_new_with_range`.
+const DARKTABLE: [DarktableSlider; 16] = [
+    band("noise"),
+    band("ultra_deep_blacks"),
+    band("deep_blacks"),
+    band("blacks"),
+    band("shadows"),
+    band("midtones"),
+    band("highlights"),
+    band("whites"),
+    band("speculars"),
+    DarktableSlider::new(SMOOTHING, (-2.33, 1.67), 2).soft(-1.0, 1.0),
+    DarktableSlider::new("exposure_boost", (-16.0, 16.0), 2).soft(-4.0, 4.0),
+    DarktableSlider::new("contrast_boost", (-16.0, 16.0), 2).soft(-2.0, 2.0),
+    // `dt_bauhaus_slider_set_soft_max(g->iterations, 5)`.
+    DarktableSlider::whole(ITERATIONS, (1.0, 20.0)).soft(1.0, 5.0),
+    DarktableSlider::new("blending", (0.01, 100.0), 2).soft(1.0, 45.0),
+    DarktableSlider::new("feathering", (0.01, 10000.0), 2).soft(0.1, 50.0),
+    DarktableSlider::new("quantization", (0.0, 2.0), 2),
+];
+
+#[test]
+fn its_sliders_are_darktable_s() {
+    let differences =
+        crate::testing::slider_differences(&ToneEqualizer, &DEFINITION.defaults(), &DARKTABLE);
+    assert!(differences.is_empty(), "{differences:#?}");
+}
+
+#[test]
+fn at_its_defaults_it_sets_nothing() {
+    let image = crate::testing::image();
+    let base = Base::new(OPERATIONS, &image);
+    assert!(
+        ToneEqualizer
+            .bind(&ToolValues::new(), &image, &base)
+            .is_empty()
+    );
+    let defaults: Vec<(&str, ControlValue)> =
+        CONTROLS.iter().map(|c| (c.id, c.default())).collect();
+    assert!(bind(&defaults).is_empty());
+}
+
+#[test]
+fn each_control_sets_its_parameter_as_darktable_s_slider_shows_it() {
+    let number = ControlValue::Number;
+    let settings = bind(&[
+        ("shadows", number(0.75)),
+        (SMOOTHING, number(1.0)),
+        ("exposure_boost", number(-1.57)),
+        ("blending", number(2.0)),
+        (ITERATIONS, number(4.6)),
+        (METHOD, ControlValue::Choice(5)),
+        (DETAILS, ControlValue::Choice(0)),
+    ]);
+    assert_eq!(value(&settings, "shadows"), Some(Value::Float(0.75)));
+    // √2², within a step of the platform's powf.
+    let Some(Value::Float(sigma)) = value(&settings, SMOOTHING) else {
+        panic!("curve smoothing sets σ");
+    };
+    assert!((sigma - 2.0).abs() <= 2.0 * f32::EPSILON, "{sigma}");
+    assert_eq!(
+        value(&settings, "exposure_boost"),
+        Some(Value::Float(-1.57))
+    );
+    assert_eq!(value(&settings, "blending"), Some(Value::Float(2.0)));
+    assert_eq!(value(&settings, ITERATIONS), Some(Value::Int(5)));
+    assert_eq!(value(&settings, METHOD), Some(Value::Choice(5)));
+    assert_eq!(value(&settings, DETAILS), Some(Value::Choice(0)));
+    assert_eq!(settings.len(), 7);
+}
+
+/// Every control at its default, `set` over them, as the panel hands
+/// `ProcessingTool::curve` its values.
+fn shown(set: &[(&str, ControlValue)]) -> Controls {
+    let mut values = DEFINITION.defaults();
+    for (control, value) in set {
+        let id = CONTROLS.iter().find(|c| c.id == *control).unwrap().id;
+        values.set(id, value.clone());
+    }
+    values
+}
+
+#[test]
+fn the_graph_draws_the_curve_the_operation_renders() {
+    // Test 0131's bands at σ 1.2, as darktable's slider shows it, then at both ends of
+    // the smoothing slider: the graph's curve is the operation's setup's, exactly.
+    let bands = [
+        -1.283, -0.788, 0.445, 1.148, 1.321, 0.994, 0.211, -0.449, -0.755,
+    ];
+    let s = 1.2f32.ln() / std::f32::consts::SQRT_2.ln() - 1.0;
+    for smoothing in [s, -2.33, 1.67, 0.0] {
+        let mut set: Vec<(&str, ControlValue)> = BANDS
+            .iter()
+            .zip(bands)
+            .map(|(&band, value)| (band, ControlValue::Number(value)))
+            .collect();
+        set.push((SMOOTHING, ControlValue::Number(smoothing)));
+        let mut params = apertrust_plugin::ParamValues::new();
+        for setting in bind(&set) {
+            params.set(setting.param, setting.value);
+        }
+        let params = ToneEqual.schema().resolve(&params).unwrap();
+        let prepared = toneequal::prepare(
+            &toneequal::settings(&params),
+            &toneequal::Geometry::full(8, 8),
+        )
+        .unwrap();
+        let values = shown(&set);
+        let curve = ToneEqualizer.curve(BANDS[0], &values).unwrap();
+        for k in 0..=800 {
+            let exposure = -8.0 + k as f32 / 100.0;
+            let rendered = prepared.correction(f64::from(exposure)).log2() as f32;
+            assert_eq!(curve(exposure), rendered, "s {smoothing}, {exposure} EV");
+        }
+        // A drag on the graph reaches as far as the curve is wide: the σ bound.
+        let sigma = ToneEqualizer.curve_width(BANDS[4], &values).unwrap();
+        assert_eq!(sigma, toneequal::settings(&params).smoothing);
+    }
+}
+
+#[test]
+fn the_graph_at_the_defaults_is_darktable_s_ripple() {
+    // On at its defaults the tool renders darktable's zero bands' ripple, so the
+    // curve is that ripple; the panel draws it flat while the tool is off.
+    let ripple = ToneEqualizer
+        .curve(BANDS[0], &DEFINITION.defaults())
+        .unwrap();
+    let highest = (0..=800)
+        .map(|k| ripple(-8.0 + k as f32 / 100.0))
+        .fold(f32::MIN, f32::max);
+    assert!((highest - 0.0253).abs() < 1e-3, "{highest}");
+    let stepped = shown(&[("exposure_boost", ControlValue::Number(0.05))]);
+    // Only the bands have a graph.
+    assert!(ToneEqualizer.curve(SMOOTHING, &stepped).is_none());
+    assert!(ToneEqualizer.curve_width(SMOOTHING, &stepped).is_none());
+    assert_eq!(
+        ToneEqualizer.curve_width(BANDS[0], &stepped),
+        Some(std::f32::consts::SQRT_2)
+    );
+}
+
+#[test]
+fn the_guided_filters_are_listed_and_refused() {
+    let details = DEFINITION.control(DETAILS).unwrap();
+    for (i, option) in FILTERS.iter().enumerate() {
+        let refused = details.check(&ControlValue::Choice(i as u32)).is_err();
+        assert_eq!(refused, GUIDED_FILTERS.contains(option), "{option}");
+    }
+}

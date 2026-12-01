@@ -1,0 +1,478 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2009-2026  darktable developers (ported from src/iop/temperature.c)
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::OPERATIONS;
+use apertrust_plugin::ParamValues;
+
+use super::*;
+use crate::check;
+use crate::testing::{DarktablePicker, DarktableSlider};
+
+fn operation() -> &'static dyn apertrust_plugin::Operation {
+    apertrust_operations::operation(OPERATION).unwrap()
+}
+
+/// The image contexts the operation's defaults tell apart: an image that is not a raw;
+/// colour raws with a white balance under the sample's matrix and another, with none,
+/// and with no matrix; and a monochrome raw.
+fn images() -> Vec<ImageContext> {
+    let colour = crate::testing::image();
+    let camera = colour.camera.clone().unwrap();
+    let with = |camera: Camera| ImageContext {
+        camera: Some(camera),
+        ..colour.clone()
+    };
+    vec![
+        ImageContext::full(8, 8),
+        colour.clone(),
+        with(Camera {
+            white_balance: Some(vec![2.1, 1.0, 1.6]),
+            xyz_to_camera: Some([[0.7, -0.2, -0.05], [-0.4, 1.2, 0.2], [-0.05, 0.15, 0.6]]),
+            ..camera.clone()
+        }),
+        with(Camera {
+            white_balance: None,
+            ..camera.clone()
+        }),
+        with(Camera {
+            xyz_to_camera: None,
+            ..camera.clone()
+        }),
+        with(Camera {
+            cfa: None,
+            ..camera
+        }),
+    ]
+}
+
+fn bind(set: &[(&str, ControlValue)], image: &ImageContext) -> Vec<Setting> {
+    let mut values = ToolValues::new();
+    for (control, value) in set {
+        values.set(control, value.clone());
+    }
+    let values = values.off_defaults(&WhiteBalance.defaults(image));
+    WhiteBalance.bind(&values, image, &Base::new(OPERATIONS, image))
+}
+
+/// A control's value as its parameter holds it.
+fn as_param(value: &ControlValue) -> Value {
+    match value {
+        ControlValue::Number(value) => Value::Float(*value),
+        ControlValue::Choice(index) => Value::Choice(*index),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
+    WhiteBalance.definition().check().unwrap();
+    let (accepted, rejected) = check::accept(&[&WhiteBalance], OPERATIONS);
+    assert!(rejected.is_empty(), "{rejected:?}");
+    assert_eq!(accepted.len(), 1);
+    for image in images() {
+        let problems = check::sweep(&WhiteBalance, OPERATIONS, &image);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+}
+
+#[test]
+fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
+    let schema = operation().schema();
+    for control in &CONTROLS {
+        let found = schema.param(control.id).unwrap();
+        match (control.kind, found.kind) {
+            (
+                ControlKind::Number {
+                    min, max, default, ..
+                },
+                apertrust_plugin::Kind::Float {
+                    min: lowest,
+                    max: highest,
+                    default: its,
+                },
+            ) => assert_eq!(
+                (min, max, default),
+                (lowest, highest, its),
+                "{}",
+                control.id
+            ),
+            (
+                ControlKind::Choice {
+                    options, default, ..
+                },
+                apertrust_plugin::Kind::Choice {
+                    default: its,
+                    choices,
+                },
+            ) => assert_eq!((options, default), (choices, its), "{}", control.id),
+            other => panic!("{}: {other:?}", control.id),
+        }
+    }
+}
+
+#[test]
+fn its_defaults_are_the_operation_s_on_every_photo() {
+    for image in images() {
+        let resolved = operation()
+            .schema()
+            .resolve_over(&operation().defaults(&image), &ParamValues::new())
+            .unwrap();
+        let defaults = WhiteBalance.defaults(&image);
+        for control in &CONTROLS {
+            let default = as_param(defaults.get(control.id).unwrap());
+            assert_eq!(resolved.get(control.id), Some(default), "{}", control.id);
+        }
+    }
+}
+
+/// darktable's white balance sliders (`src/iop/temperature.c`, the params and
+/// `gui_init`), in its parameters' units: `docs/tools/white-balance.md`'s slider
+/// table.
+const DARKTABLE: [DarktableSlider; 5] = [
+    // `scale_k`: `dt_bauhaus_slider_new_with_range_and_feedback(…, 1901, 25000, 0,
+    // 5000, 0, …)`, formatted " K".
+    DarktableSlider::new("temperature", (1901.0, 25000.0), 0),
+    // `scale_tint`: 0.135 to 2.326, three digits.
+    DarktableSlider::new("tint", (0.135, 2.326), 3),
+    // `scale_r`, `scale_g`, `scale_b`, from params, `dt_bauhaus_slider_set_digits(…,
+    // 3)`.
+    DarktableSlider::new("red", (0.0, 8.0), 3),
+    DarktableSlider::new("green", (0.0, 8.0), 3),
+    DarktableSlider::new("blue", (0.0, 8.0), 3),
+];
+
+#[test]
+fn its_sliders_are_darktable_s() {
+    let differences =
+        crate::testing::slider_differences(&WhiteBalance, &DEFINITION.defaults(), &DARKTABLE);
+    assert!(differences.is_empty(), "{differences:#?}");
+}
+
+#[test]
+fn at_its_defaults_it_sets_nothing() {
+    for image in images() {
+        assert!(bind(&[], &image).is_empty());
+        let defaults = WhiteBalance.defaults(&image);
+        let written: Vec<(&str, ControlValue)> = CONTROLS
+            .iter()
+            .map(|control| (control.id, defaults.get(control.id).unwrap().clone()))
+            .collect();
+        assert!(bind(&written, &image).is_empty());
+    }
+}
+
+#[test]
+fn each_control_off_its_default_sets_its_parameter_alone() {
+    let image = crate::testing::image();
+    for (control, value) in [
+        ("red", ControlValue::Number(2.5)),
+        ("green", ControlValue::Number(1.1)),
+        ("blue", ControlValue::Number(0.5)),
+        ("preset", ControlValue::Choice(USER)),
+    ] {
+        assert_eq!(
+            bind(&[(control, value.clone())], &image),
+            [Setting::new(OPERATION, control, as_param(&value))],
+            "{control}"
+        );
+    }
+}
+
+#[test]
+fn it_owns_every_parameter_of_the_operation() {
+    let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
+    for param in operation().schema().params {
+        assert!(owned.contains(&param.name), "{}", param.name);
+    }
+    assert_eq!(owned.len(), operation().schema().params.len());
+}
+
+/// Settings' label compares with what the options and the defaults write, the as-shot
+/// coefficients held to the range, as darktable compares the parameters with the
+/// `as_shot` it wrote: a camera recording a red of 9 reads as shot to reference at its
+/// defaults, its red written as 8.
+#[test]
+fn the_label_reads_the_coefficients_as_written() {
+    let mut image = crate::testing::image();
+    image.camera.as_mut().unwrap().white_balance = Some(vec![9.0, 1.0, 1.5]);
+    let defaults = WhiteBalance.defaults(&image);
+    assert_eq!(defaults.get("red"), Some(&ControlValue::Number(8.0)));
+    assert_eq!(
+        WhiteBalance.matching(SETTINGS_ROW, &defaults, &image),
+        Some("d65_late")
+    );
+    let as_shot = WhiteBalance
+        .preset(SETTINGS_ROW, "as_shot", &image)
+        .unwrap();
+    assert_eq!(as_shot.get("red"), Some(&ControlValue::Number(8.0)));
+}
+
+/// darktable's picker, `dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL,
+/// IOP_CS_NONE)` (`temperature.c:2088`): an area, not denoised, the operation's input
+/// alone in no space of its own, so the mosaic, writing the coefficients and `preset`
+/// (`:1948-1969`) and reading no setting; Settings' from image area its one place.
+#[test]
+fn its_picker_is_darktable_s() {
+    let darktable = [DarktablePicker {
+        id: "spot",
+        slider: "",
+        kind: PickerKind::Area,
+        denoise: false,
+        output: false,
+        writes: &["red", "green", "blue", "preset"],
+        settings: &[],
+    }];
+    assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
+    let picker = DEFINITION.picker("spot").unwrap();
+    assert_eq!(picker.operation, OPERATION);
+    assert_eq!(picker.space, Space::Operation);
+    assert!(!picker.keep);
+    let row = DEFINITION.preset(SETTINGS_ROW).unwrap();
+    assert_eq!(row.pickers, [("spot", "spot")]);
+    assert!(DEFINITION.rows().all(|row| row.pickers().next().is_none()));
+}
+
+// The pick: darktable's `color_picker_apply` (`temperature.c:1948-1969`) restated on
+// readings made for the test.
+
+/// A reading whose mean at the operation's input is `m`, one channel per CFA colour,
+/// the fourth empty as on a three-colour mosaic.
+fn reading(m: [f32; 3]) -> Reading {
+    let [r, g, b] = m;
+    Reading {
+        input: crate::pick::Stats {
+            mean: [r, g, b, 0.0],
+            min: [r, g, b, f32::MAX],
+            max: [r, g, b, -f32::MAX],
+        },
+        output: None,
+        input_maximum: [1.0; 3],
+    }
+}
+
+fn pick_by(picker: &str, m: [f32; 3]) -> Option<Picked> {
+    let image = crate::testing::image();
+    WhiteBalance.pick(
+        picker,
+        &reading(m),
+        &WhiteBalance.defaults(&image),
+        &image,
+        &[],
+        None,
+        None,
+        PickKeys::default(),
+    )
+}
+
+/// The coefficients the pick of `m` writes, and its `preset`.
+fn picked(m: [f32; 3]) -> ([f32; 3], ControlValue) {
+    let writes = pick_by("spot", m).unwrap().writes;
+    (
+        COEFFICIENTS.map(|control| writes.number(control)),
+        writes.get("preset").unwrap().clone(),
+    )
+}
+
+/// darktable's arithmetic, restated: `gnormal`, then each channel's inverse over it,
+/// held to 0 to 8, then green 1.
+fn darktable(m: [f32; 3]) -> [f32; 3] {
+    let gnormal = if m[1] > 0.001 { 1.0 / m[1] } else { 1.0 };
+    let mut coefficients = m.map(|mean| {
+        let inverse: f32 = if mean > 0.001 { 1.0 / mean } else { 1.0 };
+        (inverse / gnormal).clamp(0.0, 8.0)
+    });
+    coefficients[1] = 1.0;
+    coefficients
+}
+
+#[test]
+fn a_pick_is_darktable_s_color_picker_apply() {
+    let spot = ControlValue::Choice(SPOT);
+    for m in [
+        // 2, 1 and 1.333….
+        [0.2, 0.4, 0.3],
+        // Red below the floor: 1 over green's 1 / 0.4, so 0.4.
+        [0.0005, 0.4, 0.3],
+        // Green at and below the floor normalises by 1.
+        [0.2, 0.001, 0.3],
+        [0.2, 0.0002, 0.3],
+        // A coefficient above 8 is held at 8.
+        [0.01, 0.4, 0.3],
+    ] {
+        assert_eq!(picked(m), (darktable(m), spot.clone()), "{m:?}");
+    }
+    let (coefficients, _) = picked([0.2, 0.4, 0.3]);
+    assert_eq!(coefficients[..2], [2.0, 1.0]);
+    assert!(
+        (coefficients[2] - 4.0 / 3.0).abs() < 1e-6,
+        "{coefficients:?}"
+    );
+    assert_eq!(picked([0.0005, 0.4, 0.3]).0[0], 0.4);
+    assert_eq!(picked([0.2, 0.001, 0.3]).0, [5.0, 1.0, 1.0 / 0.3]);
+    assert_eq!(picked([0.01, 0.4, 0.3]).0[0], 8.0);
+    // Emerald is not written, and nothing is shown.
+    let all = pick_by("spot", [0.2, 0.4, 0.3]).unwrap();
+    let written: Vec<&str> = all.writes.iter().map(|(control, _)| control).collect();
+    assert_eq!(written, ["blue", "green", "preset", "red"]);
+    assert_eq!(all.shown, Shown::default());
+    // Another picker's id, or an area with no red photosite, gives nothing.
+    assert_eq!(pick_by("exposure", [0.2, 0.4, 0.3]), None);
+    let mut empty = reading([0.0, 0.4, 0.3]);
+    (empty.input.min[0], empty.input.max[0]) = (f32::MAX, -f32::MAX);
+    let image = crate::testing::image();
+    let values = WhiteBalance.defaults(&image);
+    let none = WhiteBalance.pick(
+        "spot",
+        &empty,
+        &values,
+        &image,
+        &[],
+        None,
+        None,
+        PickKeys::default(),
+    );
+    assert_eq!(none, None);
+}
+
+/// The coefficients a pick of `m` writes over the photo's defaults, `preset` with them.
+fn picked_values(image: &ImageContext, m: [f32; 3]) -> Controls {
+    let mut values = WhiteBalance.defaults(image);
+    for (control, value) in pick_by("spot", m).unwrap().writes.iter() {
+        values.set(control, value.clone());
+    }
+    values
+}
+
+#[test]
+fn settings_reads_from_image_area_while_preset_holds_it_whatever_the_coefficients() {
+    let image = crate::testing::image();
+    let picked = picked_values(&image, [0.2, 0.4, 0.3]);
+    assert_eq!(
+        WhiteBalance.matching(SETTINGS_ROW, &picked, &image),
+        Some("spot")
+    );
+    // The as-shot coefficients under from image area still read from image area.
+    let mut as_shot = WhiteBalance.defaults(&image);
+    as_shot.set("preset", ControlValue::Choice(SPOT));
+    assert_eq!(
+        WhiteBalance.matching(SETTINGS_ROW, &as_shot, &image),
+        Some("spot")
+    );
+}
+
+/// Redrawn, from image area becomes what the coefficients match: user modified for a
+/// picked balance, as shot for the as-shot coefficients, camera reference for the D65
+/// ones; any other setting is left as it is.
+#[test]
+fn redrawn_from_image_area_becomes_what_the_coefficients_match() {
+    let image = crate::testing::image();
+    let preset = |values: &Controls| WhiteBalance.redrawn(values, &image);
+    let only = |option: u32| {
+        let mut writes = Controls::new();
+        writes.set("preset", ControlValue::Choice(option));
+        writes
+    };
+    assert_eq!(preset(&picked_values(&image, [0.2, 0.4, 0.3])), only(USER));
+    let mut as_shot = WhiteBalance.defaults(&image);
+    as_shot.set("preset", ControlValue::Choice(SPOT));
+    assert_eq!(preset(&as_shot), only(AS_SHOT));
+    let mut daylight = as_shot.clone();
+    for (control, value) in WhiteBalance
+        .preset(SETTINGS_ROW, "d65", &image)
+        .unwrap()
+        .iter()
+    {
+        if control != "preset" {
+            daylight.set(control, value.clone());
+        }
+    }
+    assert_eq!(preset(&daylight), only(D65));
+    for setting in [AS_SHOT, USER, D65, D65_LATE] {
+        let mut values = picked_values(&image, [0.2, 0.4, 0.3]);
+        values.set("preset", ControlValue::Choice(setting));
+        assert!(preset(&values).is_empty(), "{setting}");
+    }
+}
+
+/// darktable's `mod_coeff` (`temperature.c:1344-1350`, `:1655`, `:1720-1742`): the
+/// defaults' four as the photo opens, not set; redrawn, the four held where the label
+/// reads user modified or they are set; a coefficient, Emerald, temperature or tint
+/// moved, the four held, set; anything else leaves it. User modified writes it back
+/// (`:1824-1827`), and no other option recalls.
+#[test]
+fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
+    let image = crate::testing::image();
+    let defaults = WhiteBalance.defaults(&image);
+    let opened = WhiteBalance.remember(Moment::Opened, &Controls::new(), &defaults, &image);
+    assert_eq!(opened, four(&defaults, false));
+    // Redrawn at the defaults, as shot to reference: not set, so left.
+    let redrawn = WhiteBalance.remember(Moment::Redrawn, &opened, &defaults, &image);
+    assert_eq!(redrawn, opened);
+    // Red moved: the four, set.
+    let mut moved = defaults.clone();
+    moved.set("red", ControlValue::Number(2.5));
+    moved.set("preset", ControlValue::Choice(USER));
+    for control in ["red", "green", "blue", "various", "temperature", "tint"] {
+        let after = WhiteBalance.remember(Moment::Moved(control), &opened, &moved, &image);
+        assert_eq!(after, four(&moved, true), "{control}");
+    }
+    for control in ["preset", "finetune"] {
+        let after = WhiteBalance.remember(Moment::Moved(control), &opened, &moved, &image);
+        assert_eq!(after, opened, "{control}");
+    }
+    // Redrawn reading user modified, or set already: the four the controls hold.
+    assert_eq!(
+        WhiteBalance.remember(Moment::Redrawn, &opened, &moved, &image),
+        four(&moved, true)
+    );
+    let set = four(&moved, true);
+    assert_eq!(
+        WhiteBalance.remember(Moment::Redrawn, &set, &defaults, &image),
+        four(&defaults, true)
+    );
+    // User modified writes the four back with its setting.
+    let recalled = WhiteBalance
+        .recall(SETTINGS_ROW, "user", &set, &image)
+        .unwrap();
+    for control in FOUR {
+        assert_eq!(recalled.get(control), moved.get(control), "{control}");
+    }
+    assert_eq!(recalled.get("preset"), Some(&ControlValue::Choice(USER)));
+    assert_eq!(recalled.get(SET), None);
+    for option in ["as_shot", "spot", "d65", "d65_late"] {
+        assert_eq!(
+            WhiteBalance.recall(SETTINGS_ROW, option, &set, &image),
+            None
+        );
+    }
+    assert_eq!(
+        WhiteBalance.recall(SETTINGS_ROW, "user", &Controls::new(), &image),
+        None
+    );
+}
+
+#[test]
+fn a_coefficient_writes_user_modified_and_the_setting_writes_nothing() {
+    let image = crate::testing::image();
+    let values = WhiteBalance.defaults(&image);
+    for control in COEFFICIENTS {
+        let writes = WhiteBalance.follow(control, &values, &image);
+        assert_eq!(writes.get("preset"), Some(&ControlValue::Choice(USER)));
+        assert_eq!(writes.iter().count(), 1);
+    }
+    assert!(WhiteBalance.follow("preset", &values, &image).is_empty());
+}
