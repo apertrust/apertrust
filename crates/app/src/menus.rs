@@ -48,7 +48,7 @@
 
 use crate::actions::{ActionId, Registry};
 #[cfg(not(target_os = "macos"))]
-use crate::actions::{Keymap, State};
+use crate::actions::{Bound, State};
 
 mod bar;
 mod context;
@@ -94,8 +94,7 @@ impl NativeMenus {
     pub fn update(
         &mut self,
         _: &eframe::egui::Context,
-        _: &Registry,
-        _: &Keymap,
+        _: Bound<'_>,
         _: &State,
         _: Lists<'_>,
         _: &Steps,

@@ -54,8 +54,7 @@ fn browsing() -> Harness<'static, Browsing> {
                     ..browsing.shell.state(ctx, false, false)
                 };
                 let now = state(&ctx, browsing);
-                let keys =
-                    actions::read(&ctx, &browsing.shell.registry, &browsing.shell.keymap, &now);
+                let keys = actions::read(&ctx, browsing.shell.bound(), &now);
                 browsing.shell.close_menu(&keys.pressed);
                 let top = (browsing.shell).toolbar(ui, &now, SaveState::None, None, None, &[]);
                 let mut run = keys.pressed;
@@ -85,16 +84,8 @@ fn browsing() -> Harness<'static, Browsing> {
                     .count(selected, total)
                     .show(ui);
                 let (id, now) = (ui.make_persistent_id("browser menu"), state(&ctx, browsing));
-                let keymap = &browsing.shell.keymap;
-                let registry = &browsing.shell.registry;
-                run.extend(browser_menu(
-                    &ctx,
-                    id,
-                    output.space_menu,
-                    registry,
-                    keymap,
-                    &now,
-                ));
+                let bound = browsing.shell.bound();
+                run.extend(browser_menu(&ctx, id, output.space_menu, bound, &now));
                 for id in run {
                     let state = state(&ctx, browsing);
                     let send = &mut sender(&mut browsing.sent);

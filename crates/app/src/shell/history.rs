@@ -99,7 +99,7 @@ impl Shell {
             anchor: egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO),
             opener: Some(asked.line),
         });
-        let chosen = context_popup(ctx, id, opened, &self.registry, &self.keymap, &state, photo);
+        let chosen = context_popup(ctx, id, opened, self.bound(), &state, photo);
         let action = chosen
             .and_then(|id| self.registry.action(id))
             .filter(|a| a.enabled(&state));

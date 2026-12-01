@@ -35,6 +35,15 @@ pub struct Keymap {
     overrides: BTreeMap<String, Vec<String>>,
 }
 
+/// The registry's actions with the keymap's keys bound to them, the pair what shows an
+/// action with its key, or reads a key into its action, is lent together: the menus and the
+/// keys read each frame.
+#[derive(Clone, Copy)]
+pub struct Bound<'a> {
+    pub registry: &'a Registry,
+    pub keymap: &'a Keymap,
+}
+
 impl Keymap {
     /// The default keys on `os` of `registry`'s actions.
     pub fn defaults(registry: &Registry, os: OperatingSystem) -> Keymap {

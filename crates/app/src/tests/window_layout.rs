@@ -592,7 +592,7 @@ fn panels(width: f32, settings: &Settings) -> Harness<'static, Panels> {
                     photos: 2,
                     ..shell.state(&ctx, true, false)
                 };
-                let keys = actions::read(&ctx, &shell.registry, &shell.keymap, &state);
+                let keys = actions::read(&ctx, shell.bound(), &state);
                 panels.pressed.extend(keys.pressed);
                 let name = tr(&ctx, "tools-panel-width");
                 let edge = shell.panel_edge(&ctx, ui.available_width(), &name);

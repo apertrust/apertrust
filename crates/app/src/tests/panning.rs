@@ -851,8 +851,7 @@ fn stops(zoomed: bool) -> Harness<'static, Stops> {
             move |ui, stops: &mut Stops| {
                 let ctx = ui.ctx().clone();
                 let state = stops.shell.state(&ctx, true, false);
-                let keys =
-                    actions::read(&ctx, &stops.shell.registry, &stops.shell.keymap, &state).pressed;
+                let keys = actions::read(&ctx, stops.shell.bound(), &state).pressed;
                 ui.put(toolbar.shrink(8.0), egui::Button::new("Open"));
                 ui.put(bar.shrink(8.0), egui::Button::new("Zoom"));
                 let words = translator(&ctx);

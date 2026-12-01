@@ -27,13 +27,23 @@ use apertrust_ui::components::ToolsPanelPosition;
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 
-use crate::actions::{Registry, Selectable, Shortcut, State, View, first_tabs, workspace};
+use crate::actions::{
+    Bound, Keymap, Registry, Selectable, Shortcut, State, View, first_tabs, workspace,
+};
 
 /// The registry as the app starts, with the built-in workspaces, built once for the tests
 /// that read it; a test that adds to it builds its own.
 pub(crate) fn registry() -> &'static Registry {
     static BUILT: OnceLock<Registry> = OnceLock::new();
     BUILT.get_or_init(Registry::new)
+}
+
+/// `keymap`'s keys bound to [`registry`]'s actions, as the shell lends them together.
+pub(crate) fn bound(keymap: &Keymap) -> Bound<'_> {
+    Bound {
+        registry: registry(),
+        keymap,
+    }
 }
 
 /// A state in which everything built can run.

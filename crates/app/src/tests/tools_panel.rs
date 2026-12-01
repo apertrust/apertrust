@@ -374,15 +374,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
         workspaces: &items,
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(
-        &ctx,
-        &shell.registry,
-        &shell.keymap,
-        &state,
-        lists,
-        &shell.steps,
-        anchor,
-    );
+    let menu = menus::request(&ctx, shell.bound(), &state, lists, &shell.steps, anchor);
     let workspace = menu
         .entries
         .iter()
@@ -441,15 +433,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
         workspaces: &workspaces,
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(
-        &ctx,
-        &shell.registry,
-        &shell.keymap,
-        &state,
-        lists,
-        &shell.steps,
-        anchor,
-    );
+    let menu = menus::request(&ctx, shell.bound(), &state, lists, &shell.steps, anchor);
     fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
         let each = entries.iter().flat_map(|entry| match entry {
             popup::Entry::Item(item) => vec![item],

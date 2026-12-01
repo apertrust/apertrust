@@ -58,7 +58,7 @@ use apertrust_ui::{Theme, Translator, popup, tr, translator};
 use eframe::egui;
 use eframe::egui::os::OperatingSystem;
 
-use crate::actions::{self, Emit, Intent, JobItem, JobItems, Keymap};
+use crate::actions::{self, Bound, Emit, Intent, JobItem, JobItems};
 use crate::dialog_host::{AppDialogs, Asks, Dialog, Form, KeptWindow, Keys, Look, Output};
 use crate::format::{home_relative, last_part};
 use crate::menus;
@@ -573,21 +573,19 @@ fn cause_words(words: &Translator, code: &str, reason: &str) -> String {
 }
 
 /// The menu of the row `asked` for, holding what `items` allow, as the app builds every
-/// menu (decision 91): `menus::context` at `Place::Job`, from `registry`'s actions,
-/// `keymap` and `state`, hung where it was asked, the focus going back to the row as it
-/// closes.
+/// menu (decision 91): `menus::context` at `Place::Job`, from `bound`'s actions and keys
+/// and `state`, hung where it was asked, the focus going back to the row as it closes.
 pub fn row_menu(
     ctx: &egui::Context,
     asked: RowMenu,
     items: JobItems,
-    registry: &actions::Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &actions::State,
 ) -> popup::Request {
     let anchor = egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO);
     let target = menus::Target::Job(items);
     let place = menus::Place::Job;
-    let request = menus::context(ctx, place, &target, registry, keymap, state, anchor);
+    let request = menus::context(ctx, place, &target, bound, state, anchor);
     request.opened_by(asked.row)
 }
 

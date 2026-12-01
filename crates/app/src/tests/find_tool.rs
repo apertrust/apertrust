@@ -61,9 +61,7 @@ fn find_panel_beside(
                 let mut panel_ui = ui.new_child(egui::UiBuilder::new().max_rect(inside));
                 let panel_ui = &mut panel_ui;
                 let state = editing.shell.state(&ctx, false, false);
-                let mut run =
-                    actions::read(&ctx, &editing.shell.registry, &editing.shell.keymap, &state)
-                        .pressed;
+                let mut run = actions::read(&ctx, editing.shell.bound(), &state).pressed;
                 editing.shell.find_escape(&ctx, &state);
                 run.extend(editing.shell.tab_bar(panel_ui, &state, &[]));
                 panel_ui.spacing_mut().item_spacing.y = 0.0;

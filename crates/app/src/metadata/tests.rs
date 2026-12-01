@@ -1619,7 +1619,7 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
     crate::testing::drawn(Builtin::Dark, size, (state, shell), |ui, (scene, shell)| {
         let ctx = ui.ctx().clone();
         let state = shell.state(&ctx, true, false);
-        let keys = crate::actions::read(&ctx, &shell.registry, &shell.keymap, &state);
+        let keys = crate::actions::read(&ctx, shell.bound(), &state);
         let settings = Settings::default();
         let (words, mut commands) = (translator(&ctx), Vec::new());
         let head = Head {

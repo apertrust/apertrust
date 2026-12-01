@@ -62,7 +62,7 @@ mod shortcut;
 
 pub use dispatch::{Focus, field_keys, next_region, read, read_from_dialog};
 pub use intern::intern;
-pub use keymap::Keymap;
+pub use keymap::{Bound, Keymap};
 pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};

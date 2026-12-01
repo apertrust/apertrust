@@ -17,7 +17,7 @@
 use super::{about, enable_said};
 use crate::actions;
 use crate::mirror::pending::control;
-use crate::testing::actions::registry;
+use crate::testing::actions::{bound, registry};
 use crate::testing::tool_panel::{Panel, VIGNETTING, panel, set, untouched, vignetting};
 use crate::tool_panel::*;
 use apertrust_engine::session::ToolState;
@@ -150,7 +150,7 @@ fn options_opened(tool: &'static dyn ProcessingTool, state: ToolState) -> Harnes
     let keymap = actions::Keymap::defaults(registry(), ctx.os());
     let id = tool.definition().tool.id;
     let state = crate::testing::actions::everything();
-    harness.state_mut().options = crate::menus::options(&ctx, id, registry(), &keymap, &state);
+    harness.state_mut().options = crate::menus::options(&ctx, id, bound(&keymap), &state);
     harness.run();
     let title = translator(&ctx).text(&messages::title(id));
     (harness.get_by_role_and_label(Role::Button, &format!("{title} options"))).click();

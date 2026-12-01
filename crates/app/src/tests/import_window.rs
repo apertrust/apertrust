@@ -345,15 +345,7 @@ fn file_import(shell: &Shell, ctx: &egui::Context, state: &State) -> popup::Item
         workspaces: &[],
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(
-        ctx,
-        &shell.registry,
-        &shell.keymap,
-        state,
-        lists,
-        &shell.steps,
-        anchor,
-    );
+    let menu = menus::request(ctx, shell.bound(), state, lists, &shell.steps, anchor);
     (menu.entries.iter())
         .filter_map(|entry| match entry {
             popup::Entry::Submenu(menu) => Some(menu),

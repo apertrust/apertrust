@@ -91,8 +91,7 @@ fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
                         photos: 2,
                         ..picking.shell.state(&ctx, true, false)
                     };
-                    let keys =
-                        actions::read(&ctx, &picking.shell.registry, &picking.shell.keymap, &state);
+                    let keys = actions::read(&ctx, picking.shell.bound(), &state);
                     picking.pressed.extend(keys.pressed);
                     let photo = egui::Rect::from_min_size(
                         egui::pos2(100.0, 100.0),

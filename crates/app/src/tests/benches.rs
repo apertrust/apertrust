@@ -641,9 +641,8 @@ pub(super) fn thumbnail(live: bool) -> Harness<'static, Thumbnail> {
                     });
                 let id = slot.id.with("menu");
                 thumbnail.menu = Some(id);
-                let (keymap, asked) = (&thumbnail.shell.keymap, Some(&*thumbnail.asked));
-                let registry = &thumbnail.shell.registry;
-                let chosen = context_popup(&ctx, id, opened, registry, keymap, &state, asked);
+                let (bound, asked) = (thumbnail.shell.bound(), Some(&*thumbnail.asked));
+                let chosen = context_popup(&ctx, id, opened, bound, &state, asked);
                 thumbnail.chosen.extend(chosen);
             },
             Thumbnail {
@@ -966,7 +965,7 @@ pub(super) fn bench_in(
                 bench.shell.steps = history::steps(bench.history.as_ref(), tools, &words);
                 let state = bench.state(&ctx);
                 bench.shell.access_key(&ctx, &state);
-                let keys = actions::read(&ctx, &bench.shell.registry, &bench.shell.keymap, &state);
+                let keys = actions::read(&ctx, bench.shell.bound(), &state);
                 bench.shell.close_menu(&keys.pressed);
                 bench.pressed.extend(&keys.pressed);
                 bench.held.clone_from(&keys.held);
