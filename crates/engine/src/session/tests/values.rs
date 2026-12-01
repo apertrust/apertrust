@@ -757,11 +757,18 @@ fn a_coordinate_s_drag_clamps_what_its_range_leaves_outside_holding_the_others()
         (coarseness.value.clone(), coarseness.mark),
         (ControlValue::Number(100.0 + bias), Some(Mark::Kept))
     );
-    // Then the sum, the difference held through the clamp.
-    let events = driven.run([set("sum", ControlValue::Number(103.1), true)]);
+    // Then the sum down to 97, the difference held through the clamp: a bias of 68.65 %,
+    // so coarseness is clamped again, to 168.65 %.
+    let events = driven.run([set("sum", ControlValue::Number(97.0), true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let shown = values(&events);
     assert_eq!(coordinate(shown, "difference").value, -40.3);
+    let [_, ControlValue::Number(bias)] = unviewed([97.0, -40.3]) else {
+        unreachable!()
+    };
+    let coarseness = control(shown, "sample", "coarseness");
+    assert_eq!(coarseness.value, ControlValue::Number(100.0 + bias));
+    assert!((100.0 + bias - 168.65).abs() < 1e-3, "{bias}");
     assert_ne!(viewed(&grain_and_bias(shown))[1], -40.3);
     driven.writes();
     remove(&path);

@@ -351,9 +351,10 @@ fn a_held_edit_in_place_of_one_still_to_write_is_written() {
         photo.with_file_name("p.apxmp"),
     );
     let (woken, wakes) = mpsc::channel();
-    let (sent, _saved) = outbox::channel(Arc::new(move || {
+    let (sent, saved) = outbox::channel(Arc::new(move || {
         let _ = woken.send(());
     }));
+    let held = "<x:xmpmeta>held</x:xmpmeta>";
     let writer = Writer::start(sent);
     let jobs = writer.jobs.as_ref().expect("the writer runs");
     {
@@ -363,9 +364,21 @@ fn a_held_edit_in_place_of_one_still_to_write_is_written() {
         // Told of q's write, the writer waits for its state.
         wakes.recv_timeout(TEST_WAIT).expect("q is written");
         jobs.send(Order::Write(job(&p, 2, false))).unwrap();
-        jobs.send(Order::Write(job(&p, 3, true))).unwrap();
+        let held = Job {
+            xml: held.to_owned(),
+            ..job(&p, 3, true)
+        };
+        jobs.send(Order::Write(held)).unwrap();
     }
     writer.flush(Some(&p));
-    assert!(p.exists());
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), held);
+    let events = saved.events();
+    let of_p: Vec<_> = (events.iter())
+        .filter(|e| matches!(e, Event::Saved { path, .. } if *path == p))
+        .collect();
+    assert!(
+        matches!(&of_p[..], [Event::Saved { through: 3, .. }]),
+        "{events:?}"
+    );
     remove(&photo);
 }

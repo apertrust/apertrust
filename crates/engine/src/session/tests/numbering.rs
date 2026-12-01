@@ -196,6 +196,10 @@ fn kind(event: &Event) -> Topic {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one event of each variant, written out as data"
+)]
 fn every_event_states_whether_it_is_a_fact_or_a_notice() {
     let gpu = gpu();
     let path = scratch("topics");
@@ -265,6 +269,15 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
             through: 3,
             reading: None,
         },
+        Event::Summary {
+            through: 4,
+            summary: Arc::default(),
+        },
+        Event::Batch(BatchEvent::Changed {
+            batch: BatchId(1),
+            photo: path.clone(),
+            edit: library::EditState::Edited,
+        }),
         Event::Cache(CacheEvent::NoCache),
         Event::Cache(CacheEvent::sizes(
             Default::default(),
@@ -335,7 +348,7 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
     }
     // Every variant, the ones a session sent among them, the selection and the view as
     // the photo opened, and every job event.
-    assert_eq!(seen.len(), 19, "{events:?}");
+    assert_eq!(seen.len(), 21, "{events:?}");
     assert_eq!(jobs.len(), 7, "{jobs:?}");
     // Each job's progress, title, detail, destination and state are facts of their
     // own.
