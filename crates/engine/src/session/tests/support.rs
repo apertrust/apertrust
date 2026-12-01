@@ -719,7 +719,7 @@ impl Driven {
                     event => panic!("{event:?}"),
                 }
             }
-            if !self.engine.reading() {
+            if !self.engine.scopes.reading() {
                 return readings;
             }
             assert!(start.elapsed() < TEST_WAIT, "no reading");

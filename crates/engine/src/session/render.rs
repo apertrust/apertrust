@@ -185,7 +185,7 @@ impl Engine {
                 open.detail = None;
             }
             engine.display = None;
-            if let Some(meter) = &mut engine.meter {
+            if let Some(meter) = &mut engine.scopes.meter {
                 meter.discard();
             }
             engine.pickers.discard();
