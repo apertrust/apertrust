@@ -402,10 +402,9 @@ fn ctrl_q_in_a_modal_settings_window_closes_it_then_quits() {
     host.0.borrow_mut().outputs = vec![dialog_host::Output::Keys(open)];
     harness.step();
     assert!(!host.0.borrow().closing && !closing(&harness));
-    assert!(
-        !harness.state().shell.open,
-        "no open dialog over a modal one"
-    );
+    let asked = &harness.state().shell.asked;
+    let open = asked.iter().any(|ask| matches!(ask, Ask::Open));
+    assert!(!open, "no open dialog over a modal one");
 }
 
 /// Settings' Restart now runs the `restart` action through the app's own quit path:

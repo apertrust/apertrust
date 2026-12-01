@@ -247,7 +247,7 @@ fn locate_s_answer_points_the_recent_elsewhere_and_opens_it() {
         PathBuf::from("/photos/Found"),
     );
     harness.state_mut().shell.remember_folder(gone.clone());
-    harness.state_mut().shell.locate = Some(gone.clone());
+    harness.state_mut().shell.ask(Ask::Locate(gone.clone()));
     harness.run();
     let asked = harness.state().dialog.picks.last().cloned();
     assert_eq!(asked, Some(dialogs::Pick::Locate(gone.clone())));

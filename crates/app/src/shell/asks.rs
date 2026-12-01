@@ -63,30 +63,62 @@ pub(crate) enum Ask {
     Close,
     /// Show Log: the log window opened.
     ShowLog,
+    /// Open…: the open dialog.
+    Open,
+    /// Open Folder…: the folder dialog.
+    OpenFolder,
+    /// The Import tool's Folder button, in its window or inside the main window: the
+    /// system's folder chooser, starting at its Folder with its variables filled in, empty
+    /// where its pattern does not read.
+    ImportFolder(String),
+    /// Locate… on a missing recent: the folder dialog to find it.
+    Locate(PathBuf),
+}
+
+/// When the app answers an ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum When {
+    /// After the action that asked, before its command goes to the session
+    /// ([`App::run_actions`](crate::App::run_actions)).
+    AfterAction,
+    /// At the end of the frame, where the one dialog a frame opens over the window
+    /// ([`App::finish_frame`](crate::App::finish_frame)): what a widget asks while it is
+    /// drawn waits for it, and a dialog asked with another waits for a later frame.
+    FrameEnd,
 }
 
 impl Ask {
-    /// Its place in the order the app answers asks in, after the action that asked and
-    /// before its command goes to the session: Settings, View › Jobs, Export Again, a
-    /// task, Next or Previous Photo, a rating, Discard History, Create a Style, Copy Edit,
-    /// Apply Edit, a tool's action, a tool's enable, Open Recent, Close and Show Log.
-    fn place(&self) -> u8 {
+    /// When the app answers it, and its place in the order it answers asks in. After the
+    /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
+    /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
+    /// action, a tool's enable, Open Recent, Close and Show Log. At the end of the frame:
+    /// Open…, else Open Folder…, the Import tool's Folder, then Locate… where no other
+    /// dialog opens.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each ask placed here by name (decision 119)"
+    )]
+    fn place(&self) -> (When, u8) {
         match self {
-            Ask::Settings => 0,
-            Ask::ShowJobs => 1,
-            Ask::ExportAgain => 2,
-            Ask::Task(_) => 3,
-            Ask::Step(_) => 4,
-            Ask::Rate(_) => 5,
-            Ask::DiscardHistory => 6,
-            Ask::CreateStyle => 7,
-            Ask::CopyEdit => 8,
-            Ask::ApplyEdit => 9,
-            Ask::ToolAction { .. } => 10,
-            Ask::Enable(_) => 11,
-            Ask::OpenRecent(_) => 12,
-            Ask::Close => 13,
-            Ask::ShowLog => 14,
+            Ask::Settings => (When::AfterAction, 0),
+            Ask::ShowJobs => (When::AfterAction, 1),
+            Ask::ExportAgain => (When::AfterAction, 2),
+            Ask::Task(_) => (When::AfterAction, 3),
+            Ask::Step(_) => (When::AfterAction, 4),
+            Ask::Rate(_) => (When::AfterAction, 5),
+            Ask::DiscardHistory => (When::AfterAction, 6),
+            Ask::CreateStyle => (When::AfterAction, 7),
+            Ask::CopyEdit => (When::AfterAction, 8),
+            Ask::ApplyEdit => (When::AfterAction, 9),
+            Ask::ToolAction { .. } => (When::AfterAction, 10),
+            Ask::Enable(_) => (When::AfterAction, 11),
+            Ask::OpenRecent(_) => (When::AfterAction, 12),
+            Ask::Close => (When::AfterAction, 13),
+            Ask::ShowLog => (When::AfterAction, 14),
+            Ask::Open => (When::FrameEnd, 15),
+            Ask::OpenFolder => (When::FrameEnd, 16),
+            Ask::ImportFolder(_) => (When::FrameEnd, 17),
+            Ask::Locate(_) => (When::FrameEnd, 18),
         }
     }
 }
@@ -102,18 +134,21 @@ impl Shell {
         self.asked.push(ask);
     }
 
-    /// What the shell has asked since the app last took it, in the order the app answers
-    /// it ([`Ask::place`]), whatever order it was asked in.
+    /// What the shell has asked since the app last took it that the app answers after an
+    /// action, in the order it answers them ([`Ask::place`]), whatever order they were
+    /// asked in; those of the frame's end wait for it.
     pub(crate) fn take_asked(&mut self) -> Vec<Ask> {
-        let mut asked = std::mem::take(&mut self.asked);
-        asked.sort_by_key(Ask::place);
-        asked
+        let asked = std::mem::take(&mut self.asked);
+        let (mut now, later): (Vec<_>, _) =
+            (asked.into_iter()).partition(|ask| ask.place().0 == When::AfterAction);
+        self.asked = later;
+        now.sort_by_key(Ask::place);
+        now
     }
 
     /// The first ask `wanted` picks, in the app's order, taken; the rest wait for the app.
-    /// A test bench answers the asks it plays the app for with it, and a test looks at what
-    /// was asked.
-    #[cfg(test)]
+    /// The end of the frame takes its dialogs' with it, one a frame; a test bench answers
+    /// the asks it plays the app for with it, and a test looks at what was asked.
     pub(crate) fn take_ask(&mut self, wanted: impl Fn(&Ask) -> bool) -> Option<Ask> {
         let (at, _) = (self.asked.iter().enumerate())
             .filter(|(_, ask)| wanted(ask))
@@ -185,5 +220,30 @@ mod tests {
             ]
         );
         assert!(shell.take_asked().is_empty(), "each answered once");
+    }
+
+    /// The dialogs of the frame's end wait for it, after the action's asks; there the first
+    /// in the order opens, Open… before Open Folder…, which waits for a later frame.
+    #[test]
+    fn the_frame_s_end_takes_its_dialogs_one_at_a_time() {
+        let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+        let gone = PathBuf::from("/photos/Gone");
+        shell.ask(Ask::Locate(gone.clone()));
+        shell.ask(Ask::OpenFolder);
+        shell.ask(Ask::ImportFolder("/photos".to_owned()));
+        shell.ask(Ask::Open);
+        shell.ask(Ask::Close);
+        let answered = shell.take_asked();
+        assert!(matches!(answered[..], [Ask::Close]), "{answered:?}");
+        let dialog = |ask: &Ask| matches!(ask, Ask::Open | Ask::OpenFolder);
+        assert!(matches!(shell.take_ask(dialog), Some(Ask::Open)));
+        let folder = shell.take_ask(|ask| matches!(ask, Ask::ImportFolder(_)));
+        assert!(matches!(folder, Some(Ask::ImportFolder(start)) if start == "/photos"));
+        assert_eq!(shell.asked.len(), 2, "{:?}", shell.asked);
+        // The next frame's end.
+        assert!(matches!(shell.take_ask(dialog), Some(Ask::OpenFolder)));
+        let locate = shell.take_ask(|ask| matches!(ask, Ask::Locate(_)));
+        assert!(matches!(locate, Some(Ask::Locate(path)) if path == gone));
+        assert!(shell.asked.is_empty());
     }
 }
