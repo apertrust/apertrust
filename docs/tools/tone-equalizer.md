@@ -48,7 +48,7 @@ Control ids are darktable's parameter names, which below −2 EV are not the ban
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/toneequal.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's columns are its own, in its parameters' units: no slider has a factor or an offset (Smoothing diameter's "%" format gives none, its range being above ±10). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/tone_equalizer.rs`, holds the definition to this table and finds no difference.
+Audited against darktable's `src/iop/toneequal.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's columns are its own, in its parameters' units: no slider has a factor or an offset (Smoothing diameter's "%" format gives none, its range being above ±10). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/tone_equalizer/tests.rs`, holds the definition to this table and finds no difference.
 
 | Sliders | Range | Soft range | Digits | Step |
 | --- | --- | --- | --- | --- |

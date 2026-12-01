@@ -75,7 +75,7 @@ The promises, the tooltips, are darktable's in British English: "How many colour
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/demosaic.c`, its params and `gui_init`, and against its panel as darktable draws it for a Fujifilm X-Trans raw: method Markesteijn 1-pass, color smoothing disabled, the capture sharpen toggle ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/demosaic.rs`, holds the definition to this table. None of these rows shows while its method or capture sharpening is not ported.
+Audited against darktable's `src/iop/demosaic.c`, its params and `gui_init`, and against its panel as darktable draws it for a Fujifilm X-Trans raw: method Markesteijn 1-pass, color smoothing disabled, the capture sharpen toggle ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/demosaic/tests.rs`, holds the definition to this table. None of these rows shows while its method or capture sharpening is not ported.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
