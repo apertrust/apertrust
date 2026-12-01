@@ -24,6 +24,7 @@ use std::path::Path;
 use apertrust_engine::session::Places;
 use eframe::egui;
 
+use super::Ask;
 use crate::{Shell, dialog_host, export, import, jobs, library, task};
 
 impl Shell {
@@ -62,7 +63,8 @@ impl Shell {
             .source(&self.import.place, &self.import.folder)
             .card(card)
             .recents(recents);
-        self.task = Some(Box::new(import::ImportSheet::with(None, tool)));
+        let sheet = import::ImportSheet::with(None, tool);
+        self.ask(Ask::Task(Box::new(sheet)));
     }
 
     /// The task window for `content` (decision 113), sending through `send`: drawn with the

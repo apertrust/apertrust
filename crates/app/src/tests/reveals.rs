@@ -176,7 +176,11 @@ fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
             Some(&ActionId::EXPORT_AGAIN),
             "{os:?}"
         );
-        assert!(state.shell.export_again, "{os:?}");
+        let asked = &state.shell.asked;
+        assert!(
+            asked.iter().any(|ask| matches!(ask, Ask::ExportAgain)),
+            "{os:?}"
+        );
     }
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();

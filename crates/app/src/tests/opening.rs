@@ -301,5 +301,6 @@ fn a_choice_on_the_mac_s_bar_opens_what_it_showed_though_the_list_changed() {
     shell.remember_folder(older.clone());
     let state = shell.state(&ctx, false, false);
     shell.run(ActionId::OPEN_RECENT[0], &state, &ctx, &[]);
-    assert_eq!(shell.open_recent.take(), Some(newer));
+    let taken = shell.take_ask(|ask| matches!(ask, Ask::OpenRecent(_)));
+    assert!(matches!(taken, Some(Ask::OpenRecent(path)) if path == newer));
 }

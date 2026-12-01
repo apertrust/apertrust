@@ -705,7 +705,8 @@ fn settings_opens_in_a_window_of_its_own_and_comes_to_the_front_when_asked_again
     assert_eq!(theme.value, Some("light".into()));
     assert!(!settings.close_button);
     assert_eq!(place, None);
-    assert!(!harness.state().shell.settings);
+    let asked = &harness.state().shell.asked;
+    assert!(!asked.iter().any(|ask| matches!(ask, Ask::Settings)));
     harness.run();
     assert!(harness.query_by_label("Close").is_none());
     // Asked again from the main window, the open one comes to the front: no second.

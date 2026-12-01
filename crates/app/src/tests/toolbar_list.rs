@@ -103,7 +103,9 @@ fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
     assert_eq!(says.as_deref(), Some("Copied from IMG_2041.ARW: 1 tool"));
     button.click();
     harness.run();
-    assert!(harness.state().shell.apply_edit, "for the app to apply");
+    let asked = &harness.state().shell.asked;
+    let apply = asked.iter().any(|ask| matches!(ask, Ask::ApplyEdit));
+    assert!(apply, "for the app to apply");
     // Several selected: named by how many photos it applies to, the photo copied from
     // among them.
     let paths: Vec<PathBuf> = ["a", "b", "c"]

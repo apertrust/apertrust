@@ -18,6 +18,7 @@
 //! `main.rs`, private to the crate root, which these child modules see; each holds one
 //! concept's `impl Shell`, its methods `pub(crate)` where another module calls them.
 
+mod asks;
 mod cursors;
 mod history;
 mod menus;
@@ -29,3 +30,5 @@ mod toolbar;
 mod window;
 pub(crate) mod workspace;
 mod zoom;
+
+pub(crate) use asks::Ask;

@@ -154,6 +154,7 @@ use opening::{
 };
 use recents::Recents;
 use settings::{Keeper, Settings};
+use shell::Ask;
 use tool_panel::utility::UtilityTool;
 use tool_panel::{Change, Panels};
 use window::{
@@ -807,9 +808,6 @@ struct Shell {
     newer_shown: bool,
     /// The Toolbar's customise mode's draft, while the mode is on (decision 92).
     customising: Option<customise::CustomiseToolbar>,
-    /// The task asked for, Import's, which the app opens in a task window of its own
-    /// (decision 113; [`App::open_task`]).
-    task: Option<Box<dyn task::Content>>,
     /// The task open inside the main window, one at a time (decision 114;
     /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
     /// modal dialog would.
@@ -925,24 +923,17 @@ struct Shell {
     zoom_said: String,
     /// The Viewer's margins, from the settings (`[viewer]`).
     viewer: settings::Viewer,
-    /// Whether Settings… ran, for the app to open it in the dialog host after the action.
-    settings: bool,
-    /// Whether Show Log ran, for the app to open the log window after the action.
-    show_log: bool,
-    /// Whether View › Jobs ran, for the app to open the jobs window after the action.
-    show_jobs: bool,
+    /// What actions and widgets asked the app for since it last took them, each kind once,
+    /// answered in one order ([`Ask::place`], [`App::answer`]).
+    asked: Vec<Ask>,
     about: about::About,
     /// Whether Open… ran, for the app to show the open dialog after the frame.
     open: bool,
     /// Whether Open Folder… ran, for the app to show the folder dialog after the frame.
     open_folder: bool,
-    /// The recent folder Open Recent chose, for the app to open after the action.
-    open_recent: Option<PathBuf>,
     /// The recents' paths as Open Recent last showed them, newest first: what a choice of
     /// its item at a place opens, though the list has changed since ([`Shell::show_recents`]).
     menu_recents: Vec<PathBuf>,
-    /// Whether File › Close ran, for the app to close what is open after the action.
-    close: bool,
     /// Whether Quit, or Close Window on the main window, asked the window to close, which
     /// ends the app: the start window's own close on the Mac does not ([`App`]'s
     /// `raw_input_hook`).
@@ -966,13 +957,6 @@ struct Shell {
     missing: BTreeMap<PathBuf, String>,
     /// Whether the photos references were measured on are still there (decision 88).
     references: pickers::ReferencePhotos,
-    /// Whether Export Again ran, for the app to send the preview that decides its question.
-    export_again: bool,
-    /// Next Photo or Previous Photo ran (`next` false), for the app to open the photo it
-    /// reaches.
-    step: Option<bool>,
-    /// A rating's action ran, for the app to send on the active photo's rating.
-    rate: Option<rating::Rate>,
     /// The Export tool's settings, as it left them (`export.*`).
     export: export::Values,
     /// The Metadata tool's view, as it left it (`metadata.*`).
@@ -994,23 +978,9 @@ struct Shell {
     rating_notes: RatingNotes,
     /// The Styles tool's own state: the styles read, Find style's text, the folders open.
     styles: styles::tool::Kept,
-    /// Whether Discard History… ran, for the app to ask first, or send it.
-    discard_history: bool,
-    /// Whether Create a Style… or Save Edit as Style… ran, for the app to open its dialog.
-    create_style: bool,
-    /// Whether Copy Edit, and Apply Edit, ran, for the app to copy the active photo's edit
-    /// or apply the one copied ([`App::copy_edit`], [`App::apply_copied`]).
-    copy_edit: bool,
-    apply_edit: bool,
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
     /// Edit applies it, and its Toolbar button's tooltip says what it holds.
     copied: Option<styles::Copied>,
-    /// A tool's own action that ran, by its tool and action, for the app to run as its
-    /// button does ([`App::tool_action`]).
-    tool_action: Option<(&'static str, &'static str)>,
-    /// The tool whose `tool-<tool>-enable` ran, for the app to turn on or off as
-    /// its rocker does ([`App::enable`]; decision 115).
-    enable: Option<&'static str>,
     /// Whether the menus are the menu button's, drawn: on Windows and Linux (decision 39),
     /// where the frameless window has no menu bar. The Mac has its own.
     drawn_menus: bool,
@@ -1122,7 +1092,6 @@ impl Shell {
             newer_found: BTreeSet::new(),
             newer_shown: false,
             customising: None,
-            task: None,
             inside: None,
             import_opens: settings.import_opens,
             sheet_column: settings.sheet_column,
@@ -1166,15 +1135,11 @@ impl Shell {
             marks: zoom::Marks::default(),
             zoom_said: String::new(),
             viewer: settings.viewer,
-            settings: false,
-            show_log: false,
-            show_jobs: false,
+            asked: Vec::new(),
             about: about::About::default(),
             open: false,
             open_folder: false,
-            open_recent: None,
             menu_recents: Vec::new(),
-            close: false,
             leaving: false,
             recents: Recents::nowhere(),
             collections_shown: false,
@@ -1183,9 +1148,6 @@ impl Shell {
             import_folder: None,
             missing: BTreeMap::new(),
             references: pickers::ReferencePhotos::new(),
-            export_again: false,
-            step: None,
-            rate: None,
             export: settings.export.clone(),
             metadata: settings.metadata.clone(),
             tool_settings: settings.tool_settings.clone(),
@@ -1195,13 +1157,7 @@ impl Shell {
             style_mode_given: false,
             rating_notes: settings.rating_notes.clone(),
             styles: styles::tool::Kept::default(),
-            discard_history: false,
-            create_style: false,
-            copy_edit: false,
-            apply_edit: false,
             copied: None,
-            tool_action: None,
-            enable: None,
             drawn_menus: os != OperatingSystem::Mac,
             caption_style: CAPTION_STYLE,
             caption_buttons: CAPTION_BUTTONS,
@@ -1428,31 +1384,35 @@ impl Shell {
     fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
             Intent::About => self.about.open(ctx),
-            Intent::ShowLog => self.show_log = true,
-            Intent::ShowJobs => self.show_jobs = true,
-            Intent::Settings => self.settings = true,
+            Intent::ShowLog => self.ask(Ask::ShowLog),
+            Intent::ShowJobs => self.ask(Ask::ShowJobs),
+            Intent::Settings => self.ask(Ask::Settings),
             Intent::Open => self.open = true,
             Intent::OpenFolder => self.open_folder = true,
             // The folder its item showed, though the list has changed since.
-            Intent::OpenRecent(place) => self.open_recent = self.menu_recents.get(place).cloned(),
+            Intent::OpenRecent(place) => {
+                if let Some(path) = self.menu_recents.get(place) {
+                    self.ask(Ask::OpenRecent(path.clone()));
+                }
+            }
             Intent::ClearRecent => {
                 self.recents.clear();
                 self.recents.save();
             }
-            Intent::Close => self.close = true,
+            Intent::Close => self.ask(Ask::Close),
             // The tool's tab, the Photos tab in the Default workspace: chosen, opened, and
             // scrolled to.
             Intent::Import => self.open_import(),
             Intent::Export => self.reveal(export::ID),
-            Intent::ExportAgain => self.export_again = true,
-            Intent::Step { next } => self.step = Some(next),
-            Intent::Rate(rate) => self.rate = Some(rate),
-            Intent::DiscardHistory => self.discard_history = true,
-            Intent::CreateStyle => self.create_style = true,
-            Intent::CopyEdit => self.copy_edit = true,
-            Intent::ApplyEdit => self.apply_edit = true,
-            Intent::ToolAction { tool, action } => self.tool_action = Some((tool, action)),
-            Intent::Enable(tool) => self.enable = Some(tool),
+            Intent::ExportAgain => self.ask(Ask::ExportAgain),
+            Intent::Step { next } => self.ask(Ask::Step(next)),
+            Intent::Rate(rate) => self.ask(Ask::Rate(rate)),
+            Intent::DiscardHistory => self.ask(Ask::DiscardHistory),
+            Intent::CreateStyle => self.ask(Ask::CreateStyle),
+            Intent::CopyEdit => self.ask(Ask::CopyEdit),
+            Intent::ApplyEdit => self.ask(Ask::ApplyEdit),
+            Intent::ToolAction { tool, action } => self.ask(Ask::ToolAction { tool, action }),
+            Intent::Enable(tool) => self.ask(Ask::Enable(tool)),
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
             Intent::ToolbarLabels => match &mut self.customising {
@@ -3875,19 +3835,10 @@ impl App {
             let mut leave = alerts::Leave::new(&mut self.quit, running, edit);
             // The folder Import's `$(FOLDER.OPEN)` expands to, should this open its sheet.
             self.shell.folder_open = self.mirror.folder.shown().map(Path::to_owned);
-            let (shell, dialogs, keeper) = (&mut self.shell, &mut self.dialogs, &self.keeper);
-            let command = run_action(
-                shell,
-                dialogs,
-                keeper,
-                &self.jobs_view,
-                (&self.storage_shown, &self.hardware),
-                id,
-                &state,
-                ctx,
-                regions,
-                &mut || leave.may(),
-            );
+            let (shell, dialogs) = (&mut self.shell, &mut self.dialogs);
+            let command = run_action(shell, dialogs, id, &state, ctx, regions, &mut || {
+                leave.may()
+            });
             if leave.ask {
                 // The alert is a sheet on the window, which the start window closed on the
                 // Mac has hidden: shown again for it ([`App::reveal`]).
@@ -3899,58 +3850,8 @@ impl App {
                 let dialogs = &mut self.dialogs;
                 self.quit_again |= alerts::ask_quit(alerts, dialogs, quit, running, edit, ctx);
             }
-            if std::mem::take(&mut self.shell.export_again) {
-                self.export_again(ctx);
-            }
-            if let Some(content) = self.shell.task.take() {
-                // Touch mode, once built, always opens it inside; the start window never
-                // does.
-                let chosen = self.shell.import_opens;
-                let presentation = task::presentation(chosen, false, self.start.shown);
-                self.open_task(content, presentation, ctx);
-            }
-            if let Some(next) = self.shell.step.take() {
-                let session = &self.session;
-                let send = &mut |command| session.send(command);
-                selection::step(next, &mut self.mirror, send);
-            }
-            // On every selected photo, which way a toggle goes following the active photo
-            // (decision 37).
-            if let Some(rate) = self.shell.rate.take()
-                && let Some(rating) = self.mirror.rateable()
-            {
-                let photos = selection::batched(&self.mirror);
-                self.send_rating(rating::command(rate.change(rating), photos));
-            }
-            if std::mem::take(&mut self.shell.discard_history) {
-                self.discard_history(ctx);
-            }
-            if std::mem::take(&mut self.shell.create_style) {
-                self.style_dialog(ctx);
-            }
-            if std::mem::take(&mut self.shell.copy_edit) {
-                self.copy_edit(ctx);
-            }
-            if std::mem::take(&mut self.shell.apply_edit) {
-                self.apply_copied();
-            }
-            if let Some((tool, action)) = self.shell.tool_action.take() {
-                self.tool_action(tool, action, ctx);
-            }
-            if let Some(tool) = self.shell.enable.take() {
-                self.enable(tool, ctx);
-            }
-            if let Some(path) = self.shell.open_recent.take() {
-                self.open_folder(path);
-            }
-            if std::mem::take(&mut self.shell.close) {
-                self.close();
-            }
-            if std::mem::take(&mut self.shell.show_log) {
-                let place = self.shell.log.window;
-                let size = place.size.map(egui::Vec2::from);
-                let window = log_window::Window::new(self.kept.clone(), size);
-                self.dialogs.open_log(window, place.position, ctx);
+            for ask in self.shell.take_asked() {
+                self.answer(ask, ctx);
             }
             // The Select menu's items, shown in the mirror as the Browser's gestures are.
             if let Some(Command::Selection(command)) = command {
@@ -3964,6 +3865,58 @@ impl App {
                     self.mirror.pending.clear();
                 }
                 self.send_edit(command);
+            }
+        }
+    }
+
+    /// Answers what an action or a widget asked of the app ([`Ask`]), each in its own way,
+    /// in the order [`Shell::take_asked`] hands them in.
+    fn answer(&mut self, ask: Ask, ctx: &egui::Context) {
+        match ask {
+            Ask::Settings => {
+                let shown = (&self.storage_shown, &self.hardware);
+                let at = self.shell.settings_window.position;
+                open_settings(&mut self.dialogs, &self.keeper, shown, at, ctx);
+            }
+            Ask::ShowJobs => {
+                let (show, at) = (jobs::Show::Front, self.shell.jobs_window.position);
+                let dialogs = &mut self.dialogs;
+                jobs::refresh(&self.jobs_view, Vec::new(), dialogs, show, at, ctx);
+            }
+            Ask::ExportAgain => self.export_again(ctx),
+            Ask::Task(content) => {
+                // Touch mode, once built, always opens it inside; the start window never
+                // does.
+                let chosen = self.shell.import_opens;
+                let presentation = task::presentation(chosen, false, self.start.shown);
+                self.open_task(content, presentation, ctx);
+            }
+            Ask::Step(next) => {
+                let session = &self.session;
+                let send = &mut |command| session.send(command);
+                selection::step(next, &mut self.mirror, send);
+            }
+            // On every selected photo, which way a toggle goes following the active photo
+            // (decision 37).
+            Ask::Rate(rate) => {
+                if let Some(rating) = self.mirror.rateable() {
+                    let photos = selection::batched(&self.mirror);
+                    self.send_rating(rating::command(rate.change(rating), photos));
+                }
+            }
+            Ask::DiscardHistory => self.discard_history(ctx),
+            Ask::CreateStyle => self.style_dialog(ctx),
+            Ask::CopyEdit => self.copy_edit(ctx),
+            Ask::ApplyEdit => self.apply_copied(),
+            Ask::ToolAction { tool, action } => self.tool_action(tool, action, ctx),
+            Ask::Enable(tool) => self.enable(tool, ctx),
+            Ask::OpenRecent(path) => self.open_folder(path),
+            Ask::Close => self.close(),
+            Ask::ShowLog => {
+                let place = self.shell.log.window;
+                let size = place.size.map(egui::Vec2::from);
+                let window = log_window::Window::new(self.kept.clone(), size);
+                self.dialogs.open_log(window, place.position, ctx);
             }
         }
     }
@@ -5927,20 +5880,13 @@ fn browser_count(mirror: &Mirror) -> (usize, usize) {
 type SendCommand<'a> = dyn FnMut(Command) -> u64 + 'a;
 
 /// Runs `id` if it can run where it is in `state`, with the dialogs as the app has them,
-/// and returns its command for the session. Close Window closes the key window: a dialog's
-/// own, Settings' on the Mac, else the main window. Quit, and Close Window on the main
-/// window, close the dialog open first, as its Cancel, and leave once it has gone
-/// ([`take_dialogs`]). Settings asked for goes to the dialog host, which opens it in its
-/// platform's form, or brings its modeless window to the front. View ›
-/// Jobs opens the jobs window with `jobs`, the rows as they stand, or brings it to the
-/// front, as the spinner's click does.
-#[allow(clippy::too_many_arguments)]
+/// and returns its command for the session; what it asks of the app the shell keeps
+/// ([`Shell::take_asked`]). Close Window closes the key window: a dialog's own, Settings'
+/// on the Mac, else the main window. Quit, and Close Window on the main window, close the
+/// dialog open first, as its Cancel, and leave once it has gone ([`take_dialogs`]).
 fn run_action(
     shell: &mut Shell,
     dialogs: &mut dialog_host::AppDialogs,
-    keeper: &Keeper,
-    jobs: &[apertrust_ui::components::Job],
-    shown: (&storage::View, &hardware::Running),
     id: ActionId,
     state: &State,
     ctx: &egui::Context,
@@ -5975,20 +5921,26 @@ fn run_action(
     if leaves && enabled && !may_leave() {
         return None;
     }
-    let command = shell.run(id, state, ctx, regions);
-    if std::mem::take(&mut shell.settings) {
-        let close = ctx.os() != OperatingSystem::Mac;
-        let (storage, hardware) = shown;
-        let settings = settings_dialog::Settings::new(keeper, close)
-            .with_storage(storage.clone())
-            .with_hardware(hardware.clone());
-        dialogs.open(settings, shell.settings_window.position, ctx);
-    }
-    if std::mem::take(&mut shell.show_jobs) {
-        let (show, place) = (jobs::Show::Front, shell.jobs_window.position);
-        jobs::refresh(jobs, Vec::new(), dialogs, show, place, ctx);
-    }
-    command
+    shell.run(id, state, ctx, regions)
+}
+
+/// Opens Settings in the dialog host, which opens it in its platform's form, with a close
+/// button but on the Mac, at `at` where its window was last left, with `shown`, Settings ›
+/// Storage's sizes and the hardware running as they stand; or brings its modeless window to
+/// the front.
+fn open_settings(
+    dialogs: &mut dialog_host::AppDialogs,
+    keeper: &Keeper,
+    shown: (&storage::View, &hardware::Running),
+    at: Option<settings::Position>,
+    ctx: &egui::Context,
+) {
+    let close = ctx.os() != OperatingSystem::Mac;
+    let (storage, hardware) = shown;
+    let settings = settings_dialog::Settings::new(keeper, close)
+        .with_storage(storage.clone())
+        .with_hardware(hardware.clone());
+    dialogs.open(settings, at, ctx);
 }
 
 /// What the dialogs bring before each of the main window's frames, `ctx`'s, as
