@@ -345,10 +345,7 @@ impl Engine {
 
     /// [`Self::render`]'s one try, measuring at the tool picker's operation with
     /// `probe`; `reduced` says whether a reduction there went into its submission.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one try at a frame, step by step; #887 moves it into session/render.rs"
-    )]
+    #[expect(clippy::too_many_lines, reason = "one try at a frame, step by step")]
     fn render_frame(
         &mut self,
         since: Instant,

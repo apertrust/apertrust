@@ -253,7 +253,7 @@ fn a_portrait_after_a_landscape_clamps_the_centre() {
     }
 }
 
-/// A model of the session's view as `session.rs` keeps it (decision 99): the last
+/// A model of the session's view as `session/view.rs` keeps it (decision 99): the last
 /// `View`, placed on the photo whose values it has, its centre clamped there and written
 /// back while that photo is live, at a `View`, a `Resize` and the photo's values; an
 /// opening photo's clamp provisional, so a failed open leaves the view as asked; a

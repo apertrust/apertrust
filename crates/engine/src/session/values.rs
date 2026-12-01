@@ -128,10 +128,7 @@ pub(super) fn photo_rows(
 }
 
 impl Open {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "every control's value, tool by tool; #887 moves it into session/values.rs"
-    )]
+    #[expect(clippy::too_many_lines, reason = "every control's value, tool by tool")]
     pub(super) fn values(
         &mut self,
         operations: &[&dyn Operation],

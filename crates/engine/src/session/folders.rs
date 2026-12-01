@@ -40,10 +40,7 @@ impl Engine {
     /// walked again; a folder inside it keeps the tree and its walk.
     ///
     /// [`Command::Library`]: super::Command::Library
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one arm per library command; #887 moves it into session/library.rs"
-    )]
+    #[expect(clippy::too_many_lines, reason = "one arm per library command")]
     pub(super) fn library(&mut self, command: LibraryCommand, events: &mut Vec<Event>) {
         let source = match command {
             LibraryCommand::Thumbnails { photos, size } => {
