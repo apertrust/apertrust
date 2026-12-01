@@ -37,14 +37,15 @@ use crate::viewer::{
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{
-    CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, SessionError, StepSource,
-    Values,
+    CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, PickKeys, PickerCommand,
+    PickerRef, SessionError, StepSource, Values,
 };
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components::{
-    BrowserEdgeAction, Margin, PhotoFrame, SaveState, Section, SliderRow, Toggle, ViewerBar,
+    BrowserEdgeAction, Margin, PhotoFrame, PickerAction, SaveState, Section, SliderRow, Toggle,
+    ViewerBar,
 };
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
