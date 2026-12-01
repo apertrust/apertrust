@@ -26,7 +26,10 @@ use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_sec
 use crate::app::turn::{cache_commands, changed, not_saved_words};
 use crate::mirror::pending::Pending;
 use crate::mirror::{Reaction, reported, show};
-use crate::opening::{choose_folder, fit_view, open_folder, open_listed, reopened, told_apart};
+use crate::opening::{
+    FolderChange, change_folder, choose_folder, close, fit_view, forget_last, open_alone,
+    open_folder, open_listed, reopened, told_apart,
+};
 use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,

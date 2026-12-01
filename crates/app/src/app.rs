@@ -23,6 +23,7 @@ pub(crate) mod cards;
 mod cursors;
 pub(crate) mod edit;
 mod export;
+mod opening;
 mod presets;
 mod styles;
 pub(crate) mod tools_panel;
