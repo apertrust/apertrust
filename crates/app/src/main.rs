@@ -116,16 +116,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use actions::{ActionId, Emit, Focus, Intent, Keymap, State, StepItem, View};
+use actions::{ActionId, Emit, Focus, Intent, Keymap, State, View};
 use apertrust_base::cache::{Cache, Limit};
 use apertrust_base::folders::Folders;
 use apertrust_display::{ColorSpace, WindowButtons};
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::{EditState, RawThumbnails};
 use apertrust_engine::session::{
-    BatchId, CacheCommand, CacheOptions, Command, ControlValue, Event, Graphs, History,
-    LibraryCommand, PickKeys, PickerCommand, PickerRef, Places, Session, SessionError, StepSource,
-    StyleMode, Values, ViewOnly,
+    BatchId, CacheCommand, CacheOptions, Command, ControlValue, Event, Graphs, LibraryCommand,
+    PickKeys, PickerCommand, PickerRef, Places, Session, SessionError, StepSource, StyleMode,
+    Values, ViewOnly,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
@@ -1282,100 +1282,6 @@ impl Shell {
             import_opens: self.import_opens,
             card_connected: self.card_connected,
             import: self.import.clone(),
-        }
-    }
-
-    /// Carries out what the History section's header and list asked for beyond the
-    /// session's commands: its header's toggle, and a tool's section opened ([`Shell::reveal`]),
-    /// as Shift-click on a step asks; returns the registry action its ↺ or ⋯ ran, Reset Edit
-    /// or one of its items, run as its button runs it. The rocker's toggle is sent as its
-    /// tool's rocker's change ([`edit_tab`]).
-    fn history_asked(
-        &mut self,
-        pressed: Vec<tool_panel::header::Pressed>,
-        actions: &[history::Action],
-        ctx: &egui::Context,
-    ) -> Option<ActionId> {
-        let mut run = None;
-        for pressed in pressed {
-            match pressed {
-                tool_panel::header::Pressed::Toggle => {
-                    self.toggle_section(&history::declared().tool, false)
-                }
-                tool_panel::header::Pressed::Run(id) => run = Some(id),
-                tool_panel::header::Pressed::Tab(_)
-                | tool_panel::header::Pressed::Reset
-                | tool_panel::header::Pressed::Own(_)
-                | tool_panel::header::Pressed::Preset(_) => {}
-            }
-        }
-        for action in actions {
-            if let history::Action::Open(tool) = action {
-                self.reveal(tool);
-                ctx.request_repaint();
-            }
-        }
-        run
-    }
-
-    /// A History step's menu (decision 91; `menus::Place::Step`): opened where a step's line
-    /// asked for it this frame in `actions`, drawn while open, its items enabled from `state`
-    /// with what each can do on the step in `history` (`history::stepping`), for the photo
-    /// `photo` it opens on ([`context_popup`]). Returns the one command its choice sends, the
-    /// step its target: Go to Step `GoTo`, Compress up to Here `Compress { up_to }` and
-    /// Truncate after Here `Truncate { after }`, which the session refuses where the step
-    /// has gone by then; Show Tool reveals the step's tool, as Shift-click does, and sends
-    /// nothing ([`Shell::reveal`]). A choice its step no longer takes, the history having
-    /// changed under the menu, does nothing.
-    fn step_menu(
-        &mut self,
-        ctx: &egui::Context,
-        actions: &[history::Action],
-        history: Option<&History>,
-        state: &State,
-        photo: Option<&Path>,
-    ) -> Option<Command> {
-        let id = egui::Id::unique("history step menu");
-        let kept = id.with("step");
-        let asked = actions.iter().find_map(|action| match action {
-            history::Action::Menu(menu) => Some(*menu),
-            _ => None,
-        });
-        if let Some(asked) = asked {
-            ctx.data_mut(|d| d.insert_temp(kept, asked));
-        }
-        let menu = asked.or_else(|| ctx.data(|d| d.get_temp::<history::StepMenu>(kept)))?;
-        let state = State {
-            step: history::stepping(history, menu.step, menu.tool.is_some()),
-            ..*state
-        };
-        let opened = asked.map(|asked| Opened {
-            place: menus::Place::Step,
-            target: menus::Target::Step {
-                number: asked.number,
-            },
-            anchor: egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO),
-            opener: Some(asked.line),
-        });
-        let chosen = context_popup(ctx, id, opened, &self.keymap, &state, photo);
-        let action = chosen
-            .and_then(actions::action)
-            .filter(|a| a.enabled(&state));
-        let Some(Emit::Intent(Intent::HistoryStep(item))) = action.map(|a| &a.emits) else {
-            return None;
-        };
-        let step = Some(menu.step);
-        match item {
-            StepItem::GoTo => Some(Command::GoTo { step }),
-            StepItem::ShowTool => {
-                if let Some(tool) = menu.tool {
-                    self.reveal(tool);
-                    ctx.request_repaint();
-                }
-                None
-            }
-            StepItem::Compress => Some(Command::Compress { up_to: step }),
-            StepItem::Truncate => Some(Command::Truncate { after: step }),
         }
     }
 
