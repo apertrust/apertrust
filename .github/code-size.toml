@@ -15,7 +15,7 @@
 
 [[file]]
 path = "crates/app/src/main.rs"
-reason = "Split by #878 (launch, window, opening) and #889 (impl Shell); one concept per module after #868"
+reason = "Split by #889 (impl Shell) and #900 (the Viewer); one concept per module after #868"
 
 [[file]]
 path = "crates/app/src/actions.rs"

@@ -27,11 +27,11 @@
 //! frame with a paint callback (`viewport`). The window is sRGB, tagged as such every
 //! frame by `apertrust-display`, since wgpu leaves it untagged and macOS then shows it
 //! without colour management. On macOS the Toolbar is the window's title bar (decision
-//! 39): `apertrust-display` places the traffic lights in it every frame, and a drag or a
-//! double-click on its empty areas moves the window or does what the system's setting
-//! says, run after the frame. The menu bar there is the system's, built from the registry
-//! (`menus`), and what is chosen in it runs through the same path as keys and clicks, in
-//! `App::logic`, so it runs while the window is minimised too.
+//! 39, `window`): `apertrust-display` places the traffic lights in it every frame, and a
+//! drag or a double-click on its empty areas moves the window or does what the system's
+//! setting says, run after the frame. The menu bar there is the system's, built from the
+//! registry (`menus`), and what is chosen in it runs through the same path as keys and
+//! clicks, in `App::logic`, so it runs while the window is minimised too.
 //!
 //! What the shell keeps between runs (the theme, the language, the scale, the keys, the
 //! Tools panel's tab and width, the scopes' view, the window's placement) is read from
@@ -40,7 +40,8 @@
 //!
 //! One instance runs per user data folder (decision 89, `instance`): a start that finds the
 //! app running on its folder hands that instance its command line and exits, on Windows
-//! and Linux, or is refused on macOS, before the settings, the GPU or a window are touched.
+//! and Linux, or is refused on macOS, before the settings, the GPU or a window are touched
+//! (`launch`).
 //!
 //! On Windows it is a windowed program, so no console opens beside it, in a release
 //! build or a debug one; started from a terminal, it attaches to it first thing, so
@@ -182,7 +183,7 @@ fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Ite
 
 #[expect(
     clippy::too_many_lines,
-    reason = "the app's start in order; #878 moves its launch and window parts into launch.rs and window.rs"
+    reason = "the app's start in order, its parts in launch.rs and window.rs"
 )]
 fn main() -> eframe::Result {
     // When this start began, which its own command line's paths count as arriving at, for
