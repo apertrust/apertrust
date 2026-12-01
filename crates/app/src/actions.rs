@@ -83,6 +83,14 @@ use crate::zoom::{Direction, ZoomStep};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ActionId(pub &'static str);
 
+/// An id hashes and compares as its text, so the registry finds an action by the text that
+/// names it ([`registry::Registry::named`]).
+impl std::borrow::Borrow<str> for ActionId {
+    fn borrow(&self) -> &str {
+        self.0
+    }
+}
+
 impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
     /// Help › Show Log: the log window.
