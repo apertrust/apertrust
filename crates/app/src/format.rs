@@ -30,12 +30,9 @@ pub fn file_name(path: &Path) -> String {
 }
 
 /// The last part of `path`, a folder's name or a file's, or the whole path where it has
-/// none, a root's (`D:\`, `/`).
+/// none, a root's (`D:\`, `/`): [`apertrust_base::fs::file_name`] as a `String`.
 pub fn last_part(path: &Path) -> String {
-    (path.file_name()).map_or_else(
-        || path.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
+    apertrust_base::fs::file_name(path).into_owned()
 }
 
 /// A path as shown: under the person's home as `~/…`.
