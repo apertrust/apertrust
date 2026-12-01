@@ -21,7 +21,7 @@
 //!
 //! [`Event::Values`]: super::Event::Values
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
@@ -35,6 +35,26 @@ use super::{
 };
 use crate::edit::{self, panic_message};
 use crate::pipeline::{self, Limits, Pipe};
+
+/// The tools whose code failed as the open photo's values were reported, each warned of
+/// once for the photo, by what failed.
+#[derive(Default)]
+pub(super) struct Failed {
+    /// The tools whose preset rows panicked.
+    pub(super) presets: BTreeSet<&'static str>,
+    /// The tools whose readouts panicked.
+    pub(super) readouts: BTreeSet<&'static str>,
+    /// The tools whose actions' availability panicked (decision 107).
+    pub(super) actions: BTreeSet<&'static str>,
+    /// The tools whose warnings' check panicked (decision 107).
+    pub(super) warnings: BTreeSet<&'static str>,
+    /// The tools whose availability panicked (decision 30).
+    pub(super) available: BTreeSet<&'static str>,
+    /// The tools whose ranges failed (decision 30).
+    pub(super) ranges: BTreeSet<&'static str>,
+    /// The tools whose views failed.
+    pub(super) views: BTreeSet<&'static str>,
+}
 
 /// What `computed`'s operation computes from the photo as `instances` render it
 /// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
@@ -183,7 +203,7 @@ impl Open {
                 // ported shows live; a warning says so once for the photo.
                 let available = available.unwrap_or_else(|panic| {
                     let id = definition.tool.id;
-                    if self.available_failed.insert(id) {
+                    if self.failed.available.insert(id) {
                         let message = panic_message(panic.as_ref());
                         tracing::warn!(target: "pipe", "tool {id}'s controls all live: {message}");
                     }
@@ -215,7 +235,7 @@ impl Open {
                             |(range, failed)| {
                                 let id = definition.tool.id;
                                 if let Some(message) = failed
-                                    && self.ranges_failed.insert(id)
+                                    && self.failed.ranges.insert(id)
                                 {
                                     tracing::warn!(target: "pipe", "tool {id}'s ranges are its definition's: {message}");
                                 }
@@ -383,7 +403,7 @@ impl Open {
             Err(panic) => {
                 let id = tool.definition().tool.id;
                 // The values are reported after every change: once is enough.
-                if self.presets_failed.insert(id) {
+                if self.failed.presets.insert(id) {
                     let message = panic_message(panic.as_ref());
                     tracing::warn!(target: "pipe", "tool {id}'s presets read Custom: {message}");
                 }
@@ -414,7 +434,7 @@ impl Open {
         read.unwrap_or_else(|panic| {
             let id = definition.tool.id;
             // The values are reported after every change: once is enough.
-            if self.readouts_failed.insert(id) {
+            if self.failed.readouts.insert(id) {
                 let message = panic_message(panic.as_ref());
                 tracing::warn!(target: "pipe", "tool {id}'s readouts read none: {message}");
             }
@@ -449,7 +469,7 @@ impl Open {
         answered.unwrap_or_else(|panic| {
             let id = definition.tool.id;
             // The values are reported after every change: once is enough.
-            if self.actions_failed.insert(id) {
+            if self.failed.actions.insert(id) {
                 let message = panic_message(panic.as_ref());
                 tracing::warn!(target: "pipe", "tool {id}'s actions all available: {message}");
             }
@@ -477,7 +497,7 @@ impl Open {
         checked.unwrap_or_else(|panic| {
             let id = definition.tool.id;
             // The values are reported after every change: once is enough.
-            if self.warnings_failed.insert(id) {
+            if self.failed.warnings.insert(id) {
                 let message = panic_message(panic.as_ref());
                 tracing::warn!(target: "pipe", "tool {id}'s warnings all off: {message}");
             }
@@ -513,7 +533,7 @@ impl Open {
                 Ok(viewed) => viewed,
                 Err(error) => {
                     // The values are reported after every change: once is enough.
-                    if self.views_failed.insert(id) {
+                    if self.failed.views.insert(id) {
                         tracing::warn!(target: "pipe", "tool {id}'s views left out: {error}");
                     }
                     continue;

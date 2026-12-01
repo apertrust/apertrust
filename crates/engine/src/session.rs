@@ -619,24 +619,9 @@ struct Open {
     photo: Photo,
     /// The tools whose binding failed at the last render, each reported once.
     failing: BTreeSet<&'static str>,
-    /// The tools whose preset rows panicked as the values were reported, each warned
-    /// of once for the photo.
-    presets_failed: BTreeSet<&'static str>,
-    /// The tools whose readouts panicked as the values were reported, each warned of
-    /// once for the photo.
-    readouts_failed: BTreeSet<&'static str>,
-    /// The tools whose actions' availability panicked as the values were reported, each
-    /// warned of once for the photo (decision 107).
-    actions_failed: BTreeSet<&'static str>,
-    /// The tools whose warnings' check panicked as the values were reported, each warned
-    /// of once for the photo (decision 107).
-    warnings_failed: BTreeSet<&'static str>,
-    /// The tools whose availability panicked as the values were reported, each warned
-    /// of once for the photo (decision 30).
-    available_failed: BTreeSet<&'static str>,
-    /// The tools whose ranges failed as the values were reported, each warned of once
-    /// for the photo (decision 30).
-    ranges_failed: BTreeSet<&'static str>,
+    /// The tools whose code failed as the values were reported, each warned of once for
+    /// the photo.
+    failed: values::Failed,
     /// The options each choice lists on the photo, by tool and control, computed once as
     /// it opened (decision 30).
     options: BTreeMap<(&'static str, &'static str), Vec<&'static str>>,
@@ -647,9 +632,6 @@ struct Open {
     held: Held,
     /// The gesture under way, which [`Command::CancelGesture`] puts back (decision 42).
     gesture: Option<Gesture>,
-    /// The tools whose views failed as the values were reported, each warned of once
-    /// for the photo.
-    views_failed: BTreeSet<&'static str>,
     pipeline: Option<Pipeline>,
     /// The zoomed view's detail pipeline, from the first frame zoomed past Fit (decision
     /// 99).

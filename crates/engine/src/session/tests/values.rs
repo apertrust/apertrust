@@ -855,7 +855,7 @@ fn an_availability_that_panics_keeps_the_photo_s_defaults_and_shows_the_controls
     }
     // Warned of once for the photo.
     let open = driven.engine.open.as_ref().expect("the photo is open");
-    assert_eq!(open.available_failed, BTreeSet::from(["touchy"]));
+    assert_eq!(open.failed.available, BTreeSet::from(["touchy"]));
     // Trigger off, it answers again, and nothing is edited.
     let off = Command::ResetControl {
         tool: "touchy".to_owned(),
