@@ -17,6 +17,7 @@ crates/base/src/cache/**
 crates/base/src/fs.rs
 crates/base/src/fs/**
 crates/base/src/folders.rs
+crates/base/src/folders/**
 crates/base/src/settings/**
 crates/base/src/variables/**
 crates/export/**
