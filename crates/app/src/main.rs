@@ -138,6 +138,7 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::{Background, Builtin, Locale, Theme, Translator, popup, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
+use app::start::{in_start, opened, reveals_for, shows_start};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
 use format::file_name;
@@ -157,9 +158,9 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use window::{
     APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar,
-    WindowMin, button_room, frame_shadow, linux_desktop, place, placed_on_monitor, present_mode,
-    raises_under_modal, reaches_under_modal, release_after_drag, reshape, resize_hover,
-    resize_press, start_placement, under_modal, window, window_min, window_shadow, window_title,
+    WindowMin, button_room, frame_shadow, linux_desktop, place, present_mode, raises_under_modal,
+    reaches_under_modal, release_after_drag, reshape, resize_hover, resize_press, start_placement,
+    under_modal, window, window_min, window_shadow, window_title,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -2151,61 +2152,6 @@ impl App {
         }
     }
 
-    /// Whether the main window is the start window this frame ([`shows_start`]): it becomes
-    /// it as nothing is open, the first recent chosen and the recents checked again, and the
-    /// main window again as something opens, shown if it was hidden. The window takes the
-    /// start window's size and place, centred where the main window was, once it is neither
-    /// full screen nor maximised, and again as the interface's scale changes; and the main
-    /// window's back, whose size it does not keep until it has it.
-    fn follow_start(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        let wanted = self.shows_start(ctx);
-        let window = frame.winit_window();
-        if wanted != self.start.shown {
-            self.start.shown = wanted;
-            self.window_min = WindowMin::default();
-            if wanted {
-                self.start.list = start::List::shown();
-                self.start.reshape = true;
-                self.shell.recents.check();
-            } else {
-                self.reveal(ctx);
-                if let Some(window) = window {
-                    let placement = placed_on_monitor(window, self.shell.window);
-                    reshape(ctx, window, &placement, false);
-                }
-                self.start.settling = Some(start::SIZE * self.start.zoom);
-            }
-        }
-        let zoom = ctx.zoom_factor();
-        let viewport = ctx.input(|i| i.viewport().clone());
-        let full_screen = viewport.fullscreen.unwrap_or(false);
-        let maximised = MAXIMISES && viewport.maximized.unwrap_or(false);
-        let changed = self.start.zoom != zoom;
-        match start_shape(wanted, self.start.reshape, changed, full_screen, maximised) {
-            StartShape::Keep => {}
-            StartShape::LeaveFullScreen => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                ctx.request_repaint();
-            }
-            StartShape::Unmaximise => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
-                ctx.request_repaint();
-            }
-            StartShape::Resize { centred } => {
-                let placement = start_placement(&self.shell.window, zoom);
-                let placement = settings::Window {
-                    position: placement.position.filter(|_| centred),
-                    ..placement
-                };
-                if let Some(window) = window {
-                    reshape(ctx, window, &placement, true);
-                }
-                self.start.reshape = false;
-                self.start.zoom = zoom;
-            }
-        }
-    }
-
     /// Keeps the main window at least as wide as what the Toolbar just drawn never folds
     /// ([`window_min`]), set again only as that changes: with the list, the interface size
     /// or the language. A window left narrower is widened to it ([`WindowMin::check`]), as
@@ -2236,38 +2182,6 @@ impl App {
         if let Some(size) = self.window_min.check(inner.into(), settling, whole) {
             let points = egui::Vec2::from(size) / zoom;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(points));
-        }
-    }
-
-    /// Whether the main window is to be the start window now ([`shows_start`]).
-    fn shows_start(&self, ctx: &egui::Context) -> bool {
-        let looking = self.opened.looking() || self.drops.looking() || self.join.pending();
-        let modal = self.state(ctx).modal;
-        shows_start(opened(&self.mirror), looking, modal, self.start.shown)
-    }
-
-    /// Shows the main window again where the start window was closed on the Mac, with the
-    /// focus.
-    fn reveal(&mut self, ctx: &egui::Context) {
-        if std::mem::take(&mut self.start.hidden) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        }
-    }
-
-    /// The start window's close, asked by its close button, Escape or Close Window: on the
-    /// Mac the window is hidden and the app runs on, its menu bar there; elsewhere the app
-    /// leaves, as Quit does.
-    fn close_start(&mut self, ctx: &egui::Context) {
-        if !std::mem::take(&mut self.start.close) || !self.start.shown {
-            return;
-        }
-        match start_closes(ctx.os()) {
-            StartCloses::Hide => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-                self.start.hidden = true;
-            }
-            StartCloses::Quit => self.run_actions([ActionId::QUIT], ctx, &[]),
         }
     }
 
@@ -3569,95 +3483,6 @@ enum CloseButton {
     HideStart,
     Close,
     Quit,
-}
-
-/// What closing the start window does on `os`: on the Mac it hides, the app running on with
-/// its menu bar; elsewhere the app leaves, as Quit does.
-fn start_closes(os: OperatingSystem) -> StartCloses {
-    if os == OperatingSystem::Mac {
-        StartCloses::Hide
-    } else {
-        StartCloses::Quit
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StartCloses {
-    Hide,
-    Quit,
-}
-
-/// Whether `chosen`, from the Mac's menus with the start window hidden, shows it again: any
-/// but those in [`OVER_NO_WINDOW`]. Quit's alert shows it itself, should Quit ask.
-fn reveals_for(chosen: &[ActionId]) -> bool {
-    chosen.iter().any(|id| !OVER_NO_WINDOW.contains(id))
-}
-
-/// What the window does this frame as the start window `shown` (`wanted`), as it is to take
-/// the start window's place (`reshape`) or the scale has `changed`: leave full screen, then
-/// its maximised state, then take the start window's size, centred where the main window
-/// was only as it becomes the start window; nothing otherwise.
-fn start_shape(
-    wanted: bool,
-    reshape: bool,
-    changed: bool,
-    full_screen: bool,
-    maximised: bool,
-) -> StartShape {
-    if !wanted || !(reshape || changed) {
-        StartShape::Keep
-    } else if full_screen {
-        StartShape::LeaveFullScreen
-    } else if maximised {
-        StartShape::Unmaximise
-    } else {
-        StartShape::Resize { centred: reshape }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StartShape {
-    Keep,
-    LeaveFullScreen,
-    Unmaximise,
-    Resize { centred: bool },
-}
-
-/// What a choice in the Mac's menus runs with the start window closed, its window hidden,
-/// without showing it again: what opens a window of its own, or leaves, or changes only the
-/// recents; and Close Window, the start window being closed already.
-const OVER_NO_WINDOW: [ActionId; 6] = [
-    ActionId::QUIT,
-    ActionId::CLOSE_WINDOW,
-    ActionId::SETTINGS,
-    ActionId::SHOW_LOG,
-    ActionId::SHOW_JOBS,
-    ActionId::CLEAR_RECENT,
-];
-
-/// The actions' availability, `state`, with the main window as the start window
-/// (`docs/gui.md`, The start window): as with a modeless dialog's window with the focus, the
-/// view's keys rest and so do the items that act on the main window or its photo, and Close
-/// Window closes it, but under a modal dialog or alert over it.
-fn in_start(mut state: State) -> State {
-    state.dialog = true;
-    state.dialog_window |= !state.modal;
-    state
-}
-
-/// Whether anything is open in `mirror`, a folder or a photo, opening, open or failed.
-fn opened(mirror: &Mirror) -> bool {
-    !matches!(mirror.folder.folder, folder::Folder::None)
-        || !matches!(mirror.photo, PhotoState::None)
-}
-
-/// Whether the main window is the start window (`docs/gui.md`, The start window): never
-/// while anything is `opened`; with nothing, it stays so once `shown`, and becomes so but
-/// while what the system or a drop handed the app is still `looking`, or a modal dialog or
-/// alert is over the main window (`modal`), as the refusal of what was handed over is. The
-/// main window then shows with nothing open until it is answered: the one time it does.
-fn shows_start(opened: bool, looking: bool, modal: bool, shown: bool) -> bool {
-    !opened && (shown || !(looking || modal))
 }
 
 /// The open photo's edit as Quit finds it: a write under way, which it waits for, or the last

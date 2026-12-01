@@ -23,6 +23,10 @@ use crate::app::browser::{browser_count, browser_menu, cell_thumb, made_active};
 use crate::app::cards::import_free;
 use crate::app::dialogs::take_dialogs;
 use crate::app::edit::{completes, enable_change, sent, tool_action_change};
+use crate::app::start::{
+    OVER_NO_WINDOW, StartCloses, StartShape, in_start, opened, reveals_for, shows_start,
+    start_closes, start_shape,
+};
 use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_section};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
 use crate::mirror::pending::Pending;
