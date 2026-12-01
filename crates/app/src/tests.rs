@@ -35,7 +35,9 @@ use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
-use apertrust_ui::components::{Margin, PhotoFrame, Section, SliderRow, Toggle, ViewerBar};
+use apertrust_ui::components::{
+    Margin, PhotoFrame, SaveState, Section, SliderRow, Toggle, ViewerBar,
+};
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,
     SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert, apart,

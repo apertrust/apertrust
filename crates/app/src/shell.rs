@@ -19,4 +19,5 @@
 //! concept's `impl Shell`, its methods `pub(crate)` where another module calls them.
 
 mod tasks;
+mod toolbar;
 mod zoom;
