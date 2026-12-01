@@ -240,7 +240,7 @@ impl Engine {
         // a batch's guard is round it or not.
         let (counted, gpu_error) = self.caught(|engine| {
             #[cfg(test)]
-            if engine.fail_histogram {
+            if engine.seams.fail_histogram {
                 return Err(ComputeError::Binding {
                     operation: raw_histogram::KERNEL.name,
                     pass: "main",
@@ -292,7 +292,7 @@ impl Engine {
             return events;
         }
         #[cfg(test)]
-        if self.poison_refresh {
+        if self.seams.poison_refresh {
             Self::poison(Some(&Poison::Always), &self.gpu, false);
         }
         if let Some(open) = &mut self.open {
@@ -482,14 +482,14 @@ impl Engine {
                 let pipeline = pollster::block_on(built)?;
                 #[cfg(test)]
                 {
-                    self.compiled += pipeline.kernels() - self.kernels.len();
+                    self.seams.compiled += pipeline.kernels() - self.kernels.len();
                 }
                 pipeline
             }
         };
         let pipeline = open.pipeline.insert(pipeline);
         #[cfg(test)]
-        if let Some(chunking) = self.chunking {
+        if let Some(chunking) = self.seams.chunking {
             pipeline.set_chunking(chunking);
         }
         // A thumbnail reading what this frame writes stops before it, and the others wait
@@ -627,14 +627,14 @@ impl Engine {
             };
             #[cfg(test)]
             {
-                self.compiled += built.kernels() - had;
+                self.seams.compiled += built.kernels() - had;
             }
             let mut detail = built;
             // In chunks as the fitted frame is, and so is each tile of its rounds (decision
             // 112).
             let chunking = pipeline::Chunking::Bounded(pipeline::CHUNK_BOUND);
             #[cfg(test)]
-            let chunking = self.chunking.unwrap_or(chunking);
+            let chunking = self.seams.chunking.unwrap_or(chunking);
             detail.set_chunking(chunking);
             // Both pipelines' buffers as made, the detail's but the source it reads in place and
             // with its display pair, and the largest round tile's while it runs.
@@ -704,7 +704,7 @@ impl Engine {
                 (Ok(Timings::default()), None)
             } else {
                 #[cfg(test)]
-                self.in_flight_at_rounds.push(flight.len());
+                self.seams.in_flight_at_rounds.push(flight.len());
                 let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
                 let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));
@@ -739,7 +739,7 @@ impl Engine {
             };
             *reduced = recorded.is_some();
             #[cfg(test)]
-            Self::poison(self.poison.as_ref(), &self.gpu, *reduced);
+            Self::poison(self.seams.poison.as_ref(), &self.gpu, *reduced);
             let probed = matches!(fitted, Ok(Some((_, true))));
             let probing = probing.filter(|probing| probing.missed() || probed);
             let (rendered_fitted, rendered_detail) = (fitted_due, detail_due);
@@ -826,7 +826,7 @@ impl Engine {
             #[cfg(not(test))]
             let published = Instant::now();
             #[cfg(test)]
-            let published = self.published_at.unwrap_or_else(Instant::now);
+            let published = self.seams.published_at.unwrap_or_else(Instant::now);
             open.history.published(published);
             // The scopes and the Colour picker read the fitted frame, so they give the
             // same values at every zoom (decisions 19, 79 and 99): where it follows, as
@@ -873,7 +873,7 @@ impl Engine {
         });
         *reduced = recorded.is_some();
         #[cfg(test)]
-        Self::poison(self.poison.as_ref(), &self.gpu, *reduced);
+        Self::poison(self.seams.poison.as_ref(), &self.gpu, *reduced);
         let probing =
             probing.filter(|probing| probing.missed() || matches!(rendered, Ok((_, true))));
         let (timings, _) = rendered?;
@@ -884,7 +884,7 @@ impl Engine {
         #[cfg(not(test))]
         let published = Instant::now();
         #[cfg(test)]
-        let published = self.published_at.unwrap_or_else(Instant::now);
+        let published = self.seams.published_at.unwrap_or_else(Instant::now);
         open.history.published(published);
         let buffer = display.buffers[next].clone();
         // The reading at the operation on its way; then counted after the copy, if a

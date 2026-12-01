@@ -386,46 +386,10 @@ struct Engine {
     import: import::Sources,
     /// The selection, of the folder open's photos, and the active photo (decision 37).
     selection: selection::State,
-    /// When a frame is published, for a test of the history's merging; else when it is.
-    #[cfg(test)]
-    published_at: Option<Instant>,
-    /// The holds the tests' own commands set, each on the next of its kind of work.
+    /// The tests' seams: the holds their own commands set, the faults they inject and what
+    /// they count.
     #[cfg(test)]
     seams: seams::Seams,
-    /// How every live render, the fitted pipeline's and the detail's, is cut into chunks
-    /// in place of their own, for a test (decision 112).
-    #[cfg(test)]
-    chunking: Option<pipeline::Chunking>,
-    /// The live frame's chunks still tracked as a zoomed frame's rounds began, one entry a
-    /// frame that ran them, for a test (decision 112).
-    #[cfg(test)]
-    in_flight_at_rounds: Vec<usize>,
-    /// The opens whose decode began, and those whose mosaic was uploaded, in order, for a
-    /// test.
-    #[cfg(test)]
-    decoding: Vec<u64>,
-    #[cfg(test)]
-    uploaded: Vec<u64>,
-    /// How many kernels the session has compiled, for a test.
-    #[cfg(test)]
-    compiled: usize,
-    /// How many edits the session has handed the writer, for a test: the writer writes
-    /// only the latest of those still waiting, so its saves count fewer.
-    #[cfg(test)]
-    handed: usize,
-    /// Called as a newer sidecar is taken, for a test: another program's write landing
-    /// between the take and the write that follows it, at a set point, whatever the timing.
-    #[cfg(test)]
-    taking: Option<Box<dyn FnMut() + Send>>,
-    /// A GPU error each render raises, for a test.
-    #[cfg(test)]
-    poison: Option<Poison>,
-    /// Whether counting the raw's histogram fails, for a test.
-    #[cfg(test)]
-    fail_histogram: bool,
-    /// Whether a stale frame's refresh raises a GPU error, for a test.
-    #[cfg(test)]
-    poison_refresh: bool,
 }
 
 /// When a test makes a render raise a GPU error.
@@ -1033,35 +997,13 @@ impl Engine {
             import: import::Sources::default(),
             selection: selection::State::default(),
             #[cfg(test)]
-            published_at: None,
-            #[cfg(test)]
             seams: seams::Seams::default(),
-            #[cfg(test)]
-            chunking: None,
-            #[cfg(test)]
-            in_flight_at_rounds: Vec::new(),
-            #[cfg(test)]
-            decoding: Vec::new(),
-            #[cfg(test)]
-            uploaded: Vec::new(),
-            #[cfg(test)]
-            compiled: 0,
-            #[cfg(test)]
-            handed: 0,
-            #[cfg(test)]
-            taking: None,
-            #[cfg(test)]
-            poison: None,
-            #[cfg(test)]
-            fail_histogram: false,
-            #[cfg(test)]
-            poison_refresh: false,
         };
         (engine, rejected)
     }
 
-    /// Raises the GPU error [`Self::poison`] asks for, a buffer usage WebGPU refuses, in a
-    /// render that `reduced` at a colour picker's operation or not.
+    /// Raises the GPU error [`seams::Seams::poison`] asks for, a buffer usage WebGPU
+    /// refuses, in a render that `reduced` at a colour picker's operation or not.
     #[cfg(test)]
     fn poison(poison: Option<&Poison>, gpu: &GpuContext, reduced: bool) {
         let raise = match poison {

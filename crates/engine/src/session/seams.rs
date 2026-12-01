@@ -16,14 +16,22 @@
 
 //! The session's test seams: [`TestCommand`], what a test sends the session as
 //! [`Command::Test`], a synthetic job started or a hold set on the next of a kind of work,
-//! and `Seams`, the holds kept until that work takes them.
+//! and `Seams`, the tests' seams in the session: those holds, kept until that work takes
+//! them, the faults the tests inject and what the session counts for them.
 //!
 //! Outside the engine's own tests `TestCommand` has no variant, so no `Command::Test` can
 //! be made, and the variant exists in every build only so that the classifying matches on
 //! [`Command`] name it with no `#[cfg]` arm, which clippy's `wildcard_enum_match_arm`
 //! would otherwise skip (decision 119).
 
+#[cfg(test)]
+use std::time::Instant;
+
 use super::Engine;
+#[cfg(test)]
+use super::Poison;
+#[cfg(test)]
+use crate::pipeline;
 #[cfg(test)]
 use crate::testing::Hold;
 // Named by the docs alone.
@@ -66,8 +74,9 @@ pub enum TestCommand {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TestCommand {}
 
-/// The holds the tests' own commands set, each taken by the next of its kind of work.
-/// Only the holds: the tests' other fields, as `poison` and `chunking`, stay in `Engine`.
+/// The tests' seams in the session: the holds their own commands set, each taken by the
+/// next of its kind of work, the faults and the chunking they inject, and what the session
+/// counts and records for them.
 #[cfg(test)]
 #[derive(Default)]
 pub(super) struct Seams {
@@ -89,6 +98,31 @@ pub(super) struct Seams {
     pub(super) chunks: Option<Hold>,
     /// The next Clear of the cache.
     pub(super) clear: Option<Hold>,
+    /// When a frame is published, for a test of the history's merging; else when it is.
+    pub(super) published_at: Option<Instant>,
+    /// How every live render, the fitted pipeline's and the detail's, is cut into chunks
+    /// in place of their own (decision 112).
+    pub(super) chunking: Option<pipeline::Chunking>,
+    /// The live frame's chunks still tracked as a zoomed frame's rounds began, one entry a
+    /// frame that ran them (decision 112).
+    pub(super) in_flight_at_rounds: Vec<usize>,
+    /// The opens whose decode began, and those whose mosaic was uploaded, in order.
+    pub(super) decoding: Vec<u64>,
+    pub(super) uploaded: Vec<u64>,
+    /// How many kernels the session has compiled.
+    pub(super) compiled: usize,
+    /// How many edits the session has handed the writer: the writer writes only the latest
+    /// of those still waiting, so its saves count fewer.
+    pub(super) handed: usize,
+    /// Called as a newer sidecar is taken: another program's write landing between the take
+    /// and the write that follows it, at a set point, whatever the timing.
+    pub(super) taking: Option<Box<dyn FnMut() + Send>>,
+    /// A GPU error each render raises.
+    pub(super) poison: Option<Poison>,
+    /// Whether counting the raw's histogram fails.
+    pub(super) fail_histogram: bool,
+    /// Whether a stale frame's refresh raises a GPU error.
+    pub(super) poison_refresh: bool,
 }
 
 impl Engine {

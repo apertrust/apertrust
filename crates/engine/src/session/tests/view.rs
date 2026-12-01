@@ -38,14 +38,14 @@ use super::*;
 /// chunks with the bound at nothing, every pass with a time a chunk of its own (decision
 /// 112).
 fn cut(mut driven: Driven) -> Driven {
-    driven.engine.chunking = Some(Chunking::Bounded(0.0));
+    driven.engine.seams.chunking = Some(Chunking::Bounded(0.0));
     driven
 }
 
 /// `driven` with every live render in one submission (decision 112): a reference the
 /// sessions in chunks are checked against, never cut.
 fn whole(mut driven: Driven) -> Driven {
-    driven.engine.chunking = Some(Chunking::Whole);
+    driven.engine.seams.chunking = Some(Chunking::Whole);
     driven
 }
 
@@ -1284,7 +1284,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
     let events = driven.run([set("brightness", ControlValue::Number(0.5), false)]);
     assert!(the_frame(&events).overview.is_none());
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let failed = |events: &[Event]| matches!(failures(events)[..], [SessionError::Gpu(_)]);
     for _ in 0..2 {
         let events = follow(&mut driven);
@@ -1299,7 +1299,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
         std::thread::sleep(wait);
     }
     // Healthy: the pipelines the error dropped are built again, the detail first.
-    driven.engine.poison = None;
+    driven.engine.seams.poison = None;
     let events = follow(&mut driven);
     let (_, fitted) = with_overview(&mut driven, &events);
     let exposure = [("exposure", "exposure", Value::Float(0.7 + 0.5))];
@@ -1309,7 +1309,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     // turn, then twice more, the third failure in a row leaving it to the next change.
     let events = driven.run([set("brightness", ControlValue::Number(0.6), false)]);
     assert!(the_frame(&events).overview.is_none());
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let change = set("brightness", ControlValue::Number(0.7), false);
     let events = driven.engine.turn(vec![(Instant::now(), change)], None);
     assert!(
@@ -1522,12 +1522,12 @@ fn going_back_to_100_compiles_nothing() {
     let mut driven = cut(Driven::new(&[&Sample]));
     driven.open(&path);
     driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
-    let compiled = driven.engine.compiled;
+    let compiled = driven.engine.seams.compiled;
     let events = driven.run([zoom(ViewScale::Fit, [0.5, 0.5])]);
     assert!(the_frame(&events).overview.is_none());
     let events = driven.run([zoom(ViewScale::Factor(1.0), [0.2, 0.7])]);
     assert!(the_frame(&events).overview.is_some());
-    assert_eq!(driven.engine.compiled, compiled);
+    assert_eq!(driven.engine.seams.compiled, compiled);
     remove(&path);
 }
 
@@ -1742,7 +1742,7 @@ fn a_pan_past_the_margin_updates_the_detail_in_place() {
     driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
     let (buffer, region) = kept(&driven);
     assert_eq!(region, [0, 0, 64, 62]);
-    let compiled = driven.engine.compiled;
+    let compiled = driven.engine.seams.compiled;
     // To the right edge: past the region, the same size moved against the edge.
     let events = driven.run([zoom(ViewScale::Factor(1.0), [1.0, 0.5])]);
     assert_eq!(kinds(&events), ["view", "frame"], "{events:?}");
@@ -1755,7 +1755,7 @@ fn a_pan_past_the_margin_updates_the_detail_in_place() {
     );
     // In place: the same buffers, nothing compiled; its pixels a fresh detail's there.
     assert_eq!(kept(&driven), (buffer, moved));
-    assert_eq!(driven.engine.compiled, compiled);
+    assert_eq!(driven.engine.seams.compiled, compiled);
     assert!(frame_bytes(&driven.gpu, frame) == direct_detail(&driven.gpu, &[], moved));
     remove(&path);
 }
