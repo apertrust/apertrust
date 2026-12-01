@@ -27,9 +27,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use apertrust_library::import::source::Listed;
-use apertrust_library::ops::Trees;
+use apertrust_library::ops::{self as library, LibraryCommand, LibraryEvent, Trees};
 
-use crate::jobs::JobId;
+use super::{Command, Engine, Event, import, thumbnail};
+use crate::export_job::Numbering;
+use crate::jobs::{self, JobId, Queue};
 
 /// The latest listing of Import's source, which the next `ListSource` or a
 /// `CancelListing` naming it cancels.
@@ -104,5 +106,370 @@ impl Checks {
     /// The folder listed, once its first chunk has named it.
     pub fn folder(&self) -> Option<PathBuf> {
         self.lock().folder.clone()
+    }
+}
+
+/// An import's ended row's title: what became of its photos, cancelled, failed, or
+/// finished, "214 photos imported".
+fn import_outcome(end: &library::ImportEnd) -> jobs::Message {
+    let id = if end.cancelled {
+        "job-import-cancelled"
+    } else if end.refused.is_some() || end.failure.is_some() {
+        "job-import-failed-outcome"
+    } else {
+        "job-import-finished"
+    };
+    jobs::Message::new(id)
+        .with("copied", end.copied)
+        .with("skipped", end.there + end.diverged)
+        .with("failed", end.failed)
+        .with("total", end.total)
+}
+
+impl Engine {
+    /// [`LibraryCommand::ListSource`], the command numbered [`Self::applied`] (decision
+    /// 85): Import's source listed by a job of kind `import-source` on darktable's
+    /// `UserBackground` queue, beside a folder's reading, cancellable, with no progress, so
+    /// it shows in the Import sheet alone, never in the spinner or the jobs window; its
+    /// events go out as [`Event::Library`] in this command's number. As it ends it checks
+    /// the listing against `trees`, or those of a [`LibraryCommand::CheckSource`] that came
+    /// meanwhile ([`import::Checks`]), its fingerprints through the session's memo.
+    /// Whatever folder is open, or none; it cancels the listing before it.
+    pub(super) fn list_source(
+        &mut self,
+        source: PathBuf,
+        include_subfolders: bool,
+        trees: library::Trees,
+    ) {
+        self.drop_listing();
+        let listing = self.applied;
+        let checks = Arc::new(import::Checks::new(trees));
+        let outbox = self.jobs.outbox.clone();
+        let fingerprints = Arc::clone(&self.fingerprints);
+        let description = format!("listing the import source {}", source.display());
+        // A test holds it with the folder's hold, which no reading has taken.
+        #[cfg(test)]
+        let hold = self.seams.folder.take();
+        let shared = Arc::clone(&checks);
+        let job = self.jobs.add(listing, Queue::UserBackground, |_| {
+            jobs::Job::new("import-source", description, move |context| {
+                #[cfg(test)]
+                if let Some(hold) = &hold
+                    && !hold.wait_unless(|| context.cancelled())
+                {
+                    return Ok(());
+                }
+                // The folders are read on the library's own thread, so a card or a share
+                // that hangs holds that thread alone, never this worker. The folder listed
+                // is noted before its first chunk goes, for its photos' thumbnails.
+                let tell = |event: LibraryEvent| {
+                    if let LibraryEvent::SourceListed { folder, .. } = &event {
+                        shared.found(folder);
+                    }
+                    outbox.send(Event::Library(event));
+                };
+                let cancel = || context.cancelled();
+                let listed =
+                    library::list_source(listing, &source, include_subfolders, &tell, &cancel);
+                let Some(listed) = listed.map(Arc::new) else {
+                    return Ok(());
+                };
+                let (check, trees) = shared.listed(Arc::clone(&listed));
+                let cancel = || context.cancelled() || !shared.latest(check);
+                library::check_source(
+                    listing,
+                    check,
+                    &listed,
+                    &trees,
+                    &fingerprints,
+                    &tell,
+                    &cancel,
+                );
+                Ok(())
+            })
+        });
+        self.source = Some(import::SourceListing {
+            listing,
+            job,
+            check: None,
+            thumbnails: Vec::new(),
+            checks,
+        });
+    }
+
+    /// [`LibraryCommand::CheckSource`], for the latest listing of Import's source alone: its
+    /// next check against `trees`, the check before it cancelled. Once the listing is done,
+    /// a job of kind `import-source` on darktable's `UserBackground` queue with no progress,
+    /// as the listing's, its events in the listing's number; while it is listed, the check
+    /// its job runs as it ends.
+    pub(super) fn check_source(&mut self, listing: u64, trees: library::Trees) {
+        let Some(source) = self
+            .source
+            .as_mut()
+            .filter(|source| source.listing == listing)
+        else {
+            return;
+        };
+        if let Some(older) = source.check.take() {
+            self.jobs.control.cancel(older);
+        }
+        let (check, listed) = source.checks.ask(trees.clone());
+        let Some(listed) = listed else {
+            return;
+        };
+        let checks = Arc::clone(&source.checks);
+        let outbox = self.jobs.outbox.clone();
+        let fingerprints = Arc::clone(&self.fingerprints);
+        let description = format!("checking the import source {}", listed.folder.display());
+        let job = self.jobs.add(self.applied, Queue::UserBackground, |_| {
+            jobs::Job::new("import-source", description, move |context| {
+                let tell = |event| outbox.send(Event::Library(event));
+                let cancel = || context.cancelled() || !checks.latest(check);
+                library::check_source(
+                    listing,
+                    check,
+                    &listed,
+                    &trees,
+                    &fingerprints,
+                    &tell,
+                    &cancel,
+                );
+                Ok(())
+            })
+        });
+        if let Some(source) = self.source.as_mut() {
+            source.check = Some(job);
+        }
+    }
+
+    /// [`LibraryCommand::SourceThumbnails`], for the latest listing of Import's source alone,
+    /// once its first chunk has named the folder listed: each of `photos`, by its path
+    /// relative to that folder, a job of kind `thumbnail` on darktable's `SystemForeground`
+    /// queue as a folder's photo's ([`Self::thumbnails`]), from the cache by its fingerprint
+    /// or its own file, whatever folder is open, its event naming the path asked in the
+    /// listing's number. A path that is absolute or holds a `..` is refused and read
+    /// nothing.
+    pub(super) fn source_thumbnails(&mut self, listing: u64, photos: Vec<PathBuf>, size: u32) {
+        let Some(source) = self
+            .source
+            .as_ref()
+            .filter(|source| source.listing == listing)
+        else {
+            return;
+        };
+        let Some(root) = source.checks.folder() else {
+            return;
+        };
+        let (inside, refused): (Vec<PathBuf>, Vec<PathBuf>) = photos
+            .into_iter()
+            .partition(|photo| library::relative_inside(photo));
+        for photo in &refused {
+            tracing::warn!("{}: not inside the source; no thumbnail", photo.display());
+        }
+        let wanted = inside.into_iter().map(|photo| {
+            let path = root.join(&photo);
+            thumbnail::Wanted {
+                folder: path.parent().unwrap_or(&root).to_owned(),
+                photo: (path.file_name().unwrap_or_default().to_string_lossy()).into_owned(),
+                named: thumbnail::Named::Source(photo),
+            }
+        });
+        let jobs = self.thumbnail_jobs(listing, wanted.collect(), size);
+        if let Some(source) = self.source.as_mut() {
+            let control = &self.jobs.control;
+            source
+                .thumbnails
+                .retain(|&job| control.state(job).is_some());
+            source.thumbnails.extend(jobs);
+        }
+    }
+
+    /// [`LibraryCommand::ListVolumes`]: the cards and drives mounted, listed by a job of kind
+    /// `volumes` on darktable's `UserBackground` queue with no progress, the one before it
+    /// cancelled, as a `CancelListing` cancels it, answered by [`LibraryEvent::Volumes`],
+    /// which carries no number.
+    pub(super) fn list_volumes(&mut self) {
+        if let Some(older) = self.volumes.take() {
+            self.jobs.control.cancel(older);
+        }
+        let outbox = self.jobs.outbox.clone();
+        let job = self.jobs.add(self.applied, Queue::UserBackground, |_| {
+            jobs::Job::new("volumes", "listing the volumes", move |context| {
+                // The mounts are read on the library's own thread, so a share that hangs
+                // holds that thread alone, never this worker.
+                let tell = |event| outbox.send(Event::Library(event));
+                library::volumes(&tell, &|| context.cancelled());
+                Ok(())
+            })
+        });
+        self.volumes = Some(job);
+    }
+
+    /// [`LibraryCommand::PreviewImport`], the command numbered [`Self::applied`] (decision
+    /// 85): where each checked photo would go and what stands in the way, worked out by a
+    /// job of kind `import preview` on darktable's `UserForeground` queue with no progress,
+    /// as Export's preview, the one before cancelled, answered by
+    /// [`LibraryEvent::ImportPreview`] in this command's number; the import's time is now,
+    /// and the check for the photos imported before reads its fingerprints through the
+    /// session's memo. Whatever folder is open, or none.
+    pub(super) fn preview_import(
+        &mut self,
+        photos: library::ImportPhotos,
+        settings: library::ImportSettings,
+    ) {
+        if let Some(older) = self.import_preview.take() {
+            self.jobs.control.cancel(older);
+        }
+        let preview = self.applied;
+        let outbox = self.jobs.outbox.clone();
+        let fingerprints = Arc::clone(&self.fingerprints);
+        let now = crate::names::now();
+        let description = format!("previewing an import from {}", photos.folder.display());
+        let job = self.jobs.add(preview, Queue::UserForeground, |_| {
+            jobs::Job::new("import preview", description, move |context| {
+                let tell = |event| outbox.send(Event::Library(event));
+                library::preview_import(
+                    preview,
+                    &photos,
+                    &settings,
+                    now,
+                    &fingerprints,
+                    &tell,
+                    &|| context.cancelled(),
+                );
+                Ok(())
+            })
+        });
+        self.import_preview = Some(job);
+    }
+
+    /// [`LibraryCommand::Import`], the command numbered [`Self::applied`] (decision 85): the
+    /// photos copied by a job of kind `import` on darktable's `UserForeground` queue, as
+    /// `dt_control_import`, cancellable, its title "Importing 214 photos", its progress the
+    /// photos done of all, its detail the photo under way and its destination the folder the
+    /// photos go to, the deepest common one; each photo as it ends in
+    /// [`LibraryEvent::Imported`] chunks in this command's number. As it ends, its outcome
+    /// counts what landed; one stopped by the source or the destination failing fails with
+    /// that, else with its first photo's failure; and one that had photos fail or not
+    /// reached, but not cancelled nor refused, offers Try again, which copies those with the
+    /// same settings. Where it is a retry, `retry` names the job it tries again. Whatever
+    /// folder is open, or none.
+    pub(super) fn import(
+        &mut self,
+        photos: library::ImportPhotos,
+        settings: library::ImportSettings,
+        retry: Option<JobId>,
+    ) {
+        let import = self.applied;
+        let outbox = self.jobs.outbox.clone();
+        let retries = self.jobs.retries.clone();
+        let build = self.build.clone();
+        let now = crate::names::now();
+        let total = photos.in_order().len();
+        let description = format!("import {total} images from {}", photos.folder.display());
+        let title = jobs::Message::new("job-import").with("count", total);
+        self.jobs.add(import, Queue::UserForeground, |_| {
+            let job = jobs::Job::new("import", description, move |context| {
+                let tell = |event| outbox.send(Event::Library(event));
+                let step = |step: library::ImportStep<'_>| match step {
+                    library::ImportStep::Destination(folder) => {
+                        context.set_destination(jobs::Destination::Folder(folder.to_owned()));
+                    }
+                    library::ImportStep::Photo { name, .. } => {
+                        let now = jobs::Message::new("job-import-now").with("photo", name);
+                        context.set_detail(Some(now));
+                    }
+                    library::ImportStep::Done { done, total } => {
+                        context.set_progress(done as u64, Some(total as u64));
+                    }
+                };
+                let cancel = || context.cancelled();
+                let end = library::run_import(
+                    import, &photos, &settings, now, &build, &tell, &step, &cancel,
+                );
+                context.set_outcome(import_outcome(&end));
+                // Its retry is kept before the body returns, so before the offer reaches a
+                // client.
+                if !end.cancelled && end.refused.is_none() && !end.left.is_empty() {
+                    context.offer(jobs::Offer::Retry {
+                        items: end.left.len() as u64,
+                    });
+                    let left = library::ImportPhotos {
+                        folder: photos.folder.clone(),
+                        files: end.left.clone(),
+                    };
+                    let again = Command::Library(LibraryCommand::Import {
+                        photos: left,
+                        settings: settings.clone(),
+                    });
+                    retries.keep(context.job(), again, Numbering::of(end.left.len()));
+                }
+                match end.refused.or(end.failure) {
+                    Some(failure) => {
+                        let ended = jobs::Failure::new(failure.cause.id(), failure.reason);
+                        Err(match failure.photo {
+                            Some(photo) => ended.item(photos.folder.join(photo)),
+                            None => ended,
+                        })
+                    }
+                    None => Ok(()),
+                }
+            })
+            .progress(title, true)
+            .total(total as u64);
+            match retry {
+                Some(old) => job.retries(old),
+                None => job,
+            }
+        });
+    }
+
+    /// [`LibraryCommand::SourceSubfolders`], the command numbered [`Self::applied`]: a
+    /// place's subfolders for the Import tool's Folders tree, listed by a job of kind
+    /// `subfolders` on darktable's `UserBackground` queue with no progress, as
+    /// [`Self::subfolders`] lists the open folder's, but whatever folder is open, or none,
+    /// answered in this command's own number; the library refuses a relative folder or one
+    /// with a `..`. A second ask for the same folder cancels the first.
+    pub(super) fn source_subfolders(&mut self, folder: PathBuf) {
+        let control = &self.jobs.control;
+        self.source_subfolders.retain(|(asked, job)| {
+            let running = control.state(*job).is_some();
+            if running && *asked == folder {
+                control.cancel(*job);
+            }
+            running && *asked != folder
+        });
+        let open = self.applied;
+        let outbox = self.jobs.outbox.clone();
+        let description = format!("listing the subfolders of {}", folder.display());
+        let place = folder.clone();
+        // A test holds it with the folder's hold, which no reading has taken.
+        #[cfg(test)]
+        let hold = self.seams.folder.take();
+        let job = self.jobs.add(open, Queue::UserBackground, |_| {
+            jobs::Job::new("subfolders", description, move |context| {
+                #[cfg(test)]
+                if let Some(hold) = &hold
+                    && !hold.wait_unless(|| context.cancelled())
+                {
+                    return Ok(());
+                }
+                let tell = |event| outbox.send(Event::Library(event));
+                library::source_subfolders(open, &place, &tell, &|| context.cancelled());
+                Ok(())
+            })
+        });
+        self.source_subfolders.push((folder, job));
+    }
+
+    /// Cancels the latest listing of Import's source, its check and its photos'
+    /// thumbnails, which then send nothing more.
+    pub(super) fn drop_listing(&mut self) {
+        if let Some(source) = self.source.take() {
+            let jobs = [source.job].into_iter().chain(source.check);
+            for job in jobs.chain(source.thumbnails) {
+                self.jobs.control.cancel(job);
+            }
+        }
     }
 }
