@@ -640,8 +640,9 @@ pub struct State {
     /// buttons need (decisions 77 and 91).
     pub editable: bool,
     /// The tools' own actions ([`tool_actions`]) their tools' rules allow now, as the
-    /// mirror reports them with the pending changes shown, bit `i` for the `i`th, so a
-    /// shortcut and its button never disagree (decision 107; [`tool_action_bits`]).
+    /// mirror reports them with the pending changes shown, bit `i` for the `i`th in the
+    /// tools' order (`apertrust_tools::TOOLS`), so a shortcut and its button never disagree
+    /// (decision 107; [`tool_action_bits`]).
     ///
     /// [`tool_actions`]: registry::tool_actions
     pub tool_actions: u64,
