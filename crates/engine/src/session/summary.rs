@@ -32,8 +32,9 @@ use apertrust_library::fields::Fields;
 use apertrust_library::ops::Shot;
 use apertrust_library::summary::{self, Facts, Summed};
 
-use super::jobs::Job;
-use super::{Event, Inbox, Outbox};
+use super::jobs::{Job, Queue};
+use super::{Engine, Event, Inbox, Outbox};
+use crate::sidecar;
 
 /// The least time between two answers to the same command while its facts are read.
 pub(super) const AGAIN: Duration = Duration::from_millis(250);
@@ -169,4 +170,41 @@ pub(super) fn job(run: Run, mut known: Vec<Known>) -> Job {
         }
         Ok(())
     })
+}
+
+impl Engine {
+    /// [`Command::Summarise`], the command numbered `through`: what the collection knows of
+    /// `photos` summarised by a job, which reads the facts it lacks ([`summary::job`]), the
+    /// summary before it cancelled.
+    ///
+    /// [`Command::Summarise`]: super::Command::Summarise
+    /// [`summary::job`]: super::summary::job
+    pub(super) fn summarise(&mut self, through: u64, photos: Vec<PathBuf>) {
+        if let Some(older) = self.summarising.take() {
+            self.jobs.control.cancel(older);
+        }
+        // The open photo's edit as the batch has left it so far, as Unedited reads it.
+        self.settle_edited();
+        let (open, mut known) = self.selection.known(&photos);
+        // The open photo's fields as the session holds them, a change not yet written among
+        // them.
+        if let Some(live) = &self.open {
+            let fields = Arc::new(apertrust_library::fields::Fields::of(&live.file.copies));
+            for photo in known.iter_mut() {
+                if sidecar::path_for(&photo.path) == live.sidecar {
+                    photo.fields = Arc::clone(&fields);
+                }
+            }
+        }
+        let run = Run {
+            through,
+            open,
+            outbox: self.jobs.outbox.clone(),
+            inbox: self.jobs.inbox.clone(),
+            #[cfg(test)]
+            hold: self.seams.summary.take(),
+        };
+        let job = (self.jobs).add(through, Queue::UserForeground, |_| job(run, known));
+        self.summarising = Some(job);
+    }
 }

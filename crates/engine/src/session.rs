@@ -2346,38 +2346,6 @@ impl Engine {
             _ => Err(SessionError::NotRetryable { job }),
         }
     }
-
-    /// [`Command::Summarise`], the command numbered `through`: what the collection knows of
-    /// `photos` summarised by a job, which reads the facts it lacks ([`summary::job`]), the
-    /// summary before it cancelled.
-    fn summarise(&mut self, through: u64, photos: Vec<PathBuf>) {
-        if let Some(older) = self.summarising.take() {
-            self.jobs.control.cancel(older);
-        }
-        // The open photo's edit as the batch has left it so far, as Unedited reads it.
-        self.settle_edited();
-        let (open, mut known) = self.selection.known(&photos);
-        // The open photo's fields as the session holds them, a change not yet written among
-        // them.
-        if let Some(live) = &self.open {
-            let fields = Arc::new(apertrust_library::fields::Fields::of(&live.file.copies));
-            for photo in known.iter_mut() {
-                if sidecar::path_for(&photo.path) == live.sidecar {
-                    photo.fields = Arc::clone(&fields);
-                }
-            }
-        }
-        let run = summary::Run {
-            through,
-            open,
-            outbox: self.jobs.outbox.clone(),
-            inbox: self.jobs.inbox.clone(),
-            #[cfg(test)]
-            hold: self.seams.summary.take(),
-        };
-        let job = (self.jobs).add(through, Queue::UserForeground, |_| summary::job(run, known));
-        self.summarising = Some(job);
-    }
 }
 
 impl Open {
