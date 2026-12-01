@@ -17,6 +17,7 @@
 //! Settings kept: what Settings changes and what a new shell reads back.
 
 use super::*;
+use apertrust_base::settings::CONF_FLAG;
 
 /// What Settings changes reaches the shell, which keeps it, and the main window, which
 /// shows it at once; the dialog's own drawing is the dialog's (`settings_dialog::tests`)
