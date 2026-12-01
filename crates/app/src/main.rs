@@ -611,16 +611,10 @@ struct App {
     places: Places,
     /// Export Again, between its preview and the answer to its question.
     again: export_again::Again,
-    /// The Export tool, which lives as long as the shell: its rows, and the session's
-    /// answers to its previews.
-    export: export::Export,
-    /// When the session is asked for the Export tool's preview ([`App::preview_export`]).
-    export_previews: export::Previews,
+    /// The Export tool, its previews and its folder button's look at the disk.
+    export: export::ExportState,
     /// The Metadata tool, its view and its presets (decision 110).
     metadata: metadata::Metadata,
-    /// The Export tool's folder button, while whether its path is a folder is asked of the
-    /// disk before the folder dialog opens.
-    export_folder: export::folder::Looking,
     /// An import's destination opening and the subfolder to choose once it has, over
     /// several subfolders ([`destination_opened`]).
     choose_after: Option<(PathBuf, PathBuf)>,
@@ -1862,10 +1856,8 @@ impl App {
             jobs_view: Vec::new(),
             places,
             again: export_again::Again::default(),
-            export,
-            export_previews: export::Previews::default(),
+            export: export::ExportState::new(export),
             metadata,
-            export_folder: export::folder::Looking::default(),
             choose_after: None,
             task_open: std::rc::Rc::default(),
             discarding: None,
@@ -2042,13 +2034,17 @@ impl App {
         // The tool's settings as they stand, its setting rows' changes routed to it
         // included.
         if asked.changed {
-            self.shell.export = self.export.values().clone();
+            self.shell.export = self.export.tool.values().clone();
         }
         // The folder dialog opens a later frame, once the disk has said where
         // ([`App::finish_frame`]).
         if asked.choose_folder {
-            let (path, home) = (self.export.values().path.clone(), self.export.home());
-            self.export_folder
+            let (path, home) = (
+                self.export.tool.values().path.clone(),
+                self.export.tool.home(),
+            );
+            self.export
+                .folder
                 .start(path, home.map(Path::to_owned), ctx);
         }
         if !asked.pressed {
@@ -2063,7 +2059,7 @@ impl App {
         match export::press(&self.shell.export) {
             export::Press::Start => {
                 self.send_export();
-                self.export.note_started(ctx.input(|i| i.time));
+                self.export.tool.note_started(ctx.input(|i| i.time));
             }
             export::Press::Confirm => self.ask_export(ctx, true),
         }
@@ -2078,9 +2074,9 @@ impl App {
             return Some(chosen);
         };
         if let Some(folder) = chosen.paths.first()
-            && self.export.choose_folder(folder, file)
+            && self.export.tool.choose_folder(folder, file)
         {
-            self.shell.export = self.export.values().clone();
+            self.shell.export = self.export.tool.values().clone();
         }
         None
     }
@@ -2190,11 +2186,12 @@ impl App {
             _ => None,
         };
         if photo.is_none() {
-            self.export.forget();
+            self.export.tool.forget();
         }
         let generation = self.mirror.preview_generation();
         let ask = self
-            .export_previews
+            .export
+            .previews
             .next(photo, shown, &self.shell.export, generation);
         let (export::Ask::Changed(path, values) | export::Ask::Fresh(path, values)) = &ask else {
             return;
@@ -2202,10 +2199,10 @@ impl App {
         let number =
             self.session
                 .send(export::preview_command(path, values, &self.export_places()));
-        self.export.sent(number);
+        self.export.tool.sent(number);
         if matches!(ask, export::Ask::Fresh(..)) {
             self.mirror.previews_from(number);
-            self.export.forget();
+            self.export.tool.forget();
         }
     }
 
@@ -2280,7 +2277,7 @@ impl App {
             // The tool says it started now, not when the question was asked: a no says
             // nothing, and a second press waits half a second from the yes.
             if tool {
-                self.export.note_started(ctx.input(|i| i.time));
+                self.export.tool.note_started(ctx.input(|i| i.time));
             }
         }
     }
@@ -2521,7 +2518,7 @@ impl App {
                     Reaction::Jobs(asked) => show = show.max(asked),
                     // The Export tool shows the preview, the newest it holds.
                     Reaction::Preview { through, preview } => {
-                        self.export.receive(through, *preview);
+                        self.export.tool.receive(through, *preview);
                     }
                     Reaction::Summary { through, summary } => {
                         self.metadata.receive(through, summary);
@@ -2823,7 +2820,7 @@ impl App {
                     let mut declared = declared.filter(|declared| declared.id() == key);
                     declared.any(|declared| keeper.overridden(*declared))
                 };
-                let (export, shell) = (&mut self.export, &mut self.shell.export);
+                let (export, shell) = (&mut self.export.tool, &mut self.shell.export);
                 utility_setting(tool, setting, &value, export, shell, overridden);
                 ctx.request_repaint();
             }
@@ -3002,11 +2999,11 @@ impl App {
     fn export_preset(&mut self, folder: &Path, item: presets::Item) {
         let listed = presets::read_settings(folder, export::ID);
         match item {
-            presets::Item::Default => self.export.apply(&Vec::new()),
+            presets::Item::Default => self.export.tool.apply(&Vec::new()),
             presets::Item::Builtin(id) => {
                 let builtins = presets::builtins(export::ID).into_iter();
                 match builtins.into_iter().find(|(own, _)| *own == id) {
-                    Some((_, settings)) => self.export.apply(&settings),
+                    Some((_, settings)) => self.export.tool.apply(&settings),
                     None => {
                         tracing::warn!(target: "settings", "export: no preset built in as {id}")
                     }
@@ -3017,15 +3014,15 @@ impl App {
                     values: Ok(settings),
                     ..
                 }) => {
-                    self.export.apply(settings);
+                    self.export.tool.apply(settings);
                     self.shell.presets.choose(export::ID, &name);
                 }
                 _ => tracing::warn!(target: "settings", "export's preset {name} cannot be applied"),
             },
             _ => {}
         }
-        self.export.set_presets(listed);
-        self.shell.export = self.export.values().clone();
+        self.export.tool.set_presets(listed);
+        self.shell.export = self.export.tool.values().clone();
     }
 
     /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
@@ -3065,7 +3062,7 @@ impl App {
             let done = match &asked {
                 presets::Asked::Save { description, .. } => {
                     let named = (name.as_str(), description.as_deref());
-                    let settings = self.export.preset_settings();
+                    let settings = self.export.tool.preset_settings();
                     presets::save_settings(&folder, tool, settings, named, build)
                 }
                 presets::Asked::Rename { from, .. } => {
@@ -3073,6 +3070,7 @@ impl App {
                 }
             };
             self.export
+                .tool
                 .set_presets(presets::read_settings(&folder, export::ID));
             done
         } else {
@@ -3134,12 +3132,13 @@ impl App {
             }
         } else if tool == export::ID {
             let done = if update {
-                let settings = self.export.preset_settings();
+                let settings = self.export.tool.preset_settings();
                 presets::update_settings(&folder, tool, settings, &name, build).map(drop)
             } else {
                 presets::delete_settings(&folder, tool, &name)
             };
             self.export
+                .tool
                 .set_presets(presets::read_settings(&folder, export::ID));
             done
         } else {
@@ -3868,7 +3867,7 @@ impl App {
                 PhotoState::Open(photo) => Some(photo.path.as_path()),
                 _ => None,
             };
-            self.export.retire(&self.export_previews, photo);
+            self.export.tool.retire(&self.export.previews, photo);
         }
         // A tool's section a History line asked for, or the Export tool a menu or Ctrl+E
         // asked for, is scrolled to once its tab shows.
@@ -3946,7 +3945,7 @@ impl App {
             clearable: styles::tool::unavailable(photo_open, view_only, takes.0, &words).is_none(),
             custom: self.shell.presets.styles().is_some(),
         };
-        let export = &mut self.export;
+        let export = &mut self.export.tool;
         let metadata_tool = &mut self.metadata;
         let mut others =
             |ui: &mut egui::Ui, id: &'static str, cx: &mut tool_panel::utility::Context<'_>| {
@@ -4647,7 +4646,7 @@ impl App {
         // The folder button's look is kept until its dialog can ask: no modal dialog or alert
         // up (`state.modal`), as drops and Open With wait, and Open… and Open Folder… first.
         let destination = (open.is_none() && !state.modal)
-            .then(|| self.export_folder.looked())
+            .then(|| self.export.folder.looked())
             .flatten();
         // The Import window's Folder button.
         if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::ImportFolder(_))) {

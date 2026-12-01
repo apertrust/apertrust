@@ -488,6 +488,31 @@ pub fn preview_command(photo: &Path, values: &Values, places: &Places) -> Comman
     }
 }
 
+/// Export as the app keeps it (decision 56): the tool, which holds its values, the previews
+/// the session is asked for, and its folder button's look at the disk.
+pub struct ExportState {
+    /// The Export tool, which lives as long as the shell: its rows, and the session's
+    /// answers to its previews.
+    pub tool: Export,
+    /// When the session is asked for the Export tool's preview
+    /// ([`App::preview_export`](crate::App::preview_export)).
+    pub previews: Previews,
+    /// The Export tool's folder button, while whether its path is a folder is asked of the
+    /// disk before the folder dialog opens.
+    pub folder: folder::Looking,
+}
+
+impl ExportState {
+    /// Export with `tool`, nothing asked yet.
+    pub fn new(tool: Export) -> ExportState {
+        ExportState {
+            tool,
+            previews: Previews::default(),
+            folder: folder::Looking::default(),
+        }
+    }
+}
+
 /// When the app asks the session for a preview: while the tool is open and the Photos tab
 /// shown, for the photo open, on the first frame it is, and again as the photo, the settings
 /// or the generation change, the generation being what else makes an answer stale: the
