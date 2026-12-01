@@ -22,6 +22,7 @@ use super::*;
 use crate::app::cards::import_free;
 use crate::app::edit::{completes, enable_change, sent, tool_action_change};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
+use crate::mirror::pending::Pending;
 use crate::mirror::{Reaction, reported, show};
 use crate::opening::{choose_folder, fit_view, open_folder, open_listed, reopened, told_apart};
 use crate::testing::dialog_host::FakeHost;
