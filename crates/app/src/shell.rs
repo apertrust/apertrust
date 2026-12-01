@@ -20,10 +20,10 @@
 //! keeps them in a part of its own, a field of `Shell`, beside its methods: the
 //! workspace's in [`workspace::WorkspaceView`], Import's in [`tasks::ImportState`], the
 //! zoom's in [`zoom::ZoomView`], the Toolbar's customise mode in [`toolbar::CustomiseMode`],
-//! Collections' in [`recents::CollectionsView`].
+//! Collections' in [`recents::CollectionsView`], the cursors' in [`cursors::CursorsView`].
 
 mod asks;
-mod cursors;
+pub(crate) mod cursors;
 mod history;
 mod menus;
 mod panels;

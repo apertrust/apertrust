@@ -1195,7 +1195,7 @@ impl Shell {
         let focused = focused.filter(|id| *id != zoom::photo_view_id());
         let typing =
             ctx.text_edit_focused() || popup::any_open(ctx) || self.workspace.find.is_some();
-        self.workspace.escape_kept = if self.cursors.picking() {
+        self.workspace.escape_kept = if self.cursors.mode.picking() {
             typing || focused == Some(pickers::photo_id())
         } else {
             focused.is_some() || typing

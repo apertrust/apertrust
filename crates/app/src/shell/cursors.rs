@@ -19,11 +19,42 @@
 //! off, and the cursors' well as the Toolbar draws it. The cursors themselves are
 //! [`crate::cursors`]'s.
 
+use std::path::PathBuf;
+
 use apertrust_ui::{Translator, translator};
 use eframe::egui;
 
 use crate::mirror::Mirror;
 use crate::{Shell, cursors};
+
+/// The cursors as the shell keeps them (decision 104; `docs/cursors.md`): the cursor
+/// chosen, and what their readiness reads of the photo, kept up to date by the app before
+/// each frame. None of it is kept in settings.
+pub(crate) struct CursorsView {
+    /// The cursor chosen, each group's active one and A held (decision 104): Select at
+    /// every start, never saved; a picker cursor chosen exactly while its picker is on.
+    pub(crate) mode: cursors::Mode,
+    /// Why no pick can be made on the photo now, and the photo open, as the cursors'
+    /// readiness reads them, kept up to date by the app before each frame
+    /// ([`App::follow_cursors`](crate::App::follow_cursors)).
+    pub(crate) pick_why: Option<String>,
+    pub(crate) pick_photo: Option<PathBuf>,
+    /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
+    /// peek), whose picks wait for it, kept up to date as `pick_why` is.
+    pub(crate) pick_hidden: Option<&'static str>,
+}
+
+impl Default for CursorsView {
+    /// Select chosen, with nothing known of the photo.
+    fn default() -> CursorsView {
+        CursorsView {
+            mode: cursors::Mode::new(),
+            pick_why: None,
+            pick_photo: None,
+            pick_hidden: None,
+        }
+    }
+}
 
 impl Shell {
     /// Chooses `cursor`, as its face, its line in its group's list or its key asks; a
@@ -33,10 +64,10 @@ impl Shell {
     pub(crate) fn choose_cursor(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
         let words = translator(ctx);
         let cx = cursors::Context {
-            why: self.pick_why.as_deref(),
-            hidden: self.pick_hidden,
+            why: self.cursors.pick_why.as_deref(),
+            hidden: self.cursors.pick_hidden,
             settings: &self.tool_settings,
-            photo: self.pick_photo.as_deref(),
+            photo: self.cursors.pick_photo.as_deref(),
             words: &words,
         };
         if cursors::registry()
@@ -45,7 +76,7 @@ impl Shell {
         {
             return;
         }
-        self.cursors.choose(cursor);
+        self.cursors.mode.choose(cursor);
     }
 
     /// Follows the picker on as `mirror` shows it (decision 104; `docs/cursors.md`, A
@@ -56,11 +87,11 @@ impl Shell {
     pub(crate) fn follow_picker(&mut self, mirror: &Mirror, words: &Translator) {
         let open = mirror.photo.open();
         let (on, through) = (mirror.pickers.active(), mirror.pickers.through());
-        if let Some(turned) = self.cursors.follow(on, open, through) {
+        if let Some(turned) = self.cursors.mode.follow(on, open, through) {
             let text = cursors::turned_words(words, mirror.tools(), &turned, open, &mirror.values);
-            self.cursors.say_turned(text);
+            self.cursors.mode.say_turned(text);
         }
-        self.cursors.answered(mirror.values.through);
+        self.cursors.mode.answered(mirror.values.through);
     }
 
     /// The cursors' well as this frame draws it (decision 104): the mode's cursors with
@@ -68,12 +99,12 @@ impl Shell {
     pub(crate) fn well(&self, ctx: &egui::Context, photo: bool) -> cursors::Well {
         let words = translator(ctx);
         let cx = cursors::Context {
-            why: self.pick_why.as_deref(),
-            hidden: self.pick_hidden,
+            why: self.cursors.pick_why.as_deref(),
+            hidden: self.cursors.pick_hidden,
             settings: &self.tool_settings,
-            photo: self.pick_photo.as_deref(),
+            photo: self.cursors.pick_photo.as_deref(),
             words: &words,
         };
-        cursors::Well::new(&self.cursors, &cx, &self.keymap, ctx.os(), photo)
+        cursors::Well::new(&self.cursors.mode, &cx, &self.keymap, ctx.os(), photo)
     }
 }

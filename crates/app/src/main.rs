@@ -890,17 +890,8 @@ struct Shell {
     system_locale: Locale,
     /// Each action's keys: the platform's defaults, with the user's from settings.
     keymap: Keymap,
-    /// The cursor chosen, each group's active one and A held (decision 104): Select at
-    /// every start, never saved; a picker cursor chosen exactly while its picker is on.
-    cursors: cursors::Mode,
-    /// Why no pick can be made on the photo now, and the photo open, as the cursors'
-    /// readiness reads them, kept up to date by the app before each frame
-    /// ([`App::follow_cursors`]).
-    pick_why: Option<String>,
-    pick_photo: Option<PathBuf>,
-    /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
-    /// peek), whose picks wait for it, kept up to date as `pick_why` is.
-    pick_hidden: Option<&'static str>,
+    /// The cursor chosen and whether a pick can be made on the photo now (decision 104).
+    cursors: shell::cursors::CursorsView,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -984,10 +975,7 @@ impl Shell {
             kept_locale: settings.locale,
             system_locale: system,
             keymap,
-            cursors: cursors::Mode::new(),
-            pick_why: None,
-            pick_photo: None,
-            pick_hidden: None,
+            cursors: shell::cursors::CursorsView::default(),
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
@@ -2831,7 +2819,7 @@ impl App {
                 let ending = cursors::cleared_by(self.mirror.tools(), tool, &settings, active);
                 let number = self.send_picker(PickerCommand::Settings { tool, settings }, ctx);
                 if let Some(why) = ending {
-                    self.shell.cursors.ending(number, why);
+                    self.shell.cursors.mode.ending(number, why);
                 }
                 // A pick measured before it hands no reference back over the clear.
                 self.mirror.picked.settings_cleared(tool, number);
@@ -2854,7 +2842,10 @@ impl App {
         let completes = pickers::completes_edit(&command, self.mirror.pickers.active());
         let number = self.session.send(Command::Picker(command));
         if off {
-            self.shell.cursors.ending(number, cursors::Ended::Asked);
+            self.shell
+                .cursors
+                .mode
+                .ending(number, cursors::Ended::Asked);
         }
         let mirror = &mut self.mirror;
         if completes {
@@ -3338,7 +3329,7 @@ impl App {
         let clears = pickers::Picked::clears(&command);
         let number = self.session.send(command);
         if let Some(why) = ending {
-            self.shell.cursors.ending(number, why);
+            self.shell.cursors.mode.ending(number, why);
         }
         self.mirror.picked.sent(number, clears);
         self.mirror.saving.sent(number, completes, Instant::now());
@@ -3506,10 +3497,10 @@ impl App {
     fn follow_cursors(&mut self, ctx: &egui::Context) {
         let words = translator(ctx);
         let why = controls_opening(&self.mirror, &words);
-        self.shell.pick_why = why.or_else(|| view_only_words(&self.mirror, &words));
-        self.shell.pick_photo = self.mirror.photo.asked().map(Path::to_owned);
+        self.shell.cursors.pick_why = why.or_else(|| view_only_words(&self.mirror, &words));
+        self.shell.cursors.pick_photo = self.mirror.photo.asked().map(Path::to_owned);
         let mut tools = self.mirror.values.tools.iter();
-        self.shell.pick_hidden = tools.find(|state| state.hidden).map(|state| state.tool);
+        self.shell.cursors.pick_hidden = tools.find(|state| state.hidden).map(|state| state.tool);
     }
 
     /// Does what the person's choice of a cursor this frame asks of the pickers (decision
@@ -3518,10 +3509,11 @@ impl App {
     /// picker holds, the well choosing the cursor as the picker turns on.
     fn follow_chosen_cursor(&mut self, ctx: &egui::Context) {
         let active = self.mirror.pickers.active();
-        if self.shell.cursors.ends(active) {
+        if self.shell.cursors.mode.ends(active) {
             self.picker_off(cursors::Ended::Asked, ctx);
         }
-        if let Some(PickerRef::Tool { tool, picker }) = self.shell.cursors.asked_picker(active) {
+        if let Some(PickerRef::Tool { tool, picker }) = self.shell.cursors.mode.asked_picker(active)
+        {
             let action = PickerAction::On { area: true };
             let keys = PickKeys::default();
             let change = Change::Picker {
@@ -3540,6 +3532,7 @@ impl App {
         if self
             .shell
             .cursors
+            .mode
             .again(cursor, self.mirror.pickers.active())
         {
             self.picker_off(cursors::Ended::Asked, ctx);
@@ -3549,7 +3542,7 @@ impl App {
     /// Turns the picker on off, screen readers hearing `why` as it does.
     fn picker_off(&mut self, why: cursors::Ended, ctx: &egui::Context) {
         let number = self.send_picker(PickerCommand::Off, ctx);
-        self.shell.cursors.ending(number, why);
+        self.shell.cursors.mode.ending(number, why);
     }
 
     /// Whether the photo open is open for viewing only: a newer Apertrust wrote its edit,
@@ -4577,7 +4570,11 @@ impl App {
         };
         let asked = start::show(ui, &recents, &mut self.start.list, shown);
         // A picker turning off as the photo closes, said here too (decision 104).
-        cursors::turned_region(ui, ui.max_rect().left_top(), self.shell.cursors.turned());
+        cursors::turned_region(
+            ui,
+            ui.max_rect().left_top(),
+            self.shell.cursors.mode.turned(),
+        );
         let mut gesture = None;
         let mut library = Vec::new();
         for asked in asked {
@@ -5254,7 +5251,7 @@ impl eframe::App for App {
         let drawn = self.state_in_window(&ctx);
         let peek = keys.held.contains(&ActionId::PEEK);
         // A held borrows Pan while it is down (decision 104).
-        (self.shell.cursors).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
+        (self.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
         self.follow_cursors(&ctx);
         let keyed = keys.pressed;
         let mut run = Vec::new();
@@ -5282,7 +5279,7 @@ impl eframe::App for App {
             });
         // A picker turning on and off, said politely (decision 104).
         let said_at = toolbar.response.rect.left_bottom();
-        cursors::turned_region(ui, said_at, self.shell.cursors.turned());
+        cursors::turned_region(ui, said_at, self.shell.cursors.mode.turned());
         // A card with new photos coming in, said once, politely, as Import…'s dot appears
         // (decision 85).
         let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(&ctx)));

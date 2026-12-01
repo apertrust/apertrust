@@ -612,7 +612,7 @@ fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
 /// first Esc closes the menu and leaves the picker on, the next ends it.
 #[test]
 fn esc_closes_the_toolbar_menu_before_it_ends_a_picker() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().title_bar = Some(0.0);
     harness.state_mut().caption = Some(false);

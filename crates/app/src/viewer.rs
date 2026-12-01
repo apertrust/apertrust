@@ -310,7 +310,7 @@ impl App {
             && open
         {
             let picker = self.mirror.pickers.active().is_some();
-            let drags = matches!(self.shell.cursors.press(picker), cursors::Press::Pan);
+            let drags = matches!(self.shell.cursors.mode.press(picker), cursors::Press::Pan);
             self.shell.zoom.zoomed =
                 pan_photo(ui, placed.photo, self.shell.zoom.zoomed, room, drags);
         }
@@ -604,7 +604,7 @@ impl App {
             label: &label,
             badge,
             // A held pans over the picker, which has the photo again on release.
-            panning: matches!(self.shell.cursors.press(true), cursors::Press::Pan),
+            panning: matches!(self.shell.cursors.mode.press(true), cursors::Press::Pan),
         };
         let picked = pickers::on_photo(ui, &on);
         for command in picked.commands {

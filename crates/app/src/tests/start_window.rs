@@ -234,13 +234,13 @@ fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
                     version: "0.1.0",
                 };
                 start::show(ui, &[], &mut start::List::shown(), shown);
-                let said = shell.cursors.turned();
+                let said = shell.cursors.mode.turned();
                 cursors::turned_region(ui, ui.max_rect().left_top(), said);
             },
             (shell, mirror),
         );
     harness.run();
-    assert_eq!(harness.state().0.cursors.chosen(), SPOT);
+    assert_eq!(harness.state().0.cursors.mode.chosen(), SPOT);
     let (_, mirror) = harness.state_mut();
     mirror.closing();
     mirror.pickers.forget();
@@ -252,7 +252,10 @@ fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
         });
     };
     status(&harness);
-    assert_eq!(harness.state().0.cursors.chosen(), cursors::Cursor::SELECT);
+    assert_eq!(
+        harness.state().0.cursors.mode.chosen(),
+        cursors::Cursor::SELECT
+    );
 }
 
 /// A picker the engine refuses before its first reading, within one round trip: seen
@@ -271,14 +274,14 @@ fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
     };
     mirror.pickers.asked(5, Some((picker, true)));
     shell.follow_picker(&mirror, &words);
-    assert_eq!(shell.cursors.chosen(), SPOT);
+    assert_eq!(shell.cursors.mode.chosen(), SPOT);
     mirror.apply(Event::Failed(SessionError::Refused {
         command: 5,
         error: Box::new(SessionError::NotLive),
     }));
     shell.follow_picker(&mirror, &words);
-    assert_eq!(shell.cursors.chosen(), cursors::Cursor::SELECT);
-    assert_eq!(shell.cursors.turned(), "White balance picker off");
+    assert_eq!(shell.cursors.mode.chosen(), cursors::Cursor::SELECT);
+    assert_eq!(shell.cursors.mode.turned(), "White balance picker off");
 }
 
 /// The start window's keys after the app's: the keymap takes Cmd+O and leaves ↓, Enter
