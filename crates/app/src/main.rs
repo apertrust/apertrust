@@ -626,8 +626,8 @@ struct App {
     task_open: std::rc::Rc<std::cell::Cell<bool>>,
     /// The photo Discard History was asked for, until its question is answered.
     discarding: Option<alerts::Discarding>,
-    /// The tool and preset Update or Delete asked about, until its alert is answered.
-    preset_asked: Option<(&'static str, String)>,
+    /// The preset or style Update or Delete asked about, until its alert is answered.
+    preset_asked: Option<presets::Confirming>,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -1899,7 +1899,7 @@ impl App {
             .given(given);
         // The person's Export presets, so the Summary names the one in use (decision 106).
         if let Some(folder) = shell.presets.folder(export::ID) {
-            export.set_presets(presets::read_settings(&folder, export::ID));
+            export.presets_written(&folder);
         }
         // The Metadata tool's view, its settings `--conf` gives kept by ＋ and its presets.
         let given = apertrust_tools::settings::registry::ALL
@@ -2964,9 +2964,10 @@ impl App {
     }
 
     /// What an item of `tool`'s presets does (decision 106; `presets.rs`): for a processing
-    /// tool, Default settings and a preset applied as one history step each; for Export,
+    /// tool, Default settings and a preset applied as one history step each; for a utility
+    /// the app holds whose presets are of its settings, as Export's and the Metadata tool's,
     /// Default settings, a built-in preset and the person's applied to its settings with no
-    /// history step ([`App::export_preset`]); for both, Save as Preset… and Rename… their
+    /// history step ([`App::utility_preset`]); for both, Save as Preset… and Rename… their
     /// dialog, Update and Delete their alert first. A preset that has gone or is parked by
     /// the time it is chosen is not applied.
     fn preset(&mut self, tool: &'static str, item: presets::Item, ctx: &egui::Context) {
@@ -2974,7 +2975,7 @@ impl App {
             return;
         };
         let words = apertrust_ui::translator(ctx);
-        if tool == export::ID || tool == metadata::ID {
+        if self.held_utility(tool).is_some() {
             let title = tool_panel::tool_title(&words, tool);
             let taken = || presets::taken_settings(&folder, tool, &words);
             match item {
@@ -2984,13 +2985,8 @@ impl App {
                 presets::Item::Update(_) | presets::Item::Delete(_) => {
                     self.ask_preset(tool, item, ctx);
                 }
-                presets::Item::Default | presets::Item::Builtin(_) | presets::Item::Apply(_)
-                    if tool == metadata::ID =>
-                {
-                    self.metadata_preset(&folder, item);
-                }
                 presets::Item::Default | presets::Item::Builtin(_) | presets::Item::Apply(_) => {
-                    self.export_preset(&folder, item);
+                    self.utility_preset(&folder, tool, &item);
                 }
             }
             return;
@@ -3061,55 +3057,28 @@ impl App {
         };
         let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
         if asked == dialog_host::Ask::Shown {
-            self.preset_asked = Some((tool, name));
+            self.preset_asked = Some(presets::Confirming::Preset { tool, name });
         }
-    }
-
-    /// Default settings, a built-in preset or the person's, `item`, applied to the Export
-    /// tool's settings, kept by the shell as a row's change is, with no history step: Export
-    /// edits no photo (decision 106). The person's presets in `folder` are read again, so
-    /// the Summary names the one in use.
-    fn export_preset(&mut self, folder: &Path, item: presets::Item) {
-        let listed = presets::read_settings(folder, export::ID);
-        match item {
-            presets::Item::Default => self.export.tool.apply(&Vec::new()),
-            presets::Item::Builtin(id) => {
-                let builtins = presets::builtins(export::ID).into_iter();
-                match builtins.into_iter().find(|(own, _)| *own == id) {
-                    Some((_, settings)) => self.export.tool.apply(&settings),
-                    None => {
-                        tracing::warn!(target: "settings", "export: no preset built in as {id}")
-                    }
-                }
-            }
-            presets::Item::Apply(name) => match listed.iter().find(|preset| preset.name == name) {
-                Some(presets::Listed {
-                    values: Ok(settings),
-                    ..
-                }) => {
-                    self.export.tool.apply(settings);
-                    self.shell.presets.choose(export::ID, &name);
-                }
-                _ => tracing::warn!(target: "settings", "export's preset {name} cannot be applied"),
-            },
-            _ => {}
-        }
-        self.export.tool.set_presets(listed);
-        self.shell.kept_export = self.export.tool.values().clone();
     }
 
     /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
-    /// the Metadata tool's view with no history step (decision 110), as Export's are.
-    fn metadata_preset(&mut self, folder: &Path, item: presets::Item) {
-        if let Some(name) = self.metadata.apply_item(folder, &item) {
-            self.shell.presets.choose(metadata::ID, &name);
+    /// the settings of `tool`, a utility the app holds ([`UtilityTool::apply_preset`]), kept
+    /// by the shell as a row's change is, with no history step: a utility edits no photo
+    /// (decision 106). The person's preset applied is then the one Update, Rename… and
+    /// Delete… act on.
+    fn utility_preset(&mut self, folder: &Path, tool: &'static str, item: &presets::Item) {
+        let Some(utility) = self.held_utility(tool) else {
+            return;
+        };
+        if let Some(name) = utility.apply_preset(folder, item) {
+            self.shell.presets.choose(tool, &name);
         }
-        self.shell.kept_metadata = self.metadata.view().clone();
+        self.keep_utilities();
     }
 
-    /// What Save as Preset… or Rename… asked as its button was pressed: the tool's values now,
-    /// or Export's settings but those `--conf` gives, written as a preset, or its preset
-    /// renamed, which is then the one Update, Rename… and Delete… act on. A file that
+    /// What Save as Preset… or Rename… asked as its button was pressed: the tool's values
+    /// now, or a utility's settings but those `--conf` gives, written as a preset, or its
+    /// preset renamed, which is then the one Update, Rename… and Delete… act on. A file that
     /// cannot be written is logged under `-d settings`.
     fn preset_named(&mut self, asked: presets::Asked) {
         let (tool, name) = match &asked {
@@ -3120,31 +3089,20 @@ impl App {
             return;
         };
         let build = apertrust_base::program!().version;
-        let done = if tool == metadata::ID {
-            match &asked {
-                presets::Asked::Save { description, .. } => {
-                    let named = (name.as_str(), description.as_deref());
-                    let settings = self.metadata.preset_settings();
-                    presets::save_settings(&folder, tool, settings, named, build)
-                }
-                presets::Asked::Rename { from, .. } => {
-                    presets::rename_settings(&folder, tool, from, &name)
-                }
-            }
-        } else if tool == export::ID {
+        let done = if let Some(utility) = self.held_utility(tool) {
             let done = match &asked {
                 presets::Asked::Save { description, .. } => {
+                    let Some(settings) = utility.preset_settings() else {
+                        return;
+                    };
                     let named = (name.as_str(), description.as_deref());
-                    let settings = self.export.tool.preset_settings();
                     presets::save_settings(&folder, tool, settings, named, build)
                 }
                 presets::Asked::Rename { from, .. } => {
                     presets::rename_settings(&folder, tool, from, &name)
                 }
             };
-            self.export
-                .tool
-                .set_presets(presets::read_settings(&folder, export::ID));
+            utility.presets_written(&folder);
             done
         } else {
             let Some(found) = self.tool(tool) else {
@@ -3168,51 +3126,29 @@ impl App {
         }
     }
 
-    /// The alert asked for `tool`'s preset `name` answered yes: Update writes the tool's
-    /// values now, or Export's settings, over it, Delete removes it, so it is gone from the
-    /// list at once.
+    /// The alert asked for a preset answered yes: Update writes the tool's values now, or a
+    /// utility's settings, over it, Delete removes it, so it is gone from the list at once;
+    /// Delete Style… removes the style's file.
     fn preset_confirmed(&mut self, update: bool, ctx: &egui::Context) {
-        let Some((tool, name)) = self.preset_asked.take() else {
-            return;
+        let (tool, name) = match self.preset_asked.take() {
+            Some(presets::Confirming::Preset { tool, name }) => (tool, name),
+            Some(presets::Confirming::Style { file }) => return self.delete_style(&file, ctx),
+            None => return,
         };
-        // A style's Delete Style…, from the styles folder, by its file.
-        if tool == styles::tool::ID {
-            let Some(folder) = self.shell.presets.styles() else {
-                return;
-            };
-            if let Err(error) = styles::delete(&folder, &name) {
-                tracing::warn!(target: "settings", "style {name}: {error}");
-                let name = self
-                    .listed_style(&name)
-                    .map_or(name, |style| style.name.clone());
-                let said =
-                    styles::not_changed(&translator(ctx), styles::NOT_DELETED, &name, &error);
-                self.status = Some((said, ctx.input(|i| i.time)));
-            }
-            self.shell.styles.listed = None;
-            return;
-        }
         let Some(folder) = self.shell.presets.folder(tool) else {
             return;
         };
         let build = apertrust_base::program!().version;
-        let done = if tool == metadata::ID {
-            if update {
-                let settings = self.metadata.preset_settings();
-                presets::update_settings(&folder, tool, settings, &name, build).map(drop)
-            } else {
-                presets::delete_settings(&folder, tool, &name)
-            }
-        } else if tool == export::ID {
+        let done = if let Some(utility) = self.held_utility(tool) {
             let done = if update {
-                let settings = self.export.tool.preset_settings();
+                let Some(settings) = utility.preset_settings() else {
+                    return;
+                };
                 presets::update_settings(&folder, tool, settings, &name, build).map(drop)
             } else {
                 presets::delete_settings(&folder, tool, &name)
             };
-            self.export
-                .tool
-                .set_presets(presets::read_settings(&folder, export::ID));
+            utility.presets_written(&folder);
             done
         } else {
             let Some(found) = self.tool(tool) else {
@@ -3232,6 +3168,23 @@ impl App {
             Ok(()) => {}
             Err(error) => tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}"),
         }
+    }
+
+    /// Delete Style…'s alert answered yes: the style in `file` removed from the styles
+    /// folder, the tree read again, or the Viewer saying why it could not be.
+    fn delete_style(&mut self, file: &str, ctx: &egui::Context) {
+        let Some(folder) = self.shell.presets.styles() else {
+            return;
+        };
+        if let Err(error) = styles::delete(&folder, file) {
+            tracing::warn!(target: "settings", "style {file}: {error}");
+            let name = self
+                .listed_style(file)
+                .map_or(file.to_owned(), |style| style.name.clone());
+            let said = styles::not_changed(&translator(ctx), styles::NOT_DELETED, &name, &error);
+            self.status = Some((said, ctx.input(|i| i.time)));
+        }
+        self.shell.styles.listed = None;
     }
 
     /// What the Styles tool asked for (decision 106; `styles::tool`): a style applied to the
@@ -3294,7 +3247,7 @@ impl App {
                     let purpose = alerts::Purpose::DeletePreset;
                     let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
                     if asked == dialog_host::Ask::Shown {
-                        self.preset_asked = Some((styles::tool::ID, file));
+                        self.preset_asked = Some(presets::Confirming::Style { file });
                     }
                 }
                 Action::Toggle(path) => {
@@ -3920,6 +3873,22 @@ impl App {
         }
         let mac = ctx.os() == OperatingSystem::Mac;
         button_room(placed.ok(), zoom, full_screen, mac)
+    }
+
+    /// The utility `id` among those the app holds from frame to frame, the Metadata tool
+    /// and Export, whose presets are of their settings and outlive a frame (decision 93);
+    /// none for the others, built each frame from the shell's state ([`App::tools_panel`]).
+    fn held_utility(&mut self, id: &str) -> Option<&mut dyn tool_panel::utility::PanelTool> {
+        let held: [&mut dyn tool_panel::utility::PanelTool; 2] =
+            [&mut self.metadata, &mut self.export.tool];
+        held.into_iter().find(|tool| tool.declared().id == id)
+    }
+
+    /// The settings of the utilities the app holds, as they stand, kept by the shell, which
+    /// the store keeps: Export's here, after a preset; the Metadata tool's view each frame
+    /// the Tools panel is drawn ([`App::tools_panel`]), which carries out its presets first.
+    fn keep_utilities(&mut self) {
+        self.shell.kept_export = self.export.tool.values().clone();
     }
 
     /// The tab bar and the tab's sections, as the mirror's photo has them, which peek

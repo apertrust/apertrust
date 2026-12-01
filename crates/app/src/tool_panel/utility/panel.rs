@@ -19,11 +19,14 @@
 //! loop, naming none.
 //!
 //! - **[`PanelTool`]** is a utility whatever its custom rows ask for, every
-//!   `UtilityTool` being one: the frame holds the tab's utilities as a list of them.
+//!   `UtilityTool` being one: the frame holds the tab's utilities as a list of them, and
+//!   the app reaches the presets of those it holds through it.
 //! - **[`Asked`]** is what the utilities drawn asked the app for this frame, one value for
 //!   them all, which the app carries out once the Tools panel is drawn.
 //! - **[`panel`]** draws a utility's section and takes what it asked for into `Asked`, as
 //!   [`UtilityTool::panel`] does unless the utility draws its own, as Export does.
+
+use std::path::Path;
 
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::popup::Entry as MenuEntry;
@@ -71,8 +74,8 @@ pub struct Asked {
     pub export_summary: bool,
 }
 
-/// A utility as the Tools panel draws it, whatever its custom rows ask for (decision 93):
-/// every [`UtilityTool`] is one, through it.
+/// A utility as the Tools panel draws it, whatever its custom rows ask for, and as the app
+/// reaches its presets (decision 93): every [`UtilityTool`] is one, through it.
 pub trait PanelTool {
     /// Its declaration.
     fn declared(&self) -> &'static ToolDefinition;
@@ -91,6 +94,15 @@ pub trait PanelTool {
         reveal: bool,
         out: &mut Asked,
     );
+
+    /// [`UtilityTool::preset_settings`].
+    fn preset_settings(&self) -> Option<presets::Settings>;
+
+    /// [`UtilityTool::apply_preset`].
+    fn apply_preset(&mut self, folder: &Path, item: &presets::Item) -> Option<String>;
+
+    /// [`UtilityTool::presets_written`].
+    fn presets_written(&mut self, folder: &Path);
 }
 
 impl<T: UtilityTool> PanelTool for T {
@@ -117,6 +129,18 @@ impl<T: UtilityTool> PanelTool for T {
             self.reveal(ui.ctx());
         }
         self.panel(ui, cx, head, out);
+    }
+
+    fn preset_settings(&self) -> Option<presets::Settings> {
+        UtilityTool::preset_settings(self)
+    }
+
+    fn apply_preset(&mut self, folder: &Path, item: &presets::Item) -> Option<String> {
+        UtilityTool::apply_preset(self, folder, item)
+    }
+
+    fn presets_written(&mut self, folder: &Path) {
+        UtilityTool::presets_written(self, folder);
     }
 }
 
