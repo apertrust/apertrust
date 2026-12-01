@@ -30,7 +30,7 @@ fn the_viewer_s_words_are_a_status_screen_readers_hear() {
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
             let slot = ui.max_rect();
-            central_words(ui, slot, &[said]);
+            viewer_words(ui, slot, &[said]);
         });
     harness.get_by_role_and_label(egui::accesskit::Role::Status, said);
 }

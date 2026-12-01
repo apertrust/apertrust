@@ -4186,7 +4186,7 @@ pub enum Post {
 
 | Today | Planned |
 | --- | --- |
-| `central_words`: one plate in the photo's middle | Only the Viewer's own words where no photo is drawn |
+| `viewer_words`: one plate in the photo's middle | Only the Viewer's own words where no photo is drawn |
 | The mirror's `notice`, another program's change that kept no move (`MoveNotKept`) | A problem, kept until closed |
 | The photo left's failed write over the next photos | A problem naming the photo left |
 | A failed command or render (`Mirror::failure`) over the photo | A problem |

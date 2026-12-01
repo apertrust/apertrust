@@ -490,7 +490,7 @@ impl App {
         .into_iter()
         .flatten()
         .collect();
-        central_words(ui, slot, &said);
+        viewer_words(ui, slot, &said);
         ui.allocate_rect(slot, egui::Sense::hover());
 
         // With no photo open the folder says what to do: where to start, what is being
@@ -643,7 +643,7 @@ impl App {
     }
 
     /// The Viewer's right-click menus, hung from the pointer where `slot` was
-    /// right-clicked ([`central_menu`]): the photo's on `photo`, the photo's rectangle while
+    /// right-clicked ([`viewer_menu`]): the photo's on `photo`, the photo's rectangle while
     /// one is shown, unless a picker is on, and the surround's, View › Background's items,
     /// round it (`docs/gui.md`, The background, Context menus). Returns the action of the
     /// item chosen.
@@ -656,7 +656,7 @@ impl App {
         let picking = self.mirror.pickers.active().is_some();
         let state = self.state(ctx);
         let asked = self.mirror.photo.asked();
-        central_menu(ctx, slot, photo, picking, self.shell.bound(), &state, asked)
+        viewer_menu(ctx, slot, photo, picking, self.shell.bound(), &state, asked)
     }
 
     /// Draws `frame` in the photo area `area` as the view `placement` shows it, the
@@ -1109,7 +1109,7 @@ pub fn photo_point(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
 /// the right-click there (decision 91); the surround's outside it. Asked for otherwise, by AccessKit's
 /// ShowContextMenu or the keys, the photo's opens at its centre with no point, or the
 /// surround's at the slot's with no photo.
-pub fn central_menu(
+pub fn viewer_menu(
     ctx: &egui::Context,
     slot: &egui::Response,
     photo: Option<(egui::Rect, egui::Rect)>,
@@ -1205,7 +1205,7 @@ pub fn marks_opacity(
 /// What the Viewer says over the photo, `said`, each apart: on a raised plate at its
 /// centre, and to screen readers as a polite status, which they hear as it changes, as a
 /// failed save's words or another program's change to the history.
-pub fn central_words(ui: &mut egui::Ui, slot: egui::Rect, said: &[&str]) {
+pub fn viewer_words(ui: &mut egui::Ui, slot: egui::Rect, said: &[&str]) {
     if said.is_empty() {
         return;
     }
@@ -1223,7 +1223,7 @@ pub fn central_words(ui: &mut egui::Ui, slot: egui::Rect, said: &[&str]) {
     painter.galley(text.min, galley, t.colors.text);
     let status = ui.interact(
         text,
-        ui.scope_id().with("central words"),
+        ui.scope_id().with("viewer words"),
         egui::Sense::hover(),
     );
     status.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, &words));
