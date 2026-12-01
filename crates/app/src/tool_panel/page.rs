@@ -666,3 +666,6 @@ fn group_row(
         changes.push(Change::Group { tool, group: id });
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -467,3 +467,6 @@ pub fn about(words: &Translator, id: &str, facts: Option<&Facts>) -> parts::Abou
         ),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,2888 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use super::{Page, label_value, section, slider_row};
+use crate::mirror::pending::{Pending, control, control_mut};
+use crate::testing::tool_panel::{
+    GRAPH, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along, camera_photo, on_photo, panel,
+    report_availability, set, shape, toned, twin_views, untouched, vignetting,
+};
+use crate::tool_panel::header::Head;
+use crate::tool_panel::picker_rows::Pickers;
+use crate::tool_panel::*;
+use apertrust_engine::session::{PickerRef, ToolState};
+use apertrust_plugin::ImageContext;
+use apertrust_tools::processing::agx::Agx;
+use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::colour_calibration::ColourCalibration;
+use apertrust_tools::processing::demosaic::Demosaic;
+use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
+use apertrust_tools::processing::input_colour_profile::InputColourProfile;
+use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
+use apertrust_tools::processing::rgb_primaries::RgbPrimaries;
+use apertrust_tools::processing::tone_curve::ToneCurve;
+use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+use apertrust_tools::processing::vignetting::Vignetting;
+use apertrust_tools::processing::white_balance::WhiteBalance;
+use apertrust_tools::testing::{self, Sample, Twin};
+use apertrust_tools::{
+    ChoiceStyle, ControlKind, ProcessingDefinition, ProcessingTool, Reset, Row, Slider,
+    ToolDefinition,
+};
+use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, translator};
+use egui::accesskit::{Role, Toggled};
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+#[test]
+fn dragging_a_slider_sets_its_control_and_its_release_is_done() {
+    let mut harness = panel(&Exposure, untouched(&Exposure));
+    harness.run();
+    let track = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect();
+    // The track spans darktable's soft range, −3 to +4 EV.
+    let at = along(track, 0.75);
+    harness.drag_at(at);
+    harness.run();
+    harness.drop_at(at);
+    harness.run();
+    let set = |done| Change::Set {
+        tool: "exposure",
+        control: "exposure",
+        value: ControlValue::Number(2.25),
+        done,
+    };
+    assert_eq!(harness.state().changes, [set(false), set(true)]);
+    // Screen readers hear the value with its unit.
+    let node = harness.get_by_role_and_label(Role::Slider, "Exposure");
+    assert_eq!(node.accesskit_node().value().as_deref(), Some("+2.250 EV"));
+}
+
+/// Drags `name`'s track at `at`, a fraction of its width, and returns the value it
+/// sent on release.
+fn drag_to(harness: &mut Harness<'static, Panel>, name: &str, at: f32) -> ControlValue {
+    let track = harness.get_by_role_and_label(Role::Slider, name).rect();
+    let at = along(track, at);
+    harness.drag_at(at);
+    harness.run();
+    harness.drop_at(at);
+    harness.run();
+    match harness.state().changes.last() {
+        Some(Change::Set {
+            value, done: true, ..
+        }) => value.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Types `text` into the slider `name`'s value field as the keyboard does: Enter on its
+/// focused track opens the field, its number selected, then Enter sets it.
+fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
+    harness.get_by_role_and_label(Role::Slider, name).focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.event(egui::Event::Text(text.to_owned()));
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+#[test]
+fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
+    // Global vibrance holds ±100 % and its track spans darktable's ±50 %.
+    let name = "Global vibrance";
+    let mut harness = panel(&ColourBalanceRgb, untouched(&ColourBalanceRgb));
+    harness.run();
+    let percent = |value| ControlValue::Number(value);
+    assert_eq!(drag_to(&mut harness, name, 1.0), percent(50.0));
+    assert_eq!(drag_to(&mut harness, name, 0.75), percent(25.0));
+    // Screen readers are told the range a value may hold.
+    let node = harness.get_by_role_and_label(Role::Slider, name);
+    let node = node.accesskit_node();
+    assert_eq!(
+        (node.min_numeric_value(), node.max_numeric_value()),
+        (Some(-100.0), Some(100.0))
+    );
+    // A typed value beyond the soft range reaches the range, and the track widens to
+    // show it: from −50 % to 80 %, so three quarters of it is 47.5 %.
+    type_into(&mut harness, name, "80");
+    assert_eq!(
+        harness.state().changes.last(),
+        Some(&Change::Set {
+            tool: "colorbalancergb",
+            control: "vibrance",
+            value: percent(80.0),
+            done: true,
+        })
+    );
+    assert_eq!(drag_to(&mut harness, name, 0.75), percent(47.5));
+    // It keeps that span, as darktable's does, until the row is reset.
+    assert_eq!(drag_to(&mut harness, name, 1.0), percent(80.0));
+    harness.get_by_role_and_label(Role::Slider, name).focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(drag_to(&mut harness, name, 1.0), percent(50.0));
+    // Typed beyond the range, it stops at the range's end.
+    type_into(&mut harness, name, "150");
+    assert_eq!(
+        harness.state().changes.last(),
+        Some(&Change::Set {
+            tool: "colorbalancergb",
+            control: "vibrance",
+            value: percent(100.0),
+            done: true,
+        })
+    );
+}
+
+#[test]
+fn delete_or_a_double_click_resets_a_control() {
+    let mut state = untouched(&Exposure);
+    set(
+        &mut state,
+        "exposure",
+        ControlValue::Number(1.0),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(&Exposure, state);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    let reset = Change::Reset {
+        tool: "exposure",
+        control: "exposure",
+    };
+    assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
+
+    // Set again, then two clicks on the track a frame apart.
+    set(
+        &mut harness.state_mut().state,
+        "exposure",
+        ControlValue::Number(1.0),
+        Some(Mark::Kept),
+    );
+    harness.state_mut().changes.clear();
+    for _ in 0..30 {
+        harness.step();
+    }
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::Slider, "Exposure")
+            .click();
+        harness.step();
+    }
+    harness.run();
+    assert_eq!(harness.state().changes.last(), Some(&reset));
+}
+
+#[test]
+fn a_key_step_finer_than_the_row_shows_moves_by_its_last_decimal() {
+    // Sample's brightness steps by 0.01 and shows two decimals; Sample has no
+    // messages, so its words are its message ids.
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Slider, "tool-sample-control-brightness-full")
+        .focus();
+    harness.run();
+    // Ctrl steps a tenth of 0.01, under the two decimals the row shows: it moves by
+    // 0.01, darktable's `min_visible`, rather than by nothing that would show.
+    harness.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND, Key::ArrowRight);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowRight);
+    harness.run();
+    let set = |value| Change::Set {
+        tool: "sample",
+        control: "brightness",
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [set(0.01), set(0.11)]);
+    // A value is still rounded to the decimals shown before it is sent.
+    assert_eq!(shown_as(0.0004, 3, -0.1, 0.1), 0.0);
+    assert_eq!(shown_as(0.0126, 2, -4.0, 4.0), 0.01);
+    assert_eq!(shown_as(9.0, 2, -4.0, 4.0), 4.0);
+}
+
+/// A run of notches over a tool's slider, Ctrl with the wheel while it scrolls the Tools
+/// panel, is completed changes of one control, as its keys' are, which the session's
+/// history merges into one step (decision 78; the engine's
+/// `quick_changes_to_one_control_merge_into_one_step`); a plain scroll changes nothing.
+#[test]
+fn a_run_of_notches_is_completed_changes_of_one_control() {
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Slider, "tool-sample-control-brightness-full")
+        .hover();
+    harness.run();
+    let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+    for held in [Modifiers::NONE, ctrl, ctrl, ctrl] {
+        let event = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, 1.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: held,
+        };
+        harness.event_modifiers(event, held);
+        harness.run_steps(4);
+    }
+    let set = |value| Change::Set {
+        tool: "sample",
+        control: "brightness",
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [set(0.01), set(0.02), set(0.03)]);
+}
+
+/// A choice row has the kept marker a slider row has (decision 42): Highlight
+/// reconstruction's Method, kept once set, released by a click on its marker and kept
+/// again by another, the marker following at once as the session will.
+#[test]
+fn a_choice_row_s_marker_releases_and_keeps_its_control() {
+    let mut kept = untouched(&HighlightReconstruction);
+    set(&mut kept, "mode", ControlValue::Choice(0), Some(Mark::Kept));
+    let mut harness = panel(&HighlightReconstruction, kept);
+    harness.run();
+    let marked = |harness: &Harness<'_, Panel>| {
+        let marker = harness.get_by_role_and_label(Role::Button, "Keep Method");
+        marker.accesskit_node().toggled()
+    };
+    assert_eq!(marked(&harness), Some(Toggled::True));
+    harness.get_by_label("Keep Method").click();
+    harness.run();
+    assert_eq!(marked(&harness), Some(Toggled::False));
+    harness.get_by_label("Keep Method").click();
+    harness.run();
+    let keep = |kept| Change::Keep {
+        tool: "highlights",
+        control: "mode",
+        kept,
+    };
+    assert_eq!(harness.state().changes, [keep(false), keep(true)]);
+    // Still the combo box it was, which a click on its marker never opens.
+    harness.get_by_role_and_label(Role::ComboBox, "Method");
+    assert!(harness.query_by_label("Clip highlights").is_none());
+}
+
+#[test]
+fn switching_tabs_shows_the_other_tab_s_rows() {
+    let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Green, input R")
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Tab, "G").click();
+    harness.run();
+    // G is the third of darktable's tabs, after CAT and R.
+    assert_eq!(
+        harness.state().changes,
+        [Change::Tab {
+            tool: "channelmixerrgb",
+            tab: 2
+        }]
+    );
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Red, input R")
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Slider, "Green, input R");
+    harness.get_by_role_and_label(Role::Switch, "Green, normalise channels");
+}
+
+#[test]
+fn exposure_is_the_board_s_page_on_one_tab() {
+    let mut state = untouched(&Exposure);
+    on_photo(&Exposure, &mut state, &camera_photo());
+    let mut harness = panel(&Exposure, state);
+    harness.run();
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    // Mode is a Manual | Automatic switch (decision 88), both live on a raw.
+    harness.get_by_role_and_label(Role::RadioGroup, "Mode");
+    for option in ["Manual", "Automatic"] {
+        let node = harness.get_by_role_and_label(Role::RadioButton, option);
+        assert!(!node.accesskit_node().is_disabled(), "{option}");
+    }
+    // The camera's rows, with their values on the photo, heard after their names
+    // (decision 88).
+    for name in [
+        "Compensate camera exposure −⅔ EV",
+        "Highlight preservation mode +1.0 EV",
+    ] {
+        harness.get_by_role_and_label(Role::Switch, name);
+    }
+    for name in ["Exposure", "Black level correction"] {
+        harness.get_by_role_and_label(Role::Slider, name);
+    }
+    // Picker target, a combo box, in place of the area exposure mapping, and
+    // Lightness hidden while Middle grey, the default, is chosen (decision 88).
+    let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
+    assert_eq!(
+        target.accesskit_node().value().as_deref(),
+        Some("Middle grey")
+    );
+    for gone in ["Area exposure mapping", "Area mode", "Target lightness"] {
+        assert!(harness.query_by_label(gone).is_none(), "{gone}");
+    }
+    // The camera's rows first, as darktable's stack has them, then Exposure and
+    // Picker target right under it.
+    let top = |role, name| harness.get_by_role_and_label(role, name).rect().top();
+    assert!(
+        top(Role::Switch, "Highlight preservation mode +1.0 EV") < top(Role::Slider, "Exposure")
+    );
+    assert!(top(Role::Slider, "Exposure") < top(Role::ComboBox, "Picker target"));
+    // Automatic's rows, which manual hides, and Contrast and its pivot, which left
+    // Exposure for Colour balance RGB (decision 2).
+    for hidden in ["Measure at", "Place it at", "Contrast", "Contrast pivot"] {
+        assert!(harness.query_by_label(hidden).is_none(), "{hidden}");
+    }
+    assert!(harness.query_by_label_contains("This photo").is_none());
+}
+
+#[test]
+fn automatic_mode_shows_its_rows_and_the_computed_exposure() {
+    let mut state = untouched(&Exposure);
+    for control in &mut state.controls {
+        if control.control == "mode" {
+            control.value = ControlValue::Choice(1);
+        }
+    }
+    state.computed = vec![apertrust_engine::session::ComputedState {
+        id: "computed_exposure",
+        value: Some(-1.234),
+    }];
+    let mut harness = panel(&Exposure, state);
+    harness.run();
+    // Percentile and Target level under the redesign's labels (decision 88).
+    for name in ["Measure at", "Place it at", "Black level correction"] {
+        harness.get_by_role_and_label(Role::Slider, name);
+    }
+    // Manual's rows hidden, the computed value after Place it at, darktable's
+    // "computed EC: −1.23 EV" as This photo.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Exposure")
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Label, "This photo −1.23 EV");
+    // None yet: the label alone.
+    harness.state_mut().state.computed[0].value = None;
+    harness.run();
+    harness.get_by_role_and_label(Role::Label, "This photo");
+}
+
+/// Exposure as the session reports it on an image that is not a raw, its Mode
+/// holding `mode`: the photo lists manual alone (decision 88).
+fn not_a_raw(mode: u32) -> ToolState {
+    let mut state = untouched(&Exposure);
+    set(&mut state, "mode", ControlValue::Choice(mode), None);
+    on_photo(&Exposure, &mut state, &ImageContext::full(8, 8));
+    state
+}
+
+/// On an image that is not a raw, the switch draws Automatic disabled, saying why
+/// (decision 88). Holding Manual there it has nothing else to offer: Manual is drawn
+/// as chosen, not disabled, and nothing else can be chosen; an edit pasted there
+/// holding Automatic shows it chosen and disabled, and Manual can be chosen.
+#[test]
+fn mode_s_automatic_is_disabled_on_an_image_that_is_not_a_raw() {
+    let why = "Automatic needs a raw photo's histogram";
+    let mut harness = panel(&Exposure, not_a_raw(0));
+    harness.run();
+    let group = harness.get_by_role_and_label(Role::RadioGroup, "Mode");
+    assert!(!group.accesskit_node().is_disabled());
+    let manual = harness.get_by_role_and_label(Role::RadioButton, "Manual");
+    assert!(!manual.accesskit_node().is_disabled());
+    assert_eq!(manual.accesskit_node().toggled(), Some(Toggled::True));
+    let automatic = harness.get_by_role_and_label(Role::RadioButton, "Automatic");
+    assert!(automatic.accesskit_node().is_disabled());
+    assert_eq!(
+        automatic.accesskit_node().description().as_deref(),
+        Some(why)
+    );
+    automatic.click();
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Manual")
+        .click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+
+    // Pasted as Automatic: chosen, disabled, rendering as manual mode; Manual live.
+    harness.state_mut().state = not_a_raw(1);
+    harness.run();
+    let group = harness.get_by_role_and_label(Role::RadioGroup, "Mode");
+    assert!(!group.accesskit_node().is_disabled());
+    let automatic = harness.get_by_role_and_label(Role::RadioButton, "Automatic");
+    assert!(automatic.accesskit_node().is_disabled());
+    assert_eq!(automatic.accesskit_node().toggled(), Some(Toggled::True));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Manual")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set {
+            tool: "exposure",
+            control: "mode",
+            value: ControlValue::Choice(0),
+            done: true
+        }]
+    );
+}
+
+/// On a photo that gives them nothing to do, Exposure's camera rows are not drawn
+/// and screen readers find no node for them; the other rows stay (decision 88).
+#[test]
+fn rows_the_photo_hides_are_not_drawn() {
+    let mut harness = panel(&Exposure, untouched(&Exposure));
+    harness.run();
+    for name in ["Compensate camera exposure", "Highlight preservation mode"] {
+        assert!(harness.query_by_label_contains(name).is_none(), "{name}");
+    }
+    harness.get_by_role_and_label(Role::Slider, "Exposure");
+    // One the photo gives something to do shows, with its value: here the bias alone.
+    let mut image = testing::image();
+    image.camera.as_mut().unwrap().exposure_bias = 4.0 / 3.0;
+    on_photo(&Exposure, &mut harness.state_mut().state, &image);
+    harness.run();
+    harness.get_by_role_and_label(Role::Switch, "Compensate camera exposure +1⅓ EV");
+    assert!(
+        harness
+            .query_by_label_contains("Highlight preservation mode")
+            .is_none()
+    );
+}
+
+/// The value after a label is written in the language's numbers: Ukrainian's comma.
+#[test]
+fn a_label_s_value_is_written_in_the_language_s_numbers() {
+    let words = Translator::new(apertrust_ui::i18n::Locale::Uk);
+    let given_back = Exposure
+        .label_value("compensate_hilite_pres", &camera_photo())
+        .unwrap();
+    assert_eq!(
+        label_value(&words, "exposure", "compensate_hilite_pres", &given_back),
+        "+1,0 EV"
+    );
+    let bias = Exposure
+        .label_value("camera_bias", &camera_photo())
+        .unwrap();
+    assert_eq!(
+        label_value(&words, "exposure", "camera_bias", &bias),
+        "−⅔ EV"
+    );
+}
+
+#[test]
+fn a_control_that_cannot_change_the_photo_is_disabled() {
+    let mut state = untouched(&Exposure);
+    on_photo(&Exposure, &mut state, &camera_photo());
+    for control in &mut state.controls {
+        control.available = control.control != "camera_bias";
+    }
+    let mut harness = panel(&Exposure, state);
+    harness.run();
+    let name = "Compensate camera exposure −⅔ EV";
+    let toggle = harness.get_by_role_and_label(Role::Switch, name);
+    assert!(toggle.accesskit_node().is_disabled());
+    toggle.click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+    // Where it can change the photo, it sets its control.
+    for control in &mut harness.state_mut().state.controls {
+        control.available = true;
+    }
+    harness.run();
+    harness.get_by_role_and_label(Role::Switch, name).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set {
+            tool: "exposure",
+            control: "camera_bias",
+            value: ControlValue::Bool(false),
+            done: true
+        }]
+    );
+}
+
+/// Sample's coarseness, which acts only on coarse grain (decision 30), by its full
+/// name. Sample has no messages, so its words are its message ids.
+const COARSENESS: &str = "tool-sample-control-coarseness-full";
+
+/// Sample's coarseness reaches up to 100 % plus the bias (decision 30): a pending bias
+/// moves its range at once and shows it pushed inside, kept, as the session will store
+/// it; its row then spans the moved range, which screen readers are told and a drag to
+/// the track's end reaches.
+#[test]
+fn a_pending_change_moves_a_range_that_follows_it_and_shows_its_clamp() {
+    let mut state = untouched(&Sample);
+    set(&mut state, "coarseness", ControlValue::Number(150.0), None);
+    let pending = Pending::Control {
+        tool: "sample",
+        control: "bias",
+        value: ControlValue::Number(20.0),
+    };
+    pending.show(&Sample, &mut state, &testing::image());
+    let shown = control(&state, "coarseness").unwrap();
+    assert_eq!(
+        (shown.value.clone(), shown.mark),
+        (ControlValue::Number(120.0), Some(Mark::Kept))
+    );
+    assert_eq!(
+        shown.range.map(|range| (range.max, range.soft)),
+        Some((120.0, (50.0, 120.0)))
+    );
+    // Live, as on coarse grain that is on, so it takes a drag.
+    control_mut(&mut state, "coarseness").unwrap().available = true;
+    let mut harness = panel(&Sample, state);
+    harness.run();
+    let node = harness.get_by_role_and_label(Role::Slider, COARSENESS);
+    let node = node.accesskit_node();
+    assert_eq!(
+        (node.min_numeric_value(), node.max_numeric_value()),
+        (Some(50.0), Some(120.0))
+    );
+    assert_eq!(
+        drag_to(&mut harness, COARSENESS, 1.0),
+        ControlValue::Number(120.0)
+    );
+    assert_eq!(
+        drag_to(&mut harness, COARSENESS, 0.5),
+        ControlValue::Number(85.0)
+    );
+}
+
+/// Whether Sample's coarseness slider is drawn disabled, what screen readers hear of
+/// its value, and the value the panel shows.
+fn coarseness(harness: &Harness<'_, Panel>) -> (bool, Option<String>, ControlValue) {
+    let row = harness.get_by_role_and_label(Role::Slider, COARSENESS);
+    let shown = control(&harness.state().state, "coarseness").unwrap();
+    (
+        row.accesskit_node().is_disabled(),
+        heard(harness, COARSENESS),
+        shown.value.clone(),
+    )
+}
+
+#[test]
+fn a_control_another_s_value_disables_is_drawn_disabled_while_pending_and_reported() {
+    // Grain at 50 % and coarseness at 150 %, with `size` as given, as the session
+    // reports them.
+    let at = ControlValue::Number(150.0);
+    let reported = |size: u32| {
+        let mut state = untouched(&Sample);
+        set(
+            &mut state,
+            "grain",
+            ControlValue::Number(50.0),
+            Some(Mark::Kept),
+        );
+        let mark = (size != 1).then_some(Mark::Kept);
+        set(&mut state, "size", ControlValue::Choice(size), mark);
+        set(&mut state, "coarseness", at.clone(), Some(Mark::Kept));
+        report_availability(&Sample, &mut state);
+        state
+    };
+    let choose = |harness: &mut Harness<'static, Panel>, option: &str| {
+        let name = format!("tool-sample-control-size-option-{option}");
+        harness.get_by_label(&name).click();
+        harness.run();
+    };
+    // Medium grain: disabled.
+    let mut harness = panel(&Sample, reported(1));
+    harness.run();
+    let (disabled, heard, value) = coarseness(&harness);
+    assert!(disabled);
+    assert_eq!(value, at);
+    // Coarse grain chosen: while the change is pending, it is live at once, through
+    // the tool's own availability, and so after the session's report.
+    choose(&mut harness, "coarse");
+    assert_eq!(coarseness(&harness), (false, heard.clone(), at.clone()));
+    harness.state_mut().state = reported(2);
+    harness.run();
+    assert_eq!(coarseness(&harness), (false, heard.clone(), at.clone()));
+    // Fine grain chosen: disabled at once, its value kept, and so after the report.
+    choose(&mut harness, "fine");
+    let size = |choice| Change::Set {
+        tool: "sample",
+        control: "size",
+        value: ControlValue::Choice(choice),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [size(2), size(0)]);
+    assert_eq!(coarseness(&harness), (true, heard.clone(), at.clone()));
+    harness.state_mut().state = reported(0);
+    harness.run();
+    assert_eq!(coarseness(&harness), (true, heard, at));
+    // Disabled, it takes no change.
+    drag(&mut harness, COARSENESS, 0.75);
+    harness
+        .get_by_role_and_label(Role::Slider, COARSENESS)
+        .focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(harness.state().changes.len(), 2);
+}
+
+#[test]
+fn a_choice_row_sets_its_control() {
+    // Sample's size, segments in a plain group. Sample has no messages, so its
+    // words are its message ids.
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    harness.get_by_label("tool-sample-group-grain");
+    harness
+        .get_by_label("tool-sample-control-size-option-fine")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set {
+            tool: "sample",
+            control: "size",
+            value: ControlValue::Choice(0),
+            done: true
+        }]
+    );
+}
+
+#[test]
+fn an_option_not_ported_is_listed_but_cannot_be_chosen_and_the_session_refuses_it() {
+    let mut harness = shape(untouched(&Sample));
+    harness
+        .get_by_role_and_label(Role::Button, MIDTONES)
+        .click();
+    harness.run();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ComboBox, METHOD)
+        .click();
+    harness.run();
+    let film = harness.get_by_label("tool-sample-control-method-option-film");
+    assert!(film.accesskit_node().is_disabled());
+    film.click();
+    harness.run();
+    assert!(
+        !harness
+            .state()
+            .changes
+            .iter()
+            .any(|change| matches!(change, Change::Set { .. })),
+        "{:?}",
+        harness.state().changes
+    );
+    // Sent anyway, as a script might, the session's edit refuses it.
+    let mut edit = apertrust_engine::edit::Edit::default();
+    let refused = edit.set_control(
+        &Sample,
+        "method",
+        ControlValue::Choice(2),
+        &testing::image(),
+    );
+    assert!(
+        matches!(
+            refused,
+            Err(apertrust_engine::edit::EditError::Control {
+                source: apertrust_tools::ControlError::Unported { option: "film", .. },
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
+    assert!(edit.is_empty());
+}
+
+/// A choice lists the options the session reports the photo lists (decision 30):
+/// Sample's method lists camera only on a photo that records a bias, which the sample
+/// photo does not, so camera is not drawn. An edit from another photo holding it shows
+/// it last, chosen and disabled, the box described as not available for this photo,
+/// until another option is chosen.
+#[test]
+fn a_choice_lists_the_photo_s_options_and_one_from_another_photo_last_and_disabled() {
+    const CAMERA: &str = "tool-sample-control-method-option-camera";
+    const FILM: &str = "tool-sample-control-method-option-film";
+    const EVEN: &str = "tool-sample-control-method-option-even";
+    const UNAVAILABLE: &str = "Not available for this photo";
+    let open_group = |harness: &mut Harness<'static, Panel>| {
+        harness
+            .get_by_role_and_label(Role::Button, MIDTONES)
+            .click();
+        harness.run();
+        harness.run();
+    };
+    let open_list = |harness: &mut Harness<'static, Panel>| {
+        harness
+            .get_by_role_and_label(Role::ComboBox, METHOD)
+            .click();
+        harness.run();
+    };
+    let mut harness = shape(untouched(&Sample));
+    open_group(&mut harness);
+    open_list(&mut harness);
+    harness.get_by_label(EVEN);
+    assert!(harness.query_by_label(CAMERA).is_none());
+    let method = harness.get_by_role_and_label(Role::ComboBox, METHOD);
+    let said = method.accesskit_node().description().unwrap_or_default();
+    assert!(!said.contains(UNAVAILABLE), "{said}");
+
+    let mut state = untouched(&Sample);
+    set(
+        &mut state,
+        "method",
+        ControlValue::Choice(3),
+        Some(Mark::Kept),
+    );
+    let mut harness = shape(state);
+    open_group(&mut harness);
+    let method = harness.get_by_role_and_label(Role::ComboBox, METHOD);
+    let node = method.accesskit_node();
+    assert_eq!(node.value().as_deref(), Some(CAMERA));
+    assert_eq!(node.description().as_deref(), Some(UNAVAILABLE));
+    assert!(!node.is_disabled());
+    open_list(&mut harness);
+    let camera = harness.get_by_label(CAMERA);
+    assert!(camera.accesskit_node().is_disabled());
+    assert!(camera.rect().top() > harness.get_by_label(FILM).rect().top());
+    // The group's toggle is the only change so far, and choosing camera sends none.
+    let sets = |harness: &Harness<'static, Panel>| -> Vec<Change> {
+        let changes = harness.state().changes.iter();
+        let set = changes.filter(|change| matches!(change, Change::Set { .. }));
+        set.cloned().collect()
+    };
+    camera.click();
+    harness.run();
+    assert!(sets(&harness).is_empty());
+    // Another option chosen, camera leaves the list.
+    if harness.query_by_label(EVEN).is_none() {
+        open_list(&mut harness);
+    }
+    harness.get_by_label(EVEN).click();
+    harness.run();
+    assert_eq!(
+        sets(&harness),
+        [Change::Set {
+            tool: "sample",
+            control: "method",
+            value: ControlValue::Choice(0),
+            done: true,
+        }]
+    );
+    harness.run();
+    open_list(&mut harness);
+    assert!(harness.query_by_label(CAMERA).is_none());
+    let method = harness.get_by_role_and_label(Role::ComboBox, METHOD);
+    let said = method.accesskit_node().description().unwrap_or_default();
+    assert!(!said.contains(UNAVAILABLE), "{said}");
+}
+
+/// A choice whose photo lists one option, holding another from another photo's edit,
+/// is live; once that one option is chosen it is unavailable at once, before the
+/// session reports it so (decision 30).
+#[test]
+fn a_choice_left_with_its_photo_s_one_option_is_disabled_at_once() {
+    let mut state = untouched(&Sample);
+    set(
+        &mut state,
+        "method",
+        ControlValue::Choice(1),
+        Some(Mark::Kept),
+    );
+    let method = state
+        .controls
+        .iter_mut()
+        .find(|c| c.control == "method")
+        .unwrap();
+    method.options = vec!["even"];
+    let mut harness = shape(state);
+    harness
+        .get_by_role_and_label(Role::Button, MIDTONES)
+        .click();
+    harness.run();
+    harness.run();
+    let disabled = |harness: &Harness<'static, Panel>| {
+        let row = harness.get_by_role_and_label(Role::ComboBox, METHOD);
+        row.accesskit_node().is_disabled()
+    };
+    assert!(!disabled(&harness));
+    harness
+        .get_by_role_and_label(Role::ComboBox, METHOD)
+        .click();
+    harness.run();
+    harness
+        .get_by_label("tool-sample-control-method-option-even")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(disabled(&harness));
+}
+
+/// Sample's look, a preset row, and its options. Sample has no messages, so its words
+/// are its message ids; Custom is everyone's.
+const LOOK: &str = "tool-sample-preset-look-full";
+
+const UNTOUCHED: &str = "tool-sample-preset-look-option-untouched";
+
+const GRAINY: &str = "tool-sample-preset-look-option-grainy";
+
+const CAMERA: &str = "tool-sample-preset-look-option-camera";
+
+/// What the look's box shows, as screen readers hear it.
+fn look(harness: &Harness<'_, Panel>) -> Option<String> {
+    let row = harness.get_by_role_and_label(Role::ComboBox, LOOK);
+    row.accesskit_node().value().as_deref().map(str::to_owned)
+}
+
+/// Sample's controls holding its look's grainy option, kept.
+fn grainy() -> ToolState {
+    let mut state = untouched(&Sample);
+    set(
+        &mut state,
+        "grain",
+        ControlValue::Number(50.0),
+        Some(Mark::Kept),
+    );
+    set(
+        &mut state,
+        "size",
+        ControlValue::Choice(2),
+        Some(Mark::Kept),
+    );
+    state
+}
+
+#[test]
+fn a_preset_row_shows_the_option_its_controls_hold() {
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some(UNTOUCHED));
+    // It stores nothing, so it has no marker.
+    assert!(harness.query_by_label(&format!("Keep {LOOK}")).is_none());
+    harness.state_mut().state = grainy();
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some(GRAINY));
+    assert!(harness.state().changes.is_empty());
+}
+
+#[test]
+fn a_preset_row_shows_custom_once_a_control_moves_off_its_option() {
+    let mut harness = panel(&Sample, grainy());
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some(GRAINY));
+    let brightness = "tool-sample-control-brightness-full";
+    harness
+        .get_by_role_and_label(Role::Slider, brightness)
+        .focus();
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set {
+            tool: "sample",
+            control: "brightness",
+            value: ControlValue::Number(0.01),
+            done: true
+        }]
+    );
+    assert_eq!(look(&harness).as_deref(), Some("Custom"));
+    // Custom is what the box shows, never an option to choose.
+    harness.get_by_role_and_label(Role::ComboBox, LOOK).click();
+    harness.run();
+    harness.get_by_label(GRAINY);
+    assert!(harness.query_by_label("Custom").is_none());
+}
+
+#[test]
+fn choosing_an_option_of_a_preset_row_applies_it() {
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    harness.get_by_role_and_label(Role::ComboBox, LOOK).click();
+    harness.run();
+    harness.get_by_label(GRAINY).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ApplyPreset {
+            tool: "sample",
+            preset: "look",
+            option: "grainy"
+        }]
+    );
+    // Once the session reports the controls it wrote, the box shows it.
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some(GRAINY));
+}
+
+#[test]
+fn an_option_the_photo_cannot_have_is_drawn_disabled_and_cannot_be_chosen() {
+    // The sample photo records no exposure bias, which the look's camera option sets.
+    let mut harness = panel(&Sample, grainy());
+    harness.run();
+    harness.get_by_role_and_label(Role::ComboBox, LOOK).click();
+    harness.run();
+    let camera = harness.get_by_label(CAMERA);
+    assert!(camera.accesskit_node().is_disabled());
+    camera.click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+    assert_eq!(look(&harness).as_deref(), Some(GRAINY));
+    // The list stays open past the click, and the others are chosen as ever.
+    harness.get_by_label(UNTOUCHED).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ApplyPreset {
+            tool: "sample",
+            preset: "look",
+            option: "untouched"
+        }]
+    );
+}
+
+/// White balance's Settings and its From image area, by their words.
+const WHITE_BALANCE_SETTINGS: &str = "White balance settings";
+
+const FROM_IMAGE_AREA: &str = "From image area";
+
+const SPOT: PickerRef = PickerRef::Tool {
+    tool: "temperature",
+    picker: "spot",
+};
+
+/// What choosing From image area in White balance's Settings sends, with the picker
+/// `on` and the pickers pressable unless `why` says why not.
+fn from_image_area(on: Option<PickerRef>, why: Option<&'static str>) -> Vec<Change> {
+    let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
+    harness.state_mut().on = on;
+    harness.state_mut().why = why;
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ComboBox, WHITE_BALANCE_SETTINGS)
+        .click();
+    harness.run();
+    let option = harness.get_by_label(FROM_IMAGE_AREA);
+    assert_eq!(option.accesskit_node().is_disabled(), why.is_some());
+    option.click();
+    harness.run();
+    harness.state().changes.clone()
+}
+
+/// White balance's User modified is offered and sent as any option is: the session
+/// writes back the coefficients it remembers (decision 27).
+#[test]
+fn user_modified_is_offered_and_applied() {
+    // The photo's defaults, as shot to reference, so User modified is another option.
+    let mut state = untouched(&WhiteBalance);
+    for (control, value) in WhiteBalance.defaults(&testing::image()).iter() {
+        set(&mut state, control, value.clone(), None);
+    }
+    let mut harness = panel(&WhiteBalance, state);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ComboBox, WHITE_BALANCE_SETTINGS)
+        .click();
+    harness.run();
+    let option = harness.get_by_label("User modified");
+    assert!(!option.accesskit_node().is_disabled());
+    option.click();
+    harness.run();
+    assert!(
+        harness.state().changes.contains(&Change::ApplyPreset {
+            tool: "temperature",
+            preset: "settings",
+            option: "user",
+        }),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+/// Settings' From image area turns White balance's picker on as an area, as darktable's
+/// `_preset_tune_callback` presses its button (`temperature.c:1816-1822`), never
+/// applying the option; again while the picker is on, nothing, as darktable presses it
+/// only when it is not active; and it is disabled where the pickers cannot be pressed,
+/// as on a photo open for viewing only.
+#[test]
+fn from_image_area_turns_white_balance_s_picker_on() {
+    let changes = from_image_area(None, None);
+    assert!(
+        matches!(
+            changes[..],
+            [Change::Picker {
+                tool: "temperature",
+                picker: "spot",
+                action: PickerAction::On { area: true },
+                ..
+            }]
+        ),
+        "{changes:?}"
+    );
+    assert_eq!(from_image_area(Some(SPOT), None), []);
+    assert_eq!(from_image_area(None, Some("Open for viewing only")), []);
+}
+
+/// Sample's pair's rows and grain's and bias's own, by their full names. Sample has no
+/// messages, so its words are its message ids.
+const SUM: &str = "tool-sample-control-sum-full";
+
+const DIFFERENCE: &str = "tool-sample-control-difference-full";
+
+const GRAIN: &str = "tool-sample-control-grain-full";
+
+/// What the slider `name` shows, as screen readers hear it.
+fn heard(harness: &Harness<'_, Panel>, name: &str) -> Option<String> {
+    let row = harness.get_by_role_and_label(Role::Slider, name);
+    row.accesskit_node().value().as_deref().map(str::to_owned)
+}
+
+/// Grain and bias for the pair's `coordinates`: the tool's inverse of its view.
+fn unviewed(coordinates: [f32; 2]) -> [f32; 2] {
+    let values = Sample
+        .unview("pair", &coordinates, &testing::image())
+        .unwrap();
+    ["grain", "bias"].map(|id| values.number(id))
+}
+
+/// The pair's coordinates for the values `state` shows: the tool's view of them.
+fn viewed(state: &ToolState) -> Vec<f32> {
+    let mut values = Controls::new();
+    for shown in &state.controls {
+        values.set(shown.control, shown.value.clone());
+    }
+    Sample.view("pair", &values, &testing::image()).unwrap()
+}
+
+/// The pair's coordinates as `state` shows them, with their mark.
+fn pair(state: &ToolState) -> [(f32, Option<Mark>); 2] {
+    ["sum", "difference"].map(|id| {
+        let shown = state.views.iter().find(|c| c.coordinate == id).unwrap();
+        (shown.value, shown.mark)
+    })
+}
+
+/// Grain and bias as `state` shows them, with their marks.
+fn grain_and_bias(state: &ToolState) -> [(ControlValue, Option<Mark>); 2] {
+    ["grain", "bias"].map(|id| {
+        let shown = control(state, id).unwrap();
+        (shown.value.clone(), shown.mark)
+    })
+}
+
+/// Sample's values as the session reports them holding the pair at `coordinates`, as
+/// after a script set them or through a gesture: grain and bias what the tool's
+/// inverse gives them, kept, the coordinates exactly, and the method biased, so bias's
+/// own row shows.
+fn paired(coordinates: [f32; 2]) -> ToolState {
+    let mut state = untouched(&Sample);
+    for (id, value) in ["grain", "bias"].into_iter().zip(unviewed(coordinates)) {
+        set(
+            &mut state,
+            id,
+            ControlValue::Number(value),
+            Some(Mark::Kept),
+        );
+    }
+    let biased = ControlValue::Choice(1);
+    set(&mut state, "method", biased, Some(Mark::Kept));
+    for (shown, value) in state.views.iter_mut().zip(coordinates) {
+        shown.value = value;
+        shown.mark = Some(Mark::Kept);
+    }
+    state
+}
+
+/// Sample's section on its Shape tab with the Midtones group open: the pair's rows,
+/// and bias's while the method is biased.
+fn midtones(state: ToolState) -> Harness<'static, Panel> {
+    let mut harness = shape(state);
+    harness.state_mut().groups.insert("midtones", true);
+    harness.run();
+    harness
+}
+
+/// Drags the slider `name` to `at` of its track's width and lets go.
+fn drag(harness: &mut Harness<'_, Panel>, name: &str, at: f32) {
+    let track = harness.get_by_role_and_label(Role::Slider, name).rect();
+    let at = along(track, at);
+    harness.drag_at(at);
+    harness.run();
+    harness.drop_at(at);
+    harness.run();
+}
+
+#[test]
+fn a_view_s_rows_show_the_coordinates_the_session_reports_in_their_words() {
+    // Untouched, grain 0 and bias 100: their sum 100 %, their difference −100 %. Screen
+    // readers hear each by its full name with its unit, and its promise is its tooltip.
+    let mut harness = midtones(untouched(&Sample));
+    assert_eq!(heard(&harness, SUM).as_deref(), Some("100%"));
+    assert_eq!(heard(&harness, DIFFERENCE).as_deref(), Some("−100%"));
+    let (keep_sum, keep_difference) = (format!("Keep {SUM}"), format!("Keep {DIFFERENCE}"));
+    let keep = harness.get_by_label(&keep_sum);
+    assert_eq!(keep.accesskit_node().toggled(), Some(Toggled::False));
+    harness.get_by_role_and_label(Role::Slider, SUM).hover();
+    // A second's frames, past egui's tooltip delay.
+    for _ in 0..60 {
+        harness.step();
+    }
+    assert!(
+        harness
+            .query_by_label("tool-sample-control-sum-promise")
+            .is_some()
+    );
+    // Held where the session holds them, kept as their controls are.
+    harness.state_mut().state = paired([110.0, -40.3]);
+    harness.run();
+    assert_eq!(heard(&harness, SUM).as_deref(), Some("110%"));
+    assert_eq!(heard(&harness, DIFFERENCE).as_deref(), Some("−40%"));
+    let keep = harness.get_by_label(&keep_difference);
+    assert_eq!(keep.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(harness.state().changes.is_empty());
+}
+
+#[test]
+fn dragging_a_coordinate_sets_it_and_shows_the_others_exactly_as_held() {
+    let mut harness = midtones(paired([100.0, -40.3]));
+    // Three quarters along the sum's track, which spans its soft range, 50 to 150 %.
+    drag(&mut harness, SUM, 0.75);
+    let set = |done| Change::Set {
+        tool: "sample",
+        control: "sum",
+        value: ControlValue::Number(125.0),
+        done,
+    };
+    assert_eq!(harness.state().changes, [set(false), set(true)]);
+    // While it is pending, the difference stays exactly where the session holds it,
+    // and grain and bias are what the tool's inverse gives the two, kept ...
+    let state = &harness.state().state;
+    let kept = Some(Mark::Kept);
+    assert_eq!(pair(state), [(125.0, kept), (-40.3, kept)]);
+    let [grain, bias] = unviewed([125.0, -40.3]);
+    let number = ControlValue::Number;
+    assert_eq!(
+        grain_and_bias(state),
+        [(number(grain), kept), (number(bias), kept)]
+    );
+    // ... where the tool's view of them gives the difference back only to a rounding.
+    assert_ne!(viewed(state)[1], -40.3);
+    // Their own rows follow at once: bias's here, grain's on its tab.
+    assert_eq!(
+        heard(&harness, "tool-sample-control-bias-full").as_deref(),
+        Some("83%")
+    );
+    harness
+        .get_by_role_and_label(Role::Tab, "tool-sample-tab-grain")
+        .click();
+    harness.run();
+    harness.run();
+    assert_eq!(heard(&harness, GRAIN).as_deref(), Some("42%"));
+}
+
+#[test]
+fn a_key_steps_a_coordinate_by_its_step_holding_the_others() {
+    let mut harness = midtones(paired([100.0, -40.3]));
+    harness.get_by_role_and_label(Role::Slider, SUM).focus();
+    harness.run();
+    // The coordinate's step, 1 %, and ten of them with Shift.
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowRight);
+    harness.run();
+    let set = |value| Change::Set {
+        tool: "sample",
+        control: "sum",
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [set(101.0), set(111.0)]);
+    let kept = Some(Mark::Kept);
+    assert_eq!(pair(&harness.state().state), [(111.0, kept), (-40.3, kept)]);
+}
+
+#[test]
+fn a_view_s_rows_are_disabled_on_a_photo_open_for_viewing_only() {
+    // The session reports no control available on such a photo, so none the pair's
+    // rows move can change it.
+    let mut state = paired([100.0, -40.3]);
+    for control in &mut state.controls {
+        control.available = false;
+    }
+    let mut harness = midtones(state);
+    for name in [SUM, DIFFERENCE] {
+        let row = harness.get_by_role_and_label(Role::Slider, name);
+        assert!(row.accesskit_node().is_disabled(), "{name}");
+    }
+    drag(&mut harness, SUM, 0.75);
+    harness.get_by_role_and_label(Role::Slider, SUM).focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert!(
+        harness.state().changes.is_empty(),
+        "{:?}",
+        harness.state().changes
+    );
+    // One control that can is enough, since moving a coordinate moves them all.
+    harness.state_mut().state.controls[1].available = true;
+    harness.run();
+    let row = harness.get_by_role_and_label(Role::Slider, SUM);
+    assert!(!row.accesskit_node().is_disabled());
+}
+
+/// Twin's view `view` of the values `state` shows: the tool's own.
+fn twin_viewed(state: &ToolState, view: &str) -> [f32; 2] {
+    let mut values = Controls::new();
+    for shown in &state.controls {
+        values.set(shown.control, shown.value.clone());
+    }
+    let viewed = Twin.view(view, &values, &testing::image()).unwrap();
+    [viewed[0], viewed[1]]
+}
+
+#[test]
+fn a_coordinate_moves_another_view_of_the_same_controls_at_once() {
+    // Twin's mix, u = x + 2y, stepped twice by a key: x and y are its inverse's, and
+    // its own coordinates stay exactly as stepped, while the pair, a second view of x
+    // and y as hue and chroma are of White balance's light, shows its view of them.
+    let mut harness = panel(&Twin, untouched(&Twin));
+    harness.run();
+    assert_eq!(
+        twin_views(&harness.state().state),
+        [[80.0, -40.0], [140.0, -20.0]]
+    );
+    harness
+        .get_by_role_and_label(Role::Slider, "tool-twin-control-u-full")
+        .focus();
+    harness.run();
+    for _ in 0..2 {
+        harness.key_press(Key::ArrowRight);
+        harness.run();
+    }
+    let state = &harness.state().state;
+    let [pair, mix] = twin_views(state);
+    assert_eq!(mix, [142.0, -20.0]);
+    assert_eq!(pair, twin_viewed(state, "pair"));
+    assert_ne!(pair, [80.0, -40.0]);
+    let kept = Some(Mark::Kept);
+    assert!(
+        state.views.iter().all(|c| c.mark == kept),
+        "{:?}",
+        state.views
+    );
+}
+
+#[test]
+fn the_header_s_reset_takes_every_coordinate_back_to_its_default() {
+    let mut harness = midtones(paired([150.0, -40.3]));
+    harness.get_by_label("Reset tool-sample-title").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ResetTool { tool: "sample" }]
+    );
+    let state = &harness.state().state;
+    assert_eq!(pair(state), [(100.0, None), (-100.0, None)]);
+    let number = ControlValue::Number;
+    assert_eq!(
+        grain_and_bias(state),
+        [(number(0.0), None), (number(100.0), None)]
+    );
+}
+
+#[test]
+fn the_marker_of_a_kept_coordinate_releases_its_view_s_controls() {
+    let mut harness = midtones(paired([150.0, -40.3]));
+    harness.get_by_label(&format!("Keep {DIFFERENCE}")).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Keep {
+            tool: "sample",
+            control: "difference",
+            kept: false
+        }]
+    );
+    // Released, its values as they are: the controls' marks, and so the coordinates'.
+    let state = &harness.state().state;
+    assert_eq!(pair(state), [(150.0, None), (-40.3, None)]);
+    let [grain, bias] = unviewed([150.0, -40.3]);
+    let number = ControlValue::Number;
+    assert_eq!(
+        grain_and_bias(state),
+        [(number(grain), None), (number(bias), None)]
+    );
+}
+
+#[test]
+fn a_control_s_own_row_moves_the_coordinates_of_its_view() {
+    // Grain's row, on its tab, while the session holds the pair: the coordinates are
+    // the tool's view of the values again, as the session reports once grain moves.
+    let mut harness = panel(&Sample, paired([100.0, -40.3]));
+    harness.run();
+    drag(&mut harness, GRAIN, 0.75);
+    let state = &harness.state().state;
+    assert_eq!(
+        control(state, "grain").unwrap().value,
+        ControlValue::Number(75.0)
+    );
+    let shown = pair(state).map(|(value, _)| value);
+    assert_eq!(shown[..], viewed(state)[..]);
+    assert_ne!(shown[1], -40.3);
+    // The pair's rows show them.
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "sample",
+        tab: 1,
+    });
+    harness.state_mut().groups.insert("midtones", true);
+    harness.run();
+    assert_eq!(heard(&harness, SUM).as_deref(), Some("145%"));
+    assert_eq!(heard(&harness, DIFFERENCE).as_deref(), Some("+5%"));
+}
+
+#[test]
+fn a_coordinate_resets_and_keeps_as_a_control() {
+    let mut harness = midtones(paired([150.0, -40.3]));
+    // Delete takes the sum back to its default, holding the difference ...
+    harness.get_by_role_and_label(Role::Slider, SUM).focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    let kept = Some(Mark::Kept);
+    assert_eq!(pair(&harness.state().state), [(100.0, kept), (-40.3, kept)]);
+    // ... and the difference's too leaves grain and bias untouched, released.
+    harness
+        .get_by_role_and_label(Role::Slider, DIFFERENCE)
+        .focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    let state = &harness.state().state;
+    assert_eq!(pair(state), [(100.0, None), (-100.0, None)]);
+    let number = ControlValue::Number;
+    assert_eq!(
+        grain_and_bias(state),
+        [(number(0.0), None), (number(100.0), None)]
+    );
+    // The marker keeps the view's controls, which the coordinates' marks show.
+    harness.get_by_label(&format!("Keep {SUM}")).click();
+    harness.run();
+    let state = &harness.state().state;
+    assert_eq!(pair(state), [(100.0, kept), (-100.0, kept)]);
+    assert_eq!(
+        grain_and_bias(state),
+        [(number(0.0), kept), (number(100.0), kept)]
+    );
+    let tool = "sample";
+    assert_eq!(
+        harness.state().changes,
+        [
+            Change::Reset {
+                tool,
+                control: "sum"
+            },
+            Change::Reset {
+                tool,
+                control: "difference"
+            },
+            Change::Keep {
+                tool,
+                control: "sum",
+                kept: true
+            },
+        ]
+    );
+}
+
+/// A page as local contrast draws one, for the paths no built tool takes yet:
+/// `sigma_r` under its own label with the bilateral grid and under Highlights with the
+/// local Laplacian filter, and the mask display after every tab's rows. It binds
+/// nothing; its words are its message ids.
+struct LocalContrast;
+
+static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "bilat",
+        tabs: &[
+            apertrust_tools::Tab {
+                id: Some("main"),
+                rows: &[
+                    Row::Choice {
+                        control: "mode",
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::When {
+                        control: "mode",
+                        is: &["bilateral"],
+                        rows: &[Row::Slider(Slider::new("sigma_r"))],
+                    },
+                    Row::When {
+                        control: "mode",
+                        is: &["laplacian"],
+                        rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
+                    },
+                ],
+            },
+            apertrust_tools::Tab {
+                id: Some("detail"),
+                rows: &[Row::Slider(Slider::new("detail"))],
+            },
+        ],
+        before: &[],
+        after: &[Row::Toggle {
+            control: "mask",
+            end: &[],
+        }],
+        reset: Reset::Tool,
+        presets: true,
+        open_at_first: false,
+        menus: &[],
+        toolbar: &[],
+        cursors: &[],
+        lives: apertrust_tools::Lives::ToolsPanel,
+    },
+    version: 1,
+    layers: true,
+    auto: false,
+    switched: false,
+    always_on: false,
+    copy_safe: true,
+    in_styles: false,
+    publishes: &[],
+    controls: &[
+        apertrust_tools::Control {
+            id: "mode",
+            kind: ControlKind::Choice {
+                options: &["bilateral", "laplacian"],
+                default: 0,
+                unported: &[],
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "sigma_r",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.5,
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "detail",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.0,
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "mask",
+            kind: ControlKind::Bool { default: false },
+            unit: None,
+            unported: false,
+        },
+    ],
+    preset_rows: &[],
+    views: &[],
+    pickers: &[],
+    facts: None,
+};
+
+impl ProcessingTool for LocalContrast {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &LOCAL_CONTRAST
+    }
+
+    fn owns(&self) -> &'static [apertrust_tools::Owned] {
+        &[]
+    }
+
+    fn bind(
+        &self,
+        _: &apertrust_tools::ToolValues,
+        _: &apertrust_plugin::ImageContext,
+        _: &apertrust_tools::Base,
+    ) -> Vec<apertrust_tools::Setting> {
+        Vec::new()
+    }
+}
+
+#[test]
+fn a_control_under_another_label_in_each_mode_shows_each_mode_s_words() {
+    LOCAL_CONTRAST.check().unwrap();
+    let mut harness = panel(&LocalContrast, untouched(&LocalContrast));
+    harness.run();
+    let (own, highlights) = (
+        "tool-bilat-control-sigma_r-full",
+        "tool-bilat-control-sigma_r-as-highlights-full",
+    );
+    harness.get_by_role_and_label(Role::Slider, own);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, highlights)
+            .is_none()
+    );
+    // The local Laplacian filter: the same control under its other label, one row at a
+    // time, and a drag still sets the control.
+    set(
+        &mut harness.state_mut().state,
+        "mode",
+        ControlValue::Choice(1),
+        Some(Mark::Kept),
+    );
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Slider, own).is_none());
+    let track = harness
+        .get_by_role_and_label(Role::Slider, highlights)
+        .rect();
+    let at = along(track, 0.75);
+    harness.drag_at(at);
+    harness.run();
+    harness.drop_at(at);
+    harness.run();
+    assert_eq!(
+        harness.state().changes.last(),
+        Some(&Change::Set {
+            tool: "bilat",
+            control: "sigma_r",
+            value: ControlValue::Number(0.75),
+            done: true,
+        })
+    );
+}
+
+#[test]
+fn a_row_after_every_tab_s_shows_whichever_tab_is_open() {
+    let mut harness = panel(&LocalContrast, untouched(&LocalContrast));
+    harness.run();
+    let mask = "tool-bilat-control-mask-full";
+    harness.get_by_role_and_label(Role::Switch, mask);
+    harness
+        .get_by_role_and_label(Role::Tab, "tool-bilat-tab-detail")
+        .click();
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full");
+    // After the tab's rows, as the tone equalizer's mask display.
+    let detail = harness
+        .get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full")
+        .rect();
+    let below = harness.get_by_role_and_label(Role::Switch, mask).rect();
+    assert!(below.top() >= detail.bottom(), "{below:?} after {detail:?}");
+}
+
+#[test]
+fn the_tabs_to_come_are_disabled_and_advanced_holds_preserve_colours() {
+    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    harness.run();
+    for name in ["RGB", "Red", "Green", "Blue"] {
+        let tab = harness.get_by_role_and_label(Role::Tab, name);
+        assert!(tab.accesskit_node().is_disabled(), "{name}");
+        tab.click();
+        harness.run();
+    }
+    assert!(harness.state().changes.is_empty());
+    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Tab {
+            tool: "tone_curve",
+            tab: 5
+        }]
+    );
+    harness.run();
+    let preserve =
+        harness.get_by_role_and_label(Role::ComboBox, "Preserve colours in the Luma curve");
+    assert_eq!(
+        preserve.accesskit_node().value().as_deref(),
+        Some("Luminance")
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+            .is_none()
+    );
+}
+
+#[test]
+fn colour_balance_rgb_draws_darktable_s_three_tabs() {
+    let tool: &'static dyn ProcessingTool = &ColourBalanceRgb;
+    let mut harness = panel(tool, untouched(tool));
+    harness.run();
+    for name in ["Master", "4 ways", "Masks"] {
+        let tab = harness.get_by_role_and_label(Role::Tab, name);
+        assert!(!tab.accesskit_node().is_disabled(), "{name}");
+    }
+    // Master first, its sliders in darktable's plain groups.
+    harness.get_by_role_and_label(Role::Slider, "Hue shift");
+    harness.get_by_role_and_label(Role::Slider, "Contrast");
+    harness.get_by_label("Linear chroma grading");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Global offset luminance")
+            .is_none()
+    );
+
+    harness.get_by_role_and_label(Role::Tab, "4 ways").click();
+    harness.run();
+    harness.run();
+    harness.get_by_label("Global offset");
+    harness.get_by_role_and_label(Role::Slider, "Global offset hue");
+    harness.get_by_role_and_label(Role::Slider, "Shadows lift chroma");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Contrast")
+            .is_none()
+    );
+
+    harness.get_by_role_and_label(Role::Tab, "Masks").click();
+    harness.run();
+    harness.run();
+    let formula = harness.get_by_role_and_label(Role::ComboBox, "Saturation formula");
+    assert_eq!(
+        formula.accesskit_node().value().as_deref(),
+        Some("UCS (2022)")
+    );
+    let fulcrum = harness.get_by_role_and_label(Role::Slider, "Contrast grey fulcrum");
+    assert_eq!(fulcrum.accesskit_node().value().as_deref(), Some("18.45%"));
+    let tool = "colorbalancergb";
+    assert_eq!(
+        harness.state().changes,
+        [Change::Tab { tool, tab: 1 }, Change::Tab { tool, tab: 2 }]
+    );
+}
+
+#[test]
+fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
+    let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
+    harness.run();
+    const CHECKER: &str = "Calibrate with a colour checker";
+    // The CAT tab first and open, darktable's page at the definition's defaults,
+    // daylight under CAT16: the adaptation, the illuminant, the temperature daylight
+    // reads, gamut compression, clipping and the area colour mapping, closed.
+    assert_eq!(harness.state().panels.tab("channelmixerrgb"), 0);
+    let adaptation = harness.get_by_role_and_label(Role::ComboBox, "Adaptation");
+    assert_eq!(
+        adaptation.accesskit_node().value().as_deref(),
+        Some("CAT16 (CIECAM16)")
+    );
+    let illuminant = harness.get_by_role_and_label(Role::ComboBox, "Illuminant");
+    assert_eq!(
+        illuminant.accesskit_node().value().as_deref(),
+        Some("D (daylight)")
+    );
+    harness.get_by_role_and_label(Role::Slider, "Illuminant temperature");
+    for hidden in ["Illuminant hue", "Illuminant chroma"] {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Slider, hidden)
+                .is_none(),
+            "{hidden} with daylight"
+        );
+    }
+    harness.get_by_role_and_label(Role::Slider, "Gamut compression");
+    harness.get_by_role_and_label(Role::Switch, "Clip negative RGB from gamut");
+    let mapping = harness.get_by_role_and_label(Role::Button, "Area colour mapping");
+    assert_eq!(mapping.accesskit_node().data().is_expanded(), Some(false));
+    harness.get_by_role_and_label(Role::Button, CHECKER);
+    let tabs = [
+        ("R", "Red"),
+        ("G", "Green"),
+        ("B", "Blue"),
+        ("Colourfulness", "Colourfulness"),
+        ("Brightness", "Brightness"),
+        ("Grey", "Grey"),
+    ];
+    for (i, (tab, rows)) in tabs.into_iter().enumerate() {
+        let node = harness.get_by_role_and_label(Role::Tab, tab);
+        assert!(!node.accesskit_node().is_disabled(), "{tab}");
+        node.click();
+        harness.run();
+        harness.run();
+        assert_eq!(
+            harness.state().panels.tab("channelmixerrgb"),
+            i + 1,
+            "{tab}"
+        );
+        assert!(
+            harness
+                .query_by_role_and_label(Role::ComboBox, "Adaptation")
+                .is_none(),
+            "the CAT tab's rows under {tab}"
+        );
+        // Its own rows, darktable's page: Input R, G and B, then Normalise channels.
+        for input in ["R", "G", "B"] {
+            let slider = format!("{rows}, input {input}");
+            harness.get_by_role_and_label(Role::Slider, &slider);
+        }
+        let normalise = format!("{rows}, normalise channels");
+        harness.get_by_role_and_label(Role::Switch, &normalise);
+        // Every other tab's rows are out of sight.
+        for (_, other) in tabs.iter().filter(|(_, other)| *other != rows) {
+            let slider = format!("{other}, input R");
+            assert!(
+                harness
+                    .query_by_role_and_label(Role::Slider, &slider)
+                    .is_none(),
+                "{slider} under {tab}"
+            );
+        }
+        // The colour checker under it, closed at first, as darktable's section.
+        let group = harness.get_by_role_and_label(Role::Button, CHECKER);
+        assert_eq!(group.accesskit_node().data().is_expanded(), Some(false));
+    }
+    assert!(
+        harness
+            .state()
+            .changes
+            .iter()
+            .all(|change| matches!(change, Change::Tab { .. })),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+#[test]
+fn rgb_primaries_draws_darktable_s_eight_sliders_in_order() {
+    let tool: &'static dyn ProcessingTool = &RgbPrimaries;
+    let mut state = untouched(tool);
+    set(
+        &mut state,
+        "red_hue",
+        ControlValue::Number(9.5),
+        Some(Mark::Kept),
+    );
+    let purity = ControlValue::Number(-15.7);
+    set(&mut state, "red_purity", purity, Some(Mark::Kept));
+    let mut harness = panel(tool, state);
+    harness.run();
+    // One untitled tab, so no tab strip.
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    let names = [
+        "Red hue",
+        "Red purity",
+        "Green hue",
+        "Green purity",
+        "Blue hue",
+        "Blue purity",
+        "Tint hue",
+        "Tint purity",
+    ];
+    let tops: Vec<f32> = names
+        .iter()
+        .map(|name| {
+            harness
+                .get_by_role_and_label(Role::Slider, name)
+                .rect()
+                .top()
+        })
+        .collect();
+    assert!(tops.is_sorted(), "{tops:?}");
+    // Each value as darktable's slider shows it: one decimal, a primary's purity less
+    // 100, signed while its range spans zero, zero as "+0.0", as the tint's purity's,
+    // from 0, does not.
+    for (name, value) in [
+        ("Red hue", "+9.5°"),
+        ("Red purity", "−15.7%"),
+        ("Green purity", "+0.0%"),
+        ("Tint hue", "+0.0°"),
+        ("Tint purity", "0.0%"),
+    ] {
+        let row = harness.get_by_role_and_label(Role::Slider, name);
+        assert_eq!(
+            row.accesskit_node().value().as_deref(),
+            Some(value),
+            "{name}"
+        );
+    }
+    assert!(harness.state().changes.is_empty());
+}
+
+#[test]
+fn vignetting_draws_darktable_s_page_in_order() {
+    let mut harness = vignetting(untouched(&Vignetting));
+    harness.run();
+    // One untitled tab, so no tab strip.
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    let top = |name: &str, role: Role| harness.get_by_role_and_label(role, name).rect().top();
+    let tops: Vec<f32> = VIGNETTING
+        .iter()
+        .map(|&(name, role)| top(name, role))
+        .collect();
+    assert!(tops.is_sorted(), "{tops:?}");
+    // darktable's "position / form" after the strengths, a plain group holding the rest.
+    let group = harness.get_by_role_and_label(Role::Group, "Position / form");
+    let label = group.rect().top();
+    assert!(tops[3] < label && label < tops[4], "{label} among {tops:?}");
+    group.get_by_role_and_label(Role::ComboBox, "Dithering");
+    // Each value as darktable's slider writes it, with its digits, in the page's
+    // order; brightness and saturation at darktable's −0.5, signed as their ranges span
+    // zero, as the centres' do. The radii are in percent, the rest numbers.
+    let mut values: Vec<(f32, String)> = harness
+        .get_all_by_role(Role::Slider)
+        .map(|node| {
+            let value = node.accesskit_node().value().unwrap_or_default();
+            (node.rect().top(), value)
+        })
+        .collect();
+    values.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let values: Vec<&str> = values.iter().map(|(_, value)| value.as_str()).collect();
+    assert_eq!(
+        values,
+        [
+            "80.00%", "50.00%", "−0.500", "−0.500", "+0.000", "+0.000", "1.00", "1.000"
+        ]
+    );
+    assert_eq!(heard(&harness, "Fall-off start").as_deref(), Some("80.00%"));
+    assert_eq!(
+        heard(&harness, "Fall-off radius").as_deref(),
+        Some("50.00%")
+    );
+    let dithering = harness.get_by_role_and_label(Role::ComboBox, "Dithering");
+    assert_eq!(dithering.accesskit_node().value().as_deref(), Some("Off"));
+    assert!(harness.state().changes.is_empty());
+}
+
+#[test]
+fn vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on() {
+    const RATIO: &str = "Width/height ratio";
+    let at = ControlValue::Number(1.5);
+    let reported = |autoratio: bool| {
+        let mut state = untouched(&Vignetting);
+        set(&mut state, "whratio", at.clone(), Some(Mark::Kept));
+        let mark = autoratio.then_some(Mark::Kept);
+        set(&mut state, "autoratio", ControlValue::Bool(autoratio), mark);
+        report_availability(&Vignetting, &mut state);
+        state
+    };
+    let ratio = |harness: &Harness<'_, Panel>| {
+        let row = harness.get_by_role_and_label(Role::Slider, RATIO);
+        let shown = control(&harness.state().state, "whratio")
+            .unwrap()
+            .value
+            .clone();
+        let node = row.accesskit_node();
+        (node.is_disabled(), node.numeric_value(), shown)
+    };
+    let toggle = |harness: &mut Harness<'static, Panel>| {
+        harness
+            .get_by_role_and_label(Role::Switch, "Automatic ratio")
+            .click();
+        harness.run();
+    };
+    let mut harness = vignetting(reported(false));
+    harness.run();
+    assert_eq!(ratio(&harness), (false, Some(1.5), at.clone()));
+    // Automatic ratio on: while the change is pending, the ratio is disabled at once,
+    // keeping its value, and so after the session's report.
+    toggle(&mut harness);
+    let autoratio = |on| Change::Set {
+        tool: "vignette",
+        control: "autoratio",
+        value: ControlValue::Bool(on),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [autoratio(true)]);
+    assert_eq!(ratio(&harness), (true, Some(1.5), at.clone()));
+    harness.state_mut().state = reported(true);
+    harness.run();
+    assert_eq!(ratio(&harness), (true, Some(1.5), at.clone()));
+    // Disabled, it takes no change.
+    drag(&mut harness, RATIO, 0.25);
+    harness.get_by_role_and_label(Role::Slider, RATIO).focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(harness.state().changes.len(), 1);
+    // Off again: live at once, its value as it was.
+    toggle(&mut harness);
+    assert_eq!(harness.state().changes, [autoratio(true), autoratio(false)]);
+    assert_eq!(ratio(&harness), (false, Some(1.5), at));
+}
+
+/// Demosaic's page as darktable's `gui_changed` shows it for the photo's method, each
+/// row with its value, by its full name: on a Bayer raw, RCD, colour smoothing, match
+/// greens and capture sharpen; on an X-Trans raw, Markesteijn 1-pass and the same but
+/// match greens. The method is live and lists the sensor's methods alone, as the
+/// session reports them (decision 30), the unported disabled: a Bayer raw's PPG, never
+/// an X-Trans raw's VNG, and the reverse. Capture sharpen, not ported, is disabled,
+/// and, off, hides its group.
+#[test]
+fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
+    let bayer = testing::image();
+    let mut x_trans = testing::image();
+    x_trans.camera.as_mut().unwrap().cfa = Some(apertrust_plugin::Pattern {
+        width: 6,
+        height: 6,
+        values: vec![
+            1, 1, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 2, 0, 1, 0, 2, 1, 1, 1, 2, 1, 1, 0, 1, 1, 0, 1, 1,
+            2, 0, 2, 1, 2, 0, 1,
+        ],
+    });
+    let rows = |photo: &ImageContext, listed: &str, unlisted: &str| {
+        let mut state = untouched(&Demosaic);
+        let defaults = Demosaic.defaults(photo);
+        let shown = state
+            .controls
+            .iter_mut()
+            .find(|c| c.control == "demosaicing_method")
+            .unwrap();
+        // The photo's method and options, as the session reports them.
+        shown.value = defaults.get("demosaicing_method").unwrap().clone();
+        shown.default = shown.value.clone();
+        shown.options = Demosaic.options("demosaicing_method", photo);
+        let mut harness = panel(&Demosaic, state);
+        harness.set_size(egui::vec2(400.0, 400.0));
+        harness.run();
+        assert!(harness.query_by_role(Role::Tab).is_none());
+        assert!(harness.query_by_label("Capture sharpen controls").is_none());
+        let mut rows: Vec<(f32, String, Option<String>, bool)> = harness
+            .get_all_by_role(Role::ComboBox)
+            .chain(harness.get_all_by_role(Role::Switch))
+            .map(|node| {
+                let n = node.accesskit_node();
+                let name = n.label().unwrap_or_default();
+                (node.rect().top(), name, n.value(), n.is_disabled())
+            })
+            .collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // The list holds the sensor's methods, the unported disabled.
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Demosaicing method")
+            .click();
+        harness.run();
+        assert!(harness.get_by_label(listed).accesskit_node().is_disabled());
+        assert!(harness.query_by_label(unlisted).is_none());
+        assert!(harness.state().changes.is_empty());
+        rows.into_iter()
+            .map(|(_, name, value, disabled)| (name, value, disabled))
+            .collect::<Vec<_>>()
+    };
+    let row = |name: &str, value: Option<&str>, disabled| {
+        (name.to_owned(), value.map(str::to_owned), disabled)
+    };
+    let colour_smoothing = row("Colour smoothing", Some("Disabled"), false);
+    let capture = row("Capture sharpen", None, true);
+    assert_eq!(
+        rows(&bayer, "PPG", "VNG"),
+        [
+            row("Demosaicing method", Some("RCD"), false),
+            colour_smoothing.clone(),
+            row("Match greens", Some("Disabled"), false),
+            capture.clone(),
+        ]
+    );
+    assert_eq!(
+        rows(&x_trans, "VNG", "PPG"),
+        [
+            row("Demosaicing method", Some("Markesteijn 1-pass"), false),
+            colour_smoothing,
+            capture,
+        ]
+    );
+
+    // A Bayer raw whose edit, from an X-Trans raw's, holds Markesteijn 1-pass: shown
+    // chosen, described as not available for this photo, last in the list and
+    // disabled, its rows following it as stored (decision 30; Gaps 2).
+    let mut state = untouched(&Demosaic);
+    let shown = state
+        .controls
+        .iter_mut()
+        .find(|c| c.control == "demosaicing_method")
+        .unwrap();
+    let markesteijn = Demosaic.defaults(&x_trans);
+    shown.value = markesteijn.get("demosaicing_method").unwrap().clone();
+    shown.options = Demosaic.options("demosaicing_method", &bayer);
+    let mut harness = panel(&Demosaic, state);
+    harness.set_size(egui::vec2(400.0, 400.0));
+    harness.run();
+    let method = harness.get_by_role_and_label(Role::ComboBox, "Demosaicing method");
+    let node = method.accesskit_node();
+    assert_eq!(node.value().as_deref(), Some("Markesteijn 1-pass"));
+    assert_eq!(
+        node.description().as_deref(),
+        Some("Not available for this photo")
+    );
+    assert!(harness.query_by_label("Match greens").is_none());
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Demosaicing method")
+        .click();
+    harness.run();
+    let stored = harness.get_by_label("Markesteijn 1-pass");
+    assert!(stored.accesskit_node().is_disabled());
+    let last = harness
+        .get_by_label("Photosite colour (debug)")
+        .rect()
+        .top();
+    assert!(stored.rect().top() > last);
+}
+
+/// Output colour profile's page as darktable's `gui_init` draws it: Export profile
+/// alone, by its full name, at sRGB (web-safe), with no tab strip. It is drawn
+/// disabled, as sRGB is the only profile an edit can choose until the display path
+/// converts from the edit's profile (decision 26).
+#[test]
+fn output_colour_profile_draws_export_profile_at_srgb_disabled() {
+    let mut harness = panel(&OutputColourProfile, untouched(&OutputColourProfile));
+    harness.run();
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    let rows: Vec<(String, Option<String>, bool)> = harness
+        .get_all_by_role(Role::ComboBox)
+        .map(|node| {
+            let n = node.accesskit_node();
+            (n.label().unwrap_or_default(), n.value(), n.is_disabled())
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [(
+            "Export profile".to_owned(),
+            Some("sRGB (web-safe)".to_owned()),
+            true
+        )]
+    );
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+}
+
+/// Input colour profile's page as darktable's `gui_init` draws it: Input profile,
+/// Working profile and Gamut clipping, by their full names, with no tab strip, on a
+/// colour raw at the standard colour matrix. Working profile, porting its default
+/// alone, is drawn disabled; Input profile's list holds the photo's matrix and
+/// darktable's fifteen built-in profiles, the thirteen not ported disabled, and
+/// choosing a linear one sends it; Gamut clipping's five are all enabled, and choosing
+/// one sends it.
+#[test]
+fn input_colour_profile_draws_darktable_s_three_lists() {
+    let mut harness = panel(&InputColourProfile, untouched(&InputColourProfile));
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    let rows: Vec<(String, Option<String>, bool)> = harness
+        .get_all_by_role(Role::ComboBox)
+        .map(|node| {
+            let n = node.accesskit_node();
+            (n.label().unwrap_or_default(), n.value(), n.is_disabled())
+        })
+        .collect();
+    let row =
+        |name: &str, value: &str, disabled| (name.to_owned(), Some(value.to_owned()), disabled);
+    assert_eq!(
+        rows,
+        [
+            row("Input profile", "Standard colour matrix", false),
+            row("Working profile", "Linear Rec2020 RGB", true),
+            row("Gamut clipping", "Off", false),
+        ]
+    );
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Input profile")
+        .click();
+    harness.run();
+    assert!(harness.query_by_label("Embedded matrix").is_none());
+    for (option, disabled) in [
+        ("sRGB", true),
+        ("Linear XYZ", true),
+        ("BRG (for testing)", true),
+        ("Linear Rec709 RGB", false),
+    ] {
+        let node = harness.get_by_label(option);
+        assert_eq!(node.accesskit_node().is_disabled(), disabled, "{option}");
+    }
+    assert!(harness.state().changes.is_empty());
+    harness.get_by_label("Linear Rec709 RGB").click();
+    harness.run();
+    let lin_rec709 = apertrust_tools::processing::input_colour_profile::INPUT_PROFILES
+        .iter()
+        .position(|&p| p == "lin_rec709")
+        .unwrap();
+    let chosen = Change::Set {
+        tool: "colorin",
+        control: "type",
+        value: ControlValue::Choice(lin_rec709 as u32),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, std::slice::from_ref(&chosen));
+    // The disabled row sends nothing.
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Working profile")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().changes, std::slice::from_ref(&chosen));
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Gamut clipping")
+        .click();
+    harness.run();
+    for option in [
+        "sRGB",
+        "Adobe RGB (compatible)",
+        "Linear Rec709 RGB",
+        "Linear Rec2020 RGB",
+    ] {
+        let node = harness.get_by_label(option);
+        assert!(!node.accesskit_node().is_disabled(), "{option}");
+    }
+    harness.get_by_label("Adobe RGB (compatible)").click();
+    harness.run();
+    let clipped = Change::Set {
+        tool: "colorin",
+        control: "normalize",
+        value: ControlValue::Choice(2),
+        done: true,
+    };
+    assert_eq!(harness.state().changes, [chosen, clipped]);
+}
+
+/// Input colour profile's page, then its Input profile list open, in the dark theme.
+#[test]
+fn input_colour_profile_in_the_dark_theme() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    let state = untouched(&InputColourProfile);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(320.0, 560.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let groups = |_: &str| GROUP_OPEN;
+            section(
+                ui,
+                &InputColourProfile,
+                &state,
+                Head {
+                    open: true,
+                    ..Head::default()
+                },
+                &Panels::default(),
+                &groups,
+                true,
+                None,
+                &Pickers::NONE,
+            );
+        });
+    harness.run();
+    harness.snapshot("input-colour-profile");
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Input profile")
+        .click();
+    harness.run();
+    harness.snapshot("input-colour-profile-list");
+    results.extend_harness(&mut harness);
+}
+
+/// AgX's page as darktable draws it: on Settings, Read exposure drawn disabled until
+/// what it runs is built, dynamic range scaling live, and the three collapsible groups, Show curve disabled, Advanced curve
+/// parameters showing the gamma only while the pivot is not kept on the diagonal; on
+/// Primaries, while adjustments are on, Reset primaries' menu button, and the primaries
+/// before tone mapping, Reverse all with Set from above at its end, which runs on the
+/// values shown and is disabled at once as Reverse all turns on, and while Reverse all
+/// is off the purity boosts after it.
+#[test]
+fn agx_draws_darktable_s_page_its_actions_disabled() {
+    let mut harness = panel(&Agx, untouched(&Agx));
+    harness.set_size(egui::vec2(400.0, 1600.0));
+    harness.run();
+    let tabs: Vec<String> = harness
+        .get_all_by_role(Role::Tab)
+        .map(|tab| tab.accesskit_node().label().unwrap_or_default())
+        .collect();
+    assert_eq!(tabs, ["Settings", "Primaries"]);
+    let disabled = |harness: &Harness<'_, Panel>, role, label: &str| {
+        harness
+            .get_by_role_and_label(role, label)
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(!disabled(&harness, Role::Button, "Read exposure"));
+    assert!(!disabled(&harness, Role::Slider, "Dynamic range scaling"));
+    assert!(!disabled(&harness, Role::Slider, "White relative exposure"));
+    assert!(!disabled(&harness, Role::Slider, "Pivot relative exposure"));
+    for group in ["Advanced curve parameters", "Look"] {
+        assert!(!disabled(&harness, Role::Button, group), "{group}");
+    }
+    // Show curve has nothing behind it yet, so it is disabled, as a tab with no rows.
+    assert!(disabled(&harness, Role::Button, "Show curve"));
+    assert!(harness.query_by_label("Curve y gamma").is_none());
+
+    // Kept open by the shell, Show curve stays closed; the advanced parameters open.
+    for group in ["show_curve", "advanced_curve_parameters"] {
+        harness.state_mut().groups.insert(group, true);
+    }
+    harness.run();
+    let show_curve = harness.get_by_role_and_label(Role::Button, "Show curve");
+    assert_eq!(
+        show_curve.accesskit_node().data().is_expanded(),
+        Some(false)
+    );
+    assert!(harness.query_by_label("Curve y gamma").is_some());
+    set(
+        &mut harness.state_mut().state,
+        "auto_gamma",
+        ControlValue::Bool(true),
+        None,
+    );
+    harness.run();
+    assert!(harness.query_by_label("Curve y gamma").is_none());
+
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "agx",
+        tab: 1,
+    });
+    harness.run();
+    assert!(!disabled(&harness, Role::Button, "Reset primaries"));
+    assert!(!disabled(&harness, Role::Button, "Set from above"));
+    assert!(harness.query_by_label("Red attenuation").is_some());
+    assert!(harness.query_by_label("Red purity boost").is_some());
+    harness
+        .get_by_role_and_label(Role::Button, "Set from above")
+        .click();
+    harness.run();
+    let pressed = harness.state().changes.last();
+    assert!(
+        matches!(
+            pressed,
+            Some(Change::Action {
+                tool: "agx",
+                action: "set_from_above",
+                ..
+            })
+        ),
+        "{pressed:?}"
+    );
+    // Reverse all on: Set from above is disabled at once, on the change pending.
+    harness
+        .get_by_role_and_label(Role::Switch, "Reverse all")
+        .click();
+    harness.run();
+    assert!(harness.query_by_label("Red purity boost").is_none());
+    assert!(disabled(&harness, Role::Button, "Set from above"));
+    let state = &harness.state().state;
+    let shown = state.actions.iter().find(|a| a.id == "set_from_above");
+    assert_eq!(shown.map(|a| a.available), Some(false));
+    // So is its registry action, as the mirror shows the change pending.
+    let mirrored = crate::actions::tool_action_bits(std::slice::from_ref(state));
+    let at = (crate::actions::tool_actions().iter())
+        .position(|a| a.id.0 == "tool-agx-set_from_above")
+        .unwrap();
+    assert_eq!(mirrored & (1 << at), 0);
+    set(
+        &mut harness.state_mut().state,
+        "disable_primaries_adjustments",
+        ControlValue::Bool(true),
+        None,
+    );
+    harness.run();
+    for gone in ["Red attenuation", "Reset primaries", "Set from above"] {
+        assert!(harness.query_by_label(gone).is_none(), "{gone}");
+    }
+    assert!(harness.state().changes.iter().all(|change| matches!(
+        change,
+        Change::Tab { .. } | Change::Group { .. } | Change::Action { .. } | Change::Set { .. }
+    )));
+}
+
+/// Every slider row of every built tool, at either end of its range, in each
+/// language and the pseudo-locale, at the Tools panel's narrowest: its value is drawn
+/// whole, with its unit, as darktable writes it and as screen readers hear it, 5 points
+/// from the row's end, the widest, the tone equalizer's Edges refinement/feathering at
+/// its top, "10000.00", included, never elided; the label, cut where the line has no
+/// room for it, ends before it (decision 42: the label is cut, never the value). A
+/// galley's text is the whole of it either way, so what was cut is its `elided`.
+#[test]
+fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
+    let t = Theme::default();
+    let content = 240.0 - 2.0 * t.spacing.l;
+    let end = t.spacing.xs + t.shape.hairline;
+    for locale in [Locale::EnGb, Locale::Uk, Locale::Pl, Locale::Pseudo] {
+        let mut cut = 0;
+        for at_max in [false, true] {
+            let states: Vec<(&'static dyn ProcessingTool, ToolState)> = apertrust_tools::TOOLS
+                .iter()
+                .map(|&tool| {
+                    let mut state = untouched(tool);
+                    for shown in &mut state.controls {
+                        shown.available = true;
+                    }
+                    for control in tool.definition().controls {
+                        if let ControlKind::Number { min, max, .. } = control.kind {
+                            let value = if at_max { max } else { min };
+                            set(&mut state, control.id, ControlValue::Number(value), None);
+                        }
+                    }
+                    (tool, state)
+                })
+                .collect();
+            let rows: usize = states
+                .iter()
+                .map(|(tool, _)| sliders(tool.definition()).len())
+                .sum();
+            let height = rows as f32 * t.sizes.slider_row + 40.0;
+            let mut harness = Harness::builder()
+                .with_size(egui::vec2(content, height))
+                .with_context_setup(move |ctx| {
+                    apertrust_ui::install(ctx, Theme::default());
+                    apertrust_ui::set_locale(ctx, locale);
+                })
+                .build_ui(move |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let words = translator(ui.ctx());
+                    for (tool, state) in &states {
+                        let definition = tool.definition();
+                        let groups = |_: &str| GROUP_OPEN;
+                        let page = Page {
+                            words: &words,
+                            tool: *tool,
+                            state,
+                            editable: true,
+                            groups: &groups,
+                            pickers: &Pickers::NONE,
+                            controls: Default::default(),
+                        };
+                        ui.push_id(definition.tool.id, |ui| {
+                            for slider in sliders(definition) {
+                                let mut changes = Vec::new();
+                                slider_row(ui, &page, slider, &mut changes);
+                            }
+                        });
+                    }
+                });
+            harness.run();
+            let texts: Vec<(String, egui::Rect, bool)> = harness
+                .output()
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(shape) => Some((
+                        shape.galley.text().to_owned(),
+                        shape.galley.rect.translate(shape.pos.to_vec2()),
+                        shape.galley.elided,
+                    )),
+                    _ => None,
+                })
+                .collect();
+            let tracks: Vec<(egui::Rect, String)> = harness
+                .get_all_by_role(Role::Slider)
+                .map(|node| {
+                    let value = node.accesskit_node().value().unwrap_or_default();
+                    (node.rect(), value)
+                })
+                .collect();
+            assert_eq!(tracks.len(), rows, "{locale:?}: a track a row");
+            for (strip, heard) in tracks {
+                // The top line's texts, over the strip.
+                let middle = strip.top() - t.sizes.field / 2.0;
+                let line: Vec<&(String, egui::Rect, bool)> = texts
+                    .iter()
+                    .filter(|(_, rect, _)| {
+                        (rect.center().y - middle).abs() < 2.0
+                            && rect.left() >= strip.left() - 0.5
+                            && rect.right() <= strip.right() + 0.5
+                    })
+                    .collect();
+                let (value, at, elided) = line
+                    .iter()
+                    .max_by(|a, b| a.1.right().total_cmp(&b.1.right()))
+                    .copied()
+                    .unwrap_or_else(|| panic!("{locale:?}: {heard} is drawn"));
+                assert_eq!(value, &heard, "{locale:?}: drawn as screen readers hear it");
+                assert!(!elided, "{locale:?}: {value} cut");
+                assert!(
+                    (at.right() - (strip.right() - end)).abs() < 0.5,
+                    "{locale:?}: {value} ends at {at:?} in {strip:?}"
+                );
+                for (label, rect, elided) in &line {
+                    if rect.right() < at.right() {
+                        assert!(
+                            rect.right() <= at.left() + 0.5,
+                            "{locale:?}: {label} runs into {value}"
+                        );
+                        cut += usize::from(*elided);
+                    }
+                }
+            }
+            // The widest value, whole.
+            let top = match locale {
+                Locale::EnGb | Locale::Pseudo => "10000.00",
+                _ => "10000,00",
+            };
+            assert_eq!(
+                at_max,
+                texts.iter().any(|(text, _, _)| text == top),
+                "{locale:?}"
+            );
+        }
+        // At 240 points some labels give way, so the cut is seen, not assumed.
+        assert!(cut > 0, "{locale:?}: no label cut");
+    }
+}
+
+/// The slider rows a definition draws, each control once, in its tabs, groups and
+/// modes.
+fn sliders(definition: &ProcessingDefinition) -> Vec<&Slider> {
+    let mut seen = Vec::new();
+    definition
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider)
+                if definition.control(slider.control).is_some()
+                    && !seen.contains(&slider.control) =>
+            {
+                seen.push(slider.control);
+                Some(slider)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The tone equalizer's mask display, under every tab.
+const MASK_DISPLAY: &str = "Display exposure mask";
+
+/// The rows darktable shows only with a mask filter, in its order.
+const FILTER_ROWS: [&str; 4] = [
+    "Filter diffusion",
+    "Smoothing diameter",
+    "Edges refinement/feathering",
+    "Mask quantisation",
+];
+
+/// The tops of the sliders named, which must all be drawn.
+fn tops(harness: &Harness<'_, Panel>, names: &[&str]) -> Vec<f32> {
+    names
+        .iter()
+        .map(|name| {
+            harness
+                .get_by_role_and_label(Role::Slider, name)
+                .rect()
+                .top()
+        })
+        .collect()
+}
+
+#[test]
+fn the_tone_equalizer_draws_darktable_s_three_tabs_and_the_mask_display_under_each() {
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.run();
+    let tabs: [(&str, &[&str]); 3] = [
+        (
+            "Simple",
+            &[
+                "−8 EV, blacks",
+                "−7 EV, deep shadows",
+                "−6 EV, shadows",
+                "−5 EV, light shadows",
+                "−4 EV, mid-tones",
+                "−3 EV, dark highlights",
+                "−2 EV, highlights",
+                "−1 EV, whites",
+                "+0 EV, speculars",
+            ],
+        ),
+        (
+            "Advanced",
+            &[
+                "Curve smoothing",
+                "Mask exposure compensation",
+                "Mask contrast compensation",
+            ],
+        ),
+        ("Masking", &FILTER_ROWS),
+    ];
+    for (i, (tab, sliders)) in tabs.into_iter().enumerate() {
+        let node = harness.get_by_role_and_label(Role::Tab, tab);
+        assert!(!node.accesskit_node().is_disabled(), "{tab}");
+        node.click();
+        harness.run();
+        harness.run();
+        assert_eq!(harness.state().panels.tab("toneequal"), i, "{tab}");
+        // darktable's rows, in its order, and none of the other tabs'; but on Advanced,
+        // its graph of the bands first, its nodes the bands.
+        let tops = tops(&harness, sliders);
+        assert!(tops.is_sorted(), "{tab}: {tops:?}");
+        let graph = harness.query_by_role_and_label(Role::Group, GRAPH);
+        assert_eq!(graph.is_some(), tab == "Advanced", "{tab}");
+        if let Some(graph) = graph {
+            assert!(graph.rect().bottom() <= tops[0], "{tab}");
+        }
+        for (other_tab, other) in tabs.iter().filter(|(other, _)| *other != tab) {
+            if tab == "Advanced" && *other_tab == "Simple" {
+                continue;
+            }
+            assert!(
+                harness
+                    .query_by_role_and_label(Role::Slider, other[0])
+                    .is_none(),
+                "{} under {tab}",
+                other[0]
+            );
+        }
+        // The mask's display after them, drawn disabled until the mask preview comes.
+        let mask = harness.get_by_role_and_label(Role::Switch, MASK_DISPLAY);
+        assert!(mask.accesskit_node().is_disabled(), "{tab}");
+        let last = harness
+            .get_by_role_and_label(Role::Slider, sliders[sliders.len() - 1])
+            .rect();
+        assert!(mask.rect().top() >= last.bottom(), "{tab}");
+    }
+    // Each value as darktable's slider shows it: with its unit, or a number alone.
+    for (name, value) in [
+        ("Filter diffusion", 1.0),
+        ("Edges refinement/feathering", 1.0),
+    ] {
+        let row = harness.get_by_role_and_label(Role::Slider, name);
+        assert_eq!(row.accesskit_node().numeric_value(), Some(value), "{name}");
+    }
+    for (name, value) in [
+        ("Smoothing diameter", "5.00%"),
+        ("Mask quantisation", "0.00 EV"),
+    ] {
+        let row = harness.get_by_role_and_label(Role::Slider, name);
+        assert_eq!(
+            row.accesskit_node().value().as_deref(),
+            Some(value),
+            "{name}"
+        );
+    }
+    for (name, value) in [
+        ("Luminance estimator", "RGB euclidean norm"),
+        ("Preserve details", "EIGF"),
+    ] {
+        let row = harness.get_by_role_and_label(Role::ComboBox, name);
+        assert_eq!(
+            row.accesskit_node().value().as_deref(),
+            Some(value),
+            "{name}"
+        );
+    }
+    assert!(
+        harness
+            .state()
+            .changes
+            .iter()
+            .all(|change| matches!(change, Change::Tab { .. })),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+#[test]
+fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Masking").click();
+    harness.run();
+    harness.run();
+    // EIGF, darktable's default: the filter's rows show.
+    tops(&harness, &FILTER_ROWS);
+    let choose = |harness: &mut Harness<'_, Panel>, option: &str| {
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Preserve details")
+            .click();
+        harness.run();
+        harness.get_by_label(option).click();
+        harness.run();
+        harness.run();
+    };
+    // No filter: they hide, as darktable hides them.
+    choose(&mut harness, "No");
+    for name in FILTER_ROWS {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Slider, name)
+                .is_none(),
+            "{name} without a filter"
+        );
+    }
+    harness.get_by_role_and_label(Role::Switch, MASK_DISPLAY);
+    // The guided filters are listed but not ported, so drawn disabled; Averaged EIGF,
+    // a filter, brings the rows back.
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Preserve details")
+        .click();
+    harness.run();
+    for option in ["Averaged guided filter", "Guided filter"] {
+        let node = harness.get_by_label(option);
+        assert!(node.accesskit_node().is_disabled(), "{option}");
+    }
+    harness.get_by_label("Averaged EIGF").click();
+    harness.run();
+    harness.run();
+    tops(&harness, &FILTER_ROWS);
+    // The Advanced tab's contrast compensation follows the filter too: shown with EIGF,
+    // as at first, but not with its averaged form, as darktable shows it.
+    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::Slider, "Mask exposure compensation");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Mask contrast compensation")
+            .is_none()
+    );
+    let details = |option| Change::Set {
+        tool: "toneequal",
+        control: "details",
+        value: ControlValue::Choice(option),
+        done: true,
+    };
+    let sets: Vec<&Change> = harness
+        .state()
+        .changes
+        .iter()
+        .filter(|change| matches!(change, Change::Set { .. }))
+        .collect();
+    assert_eq!(sets, [&details(0), &details(3)]);
+}
+
+/// Exposure's section as a photographer meets it, in every theme and the
+/// pseudo-locale: open with Exposure kept on a photo whose camera rows act, each with
+/// its value after its label, open with Black level correction set on the sample
+/// photo, which hides them, and closed. Picker target is drawn disabled at Middle
+/// grey, its pick not drawn here. What is not ported is disabled, as the session
+/// reports it.
+fn photograph(which: Builtin, locale: Locale, name: &str) {
+    let mut kept = untouched(&Exposure);
+    on_photo(&Exposure, &mut kept, &camera_photo());
+    set(
+        &mut kept,
+        "exposure",
+        ControlValue::Number(0.42),
+        Some(Mark::Kept),
+    );
+    let definition = Exposure.definition();
+    for control in &mut kept.controls {
+        control.available = definition
+            .control(control.control)
+            .is_some_and(|found| !found.unported);
+    }
+    let mut black = kept.clone();
+    set(
+        &mut black,
+        "black_level",
+        ControlValue::Number(0.01),
+        Some(Mark::Kept),
+    );
+    on_photo(&Exposure, &mut black, &testing::image());
+    let panels = [Panels::default(), Panels::default(), Panels::default()];
+
+    let states = [kept.clone(), black, kept];
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 620.0))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(which));
+            apertrust_ui::set_locale(ctx, locale);
+        })
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (i, (state, panels)) in states.iter().zip(&panels).enumerate() {
+                let open = i < 2;
+                let groups = |_: &str| false;
+                ui.push_id(i, |ui| {
+                    section(
+                        ui,
+                        &Exposure,
+                        state,
+                        Head {
+                            open,
+                            ..Head::default()
+                        },
+                        panels,
+                        &groups,
+                        true,
+                        None,
+                        &Pickers::NONE,
+                    )
+                });
+            }
+        });
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn exposure_in_the_dark_theme() {
+    photograph(Builtin::Dark, Locale::EnGb, "exposure-dark");
+}
+
+#[test]
+fn exposure_in_the_grey_theme() {
+    photograph(Builtin::Grey, Locale::EnGb, "exposure-grey");
+}
+
+#[test]
+fn exposure_in_the_light_theme() {
+    photograph(Builtin::Light, Locale::EnGb, "exposure-light");
+}
+
+#[test]
+fn exposure_in_the_high_contrast_theme() {
+    photograph(
+        Builtin::HighContrast,
+        Locale::EnGb,
+        "exposure-high-contrast",
+    );
+}
+
+#[test]
+fn exposure_in_the_pseudo_locale() {
+    photograph(Builtin::Dark, Locale::Pseudo, "exposure-pseudo");
+}
+
+/// Exposure's automatic mode as the board draws it (decision 88), open, one under
+/// another: on a raw with the exposure it computed; on an image that is not a raw
+/// holding Manual, Manual drawn as chosen and Automatic disabled; and there holding
+/// Automatic, pasted, chosen and disabled with Manual live.
+fn photograph_automatic(which: Builtin, name: &str) {
+    let mut raw = untouched(&Exposure);
+    set(&mut raw, "mode", ControlValue::Choice(1), Some(Mark::Kept));
+    raw.computed = vec![apertrust_engine::session::ComputedState {
+        id: "computed_exposure",
+        value: Some(0.514),
+    }];
+    let states = [raw, not_a_raw(0), not_a_raw(1)];
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 740.0))
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (i, state) in states.iter().enumerate() {
+                ui.push_id(i, |ui| {
+                    section(
+                        ui,
+                        &Exposure,
+                        state,
+                        Head {
+                            open: true,
+                            ..Head::default()
+                        },
+                        &Panels::default(),
+                        &|_: &str| false,
+                        true,
+                        None,
+                        &Pickers::DRAWN,
+                    )
+                });
+            }
+        });
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn exposure_s_automatic_mode_in_the_dark_theme() {
+    photograph_automatic(Builtin::Dark, "exposure-automatic-dark");
+}
+
+#[test]
+fn exposure_s_automatic_mode_in_the_light_theme() {
+    photograph_automatic(Builtin::Light, "exposure-automatic-light");
+}
+
+/// Where a slider's value is drawn: the painted text `value`'s left edge.
+fn value_x(harness: &Harness<'_, impl Sized>, value: &str) -> f32 {
+    fn find(shape: &egui::Shape, value: &str) -> Option<f32> {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| find(s, value)),
+            egui::Shape::Text(text) if text.galley.text() == value => Some(text.pos.x),
+            _ => None,
+        }
+    }
+    (harness.output().shapes.iter())
+        .find_map(|clipped| find(&clipped.shape, value))
+        .unwrap_or_else(|| panic!("no {value}"))
+}
+
+/// Toe power's warning shows at once on a change pending that makes the curve fall
+/// back, its message darktable's, heard as the slider's description, and Shoulder
+/// power's value stays where it was drawn without it; the Settings tab with the toe's
+/// warning on, in each theme.
+#[test]
+fn toe_power_s_warning_follows_a_pending_change() {
+    let mut harness = panel(&Agx, untouched(&Agx));
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    let slider = harness.get_by_role_and_label(Role::Slider, "Toe power");
+    let promise = slider.accesskit_node().description().unwrap_or_default();
+    assert!(promise.starts_with("Contrast in shadows"), "{promise}");
+    let (toe, shoulder) = (value_x(&harness, "1.50"), value_x(&harness, "3.30"));
+    let state = &mut harness.state_mut().state;
+    Pending::Control {
+        tool: "agx",
+        control: "range_black_relative_ev",
+        value: ControlValue::Number(-2.0),
+    }
+    .show(&Agx, state, &testing::image());
+    let warned = |id| state.warnings.iter().any(|w| w.id == id && w.on);
+    assert!(warned("toe") && !warned("shoulder"));
+    harness.run();
+    let slider = harness.get_by_role_and_label(Role::Slider, "Toe power");
+    let message = slider.accesskit_node().description().unwrap_or_default();
+    assert!(
+        message.starts_with("Toe power cannot be applied"),
+        "{message}"
+    );
+    assert_eq!(value_x(&harness, "1.50"), toe);
+    assert_eq!(value_x(&harness, "3.30"), shoulder);
+
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, theme) in THEMES {
+        let mut harness = toned(which);
+        Pending::Control {
+            tool: "agx",
+            control: "range_black_relative_ev",
+            value: ControlValue::Number(-2.0),
+        }
+        .show(&Agx, &mut harness.state_mut().state, &testing::image());
+        harness.run();
+        harness.snapshot(format!("agx-settings-line-{theme}"));
+        results.extend_harness(&mut harness);
+    }
+}

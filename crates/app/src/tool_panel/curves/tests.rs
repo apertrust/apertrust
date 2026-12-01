@@ -1,0 +1,848 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use super::equalizer_curve;
+use crate::mirror::pending::control;
+use crate::testing::tool_panel::{GRAPH, Panel, panel, set, untouched};
+use crate::tool_panel::header::Head;
+use crate::tool_panel::picker_rows::Pickers;
+use crate::tool_panel::processing::section;
+use crate::tool_panel::*;
+use apertrust_plugin::ImageContext;
+use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
+use apertrust_tools::processing::tone_curve::{self, ToneCurve};
+use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
+use apertrust_tools::{ProcessingDefinition, ProcessingTool};
+use apertrust_ui::{Builtin, Locale, Theme, theme};
+use egui::accesskit::Role;
+use egui::{Key, Modifiers, pos2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+/// The Luma curve's plot, less the inset that keeps its points inside it, and where a
+/// value pair lies on it.
+fn plot(harness: &Harness<'_, Panel>) -> egui::Rect {
+    harness
+        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .rect()
+        .shrink(Theme::default().spacing.s)
+}
+
+fn on(plot: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
+    pos2(
+        plot.left() + x * plot.width(),
+        plot.bottom() - y * plot.height(),
+    )
+}
+
+/// The points a change sets on the Luma curve, and whether it ends its gesture.
+fn luma_set(change: &Change) -> (&[[f32; 2]], bool) {
+    match change {
+        Change::Set {
+            tool: "tone_curve",
+            control: "luma_points",
+            value: ControlValue::Points(points),
+            done,
+        } => (points, *done),
+        other => panic!("not the Luma curve's points: {other:?}"),
+    }
+}
+
+fn near(a: [f32; 2], b: [f32; 2]) -> bool {
+    (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01
+}
+
+#[test]
+fn pressing_on_the_curve_adds_a_point_and_dragging_moves_it() {
+    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    harness.run();
+    let plot = plot(&harness);
+    // A press away from the diagonal adds a point there, kept between the ends.
+    let (from, to) = (on(plot, 0.25, 0.45), on(plot, 0.3, 0.6));
+    harness.hover_at(from);
+    harness.run();
+    harness.drag_at(from);
+    harness.run();
+    harness.hover_at(to);
+    harness.run();
+    harness.drop_at(to);
+    harness.run();
+    let changes = &harness.state().changes;
+    // The control holds the points between the ends, which it does not store.
+    let (added, done) = luma_set(&changes[0]);
+    assert!(done, "adding is a step of its own");
+    assert_eq!(added.len(), 1);
+    assert!(near(added[0], [0.25, 0.45]), "{added:?}");
+    // Dragging it on, the same press, moves the new point; its release ends the step.
+    let (moved, done) = luma_set(changes.last().unwrap());
+    assert!(done);
+    assert!(near(moved[0], [0.3, 0.6]), "{moved:?}");
+    assert!(changes[1..changes.len() - 1].iter().all(|c| !luma_set(c).1));
+    // Screen readers hear the points, the ends among them.
+    harness.get_by(|node| {
+        node.role() == Role::ListBoxOption
+            && node
+                .label()
+                .is_some_and(|label| label.starts_with("Point 3:"))
+    });
+}
+
+#[test]
+fn the_curve_s_ends_stay_where_they_are() {
+    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    harness.run();
+    let plot = plot(&harness);
+    // Dragged, with the pointer, and moved, with the keys: nothing is sent. While the
+    // button is down the curve keeps asking to move the end, so the frames are stepped.
+    for (from, to) in [((0.0, 0.0), (0.2, 0.3)), ((1.0, 1.0), (0.8, 0.6))] {
+        let (from, to) = (on(plot, from.0, from.1), on(plot, to.0, to.1));
+        harness.hover_at(from);
+        harness.run();
+        harness.drag_at(from);
+        harness.step();
+        harness.hover_at(to);
+        harness.step();
+        harness.drop_at(to);
+        harness.run();
+    }
+    harness
+        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .focus();
+    harness.run();
+    for key in [Key::Home, Key::End] {
+        harness.key_press(key);
+        harness.run();
+        harness.key_press(Key::ArrowLeft);
+        harness.run();
+        harness.key_press(Key::ArrowDown);
+        harness.run();
+        harness.key_press(Key::Delete);
+        harness.run();
+    }
+    assert!(
+        harness.state().changes.is_empty(),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+#[test]
+fn a_point_on_the_straight_curve_keeps_it_straight() {
+    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .focus();
+    harness.run();
+    // Insert adds a point midway, on the curve drawn: the diagonal itself.
+    harness.key_press(Key::Insert);
+    harness.run();
+    let (added, _) = luma_set(&harness.state().changes[0]);
+    assert_eq!(added.len(), 1);
+    assert!(tone_curve::straight(added), "{added:?}");
+}
+
+#[test]
+fn resetting_the_curve_straightens_it() {
+    let mut state = untouched(&ToneCurve);
+    let bent = ControlValue::Points(vec![[0.25, 0.35]]);
+    set(&mut state, "luma_points", bent.clone(), Some(Mark::Kept));
+    let mut harness = panel(&ToneCurve, state);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Delete);
+    harness.run();
+    let reset = Change::Reset {
+        tool: "tone_curve",
+        control: "luma_points",
+    };
+    assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
+    assert_eq!(
+        control(&harness.state().state, "luma_points")
+            .unwrap()
+            .value,
+        ControlValue::Points(Vec::new())
+    );
+    // The header's reset resets the tool, the curve with it.
+    set(
+        &mut harness.state_mut().state,
+        "luma_points",
+        bent,
+        Some(Mark::Kept),
+    );
+    harness.state_mut().changes.clear();
+    harness.run();
+    harness.get_by_label("Reset Tone curve").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ResetTool { tool: "tone_curve" }]
+    );
+}
+
+/// The tone equalizer's section open on its Advanced tab, its bands at `bands`, and
+/// the graph's frame, less the room its nodes take round it.
+fn advanced(bands: [f32; 9]) -> (Harness<'static, Panel>, egui::Rect) {
+    let mut state = untouched(&ToneEqualizer);
+    for (band, value) in tone_equalizer::BANDS.iter().zip(bands) {
+        if value != 0.0 {
+            set(
+                &mut state,
+                band,
+                ControlValue::Number(value),
+                Some(Mark::Kept),
+            );
+            // A band set turns the switched tool on, as the session reports it.
+            (state.enabled, state.edited) = (true, true);
+        }
+    }
+    let mut harness = panel(&ToneEqualizer, state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
+    harness.run();
+    harness.run();
+    harness.state_mut().changes.clear();
+    let graph = harness
+        .get_by_role_and_label(Role::Group, GRAPH)
+        .rect()
+        .shrink(7.0);
+    (harness, graph)
+}
+
+/// The bands' values the changes set, by band, and whether each set ended its gesture.
+fn bands_set(changes: &[Change]) -> Vec<(&'static str, f32, bool)> {
+    changes
+        .iter()
+        .map(|change| match change {
+            Change::Set {
+                tool: "toneequal",
+                control,
+                value: ControlValue::Number(value),
+                done,
+            } => (*control, *value, *done),
+            other => panic!("not a band's value: {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
+    let (mut harness, graph) = advanced([0.0; 9]);
+    // From the −4 EV node up a quarter of the graph, 1 EV: at darktable's default
+    // smoothing each band rises by e^(−d²/2) of it, d its distance in EV, then, as
+    // darktable's do, settles on the curve those bands give, its correction at each
+    // node, rounded to the two decimals its slider shows: 0.96 where the falloff gives
+    // 1, 0.65 for 0.61, 0.09 for 0.14, 0.04 for 0.01, and the ends, 0.0003, −0.01,
+    // where darktable's projection, restated in f64, gives −0.0098.
+    let from = pos2(graph.center().x, graph.center().y);
+    let to = pos2(from.x, from.y - graph.height() / 4.0);
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    harness.hover_at(to);
+    harness.step();
+    harness.drop_at(to);
+    harness.step();
+    let falloff = [
+        ("noise", -0.01),
+        ("ultra_deep_blacks", 0.04),
+        ("deep_blacks", 0.09),
+        ("blacks", 0.65),
+        ("shadows", 0.96),
+        ("midtones", 0.65),
+        ("highlights", 0.09),
+        ("whites", 0.04),
+        ("speculars", -0.01),
+    ];
+    let moved = |done| -> Vec<(&str, f32, bool)> {
+        falloff
+            .iter()
+            .map(|&(band, value)| (band, value, done))
+            .collect()
+    };
+    // Every change while it moves, then once more on release, the bands' releases sent
+    // as one step, which takes in the drag (decision 31).
+    let changes = &harness.state().changes;
+    assert_eq!(bands_set(&changes[..9]), moved(false));
+    let [Change::Step(released)] = &changes[9..] else {
+        panic!("the release as one step: {changes:?}");
+    };
+    assert_eq!(bands_set(released), moved(true));
+    // The mirror shows them at once, the slider rows of the Simple tab as well.
+    let shown = control(&harness.state().state, "shadows").unwrap();
+    assert_eq!(shown.value, ControlValue::Number(0.96));
+    let node = harness.get_by_role_and_label(Role::Slider, "−4 EV, mid-tones");
+    assert_eq!(
+        node.accesskit_node().numeric_value(),
+        Some(f64::from(0.96f32))
+    );
+}
+
+#[test]
+fn a_double_click_on_the_tone_equalizer_s_graph_resets_its_bands() {
+    let (mut harness, _) = advanced([0.5, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.25]);
+    // Half a second on, so the tab's click makes no double-click; then two clicks.
+    for _ in 0..30 {
+        harness.step();
+    }
+    for _ in 0..2 {
+        harness.get_by_role_and_label(Role::Group, GRAPH).click();
+        harness.step();
+    }
+    harness.step();
+    assert_eq!(harness.state().changes, [bands_reset()]);
+    let values: Vec<ControlValue> = tone_equalizer::BANDS
+        .iter()
+        .map(|band| control(&harness.state().state, band).unwrap().value.clone())
+        .collect();
+    assert_eq!(values, vec![ControlValue::Number(0.0); 9]);
+}
+
+#[test]
+fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
+    let (mut harness, _) = advanced([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]);
+    harness.get_by_role_and_label(Role::Group, GRAPH).focus();
+    harness.run();
+    // End chooses +0 EV; a step up is its slider's, 0.01 EV, ten with Shift.
+    harness.key_press(Key::End);
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowUp);
+    harness.run();
+    // Ctrl's tenth of a step, 0.001 EV, is finer than the two decimals the band's row
+    // shows, so it moves by the last of them, as a slider row's does.
+    harness.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND, Key::ArrowDown);
+    harness.run();
+    assert_eq!(
+        bands_set(&harness.state().changes),
+        [
+            ("speculars", 0.51, true),
+            ("speculars", 0.61, true),
+            ("speculars", 0.6, true)
+        ]
+    );
+    // Delete resets it, Shift+Delete every band.
+    harness.state_mut().changes.clear();
+    harness.key_press(Key::Delete);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Delete);
+    harness.run();
+    let changes = &harness.state().changes;
+    let reset = Change::Reset {
+        tool: "toneequal",
+        control: "speculars",
+    };
+    assert_eq!(changes, &[reset, bands_reset()]);
+}
+
+/// The nine bands' reset, as one step.
+fn bands_reset() -> Change {
+    let resets = tone_equalizer::BANDS.iter().map(|&control| Change::Reset {
+        tool: "toneequal",
+        control,
+    });
+    Change::Step(resets.collect())
+}
+
+/// The Tone equalizer, its curve or the curve's width panicking, as a tool's code may.
+struct Shaky {
+    curve: bool,
+    width: bool,
+}
+
+impl ProcessingTool for Shaky {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        ToneEqualizer.definition()
+    }
+
+    fn owns(&self) -> &'static [apertrust_tools::Owned] {
+        ToneEqualizer.owns()
+    }
+
+    fn bind(
+        &self,
+        values: &apertrust_tools::ToolValues,
+        image: &ImageContext,
+        base: &apertrust_tools::Base,
+    ) -> Vec<apertrust_tools::Setting> {
+        ToneEqualizer.bind(values, image, base)
+    }
+
+    fn curve(&self, control: &str, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        assert!(!self.curve, "the curve panics");
+        ToneEqualizer.curve(control, values)
+    }
+
+    fn curve_width(&self, control: &str, values: &Controls) -> Option<f32> {
+        assert!(!self.width, "the width panics");
+        ToneEqualizer.curve_width(control, values)
+    }
+}
+
+static CURVE_PANICS: Shaky = Shaky {
+    curve: true,
+    width: false,
+};
+
+static WIDTH_PANICS: Shaky = Shaky {
+    curve: false,
+    width: true,
+};
+
+/// Off, the tone equalizer corrects nothing and its graph is flat; on at its defaults
+/// it is the curve the operation renders, darktable's ripple of up to 0.025 EV.
+#[test]
+fn the_band_graph_is_flat_while_off_and_the_ripple_on_at_the_defaults() {
+    let values = ToneEqualizer.definition().defaults();
+    let first = tone_equalizer::BANDS[0];
+    let off = equalizer_curve(&ToneEqualizer, false, first, &values, -8.0)
+        .unwrap()
+        .unwrap();
+    assert!(off.iter().all(|&ev| ev == 0.0));
+    let on = equalizer_curve(&ToneEqualizer, true, first, &values, -8.0)
+        .unwrap()
+        .unwrap();
+    let highest = on.iter().copied().fold(f32::MIN, f32::max);
+    assert!((highest - 0.0253).abs() < 1e-3, "{highest}");
+}
+
+#[test]
+fn a_graph_whose_tool_panics_draws_no_curve_and_moves_nothing() {
+    for tool in [&CURVE_PANICS, &WIDTH_PANICS] {
+        let mut state = untouched(tool);
+        // On, so the drawing asks the tool for its curve, which panics.
+        (state.enabled, state.edited) = (true, true);
+        let mut harness = panel(tool, state);
+        harness.run();
+        harness.get_by_role_and_label(Role::Tab, "Advanced").click();
+        harness.run();
+        harness.run();
+        harness.state_mut().changes.clear();
+        let graph = harness
+            .get_by_role_and_label(Role::Group, GRAPH)
+            .rect()
+            .shrink(7.0);
+        let from = graph.center();
+        let to = pos2(from.x, from.y - graph.height() / 4.0);
+        harness.hover_at(from);
+        harness.step();
+        harness.drag_at(from);
+        harness.step();
+        harness.hover_at(to);
+        harness.step();
+        harness.drop_at(to);
+        harness.step();
+        assert!(
+            harness.state().changes.is_empty(),
+            "{:?}",
+            harness.state().changes
+        );
+    }
+}
+
+#[test]
+fn the_tone_equalizer_s_graph_is_disabled_on_a_photo_open_for_viewing_only() {
+    let mut state = untouched(&ToneEqualizer);
+    for shown in &mut state.controls {
+        shown.available = false;
+    }
+    let mut harness = panel(&ToneEqualizer, state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
+    harness.run();
+    harness.run();
+    let graph = harness.get_by_role_and_label(Role::Group, GRAPH);
+    assert!(graph.accesskit_node().is_disabled());
+    let rect = graph.rect();
+    harness.hover_at(rect.center());
+    harness.step();
+    harness.drag_at(rect.center());
+    harness.step();
+    harness.hover_at(rect.center_top());
+    harness.step();
+    harness.drop_at(rect.center_top());
+    harness.step();
+    assert!(
+        harness
+            .state()
+            .changes
+            .iter()
+            .all(|change| matches!(change, Change::Tab { .. })),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+/// Tone curve's section with a curve drawn, on Luma, and open on Advanced, in every
+/// theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where its
+/// six tabs are tightest.
+fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
+    let mut luma = untouched(&ToneCurve);
+    set(
+        &mut luma,
+        "luma_points",
+        ControlValue::Points(vec![[0.17, 0.11], [0.5, 0.5], [0.83, 0.89]]),
+        Some(Mark::Kept),
+    );
+    // A switched tool, on once its curve moved, as the session reports it (decision 32).
+    (luma.enabled, luma.off) = (true, false);
+    let mut panels = [Panels::default(), Panels::default()];
+    panels[1].apply(&Change::Tab {
+        tool: "tone_curve",
+        tab: 5,
+    });
+    let states = [luma.clone(), luma];
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(320.0, 520.0))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(which));
+            apertrust_ui::set_locale(ctx, locale);
+        })
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (i, (state, panels)) in states.iter().zip(&panels).enumerate() {
+                let groups = |_: &str| GROUP_OPEN;
+                ui.push_id(i, |ui| {
+                    section(
+                        ui,
+                        &ToneCurve,
+                        state,
+                        Head {
+                            open: true,
+                            ..Head::default()
+                        },
+                        panels,
+                        &groups,
+                        true,
+                        None,
+                        &Pickers::NONE,
+                    )
+                });
+            }
+        });
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn tone_curve_in_the_dark_theme() {
+    photograph_tone_curve(Builtin::Dark, Locale::EnGb, "tone-curve-dark");
+}
+
+#[test]
+fn tone_curve_in_the_grey_theme() {
+    photograph_tone_curve(Builtin::Grey, Locale::EnGb, "tone-curve-grey");
+}
+
+#[test]
+fn tone_curve_in_the_light_theme() {
+    photograph_tone_curve(Builtin::Light, Locale::EnGb, "tone-curve-light");
+}
+
+#[test]
+fn tone_curve_in_the_high_contrast_theme() {
+    photograph_tone_curve(
+        Builtin::HighContrast,
+        Locale::EnGb,
+        "tone-curve-high-contrast",
+    );
+}
+
+#[test]
+fn tone_curve_in_the_pseudo_locale() {
+    photograph_tone_curve(Builtin::Dark, Locale::Pseudo, "tone-curve-pseudo");
+}
+
+const CURVE: &str = "Colour equalizer, curve";
+
+/// The Colour equalizer's section open on `tab`, its controls as `set` says, and its
+/// graph's frame.
+fn colour_equalizer(
+    tool: &'static dyn ProcessingTool,
+    tab: &str,
+    set_to: &[(&str, f32)],
+) -> (Harness<'static, Panel>, egui::Rect) {
+    let mut state = untouched(tool);
+    for &(control, value) in set_to {
+        set(
+            &mut state,
+            control,
+            ControlValue::Number(value),
+            Some(Mark::Kept),
+        );
+        // A control set turns the switched tool on, as the session reports it.
+        (state.enabled, state.edited) = (true, true);
+    }
+    let mut harness = panel(tool, state);
+    harness.run();
+    if tab != "Hue" {
+        harness.get_by_role_and_label(Role::Tab, tab).click();
+        harness.run();
+    }
+    harness.run();
+    // Half a second on, so no earlier click makes a double-click.
+    for _ in 0..30 {
+        harness.step();
+    }
+    harness.state_mut().changes.clear();
+    let graph = harness.get_by_role_and_label(Role::Group, CURVE).rect();
+    (harness, graph)
+}
+
+/// Where node `k` lies on `graph` at `value` of its range, `low` to `high`, with Node
+/// placement `shift` in degrees.
+fn on_graph(
+    graph: egui::Rect,
+    k: usize,
+    shift: f32,
+    value: f32,
+    [low, high]: [f32; 2],
+) -> egui::Pos2 {
+    pos2(
+        graph.left() + (k as f32 / 8.0 + shift / 360.0) * graph.width(),
+        graph.top() + (high - value) / (high - low) * graph.height(),
+    )
+}
+
+/// A press at `from` and a drag to `to`.
+fn drag_from(harness: &mut Harness<'static, Panel>, from: egui::Pos2, to: egui::Pos2) {
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    harness.hover_at(to);
+    harness.step();
+    harness.drop_at(to);
+    harness.step();
+}
+
+/// Two clicks at `at`, a double-click.
+fn double_click_at(harness: &mut Harness<'static, Panel>, at: egui::Pos2) {
+    harness.hover_at(at);
+    harness.step();
+    for _ in 0..2 {
+        harness.drag_at(at);
+        harness.step();
+        harness.drop_at(at);
+        harness.step();
+    }
+    harness.step();
+}
+
+/// The values the changes set, by control, and whether each set ended its gesture.
+fn nodes_set(changes: &[Change]) -> Vec<(&'static str, f32, bool)> {
+    changes
+        .iter()
+        .map(|change| match change {
+            Change::Set {
+                tool: "colorequal",
+                control,
+                value: ControlValue::Number(value),
+                done,
+            } => (*control, *value, *done),
+            other => panic!("not a node's value: {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn the_colour_equalizer_draws_its_graph_on_each_tab() {
+    let set = [
+        ("hue_green", 40.0),
+        ("hue_blue", -30.0),
+        ("sat_orange", 50.0),
+        ("sat_cyan", -60.0),
+        ("bright_yellow", 30.0),
+        ("bright_magenta", -40.0),
+    ];
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (tab, snapshot) in [
+        ("Hue", "colour-equalizer-hue"),
+        ("Saturation", "colour-equalizer-saturation"),
+        ("Brightness", "colour-equalizer-brightness"),
+    ] {
+        let (mut harness, _) = colour_equalizer(&ColourEqualizer, tab, &set);
+        // Each node a slider named by its node's full name, in the graph, its only row.
+        let name = format!("{tab}: red");
+        let red = harness
+            .get_all_by_role_and_label(Role::Slider, &name)
+            .count();
+        assert_eq!(red, 1, "{name}");
+        harness.snapshot(snapshot);
+        results.extend_harness(&mut harness);
+    }
+}
+
+#[test]
+fn dragging_a_node_of_the_colour_equalizer_s_graph_sets_it() {
+    let (mut harness, graph) = colour_equalizer(&ColourEqualizer, "Hue", &[]);
+    // Green from its ground up a quarter of the graph: 90° of the 360° it spans.
+    let from = on_graph(graph, 3, 0.0, 0.0, [-180.0, 180.0]);
+    let to = on_graph(graph, 3, 0.0, 90.0, [-180.0, 180.0]);
+    drag_from(&mut harness, from, to);
+    let set = nodes_set(&harness.state().changes);
+    assert!(
+        set.iter().all(|&(control, ..)| control == "hue_green"),
+        "{set:?}"
+    );
+    let &(_, value, done) = set.last().unwrap();
+    assert!(done && (value - 90.0).abs() < 1.0, "{set:?}");
+    assert!(set[..set.len() - 1].iter().all(|&(.., done)| !done));
+    let shown = control(&harness.state().state, "hue_green").unwrap();
+    assert_eq!(shown.value, ControlValue::Number(value));
+}
+
+#[test]
+fn a_press_off_every_node_of_the_colour_equalizer_s_graph_moves_nothing() {
+    let (mut harness, graph) = colour_equalizer(&ColourEqualizer, "Saturation", &[]);
+    // Over green, a quarter of the graph above it.
+    let from = on_graph(graph, 3, 0.0, 50.0, [-100.0, 100.0]);
+    let to = on_graph(graph, 3, 0.0, 80.0, [-100.0, 100.0]);
+    drag_from(&mut harness, from, to);
+    assert!(
+        harness.state().changes.is_empty(),
+        "{:?}",
+        harness.state().changes
+    );
+}
+
+#[test]
+fn a_double_click_on_the_colour_equalizer_s_graph_resets_a_node_or_all() {
+    let set = [("bright_red", 20.0), ("bright_blue", -40.0)];
+    let (mut harness, graph) = colour_equalizer(&ColourEqualizer, "Brightness", &set);
+    let range = [-100.0, 100.0];
+    double_click_at(&mut harness, on_graph(graph, 5, 0.0, -40.0, range));
+    assert_eq!(
+        harness.state().changes,
+        [Change::Reset {
+            tool: "colorequal",
+            control: "bright_blue"
+        }]
+    );
+    for _ in 0..30 {
+        harness.step();
+    }
+    harness.state_mut().changes.clear();
+    // Off every node, every node of the tab, as one step.
+    double_click_at(&mut harness, on_graph(graph, 2, 0.0, 80.0, range));
+    let resets = BRIGHTNESSES.iter().map(|&control| Change::Reset {
+        tool: "colorequal",
+        control,
+    });
+    assert_eq!(harness.state().changes, [Change::Step(resets.collect())]);
+}
+
+const BRIGHTNESSES: [&str; 8] = [
+    "bright_red",
+    "bright_orange",
+    "bright_yellow",
+    "bright_green",
+    "bright_cyan",
+    "bright_blue",
+    "bright_lavender",
+    "bright_magenta",
+];
+
+#[test]
+fn the_colour_equalizer_s_graph_moves_and_resets_a_node_from_the_keys() {
+    let (mut harness, _) = colour_equalizer(&ColourEqualizer, "Hue", &[]);
+    harness.get_by_role_and_label(Role::Group, CURVE).focus();
+    harness.run();
+    // End chooses magenta; a step up is its slider's, 1°, ten with Shift.
+    harness.key_press(Key::End);
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowUp);
+    harness.run();
+    assert_eq!(
+        nodes_set(&harness.state().changes),
+        [("hue_magenta", 1.0, true), ("hue_magenta", 11.0, true)]
+    );
+    harness.state_mut().changes.clear();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Reset {
+            tool: "colorequal",
+            control: "hue_magenta"
+        }]
+    );
+}
+
+#[test]
+fn node_placement_moves_the_colour_equalizer_s_nodes_along_the_hue() {
+    let (mut harness, graph) = colour_equalizer(&ColourEqualizer, "Hue", &[("hue_shift", 22.5)]);
+    // Red a sixteenth of the graph in, where it would be off the graph's start.
+    let range = [-180.0, 180.0];
+    let from = on_graph(graph, 0, 22.5, 0.0, range);
+    let to = on_graph(graph, 0, 22.5, -45.0, range);
+    drag_from(&mut harness, from, to);
+    let set = nodes_set(&harness.state().changes);
+    let &(control, value, done) = set.last().unwrap();
+    assert!(
+        control == "hue_red" && done && (value + 45.0).abs() < 1.0,
+        "{set:?}"
+    );
+}
+
+/// The Colour equalizer, its curve panicking, as a tool's code may.
+struct ShakyColour;
+
+impl ProcessingTool for ShakyColour {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        ColourEqualizer.definition()
+    }
+
+    fn owns(&self) -> &'static [apertrust_tools::Owned] {
+        ColourEqualizer.owns()
+    }
+
+    fn bind(
+        &self,
+        values: &apertrust_tools::ToolValues,
+        image: &ImageContext,
+        base: &apertrust_tools::Base,
+    ) -> Vec<apertrust_tools::Setting> {
+        ColourEqualizer.bind(values, image, base)
+    }
+
+    fn curve(&self, _: &str, _: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        panic!("the curve panics")
+    }
+}
+
+#[test]
+fn a_hue_curve_whose_tool_panics_draws_no_curve_and_moves_nothing() {
+    let (mut harness, graph) = colour_equalizer(&ShakyColour, "Hue", &[("hue_red", 10.0)]);
+    let range = [-180.0, 180.0];
+    let from = on_graph(graph, 3, 0.0, 0.0, range);
+    drag_from(&mut harness, from, on_graph(graph, 3, 0.0, 90.0, range));
+    assert!(
+        harness.state().changes.is_empty(),
+        "{:?}",
+        harness.state().changes
+    );
+}

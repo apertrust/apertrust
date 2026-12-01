@@ -883,3 +883,6 @@ pub(super) fn label_value(
     args.set("value", with_unit);
     words.text_with(&messages::label_value(tool, control), Some(&args))
 }
+
+#[cfg(test)]
+mod tests;
