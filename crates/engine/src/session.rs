@@ -380,15 +380,9 @@ struct Engine {
     preview: Option<JobId>,
     /// The latest [`Command::Summarise`]'s job, which the next one cancels.
     summarising: Option<JobId>,
-    /// The job reading the folder last opened, which the next open or a close cancels, and
-    /// whether its last chunk or its failure, or a cancel, came first: whichever does
-    /// stands ([`Engine::cancel_job`]).
-    folder: Option<(JobId, Arc<AtomicBool>)>,
-    /// The folder last opened, with its open's number, whose thumbnails are asked for.
-    shown: Option<(u64, PathBuf)>,
-    /// The number of the latest open or close, which the thumbnails of photos opened alone
-    /// name; 0 before any.
-    latest_library: u64,
+    /// The folder open, or the photos opened alone, and the jobs listing them (decisions 46
+    /// and 54).
+    folders: folders::State,
     /// The thumbnail jobs asked for of that folder, or of photos alone, that may not have
     /// ended, which the next open or a close cancels.
     thumbnails: Vec<JobId>,
@@ -403,19 +397,6 @@ struct Engine {
     /// From which size a photo with no edit shows a render of its raw: the client's
     /// setting, `LibraryCommand::RawThumbnails`.
     raw_thumbnails: library::RawThumbnails,
-    /// The jobs listing subfolders inside that folder's tree, which the next open or a close
-    /// cancels.
-    subfolders: Vec<JobId>,
-    /// The root of the tree whose subfolders are listed: the first folder opened, kept
-    /// while each later open lies inside it, as Collections shows a folder inside its tree,
-    /// so the siblings of the folder last opened can be listed; a close forgets it.
-    tree: Option<PathBuf>,
-    /// The job walking that tree for each folder's raw count ([`library::walk`]), which a
-    /// new root or a close cancels, and an open inside the tree leaves running.
-    walk: Option<JobId>,
-    /// The job reading the edit states of the photos opened alone, which the next open or
-    /// close cancels.
-    alone: Option<JobId>,
     /// The latest listing of Import's source, its jobs and its checks, which the next
     /// `ListSource` or a `CancelListing` naming it cancels; opens and closes leave it.
     source: Option<import::SourceListing>,
@@ -1079,18 +1060,12 @@ impl Engine {
             cache: None,
             preview: None,
             summarising: None,
-            folder: None,
-            shown: None,
-            latest_library: 0,
+            folders: folders::State::default(),
             thumbnails: Vec::new(),
             rendered_thumbnails: thumbnail::rendered::State::default(),
             fingerprints: Arc::default(),
             last_change: pipeline::LastChange::default(),
             raw_thumbnails: library::RawThumbnails::default(),
-            subfolders: Vec::new(),
-            tree: None,
-            walk: None,
-            alone: None,
             source: None,
             volumes: None,
             cards: None,
@@ -1426,7 +1401,7 @@ impl Engine {
         }));
         // The tree's walk is cancelled first: the shutdown would too, but a walk is never
         // what the session waits for.
-        if let Some(walk) = self.walk.take() {
+        if let Some(walk) = self.folders.walk.take() {
             self.jobs.control.cancel(walk);
         }
         self.jobs.finish(&self.gpu, inbox);
