@@ -2261,7 +2261,7 @@ fn every_problem_opens_the_photo_for_viewing_only() {
             panic!("{name}: {view_only:?}");
         };
         assert_eq!(
-            crate::sidecar::tests::kind(problem),
+            crate::testing::problem_kind(problem),
             name,
             "{name}: {problem}"
         );
