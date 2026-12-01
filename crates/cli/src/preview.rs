@@ -161,7 +161,7 @@ pub(crate) enum ScopesGraph {
 }
 
 impl ScopesGraph {
-    pub fn graphs(self) -> Graphs {
+    fn graphs(self) -> Graphs {
         Graphs {
             histogram: matches!(self, Self::Histogram),
             waveform: matches!(self, Self::Waveform),
@@ -600,7 +600,7 @@ fn point(value: &str) -> Result<[f32; 2], String> {
 }
 
 /// `--interval`: milliseconds above 0, a finite number.
-pub(crate) fn interval_ms(value: &str) -> Result<f64, String> {
+fn interval_ms(value: &str) -> Result<f64, String> {
     match value.parse::<f64>() {
         Ok(ms)
             if std::time::Duration::try_from_secs_f64(ms / 1000.0)

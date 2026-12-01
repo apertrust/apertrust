@@ -207,7 +207,7 @@ fn api_name(backend: wgpu::Backend) -> &'static str {
 /// `gpu`'s line of the backends the engine's instance `asked` for, as this build has them,
 /// and why: `engine.backend`'s `chosen` value and where it came from, `from`, or
 /// `WGPU_BACKEND`'s text, `variable`, where it came first (decision 82).
-pub(crate) fn backends_line(
+fn backends_line(
     asked: wgpu::Backends,
     chosen: gpu::Backend,
     from: Source,
@@ -248,10 +248,7 @@ pub(crate) fn backends_line(
 /// `gpu`'s list of `adapters`, in wgpu's order, each with its name, backend and kind, the
 /// one Automatic opens for `preference` marked, and the software adapter marked as CPU,
 /// which `--adapter cpu` opens; its own name kept, as this is a tool for finding out.
-pub(crate) fn adapter_lines(
-    adapters: &[wgpu::AdapterInfo],
-    preference: wgpu::PowerPreference,
-) -> String {
+fn adapter_lines(adapters: &[wgpu::AdapterInfo], preference: wgpu::PowerPreference) -> String {
     let kinds: Vec<wgpu::DeviceType> = adapters.iter().map(|info| info.device_type).collect();
     let automatic = gpu::automatic(&kinds, preference);
     let mut text = String::from("Adapters:\n");
