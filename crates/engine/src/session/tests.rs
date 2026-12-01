@@ -60,7 +60,7 @@ use crate::compute::read_buffer;
 use crate::gpu::GpuOptions;
 use crate::jobs::testing::{Fault, Synthetic, Told};
 use crate::jobs::{Destination, Message, Offer, State, TaskError};
-use crate::pipeline::Instance;
+use crate::pipeline::{Instance, PlanError};
 use crate::raw;
 use open::testing::loading;
 use open::{Metadata, Mosaic};

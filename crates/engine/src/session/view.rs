@@ -1,0 +1,229 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The view the session holds (decision 99; `docs/engine.md`, The zoomed view): the zoom
+//! and its centre, placed on the open photo and told as [`Event::View`], followed through
+//! a turn of the photo, and the detail's region within what the GPU binds.
+
+use apertrust_plugin::ImageDesc;
+
+use super::{Detail, Engine, Event, Frame, SessionError, ViewState};
+use crate::pipeline::{Limits, Plan, PlanError};
+use crate::view::{Placement, View};
+
+/// What the live viewport of `viewport` bounds, over a raw uploaded as `sensor`, is
+/// planned within: `limits`, its budget less the colour pickers' buffers, which the plan's
+/// memory counts (decision 79).
+pub(super) fn viewport_limits(limits: &Limits, viewport: [u32; 2], sensor: &ImageDesc) -> Limits {
+    let reserved = crate::picker::reserved(viewport, [sensor.width, sensor.height]);
+    Limits {
+        budget: limits.budget.saturating_sub(reserved),
+        ..*limits
+    }
+}
+
+/// The region the detail renders at its scale for the view placed as `placed` (decision 99):
+/// `kept`'s, the one it rendered last, where that is at the same scale, inside the image
+/// and holds the visible rectangle, so a pan inside it, or an edit, keeps it; else the one
+/// [`crate::view::rendered`] grows round the visible rectangle within what `limits` bind,
+/// of the same size as before at the same scale and bounds, so the detail's plan updates in
+/// place. An error where even the visible rectangle passes one binding.
+pub(super) fn detail_region(
+    kept: Option<&Detail>,
+    placed: &Placement,
+    anticipate_move: f64,
+    limits: &Limits,
+) -> Result<[u32; 4], String> {
+    if let Some(kept) = kept {
+        let [x, y, width, height] = kept.region;
+        let inside = x + width <= placed.size[0] && y + height <= placed.size[1];
+        if kept.scale == placed.render && inside && crate::view::covers(kept.region, placed.visible)
+        {
+            return Ok(kept.region);
+        }
+    }
+    // The largest RGBA `f32` image the GPU binds.
+    let limit_pixels = limits.binding.min(limits.buffer) / 16;
+    grown(placed, anticipate_move, limit_pixels)
+}
+
+/// The region [`crate::view::rendered`] grows round the visible rectangle of `placed`
+/// within `limit_pixels`, or why none fits.
+fn grown(placed: &Placement, anticipate_move: f64, limit_pixels: u64) -> Result<[u32; 4], String> {
+    crate::view::rendered(placed, anticipate_move, limit_pixels).ok_or_else(|| {
+        let [width, height] = [placed.visible[2], placed.visible[3]].map(f64::ceil);
+        format!(
+            "the visible {width}×{height} at {:.0}% passes the largest image the GPU binds, {limit_pixels} pixels",
+            placed.render * 100.0
+        )
+    })
+}
+
+/// How many times a detail's margin shrinks for its plan to bind before the plan is taken
+/// as it is.
+const SHRINKS: usize = 4;
+
+/// The detail's plan of `region`, [`detail_region`]'s for the view placed as `placed`, by
+/// `plan_at`, and the region it plans. Where the plan binds more than `limits` allow at
+/// once, as demosaic's images may over a tiled viewport's mosaic grown by its reach, the
+/// margin shrinks by as much, the region kept last given up, and the plan is made again,
+/// at most [`SHRINKS`] times and down to the visible rectangle, the last taken otherwise,
+/// which the pipeline refuses naming the binding (decision 99). An error where the planner
+/// refuses.
+pub(super) fn bound_detail(
+    mut region: [u32; 4],
+    placed: &Placement,
+    anticipate_move: f64,
+    limits: &Limits,
+    plan_at: impl Fn([u32; 4]) -> Result<Plan, PlanError>,
+) -> Result<([u32; 4], Plan), String> {
+    let mut planned = plan_at(region).map_err(|error| error.to_string())?;
+    for _ in 0..SHRINKS {
+        let Some(ratio) = planned.binding_ratio(limits) else {
+            break;
+        };
+        let pixels = u64::from(region[2]) * u64::from(region[3]);
+        let fewer = ((pixels as f64 * ratio) as u64).min(pixels - 1);
+        let Ok(smaller) = grown(placed, anticipate_move, fewer) else {
+            break;
+        };
+        region = smaller;
+        planned = plan_at(region).map_err(|error| error.to_string())?;
+    }
+    Ok((region, planned))
+}
+
+impl Engine {
+    /// After a render, `rendered`, the `View` still to be answered ([`Self::view_asked`]):
+    /// answered once a render published a frame or found the detail it asks for
+    /// refused, the refusal inserted at `facts`, where the render's path ends its
+    /// commands' failures and begins its facts (decision 99). A render that had nothing
+    /// to show, a photo still opening, leaves it to the next.
+    pub(super) fn answer_view(
+        &mut self,
+        rendered: &Result<Option<Frame>, SessionError>,
+        events: &mut Vec<Event>,
+        facts: usize,
+    ) {
+        let refused = self.zoom_refused.take();
+        if refused.is_none() && !matches!(rendered, Ok(Some(_))) {
+            return;
+        }
+        let Some(command) = self.view_asked.take() else {
+            return;
+        };
+        if let Some(error) = refused {
+            let error = Box::new(error);
+            let refused = Event::Failed(SessionError::Refused { command, error });
+            events.insert(facts.min(events.len()), refused);
+        }
+    }
+
+    /// The detail's region and scale the view asks of the open photo in the last bounds
+    /// (decision 99; [`detail_region`]), placed on its extent as its values last reported
+    /// it, or why none binds; `None` where it asks for Fit.
+    pub(super) fn zoom_wanted(&self) -> Option<Result<([u32; 4], f64), String>> {
+        let (open, bounds) = self.open.as_ref().zip(self.size)?;
+        let placed = crate::view::zoomed(open.extent, bounds, &self.view)?;
+        let kept = open.detail.as_ref();
+        let region = detail_region(kept, &placed, self.anticipate_move, &self.limits);
+        Some(region.map(|region| (region, placed.render)))
+    }
+
+    /// The detail's region and scale the frame published last shows; `None` at Fit.
+    pub(super) fn zoom_shown(&self) -> Option<([u32; 4], f64)> {
+        let detail = self.open.as_ref()?.detail.as_ref()?;
+        detail.shown.then_some((detail.region, detail.scale))
+    }
+
+    /// Whether a gesture's change left the detail pending, the fitted frame standing in for
+    /// it (decision 99).
+    pub(super) fn detail_pending(&self) -> bool {
+        (self.open.as_ref())
+            .and_then(|open| open.detail.as_ref())
+            .is_some_and(|detail| detail.pending)
+    }
+
+    /// The view's fact (decision 99), where the view or its placement on the open photo
+    /// changed since the last told: a `View`, a `Resize`, a photo of another extent, an edit
+    /// that turns the photo. A turn or a flip maps the view the session holds onto the same
+    /// point of the scene first. The view told has its centre clamped to the photo as it is
+    /// placed. A live photo commits that clamp to the view the session holds, so the photo
+    /// after carries the centre it showed; an opening photo's is provisional, so one that
+    /// fails to open leaves the view as asked. A live photo closing, which leaves no
+    /// placement, tells nothing of its own where it leaves the view as told: the last
+    /// placement told stands until a photo's differs, so another photo of the same extent
+    /// tells nothing either. A photo that fails to open, or is left while it opens, after
+    /// its placement was told, tells the view again with none.
+    pub(super) fn view_event(&mut self) -> Option<Event> {
+        self.follow_turn();
+        let (view, placement) = match self.open.as_ref().zip(self.size) {
+            Some((open, bounds)) => {
+                let clamped = crate::view::place(open.extent, bounds, &self.view);
+                // Placed again from the centre as held, an `f32`, so the placement told is
+                // `place` of the view told and the next batch's, from the same centre, is
+                // the same, though the clamp's own centre rounds as it is held.
+                let view = View {
+                    centre: clamped.centre,
+                    ..self.view
+                };
+                (view, Some(crate::view::place(open.extent, bounds, &view)))
+            }
+            None => (self.view, None),
+        };
+        let live = (self.open.as_ref()).is_some_and(|open| open.input.is_some());
+        if live {
+            self.view = view;
+            self.view_told_opening = false;
+        }
+        let (told, told_placement) = self.view_told;
+        // An opening photo's placement told goes with it, where it fails to open or is
+        // left while it opens: the view is told again with none.
+        let left = placement.is_none() && self.view_told_opening;
+        if view == told && (placement.is_none() || placement == told_placement) && !left {
+            return None;
+        }
+        self.view_told = (view, placement);
+        self.view_told_opening = placement.is_some() && !live;
+        Some(Event::View(ViewState {
+            through: self.applied,
+            view,
+            placement,
+        }))
+    }
+
+    /// Maps the view through a turn or a flip of the live photo since the view was last
+    /// placed on it, onto the same point of the scene, as a client maps its own centre
+    /// ([`crate::view::reoriented`], decision 99): as the view is placed, and as the photo
+    /// closes, so a turn in the batch that leaves it is carried too.
+    pub(super) fn follow_turn(&mut self) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let now = open.orientation();
+        // An opening photo's orientation, `Hide` hiding Orientation as it opens, is the one
+        // it goes live in: no turn of the view, which a failed open leaves as asked.
+        if now != open.oriented && open.input.is_some() {
+            let centre = crate::view::reoriented(self.view.centre, open.oriented, now);
+            self.view = View {
+                centre,
+                ..self.view
+            }
+            .normalized();
+        }
+        open.oriented = now;
+    }
+}
