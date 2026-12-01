@@ -1,0 +1,69 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! What the app is made of (decision 120; `docs/gui.md`, Testing): what `main` hands
+//! `App::new`, and what `App::new` reads from the window, its render state and its GPU,
+//! the session started on the window's device among them. `App::with` makes the app of
+//! them with no window, render state or device, so the tests make theirs the same way.
+
+use std::path::PathBuf;
+
+use apertrust_engine::session::Session;
+use apertrust_ui::Locale;
+use eframe::egui_wgpu;
+
+use crate::launch::Launch;
+use crate::recents::Recents;
+use crate::settings::{Keeper, Settings};
+use crate::{dialog_host, hardware, layout, presets, recovery, storage};
+
+/// The parts of the app [`crate::App::with`] puts together.
+pub(crate) struct Parts {
+    /// The paths to open: the command line's, and the files the system gave the app at its
+    /// launch.
+    pub(crate) paths: Vec<PathBuf>,
+    /// Writes the settings back.
+    pub(crate) keeper: Keeper,
+    /// The settings, as read before the window opened.
+    pub(crate) settings: Settings,
+    /// The language the system asks for, the interface's unless the settings keep another.
+    pub(crate) system: Locale,
+    pub(crate) recents: Recents,
+    /// The workspaces, as read, and the one the settings name, which the Tools panel shows.
+    pub(crate) workspaces: layout::Workspaces,
+    pub(crate) workspace: layout::Workspace,
+    /// The folder of the person's workspace files, none without a user data folder.
+    pub(crate) workspaces_folder: Option<PathBuf>,
+    pub(crate) presets: presets::Presets,
+    /// The folders the app started with, which Settings › Storage shows.
+    pub(crate) storage_folders: storage::Folders,
+    /// The session's log kept in memory, while Settings says so.
+    pub(crate) kept: apertrust_base::log::Kept,
+    /// Whether it reopens what was open last, how it restarts, its start marker and the
+    /// second starts' hand-offs.
+    pub(crate) launch: Launch,
+    /// The session, started on the window's device.
+    pub(crate) session: Session,
+    /// The dialogs' windows (decision 41).
+    pub(crate) dialogs: dialog_host::AppDialogs,
+    /// What Settings › Processing's Hardware acceleration group is handed.
+    pub(crate) hardware: hardware::Running,
+    /// What the window says after a start that did not finish.
+    pub(crate) notice: Option<recovery::Notice>,
+    /// The present mode the window's surface is to take at its first frame, none to leave
+    /// eframe's.
+    pub(crate) present_mode: Option<egui_wgpu::wgpu::PresentMode>,
+}
