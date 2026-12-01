@@ -274,8 +274,9 @@ fn the_actions_run_after_the_panels_are_drawn() {
     assert!(toolbar(&harness).contains(focused.center()), "{focused:?}");
 }
 
-/// The keys' actions before the clicks' and the menus': a menu's choice, in a frame where
-/// the pointer is over the photo off its middle, zooms about the view's centre.
+/// The keys' actions before the clicks' and the menus': in one frame with the pointer
+/// over the photo off its middle, Zoom to Fit's keys run first and the menu's Zoom to 100%
+/// last, about the view's centre.
 #[test]
 fn the_keys_actions_run_before_the_clicks_and_the_menus() {
     let mut harness = bench(OperatingSystem::Nix);
@@ -295,19 +296,31 @@ fn the_keys_actions_run_before_the_clicks_and_the_menus() {
     );
     let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Zoom to 100%");
     item.click_accesskit();
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::Key {
+            key: Key::Num0,
+            physical_key: Some(Key::Num0),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        });
+    }
     harness.step();
     let zoomed = harness.state().shell.zoom.zoomed;
     assert_eq!(zoomed.scale, zoom::Scale::Factor(1.0));
     assert_eq!(zoomed.centre, [0.5, 0.5]);
 }
 
-/// The dialog asked at the frame's end: Open… asks the open dialog in the frame its keys
-/// are pressed.
+/// The dialog asked at the frame's end: Open… chosen from File, a menu's choice, run
+/// last of the frame's actions, asks the open dialog in the frame it is chosen.
 #[test]
 fn the_dialog_is_asked_at_the_frame_s_end() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
-    press_in_frame(&mut harness, Modifiers::COMMAND, Key::O);
+    alt(&mut harness, Key::F, Some("f"));
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Open…");
+    item.click_accesskit();
+    harness.step();
     assert_eq!(harness.state().stand.person().picks.len(), 1);
 }
 
