@@ -55,10 +55,11 @@ use apertrust_raw::{Exif, Pixels, RawImage};
 use apertrust_tools::{Moment, ProcessingTool};
 
 use super::cache::Upkeep;
+use super::values::{listed_options, photo_rows};
 use super::view::viewport_limits;
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
-    SessionError, history, listed_options, open, photo_rows,
+    SessionError, history, open,
 };
 use crate::compute::GpuImage;
 use crate::edit::{self, Edit, Held};

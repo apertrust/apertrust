@@ -49,9 +49,10 @@ mod view;
 use std::sync::mpsc::Receiver;
 
 use apertrust_operations::OPERATIONS;
+use apertrust_plugin::ParamValues;
 use apertrust_tools::testing::{self, Defaultless, Faulty, Pushing, Sample};
 use apertrust_tools::{
-    ChoiceStyle, Control, ControlError, ControlKind, Coordinate, Owned, PresetRow,
+    Base, ChoiceStyle, Control, ControlError, ControlKind, Coordinate, Owned, PresetRow,
     ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, ToolValues, View,
 };
 
@@ -60,7 +61,7 @@ use crate::compute::{Timings, read_buffer};
 use crate::gpu::{GpuOptions, Submissions};
 use crate::jobs::testing::{Fault, Synthetic, Told};
 use crate::jobs::{Destination, Message, Offer, State, TaskError};
-use crate::pipeline::{Instance, PlanError};
+use crate::pipeline::{Instance, Pipe, PlanError};
 use crate::raw;
 use open::testing::loading;
 use open::{Metadata, Mosaic};

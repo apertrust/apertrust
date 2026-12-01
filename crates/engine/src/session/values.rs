@@ -1,0 +1,556 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The open photo's values (decision 28), what [`Event::Values`] tells of each tool: its
+//! controls with their ranges and the options the photo lists (decision 30), its rows on
+//! the photo (decision 88), what an operation computes from it (decision 87), its preset
+//! rows, readouts, actions and warnings (decision 107) and its lossless views.
+//!
+//! [`Event::Values`]: super::Event::Values
+
+use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::time::Instant;
+
+use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues};
+use apertrust_tools::check;
+use apertrust_tools::{Base, ControlKind, Controls, Mark, ProcessingTool, Setting, ToolValues};
+
+use super::{
+    ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
+    StyleState, ToolState, Values, WarningState,
+};
+use crate::edit::{self, panic_message};
+use crate::pipeline::{self, Limits, Pipe};
+
+/// What `computed`'s operation computes from the photo as `instances` render it
+/// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
+/// an export plans the operations up to it, so on the levels rawprepare leaves. `None`
+/// where the edit plans no instance of the operation, or the plan fails.
+fn computed(
+    instances: &[pipeline::Instance],
+    image: &ImageContext,
+    sensor: ImageDesc,
+    computed: &apertrust_tools::Computed,
+) -> Option<f32> {
+    let target = instances
+        .iter()
+        .find(|instance| instance.operation.manifest().id == computed.operation)?;
+    let slot = &target.operation.manifest().slot;
+    let before: Vec<pipeline::Instance> = instances
+        .iter()
+        .filter(|instance| {
+            instance
+                .operation
+                .manifest()
+                .slot
+                .pipeline_order(slot)
+                .is_le()
+        })
+        .cloned()
+        .collect();
+    let start = Instant::now();
+    let plan = pipeline::plan(&before, image, sensor, Pipe::Export, &Limits::NONE).ok()?;
+    let ms = start.elapsed().as_secs_f64() * 1e3;
+    tracing::trace!(target: "perf", "computed {}: planned to {} in {ms:.2} ms", computed.id, computed.operation);
+    let at = plan
+        .operations
+        .iter()
+        .position(|operation| operation.id == computed.operation)?;
+    let input = match at {
+        0 => plan.input,
+        _ => plan.operations[at - 1].output_desc,
+    };
+    let operation = target.operation;
+    let params = operation
+        .schema()
+        .resolve_over(&operation.defaults(image), &target.params)
+        .ok()?;
+    operation.computed(computed.id, &params, image, &input)
+}
+
+/// The options each choice of `tools` lists on `image`, by tool and control
+/// (decision 30): [`edit::listed`], every option where a tool's code panics or gives a
+/// list that does not hold together, warned of once for the photo.
+pub(super) fn listed_options(
+    tools: &[&'static dyn ProcessingTool],
+    image: &ImageContext,
+) -> BTreeMap<(&'static str, &'static str), Vec<&'static str>> {
+    let mut lists = BTreeMap::new();
+    for &tool in tools {
+        let id = tool.definition().tool.id;
+        let choices = tool.definition().controls.iter();
+        for control in choices.filter(|c| matches!(c.kind, ControlKind::Choice { .. })) {
+            let (listed, failed) = edit::listed(tool, control, image);
+            if let Some(message) = failed {
+                let control = control.id;
+                tracing::warn!(target: "pipe", "tool {id}'s {control} lists every option: {message}");
+            }
+            lists.insert((id, control.id), listed);
+        }
+    }
+    lists
+}
+
+/// What `image` shows of each control's row of `tools`, by tool and control
+/// (decision 88): [`edit::photo_rows`], every row shown with no value where a tool's code
+/// panics, warned of once for the photo.
+pub(super) fn photo_rows(
+    tools: &[&'static dyn ProcessingTool],
+    image: &ImageContext,
+) -> BTreeMap<(&'static str, &'static str), edit::PhotoRow> {
+    let mut shown = BTreeMap::new();
+    for &tool in tools {
+        let definition = tool.definition();
+        let (rows, failed) = edit::photo_rows(tool, image);
+        if let Some(message) = failed {
+            let id = definition.tool.id;
+            tracing::warn!(target: "pipe", "tool {id}'s rows all shown, no values: {message}");
+        }
+        for (control, row) in definition.controls.iter().zip(rows) {
+            shown.insert((definition.tool.id, control.id), row);
+        }
+    }
+    shown
+}
+
+impl Open {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "every control's value, tool by tool; #887 moves it into session/values.rs"
+    )]
+    pub(super) fn values(
+        &mut self,
+        operations: &[&dyn Operation],
+        tools: &[&dyn ProcessingTool],
+        through: u64,
+    ) -> Values {
+        let mut edited = false;
+        // On a photo open for viewing only, no control can change anything.
+        let editable = self.view_only.is_none();
+        // The computed values shown, by tool and row, computed once the edit is bound.
+        let mut shown_computed = Vec::new();
+        let mut tools_state: Vec<ToolState> = tools
+            .iter()
+            .enumerate()
+            .map(|(at, tool)| {
+                let definition = tool.definition();
+                let set = self.edit.tools.get(definition.tool.id);
+                // Every control's value: the edit's over its default for the photo.
+                let over = |defaults: &Controls| {
+                    let mut values = Controls::new();
+                    for control in definition.controls {
+                        let value = set
+                            .and_then(|set| set.get(control.id))
+                            .or_else(|| defaults.get(control.id))
+                            .cloned()
+                            .unwrap_or_else(|| control.default());
+                        values.set(control.id, value);
+                    }
+                    values
+                };
+                // A tool's code may panic, as its binding is guarded against. Should
+                // its defaults panic, its controls show the definition's, live; the
+                // render, which asks for them too, leaves the tool out and reports it
+                // while the edit holds values of it.
+                let defaults = catch_unwind(AssertUnwindSafe(|| tool.defaults(&self.image)))
+                    .unwrap_or_else(|_| definition.defaults());
+                let values = over(&defaults);
+                // A control not ported can change nothing on any photo; the others, as
+                // the tool says while the controls hold what they hold now, so a
+                // control another's value disables follows it (decision 30).
+                let ported = || definition.controls.iter().map(|control| !control.unported);
+                let available = catch_unwind(AssertUnwindSafe(|| {
+                    let available = definition.controls.iter().zip(ported()).map(
+                        |(control, ported)| {
+                            ported && tool.available(control.id, &values, &self.image)
+                        },
+                    );
+                    available.collect::<Vec<bool>>()
+                }));
+                // Should it panic, which a change can reach, the photo's defaults stand,
+                // as the render, which never asks, binds over them, and every control
+                // ported shows live; a warning says so once for the photo.
+                let available = available.unwrap_or_else(|panic| {
+                    let id = definition.tool.id;
+                    if self.available_failed.insert(id) {
+                        let message = panic_message(panic.as_ref());
+                        tracing::warn!(target: "pipe", "tool {id}'s controls all live: {message}");
+                    }
+                    ported().collect()
+                });
+                let controls: Vec<ControlState> = definition
+                    .controls
+                    .iter()
+                    .zip(available)
+                    .map(|(control, available)| {
+                        let default = defaults
+                            .get(control.id)
+                            .cloned()
+                            .unwrap_or_else(|| control.default());
+                        let value = values
+                            .get(control.id)
+                            .cloned()
+                            .unwrap_or_else(|| default.clone());
+                        let options = self
+                            .options
+                            .get(&(definition.tool.id, control.id))
+                            .cloned()
+                            .unwrap_or_default();
+                        // A choice whose photo lists only the option it holds can change
+                        // nothing there (decision 30).
+                        let alone = check::lists_only(control, &options, &value);
+                        // A number's range for the values reported (decision 30).
+                        let range = edit::range(*tool, control.id, &values).map(
+                            |(range, failed)| {
+                                let id = definition.tool.id;
+                                if let Some(message) = failed
+                                    && self.ranges_failed.insert(id)
+                                {
+                                    tracing::warn!(target: "pipe", "tool {id}'s ranges are its definition's: {message}");
+                                }
+                                range
+                            },
+                        );
+                        let row = self
+                            .rows
+                            .get(&(definition.tool.id, control.id))
+                            .copied()
+                            .unwrap_or_default();
+                        ControlState {
+                            control: control.id,
+                            value,
+                            default,
+                            mark: set.and_then(|set| set.mark(control.id)),
+                            available: available && editable && !alone,
+                            options,
+                            range,
+                            visible: row.visible,
+                            label_value: row.label_value,
+                        }
+                    })
+                    .collect();
+                let enabled = self.edit.is_on(*tool);
+                // The edit's own on state, apart from the history (decision 115).
+                let off = !set.map_or_else(
+                    || ToolValues::new().is_on(definition),
+                    |set| set.is_on(definition),
+                );
+                // A control off its default, on or off; a switched tool on, and one on by
+                // default turned off, at its defaults too (decision 115).
+                let tool_edited = controls.iter().any(|c| c.value != c.default);
+                let toggled = set.is_some_and(|set| set.enabled() || set.disabled());
+                edited |= tool_edited || toggled;
+                let presets = self.presets(*tool, &controls);
+                let readouts = self.readouts(*tool, &values);
+                let actions = self.actions(*tool, &values);
+                let warnings = self.warnings(*tool, &values);
+                let views = self.views(*tool, &controls, &values);
+                let computed = definition.computed(&values);
+                for (row, (value, shown)) in computed.iter().enumerate() {
+                    if *shown {
+                        shown_computed.push((at, row, **value));
+                    }
+                }
+                ToolState {
+                    tool: definition.tool.id,
+                    always_on: definition.always_on,
+                    enabled,
+                    off,
+                    edited: tool_edited,
+                    hidden: self.hidden.contains(definition.tool.id),
+                    controls,
+                    presets,
+                    views,
+                    computed: computed
+                        .iter()
+                        .map(|(value, _)| ComputedState {
+                            id: value.id,
+                            value: None,
+                        })
+                        .collect(),
+                    readouts,
+                    actions,
+                    warnings,
+                }
+            })
+            .collect();
+        let base = Base::new(operations, &self.image);
+        let mut settings = Vec::new();
+        for operation in operations {
+            let manifest = operation.manifest();
+            let (Some(defaults), true) = (base.params(manifest.id), manifest.default_enabled)
+            else {
+                continue;
+            };
+            let empty = ParamValues::new();
+            let set = self.edit.params.get(manifest.id).unwrap_or(&empty);
+            // Every value was checked when it was set or read.
+            let Ok(resolved) = operation.schema().resolve_over(defaults, set) else {
+                continue;
+            };
+            for param in operation.schema().params {
+                if check::owner(tools, manifest.id, param.name).is_some() {
+                    continue;
+                }
+                if let Some(value) = resolved.get(param.name) {
+                    edited |= defaults.get(param.name) != Some(value);
+                    settings.push(Setting::new(manifest.id, param.name, value));
+                }
+            }
+        }
+        // The edit's instances as the live frame shows them, every tool's that binds and
+        // `Hide` does not hide, as the render plans them.
+        let instances = edit::instances(&self.shown(), operations, tools, &self.image).instances;
+        let extent = pipeline::extent(&instances, &self.image)
+            .unwrap_or([self.image.width, self.image.height]);
+        self.extent = extent;
+        for (at, row, shown) in shown_computed {
+            let value = computed(&instances, &self.image, self.sensor, &shown);
+            tools_state[at].computed[row].value = value;
+        }
+        Values {
+            tools: tools_state,
+            settings,
+            edited,
+            through,
+            extent,
+            live: self.input.is_some(),
+            styles: (self.history.styles().iter())
+                .map(|style| StyleState {
+                    name: style.name.clone(),
+                    file: style.file.clone(),
+                    tools: style.tools.iter().map(|tool| tool.tool.clone()).collect(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Each of the tool's preset rows while its controls hold `controls`: the option
+    /// they match and the options the photo can have, an option that turns a picker on
+    /// among them, none while it is open for viewing only. Should the tool's code panic,
+    /// every row reads Custom, with no option to apply, and a warning says so once for the
+    /// photo.
+    fn presets(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        controls: &[ControlState],
+    ) -> Vec<PresetState> {
+        let rows = tool.definition().preset_rows;
+        let editable = self.view_only.is_none();
+        let mut values = Controls::new();
+        for control in controls {
+            values.set(control.control, control.value.clone());
+        }
+        let states = catch_unwind(AssertUnwindSafe(|| {
+            rows.iter()
+                .map(|row| PresetState {
+                    preset: row.id,
+                    matching: tool.matching(row.id, &values, &self.image),
+                    available: row
+                        .options
+                        .iter()
+                        .copied()
+                        // An option that turns a picker on, wherever a picker can start.
+                        .filter(|option| {
+                            let picks = row.pickers.iter().any(|(id, _)| id == option);
+                            let memory = self.memories.get(tool.definition().tool.id);
+                            let recalls = || {
+                                let memory = memory.cloned().unwrap_or_default();
+                                (tool.recall(row.id, option, &memory, &self.image)).is_some()
+                            };
+                            editable
+                                && (picks
+                                    || tool.preset(row.id, option, &self.image).is_some()
+                                    || recalls())
+                        })
+                        .collect(),
+                })
+                .collect()
+        }));
+        match states {
+            Ok(states) => states,
+            Err(panic) => {
+                let id = tool.definition().tool.id;
+                // The values are reported after every change: once is enough.
+                if self.presets_failed.insert(id) {
+                    let message = panic_message(panic.as_ref());
+                    tracing::warn!(target: "pipe", "tool {id}'s presets read Custom: {message}");
+                }
+                rows.iter()
+                    .map(|row| PresetState {
+                        preset: row.id,
+                        matching: None,
+                        available: Vec::new(),
+                    })
+                    .collect()
+            }
+        }
+    }
+
+    /// Each readout of the tool's lines of pickers while its controls hold `values`, every
+    /// control, the edit's over the defaults, on the photo's image context. Should the
+    /// tool's code panic, each reads none, and a warning says so once for the photo.
+    fn readouts(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<ReadoutState> {
+        let definition = tool.definition();
+        let read = catch_unwind(AssertUnwindSafe(|| {
+            (definition.readouts())
+                .map(|readout| ReadoutState {
+                    id: readout.id,
+                    readout: tool.readout(readout.id, values, &self.image),
+                })
+                .collect()
+        }));
+        read.unwrap_or_else(|panic| {
+            let id = definition.tool.id;
+            // The values are reported after every change: once is enough.
+            if self.readouts_failed.insert(id) {
+                let message = panic_message(panic.as_ref());
+                tracing::warn!(target: "pipe", "tool {id}'s readouts read none: {message}");
+            }
+            (definition.readouts())
+                .map(|readout| ReadoutState {
+                    id: readout.id,
+                    readout: None,
+                })
+                .collect()
+        })
+    }
+
+    /// Each action at the tool's rows' ends while its controls hold `values`, every
+    /// control, the edit's over the defaults, on the photo's image context: available
+    /// where the tool's `available` rule holds for its id, the photo takes edits and it is
+    /// ported (decision 107). Should the tool's code panic, each ported one reads available
+    /// while the photo takes edits, as a control's does, and a warning says so once for
+    /// the photo.
+    fn actions(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<ActionState> {
+        let definition = tool.definition();
+        let editable = self.view_only.is_none();
+        let ids = definition.action_ids();
+        let ends = || (ids.iter()).map(|&(id, unported)| (id, editable && !unported));
+        let answered = catch_unwind(AssertUnwindSafe(|| {
+            ends()
+                .map(|(id, can)| ActionState {
+                    id,
+                    available: can && tool.available(id, values, &self.image),
+                })
+                .collect()
+        }));
+        answered.unwrap_or_else(|panic| {
+            let id = definition.tool.id;
+            // The values are reported after every change: once is enough.
+            if self.actions_failed.insert(id) {
+                let message = panic_message(panic.as_ref());
+                tracing::warn!(target: "pipe", "tool {id}'s actions all available: {message}");
+            }
+            ends()
+                .map(|(id, available)| ActionState { id, available })
+                .collect()
+        })
+    }
+
+    /// Each warning at the tool's sliders' ends while its controls hold `values`, every
+    /// control, the edit's over the defaults, on the photo's image context: on where the
+    /// tool's `warning` check reports it (decision 107). Should the tool's code panic, each
+    /// reads off, and a warning in the log says so once for the photo.
+    fn warnings(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<WarningState> {
+        let definition = tool.definition();
+        let ids = definition.warnings();
+        let checked = catch_unwind(AssertUnwindSafe(|| {
+            (ids.iter())
+                .map(|&id| WarningState {
+                    id,
+                    on: tool.warning(id, values, &self.image),
+                })
+                .collect()
+        }));
+        checked.unwrap_or_else(|panic| {
+            let id = definition.tool.id;
+            // The values are reported after every change: once is enough.
+            if self.warnings_failed.insert(id) {
+                let message = panic_message(panic.as_ref());
+                tracing::warn!(target: "pipe", "tool {id}'s warnings all off: {message}");
+            }
+            (ids.iter())
+                .map(|&id| WarningState { id, on: false })
+                .collect()
+        })
+    }
+
+    /// Every coordinate of the tool's lossless views: the held coordinates through a
+    /// gesture, else the tool's view of the values, each available while a control of
+    /// `controls` it moves is and the tool's `available` holds for it on `values`. A view
+    /// the tool fails to give, by a panic or with no coordinates, is left out, and a
+    /// warning says so once for the photo.
+    fn views(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        controls: &[ControlState],
+        values: &Controls,
+    ) -> Vec<CoordinateState> {
+        let id = tool.definition().tool.id;
+        let mut states = Vec::new();
+        for view in tool.definition().views {
+            let image = &self.image;
+            let viewed = self
+                .edit
+                .coordinates(&self.held, tool, view, image)
+                .and_then(|values| {
+                    let defaults = edit::default_coordinates(tool, view, image)?;
+                    Ok((values, defaults))
+                });
+            let (viewed, defaults) = match viewed {
+                Ok(viewed) => viewed,
+                Err(error) => {
+                    // The values are reported after every change: once is enough.
+                    if self.views_failed.insert(id) {
+                        tracing::warn!(target: "pipe", "tool {id}'s views left out: {error}");
+                    }
+                    continue;
+                }
+            };
+            let set = self.edit.tool(id);
+            let marks: Vec<Option<Mark>> = view
+                .controls
+                .iter()
+                .map(|control| set.and_then(|values| values.mark(control)))
+                .collect();
+            let first = marks.first().copied().flatten();
+            let mark = first.filter(|_| marks.iter().all(|m| *m == first));
+            let moves = controls
+                .iter()
+                .any(|shown| shown.available && view.controls.contains(&shown.control));
+            let coordinates = view.coordinates.iter().zip(viewed).zip(defaults);
+            for ((coordinate, value), default) in coordinates {
+                // A tool's code may panic, as its binding is guarded against: the
+                // coordinate then follows its controls.
+                let own = catch_unwind(AssertUnwindSafe(|| {
+                    tool.available(coordinate.id, values, image)
+                }))
+                .unwrap_or(true);
+                states.push(CoordinateState {
+                    view: view.id,
+                    coordinate: coordinate.id,
+                    value,
+                    default,
+                    mark,
+                    available: moves && own,
+                });
+            }
+        }
+        states
+    }
+}

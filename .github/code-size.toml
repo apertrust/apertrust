@@ -25,10 +25,6 @@ reason = "Split by #880 into actions/ (registry, shortcut, keymap, dispatch)"
 path = "crates/app/src/tools.rs"
 reason = "Split by #879 into tool_panel/ (header, page, processing rows, curves, picker rows), its Pending into mirror/pending.rs"
 
-[[file]]
-path = "crates/engine/src/session.rs"
-reason = "Split by #887 (each concept's impl Engine in session/<concept>.rs)"
-
 # Structs.
 
 [[struct]]
