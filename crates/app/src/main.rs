@@ -921,6 +921,15 @@ impl Shell {
         Shell::listing(settings, system, os, layout::Workspaces::builtin())
     }
 
+    /// The registry's actions with the keymap's keys, lent together to what shows or reads
+    /// them.
+    fn bound(&self) -> actions::Bound<'_> {
+        actions::Bound {
+            registry: &self.registry,
+            keymap: &self.keymap,
+        }
+    }
+
     /// The shell as `settings` left it, in `system`'s language unless they keep another,
     /// showing the Default workspace as built, on the tab it opens on, until the app opens
     /// the one settings name ([`Shell::open_workspace`]), View › Workspace listing
@@ -2365,14 +2374,7 @@ impl App {
             // Built here, with the keys and the state, as every menu is (decision 91).
             jobs::Do::Menu { asked, items } => {
                 let state = self.state(ctx);
-                let menu = jobs::row_menu(
-                    ctx,
-                    asked,
-                    items,
-                    &self.shell.registry,
-                    &self.shell.keymap,
-                    &state,
-                );
+                let menu = jobs::row_menu(ctx, asked, items, self.shell.bound(), &state);
                 self.dialogs.jobs_menu(asked.job, menu);
                 false
             }
@@ -4321,14 +4323,7 @@ impl App {
         let chosen = self.thumbnail_menu(ui.ctx(), id, menu);
         let id = ui.make_persistent_id("browser menu");
         let state = self.state(ui.ctx());
-        let own = browser_menu(
-            ui.ctx(),
-            id,
-            space,
-            &self.shell.registry,
-            &self.shell.keymap,
-            &state,
-        );
+        let own = browser_menu(ui.ctx(), id, space, self.shell.bound(), &state);
         bar.map(|chosen| ActionId(chosen.id())).or(chosen).or(own)
     }
 
@@ -4352,15 +4347,7 @@ impl App {
         let selected = self.mirror.selected_count();
         let state = self.state(ctx);
         let asked = self.mirror.photo.asked();
-        let chosen = context_popup(
-            ctx,
-            id,
-            opened,
-            &self.shell.registry,
-            &self.shell.keymap,
-            &state,
-            asked,
-        );
+        let chosen = context_popup(ctx, id, opened, self.shell.bound(), &state, asked);
         chosen.and_then(|chosen| menus::chosen_on_thumbnail(chosen, selected))
     }
 
@@ -4609,7 +4596,7 @@ impl App {
         let ctx = ui.ctx().clone();
         let room = self.window_buttons(frame, &ctx, start::STRIP);
         let state = self.state(&ctx);
-        let keys = actions::read(&ctx, &self.shell.registry, &self.shell.keymap, &state);
+        let keys = actions::read(&ctx, self.shell.bound(), &state);
         let mut run = keys.pressed;
         let recents = self.shell.recent_folders();
         let shown = start::Shown {
@@ -4788,14 +4775,7 @@ impl App {
                 recents: &recents,
                 workspaces: &workspaces,
             };
-            menus.update(
-                ctx,
-                &self.shell.registry,
-                &self.shell.keymap,
-                &state,
-                lists,
-                &self.shell.steps,
-            );
+            menus.update(ctx, self.shell.bound(), &state, lists, &self.shell.steps);
         }
         // The Mac's popup menus the frame asked for, shown from the run loop.
         popups::show(ctx, frame);
@@ -5111,15 +5091,14 @@ fn made_active(photo: usize, active: Option<usize>) -> Option<usize> {
 
 /// The Browser's own menu (decision 91), the popup `id`, asked for this frame by `asked`
 /// on its empty space or from the keys with no cell focused: Select All, Select None and
-/// the browser bar's options, built from `registry`'s actions, `keymap` and `state`
+/// the browser bar's options, built from `bound`'s actions and keys and `state`
 /// (`menus::Place::Browser`), drawn while open; returns the action of the item chosen in
 /// it.
 fn browser_menu(
     ctx: &egui::Context,
     id: egui::Id,
     asked: Option<SpaceMenu>,
-    registry: &actions::Registry,
-    keymap: &Keymap,
+    bound: actions::Bound<'_>,
     state: &State,
 ) -> Option<ActionId> {
     let opened = asked.map(|menu| Opened {
@@ -5128,7 +5107,7 @@ fn browser_menu(
         anchor: egui::Rect::from_min_size(menu.at, egui::Vec2::ZERO),
         opener: menu.opener,
     });
-    context_popup(ctx, id, opened, registry, keymap, state, None)
+    context_popup(ctx, id, opened, bound, state, None)
 }
 
 /// What a context menu opened with: its place and target, where it hangs from, and the
@@ -5162,8 +5141,8 @@ fn customise_dialog<R>(
     dialog.inner
 }
 
-/// The context menu `opened` this frame, if any, as the popup `id`, built from `registry`'s
-/// actions, `keymap` and `state` (`menus::context`), and the action of the item chosen in
+/// The context menu `opened` this frame, if any, as the popup `id`, built from `bound`'s
+/// actions and keys and `state` (`menus::context`), and the action of the item chosen in
 /// it.
 ///
 /// The photo's, a thumbnail's and a History step's act on the photo asked for as they open,
@@ -5187,8 +5166,7 @@ fn context_popup(
     ctx: &egui::Context,
     id: egui::Id,
     opened: Option<Opened>,
-    registry: &actions::Registry,
-    keymap: &Keymap,
+    bound: actions::Bound<'_>,
     state: &State,
     photo: Option<&Path>,
 ) -> Option<ActionId> {
@@ -5199,8 +5177,7 @@ fn context_popup(
             ctx,
             opened.place,
             &opened.target,
-            registry,
-            keymap,
+            bound,
             state,
             opened.anchor,
         );
@@ -5252,7 +5229,7 @@ fn context_popup(
         return None;
     }
     match answer {
-        popup::Answer::Chosen(chosen) => menus::chosen(registry, &chosen),
+        popup::Answer::Chosen(chosen) => menus::chosen(bound.registry, &chosen),
         popup::Answer::Dismissed => None,
     }
 }
@@ -5304,7 +5281,7 @@ impl eframe::App for App {
         // after the frame, so the frame never draws half-updated state.
         let state = self.state(&ctx);
         self.shell.access_key(&ctx, &state);
-        let keys = actions::read(&ctx, &self.shell.registry, &self.shell.keymap, &state);
+        let keys = actions::read(&ctx, self.shell.bound(), &state);
         self.shell.close_menu(&keys.pressed);
         // A pan or a zoom the last frame's actions made, before a panel's command can turn
         // the photo.
@@ -5886,8 +5863,7 @@ fn take_dialogs(
                 &keys.events,
                 keys.focus,
                 keys.os,
-                &shell.registry,
-                &shell.keymap,
+                shell.bound(),
                 state,
             )),
             dialog_host::Output::Settings(change) => settings.push(change),

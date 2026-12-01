@@ -31,7 +31,7 @@ use super::bar::{
 };
 use super::chosen;
 use super::toolbar::{action_menu, toolbar_items};
-use crate::actions::{self, ActionId, Keymap, Platforms, Registry, State};
+use crate::actions::{self, ActionId, Bound, Platforms, State};
 
 /// A History step's menu (decision 91), the app's alone: Go to Step and Show Tool, then
 /// the rewrites, Compress up to Here and Truncate after Here.
@@ -131,8 +131,7 @@ pub fn context(
     ctx: &egui::Context,
     place: Place,
     target: &Target,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     anchor: Rect,
 ) -> popup::Request {
@@ -159,8 +158,7 @@ pub fn context(
         place,
         target,
         &added,
-        registry,
-        keymap,
+        bound,
         state,
         &steps,
         (os, &tr),
@@ -395,8 +393,7 @@ pub(super) fn built(
     place: Place,
     target: &Target,
     added: &[Added],
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     steps: &Steps,
     (os, tr): (OperatingSystem, &Translator),
@@ -408,18 +405,18 @@ pub(super) fn built(
             (Place::Toolbar, Target::Toolbar { item }) => {
                 let own = item.and_then(action_menu).map(|menu| {
                     let lists = Lists::default();
-                    let drawn = drawn(menu.own, os, registry, keymap, state, lists, steps, tr);
+                    let drawn = drawn(menu.own, os, bound, state, lists, steps, tr);
                     keyless(drawn.entries)
                 });
                 let mut entries = own.unwrap_or_default();
                 if !entries.is_empty() {
                     entries.push(popup::Entry::Separator);
                 }
-                entries.extend(toolbar_items(registry, keymap, state, os, tr));
+                entries.extend(toolbar_items(bound, state, os, tr));
                 entries
             }
-            (Place::Toolbar, _) => toolbar_items(registry, keymap, state, os, tr),
-            _ => browser_items(registry, keymap, state, os, tr),
+            (Place::Toolbar, _) => toolbar_items(bound, state, os, tr),
+            _ => browser_items(bound, state, os, tr),
         };
         return popup::Request::pull_down(anchor, name(place, target, tr), entries);
     }
@@ -434,7 +431,7 @@ pub(super) fn built(
                 };
                 let state = State { job, ..*state };
                 pared(
-                    drawn(&JOB, os, registry, keymap, &state, lists, steps, tr).entries,
+                    drawn(&JOB, os, bound, &state, lists, steps, tr).entries,
                     false,
                 )
             }
@@ -445,12 +442,11 @@ pub(super) fn built(
                     Place::Step => &STEP,
                     _ => &BACKGROUND,
                 };
-                let mut entries =
-                    drawn(menu, os, registry, keymap, state, lists, steps, tr).entries;
+                let mut entries = drawn(menu, os, bound, state, lists, steps, tr).entries;
                 // A step's items say what they do, as ⋯'s do (decision 93).
                 for entry in entries.iter_mut().filter(|_| place == Place::Step) {
                     if let popup::Entry::Item(item) = entry
-                        && let Some(tip) = chosen(registry, &item.id)
+                        && let Some(tip) = chosen(bound.registry, &item.id)
                             .and_then(|id| actions::options_tip(id, state))
                     {
                         item.tip = Some(tr.text(tip));
@@ -464,8 +460,8 @@ pub(super) fn built(
     let several = *target == Target::Selection && state.photos > 1;
     let options = open == apertrust_tools::Place::Options;
     let item = |id: &String| {
-        let id = chosen(registry, id).filter(|id| !(several && ONE_PHOTO.contains(id)))?;
-        let item = action_item(id, registry, keymap, state, steps, os, tr)?;
+        let id = chosen(bound.registry, id).filter(|id| !(several && ONE_PHOTO.contains(id)))?;
+        let item = action_item(id, bound, state, steps, os, tr)?;
         // In ⋯ an item says what it does, as a pull-down's items do (decision 93).
         Some(match actions::options_tip(id, state).filter(|_| options) {
             Some(tip) => item.tip(tr.text(tip)),
@@ -513,21 +509,20 @@ pub(super) fn built(
 /// does, where the browser bar's own menu keeps it. None shows its keys, as the browser
 /// bar's and macOS's context menus show none.
 fn browser_items(
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     os: OperatingSystem,
     tr: &Translator,
 ) -> Vec<popup::Entry> {
     let steps = Steps::default();
     let item = |id: ActionId| {
-        let item = action_item(id, registry, keymap, state, &steps, os, tr)?;
+        let item = action_item(id, bound, state, &steps, os, tr)?;
         Some(popup::Entry::Item(popup::Item {
             shortcut: None,
             ..item
         }))
     };
-    let chosen = |action: &BrowserBarAction| chosen(registry, action.id()).and_then(item);
+    let chosen = |action: &BrowserBarAction| chosen(bound.registry, action.id()).and_then(item);
     let mut entries: Vec<popup::Entry> = [ActionId::SELECT_ALL, ActionId::SELECT_NONE]
         .into_iter()
         .filter_map(item)

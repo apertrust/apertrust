@@ -56,15 +56,7 @@ impl Shell {
                     recents: &recents,
                     workspaces: &workspaces,
                 };
-                menus::request(
-                    ctx,
-                    &self.registry,
-                    &self.keymap,
-                    &state,
-                    lists,
-                    &self.steps,
-                    anchor,
-                )
+                menus::request(ctx, self.bound(), &state, lists, &self.steps, anchor)
             });
             let menu = request.access_key(letter)?.to_owned();
             Some(request.clone().expanded(menu))
@@ -136,15 +128,7 @@ impl Shell {
                 recents: &recents,
                 workspaces: &workspaces,
             };
-            let request = menus::request(
-                ctx,
-                &self.registry,
-                &self.keymap,
-                &state,
-                lists,
-                steps,
-                anchor,
-            );
+            let request = menus::request(ctx, self.bound(), &state, lists, steps, anchor);
             popup::open(ctx, id, request);
         }
     }

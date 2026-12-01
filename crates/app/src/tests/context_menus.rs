@@ -51,16 +51,7 @@ fn surround(photo: Option<egui::Rect>, picking: bool) -> Harness<'static, Surrou
                 };
                 // At Fit the photo area is the whole photo.
                 let photo = photo.map(|photo| (photo, photo));
-                let chosen = central_menu(
-                    &ctx,
-                    &slot,
-                    photo,
-                    picking,
-                    &shell.registry,
-                    &shell.keymap,
-                    &state,
-                    None,
-                );
+                let chosen = central_menu(&ctx, &slot, photo, picking, shell.bound(), &state, None);
                 surround.chosen.extend(chosen);
                 popup::show(&ctx);
             },

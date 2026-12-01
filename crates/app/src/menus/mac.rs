@@ -30,7 +30,7 @@ use super::bar::{
     Entry, Listed, Lists, Role, Shown, Steps, System, groups, listed, lists, menus, names_a_step,
     runs, shown, words,
 };
-use crate::actions::{ActionId, Focus, Keymap, Registry, Shortcut, State};
+use crate::actions::{ActionId, Bound, Focus, Registry, Shortcut, State};
 
 /// The Mac's menu bar, built from [`super::bar::MENUS`] once the window exists, on the main
 /// thread, and handed to AppKit in place of winit's default menu.
@@ -294,7 +294,7 @@ impl NativeMenus {
             .collect()
     }
 
-    /// Brings every item up to date with `keymap`, `state`, the focus and the
+    /// Brings every item up to date with `bound`'s keys, `state`, the focus and the
     /// language, calling muda only for what changed: a language chosen in Settings
     /// renames every menu, and while a widget has focus no item holds a key it keeps.
     /// Open Recent and View › Workspace list `lists`, each built afresh only when what
@@ -302,8 +302,7 @@ impl NativeMenus {
     pub fn update(
         &mut self,
         ctx: &egui::Context,
-        registry: &Registry,
-        keymap: &Keymap,
+        bound: Bound<'_>,
         state: &State,
         lists: Lists<'_>,
         steps: &Steps,
@@ -314,7 +313,7 @@ impl NativeMenus {
             if !(renamed || names_a_step(placed.id)) {
                 continue;
             }
-            let Some(action) = registry.action(placed.id) else {
+            let Some(action) = bound.registry.action(placed.id) else {
                 continue;
             };
             let now = words(action, steps, state, &tr);
@@ -334,8 +333,9 @@ impl NativeMenus {
         }
         let focus = Focus::of(ctx);
         for placed in &mut self.items {
-            let now = shown(placed.id, registry, keymap, state, focus);
-            if let Some(checked) = registry
+            let now = shown(placed.id, bound, state, focus);
+            if let Some(checked) = bound
+                .registry
                 .action(placed.id)
                 .and_then(|action| action.checked(state))
                 && let Err(error) = placed.set_checked(checked)
@@ -356,16 +356,7 @@ impl NativeMenus {
         }
         let mac = OperatingSystem::Mac;
         for listing in &mut self.listing {
-            let now = listed(
-                listing.menu,
-                mac,
-                registry,
-                keymap,
-                state,
-                lists,
-                &tr,
-                focus,
-            );
+            let now = listed(listing.menu, mac, bound, state, lists, &tr, focus);
             if listing.shown.as_ref() == Some(&now) {
                 listing.recheck();
                 continue;

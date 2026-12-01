@@ -28,8 +28,9 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::actions::Keymap;
 use crate::dialog_host;
-use crate::testing::actions::registry;
+use crate::testing::actions::{bound, registry};
 use crate::testing::jobs::{added, added_stoppable, ended, ids, import_added, job};
 
 fn state(job_id: JobId, state: State) -> Event {
@@ -1006,7 +1007,7 @@ fn outputs(harness: &Harness<'_, Bench>) -> Vec<dialog_host::Output> {
 fn open_menu(harness: &mut Harness<'_, Bench>, asked: RowMenu, items: JobItems) {
     let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
     let state = crate::testing::actions::everything();
-    let menu = row_menu(&harness.ctx, asked, items, registry(), &keymap, &state);
+    let menu = row_menu(&harness.ctx, asked, items, bound(&keymap), &state);
     harness.state_mut().content.open_menu(asked.job, menu);
     harness.run();
 }

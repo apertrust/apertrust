@@ -21,7 +21,7 @@ use eframe::egui::{self, Key, Modifiers, os::OperatingSystem};
 use super::keymap::{
     digit_under, held, is_digit, is_function_key, is_letter, same_modifiers, typed_elsewhere,
 };
-use super::{Action, ActionId, Keymap, Registry, Shortcut, State, Trigger, scopes};
+use super::{Action, ActionId, Bound, Shortcut, State, Trigger, scopes};
 
 /// What a focused widget is, for the keys it keeps: from the registry's actions, and from
 /// the Mac's menus, which hold none of them while it has focus (`menus`).
@@ -132,7 +132,7 @@ pub struct Keys {
 /// scope, a shortcut naming Shift exactly wins over one the extra Shift a symbol needs
 /// allows ([`Shortcut::matches_exactly`]), so Ctrl++ on a US keyboard is Ctrl+Shift+=.
 fn bound<'a>(
-    (registry, keymap): (&'a Registry, &Keymap),
+    Bound { registry, keymap }: Bound<'a>,
     state: &State,
     (key, physical): (Key, Option<Key>),
     modifiers: Modifiers,
@@ -160,7 +160,7 @@ struct Press<'a> {
 /// The action a press belongs to, whether it can run or not. None when the focused widget
 /// keeps the key, or a letter's press typed another key's character (AltGr).
 fn press_action<'a>(
-    keys: (&'a Registry, &Keymap),
+    keys: Bound<'a>,
     state: &State,
     focus: Focus,
     press: &Press<'_>,
@@ -186,7 +186,7 @@ fn press_action<'a>(
     // Window does: Ctrl+W on Windows and Linux, where Close Window has none of its own,
     // closes a task inside the main window (decision 114). Close rests there anyway.
     match found.id {
-        ActionId::CLOSE if state.dialog_window => keys.0.action(ActionId::CLOSE_WINDOW),
+        ActionId::CLOSE if state.dialog_window => keys.registry.action(ActionId::CLOSE_WINDOW),
         _ => Some(found),
     }
 }
@@ -197,7 +197,7 @@ fn press_action<'a>(
 /// action has.
 fn take_presses(
     events: &mut Vec<egui::Event>,
-    keys: (&Registry, &Keymap),
+    keys: Bound<'_>,
     state: &State,
     focus: Focus,
     mac: bool,
@@ -259,34 +259,26 @@ pub fn read_from_dialog(
     events: &[egui::Event],
     focus: Focus,
     os: OperatingSystem,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
 ) -> Vec<ActionId> {
     let mut events = events.to_vec();
-    take_presses(
-        &mut events,
-        (registry, keymap),
-        state,
-        focus,
-        os == OperatingSystem::Mac,
-    )
+    take_presses(&mut events, bound, state, focus, os == OperatingSystem::Mac)
 }
 
 /// Reads the frame's keys before anything is drawn: takes out of egui's input the presses
 /// that belong to an action, and reports the actions that can run. Keys the focused widget
 /// keeps are left to it, and so is every key no action has.
-pub fn read(ctx: &egui::Context, registry: &Registry, keymap: &Keymap, state: &State) -> Keys {
+pub fn read(ctx: &egui::Context, bound: Bound<'_>, state: &State) -> Keys {
     let focus = Focus::of(ctx);
     let mac = ctx.os() == OperatingSystem::Mac;
     let mut keys = Keys::default();
     ctx.input_mut(|input| {
-        let both = (registry, keymap);
-        keys.pressed = take_presses(&mut input.events, both, state, focus, mac);
-        let holds = (registry.all())
+        keys.pressed = take_presses(&mut input.events, bound, state, focus, mac);
+        let holds = (bound.registry.all())
             .filter(|a| a.trigger == Trigger::Hold && scopes(state).any(|scope| scope == a.scope));
         for action in holds {
-            let down = keymap.keys(action.id).iter().any(|s| {
+            let down = bound.keymap.keys(action.id).iter().any(|s| {
                 input.key_down(s.key)
                     && same_modifiers(input.modifiers, s.modifiers, s.key, mac)
                     && !focus.keeps(s.key, input.modifiers)

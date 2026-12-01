@@ -73,7 +73,7 @@ impl Shell {
             anchor: egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO),
             opener: asked.opener,
         });
-        let chosen = context_popup(ctx, id, opened, &self.registry, &self.keymap, state, None)?;
+        let chosen = context_popup(ctx, id, opened, self.bound(), state, None)?;
         // Customise Toolbar… opened on an item starts with that item selected.
         if chosen == ActionId::CUSTOMISE_TOOLBAR {
             if self
@@ -189,14 +189,7 @@ impl Shell {
                     // A menu of its own (decision 92): a submenu under », named in its
                     // tooltip.
                     if let Some(menu) = menus::action_menu(action.id.0) {
-                        let entries = menus::folded(
-                            menu,
-                            ctx.os(),
-                            &self.registry,
-                            &self.keymap,
-                            state,
-                            &words,
-                        );
+                        let entries = menus::folded(menu, ctx.os(), self.bound(), state, &words);
                         let ids = menus::held(menu.folded).into_iter().map(|id| id.0);
                         button = button.menu(entries, ids.collect(), words.text(menu.tip));
                     }
@@ -542,15 +535,11 @@ impl Shell {
         };
         let words = translator(ctx);
         let anchor = egui::Rect::from_min_size(menu.pos, egui::Vec2::ZERO);
-        let request = menus::customise(
-            &self.registry,
-            &self.keymap,
-            &state,
-            ctx.os(),
-            &words,
-            draft.list(),
-            anchor,
-        );
+        let bound = actions::Bound {
+            registry: &self.registry,
+            keymap: &self.keymap,
+        };
+        let request = menus::customise(bound, &state, ctx.os(), &words, draft.list(), anchor);
         let request = match menu.opener {
             Some(opener) => request.opened_by(opener),
             None => request,

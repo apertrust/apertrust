@@ -27,7 +27,7 @@ use apertrust_ui::{Translator, popup, translator};
 use eframe::egui::{self, Rect, os::OperatingSystem};
 
 use crate::actions::{
-    self, Action, ActionId, Focus, Keymap, Platforms, Registry, Shortcut, State, Trigger,
+    self, Action, ActionId, Bound, Focus, Platforms, Registry, Shortcut, State, Trigger,
 };
 
 /// What the system does with a menu on the Mac.
@@ -607,15 +607,10 @@ pub enum Listed {
 /// [`ActionId::OPEN_RECENT`]'s, and each workspace's ([`shown`]), in groups that lines
 /// separate, a group with nothing to hold left out with its line, so with no recents Open
 /// Recent holds Clear Menu alone. Its submenus and the Mac's own items are never in it.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the menu, the platform, the actions and their keys, and what it lists"
-)]
 pub fn listed(
     menu: &'static Menu,
     os: OperatingSystem,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     lists: Lists<'_>,
     tr: &Translator,
@@ -625,8 +620,11 @@ pub fn listed(
         id,
         words,
         tip,
-        shown: shown(id, registry, keymap, state, focus),
-        checked: registry.action(id).and_then(|action| action.checked(state)),
+        shown: shown(id, bound, state, focus),
+        checked: bound
+            .registry
+            .action(id)
+            .and_then(|action| action.checked(state)),
     };
     let mut listed = Vec::new();
     for group in groups(menu, os) {
@@ -634,7 +632,7 @@ pub fn listed(
         for entry in group {
             match entry {
                 Entry::Action(id, _) => {
-                    let Some(action) = registry.action(*id) else {
+                    let Some(action) = bound.registry.action(*id) else {
                         continue;
                     };
                     items.push(item(*id, tr.text(action.message), None));
@@ -712,18 +710,13 @@ pub fn edits_the_field(id: ActionId) -> bool {
     matches!(id, ActionId::UNDO | ActionId::REDO | ActionId::SELECT_ALL)
 }
 
-/// What `id`'s item shows with `keymap`, in `state`, while `focus` has the focus.
-pub fn shown(
-    id: ActionId,
-    registry: &Registry,
-    keymap: &Keymap,
-    state: &State,
-    focus: Focus,
-) -> Shown {
+/// What `id`'s item shows with `bound`'s action and keys, in `state`, while `focus` has the
+/// focus.
+pub fn shown(id: ActionId, bound: Bound<'_>, state: &State, focus: Focus) -> Shown {
     let edits = edits_the_field(id);
     Shown {
-        enabled: registry.action(id).is_some_and(|a| a.enabled(state)),
-        key: keymap.keys(id).first().copied().filter(|k| {
+        enabled: bound.registry.action(id).is_some_and(|a| a.enabled(state)),
+        key: bound.keymap.keys(id).first().copied().filter(|k| {
             if edits {
                 !state.dialog_window
             } else {
@@ -754,8 +747,7 @@ pub fn runs(registry: &Registry, id: ActionId, repeat: bool) -> bool {
 /// ([`words`]).
 pub fn request(
     ctx: &egui::Context,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     lists: Lists<'_>,
     steps: &Steps,
@@ -764,7 +756,7 @@ pub fn request(
     let tr = translator(ctx);
     let os = ctx.os();
     let entries = menus(os)
-        .map(|menu| drawn(menu, os, registry, keymap, state, lists, steps, &tr).into())
+        .map(|menu| drawn(menu, os, bound, state, lists, steps, &tr).into())
         .collect();
     popup::Request::pull_down(anchor, tr.text("toolbar-menu"), entries)
 }
@@ -775,15 +767,14 @@ pub fn request(
 /// the registry does not declare.
 pub(super) fn action_item(
     id: ActionId,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     steps: &Steps,
     os: OperatingSystem,
     tr: &Translator,
 ) -> Option<popup::Item> {
-    let action = registry.action(id)?;
-    let shown = shown(id, registry, keymap, state, Focus::None);
+    let action = bound.registry.action(id)?;
+    let shown = shown(id, bound, state, Focus::None);
     let mut item = popup::Item::new(id.0, words(action, steps, state, tr)).enabled(shown.enabled);
     if let Some(key) = shown.key {
         item = item.shortcut(key.spell(os, tr));
@@ -802,22 +793,17 @@ pub(super) fn action_item(
 
 /// `menu` as a submenu of the menu button's menu, its id its title's message id; one that
 /// lists what the app hands in holds `lists` ([`listed`]), and Undo and Redo name `steps`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the menu, the platform, the actions and their keys, and what it lists"
-)]
 pub(super) fn drawn(
     menu: &'static Menu,
     os: OperatingSystem,
-    registry: &Registry,
-    keymap: &Keymap,
+    bound: Bound<'_>,
     state: &State,
     lists: Lists<'_>,
     steps: &Steps,
     tr: &Translator,
 ) -> popup::Submenu {
     if self::lists(menu) {
-        let listed = listed(menu, os, registry, keymap, state, lists, tr, Focus::None);
+        let listed = listed(menu, os, bound, state, lists, tr, Focus::None);
         let entries = listed.into_iter().map(|listed| match listed {
             Listed::Item {
                 id,
@@ -850,13 +836,10 @@ pub(super) fn drawn(
         for entry in group {
             match entry {
                 Entry::Action(id, _) => {
-                    entries.extend(
-                        action_item(*id, registry, keymap, state, steps, os, tr).map(Into::into),
-                    );
+                    entries.extend(action_item(*id, bound, state, steps, os, tr).map(Into::into));
                 }
                 Entry::Submenu(inner) => {
-                    entries
-                        .push(drawn(inner, os, registry, keymap, state, lists, steps, tr).into());
+                    entries.push(drawn(inner, os, bound, state, lists, steps, tr).into());
                 }
                 // The Mac's alone, which `groups` leaves out elsewhere; the lists are in
                 // menus of their own ([`listed`]).

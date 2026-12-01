@@ -306,7 +306,7 @@ fn the_start_window_s_keys_reach_the_list_after_the_app_s() {
             |ui, both: &mut Both| {
                 let ctx = ui.ctx().clone();
                 let state = in_start(both.shell.state(&ctx, false, false));
-                let keys = actions::read(&ctx, &both.shell.registry, &both.shell.keymap, &state);
+                let keys = actions::read(&ctx, both.shell.bound(), &state);
                 both.pressed.extend(keys.pressed);
                 let paths = [
                     PathBuf::from("/photos/Lisbon"),

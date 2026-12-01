@@ -19,8 +19,8 @@ use apertrust_ui::{Locale, Translator};
 use super::*;
 use crate::actions::keymap::opens_menu;
 use crate::actions::registry::PAN_PAGE;
-use crate::actions::{Emit, Intent};
-use crate::testing::actions::{PLATFORMS, everything, overrides, registry};
+use crate::actions::{Emit, Intent, Keymap};
+use crate::testing::actions::{PLATFORMS, bound, everything, overrides, registry};
 
 /// Copy Edit and Apply Edit keep Ctrl+Shift+C and Ctrl+Shift+V, Cmd on the Mac, each
 /// running its intent while it can run (`styles::can_copy`, `styles::can_apply`) and
@@ -46,7 +46,7 @@ fn copy_and_apply_edit_keep_their_keys() {
             let shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
             let press = |state: &State| {
                 let mut events = vec![key_event(key, held(shift, mac))];
-                take_presses(&mut events, (registry(), &keymap), state, Focus::None, mac)
+                take_presses(&mut events, bound(&keymap), state, Focus::None, mac)
             };
             assert_eq!(press(&everything()), [id], "{os:?}");
             for rest in [
@@ -80,11 +80,11 @@ fn ctrl_a_in_a_text_field_selects_its_text_not_the_photos() {
         let state = everything();
         let ctrl_a = || vec![key_event(Key::A, held(Modifiers::COMMAND, mac))];
         let mut events = ctrl_a();
-        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::Text, mac);
+        let pressed = take_presses(&mut events, bound(&keymap), &state, Focus::Text, mac);
         assert!(pressed.is_empty(), "{os:?}: {pressed:?}");
         assert_eq!(events, ctrl_a(), "{os:?}: left to the field");
         let mut events = ctrl_a();
-        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, bound(&keymap), &state, Focus::None, mac);
         assert_eq!(pressed, [ActionId::SELECT_ALL], "{os:?}");
         let [press, _] = field_keys(ActionId::SELECT_ALL, os).expect("Select All's");
         assert_eq!(press, ctrl_a()[0], "{os:?}");
@@ -106,11 +106,11 @@ fn a_kept_escape_holds_back_only_the_plain_key() {
         };
         let plain = || vec![key_event(Key::Escape, Modifiers::NONE)];
         let mut events = plain();
-        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, bound(&keymap), &state, Focus::None, mac);
         assert!(pressed.is_empty(), "{os:?}: {pressed:?}");
         assert_eq!(events, plain(), "{os:?}: left to the field");
         let mut events = vec![key_event(Key::Escape, held(Modifiers::COMMAND, mac))];
-        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, bound(&keymap), &state, Focus::None, mac);
         assert_eq!(pressed, [ActionId::SHOW_LOG], "{os:?}");
     }
 }
@@ -198,9 +198,9 @@ fn a_focused_control_keeps_insert_and_plus_for_the_curve() {
             typed,
         };
         let plain = czech(Modifiers::NONE, Some("+"));
-        assert!(press_action((registry(), &keymap), &state, Focus::Control, &plain, mac).is_none());
+        assert!(press_action(bound(&keymap), &state, Focus::Control, &plain, mac).is_none());
         let tab = press_action(
-            (registry(), &keymap),
+            bound(&keymap),
             &state,
             Focus::Control,
             &czech(Modifiers::COMMAND, None),
@@ -232,7 +232,7 @@ fn pressed_on(
         modifiers: held(modifiers, mac),
         typed: None,
     };
-    press_action((registry(), &keymap), &everything(), focus, &press, mac).map(|a| a.id)
+    press_action(bound(&keymap), &everything(), focus, &press, mac).map(|a| a.id)
 }
 
 /// Each arrow with the pan action Alt with it runs, and the one Shift+Alt with it runs.

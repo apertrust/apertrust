@@ -24,7 +24,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
-use crate::testing::actions::registry;
+use crate::testing::actions::{bound, registry};
 use crate::testing::history::{history, step};
 
 /// `steps`, one change's of several tools, sharing the batch `batch`.
@@ -791,7 +791,7 @@ fn scene_on(
                 let keymap = crate::actions::Keymap::defaults(registry(), ui.ctx().os());
                 let head = Head {
                     open: true,
-                    options: crate::menus::options(ui.ctx(), ID, registry(), &keymap, &state),
+                    options: crate::menus::options(ui.ctx(), ID, bound(&keymap), &state),
                     enabled: history.is_some(),
                     photo: scene.photo,
                     ..Head::default()
