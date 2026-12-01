@@ -19,8 +19,9 @@
 use std::collections::HashMap;
 
 use super::*;
-use crate::mirror::{reported, show};
-use crate::opening::{choose_folder, fit_view, open_folder, open_listed, told_apart};
+use crate::app::turn::{cache_commands, changed, not_saved_words};
+use crate::mirror::{Reaction, reported, show};
+use crate::opening::{choose_folder, fit_view, open_folder, open_listed, reopened, told_apart};
 use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
@@ -34,7 +35,9 @@ use crate::viewer::{
 };
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
-use apertrust_engine::session::{Event, Graphs, LibraryEvent, Mark, Photo};
+use apertrust_engine::session::{
+    CacheCommand, Event, Graphs, LibraryEvent, Mark, Photo, SessionError,
+};
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};

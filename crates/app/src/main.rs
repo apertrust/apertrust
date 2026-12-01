@@ -53,6 +53,7 @@
 mod about;
 mod actions;
 mod alerts;
+mod app;
 mod batch_notice;
 mod cursors;
 mod customise;
@@ -126,9 +127,8 @@ use apertrust_display::{ColorSpace, WindowButtons};
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::{EditState, RawThumbnails};
 use apertrust_engine::session::{
-    BatchId, CacheCommand, CacheOptions, Command, ControlValue, Event, LibraryCommand, PickKeys,
-    PickerCommand, PickerRef, Places, Session, SessionError, StepSource, StyleMode, Values,
-    ViewOnly,
+    BatchId, CacheOptions, Command, ControlValue, LibraryCommand, PickKeys, PickerCommand,
+    PickerRef, Places, Session, StepSource, StyleMode, Values, ViewOnly,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
@@ -149,11 +149,11 @@ use launch::{
     keep_forward, one_run, raise_in_turn,
 };
 use mirror::pending::Pending;
-use mirror::{Mirror, PhotoState, Reaction};
+use mirror::{Mirror, PhotoState};
 use opening::{
-    FolderChange, Opening, Opens, Remembered, Reopening, answered, change_folder, choose_first_day,
-    close, destination, destination_opened, dropped_opens, forget_last, keep_at_exit, lands,
-    open_alone, open_destination, reopen, reopened, stay_closed,
+    FolderChange, Opening, Opens, Remembered, Reopening, answered, change_folder, close,
+    destination, dropped_opens, forget_last, keep_at_exit, lands, open_alone, open_destination,
+    reopen, stay_closed,
 };
 use parts::Parts;
 use platform::Platform;
@@ -621,6 +621,8 @@ struct App {
     metadata: metadata::Metadata,
     /// An import's destination opening and the subfolder to choose once it has, over
     /// several subfolders ([`destination_opened`]).
+    ///
+    /// [`destination_opened`]: crate::opening::destination_opened
     choose_after: Option<(PathBuf, PathBuf)>,
     /// The open flag of the task window open now ([`task::TaskWindow::open`]).
     task_open: std::rc::Rc<std::cell::Cell<bool>>,
@@ -696,6 +698,8 @@ struct App {
     /// This run's start marker, removed once a frame has been drawn into the window.
     start_marker: recovery::Pending,
     /// What was open last, while it reopens at the start ([`reopened`]).
+    ///
+    /// [`reopened`]: crate::opening::reopened
     reopening: Option<Reopening>,
     /// The photo last active in each folder this run, and the one the folder changed to
     /// waits to open ([`Remembered`]).
@@ -1601,28 +1605,6 @@ fn completes(command: &Command) -> bool {
     }
 }
 
-/// A setting `now` where it differs from the `last` the session was given, which then
-/// becomes it; none where it is the same.
-fn changed<T: PartialEq + Copy>(last: &mut T, now: T) -> Option<T> {
-    (now != *last).then(|| {
-        *last = now;
-        now
-    })
-}
-
-/// What the session is sent where Settings changed the disk cache's limit from `last` to
-/// `now`: the limit, then the sizes, so Settings › Storage's total and limit agree; nothing
-/// where it is the same.
-fn cache_commands(last: &mut Limit, now: Limit) -> Vec<Command> {
-    let Some(limit) = changed(last, now) else {
-        return Vec::new();
-    };
-    vec![
-        Command::Cache(CacheCommand::Limit(limit)),
-        Command::Cache(CacheCommand::Sizes),
-    ]
-}
-
 /// What the user changed in Settings, kept by `keeper` with the rest of settings and shown
 /// by the shell in the main window, `ctx`'s, in the order changed.
 fn apply_settings(
@@ -2021,23 +2003,6 @@ impl App {
         let looking = app.opened.looking() || app.join.pending();
         app.start.shown = shows_start(opened(&app.mirror), looking, false, false);
         app
-    }
-
-    /// Gives the session the disk cache's limit where Settings changed it, applied at once:
-    /// the session evicts where it is lowered or turned on (decision 76).
-    fn follow_cache_limit(&mut self) {
-        for command in cache_commands(&mut self.cache_limit, self.keeper.cache_limit()) {
-            self.session.send(command);
-        }
-    }
-
-    /// Gives the session the thumbnails' setting where Settings changed it, applied at
-    /// once to the thumbnails asked for from then on and the photo open.
-    fn follow_raw_thumbnails(&mut self) {
-        if let Some(raw) = changed(&mut self.raw_thumbnails, self.keeper.raw_thumbnails()) {
-            let command = LibraryCommand::RawThumbnails(raw);
-            self.session.send(Command::Library(command));
-        }
     }
 
     /// Watches the cards coming in against the trees Import's check walks, as its sheet
@@ -2509,6 +2474,8 @@ impl App {
     /// Opens the destination of an import that ended having landed the copies `landed`
     /// ([`open_destination`]), the fields' drafts sent first; over several subfolders, the
     /// first is chosen once the root has opened ([`destination_opened`]).
+    ///
+    /// [`destination_opened`]: crate::opening::destination_opened
     fn open_destination(&mut self, landed: &[PathBuf], ctx: &egui::Context) {
         if destination(landed).is_none() {
             return;
@@ -2566,168 +2533,6 @@ impl App {
         });
         forget_last(&mut self.shell.recents, closed.as_deref());
         self.reopening = None;
-    }
-
-    /// Takes in what the engine has reported since the last frame through the mirror
-    /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
-    /// `logic`'s steps, which eframe calls before each frame and alone while the window is
-    /// minimised, after the picker's first follow and the task windows' jobs noted.
-    fn drain(&mut self, ctx: &egui::Context) {
-        let mut show = jobs::Show::Nothing;
-        for event in self.session.events() {
-            // An edit not saved over another program's file, in the person's words.
-            let event = match event {
-                Event::Failed(SessionError::NotSaved {
-                    path,
-                    through,
-                    error,
-                }) => {
-                    let why = not_saved_words(&translator(ctx), &error);
-                    self.mirror.not_saved(&path, through, &why);
-                    continue;
-                }
-                Event::Failed(SessionError::MoveNotKept { path }) => {
-                    let mut args = apertrust_ui::i18n::Args::new();
-                    // The edit's file is the photo's name with `.apxmp` after it.
-                    args.set("name", file_name(&path.with_extension("")));
-                    let words = translator(ctx).text_with("edit-move-not-kept", Some(&args));
-                    self.mirror.notice = Some(words);
-                    continue;
-                }
-                event => event,
-            };
-            for reaction in self.mirror.apply(event) {
-                match reaction {
-                    Reaction::Jobs(asked) => show = show.max(asked),
-                    // The Export tool shows the preview, the newest it holds.
-                    Reaction::Preview { through, preview } => {
-                        self.export.tool.receive(through, *preview);
-                    }
-                    Reaction::Summary { through, summary } => {
-                        self.metadata.receive(through, summary);
-                    }
-                    Reaction::FolderOpened(path) => self.shell.remember_folder(path),
-                    // Import's, for the task open, in its window or inside the main window,
-                    // which keeps its own commands'.
-                    // What an import this app started landed, kept until it ends.
-                    Reaction::Import(event) => match *event {
-                        apertrust_engine::session::LibraryEvent::Imported { open, photos } => {
-                            if let Some(landed) = self.shell.import.landed.get_mut(&open) {
-                                landed.extend(photos.into_iter().filter_map(|photo| {
-                                    match photo.result {
-                                        apertrust_engine::session::library::ImportResult::Copied {
-                                            copy,
-                                        } => Some(copy),
-                                        _ => None,
-                                    }
-                                }));
-                            }
-                        }
-                        event => self.hand_task(dialog_host::Handed::Library(event)),
-                    },
-                    // Settings a pick measured, kept as the user's own.
-                    // A reference's L comes with the photo it was measured on (decision 88).
-                    // The photo is the open one's: a reading of an earlier photo is stale
-                    // while the next opens, and never comes after its `Opened`.
-                    Reaction::Measured { tool, settings } => {
-                        let photo = match &self.mirror.photo {
-                            PhotoState::Open(photo) => {
-                                Some(photo.path.to_string_lossy().into_owned())
-                            }
-                            _ => None,
-                        };
-                        for (setting, value) in settings {
-                            let Some(of) = tool_panel::picker_rows::reference_photo(
-                                self.mirror.tools(),
-                                tool,
-                                setting,
-                            ) else {
-                                self.shell.tool_settings.set(tool, setting, value);
-                                continue;
-                            };
-                            let kept = &mut self.shell.tool_settings;
-                            let was = kept.text(tool, of).map(str::to_owned);
-                            kept.set_reference(tool, (setting, of), value, photo.clone());
-                            // Asked after again only where it changed.
-                            let now = kept.text(tool, of).map(str::to_owned);
-                            if let Some(path) = now.filter(|now| was.as_ref() != Some(now)) {
-                                self.shell.references.check(path, ctx);
-                            }
-                        }
-                    }
-                    Reaction::FolderFailed { path, reason } => {
-                        self.shell.collections.missing.insert(path, reason);
-                    }
-                    Reaction::Swapped { open, generation } => {
-                        // The system's reduce-motion preference, read as each fade begins.
-                        let reduce = self.platform.reduce_motion();
-                        let kept = &mut self.picture;
-                        self.fade = fade::Fade::begin(ctx, kept, open, generation, reduce);
-                    }
-                    // The frame stays at Fit, and so does the zoom (decision 99).
-                    // Only while the zoom is still the one refused: a later choice, sent or
-                    // not yet, stands.
-                    Reaction::Unzoomed { command }
-                        if command >= self.view_sync.number
-                            && self.view_sync.sent == Some(self.shell.zoom.zoomed.view()) =>
-                    {
-                        self.shell.zoom.zoomed = zoom::Zoomed::FIT;
-                        self.shell.zoom.gesture.end();
-                        self.view_sync.sent = None;
-                    }
-                    Reaction::Unzoomed { .. } => {}
-                    Reaction::Batch(ended) => {
-                        let time = ctx.input(|i| i.time);
-                        let notice = batch_notice::batch_notice(&ended, &translator(ctx));
-                        self.batch_notice = notice.map(|(said, undo)| (said, undo, time));
-                    }
-                }
-            }
-        }
-        let session = &self.session;
-        reopened(&mut self.reopening, &mut self.mirror, &mut |command| {
-            session.send(command)
-        });
-        self.remembered.remember(&self.mirror);
-        self.remembered
-            .restore(&mut self.mirror, &mut |command| session.send(command));
-        // In the Browser's sort as it is now, which a choice since the last frame changed.
-        self.mirror.folder.sort(self.shell.browser.sort);
-        selection::open_first(&mut self.opening_first, &mut self.mirror, &mut |command| {
-            session.send(command)
-        });
-        // An import that ended having landed a photo opens its destination, choosing its
-        // first subfolder once the root has opened ([`choose_first_day`]).
-        if let Some(first) = destination_opened(&mut self.choose_after, &self.mirror) {
-            let (session, before) = (&self.session, self.shell.zoom.zoomed);
-            choose_first_day(
-                first,
-                self.shell.recents.last(),
-                &mut self.remembered,
-                &mut self.shell.zoom.zoomed,
-                &mut self.mirror,
-                &mut |command| session.send(command),
-            );
-            self.shell.fitted_from(before);
-        }
-        let mut ended = false;
-        for number in self.mirror.jobs.imports_ended() {
-            ended = true;
-            if let Some(landed) = self.shell.import.landed.remove(&number) {
-                self.open_destination(&landed, ctx);
-            }
-        }
-        // The card in with new photos, Import…'s mark, counted again as an import ends or
-        // the trees change.
-        self.follow_cards(ended);
-        self.shell.import.card = self.mirror.cards.marked().cloned();
-        // The spinner and the window show the jobs as they stand, in the language now.
-        self.jobs_view = self.mirror.jobs.view(&translator(ctx));
-        let place = self.shell.jobs_window.position;
-        // The jobs that opened the window, for it to close itself once they end well.
-        let opened = self.mirror.jobs.opened();
-        let view = &self.jobs_view;
-        jobs::refresh(view, opened, &mut self.dialogs, show, place, ctx);
     }
 
     /// Sends a tool control's new value and shows it at once, kept, until the engine
@@ -3619,15 +3424,6 @@ impl App {
     /// which the session never changes (decision 43).
     fn view_only(&self) -> bool {
         matches!(&self.mirror.photo, PhotoState::Open(photo) if photo.view_only.is_some())
-    }
-
-    /// Sends the zoom where the person moved it since the view was last sent
-    /// ([`ViewSync::flush`]), before a command that may turn the photo or leave it.
-    fn flush_view(&mut self) {
-        let session = &self.session;
-        let send = &mut |command| session.send(command);
-        let view = self.shell.zoom.zoomed.view();
-        self.view_sync.flush(view, Instant::now(), send);
     }
 
     /// Each Metadata field's draft ended with no press, sent to the photos it began on while
@@ -6903,17 +6699,6 @@ fn photo_stop(
 /// How long a status message shows over the photo, in seconds: darktable's
 /// `DT_CTL_LOG_TIMEOUT`, its log message's.
 const STATUS_FOR: f64 = 5.0;
-
-/// Why the session could not write an edit over another program's file
-/// (`SessionError::NotSaved`), as `edit-not-saved` and the save state say it: that file now
-/// opens for viewing only, or it cannot be read.
-fn not_saved_words(words: &Translator, error: &SessionError) -> String {
-    match error {
-        SessionError::ViewOnly(_) => words.text("edit-not-saved-view-only"),
-        SessionError::StillChanging => words.text("edit-not-saved-still-changing"),
-        _ => words.text("edit-not-saved-unreadable"),
-    }
-}
 
 /// What the line under the photo says of a photo open for viewing only: that part of its
 /// edit's history cannot be read, or the newer version that wrote it, where the edit records
