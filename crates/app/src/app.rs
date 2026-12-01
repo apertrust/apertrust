@@ -22,4 +22,5 @@ pub(crate) mod cards;
 mod cursors;
 pub(crate) mod edit;
 mod export;
+mod presets;
 pub(crate) mod turn;
