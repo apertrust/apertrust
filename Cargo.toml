@@ -182,8 +182,8 @@ todo = "warn"
 # against: `may`, the workspace crates it may depend on, or "any" for a binary, which puts
 # the others together; `never`, the crates it may not depend on, whatever `may` says;
 # `why`, the rule, named when a manifest breaks it. "apertrust-op-*" stands for every
-# operation crate. Each `may` but apertrust-base's own names apertrust-base, the bottom
-# layer every program sets up (decision 43). A crate with no rule fails, so a new crate
+# operation crate. Each `may` but apertrust-base's own names apertrust-base, the
+# foundations below every crate (decision 43). A crate with no rule fails, so a new crate
 # states its place when it lands (decision 65).
 [workspace.metadata.crate-deps.apertrust]
 may = "any"
@@ -248,7 +248,7 @@ why = "raw decoding through rawler, in its own types (decision 23)"
 [workspace.metadata.crate-deps.apertrust-base]
 may = []
 never = ["wgpu", "egui", "eframe", "winit"]
-why = "nothing about images, colour, the GPU or the UI (decision 43)"
+why = "nothing that decodes images, nothing of colour, the GPU or the UI (decision 43)"
 
 [workspace.metadata.crate-deps.apertrust-ui]
 may = ["apertrust-base"]

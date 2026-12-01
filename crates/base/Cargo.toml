@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-base"
-description = "What every Apertrust program sets up as it starts: its settings, logging and folders"
+description = "The foundations below every Apertrust crate: settings, logging and folders"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

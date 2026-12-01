@@ -684,7 +684,7 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
 
 ### The recents
 
-`src/recents.rs`, with no `unsafe`: the one list of what was opened, which File › Open Recent, Collections' recent folders and the start window read ([docs/settings.md](settings.md#the-settings-schema) has the file). The app's alone, so not in `apertrust-base`, which holds only what every program sets up (decision 43); `Folders::state` there names its file.
+`src/recents.rs`, with no `unsafe`: the one list of what was opened, which File › Open Recent, Collections' recent folders and the start window read ([docs/settings.md](settings.md#the-settings-schema) has the file). The app's alone, so not in `apertrust-base`, which holds only the foundations below every crate (decision 43); `Folders::state` there names its file.
 
 - `Recents::open(file, old)` reads `state.toml` and starts its writer thread; where the file holds no list, `old`, settings' `library.recent_folders`, becomes it and is written at once. `Recents::nowhere` keeps nothing.
 - `entries()`, newest first, at most `MOST` (10), each an `Entry` of an open kind, `OpenKind` (`Folder`), a path and `opened`; `opened(kind, path)` moves one to the top, after the newest; `remove`, `repoint` and `clear` are Remove from the List, Locate…'s new path and Clear Menu.
@@ -1326,7 +1326,7 @@ The list of built-in operations, `OPERATIONS`: all twenty-four in darktable's v5
 
 ## apertrust-base
 
-What every program sets up as it starts, nothing that decodes or processes images, and nothing of colour, the GPU or the UI (decision 43). Each part is behind a feature:
+The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43). Each part is behind a feature:
 
 | Feature | Part | Turned on by |
 | --- | --- | --- |

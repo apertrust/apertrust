@@ -14,13 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `apertrust-base`: what every Apertrust program sets up as it starts, and nothing else
-//! (architecture decision 43).
+//! `apertrust-base`: the foundations below every Apertrust crate (architecture decision
+//! 43).
 //!
-//! Its rule: only what a program needs before its first real work: its logging with the
-//! startup banner and the version, its folders and its settings. Nothing that decodes or
-//! processes images, and nothing of colour, the GPU or the interface: no egui, no wgpu, no
-//! engine, so that every client, the design system included, can depend on it.
+//! Its rule: nothing that decodes images, and nothing of colour, the GPU or the interface:
+//! no egui, no wgpu, no engine, so that every client, the design system included, can
+//! depend on it.
 //!
 //! - `log`, behind the `log` feature, which the design system never turns on: darktable's
 //!   `-d` domains, short lines and the startup banner (decision 44), and
@@ -36,8 +35,7 @@
 //!   platform's: the one place that decides them.
 //! - `jobs`, behind the `jobs` feature, which the engine and the library turn on:
 //!   darktable's control jobs, its queues, priorities, workers, progress and cancel
-//!   (decision 57, which widened this crate's rule to hold them), knowing nothing of
-//!   images or the GPU.
+//!   (decision 57), knowing nothing of images or the GPU.
 //! - `fs`: `fs::file_name`, a file's name or the whole path where it has none; and, behind the `fs`
 //!   feature, which the sidecar, the export and the library turn on (decision 53), the
 //!   safe write, a file replaced whole through a hidden temporary and a rename, with the
