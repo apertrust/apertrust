@@ -213,50 +213,18 @@ fn the_window_leaves_full_screen_and_maximised_before_it_takes_the_start_size() 
 /// `App::start_frame` draws its live region (decision 104).
 #[test]
 fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
-    let mut mirror = crate::testing::mirror::mirror();
-    mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
-    let picker = PickerRef::Tool {
-        tool: "temperature",
-        picker: "spot",
-    };
-    mirror.pickers.asked(5, Some((picker, true)));
-    let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    let mut harness = Harness::builder()
-        .with_size(start::SIZE)
-        .with_os(OperatingSystem::Mac)
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
-        .build_ui_state(
-            |ui, (shell, mirror): &mut (Shell, Mirror)| {
-                shell.follow_picker(mirror, &translator(ui.ctx()));
-                let shown = start::Shown {
-                    home: None,
-                    close: false,
-                    keys: true,
-                    version: "0.1.0",
-                };
-                start::show(ui, &[], &mut start::List::shown(), shown);
-                let said = shell.cursors.mode.turned();
-                cursors::turned_region(ui, ui.max_rect().left_top(), said);
-            },
-            (shell, mirror),
-        );
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
+    let mut harness = bench(OperatingSystem::Mac);
+    spot_on(&mut harness);
+    assert_eq!(chosen(&harness), SPOT);
+    harness.state_mut().close();
     harness.run();
-    assert_eq!(harness.state().0.cursors.mode.chosen(), SPOT);
-    let (_, mirror) = harness.state_mut();
-    mirror.closing();
-    mirror.pickers.forget();
-    harness.run();
-    let status = |harness: &Harness<'_, (Shell, Mirror)>| {
-        harness.get_by(|node| {
-            node.role() == Role::Status
-                && node.label().as_deref() == Some("White balance picker off: photo closed")
-        });
-    };
-    status(&harness);
-    assert_eq!(
-        harness.state().0.cursors.mode.chosen(),
-        cursors::Cursor::SELECT
-    );
+    assert!(harness.state().start.shown);
+    harness.get_by(|node| {
+        node.role() == Role::Status
+            && node.label().as_deref() == Some("White balance picker off: photo closed")
+    });
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
 
 /// A picker the engine refuses before its first reading, within one round trip: seen
@@ -289,69 +257,43 @@ fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
 /// and Escape to the list, as the app reads its keys before the window is drawn.
 #[test]
 fn the_start_window_s_keys_reach_the_list_after_the_app_s() {
-    struct Both {
-        shell: Shell,
-        list: start::List,
-        asked: Vec<start::Asked>,
-        pressed: Vec<ActionId>,
-    }
-    let mut harness = Harness::builder()
-        .with_size(start::SIZE)
-        .with_os(OperatingSystem::Mac)
-        .with_context_setup(|ctx| {
-            apertrust_ui::install(ctx, Theme::default());
-            registry_keys_only(ctx);
-        })
-        .build_ui_state(
-            |ui, both: &mut Both| {
-                let ctx = ui.ctx().clone();
-                let state = in_start(both.shell.state(&ctx, false, false));
-                let keys = actions::read(&ctx, both.shell.bound(), &state);
-                both.pressed.extend(keys.pressed);
-                let paths = [
-                    PathBuf::from("/photos/Lisbon"),
-                    PathBuf::from("/photos/Kraków"),
-                ];
-                let recents: Vec<library::Recent<'_>> = paths
-                    .iter()
-                    .map(|path| library::Recent {
-                        kind: recents::OpenKind::Folder,
-                        path,
-                        missing: None,
-                    })
-                    .collect();
-                let shown = start::Shown {
-                    home: None,
-                    close: false,
-                    keys: !state.modal,
-                    version: "0.1.0+197~g9201df0",
-                };
-                both.asked
-                    .extend(start::show(ui, &recents, &mut both.list, shown));
-            },
-            Both {
-                shell: Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac),
-                list: start::List::shown(),
-                asked: Vec::new(),
-                pressed: Vec::new(),
-            },
-        );
-    harness.run();
-    for key in [Key::ArrowDown, Key::Enter, Key::Escape] {
+    // The start window, Lisbon and Kraków its recent folders, Lisbon the newer.
+    let photos = crate::testing::settings::Folder::new("start-keys");
+    let (lisbon, krakow) = (photos.0.join("Lisbon"), photos.0.join("Kraków"));
+    let start = || {
+        let mut harness = bench(OperatingSystem::Mac);
+        let kept = &mut harness.state_mut().shell.recents;
+        for folder in [&krakow, &lisbon] {
+            std::fs::create_dir_all(folder).expect("made");
+            kept.opened(recents::OpenKind::Folder, folder.clone());
+        }
+        harness.state_mut().close();
+        harness.run();
+        assert!(harness.state().start.shown);
+        harness.state_mut().forget_sent();
+        harness
+    };
+    // ↓ and Enter: the list's, opening the second.
+    let mut harness = start();
+    for key in [Key::ArrowDown, Key::Enter] {
         harness.key_press(key);
         harness.run();
     }
+    let open = Command::Library(LibraryCommand::Open(Source::Folder(krakow.clone())));
+    let sent = harness.state().commands();
+    assert!(sent.contains(&open), "{sent:?}");
+    assert!(harness.state().stand.person().picks.is_empty());
+    // Escape: the list's, closing the window, which the Mac hides.
+    let mut harness = start();
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().start.hidden);
+    // Cmd+O: the keymap's Open…, its dialog asked.
+    let mut harness = start();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::O);
     harness.run();
-    let both = harness.state();
-    assert_eq!(
-        both.asked,
-        [
-            start::Asked::Open(PathBuf::from("/photos/Kraków")),
-            start::Asked::Close
-        ]
-    );
-    assert_eq!(both.pressed, [ActionId::OPEN]);
+    assert_eq!(harness.state().stand.person().picks.len(), 1);
+    assert!(!harness.state().start.hidden);
 }
 
 #[test]

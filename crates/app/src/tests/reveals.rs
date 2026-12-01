@@ -111,6 +111,63 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     assert!(shell.section_open(metadata));
 }
 
+/// The Metadata tool's Title typed in, then Ctrl+E with no press to end it: Export's
+/// reveal closes the tool before the field sees its focus leave, and the draft still goes
+/// to the photo it began on as the tool closes, before Export can run (decision 110).
+#[test]
+fn a_metadata_draft_is_sent_as_export_s_reveal_closes_the_tool() {
+    use apertrust_engine::session::{CopyState, FieldValue, MetadataState};
+    let drafts = |harness: &mut Harness<'_, Bench>| -> Vec<Command> {
+        let commands = harness.state_mut().take_commands().into_iter();
+        commands
+            .filter(|command| matches!(command, Command::SetMetadata { .. }))
+            .collect()
+    };
+    // Tall enough for the tool's fields to show unscrolled.
+    let size = egui::vec2(1200.0, 1200.0);
+    let mut harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
+    let title = "Morning market, Alfama".to_owned();
+    let title = FieldValue::LangAlt(vec![("x-default".to_owned(), title)]);
+    harness.state().queue(Event::Metadata(MetadataState {
+        through: 0,
+        photo: PathBuf::from(OPEN_PHOTO),
+        fields: vec![("dc:title".to_owned(), Some(title))],
+        copy: CopyState {
+            name: String::new(),
+            number: 1,
+            count: 1,
+        },
+        preserved_file_name: None,
+        darktable: false,
+    }));
+    harness.state_mut().shell.reveal(metadata::ID);
+    harness.run();
+    harness.get_by_label("Title").click();
+    harness.run();
+    harness.key_press(Key::End);
+    harness.run();
+    harness.get_by_label("Title").type_text(" today");
+    harness.run();
+    assert_eq!(drafts(&mut harness), []);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+    harness.run();
+    harness.run();
+    let shell = &harness.state().shell;
+    assert!(!shell.section_open(&metadata::definition().tool));
+    assert!(shell.section_open(&export::definition().tool));
+    assert_eq!(
+        drafts(&mut harness),
+        [Command::SetMetadata {
+            photos: vec![PathBuf::from(OPEN_PHOTO)],
+            values: Vec::new(),
+            fields: vec![(
+                "dc:title".to_owned(),
+                Some("Morning market, Alfama today".to_owned())
+            )],
+        }]
+    );
+}
+
 /// Ctrl+E (Cmd+E on the Mac) reveals the Export tool from another tab: it chooses the
 /// Photos tab, opens the section and scrolls it into view, and opens no dialog.
 #[test]
