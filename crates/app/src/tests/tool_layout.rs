@@ -29,8 +29,8 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let ctx = egui::Context::default();
     let folder = crate::testing::settings::Folder::new("show-hidden");
     let mut shell = essentials(&folder, false);
-    let adjust = shell.workspace.position("adjust").expect("Adjust");
-    assert_eq!(shell.panel_tab, adjust);
+    let adjust = shell.workspace.shown.position("adjust").expect("Adjust");
+    assert_eq!(shell.workspace.panel_tab, adjust);
     let state = shell.state(&ctx, false, false);
     assert_eq!((state.hidden_tab, state.show_hidden), (None, false));
     let show = actions::action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
@@ -40,7 +40,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
     assert_eq!(shown_id(&shell), layout::HIDDEN);
     let hidden = shell.shown_tab().unwrap();
-    assert_eq!(hidden.order, shell.workspace.shown.hidden);
+    assert_eq!(hidden.order, shell.workspace.shown.shown.hidden);
     assert!(hidden.holds("vignette") && !hidden.holds("exposure"));
     assert!(!hidden.holds(export::ID));
     let state = shell.state(&ctx, false, false);
@@ -60,7 +60,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert!(!shell.to_settings(&ctx).show_hidden);
     // On again, then History chosen: the Hidden tab stays, chosen again by its action.
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
-    let history = shell.workspace.position("history").unwrap();
+    let history = shell.workspace.shown.position("history").unwrap();
     let state = shell.state(&ctx, false, false);
     shell.run(ActionId::PANEL_TABS[history], &state, &ctx, &[]);
     assert_eq!(shown_id(&shell), "history");
@@ -81,7 +81,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let settings = shell.to_settings(&ctx);
     let again = essentials(&folder, settings.show_hidden);
     assert_eq!(shown_id(&again), layout::HIDDEN);
-    assert_eq!(again.panel_tab, adjust);
+    assert_eq!(again.workspace.panel_tab, adjust);
     // Kept off, it opens on the tab it opens on.
     let off = essentials(&folder, false);
     assert_eq!(shown_id(&off), "adjust");
@@ -113,7 +113,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     // For the moment: not kept as the tab last shown, nor Show Hidden Tools turned on.
     assert_eq!(kept_tab(&shell), None);
     assert!(!shell.to_settings(&ctx).show_hidden);
-    shell.reveal = None;
+    shell.workspace.reveal = None;
     shell.reveal("exposure");
     assert_eq!(shown_id(&shell), "adjust");
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, None);
@@ -219,7 +219,7 @@ fn the_dot_names_a_hidden_tool_on_by_default_turned_off() {
     let folder = crate::testing::settings::Folder::new("hidden-dot-on-by-default");
     let mut shell = essentials(&folder, false);
     // Exposure hidden, as Remove Tool leaves it.
-    shell.workspace.shown.hidden.push("exposure");
+    shell.workspace.shown.shown.hidden.push("exposure");
     let mut mirror = crate::testing::mirror::mirror();
     let exposure = |enabled: bool, off: bool| {
         let mut values = photo_values(0.0, 2);
@@ -286,7 +286,7 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     harness.get_by_label("Show hidden tools").click();
     harness.run();
     harness.run();
-    assert!(harness.state().shell.show_hidden);
+    assert!(harness.state().shell.workspace.show_hidden);
     let tab = harness.get_by_role_and_label(Role::Tab, "Hidden");
     let on = Some(egui::accesskit::Toggled::True);
     assert_eq!(tab.accesskit_node().toggled(), on);
@@ -337,7 +337,7 @@ fn the_tools_panel_s_options_switch_workspaces() {
     assert_eq!(default.accesskit_node().toggled(), on);
     harness.get_by_label("Essentials").click();
     harness.run();
-    assert_eq!(harness.state().shell.workspace.id, layout::ESSENTIALS);
+    assert_eq!(harness.state().shell.workspace.shown.id, layout::ESSENTIALS);
 }
 
 /// Where `--conf` sets `tools_panel.show_hidden` for the run, Show Hidden Tools cannot
@@ -349,10 +349,10 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     let given = settings::overrides(&["tools_panel.show_hidden=true".to_owned()]).unwrap();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
     let mut harness = tools_panel(&folder);
-    harness.state_mut().shell = Shell {
-        show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
-        ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac)
-    };
+    let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+    shell.workspace.show_hidden_given =
+        keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN);
+    harness.state_mut().shell = shell;
     harness.run();
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -363,7 +363,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
         .state_mut()
         .shell
         .run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
-    assert!(harness.state().shell.show_hidden);
+    assert!(harness.state().shell.workspace.show_hidden);
     harness.get_by_role_and_label(Role::Tab, "Hidden");
     harness.get_by_label("Tab options").click();
     harness.run();
@@ -385,8 +385,8 @@ fn the_hidden_tab_with_nothing_hidden_says_so() {
         from: None,
         to: "photos".to_owned(),
     };
-    assert!(harness.state_mut().shell.workspace.apply(&shown));
-    harness.state_mut().shell.show_hidden = true;
+    assert!(harness.state_mut().shell.workspace.shown.apply(&shown));
+    harness.state_mut().shell.workspace.show_hidden = true;
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "Hidden").click();
     harness.run();
@@ -432,8 +432,8 @@ fn the_hidden_tab_and_the_dot() {
 /// The Effects tab's scrolling list.
 fn effects_order(harness: &Harness<'_, Editing>) -> Vec<&'static str> {
     let shell = &harness.state().shell;
-    let effects = shell.workspace.position("effects").unwrap();
-    shell.workspace.tab(effects).unwrap().order.clone()
+    let effects = shell.workspace.shown.position("effects").unwrap();
+    shell.workspace.shown.tab(effects).unwrap().order.clone()
 }
 
 /// A rocker's click (decision 115) is queued for the polite live region, its tool
@@ -450,7 +450,7 @@ fn a_rocker_s_click_is_said_politely() {
         done: true,
     };
     shell.say_change(&set, &ctx);
-    assert!(shell.to_say.is_empty());
+    assert!(shell.workspace.to_say.is_empty());
     for (on, said) in [
         (true, "Vignetting applied"),
         (false, "Vignetting turned off"),
@@ -460,15 +460,18 @@ fn a_rocker_s_click_is_said_politely() {
             on,
         };
         shell.say_change(&enable, &ctx);
-        assert_eq!(shell.announced, said);
-        assert_eq!(shell.to_say.back().map(String::as_str), Some(said));
+        assert_eq!(shell.workspace.announced, said);
+        assert_eq!(
+            shell.workspace.to_say.back().map(String::as_str),
+            Some(said)
+        );
     }
-    assert_eq!(shell.to_say.len(), 2);
+    assert_eq!(shell.workspace.to_say.len(), 2);
 }
 
 /// The polite live region that says where the last move took a tool.
 fn announced(harness: &Harness<'_, Editing>) -> String {
-    let said = harness.state().shell.announced.clone();
+    let said = harness.state().shell.workspace.announced.clone();
     let live = harness.get_by_role_and_label(Role::Status, &said);
     let polite = Some(egui::accesskit::Live::Polite);
     assert_eq!(live.accesskit_node().data().live(), polite);
@@ -532,21 +535,21 @@ fn the_layout_s_actions_act_on_the_focused_header() {
     assert!(!placing.hidden && !placing.pinned && placing.up && placing.removable);
     let shell = &mut harness.state_mut().shell;
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    let effects = shell.workspace.position("effects").unwrap();
+    let effects = shell.workspace.shown.position("effects").unwrap();
     assert_eq!(
-        shell.workspace.tab(effects).unwrap().pinned,
+        shell.workspace.shown.tab(effects).unwrap().pinned,
         ["scopes", "grain"]
     );
-    assert_eq!(shell.announced, "Grain pinned in Effects");
-    let photos = shell.workspace.position("photos").unwrap();
+    assert_eq!(shell.workspace.announced, "Grain pinned in Effects");
+    let photos = shell.workspace.shown.position("photos").unwrap();
     let to_photos = ActionId::SECTION_MOVE_TO_TAB[photos];
     let state = shell.state(&ctx, false, false);
     shell.run(to_photos, &state, &ctx, &[]);
-    assert!(shell.workspace.tab(photos).unwrap().holds("grain"));
-    assert!(!shell.workspace.tab(effects).unwrap().holds("grain"));
-    assert_eq!(shell.announced, "Grain moved to Photos");
+    assert!(shell.workspace.shown.tab(photos).unwrap().holds("grain"));
+    assert!(!shell.workspace.shown.tab(effects).unwrap().holds("grain"));
+    assert_eq!(shell.workspace.announced, "Grain moved to Photos");
     // Its header gone from the tab shown, the focus goes to the Photos tab's icon.
-    assert_eq!(shell.focus_tab, Some(photos));
+    assert_eq!(shell.workspace.focus_tab, Some(photos));
     harness.run();
     let photos_tab = harness.get_by_role_and_label(Role::Tab, "Photos");
     assert!(photos_tab.accesskit_node().is_focused());
@@ -565,9 +568,9 @@ fn the_layout_s_actions_run_where_they_can() {
         ..shell.state(&ctx, false, false)
     };
     let can = |state: &State, id: ActionId| actions::action(id).unwrap().enabled(state);
-    let photos = shell.workspace.position("photos").unwrap();
-    let adjust = shell.workspace.position("adjust").unwrap();
-    let history = shell.workspace.position("history").unwrap();
+    let photos = shell.workspace.shown.position("photos").unwrap();
+    let adjust = shell.workspace.shown.position("adjust").unwrap();
+    let history = shell.workspace.shown.position("history").unwrap();
     let exposure = state(&shell, "exposure");
     assert!(can(&exposure, ActionId::SECTION_PIN));
     assert!(can(&exposure, ActionId::SECTION_HIDE));
@@ -604,11 +607,11 @@ fn the_layout_s_actions_run_where_they_can() {
     assert!(!can(&modal, ActionId::SECTION_PIN));
     // Shown in its first default tab the workspace has, else the first tab.
     shell.run_on_section("vignette", ActionId::SECTION_SHOW, &vignette, &ctx);
-    assert!(shell.workspace.tab(photos).unwrap().holds("vignette"));
-    assert_eq!(shell.announced, "Vignetting shown in Photos");
+    assert!(shell.workspace.shown.tab(photos).unwrap().holds("vignette"));
+    assert_eq!(shell.workspace.announced, "Vignetting shown in Photos");
     // In the Default workspace, a disabled tab takes nothing.
     shell.open_workspace(layout::Workspace::builtin_default());
-    let detail = shell.workspace.position("detail").unwrap();
+    let detail = shell.workspace.shown.position("detail").unwrap();
     let grain = state(&shell, "grain");
     assert!(!can(&grain, ActionId::SECTION_MOVE_TO_TAB[detail]));
 }
@@ -657,13 +660,13 @@ fn screen_readers_move_a_tool_from_its_header() {
     );
     request(&mut harness, "Remove Tool");
     assert_eq!(announced(&harness), "Vignetting hidden");
-    assert!(harness.state().shell.workspace.hides("vignette"));
+    assert!(harness.state().shell.workspace.shown.hides("vignette"));
     harness.state_mut().shell.choose_hidden();
     harness.run();
     assert_eq!(named(custom(&harness)), ["Show Tool in Tab"]);
     request(&mut harness, "Show Tool in Tab");
     assert_eq!(announced(&harness), "Vignetting shown in Effects");
-    assert!(!harness.state().shell.workspace.hides("vignette"));
+    assert!(!harness.state().shell.workspace.shown.hides("vignette"));
     assert!(harness.state().sent.is_empty());
 }
 
@@ -692,7 +695,7 @@ fn two_moves_in_a_frame_go_in_their_order() {
     // Both ran: the last said where Up took it back to, second after Scopes.
     let of = before.len() + 1;
     assert_eq!(
-        harness.state().shell.announced,
+        harness.state().shell.workspace.announced,
         format!("Vignetting moved to 2 of {of} in Effects")
     );
 }
@@ -715,12 +718,12 @@ fn bound_moves_in_one_frame_see_each_other() {
     assert!(!state.section.unwrap().up);
     let shell = &mut harness.state_mut().shell;
     shell.run(ActionId::SECTION_MOVE_UP, &state, &ctx, &[]);
-    assert!(shell.announced.is_empty());
+    assert!(shell.workspace.announced.is_empty());
     shell.run(ActionId::SECTION_MOVE_DOWN, &state, &ctx, &[]);
     shell.run(ActionId::SECTION_MOVE_UP, &state, &ctx, &[]);
     let of = before.len() + 1;
     assert_eq!(
-        shell.announced,
+        shell.workspace.announced,
         format!("Vignetting moved to 2 of {of} in Effects")
     );
     assert_eq!(effects_order(&harness), before);
@@ -739,10 +742,16 @@ fn a_bound_pin_acts_on_the_header_focused_as_it_runs() {
     // The frame's state, read before its keys run, Grain's header focused.
     let state = harness.state().shell.state(&ctx, false, false);
     assert!(state.section.is_some());
-    let effects = harness.state().shell.workspace.position("effects").unwrap();
+    let effects = harness
+        .state()
+        .shell
+        .workspace
+        .shown
+        .position("effects")
+        .unwrap();
     let pinned = |harness: &Harness<'_, Editing>| {
         let shell = &harness.state().shell;
-        shell.workspace.tab(effects).unwrap().pinned.clone()
+        shell.workspace.shown.tab(effects).unwrap().pinned.clone()
     };
     // F6 moved the focus to another region before Pin ran.
     harness.get_by_role_and_label(Role::Tab, "Photos").focus();
@@ -778,8 +787,14 @@ fn the_focus_follows_a_tool_pinned_and_unpinned() {
         assert!(header.accesskit_node().is_focused());
         assert_eq!(harness.state().shell.focused_section(&ctx), Some("grain"));
     }
-    let effects = harness.state().shell.workspace.position("effects").unwrap();
-    let tab = harness.state().shell.workspace.tab(effects).unwrap();
+    let effects = harness
+        .state()
+        .shell
+        .workspace
+        .shown
+        .position("effects")
+        .unwrap();
+    let tab = harness.state().shell.workspace.shown.tab(effects).unwrap();
     assert_eq!(tab.pinned, ["scopes"]);
 }
 
@@ -798,12 +813,15 @@ fn a_tool_moved_away_is_no_longer_the_focused_one() {
     shell.run(ActionId::SECTION_MOVE_DOWN, &state, &ctx, &[]);
     shell.run(ActionId::SECTION_MOVE_DOWN, &state, &ctx, &[]);
     assert_eq!(shell.focused_section(&ctx), Some("grain"));
-    let photos = shell.workspace.position("photos").unwrap();
+    let photos = shell.workspace.shown.position("photos").unwrap();
     shell.run(ActionId::SECTION_MOVE_TO_TAB[photos], &state, &ctx, &[]);
-    assert!(shell.workspace.tab(photos).unwrap().holds("grain"));
+    assert!(shell.workspace.shown.tab(photos).unwrap().holds("grain"));
     assert_eq!(shell.focused_section(&ctx), None);
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    assert_eq!(shell.workspace.tab(photos).unwrap().pinned, [library::ID]);
+    assert_eq!(
+        shell.workspace.shown.tab(photos).unwrap().pinned,
+        [library::ID]
+    );
 }
 
 /// A tool unpinned in a list scrolled down has its header, at the list's top, scrolled
@@ -813,11 +831,11 @@ fn an_unpinned_tool_s_header_is_scrolled_into_view() {
     let folder = crate::testing::settings::Folder::new("layout-unpin-reveal");
     let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 320.0), Theme::default());
     let shell = &mut harness.state_mut().shell;
-    shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
-    let effects = shell.workspace.position("effects").unwrap();
+    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+    let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     // Each tool open, so the list is taller than the panel.
-    for tool in shell.workspace.tab(effects).unwrap().order.clone() {
+    for tool in shell.workspace.shown.tab(effects).unwrap().order.clone() {
         shell.set_section_open(tool, true);
     }
     harness.run();
@@ -858,12 +876,12 @@ fn a_reveal_wins_over_a_move_s_focus() {
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
-    assert_eq!(shell.focus_section, Some("grain"));
+    assert_eq!(shell.workspace.focus_section, Some("grain"));
     shell.reveal("vignette");
-    assert_eq!(shell.focus_section, None);
+    assert_eq!(shell.workspace.focus_section, None);
     harness.run();
     harness.run();
-    assert_eq!(harness.state().shell.reveal_header, None);
+    assert_eq!(harness.state().shell.workspace.reveal_header, None);
     let grain = harness.get_by_role_and_label(Role::Button, "Grain");
     assert!(!grain.accesskit_node().is_focused());
 }
@@ -879,11 +897,11 @@ fn a_tab_chosen_after_a_pin_cancels_its_focus() {
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section(scopes::ID, ActionId::SECTION_PIN, &state, &ctx);
-    assert_eq!(shell.focus_section, Some(scopes::ID));
-    let adjust = shell.workspace.position("adjust").unwrap();
+    assert_eq!(shell.workspace.focus_section, Some(scopes::ID));
+    let adjust = shell.workspace.shown.position("adjust").unwrap();
     shell.run(ActionId::PANEL_TABS[adjust], &state, &ctx, &[]);
-    assert_eq!(shell.panel_tab, adjust);
-    assert_eq!(shell.focus_section, None);
+    assert_eq!(shell.workspace.panel_tab, adjust);
+    assert_eq!(shell.workspace.focus_section, None);
     harness.run();
     harness.run();
     let scopes = harness.get_by_role_and_label(Role::Button, "Scopes");
@@ -903,9 +921,9 @@ fn a_region_move_wins_over_a_pin_s_focus() {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(560.0, 3000.0));
     let shell = &mut harness.state_mut().shell;
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    assert_eq!(shell.focus_section, Some("grain"));
+    assert_eq!(shell.workspace.focus_section, Some("grain"));
     shell.run(ActionId::NEXT_REGION, &state, &ctx, &[screen]);
-    assert_eq!(shell.focus_section, None);
+    assert_eq!(shell.workspace.focus_section, None);
     let focused = ctx.memory(|memory| memory.focused());
     harness.run();
     harness.run();
@@ -925,12 +943,18 @@ fn a_pin_after_a_tab_s_key_acts_on_nothing() {
     let ctx = harness.ctx.clone();
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
-    let effects = shell.workspace.position("effects").unwrap();
-    let adjust = shell.workspace.position("adjust").unwrap();
+    let effects = shell.workspace.shown.position("effects").unwrap();
+    let adjust = shell.workspace.shown.position("adjust").unwrap();
     shell.run(ActionId::PANEL_TABS[adjust], &state, &ctx, &[]);
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    assert_eq!(shell.workspace.tab(effects).unwrap().pinned, ["scopes"]);
-    assert_eq!(shell.workspace.tab(adjust).unwrap().pinned, ["scopes"]);
+    assert_eq!(
+        shell.workspace.shown.tab(effects).unwrap().pinned,
+        ["scopes"]
+    );
+    assert_eq!(
+        shell.workspace.shown.tab(adjust).unwrap().pinned,
+        ["scopes"]
+    );
     // Back on Effects, Grain focused, then the Hidden tab.
     shell.choose_tab(effects);
     harness.run();
@@ -941,7 +965,10 @@ fn a_pin_after_a_tab_s_key_acts_on_nothing() {
     shell.choose_hidden();
     let state = shell.state(&ctx, false, false);
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    assert_eq!(shell.workspace.tab(effects).unwrap().pinned, ["scopes"]);
+    assert_eq!(
+        shell.workspace.shown.tab(effects).unwrap().pinned,
+        ["scopes"]
+    );
 }
 
 /// Two moves in one frame are each heard, in order, one a frame, in the polite live
@@ -967,7 +994,7 @@ fn two_moves_in_a_frame_are_each_said() {
     let mut heard = Vec::new();
     for _ in 0..4 {
         harness.step();
-        let said = harness.state().shell.said.clone();
+        let said = harness.state().shell.workspace.said.clone();
         if !said.is_empty() && heard.last() != Some(&said) {
             harness.get_by_role_and_label(Role::Status, &said);
             heard.push(said);
@@ -998,22 +1025,22 @@ fn a_newer_file_found_while_away_is_said_on_return() {
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     // The switch writes at once; the refusal arrives while Essentials shows.
     shell.switch_workspace(layout::ESSENTIALS);
-    shell.workspace_files.wait();
+    shell.workspace.files.wait();
     shell.follow_files(&ctx);
-    assert!(!shell.newer_warning);
+    assert!(!shell.workspace.newer_warning);
     harness.run();
     let warning = "A newer Apertrust saved this layout, so changes to it won't be kept";
     assert!(harness.query_by_label(warning).is_none());
     harness.state_mut().shell.switch_workspace(layout::DEFAULT);
     harness.run();
-    assert!(harness.state().shell.workspace.newer);
+    assert!(harness.state().shell.workspace.shown.newer);
     assert_eq!(harness.query_all_by_label(warning).count(), 2);
     // Away and back again: said once a run.
     let shell = &mut harness.state_mut().shell;
     shell.switch_workspace(layout::ESSENTIALS);
     shell.switch_workspace(layout::DEFAULT);
     harness.run();
-    assert!(!harness.state().shell.newer_warning);
+    assert!(!harness.state().shell.workspace.newer_warning);
 }
 
 /// Switching the workspace forgets the header with the focus and where the focus was to
@@ -1027,18 +1054,24 @@ fn a_switch_forgets_the_focused_header() {
     let ctx = harness.ctx.clone();
     assert_eq!(harness.state().shell.focused_section(&ctx), Some("grain"));
     let shell = &mut harness.state_mut().shell;
-    shell.focus_section = Some("vignette");
-    shell.focus_tab = Some(1);
+    shell.workspace.focus_section = Some("vignette");
+    shell.workspace.focus_tab = Some(1);
     shell.switch_workspace(layout::ESSENTIALS);
     assert_eq!(shell.focused_section(&ctx), None);
-    assert!(shell.headers.is_empty());
-    assert_eq!((shell.focus_section, shell.focus_tab), (None, None));
+    assert!(shell.workspace.headers.is_empty());
+    assert_eq!(
+        (shell.workspace.focus_section, shell.workspace.focus_tab),
+        (None, None)
+    );
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.section, None);
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
-    let adjust = shell.workspace.position("adjust").unwrap();
-    assert_eq!(shell.workspace.tab(adjust).unwrap().pinned, ["scopes"]);
-    assert!(shell.announced.is_empty());
+    let adjust = shell.workspace.shown.position("adjust").unwrap();
+    assert_eq!(
+        shell.workspace.shown.tab(adjust).unwrap().pinned,
+        ["scopes"]
+    );
+    assert!(shell.workspace.announced.is_empty());
 }
 
 /// A workspace whose file a newer Apertrust wrote after this one read it: the writer
@@ -1055,14 +1088,14 @@ fn a_newer_file_found_by_a_write_is_said_and_never_written() {
     std::fs::write(files.join("default.toml"), newer).unwrap();
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
-    assert!(!shell.workspace.newer);
+    assert!(!shell.workspace.shown.newer);
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
-    shell.workspace_files.write_now();
-    shell.workspace_files.wait();
+    shell.workspace.files.write_now();
+    shell.workspace.files.wait();
     shell.follow_files(&ctx);
-    assert!(shell.workspace.newer);
+    assert!(shell.workspace.shown.newer);
     let warning = "A newer Apertrust saved this layout, so changes to it won't be kept";
-    assert_eq!(shell.announced, warning);
+    assert_eq!(shell.workspace.announced, warning);
     harness.run();
     // The line, and the live region saying it.
     assert_eq!(harness.query_all_by_label(warning).count(), 2);
@@ -1070,14 +1103,14 @@ fn a_newer_file_found_by_a_write_is_said_and_never_written() {
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("vignette", ActionId::SECTION_PIN, &state, &ctx);
-    assert_eq!(shell.announced, "Vignetting pinned in Effects");
-    shell.workspace_files.flush();
+    assert_eq!(shell.workspace.announced, "Vignetting pinned in Effects");
+    shell.workspace.files.flush();
     let file = std::fs::read_to_string(files.join("default.toml")).unwrap();
     assert_eq!(file, newer);
     // Switching away and back keeps it known as a newer build's.
     shell.switch_workspace(layout::ESSENTIALS);
     shell.switch_workspace(layout::DEFAULT);
-    assert!(shell.workspace.newer);
+    assert!(shell.workspace.shown.newer);
 }
 
 /// A tool hidden by its header's keys or a screen reader's action leaves the focus to the
@@ -1131,7 +1164,7 @@ fn a_move_to_a_folded_tab_focuses_more() {
     let size = egui::vec2(240.0, 1200.0);
     let mut harness = tools_panel_in(&folder, size, Theme::default());
     let shell = &mut harness.state_mut().shell;
-    let effects = shell.workspace.position("effects").unwrap();
+    let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     harness.run();
     assert!(
@@ -1142,7 +1175,7 @@ fn a_move_to_a_folded_tab_focuses_more() {
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
-    let history = shell.workspace.position("history").unwrap();
+    let history = shell.workspace.shown.position("history").unwrap();
     let to_history = ActionId::SECTION_MOVE_TO_TAB[history];
     shell.run_on_section("grain", to_history, &state, &ctx);
     harness.run();
@@ -1186,10 +1219,10 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     let (workspaces, _) = layout::Workspaces::read(Some(&files));
     let (workspace, _) = workspaces.open(layout::DEFAULT);
     let shell = &mut harness.state_mut().shell;
-    shell.workspaces = workspaces;
-    shell.workspace_files = layout::Files::new(files.clone());
+    shell.workspace.workspaces = workspaces;
+    shell.workspace.files = layout::Files::new(files.clone());
     shell.open_workspace(workspace);
-    let effects = shell.workspace.position("effects").unwrap();
+    let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     harness.run();
     let warning = "A newer Apertrust saved this layout, so changes to it won't be kept";
@@ -1200,13 +1233,14 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     harness.run();
     harness.get_by_label(warning);
-    let said = harness.state().shell.announced.clone();
+    let said = harness.state().shell.workspace.announced.clone();
     assert_eq!(said, format!("Grain pinned in Effects\n{warning}"));
     assert!(
         harness
             .state()
             .shell
             .workspace
+            .shown
             .tab(effects)
             .unwrap()
             .pinned
@@ -1216,8 +1250,8 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     let shell = &mut harness.state_mut().shell;
     shell.switch_workspace(layout::ESSENTIALS);
     shell.switch_workspace(layout::DEFAULT);
-    assert!(shell.workspace.newer);
-    let effects = shell.workspace.position("effects").unwrap();
+    assert!(shell.workspace.shown.newer);
+    let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     harness.run();
     assert!(harness.query_by_label(warning).is_none());
@@ -1226,8 +1260,11 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     harness.run();
     assert!(harness.query_by_label(warning).is_none());
-    assert_eq!(harness.state().shell.announced, "Grain unpinned in Effects");
-    harness.state_mut().shell.workspace_files.flush();
+    assert_eq!(
+        harness.state().shell.workspace.announced,
+        "Grain unpinned in Effects"
+    );
+    harness.state_mut().shell.workspace.files.flush();
     let file = std::fs::read_to_string(files.join("default.toml")).unwrap();
     assert_eq!(file, newer);
 }
@@ -1246,8 +1283,8 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     let (workspaces, _) = layout::Workspaces::read(Some(&files));
     let (workspace, _) = workspaces.open(layout::DEFAULT);
     let shell = &mut harness.state_mut().shell;
-    shell.workspaces = workspaces;
-    shell.workspace_files = layout::Files::new(files.clone());
+    shell.workspace.workspaces = workspaces;
+    shell.workspace.files = layout::Files::new(files.clone());
     shell.open_workspace(workspace);
     harness.run();
     let ctx = egui::Context::default();
@@ -1260,8 +1297,12 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     harness.run();
     let warning = "A newer Apertrust saved this layout, so changes to it won't be kept";
     let shell = &harness.state().shell;
-    assert!(!shell.said.contains(warning), "{}", shell.said);
-    assert!(!shell.newer_warning);
+    assert!(
+        !shell.workspace.said.contains(warning),
+        "{}",
+        shell.workspace.said
+    );
+    assert!(!shell.workspace.newer_warning);
     assert!(harness.query_by_label(warning).is_none());
     // Back, a move says it with the warning in one message, leaving nothing queued for
     // a switch after it.
@@ -1270,14 +1311,14 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     shell.run_on_section("vignette", ActionId::SECTION_PIN, &state, &ctx);
     harness.step();
     let said = format!("Vignetting pinned in Effects\n{warning}");
-    assert_eq!(harness.state().shell.said, said);
+    assert_eq!(harness.state().shell.workspace.said, said);
     harness
         .state_mut()
         .shell
         .switch_workspace(layout::ESSENTIALS);
     harness.run();
-    assert_eq!(harness.state().shell.said, said);
-    assert!(harness.state().shell.to_say.is_empty());
+    assert_eq!(harness.state().shell.workspace.said, said);
+    assert!(harness.state().shell.workspace.to_say.is_empty());
 }
 
 /// A move is display order only (decisions 83 and 96): no command reaches the session,
@@ -1300,7 +1341,7 @@ fn a_move_writes_the_workspace_s_file_alone() {
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
     shell.run(ActionId::SECTION_HIDE, &state, &ctx, &[]);
-    shell.workspace_files.flush();
+    shell.workspace.files.flush();
     assert!(harness.state().sent.is_empty());
     assert_eq!(std::fs::read(&sidecar).unwrap(), edit);
     assert_eq!(folder.files(), ["IMG_0001.CR3.apxmp", "workspaces"]);
@@ -1391,9 +1432,9 @@ fn a_tool_s_options_end_with_the_layout_s_items() {
     harness.get_by_role_and_label(Role::MenuItem, "Raw").click();
     harness.run();
     let shell = &harness.state().shell;
-    let raw = shell.workspace.position("raw").unwrap();
-    assert!(shell.workspace.tab(raw).unwrap().holds("vignette"));
-    assert_eq!(shell.announced, "Vignetting moved to Raw");
+    let raw = shell.workspace.shown.position("raw").unwrap();
+    assert!(shell.workspace.shown.tab(raw).unwrap().holds("vignette"));
+    assert_eq!(shell.workspace.announced, "Vignetting moved to Raw");
     assert!(harness.state().sent.is_empty());
     // Pinned, Pin Tool is Unpin Tool.
     open_options(&mut harness, "Grain");
@@ -1490,7 +1531,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
     let said = announced(&by_menu);
     assert_eq!(said, format!("Vignetting moved to 3 of {of} in Effects"));
     assert_eq!(said, announced(&by_keys));
-    by_menu.state_mut().shell.workspace_files.flush();
+    by_menu.state_mut().shell.workspace.files.flush();
     let file = folder.0.join("workspaces").join("default.toml");
     let (written, _) = layout::read(&file);
     let written = written.expect("the workspace's file");
@@ -1505,7 +1546,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
     let said = announced(&by_menu);
     assert_eq!(said, format!("Vignetting moved to 2 of {of} in Effects"));
     assert_eq!(said, announced(&by_keys));
-    by_menu.state_mut().shell.workspace_files.flush();
+    by_menu.state_mut().shell.workspace.files.flush();
     assert!(by_menu.state().sent.is_empty());
     assert_eq!(std::fs::read(&sidecar).unwrap(), edit);
     assert_eq!(folder.files(), ["IMG_0001.CR3.apxmp", "workspaces"]);
@@ -1520,8 +1561,8 @@ fn an_emptied_tab_is_offered_in_move_tool_to_tab() {
     shell.open_workspace(layout::Workspace::builtin_default());
     let ctx = egui::Context::default();
     let state = shell.state(&ctx, false, false);
-    let effects = shell.workspace.position("effects").unwrap();
-    for tool in shell.workspace.tab(effects).unwrap().order.clone() {
+    let effects = shell.workspace.shown.position("effects").unwrap();
+    for tool in shell.workspace.shown.tab(effects).unwrap().order.clone() {
         shell.run_on_section(tool, ActionId::SECTION_HIDE, &state, &ctx);
     }
     let head = shell.layout_head(&ctx, "exposure", &state);
@@ -1567,7 +1608,7 @@ fn export_s_remove_tool_is_disabled() {
     assert_eq!(remove.2.as_deref(), Some("Export stays in every workspace"));
     // Nothing moves it out of every tab.
     shell.run_on_section(export::ID, ActionId::SECTION_HIDE, &state, &ctx);
-    assert!(!shell.workspace.hides(export::ID));
+    assert!(!shell.workspace.shown.hides(export::ID));
 }
 
 /// A hidden tool's ⋯ holds Show Tool in Tab ▸ alone, listing the tabs shown, which brings
@@ -1600,9 +1641,9 @@ fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
         .get_by_role_and_label(Role::MenuItem, "Effects")
         .click();
     harness.run();
-    assert!(!harness.state().shell.workspace.hides("vignette"));
+    assert!(!harness.state().shell.workspace.shown.hides("vignette"));
     assert_eq!(
-        harness.state().shell.announced,
+        harness.state().shell.workspace.announced,
         "Vignetting shown in Effects"
     );
 }
@@ -1629,7 +1670,11 @@ fn added_here(harness: &Harness<'_, Editing>, tool: &str, tab: &str) {
     let shell = &harness.state().shell;
     assert_eq!(shown_id(shell), tab);
     assert!(shell.shown_tab().unwrap().holds(tool), "{tool} in {tab}");
-    assert_eq!(shell.sections.get(tool), Some(&true), "{tool} open");
+    assert_eq!(
+        shell.workspace.sections.get(tool),
+        Some(&true),
+        "{tool} open"
+    );
 }
 
 /// ⋮'s Add Tool ▸ lists the tools the tab shown does not hold, under the tab holding
@@ -1654,10 +1699,19 @@ fn add_tool_in_the_tools_panel_s_options_moves_or_shows_a_tool_here() {
         .click();
     harness.run();
     added_here(&harness, "exposure", "effects");
-    let adjust = harness.state().shell.workspace.position("adjust").unwrap();
-    let workspace = &harness.state().shell.workspace;
+    let adjust = harness
+        .state()
+        .shell
+        .workspace
+        .shown
+        .position("adjust")
+        .unwrap();
+    let workspace = &harness.state().shell.workspace.shown;
     assert!(!workspace.tab(adjust).unwrap().holds("exposure"));
-    assert_eq!(harness.state().shell.announced, "Exposure moved to Effects");
+    assert_eq!(
+        harness.state().shell.workspace.announced,
+        "Exposure moved to Effects"
+    );
     harness.get_by_label("Tab options").click();
     harness.run();
     harness.get_by_label("Add Tool").click();
@@ -1667,7 +1721,10 @@ fn add_tool_in_the_tools_panel_s_options_moves_or_shows_a_tool_here() {
         .click();
     harness.run();
     added_here(&harness, "grain", "effects");
-    assert_eq!(harness.state().shell.announced, "Grain shown in Effects");
+    assert_eq!(
+        harness.state().shell.workspace.announced,
+        "Grain shown in Effects"
+    );
 }
 
 /// A right-click on another tab's icon opens the tab bar's menu for that tab: the tool
@@ -1739,7 +1796,7 @@ fn a_workspace_switch_closes_the_tab_bar_s_menu() {
     let essentials = actions::workspace(layout::ESSENTIALS);
     (harness.state_mut().shell).run(essentials, &state, &ctx, &[]);
     harness.run();
-    assert_eq!(harness.state().shell.workspace.id, layout::ESSENTIALS);
+    assert_eq!(harness.state().shell.workspace.shown.id, layout::ESSENTIALS);
     assert!(!tab_menu_open(&harness));
 }
 
@@ -1750,8 +1807,14 @@ fn a_workspace_switch_closes_the_tab_bar_s_menu() {
 fn a_tab_chosen_by_its_key_closes_the_tab_bar_s_menu() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
-    let at = harness.state().shell.workspace.position("effects").unwrap();
-    assert_ne!(harness.state().shell.panel_tab, at);
+    let at = harness
+        .state()
+        .shell
+        .workspace
+        .shown
+        .position("effects")
+        .unwrap();
+    assert_ne!(harness.state().shell.workspace.panel_tab, at);
     let adjust = harness.get_by_role_and_label(Role::Tab, "Adjust").rect();
     right_click_at(&mut harness, adjust.center());
     let menu = |harness: &Harness<'_, Bench>| {
@@ -1761,7 +1824,7 @@ fn a_tab_chosen_by_its_key_closes_the_tab_bar_s_menu() {
     let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5][at];
     harness.key_press_modifiers(Modifiers::COMMAND, key);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, at);
+    assert_eq!(harness.state().shell.workspace.panel_tab, at);
     assert!(!menu(&harness));
 }
 
@@ -1772,10 +1835,10 @@ fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
     let folder = crate::testing::settings::Folder::new("add-tool-scroll");
     let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 900.0), Theme::default());
     let shell = &mut harness.state_mut().shell;
-    let adjust = shell.workspace.position("adjust").unwrap();
+    let adjust = shell.workspace.shown.position("adjust").unwrap();
     shell.choose_tab(adjust);
-    for tool in shell.workspace.tab(adjust).unwrap().order.clone() {
-        shell.sections.insert(tool.to_owned(), true);
+    for tool in shell.workspace.shown.tab(adjust).unwrap().order.clone() {
+        shell.workspace.sections.insert(tool.to_owned(), true);
     }
     harness.run();
     let first = harness.get_by_role_and_label(Role::Button, "White balance");
@@ -1820,7 +1883,7 @@ fn the_empty_space_under_history_alone_opens_the_tab_bar_s_menu() {
     let folder = crate::testing::settings::Folder::new("add-tool-history");
     let mut harness = tools_panel(&folder);
     let shell = &mut harness.state_mut().shell;
-    let history = shell.workspace.position("history").unwrap();
+    let history = shell.workspace.shown.position("history").unwrap();
     shell.choose_tab(history);
     harness.run();
     assert!(history_alone(harness.state().shell.shown_tab().unwrap()));
@@ -1878,7 +1941,7 @@ fn the_layout_s_items_are_photographed() {
             let size = egui::vec2(320.0, 420.0);
             let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
             let shell = &mut harness.state_mut().shell;
-            let effects = shell.workspace.position("effects").unwrap();
+            let effects = shell.workspace.shown.position("effects").unwrap();
             shell.choose_tab(effects);
             if hidden {
                 let ctx = egui::Context::default();
@@ -1913,7 +1976,7 @@ fn add_tool_is_photographed() {
         let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
         let ctx = egui::Context::default();
         let shell = &mut harness.state_mut().shell;
-        let effects = shell.workspace.position("effects").unwrap();
+        let effects = shell.workspace.shown.position("effects").unwrap();
         shell.choose_tab(effects);
         let state = shell.state(&ctx, false, false);
         shell.run_on_section("grain", ActionId::SECTION_HIDE, &state, &ctx);

@@ -238,13 +238,13 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     };
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
-    let sections = harness.state().shell.sections.clone();
+    let sections = harness.state().shell.workspace.sections.clone();
     spot_on(&mut harness);
     assert_eq!(chosen(&harness), SPOT);
     assert!(checked(&harness, "White balance picker, K"));
     assert_eq!(turned(&harness), "White balance picker on");
-    assert_eq!(harness.state().shell.reveal, None);
-    assert_eq!(harness.state().shell.sections, sections);
+    assert_eq!(harness.state().shell.workspace.reveal, None);
+    assert_eq!(harness.state().shell.workspace.sections, sections);
     // Its button pressed again: `Off`, which says nothing more.
     harness
         .state_mut()

@@ -1612,7 +1612,7 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
     let mut shell = crate::Shell::new(&Settings::default(), Locale::EnGb, os);
     shell.open_workspace(crate::layout::Workspace::builtin_default());
     shell.reveal(ID);
-    shell.reveal = None;
+    shell.workspace.reveal = None;
     let size = (320.0, 900.0);
     crate::testing::drawn(Builtin::Dark, size, (state, shell), |ui, (scene, shell)| {
         let ctx = ui.ctx().clone();
@@ -1639,7 +1639,7 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
         for id in keys.pressed {
             shell.run(id, &state, &ctx, &[]);
         }
-        shell.reveal = None;
+        shell.workspace.reveal = None;
     })
 }
 

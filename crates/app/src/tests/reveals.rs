@@ -49,7 +49,7 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("hidden"));
     assert!(shell.shown_tab().unwrap().holds(library::ID));
     assert!(shell.collections_open().collections);
-    assert_eq!(shell.reveal, Some(library::ID));
+    assert_eq!(shell.workspace.reveal, Some(library::ID));
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, Some(true));
@@ -63,11 +63,11 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
 #[test]
 fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_nothing() {
     let mut harness = bench(OperatingSystem::Windows);
-    harness.state_mut().shell.panel_tab = 3;
+    harness.state_mut().shell.workspace.panel_tab = 3;
     harness.run();
     harness.key_press(Key::L);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, COLLECTIONS);
     assert_eq!(COLLECTIONS, PHOTOS);
     // Kept as the tab last shown, as a click on a tab keeps it.
     assert_eq!(
@@ -76,16 +76,16 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
     );
     harness.key_press(Key::L);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, COLLECTIONS);
     assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS; 2]);
     // From the menu button's menu too, View › Collections, with its key.
-    harness.state_mut().shell.panel_tab = 3;
+    harness.state_mut().shell.workspace.panel_tab = 3;
     alt(&mut harness, Key::V, Some("v"));
     let item = harness.get_by_role_and_label(Role::MenuItem, "Collections");
     assert_eq!(item.accesskit_node().data().keyboard_shortcut(), Some("L"));
     item.click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, COLLECTIONS);
 }
 
 /// `Shell::reveal` on the Metadata tool, which `App::tools_panel` runs for the Info
@@ -100,7 +100,7 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     shell.reveal(metadata::ID);
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("photos"));
     assert!(shell.section_open(metadata));
-    assert_eq!(shell.reveal, Some(metadata::ID));
+    assert_eq!(shell.workspace.reveal, Some(metadata::ID));
     let folder = crate::testing::settings::Folder::new("show-in-metadata");
     let mut shell = essentials(&folder, false);
     shell.reveal(metadata::ID);
@@ -122,18 +122,21 @@ fn ctrl_e_reveals_the_export_tool_from_another_tab() {
     ] {
         let mut harness = bench(os);
         harness.run();
-        assert_eq!(harness.state().shell.panel_tab, ADJUST, "{os:?}");
+        assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST, "{os:?}");
         assert!(harness.query_by_label("Export 1 photo").is_none());
         harness.key_press_modifiers(modifiers, Key::E);
         harness.run_steps(4);
         let state = harness.state();
         assert_eq!(state.pressed, [ActionId::EXPORT], "{os:?}");
-        assert_eq!(state.shell.panel_tab, PHOTOS, "{os:?}");
+        assert_eq!(state.shell.workspace.panel_tab, PHOTOS, "{os:?}");
         assert!(
             state.shell.section_open(&export::definition().tool),
             "{os:?}"
         );
-        assert_eq!(state.shell.reveal, None, "{os:?}: scrolled to once");
+        assert_eq!(
+            state.shell.workspace.reveal, None,
+            "{os:?}: scrolled to once"
+        );
         assert!(state.host.0.borrow().shown.is_none(), "{os:?}: no dialog");
         // Its header is scrolled to the top of the panel, Collections' above it, out of
         // view.
@@ -197,7 +200,7 @@ fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
 #[test]
 fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_closed() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().shell.panel_tab = 3;
+    harness.state_mut().shell.workspace.panel_tab = 3;
     harness.run();
     alt(&mut harness, Key::F, Some("f"));
     let item = harness.get_by_role_and_label(Role::MenuItem, "Export…");
@@ -208,7 +211,7 @@ fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_close
     item.click();
     harness.run_steps(4);
     assert_eq!(harness.state().chosen, [ActionId::EXPORT]);
-    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
     assert!(
         harness
             .state()
@@ -231,7 +234,7 @@ fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_close
     let kept = harness.state().shell.to_settings(&harness.ctx).edit;
     assert_eq!(kept.sections.get(export::ID), Some(&false));
     // Asked for again, it opens.
-    harness.state_mut().shell.panel_tab = 3;
+    harness.state_mut().shell.workspace.panel_tab = 3;
     harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
     harness.run_steps(4);
     assert!(
@@ -249,7 +252,7 @@ fn export_in_the_menu_reveals_the_tool_and_the_tool_stays_open_until_it_is_close
 fn the_export_tool_is_last_in_the_photos_tab() {
     assert_eq!(default_tools(PHOTOS).last(), Some(&export::ID));
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().shell.panel_tab = PHOTOS;
+    harness.state_mut().shell.workspace.panel_tab = PHOTOS;
     harness.state_mut().shell.set_section_open(export::ID, true);
     harness.run_steps(4);
     let collections = harness
@@ -308,7 +311,7 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                             others: export::Others::default(),
                             jobs: export::Jobs::default(),
                         },
-                        reveal: revealed && shell.reveal == Some(export::ID),
+                        reveal: revealed && shell.workspace.reveal == Some(export::ID),
                     }),
                     styles: Some(shell.styles_head(&ctx, &state)),
                     metadata: Some(shell.head(&ctx, &metadata::definition().tool, &state, false)),
@@ -366,7 +369,7 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                     &mut others,
                 );
                 if revealed {
-                    photos.shell.reveal = None;
+                    photos.shell.workspace.reveal = None;
                 }
                 if drawn.export.toggle {
                     photos.shell.toggle_section(declared, false);
@@ -400,7 +403,7 @@ fn revealing_export_collapses_every_other_section_of_its_tab() {
     harness.state_mut().shell.reveal(export::ID);
     harness.run_steps(4);
     let shell = &harness.state().shell;
-    assert_eq!(shell.reveal, None);
+    assert_eq!(shell.workspace.reveal, None);
     assert!(shell.section_open(&export::definition().tool));
     let kept = shell.to_settings(&harness.ctx).edit;
     for id in others {
@@ -441,8 +444,8 @@ fn revealing_collections_collapses_every_other_section_of_its_tab() {
     shell.run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
     harness.run_steps(4);
     let shell = &harness.state().shell;
-    assert_eq!(shell.reveal, None);
-    assert_eq!(shell.panel_tab, PHOTOS);
+    assert_eq!(shell.workspace.reveal, None);
+    assert_eq!(shell.workspace.panel_tab, PHOTOS);
     assert!(shell.section_open(&library::declared().tool));
     let kept = shell.to_settings(&harness.ctx).edit;
     assert_eq!(kept.sections.get(library::ID), Some(&true));
@@ -463,7 +466,7 @@ fn revealing_collections_collapses_every_other_section_of_its_tab() {
 #[test]
 fn a_reveal_never_touches_other_tabs() {
     let mut shell = opened_on("adjust");
-    shell.single_tool = false;
+    shell.workspace.single_tool = false;
     let open = ["temperature", "channelmixerrgb", "exposure"];
     for tool in open {
         shell.set_section_open(tool, true);
@@ -471,7 +474,7 @@ fn a_reveal_never_touches_other_tabs() {
     let scopes = &scopes::declared().tool;
     assert!(shell.section_open(scopes));
     shell.reveal(export::ID);
-    assert_eq!(shell.panel_tab, PHOTOS);
+    assert_eq!(shell.workspace.panel_tab, PHOTOS);
     assert!(shell.section_open(&export::definition().tool));
     for tool in open {
         assert!(shell.section_open(processing(tool)), "{tool}");

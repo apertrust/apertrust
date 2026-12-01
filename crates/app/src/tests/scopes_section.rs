@@ -38,7 +38,7 @@ fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
     let folder = crate::testing::settings::Folder::new("scopes-pinned");
     let mut harness = side(&folder);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
     let scopes = harness.get_by_role_and_label(Role::Button, "Scopes").rect();
     let exposure = harness
         .get_by_role_and_label(Role::Button, "Exposure")
@@ -62,7 +62,7 @@ fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
     // Every editing tab pins it.
     harness.get_by_role_and_label(Role::Tab, "Geometry").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, 3);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 3);
     harness.get_by_role_and_label(Role::Button, "Scopes");
     assert_eq!(harness.state().sent, [counted(true, false, false)]);
 }

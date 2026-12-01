@@ -79,13 +79,14 @@ impl Shell {
     /// Toolbar: shown at once, and written into the workspace's file as a tab move is, once
     /// the layout has stood still.
     fn move_toolbar(&mut self, change: layout::Move, ctx: &egui::Context) {
-        if !self.workspace.apply(&change) {
+        if !self.workspace.shown.apply(&change) {
             return;
         }
-        self.workspaces.keep(&self.workspace);
-        self.newer_shown |= self.workspace.newer;
-        self.workspace_files
-            .moved(&self.workspace, change, Instant::now());
+        self.workspace.workspaces.keep(&self.workspace.shown);
+        self.workspace.newer_shown |= self.workspace.shown.newer;
+        self.workspace
+            .files
+            .moved(&self.workspace.shown, change, Instant::now());
         ctx.request_repaint();
     }
 
@@ -128,7 +129,7 @@ impl Shell {
             _ => action.enabled(state),
         };
         // The workspace's list (decision 92), what this build lacks skipped.
-        let listed = toolbar::listed(self.workspace.toolbar().iter().map(String::as_str));
+        let listed = toolbar::listed(self.workspace.shown.toolbar().iter().map(String::as_str));
         let mut tips: Vec<(ToolbarAction, String)> = Vec::new();
         tips.extend(
             self.keymap
@@ -348,7 +349,7 @@ impl Shell {
         let mut args = apertrust_ui::i18n::Args::new();
         args.set("workspace", self.workspace_name(&ctx));
         let mut done = words.text_with("toolbar-customise-done-tip", Some(&args));
-        if self.workspace.newer {
+        if self.workspace.shown.newer {
             done = format!("{done}\n{}", words.text("toolbar-customise-newer"));
         }
         let since = ctx.input(|i| i.time) - draft.started_at;
@@ -360,7 +361,7 @@ impl Shell {
             .selected(draft.selected())
             .marked(words.text("toolbar-customise-marked"))
             .release(release)
-            .done(done, self.workspace.newer)
+            .done(done, self.workspace.shown.newer)
             .since(since, draft.still)
             .keep_focus(true);
         let mut bar = Toolbar::new()
@@ -403,9 +404,9 @@ impl Shell {
             return;
         }
         let draft = customise::CustomiseToolbar::new(
-            self.workspace.toolbar(),
-            &self.workspace.default_toolbar(),
-            self.workspace.keeps_toolbar(),
+            self.workspace.shown.toolbar(),
+            &self.workspace.shown.default_toolbar(),
+            self.workspace.shown.keeps_toolbar(),
             self.toolbar_labels,
             item,
             ctx.input(|i| i.time),

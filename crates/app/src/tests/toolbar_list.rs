@@ -45,7 +45,7 @@ fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
     assert!(settings.left() < harness.get_by_label("Undo").rect().left());
     assert!(bar.contains(settings.center()));
     // The list as the file holds it, the id this build lacks kept.
-    assert_eq!(harness.state().shell.workspace.toolbar(), list);
+    assert_eq!(harness.state().shell.workspace.shown.toolbar(), list);
     (harness.get_by_role_and_label(Role::Button, "Settings")).click();
     harness.run();
     let opened = harness.state().host.0.borrow().settings.len();
@@ -190,7 +190,11 @@ fn an_old_file_s_menu_button_draws_nothing_where_it_stands() {
         let mut harness = bench(os);
         harness.run();
         show_toolbar(&mut harness, &folder, &list);
-        assert_eq!(harness.state().shell.workspace.toolbar(), list, "{os:?}");
+        assert_eq!(
+            harness.state().shell.workspace.shown.toolbar(),
+            list,
+            "{os:?}"
+        );
         let bar = harness.get_by_role(Role::Toolbar).rect();
         let mut drawn: Vec<(f32, String)> = (harness.get_all_by_role(Role::Button))
             .filter(|b| bar.contains(b.rect().center()))

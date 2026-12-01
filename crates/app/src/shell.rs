@@ -14,9 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `Shell`'s methods, by concept (decision 119). The struct and its fields stay in
-//! `main.rs`, private to the crate root, which these child modules see; each holds one
-//! concept's `impl Shell`, its methods `pub(crate)` where another module calls them.
+//! `Shell`'s methods, by concept (decision 119). The struct stays in `main.rs`, private to
+//! the crate root, which these child modules see; each holds one concept's `impl Shell`,
+//! its methods `pub(crate)` where another module calls them. A concept with many fields
+//! keeps them in a part of its own, a field of `Shell`, beside its methods: the
+//! workspace's in [`workspace::WorkspaceView`].
 
 mod asks;
 mod cursors;

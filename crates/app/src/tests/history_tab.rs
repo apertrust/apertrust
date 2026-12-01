@@ -26,7 +26,7 @@ fn the_history_tab_lists_the_photo_s_history() {
     use crate::testing::mirror::photo;
     let folder = crate::testing::settings::Folder::new("panel-history");
     let mut harness = editing(&folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     harness.run();
     assert!(
         harness
@@ -49,7 +49,7 @@ fn the_history_tab_lists_the_photo_s_history() {
     harness.run();
     harness.get_by_role_and_label(Role::TreeItem, "Step 1: Exposure");
     assert_eq!(harness.state().sent, [Command::GoTo { step: None }]);
-    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.state_mut().shell.workspace.panel_tab = ADJUST;
     harness.run();
     assert!(harness.query_by_role(Role::List).is_none());
 }
@@ -64,7 +64,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
     use apertrust_engine::session::StepId;
     let folder = crate::testing::settings::Folder::new("panel-history-steps");
     let mut harness = tools_panel(&folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 3)));
@@ -90,7 +90,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
         step: Some(StepId(7)),
     };
     assert_eq!(harness.state().sent, std::slice::from_ref(&to_first));
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     // Shift still down for egui, its release lost: a plain click is still plain.
     harness.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
     harness.run();
@@ -108,7 +108,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
     harness.event(egui::Event::ModifiersChanged(Modifiers::NONE));
     harness.run();
     assert_eq!(harness.state().sent, [to_first.clone(), to_first]);
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     // Shift-click: Grain's section, in Effects, open; no command.
     harness.state_mut().sent.clear();
     harness
@@ -120,7 +120,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
         "{:?}",
         harness.state().sent
     );
-    assert_eq!(harness.state().shell.panel_tab, 4);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 4);
     assert!(
         harness
             .state()
@@ -137,7 +137,7 @@ fn three_steps(
     values: Values,
 ) -> Harness<'static, Editing> {
     let mut harness = tools_panel(folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(opened));
     mirror.apply(Event::Values(values));
@@ -214,11 +214,11 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
     // Show Tool: Grain's section, in Effects, open; no command.
     let sent = choose(&mut harness, "Step 2: Grain", "Show Tool");
     assert!(sent.is_empty(), "{sent:?}");
-    assert_eq!(harness.state().shell.panel_tab, 4);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 4);
     let grain = &apertrust_tools::processing::grain::Grain.definition().tool;
     assert!(harness.state().shell.section_open(grain));
     // The end's line: there already, and nothing after it to truncate.
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     harness.run();
     let last = at(&harness, "Step 3: Vignetting");
     right_click_at(&mut harness, last);
@@ -330,7 +330,7 @@ fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
             .click();
         harness.run();
         assert!(harness.state().sent.is_empty(), "{name}");
-        assert_eq!(harness.state().shell.panel_tab, ADJUST, "{name}");
+        assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST, "{name}");
     }
 }
 
@@ -342,7 +342,7 @@ fn a_group_s_line_and_original_open_no_menu() {
     use apertrust_engine::session::HistoryStep;
     let folder = crate::testing::settings::Folder::new("panel-history-step-menu-none");
     let mut harness = tools_panel(&folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 3)));
@@ -440,7 +440,7 @@ fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
     use apertrust_engine::sidecar::Newer;
     let folder = crate::testing::settings::Folder::new("panel-history-rocker");
     let mut harness = editing(&folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let steps = || {
         vec![
             crate::testing::history::step(7, &["exposure"], None),
@@ -493,7 +493,7 @@ fn the_history_rocker_turns_its_tool_on_and_off_as_the_header_s_does() {
     }
     let ctx = harness.ctx.clone();
     harness.state_mut().shell.say_change(&on, &ctx);
-    assert_eq!(harness.state().shell.announced, "Grain applied");
+    assert_eq!(harness.state().shell.workspace.announced, "Grain applied");
     let toggled = rocker(&mut harness);
     assert_eq!(toggled, Some(Toggled::True));
     // A newer build's edit, open for viewing only: the state shown, nothing asked.
@@ -532,7 +532,7 @@ fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
     use crate::testing::mirror::photo;
     let folder = crate::testing::settings::Folder::new("panel-history-rocker-off");
     let mut harness = editing(&folder);
-    harness.state_mut().shell.panel_tab = HISTORY;
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let mut values = photo_values(1.5, 3);
     let exposure = (values.tools.iter_mut()).find(|state| state.tool == "exposure");
     let exposure = exposure.unwrap();
@@ -575,7 +575,7 @@ fn a_click_on_the_history_tab_shows_the_history_section() {
     );
     harness.get_by_role_and_label(Role::Tab, "History").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     harness.get_by_role_and_label(Role::Tree, "History");
     harness.get_by_role_and_label(Role::TreeItem, "Original");
 }
@@ -587,14 +587,14 @@ fn a_click_on_the_history_tab_shows_the_history_section() {
 fn a_tool_a_history_line_opens_is_shown_in_its_tab_open() {
     let mut shell = opened_on("history");
     shell.reveal("grain");
-    assert_eq!(shell.panel_tab, 4);
+    assert_eq!(shell.workspace.panel_tab, 4);
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
-    shell.reveal = None;
+    shell.workspace.reveal = None;
     // An operation no tool owns yet, rgblevels, standing for a line of unowned
     // parameters: a state made for the test.
     shell.reveal("rgblevels");
-    assert_eq!(shell.panel_tab, 4);
-    assert_eq!(shell.reveal, None);
+    assert_eq!(shell.workspace.panel_tab, 4);
+    assert_eq!(shell.workspace.reveal, None);
     assert!(!shell.revealing());
 }

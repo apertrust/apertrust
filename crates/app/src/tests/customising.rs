@@ -40,7 +40,7 @@ fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'stat
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().shell.workspace_files = layout::Files::new(files);
+    harness.state_mut().shell.workspace.files = layout::Files::new(files);
     harness.run();
     let undo = harness
         .get_by_role_and_label(Role::Button, "Undo")
@@ -60,7 +60,7 @@ fn written(
     harness: &mut Harness<'_, Bench>,
     folder: &crate::testing::settings::Folder,
 ) -> Option<Vec<String>> {
-    harness.state_mut().shell.workspace_files.flush();
+    harness.state_mut().shell.workspace.files.flush();
     let files = folder.0.join("workspaces");
     let (read, _) = layout::Workspace::open(Some(&files), layout::DEFAULT);
     read.keeps_toolbar().then(|| read.toolbar().to_vec())
@@ -93,6 +93,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
         harness
             .state()
             .shell
+            .workspace
             .announced
             .starts_with("Customise Toolbar, Default.")
     );
@@ -110,17 +111,17 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
 fn done_writes_the_draft_once_and_esc_writes_nothing() {
     let folder = crate::testing::settings::Folder::new("customise-done");
     let mut harness = customising_bench(&folder);
-    let before = harness.state().shell.workspace.toolbar().to_vec();
+    let before = harness.state().shell.workspace.shown.toolbar().to_vec();
     harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
     harness.run();
     let draft = harness.state().shell.customising.clone().unwrap();
     let at = before.iter().position(|id| id == "undo").unwrap();
     assert_eq!(draft.list()[at + 1], "undo");
-    assert_eq!(harness.state().shell.workspace.toolbar(), before);
+    assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(harness.state().shell.workspace.toolbar(), before);
-    assert!(!harness.state().shell.workspace.keeps_toolbar());
+    assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
+    assert!(!harness.state().shell.workspace.shown.keeps_toolbar());
     // Again, then Done.
     let undo = harness
         .get_by_role_and_label(Role::Button, "Undo")
@@ -140,9 +141,12 @@ fn done_writes_the_draft_once_and_esc_writes_nothing() {
     assert!(harness.state().shell.customising.is_none());
     let mut after = before.clone();
     after.swap(at, at + 1);
-    assert_eq!(harness.state().shell.workspace.toolbar(), after.as_slice());
+    assert_eq!(
+        harness.state().shell.workspace.shown.toolbar(),
+        after.as_slice()
+    );
     assert_eq!(written(&mut harness, &folder), Some(after));
-    assert_eq!(harness.state().shell.announced, "Toolbar saved");
+    assert_eq!(harness.state().shell.workspace.announced, "Toolbar saved");
 }
 
 /// Decision 92: Toolbar Labels in the mode flips the draft's labels, the Toolbar at once;
@@ -182,7 +186,7 @@ fn the_labels_are_the_draft_s_until_done() {
 fn the_dimmed_window_takes_no_input() {
     let folder = crate::testing::settings::Folder::new("customise-scrim");
     let mut harness = customising_bench(&folder);
-    let tab = harness.state().shell.panel_tab;
+    let tab = harness.state().shell.workspace.panel_tab;
     let other = (harness.query_all_by_role(Role::Tab))
         .find(|node| node.accesskit_node().is_selected() != Some(true))
         .map(|node| node.rect().center())
@@ -201,7 +205,7 @@ fn the_dimmed_window_takes_no_input() {
         modifiers: Modifiers::NONE,
     });
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, tab);
+    assert_eq!(harness.state().shell.workspace.panel_tab, tab);
     assert!(harness.state().shell.customising.is_some());
 }
 
@@ -229,9 +233,14 @@ fn add_and_remove_change_the_draft_and_quit_cancels() {
     assert_eq!(draft.list()[at + 1], "open");
     assert_eq!(draft.selected(), Some(at + 1));
     assert!(
-        harness.state().shell.announced.starts_with("Open"),
+        harness
+            .state()
+            .shell
+            .workspace
+            .announced
+            .starts_with("Open"),
         "{}",
-        harness.state().shell.announced
+        harness.state().shell.workspace.announced
     );
     harness.key_press(Key::Delete);
     harness.run();
@@ -277,7 +286,7 @@ fn the_customise_mode_is_photographed() {
                 bench.caption = Some(false);
                 bench.shell.caption_style = CaptionStyle::Linux;
             }
-            bench.shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
+            bench.shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
             harness.run();
             let ctx = harness.ctx.clone();
             let state = harness.state().shell.state(&ctx, false, false);
@@ -307,7 +316,7 @@ fn the_customise_mode_is_photographed() {
 fn the_tools_panel_s_keys_rest_while_customising() {
     let folder = crate::testing::settings::Folder::new("customise-panel-keys");
     let mut harness = customising_bench(&folder);
-    let tab = harness.state().shell.panel_tab;
+    let tab = harness.state().shell.workspace.panel_tab;
     assert_ne!(tab, PHOTOS, "Photos chosen already");
     for (modifiers, key) in [
         (Modifiers::COMMAND, Key::Num1),
@@ -317,12 +326,12 @@ fn the_tools_panel_s_keys_rest_while_customising() {
         harness.key_press_modifiers(modifiers, key);
         harness.run();
         assert_eq!(
-            harness.state().shell.panel_tab,
+            harness.state().shell.workspace.panel_tab,
             tab,
             "{modifiers:?} {key:?}"
         );
         assert!(
-            harness.state().shell.find.is_none(),
+            harness.state().shell.workspace.find.is_none(),
             "{modifiers:?} {key:?}"
         );
         assert!(harness.state().shell.customising.is_some());
@@ -331,7 +340,7 @@ fn the_tools_panel_s_keys_rest_while_customising() {
     harness.run();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
 }
 
 /// Decision 92: the toolbar menu at rest holds Toolbar Labels and Customise Toolbar…,
@@ -389,9 +398,9 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().title_bar = Some(0.0);
-    harness.state_mut().shell.workspace_files = layout::Files::new(files.clone());
+    harness.state_mut().shell.workspace.files = layout::Files::new(files.clone());
     harness.run();
-    let before = harness.state().shell.workspace.toolbar().to_vec();
+    let before = harness.state().shell.workspace.shown.toolbar().to_vec();
     // The customise menu, from the keys on the line, nothing selected.
     let customise = |harness: &mut Harness<'_, Bench>| {
         let ctx = harness.ctx.clone();
@@ -438,9 +447,9 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     harness.key_press(Key::Enter);
     harness.run();
     assert!(harness.state().shell.customising.is_none());
-    assert_eq!(harness.state().shell.workspace.toolbar(), before);
+    assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
     harness.get_by_role_and_label(Role::Button, "Undo");
-    harness.state_mut().shell.workspace_files.flush();
+    harness.state_mut().shell.workspace.files.flush();
     let text = std::fs::read_to_string(files.join("default.toml")).expect("written");
     let table: toml::Table = text.parse().expect("TOML");
     assert!(table.get("toolbar").is_none(), "{text}");
