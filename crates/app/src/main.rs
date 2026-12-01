@@ -2886,25 +2886,13 @@ impl App {
                 let command = pickers::pressed(picker, action, keys, settings);
                 self.send_picker(command, ctx);
             }
-            // A utility's, by its key in full: kept in the settings store through the
-            // utility, never the tools' settings and never sent to the session, which takes
-            // them with the command that uses them, as Export's with an export (decision
-            // 93).
-            Change::Setting {
-                tool,
-                setting,
-                value,
-                ..
-            } if apertrust_tools::utility::utility(tool).is_some() => {
-                let keeper = &self.keeper;
-                let overridden = |key: &str| {
-                    let declared = apertrust_export::settings::registry::ALL.iter();
-                    let mut declared = declared.filter(|declared| declared.id() == key);
-                    declared.any(|declared| keeper.overridden(*declared))
-                };
-                let (export, shell) = (&mut self.export.tool, &mut self.shell.kept_export);
-                utility_setting(tool, setting, &value, export, shell, overridden);
-                ctx.request_repaint();
+            // A utility's is routed to it as its section is drawn (`utility::route_settings`),
+            // never to the tools' settings: one here is a bug, dropped.
+            Change::Setting { tool, setting, .. }
+                if apertrust_tools::utility::utility(tool).is_some() =>
+            {
+                debug_assert!(false, "{tool}'s setting {setting} reached the app");
+                tracing::warn!(target: "settings", "{tool}: {setting} dropped, not routed to it");
             }
             // Kept as the user moves it; the session takes them as the gesture ends, and
             // applies the tool's latest reading again by them, as darktable's settings
@@ -4059,8 +4047,8 @@ impl App {
         for change in tab.scopes {
             self.shell.scopes_change(change);
         }
-        // The tools', then the utilities' page's: their settings, routed back to them, and
-        // their groups opened or closed.
+        // The tools', then the utilities' page's: the tools' settings and the groups opened
+        // or closed; a utility's settings were routed to it as it was drawn.
         for change in tab.changes.into_iter().chain(asked.changes) {
             self.change(change, ui.ctx());
         }
@@ -6567,33 +6555,6 @@ const LEAVES_PHOTOS: [ActionId; 10] = [
     ActionId::PREVIOUS_SELECTION,
     ActionId::CLOSE,
 ];
-
-/// Routes the change of a utility's setting row, `key` in full set to `value` (decision
-/// 93): to the utility that keeps it, and from it to the shell's settings, which the store
-/// keeps, never to the tools' settings or the session, which takes them with the command
-/// that uses them, as Export's with an export. A key `--conf` gives for this run
-/// (`overridden`) is refused, so the tool and its export keep the store's value. Export's
-/// alone keeps settings yet: another utility's change is a bug, dropped.
-fn utility_setting(
-    tool: &str,
-    key: &str,
-    value: &ControlValue,
-    export: &mut export::Export,
-    shell: &mut export::Values,
-    overridden: impl Fn(&str) -> bool,
-) {
-    if tool != export::ID {
-        debug_assert!(false, "{tool} keeps no setting of its own yet: {key}");
-        tracing::warn!(target: "settings", "{tool}: {key} dropped, the utility keeps none");
-        return;
-    }
-    if overridden(key) {
-        tracing::debug!(target: "settings", "{key}: given by --conf for this run, kept as it is");
-        return;
-    }
-    export.set(key, value);
-    *shell = export.values().clone();
-}
 
 /// Draws `id`'s section where it is one of `utilities`, the utilities the tab shown may
 /// hold beside Scopes and History, through its `UtilityTool` (decision 93): its header the

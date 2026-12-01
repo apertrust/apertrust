@@ -39,7 +39,7 @@
 
 mod panel;
 
-pub use panel::{Asked, PanelTool, own_first, panel, pressed};
+pub use panel::{Asked, PanelTool, own_first, panel, pressed, route_settings};
 
 use std::cell::RefCell;
 
@@ -119,8 +119,8 @@ pub trait UtilityTool {
         None
     }
 
-    /// Its setting `key`, named in full, set to `value`, as the app routes a change of its
-    /// setting row to it (decision 93).
+    /// Its setting `key`, named in full, set to `value`, as a change of its setting row is
+    /// routed to it as it is drawn ([`route_settings`]), unless [`Self::given`] (decision 93).
     fn set(&mut self, _key: &str, _value: &ControlValue) {}
 
     /// Whether `--conf` gives its setting `key` for this run (decision 43): its row is
@@ -521,8 +521,8 @@ impl<T: UtilityTool> Rows for Page<'_, '_, T> {
 
     /// A setting naming its key in full as the utility keeps it, live but where `--conf`
     /// gives it for the run, drawn disabled at that value as the Settings dialog draws such
-    /// a row (decision 43), a change of it refused as the app routes it too (`main.rs`'s
-    /// `utility_setting`); one with no key yet drawn disabled at the value the utility
+    /// a row (decision 43), a change of it refused as it is routed too ([`route_settings`]);
+    /// one with no key yet drawn disabled at the value the utility
     /// gives it, as the Import tool's Keep original file name, on; any other as a tool's.
     fn setting(&self, row: &SettingRow) -> Option<(ControlValue, bool)> {
         match row.key {
