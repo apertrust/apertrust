@@ -49,20 +49,22 @@ fn the_session_keeps_the_cache_it_is_handed_within_its_limit() {
         Arc::new(|| {}),
         loading(synthetic),
     );
+    // A walk of the test's own, polled: one overlapping a removal of eviction's returns
+    // none.
     let within = |limit: u64| {
         let deadline = Instant::now() + TEST_WAIT;
-        while !cache
-            .sizes()
-            .is_some_and(|sizes| sizes.limited().bytes <= limit * 9 / 10)
-        {
+        loop {
+            let walked = cache.walk(&|| false).ok().flatten();
+            if let Some(sizes) = walked.filter(|sizes| sizes.limited().bytes <= limit * 9 / 10) {
+                return sizes;
+            }
             assert!(Instant::now() < deadline, "the cache is evicted in time");
             std::thread::sleep(Duration::from_millis(1));
         }
     };
     within(5 * ENTRY);
     session.send(Command::Cache(CacheCommand::Limit(Limit::Bytes(2 * ENTRY))));
-    within(2 * ENTRY);
-    assert_eq!(cache.walk(&|| false).unwrap().unwrap().limited().entries, 1);
+    assert_eq!(within(2 * ENTRY).limited().entries, 1);
     drop(session);
     remove(&photo);
 }

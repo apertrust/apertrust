@@ -295,8 +295,9 @@ fn an_option_from_another_photo_s_edit_is_kept_rendered_and_saved_as_it_is() {
     assert!(method.available);
     // Saved as it is after another change.
     driven.run([set("grain", ControlValue::Number(20.0), true)]);
-    driven.writes();
-    let saved = std::fs::read_to_string(sidecar::path_for(&path)).unwrap();
+    let sidecar = sidecar::path_for(&path);
+    assert_eq!(written(&driven.writes()), [(sidecar.as_path(), true)]);
+    let saved = std::fs::read_to_string(&sidecar).unwrap();
     assert!(saved.contains(r#"control:method="camera""#), "{saved}");
     // Choosing another option leaves it, and it cannot come back.
     driven.run([self::method(0)]);
@@ -581,6 +582,12 @@ fn automatic_mode_reports_the_exposure_it_computes_with_the_values() {
     };
     let events = driven.run([set("mode", ControlValue::Choice(1))]);
     assert!(failures(&events).is_empty(), "{events:?}");
+    let values_at = (events.iter()).position(|e| matches!(e, Event::Values(_)));
+    let frame_at = (events.iter()).position(|e| matches!(e, Event::Frame(_)));
+    assert!(
+        values_at.is_some() && frame_at.is_some() && values_at < frame_at,
+        "{events:?}"
+    );
     let first = computed(&events).expect("computed in automatic mode");
     assert!(first.is_finite());
     let events = driven.run([set("deflicker_target_level", ControlValue::Number(-2.0))]);
@@ -678,7 +685,11 @@ fn a_range_that_follows_another_control_is_reported_and_its_clamp_is_one_change(
         (range(reported).max, range(reported).soft),
         (120.0, (50.0, 120.0))
     );
-    assert_eq!(driven.writes().len(), 1, "the clamp saved with its change");
+    assert_eq!(
+        written(&driven.writes()),
+        [(sidecar::path_for(&path).as_path(), true)],
+        "the clamp saved with its change"
+    );
     // A value outside the range the values give now is refused.
     let events = driven.run([set("coarseness", ControlValue::Number(150.0), true)]);
     assert!(

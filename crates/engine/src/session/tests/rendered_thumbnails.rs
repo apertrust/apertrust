@@ -130,11 +130,16 @@ fn finish(driven: &mut Driven) {
     }
 }
 
-/// Ages the photo's last save past the settle.
-fn settled(driven: &mut Driven, path: &Path) {
+/// Puts the photo's last save at `at`.
+fn saved_at(driven: &mut Driven, path: &Path, at: Instant) {
     let sidecar = sidecar::path_for(path);
     let mut writes = driven.engine.writer.lock();
-    writes.saved.get_mut(&sidecar).unwrap().1 -= Duration::from_secs(2);
+    writes.saved.get_mut(&sidecar).unwrap().1 = at;
+}
+
+/// Ages the photo's last save past the settle.
+fn settled(driven: &mut Driven, path: &Path) {
+    saved_at(driven, path, Instant::now() - Duration::from_secs(2));
 }
 
 fn slots(cache: &Cache, path: &Path) -> Vec<Option<Vec<u8>>> {
@@ -184,14 +189,22 @@ fn a_saved_edit_settles_once_and_updates_the_requested_cell() {
     driven.run([set("brightness", ControlValue::Number(0.8), true)]);
     driven.engine.writer.flush(None);
     let hash = library_hash(&sidecar::path_for(&path));
-    // Saved a moment ago: it waits for the settle, then wakes for it.
+    // Saved a minute ahead, so no stall of the test's thread passes the settle: it
+    // waits for the settle, then wakes for it.
+    let at = Instant::now() + Duration::from_secs(60);
+    saved_at(&mut driven, &path, at);
     driven.engine.thumbnail_tick(false);
     assert_eq!(driven.engine.jobs.control.pending(), 0);
+    let asked = Instant::now();
     let wait = driven
         .engine
         .thumbnail_wait()
         .expect("a wake for the settle");
-    assert!(wait <= THUMBNAIL_SETTLE, "{wait:?}");
+    let (answered, due) = (Instant::now(), at + THUMBNAIL_SETTLE);
+    assert!(
+        wait > Duration::ZERO && asked + wait <= due && due <= answered + wait,
+        "{wait:?}"
+    );
     settled(&mut driven, &path);
     assert_eq!(driven.engine.thumbnail_wait(), Some(Duration::ZERO));
     driven.engine.thumbnail_tick(false);
