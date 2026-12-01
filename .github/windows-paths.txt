@@ -47,6 +47,7 @@ crates/app/src/dialog_host.rs
 crates/app/src/dialog_host/**
 crates/app/src/paths.rs
 crates/app/src/folder.rs
+crates/app/src/folder/tests.rs
 crates/app/tests/packaging.rs
 
 # Other files with a platform cfg.
@@ -61,11 +62,13 @@ crates/app/src/menus.rs
 crates/app/src/menus/**
 crates/app/src/popups.rs
 crates/app/src/dropped.rs
+crates/app/src/dropped/tests.rs
 crates/app/src/hardware.rs
 crates/app/src/hardware/**
 crates/app/src/restart.rs
 crates/app/src/reveal.rs
 crates/app/src/recovery.rs
+crates/app/src/recovery/tests.rs
 crates/app/src/instance.rs
 crates/app/src/instance/tests.rs
 crates/engine/src/gpu.rs
