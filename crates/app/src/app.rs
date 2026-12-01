@@ -33,3 +33,4 @@ pub(crate) mod start;
 mod styles;
 pub(crate) mod tools_panel;
 pub(crate) mod turn;
+mod window;
