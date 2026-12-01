@@ -1,0 +1,909 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The live frame (decision 12; `docs/engine.md`): the open photo rendered by the viewport
+//! pipe, in submissions of bounded GPU time (decision 112), into the display buffers, with
+//! the scopes' count and the colour pickers' reductions; the raw's histogram counted where
+//! the edit reads it, and the frame rendered again where it went out stale (decision 87);
+//! the fitted frame that follows the detail (decision 99).
+
+use std::collections::BTreeSet;
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
+
+#[cfg(test)]
+use super::Poison;
+use super::view::{bound_detail, detail_region, viewport_limits};
+use super::{Detail, Display, Engine, Event, Frame, Overview, SessionError, pickers};
+#[cfg(test)]
+use crate::compute::ComputeError;
+use crate::compute::Timings;
+use crate::detail::Results;
+use crate::edit;
+use crate::gpu::Submissions;
+use crate::pipeline::{self, Pipe, Pipeline, Plan};
+use crate::raw_histogram;
+use crate::view::FramePlace;
+
+/// How many turns try to render a frame left at manual mode's exposure, once the raw's
+/// histogram is counted after a failure, before it is left as it is (decision 87).
+pub(super) const STALE_FRAME_TRIES: u32 = 3;
+
+/// How long the engine thread waits before it tries a stale frame again (decision 87).
+pub(super) const STALE_FRAME_RETRY: Duration = Duration::from_millis(100);
+
+/// How long the fitted frame may follow the detail while commands keep coming, as a drag
+/// sends them, before a frame renders both again (decision 99): the scopes, the Colour
+/// picker and the overview follow a drag at 100% about ten times a second.
+pub(super) const OVERVIEW_LAG: Duration = Duration::from_millis(100);
+
+/// The perf domain's line for a live frame that took `wall` from the render's start to its
+/// publication: its passes' GPU time from `timings`, left out where NaN, without timestamp
+/// queries, and its `submissions` (decision 112's measurement).
+pub(super) fn frame_line(wall: Duration, timings: &Timings, submissions: Submissions) -> String {
+    let gpu_ms: f64 = timings.passes.iter().map(|(_, ms)| ms).sum();
+    let gpu = if gpu_ms.is_nan() {
+        String::new()
+    } else {
+        format!(", GPU: {gpu_ms:.1} ms")
+    };
+    let Submissions { count, waited } = submissions;
+    format!(
+        "live frame in {:.1} ms{gpu}, {count} {}, gate wait: {:.1} ms",
+        wall.as_secs_f64() * 1e3,
+        if count == 1 {
+            "submission"
+        } else {
+            "submissions"
+        },
+        waited.as_secs_f64() * 1e3
+    )
+}
+
+impl Engine {
+    /// How long the engine thread may wait before a stale frame is tried again, while one
+    /// is (decision 87); `None` otherwise.
+    pub(super) fn stale_wait(&self) -> Option<Duration> {
+        self.stale().then_some(STALE_FRAME_RETRY)
+    }
+
+    /// No wait while the fitted frame follows the detail (decision 99): the engine thread
+    /// takes what has arrived, and renders it where nothing has; after a failure to render
+    /// it, until it is due again; `None` otherwise.
+    pub(super) fn overview_wait(&self) -> Option<Duration> {
+        let due = |(_, at): (u32, Instant)| at.saturating_duration_since(Instant::now());
+        let wait = self.overview_retry.map_or(Duration::ZERO, due);
+        self.overview_behind.map(|_| wait)
+    }
+
+    /// The fitted frame a detail frame went out without (decision 99): the fitted
+    /// pipeline's passes alone, the detail published again beside them, so the frame's
+    /// overview, its scopes' count and the Colour picker's sample are of the edit the
+    /// detail shows. Its latency counts from the first command the detail answered.
+    pub(super) fn overview_frame(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        let Some(since) = self.overview_behind else {
+            return events;
+        };
+        let rendered = self.render(since, false, &mut events);
+        self.answer_view(&rendered, &mut events, 0);
+        match rendered {
+            Ok(Some(frame)) => events.push(Event::Frame(frame)),
+            Ok(None) => {}
+            Err(error) => events.push(Event::Failed(error)),
+        }
+        events
+    }
+
+    /// After [`Self::overview_frame`]'s `events`, as published, for the fitted frame that
+    /// followed the detail since `since`: done once a frame went out; else, where a GPU error
+    /// or a failed render published none, due again after a stale frame's wait, at most
+    /// [`STALE_FRAME_TRIES`] turns in a row, then left to the next command's frame, said once.
+    pub(super) fn settle_overview(&mut self, since: Instant, events: &[Event]) {
+        let published = events.iter().any(|event| matches!(event, Event::Frame(_)));
+        if published || self.open.is_none() {
+            self.overview_retry = None;
+            return;
+        }
+        // Whatever the failed render left due, it is due again after a stale frame's wait.
+        let tries = self.overview_retry.map_or(0, |(tries, _)| tries) + 1;
+        if tries < STALE_FRAME_TRIES {
+            self.overview_behind = Some(self.overview_behind.unwrap_or(since));
+            self.overview_retry = Some((tries, Instant::now() + STALE_FRAME_RETRY));
+        } else {
+            self.overview_behind = None;
+            self.overview_retry = None;
+            tracing::error!(target: "pipe", "zoom: the fitted frame stays behind the detail until the next change: rendering it failed {STALE_FRAME_TRIES} times");
+        }
+    }
+
+    /// Renders the photo at the viewport's size and publishes it, once both are known. A
+    /// tool whose binding fails is left out of it and reported in `events`, once until
+    /// it binds again. A tool's colour picker on is measured at its operation in the
+    /// render's own submission; a reduction there the GPU refuses turns the pickers off,
+    /// and the frame is rendered again without it. `dragging` where it answers a batch of
+    /// a gesture's changes alone, the gesture still under way: zoomed past Fit, a change
+    /// that would rerun a whole-image round of the detail then leaves the detail pending
+    /// and renders the fitted frame alone (decision 99).
+    ///
+    /// Under `-d perf`, a frame's line follows its pipelines': its time, its passes' GPU
+    /// time, its submissions and their summed wait for the submit gate (decision 112's
+    /// measurement).
+    pub(super) fn render(
+        &mut self,
+        since: Instant,
+        dragging: bool,
+        events: &mut Vec<Event>,
+    ) -> Result<Option<Frame>, SessionError> {
+        let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
+            .then(|| (Instant::now(), Submissions::so_far()));
+        let rendered = self.render_retrying(since, dragging, events);
+        if let (Some((start, before)), Ok(Some(frame))) = (timed, &rendered) {
+            let submissions = Submissions::so_far().since(before);
+            let line = frame_line(start.elapsed(), &frame.timings, submissions);
+            tracing::debug!(target: "perf", "{line}");
+        }
+        rendered
+    }
+
+    /// [`Self::render`]'s frame: rendered again without the reduction where a tool's picker
+    /// in its submission failed it.
+    fn render_retrying(
+        &mut self,
+        since: Instant,
+        dragging: bool,
+        events: &mut Vec<Event>,
+    ) -> Result<Option<Frame>, SessionError> {
+        let mut reduced = false;
+        // A tool's picker measures nothing while `Hide` hides a tool (decision 78).
+        if !self.pickers.probing() || self.hiding() {
+            return self.render_frame(since, dragging, events, false, &mut reduced);
+        }
+        let (rendered, error) =
+            self.caught(|engine| engine.render_frame(since, dragging, events, true, &mut reduced));
+        let Some(error) = error else {
+            return rendered;
+        };
+        // What the failed submission left is not to be trusted: the frame from scratch, as
+        // after any GPU error.
+        let start_over = |engine: &mut Self| {
+            if let Some(open) = &mut engine.open {
+                open.pipeline = None;
+                open.detail = None;
+            }
+            engine.display = None;
+            if let Some(meter) = &mut engine.meter {
+                meter.discard();
+            }
+            engine.pickers.discard();
+        };
+        start_over(self);
+        // With no reduction in the submission, the error is the frame's.
+        if !reduced {
+            return Err(SessionError::Gpu(error));
+        }
+        // Without the reduction: only where that one renders was the reduction to blame,
+        // and the pickers go off; where it fails too, the error is the frame's.
+        let (again, retry_error) =
+            self.caught(|engine| engine.render_frame(since, dragging, events, false, &mut reduced));
+        if let Some(retry_error) = retry_error {
+            start_over(self);
+            return Err(SessionError::Gpu(retry_error));
+        }
+        self.pickers_fail(error, events);
+        again
+    }
+
+    /// Counts the raw's histogram of the live photo where its edit reads it, as the frame
+    /// shows it or as its file holds it, which its rendered thumbnail renders, and its image
+    /// context holds none (decision 87): once per photo, on the GPU, waiting for its
+    /// counts, before the values that report its computed value and the frame that applies
+    /// it, and before its rendered thumbnail. Nothing while no instance reads it, so a
+    /// photo in manual mode costs nothing. A failure is reported once for the photo; the
+    /// frame then renders automatic mode as manual mode, and the next values report or
+    /// thumbnail tries again. Counted after a failure where the shown edit reads it, the
+    /// frame shown no longer renders the edit, which [`Self::stale`] tells the
+    /// next batch; its rendered thumbnail is due again at once.
+    pub(super) fn count_raw_histogram(&mut self, events: &mut Vec<Event>) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        if open.input.is_none() || open.image.raw_histogram.is_some() || open.image.camera.is_none()
+        {
+            return;
+        }
+        let shown = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let saved = edit::instances(
+            &open.saved_edit(),
+            self.operations,
+            &self.tools,
+            &open.image,
+        );
+        let shown_reads = raw_histogram::read_by(&shown.instances, &open.image);
+        let either: Vec<pipeline::Instance> = (shown.instances.into_iter())
+            .chain(saved.instances)
+            .collect();
+        // In error scopes of its own: a GPU error is no histogram, never a panic, whether
+        // a batch's guard is round it or not.
+        let (counted, gpu_error) = self.caught(|engine| {
+            #[cfg(test)]
+            if engine.fail_histogram {
+                return Err(ComputeError::Binding {
+                    operation: raw_histogram::KERNEL.name,
+                    pass: "main",
+                    bytes: 0,
+                    limit: 0,
+                });
+            }
+            let Some(open) = &engine.open else {
+                return Ok(None);
+            };
+            let Some(input) = &open.input else {
+                return Ok(None);
+            };
+            let counted = raw_histogram::for_instances(&engine.gpu, &either, &open.image, input);
+            pollster::block_on(counted)
+        });
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let error = match (counted, gpu_error) {
+            (Ok(Some(histogram)), None) => {
+                open.image.raw_histogram = Some(histogram);
+                let failed = std::mem::take(&mut open.histogram_failed);
+                open.stale_frame |= failed && shown_reads;
+                // A thumbnail that waited for it is planned at the next tick.
+                let path = open.sidecar.with_extension("");
+                self.rendered_thumbnails.due(&path);
+                return;
+            }
+            (Ok(None), None) => return,
+            (_, Some(error)) => SessionError::Gpu(error),
+            (Err(error), None) => error.into(),
+        };
+        if open.histogram_failed {
+            tracing::debug!(target: "pipe", "the raw's histogram, again: {error}");
+        } else {
+            tracing::error!(target: "pipe", "the raw's histogram: {error}");
+            open.histogram_failed = true;
+            events.push(Event::Failed(error));
+        }
+    }
+
+    /// The values and the frame again where the frame shown renders automatic mode as
+    /// manual mode, the raw's histogram counted since a failure (decision 87); nothing
+    /// otherwise.
+    pub(super) fn stale_frame(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        if !self.stale() {
+            return events;
+        }
+        #[cfg(test)]
+        if self.poison_refresh {
+            Self::poison(Some(&Poison::Always), &self.gpu, false);
+        }
+        if let Some(open) = &mut self.open {
+            events.push(Event::Values(open.values(
+                self.operations,
+                &self.tools,
+                self.applied,
+            )));
+        }
+        events.extend(self.view_event());
+        let rendered = self.render(Instant::now(), false, &mut events);
+        self.answer_view(&rendered, &mut events, 0);
+        match rendered {
+            Ok(Some(frame)) => events.push(Event::Frame(frame)),
+            Ok(None) => {}
+            Err(error) => events.push(Event::Failed(error)),
+        }
+        events
+    }
+
+    /// Whether the frame shown renders automatic mode as manual mode, the raw's histogram
+    /// counted since after a failure (decision 87): the turn renders it again.
+    pub(super) fn stale(&self) -> bool {
+        self.open.as_ref().is_some_and(|open| open.stale_frame)
+    }
+
+    /// After a refresh's `events`, as published: a stale frame is fresh once the refresh's
+    /// frame went out, and stays stale for the next turn where none did, as after a GPU
+    /// error the guard dropped it, at most [`STALE_FRAME_TRIES`] turns, then left as it is,
+    /// said once (decision 87).
+    pub(super) fn settle_stale_frame(&mut self, events: &[Event]) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        if !open.stale_frame {
+            return;
+        }
+        if events.iter().any(|event| matches!(event, Event::Frame(_))) {
+            open.stale_frame = false;
+            open.stale_tries = 0;
+            return;
+        }
+        open.stale_tries += 1;
+        if open.stale_tries >= STALE_FRAME_TRIES {
+            tracing::error!(target: "pipe", "the frame stays at manual mode's exposure: rendering it with the raw's histogram failed {STALE_FRAME_TRIES} times");
+            open.stale_frame = false;
+            open.stale_tries = 0;
+        }
+    }
+
+    /// [`Self::render`]'s one try, measuring at the tool picker's operation with
+    /// `probe`; `reduced` says whether a reduction there went into its submission.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one try at a frame, step by step; #887 moves it into session/render.rs"
+    )]
+    fn render_frame(
+        &mut self,
+        since: Instant,
+        dragging: bool,
+        events: &mut Vec<Event>,
+        probe: bool,
+        reduced: &mut bool,
+    ) -> Result<Option<Frame>, SessionError> {
+        self.zoom_refused = None;
+        // Since when the fitted frame has followed the detail, should it still: any render
+        // but a detail's first renders it.
+        let behind = self.overview_behind.take();
+        let (Some(open), Some((width, height))) = (&mut self.open, self.size) else {
+            return Ok(None);
+        };
+        // A photo still opening has nothing to render yet.
+        let Some(input) = open.input.clone() else {
+            return Ok(None);
+        };
+        let pipe = Pipe::Viewport { width, height };
+        // The edit as shown, the tools `Hide` hides as if reset.
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
+        for (tool, source) in bound.failed {
+            if !open.failing.contains(tool) {
+                tracing::error!(target: "pipe", "tool {tool} left out: {source}");
+                events.push(Event::Failed(SessionError::Tool { tool, source }));
+            }
+        }
+        open.failing = failing;
+        let limits = viewport_limits(&self.limits, [width, height], &open.sensor);
+        let mut plan = pipeline::plan(&bound.instances, &open.image, open.sensor, pipe, &limits)?;
+        let extent = plan.extent();
+        // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
+        // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
+        // stage's output it keeps (decision 99). Where it cannot render yet, with an
+        // operation it refuses, the frame stays at Fit, and why is kept for the batch's
+        // `View` to be refused with.
+        let refuse = |why: String| {
+            tracing::debug!(target: "pipe", "zoom: stays at Fit: {why}");
+            Some(SessionError::Zoom(why))
+        };
+        let placed = crate::view::zoomed(extent, (width, height), &self.view);
+        let kept = open.detail.as_ref();
+        let (image, anticipate, device) = (&open.image, self.anticipate_move, &self.limits);
+        let instances = &bound.instances;
+        let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
+            let Some(placed) = &placed else {
+                return Ok(None);
+            };
+            let region = detail_region(kept, placed, anticipate, device)?;
+            let source = (fitted.cached.first())
+                .map(|&op| fitted.operations[op].output_desc)
+                .ok_or_else(|| "the viewport keeps no image a detail reads".to_owned())?;
+            // The instances the detail runs over that source: from a mosaic, demosaic and
+            // every later one, as an export's tiles run them.
+            let after = pipeline::detail_instances(instances, fitted);
+            let scale = placed.render;
+            let plan_at = |region| {
+                let detail = Pipe::Detail { region, scale };
+                pipeline::plan(&after, image, source, detail, &limits)
+            };
+            let (region, planned) = bound_detail(region, placed, anticipate, device, plan_at)?;
+            Ok(Some((region, scale, planned)))
+        };
+        let mut detail = plan_detail(&plan);
+        // One budget for both pipelines (decision 99): where the detail takes them past it,
+        // the fitted pipeline gives up demosaic's full-resolution image first, its plan
+        // tiled within the budget less the detail and its other buffers, and the detail
+        // starts from the raw stage's output it keeps; what passes the budget still is
+        // logged.
+        if let Ok(Some((_, _, planned))) = &detail {
+            let own = pipeline::detail_bytes(planned);
+            let beside = pipeline::fitted_beside(&plan, own, &limits);
+            let tiled = beside.and_then(|within| {
+                pipeline::plan(instances, image, open.sensor, pipe, &within).ok()
+            });
+            if let Some(tiled) = tiled.filter(|tiled| tiled.tiled.is_some()) {
+                tracing::debug!(
+                    target: "memory",
+                    "zoom: the fitted pipeline tiles, giving up demosaic's full-resolution image: {:.0} MiB with the detail's {:.0} MiB passes the {:.0} MiB budget",
+                    pipeline::mebibytes(plan.bytes()),
+                    pipeline::mebibytes(own),
+                    pipeline::mebibytes(limits.budget)
+                );
+                plan = tiled;
+                detail = plan_detail(&plan);
+            }
+        }
+        let detail = match detail {
+            Ok(detail) => detail,
+            Err(why) => {
+                self.zoom_refused = refuse(why);
+                None
+            }
+        };
+        // At Fit, the detail kept is the first to go where it takes the fitted pipeline past
+        // the budget; going back past Fit builds it again.
+        if placed.is_none()
+            && let Some(kept) = &open.detail
+            && plan.bytes() <= limits.budget
+            && plan.bytes() + pipeline::detail_bytes(kept.pipeline.plan()) > limits.budget
+        {
+            tracing::debug!(
+                target: "memory",
+                "zoom: the detail pipeline kept at Fit, {:.0} MiB, freed: with the fitted pipeline's {:.0} MiB it passes the {:.0} MiB budget",
+                pipeline::mebibytes(pipeline::detail_bytes(kept.pipeline.plan())),
+                pipeline::mebibytes(plan.bytes()),
+                pipeline::mebibytes(limits.budget)
+            );
+            open.detail = None;
+        }
+        // The instances the detail runs over its source, for its whole-image results.
+        let after = pipeline::detail_instances(&bound.instances, &plan);
+        let probing = probe
+            .then(|| {
+                let image = &open.image;
+                pickers::probing(
+                    &mut self.pickers,
+                    &plan,
+                    &bound.instances,
+                    image,
+                    self.applied,
+                )
+            })
+            .flatten();
+        let pipeline = match open.pipeline.take() {
+            Some(pipeline) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
+            // The photo's first, taking the kernels earlier photos compiled; the session
+            // keeps its own, so a build that fails loses none of them.
+            None => {
+                let kernels = self.kernels.clone();
+                let built = Pipeline::with_kernels(&self.gpu, plan, input, kernels);
+                let pipeline = pollster::block_on(built)?;
+                #[cfg(test)]
+                {
+                    self.compiled += pipeline.kernels() - self.kernels.len();
+                }
+                pipeline
+            }
+        };
+        let pipeline = open.pipeline.insert(pipeline);
+        #[cfg(test)]
+        if let Some(chunking) = self.chunking {
+            pipeline.set_chunking(chunking);
+        }
+        // A thumbnail reading what this frame writes stops before it, and the others wait
+        // for the editing to pause.
+        let path = open.sidecar.with_extension("");
+        (self.rendered_thumbnails).before_frame(&path, &self.jobs.control, pipeline);
+        *self
+            .last_change
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        let output = pipeline.output();
+        let desc = output.desc();
+        let bytes = desc.buffer_size();
+
+        // Into the display buffer the client was not sent last, copied in the render's
+        // last chunk (decision 112).
+        let size = (desc.width, desc.height);
+        let (display, fresh) = Display::for_frames(&self.gpu, self.display.take(), size, bytes);
+        let display = self.display.insert(display);
+        let next = 1 - display.published;
+        // A tool's colour picker measured at its operation while what it reads changes,
+        // in the same chunk, right after the operation's last pass.
+        let mut recorded = None;
+        // Whether a gesture's change leaves the detail pending, the fitted frame standing
+        // in for it (decision 99).
+        let mut detail_pending = false;
+        'detail: {
+            let Some((region, scale, planned)) = detail else {
+                break 'detail;
+            };
+            // The fitted frame, rendered where the edit or the size changed it; else the
+            // one published, which the overview shows again.
+            let fitted_due = fresh || !pipeline.rendered();
+            let (source, key) = (pipeline.detail_source()).expect("a viewport's first cache point");
+            // What the frame shown last is, kept should this render not publish one.
+            let was_shown = (open.detail.as_ref()).map_or((region, scale, false, false), |d| {
+                (d.region, d.scale, d.shown, d.pending)
+            });
+            let (old, old_display, mut results) = match open.detail.take() {
+                Some(old) => (Some(old.pipeline), Some(old.display), old.results),
+                None => (None, None, Results::with_kernels(pipeline.shared_kernels())),
+            };
+            // Keyed on that image, its whole-image passes left out where their results are
+            // held, and the rounds that compute those whose key changed, haze removal's
+            // estimate borrowed from the fitted pipeline (decision 99). One the GPU cannot
+            // bind, as an export's, leaves the frame at Fit. Its rounds' tiles are sized within
+            // what the fitted pipeline and the detail's own buffers, made before them, leave of
+            // the budget first, the source they read counted as theirs, as an export's tiles
+            // count their input; where the fitted pipeline passes the budget alone, within the
+            // budget, as at Fit.
+            let instances = &after;
+            // As made: a plan taken in place may use less of its buffers than they hold.
+            let fitted_bytes = pipeline.bytes();
+            let left = if fitted_bytes <= limits.budget {
+                let taken = fitted_bytes - source.buffer().size();
+                (limits.budget).saturating_sub(taken + pipeline::detail_bytes(&planned))
+            } else {
+                limits.budget
+            };
+            let planned = results.plan(
+                planned,
+                key,
+                instances,
+                &open.image,
+                &limits,
+                left,
+                Some(pipeline),
+            );
+            let (planned, rounds) = match planned {
+                Ok(planned) => planned,
+                Err(error) => {
+                    self.zoom_refused = refuse(error.to_string());
+                    break 'detail;
+                }
+            };
+            // During a gesture, a change that would rerun a whole-image round leaves the
+            // detail as it is, pending, and the frame is the fitted one, as at Fit (decision
+            // 99): the drag runs no round, and the detail, its rounds run, follows the
+            // gesture's end. A detail not built yet renders.
+            let (old, old_display) = match (old, old_display) {
+                (Some(kept), Some(display)) if dragging && !rounds.is_empty() => {
+                    let (region, scale, ..) = was_shown;
+                    open.detail = Some(Detail {
+                        pipeline: kept,
+                        results,
+                        display,
+                        region,
+                        scale,
+                        shown: false,
+                        pending: true,
+                    });
+                    detail_pending = true;
+                    break 'detail;
+                }
+                old => old,
+            };
+            let round_bytes = rounds.bytes();
+            #[cfg(test)]
+            let had = old
+                .as_ref()
+                .map_or_else(|| pipeline.kernels(), Pipeline::kernels);
+            // Its buffers and its display pair made under a scope of their own: a detail the
+            // GPU has no memory for, or refuses, leaves the frame at Fit, as a refused one
+            // does, rather than failing the frame and the fitted pipeline with it. The detail
+            // pipeline is rebuilt where the fitted pipeline holds its source in another
+            // buffer, or describes it otherwise, as a new white balance does.
+            let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+            let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
+            let built = results.pipeline(&self.gpu, planned, source.clone(), old);
+            let built = pollster::block_on(built);
+            let built = built.map(|built| {
+                let output = built.output().desc();
+                let size = (output.width, output.height);
+                let bytes = output.buffer_size();
+                let (display, fresh) = Display::for_frames(&self.gpu, old_display, size, bytes);
+                (built, display, fresh)
+            });
+            let validation = pollster::block_on(validation.pop());
+            let out_of_memory = pollster::block_on(memory.pop()).or(validation);
+            // Nothing of the fitted pipeline's is recorded yet, so the frame stays at Fit;
+            // the next render that wants the detail builds it afresh.
+            let (built, mut detail_display, detail_fresh) = match (built, out_of_memory) {
+                (Ok(built), None) => built,
+                (Err(error), _) => {
+                    tracing::error!(target: "pipe", "zoom: stays at Fit: the detail pipeline: {error}");
+                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    break 'detail;
+                }
+                (Ok(_), Some(error)) => {
+                    tracing::error!(target: "pipe", "zoom: stays at Fit: the detail on the GPU: {error}");
+                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    break 'detail;
+                }
+            };
+            #[cfg(test)]
+            {
+                self.compiled += built.kernels() - had;
+            }
+            let mut detail = built;
+            // In chunks as the fitted frame is, and so is each tile of its rounds (decision
+            // 112).
+            let chunking = pipeline::Chunking::Bounded(pipeline::CHUNK_BOUND);
+            #[cfg(test)]
+            let chunking = self.chunking.unwrap_or(chunking);
+            detail.set_chunking(chunking);
+            // Both pipelines' buffers as made, the detail's but the source it reads in place and
+            // with its display pair, and the largest round tile's while it runs.
+            let display_pair = 2 * detail.output().desc().buffer_size();
+            let own = detail.bytes() - source.buffer().size() + display_pair;
+            let peak = fitted_bytes + own + round_bytes;
+            let detail_output = detail.output();
+            let detail_desc = detail_output.desc();
+            let detail_bytes = detail_desc.buffer_size();
+            // The detail, rendered where the edit, its region or its scale changed it;
+            // else the one published, shown again.
+            let detail_due = detail_fresh || !detail.rendered();
+            let detail_next = if detail_due {
+                1 - detail_display.published
+            } else {
+                detail_display.published
+            };
+            // The detail first (decision 99): where both are due and the detail reads
+            // nothing the fitted passes write, its source and any result it borrows
+            // current, the fitted frame follows in a frame of its own, once no command
+            // waits, or with this frame's passes once it has waited `OVERVIEW_LAG`. A
+            // tool's picker, measuring in the fitted passes, and a new size, whose
+            // display holds no fitted frame yet, keep them together.
+            let overdue = behind.is_some_and(|since| since.elapsed() >= OVERVIEW_LAG);
+            let deferred = fitted_due
+                && detail_due
+                && !fresh
+                && !overdue
+                && probing.is_none()
+                && pipeline.lends_current();
+            let fitted_due = fitted_due && !deferred;
+            // One frame of bounded turns (decisions 99 and 112): the fitted pipeline's
+            // chunks where due, its copy in the last, then the detail's, its copy in its last,
+            // at most two chunks in flight across both.
+            let start = Instant::now();
+            let mut flight = pipeline::InFlight::default();
+            let fitted = if fitted_due {
+                let probe = Self::probe(
+                    self.pickers.probe_mut(),
+                    &self.gpu,
+                    probing.as_ref(),
+                    &mut recorded,
+                );
+                let into = &display.buffers[next];
+                let copy = |encoder: &mut wgpu::CommandEncoder| {
+                    encoder.copy_buffer_to_buffer(output.buffer(), 0, into, 0, bytes);
+                };
+                pipeline
+                    .submit_chunks(&self.gpu, &mut flight, probe, copy)
+                    .map(Some)
+            } else {
+                Ok(None)
+            };
+            // The rounds that must run, after the fitted pipeline's chunks, which may write
+            // the source they read: each tile in its own chunks, waited for before the next
+            // (decisions 99 and 112). Their buffers are made under a scope of their
+            // own: a round the GPU cannot build or hold leaves the frame at Fit, as a detail
+            // it cannot hold does, the fitted frame rendered there, and the next render that
+            // wants the detail builds it afresh.
+            // Every fitted chunk done first, so a tile's chunks, outside the two in flight,
+            // never make a third.
+            let fitted = match fitted {
+                Ok(fitted) if !rounds.is_empty() => flight.drain(&self.gpu).map(|()| fitted),
+                fitted => fitted,
+            };
+            let rounds = if rounds.is_empty() || fitted.is_err() {
+                (Ok(Timings::default()), None)
+            } else {
+                #[cfg(test)]
+                self.in_flight_at_rounds.push(flight.len());
+                let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+                let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
+                let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));
+                let validation = pollster::block_on(validation.pop());
+                (ran, pollster::block_on(memory.pop()).or(validation))
+            };
+            let rounds = match rounds {
+                (Ok(rounds), None) => rounds,
+                (Err(error), _) => {
+                    tracing::error!(target: "pipe", "zoom: stays at Fit: a round: {error}");
+                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    break 'detail;
+                }
+                (Ok(_), Some(error)) => {
+                    tracing::error!(target: "pipe", "zoom: stays at Fit: a round on the GPU: {error}");
+                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    break 'detail;
+                }
+            };
+            let recording = match &fitted {
+                Ok(_) if detail_due => {
+                    let into = &detail_display.buffers[detail_next];
+                    let copy = |encoder: &mut wgpu::CommandEncoder| {
+                        let from = detail_output.buffer();
+                        encoder.copy_buffer_to_buffer(from, 0, into, 0, detail_bytes);
+                    };
+                    detail
+                        .submit_chunks(&self.gpu, &mut flight, None, copy)
+                        .map(Some)
+                }
+                _ => Ok(None),
+            };
+            *reduced = recorded.is_some();
+            #[cfg(test)]
+            Self::poison(self.poison.as_ref(), &self.gpu, *reduced);
+            let probed = matches!(fitted, Ok(Some((_, true))));
+            let probing = probing.filter(|probing| probing.missed() || probed);
+            let (rendered_fitted, rendered_detail) = (fitted_due, detail_due);
+            // Both pipelines' passes, the fitted one's first, timed once both are done.
+            let read = fitted.and_then(|fitted| {
+                let recording = recording?;
+                flight.drain(&self.gpu)?;
+                let mut timings = match fitted {
+                    Some((fitted, _)) => pipeline.timings(&self.gpu, fitted)?,
+                    None => Timings::default(),
+                };
+                timings.passes.extend(rounds.passes);
+                if let Some((recording, _)) = recording {
+                    let detail_timings = detail.timings(&self.gpu, recording)?;
+                    timings.passes.extend(detail_timings.passes);
+                }
+                Ok(timings)
+            });
+            // A frame whose chunks' end was not seen publishes neither frame: each pipeline,
+            // taken as rendered once its last chunk is submitted, renders again into its
+            // display, and the detail is kept, the frame shown still the one published last.
+            let mut timings = match read {
+                Ok(timings) => timings,
+                Err(error) => {
+                    if rendered_fitted {
+                        pipeline.forget_render();
+                    }
+                    if rendered_detail {
+                        detail.forget_render();
+                    }
+                    let (region, scale, shown, pending) = was_shown;
+                    open.detail = Some(Detail {
+                        pipeline: detail,
+                        results,
+                        display: detail_display,
+                        region,
+                        scale,
+                        shown,
+                        pending,
+                    });
+                    return Err(error.into());
+                }
+            };
+            timings.wall_ms = start.elapsed().as_secs_f64() * 1e3;
+            // The fitted frame published renders the edit as it is, rendered now or not,
+            // but where it follows: this frame then has no overview, so nothing shows the
+            // fitted frame of an earlier edit beside the detail.
+            if rendered_fitted {
+                display.published = next;
+            }
+            if !deferred {
+                display.through = self.applied;
+            }
+            detail_display.published = detail_next;
+            detail_display.through = self.applied;
+            let overview = (!deferred).then(|| Overview {
+                buffer: display.buffers[display.published].clone(),
+                width: desc.width,
+                height: desc.height,
+            });
+            if deferred {
+                self.overview_behind = Some(behind.unwrap_or(since));
+            }
+            let buffer = detail_display.buffers[detail_next].clone();
+            open.detail = Some(Detail {
+                pipeline: detail,
+                results,
+                display: detail_display,
+                region,
+                scale,
+                shown: true,
+                pending: false,
+            });
+            if peak > open.zoom_peak {
+                open.zoom_peak = peak;
+                tracing::debug!(
+                    target: "perf",
+                    "zoom: peak {:.0} MiB for both pipelines' buffers, {:.0} MiB of them the fitted pipeline's, against the {:.0} MiB budget",
+                    pipeline::mebibytes(peak),
+                    pipeline::mebibytes(fitted_bytes),
+                    pipeline::mebibytes(limits.budget)
+                );
+            }
+            #[cfg(not(test))]
+            let published = Instant::now();
+            #[cfg(test)]
+            let published = self.published_at.unwrap_or_else(Instant::now);
+            open.history.published(published);
+            // The scopes and the Colour picker read the fitted frame, so they give the
+            // same values at every zoom (decisions 19, 79 and 99): where it follows, as
+            // it does.
+            self.probed(probing, recorded, events);
+            if let Some(overview) = &overview {
+                let whole = [desc.width, desc.height];
+                self.count(&overview.buffer, whole, self.applied, events);
+                self.sample(&overview.buffer, whole, events);
+            }
+            return Ok(Some(Frame {
+                buffer,
+                width: detail_desc.width,
+                height: detail_desc.height,
+                through: self.applied,
+                timings,
+                latency_ms: since.elapsed().as_secs_f64() * 1e3,
+                place: FramePlace::detail(extent, region, scale),
+                overview,
+                detail_pending: false,
+            }));
+        }
+        // At Fit the detail pipeline is kept, not rendered; past it, a gesture's change
+        // leaves it pending, the fitted frame standing in for it.
+        if let Some(detail) = &mut open.detail {
+            detail.shown = false;
+            detail.pending = detail_pending;
+        }
+        let place = FramePlace::fitted(extent, (width, height));
+        let probe = Self::probe(
+            self.pickers.probe_mut(),
+            &self.gpu,
+            probing.as_ref(),
+            &mut recorded,
+        );
+        #[cfg(test)]
+        if let Some(hold) = self.seams.chunks.take() {
+            pipeline.hold_chunks(move || hold.wait());
+        }
+        // In chunks of bounded GPU time, each a turn at the submit gate, the copy into the
+        // display buffer in the last (decision 112); no command is taken between them.
+        let rendered = pipeline.render_probing(&self.gpu, probe, |encoder| {
+            encoder.copy_buffer_to_buffer(output.buffer(), 0, &display.buffers[next], 0, bytes);
+        });
+        *reduced = recorded.is_some();
+        #[cfg(test)]
+        Self::poison(self.poison.as_ref(), &self.gpu, *reduced);
+        let probing =
+            probing.filter(|probing| probing.missed() || matches!(rendered, Ok((_, true))));
+        let (timings, _) = rendered?;
+        let display = self.display.as_mut().expect("the display just used");
+        display.published = next;
+        display.through = self.applied;
+        // The frame includes every change so far, which the history's merging times from.
+        #[cfg(not(test))]
+        let published = Instant::now();
+        #[cfg(test)]
+        let published = self.published_at.unwrap_or_else(Instant::now);
+        open.history.published(published);
+        let buffer = display.buffers[next].clone();
+        // The reading at the operation on its way; then counted after the copy, if a
+        // client asks, then measured under the colour picker on; the readings come later.
+        self.probed(probing, recorded, events);
+        self.count(&buffer, [desc.width, desc.height], self.applied, events);
+        self.sample(&buffer, [desc.width, desc.height], events);
+        Ok(Some(Frame {
+            buffer,
+            width: desc.width,
+            height: desc.height,
+            through: self.applied,
+            timings,
+            latency_ms: since.elapsed().as_secs_f64() * 1e3,
+            place,
+            overview: None,
+            detail_pending,
+        }))
+    }
+}

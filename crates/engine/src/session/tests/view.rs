@@ -27,6 +27,8 @@
 
 use crate::pipeline::Chunking;
 use crate::session::history::MERGE_WITHIN;
+use crate::session::render::{OVERVIEW_LAG, STALE_FRAME_RETRY, STALE_FRAME_TRIES};
+use crate::session::view::viewport_limits;
 use crate::settings::registry;
 use crate::view::{ANTICIPATE_MOVE, View, ViewScale};
 
