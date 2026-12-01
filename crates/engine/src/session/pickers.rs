@@ -1264,7 +1264,7 @@ impl Engine {
         };
         let output = targets.len() > 1;
         let path = open.sidecar.with_extension("");
-        (self.rendered_thumbnails).before_sample(
+        (self.thumbnails.rendered).before_sample(
             &path,
             &self.jobs.control,
             pipeline,

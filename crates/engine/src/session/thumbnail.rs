@@ -99,6 +99,22 @@ pub(crate) fn raw_facts(path: &Path) -> RawFacts {
     read().unwrap_or(RawFacts::UNREADABLE)
 }
 
+/// The thumbnails the session serves: the jobs asked for of the folder open or of photos
+/// opened alone, the live photo's rendered thumbnail, and what both read.
+#[derive(Default)]
+pub(super) struct State {
+    /// The thumbnail jobs asked for of that folder, or of photos alone, that may not have
+    /// ended, which the next open or a close cancels.
+    pub(super) jobs: Vec<JobId>,
+    pub(super) rendered: rendered::State,
+    /// From which size a photo with no edit shows a render of its raw: the client's
+    /// setting, `LibraryCommand::RawThumbnails`.
+    pub(super) raw: RawThumbnails,
+    /// When the live photo last rendered a frame, which a thumbnail's still yields to
+    /// (`pipeline::EDITING_QUIET`).
+    pub(super) last_change: crate::pipeline::LastChange,
+}
+
 /// Orders the thumbnails' cache replacements and the events that send them: an embedded
 /// picture never replaces a render, nor is sent after one.
 static WRITES: Mutex<()> = Mutex::new(());
@@ -649,8 +665,10 @@ impl Engine {
         });
         let jobs = self.thumbnail_jobs(open, wanted.collect(), size);
         let control = &self.jobs.control;
-        self.thumbnails.retain(|&job| control.state(job).is_some());
-        self.thumbnails.extend(jobs);
+        self.thumbnails
+            .jobs
+            .retain(|&job| control.state(job).is_some());
+        self.thumbnails.jobs.extend(jobs);
     }
 
     /// [`LibraryCommand::PhotoThumbnails`]: each of the photos opened alone at `paths` read
@@ -668,8 +686,10 @@ impl Engine {
         });
         let jobs = self.thumbnail_jobs(self.folders.latest_library, wanted.collect(), size);
         let control = &self.jobs.control;
-        self.thumbnails.retain(|&job| control.state(job).is_some());
-        self.thumbnails.extend(jobs);
+        self.thumbnails
+            .jobs
+            .retain(|&job| control.state(job).is_some());
+        self.thumbnails.jobs.extend(jobs);
     }
 
     /// The jobs of [`Self::thumbnails`], [`Self::photo_thumbnails`] and
@@ -686,7 +706,7 @@ impl Engine {
         let hold = self.seams.thumbnails.take();
         // The command's jobs share one tally, logged once the last has ended.
         let cached = (self.cache.clone()).map(|upkeep| (upkeep, Arc::new(Tally::new(size))));
-        let raw = self.raw_thumbnails;
+        let raw = self.thumbnails.raw;
         let fingerprints = &self.fingerprints;
         for thumbnail::Wanted {
             folder,
@@ -698,7 +718,7 @@ impl Engine {
             // their paths; a source's photo has no render, nor an edit the session follows.
             let key = match &named {
                 thumbnail::Named::Alone(path) => {
-                    self.rendered_thumbnails.asked_alone(open, path, size);
+                    self.thumbnails.rendered.asked_alone(open, path, size);
                     let path = path.as_os_str().as_encoded_bytes();
                     [format!("alone/{open}/{size}/").as_bytes(), path].concat()
                 }
@@ -707,7 +727,7 @@ impl Engine {
                     [format!("source/{open}/{size}/").as_bytes(), path].concat()
                 }
                 thumbnail::Named::Folder => {
-                    self.rendered_thumbnails.asked(open, &folder, &photo, size);
+                    self.thumbnails.rendered.asked(open, &folder, &photo, size);
                     format!("{open}/{size}/{photo}").into_bytes()
                 }
             };

@@ -178,7 +178,8 @@ fn a_saved_edit_settles_once_and_updates_the_requested_cell() {
     let (mut driven, cache, path) = cached("rendered-settle");
     driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .asked(19, path.parent().unwrap(), "synthetic.ARW", 256);
     driven.run([set("brightness", ControlValue::Number(0.8), true)]);
     driven.engine.writer.flush(None);
@@ -634,7 +635,7 @@ fn explicit_defaults_keep_the_render_of_the_defaults() {
     driven.engine.writer.flush(None);
     shown(&mut driven);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     drop(driven);
     remove(&path);
@@ -783,7 +784,8 @@ fn quitting_cancels_a_render_under_way() {
     driven.engine.thumbnail_tick(false);
     let job = driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .job(&large)
         .expect("a render");
     // Under way.
@@ -938,7 +940,7 @@ fn a_folder_change_keeping_the_photo_neither_saves_nor_renders() {
     driven.engine.writer.flush(None);
     assert!(driven.engine.open.as_ref().unwrap().unsaved);
     assert_eq!(std::fs::read(sidecar::path_for(&path)).unwrap(), before);
-    assert!(driven.engine.rendered_thumbnails.job(&path).is_none());
+    assert!(driven.engine.thumbnails.rendered.job(&path).is_none());
     drop(driven);
     remove(&path);
 }
@@ -983,7 +985,8 @@ fn a_still_reading_the_live_pipe_stops_only_for_a_frame_that_writes_it() {
     driven.engine.thumbnail_tick(false);
     let job = driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .job(&large)
         .expect("a render");
     // Under way, reading the live raw stage.
@@ -1030,13 +1033,14 @@ fn a_still_reading_the_live_pipe_stops_only_for_a_frame_that_writes_it() {
     driven.engine.thumbnail_tick(true);
     let job = driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .job(&large)
         .expect("a new render");
     let other = path.with_file_name("after.ARW");
     driven.run([Command::Open(other)]);
     assert!(
-        driven.engine.rendered_thumbnails.hurried(&large),
+        driven.engine.thumbnails.rendered.hurried(&large),
         "a departed photo's still reads its buffers at once"
     );
     driven.settle();
@@ -1098,13 +1102,14 @@ fn an_ended_job_is_forgotten() {
     driven.engine.thumbnail_tick(false);
     let job = driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .job(&path)
         .expect("a render");
     driven.engine.jobs.control.cancel(job);
     finish(&mut driven);
     driven.engine.thumbnail_tick(false);
-    assert_ne!(driven.engine.rendered_thumbnails.job(&path), Some(job));
+    assert_ne!(driven.engine.thumbnails.rendered.job(&path), Some(job));
     drop(driven);
     remove(&path);
 }
@@ -1129,7 +1134,7 @@ fn a_change_postpones_the_still_s_next_turn() {
         .as_mut()
         .unwrap();
     let (mut still, _) = pollster::block_on(pipeline.still(&driven.gpu, *plan, budget)).unwrap();
-    still.yield_to(Arc::clone(&driven.engine.last_change));
+    still.yield_to(Arc::clone(&driven.engine.thumbnails.last_change));
     let changed = Instant::now();
     driven.run([set("brightness", ControlValue::Number(0.9), false)]);
     let left = still.left();
@@ -1161,7 +1166,8 @@ fn a_yielding_still_leaves_nothing_to_poll() {
     driven.engine.thumbnail_tick(false);
     let job = driven
         .engine
-        .rendered_thumbnails
+        .thumbnails
+        .rendered
         .job(&path)
         .expect("a render");
     // Its task handed to the engine thread.
@@ -1216,17 +1222,17 @@ fn a_departing_still_asleep_wakes_to_hurry() {
         assert!(Instant::now() < deadline);
     }
     // A frame just now, with the saved edit unchanged.
-    *driven.engine.last_change.lock().unwrap() = Some(Instant::now());
+    *driven.engine.thumbnails.last_change.lock().unwrap() = Some(Instant::now());
     driven.engine.jobs.step(&driven.gpu);
     assert!(driven.engine.jobs.background.wakes_at().is_some(), "asleep");
-    let thumbnails = &driven.engine.rendered_thumbnails;
+    let thumbnails = &driven.engine.thumbnails.rendered;
     assert!(!thumbnails.released(&path), "it reads the live pipe");
     driven.run([Command::Close]);
     let background = &driven.engine.jobs.background;
     assert!(background.waiting(), "woken as its photo leaves");
     assert_eq!(background.wakes_at(), None);
     driven.engine.jobs.step(&driven.gpu);
-    let thumbnails = &driven.engine.rendered_thumbnails;
+    let thumbnails = &driven.engine.thumbnails.rendered;
     assert!(thumbnails.released(&path), "its reads submitted at once");
     drop(driven);
     remove(&path);
@@ -1273,7 +1279,7 @@ fn an_unedited_photo_is_rendered_whatever_the_setting() {
         shown(&mut driven);
         assert_eq!(driven.engine.jobs.control.pending(), 0, "{raw:?}");
     }
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1293,7 +1299,7 @@ fn next_session(path: &Path, raw: library::RawThumbnails) -> (usize, PreviewSour
         .source;
     driven.run([Command::Close]);
     finish(&mut driven);
-    (driven.engine.rendered_thumbnails.stills, first)
+    (driven.engine.thumbnails.rendered.stills, first)
 }
 
 /// A photo with no edit prepares one still once shown past its settle, whatever the
@@ -1314,7 +1320,7 @@ fn a_photo_with_no_edit_prepares_one_still_then_none() {
         shown(&mut driven);
         written(&mut driven, &cache, &path, &library::UNALTERED);
         finish(&mut driven);
-        assert_eq!(driven.engine.rendered_thumbnails.stills, 1, "{raw:?}");
+        assert_eq!(driven.engine.thumbnails.rendered.stills, 1, "{raw:?}");
         drop(driven);
         let next = next_session(&path, raw);
         assert_eq!(next, (0, PreviewSource::Rendered), "{raw:?}, {embedded}");
@@ -1449,7 +1455,7 @@ fn an_opened_photo_never_edited_gets_its_render() {
     let (mut driven, cache, path) = cached_embedded("opened-never-edited");
     // Live a moment ago: it waits for the settle.
     driven.engine.thumbnail_tick(false);
-    assert_eq!(driven.engine.rendered_thumbnails.job(&path), None);
+    assert_eq!(driven.engine.thumbnails.rendered.job(&path), None);
     let wait = driven
         .engine
         .thumbnail_wait()
@@ -1459,7 +1465,7 @@ fn an_opened_photo_never_edited_gets_its_render() {
     driven.engine.thumbnail_tick(false);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     assert!(!sidecar::path_for(&path).exists(), "no sidecar is written");
     let rendered = kept_size(&cache, &path, 256);
     assert_ne!(rendered, (64, 48));
@@ -1512,7 +1518,7 @@ fn back_to_the_defaults_keeps_their_render(name: &str, back: Command) {
     driven.engine.thumbnail_tick(false);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 2);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 2);
     assert_ne!(kept_size(&cache, &path, 256), (64, 48));
     drop(driven);
     remove(&path);
@@ -1541,10 +1547,10 @@ fn a_photo_never_edited_left_before_its_settle_keeps_what_the_rule_shows() {
     let other = path.with_file_name("other.ARW");
     std::fs::write(&other, b"synthetic raw").unwrap();
     driven.run([Command::Open(other.clone())]);
-    assert_eq!(driven.engine.rendered_thumbnails.job(&path), None);
+    assert_eq!(driven.engine.thumbnails.rendered.job(&path), None);
     driven.settle();
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 0);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 0);
     assert_eq!(slots(&cache, &path), [None, None, None, None]);
     drop(driven);
     remove(&path);
@@ -1558,20 +1564,20 @@ fn a_photo_never_edited_shown_past_its_settle_gets_its_render() {
     use thumbnail::rendered::UNEDITED_SETTLE;
     let (mut driven, cache, path) = cached_embedded("shown-past-settle");
     driven.engine.thumbnail_tick(false);
-    assert_eq!(driven.engine.rendered_thumbnails.job(&path), None);
+    assert_eq!(driven.engine.thumbnails.rendered.job(&path), None);
     let wait = driven
         .engine
         .thumbnail_wait()
         .expect("a wake for the dwell");
     assert!(wait > Duration::ZERO && wait <= UNEDITED_SETTLE, "{wait:?}");
     shown(&mut driven);
-    assert!(driven.engine.rendered_thumbnails.job(&path).is_some());
+    assert!(driven.engine.thumbnails.rendered.job(&path).is_some());
     let other = path.with_file_name("other.ARW");
     std::fs::write(&other, b"synthetic raw").unwrap();
     driven.run([Command::Open(other.clone())]);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1593,8 +1599,8 @@ fn a_photo_never_edited_waits_for_its_first_frame_drawn() {
     std::thread::sleep(Duration::from_millis(500));
     settled_unedited(&mut driven);
     driven.engine.thumbnail_tick(false);
-    assert_eq!(driven.engine.rendered_thumbnails.job(&path), None);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 0);
+    assert_eq!(driven.engine.thumbnails.rendered.job(&path), None);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 0);
     let events = driven.run([Command::Resize {
         width: 40,
         height: 40,
@@ -1611,7 +1617,7 @@ fn a_photo_never_edited_waits_for_its_first_frame_drawn() {
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1684,7 +1690,7 @@ fn a_gesture_cancelled_on_a_photo_never_edited_keeps_its_render_due() {
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1734,7 +1740,7 @@ fn a_gesture_cancelled_on_a_photo_opened_at_the_defaults_keeps_its_render_due() 
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1760,7 +1766,7 @@ fn a_raw_replaced_between_opens_gets_a_new_render() {
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 2);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 2);
     drop(driven);
     remove(&path);
 }
@@ -1778,7 +1784,7 @@ fn an_edited_photo_left_before_its_settle_is_rendered_as_it_leaves() {
     driven.run([Command::Open(other.clone())]);
     written(&mut driven, &cache, &path, &hash);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 1);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
     drop(driven);
     remove(&path);
 }
@@ -1813,7 +1819,7 @@ fn a_photo_left_before_its_first_live_frame_gets_nothing() {
     driven.settle();
     driven.engine.thumbnail_tick(false);
     finish(&mut driven);
-    assert_eq!(driven.engine.rendered_thumbnails.stills, 0);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 0);
     assert_eq!(slots(&cache, &path), [None, None, None, None]);
     drop(driven);
     remove(&path);
@@ -1885,7 +1891,7 @@ fn a_refused_still_of_an_unedited_photo_writes_the_embedded_picture() {
         assert_eq!(driven.engine.jobs.control.pending(), 0, "{embedded}");
         driven.engine.thumbnail_tick(true);
         assert_eq!(driven.engine.jobs.control.pending(), 0, "{embedded}");
-        assert_eq!(driven.engine.rendered_thumbnails.stills, 1, "{embedded}");
+        assert_eq!(driven.engine.thumbnails.rendered.stills, 1, "{embedded}");
         drop(driven);
         remove(&path);
     }
@@ -2029,7 +2035,7 @@ fn time_rendered_thumbnails() {
                     .still(&driven.gpu, *plan, budget),
             )
             .unwrap();
-            still.yield_to(Arc::clone(&driven.engine.last_change));
+            still.yield_to(Arc::clone(&driven.engine.thumbnails.last_change));
             let (mut resumed, mut editing) = (Vec::new(), Vec::new());
             let mut turn = 0;
             let (size, pixels) = 'still: loop {

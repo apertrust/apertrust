@@ -792,7 +792,7 @@ impl Engine {
             path: path.to_owned(),
             started,
             room: self.size,
-            raw: self.raw_thumbnails,
+            raw: self.thumbnails.raw,
             load: Arc::clone(&self.load),
             cache: self.cache.clone(),
             fingerprints: Arc::clone(&self.fingerprints),
