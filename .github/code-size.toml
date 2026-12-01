@@ -222,34 +222,6 @@ path = "crates/engine/src/view.rs"
 reason = "Its tests to move into view/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/op/channelmixerrgb/src/setup.rs"
-reason = "Its tests to move into setup/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/colorin/src/lib.rs"
-reason = "Its tests to move into src/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/exposure/src/lib.rs"
-reason = "Its tests to move into src/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/filmicrgb/src/setup.rs"
-reason = "Its tests to move into setup/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/hazeremoval/src/setup.rs"
-reason = "Its tests to move into setup/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/sigmoid/src/setup.rs"
-reason = "Its tests to move into setup/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/op/toneequal/src/setup.rs"
-reason = "Its tests to move into setup/tests.rs; by #897"
-
-[[inline-tests]]
 path = "crates/tools/src/check.rs"
 reason = "Its tests to move into check/tests.rs; by #897"
 
