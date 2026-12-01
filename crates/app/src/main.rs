@@ -800,27 +800,9 @@ struct Shell {
     /// Which guides, and their flip, kept app-wide: `guides.type` and `guides.flip`.
     guide: settings::Guides,
     proof_margin: bool,
-    /// The photo's zoom and its retained centre (`docs/gui.md`, The zoom's centre): Fit as
-    /// the app starts and on a way in ([`opening::fit_view`]), carried to another photo as the
-    /// session reports it ([`Shell::follow_photo`]), never kept in settings. What is drawn
-    /// is placed from it, never stored back.
-    zoom: zoom::Zoomed,
-    /// The live photo and the room the Viewer gave it at the last frame, which the zoom's
-    /// steps and edges follow; None with no photo live.
-    room: Option<zoom::Room>,
-    /// The smooth zoom or pinch under way: its unsnapped scale.
-    gesture: zoom::Gesture,
-    /// The photo last seen live and its orientation as last reported, which a turn maps
-    /// the retained centre from ([`Shell::follow_photo`]).
-    reported: zoom::Reported,
-    /// The photo area, in points, where the pointer was over it at the last frame: the
-    /// zoom's keys zoom about the pointer there (`docs/gui.md`, Zooming).
-    pointed: Option<egui::Rect>,
-    /// When the position marks show (`docs/gui.md`, Where the view is).
-    marks: zoom::Marks,
-    /// What the zoom's live region says: the scale after the last key, gesture or middle
-    /// click that zoomed (`docs/gui.md`, The zoom by keyboard and to screen readers).
-    zoom_said: String,
+    /// The photo's zoom, the room it was given and the gesture under way, and what its
+    /// live region says (`docs/gui.md`, The zoom).
+    zoom: shell::zoom::ZoomView,
     /// The Viewer's margins, from the settings (`[viewer]`).
     viewer: settings::Viewer,
     /// What actions and widgets asked the app for since it last took them, each kind once,
@@ -974,13 +956,7 @@ impl Shell {
             guides: false,
             guide: settings.guides,
             proof_margin: false,
-            zoom: zoom::Zoomed::FIT,
-            room: None,
-            gesture: zoom::Gesture::default(),
-            reported: zoom::Reported::default(),
-            pointed: None,
-            marks: zoom::Marks::default(),
-            zoom_said: String::new(),
+            zoom: shell::zoom::ZoomView::default(),
             viewer: settings.viewer,
             asked: Vec::new(),
             about: about::About::default(),
@@ -1130,9 +1106,10 @@ impl Shell {
             scale: ctx.zoom_factor(),
             zoom_in: self.zoom_to_step(zoom::ZoomStep::In).is_some(),
             zoom_out: self.zoom_to_step(zoom::ZoomStep::Out).is_some(),
-            fitted: self.zoom.scale == zoom::Scale::Fit,
-            at_100: self.zoom.scale == zoom::Scale::Factor(1.0),
-            zoomed: (self.room).is_some_and(|room| zoom::overflows(&room.place(&self.zoom))),
+            fitted: self.zoom.zoomed.scale == zoom::Scale::Fit,
+            at_100: self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
+            zoomed: (self.zoom.room)
+                .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
             dialog: self.about.is_open() || self.customising.is_some() || self.inside.is_some(),
             // About is modal over the window, and so are the Toolbar's customise mode and a
             // task inside the main window; the open dialog and the host's dialogs are the
@@ -1386,21 +1363,21 @@ impl Shell {
             // About the pointer where it is over the photo, else the view's centre.
             Intent::Zoom(step) => {
                 let pointer = ctx.pointer_hover_pos();
-                let about = (self.pointed.zip(pointer))
+                let about = (self.zoom.pointed.zip(pointer))
                     .filter(|(area, at)| area.contains(*at))
                     .map_or(egui::Vec2::ZERO, |(area, at)| {
                         (at - area.center()) * ctx.pixels_per_point()
                     });
-                let before = self.zoom;
+                let before = self.zoom.zoomed;
                 self.zoom_to(step, about);
-                if self.zoom != before {
+                if self.zoom.zoomed != before {
                     self.say_zoom(ctx);
                 }
             }
             Intent::Pan { direction, page } => {
-                if let Some(room) = self.room {
+                if let Some(room) = self.zoom.room {
                     let fraction = if page { 1.0 } else { zoom::PAN_STEP };
-                    self.zoom = self.zoom.stepped(direction, fraction, &room);
+                    self.zoom.zoomed = self.zoom.zoomed.stepped(direction, fraction, &room);
                 }
             }
         }
@@ -2396,10 +2373,10 @@ impl App {
         let (reopening, waiting) = (self.reopening.as_ref(), self.remembered.waiting.as_ref());
         keep_at_exit(&mut self.shell.recents, reopening, waiting, &self.mirror);
         self.shell.recents.save();
-        let (session, before) = (&self.session, self.shell.zoom);
+        let (session, before) = (&self.session, self.shell.zoom.zoomed);
         open_alone(
             paths,
-            &mut self.shell.zoom,
+            &mut self.shell.zoom.zoomed,
             &mut self.mirror,
             &mut |command| session.send(command),
         );
@@ -2431,12 +2408,12 @@ impl App {
             return;
         }
         self.send_drafts(ctx);
-        let (session, before) = (&self.session, self.shell.zoom);
+        let (session, before) = (&self.session, self.shell.zoom.zoomed);
         self.choose_after = open_destination(
             landed,
             self.shell.recents.last(),
             &mut self.remembered,
-            &mut self.shell.zoom,
+            &mut self.shell.zoom.zoomed,
             &mut self.mirror,
             &mut |command| session.send(command),
         );
@@ -2459,13 +2436,13 @@ impl App {
 
     /// The active folder changed to `path` by `change` ([`change_folder`]).
     fn change_folder(&mut self, path: PathBuf, change: FolderChange) {
-        let (session, before) = (&self.session, self.shell.zoom);
+        let (session, before) = (&self.session, self.shell.zoom.zoomed);
         change_folder(
             path,
             change,
             self.shell.recents.last(),
             &mut self.remembered,
-            &mut self.shell.zoom,
+            &mut self.shell.zoom.zoomed,
             &mut self.mirror,
             &mut |command| session.send(command),
         );
@@ -2586,10 +2563,10 @@ impl App {
                     // not yet, stands.
                     Reaction::Unzoomed { command }
                         if command >= self.view_sync.number
-                            && self.view_sync.sent == Some(self.shell.zoom.view()) =>
+                            && self.view_sync.sent == Some(self.shell.zoom.zoomed.view()) =>
                     {
-                        self.shell.zoom = zoom::Zoomed::FIT;
-                        self.shell.gesture.end();
+                        self.shell.zoom.zoomed = zoom::Zoomed::FIT;
+                        self.shell.zoom.gesture.end();
                         self.view_sync.sent = None;
                     }
                     Reaction::Unzoomed { .. } => {}
@@ -2616,12 +2593,12 @@ impl App {
         // An import that ended having landed a photo opens its destination, choosing its
         // first subfolder once the root has opened ([`choose_first_day`]).
         if let Some(first) = destination_opened(&mut self.choose_after, &self.mirror) {
-            let (session, before) = (&self.session, self.shell.zoom);
+            let (session, before) = (&self.session, self.shell.zoom.zoomed);
             choose_first_day(
                 first,
                 self.shell.recents.last(),
                 &mut self.remembered,
-                &mut self.shell.zoom,
+                &mut self.shell.zoom.zoomed,
                 &mut self.mirror,
                 &mut |command| session.send(command),
             );
@@ -3586,7 +3563,7 @@ impl App {
     fn flush_view(&mut self) {
         let session = &self.session;
         let send = &mut |command| session.send(command);
-        let view = self.shell.zoom.view();
+        let view = self.shell.zoom.zoomed.view();
         self.view_sync.flush(view, Instant::now(), send);
     }
 
@@ -4931,7 +4908,7 @@ impl ViewSync {
             self.sent = None;
         }
         if shell.follow_photo(mirror, (self.number, self.asked), self.bounds.sent) {
-            self.asked = shell.zoom.view();
+            self.asked = shell.zoom.zoomed.view();
             if self.sent.is_some() {
                 self.sent = Some(self.asked);
             }
@@ -5411,9 +5388,9 @@ impl eframe::App for App {
         // The keys first, which zoom about the pointer over the photo; then what was
         // clicked or chosen in a menu, which zooms about the view's centre.
         self.run_actions(keyed, &ctx, &regions);
-        let pointed = self.shell.pointed.take();
+        let pointed = self.shell.zoom.pointed.take();
         self.run_actions(run, &ctx, &regions);
-        self.shell.pointed = pointed;
+        self.shell.zoom.pointed = pointed;
         self.follow_chosen_cursor(&ctx);
         // A picker whose tool another's opening closed this frame turns off, as its own
         // close turns it off.

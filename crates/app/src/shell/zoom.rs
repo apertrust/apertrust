@@ -25,24 +25,68 @@ use eframe::egui;
 use crate::mirror::{Mirror, PhotoState};
 use crate::{Shell, same_place, zoom};
 
+/// The photo's zoom as the shell keeps it (decision 99; `docs/gui.md`, The zoom): the
+/// zoom and its retained centre, the room the Viewer gave the photo, the gesture under way,
+/// the orientation last reported, where the pointer was, the position marks, and what its
+/// live region says. None of it is kept in settings.
+pub(crate) struct ZoomView {
+    /// The photo's zoom and its retained centre (`docs/gui.md`, The zoom's centre): Fit as
+    /// the app starts and on a way in
+    /// ([`opening::fit_view`](crate::opening::fit_view)), carried to another photo as the
+    /// session reports it ([`Shell::follow_photo`]), never kept in settings. What is drawn
+    /// is placed from it, never stored back.
+    pub(crate) zoomed: zoom::Zoomed,
+    /// The live photo and the room the Viewer gave it at the last frame, which the zoom's
+    /// steps and edges follow; None with no photo live.
+    pub(crate) room: Option<zoom::Room>,
+    /// The smooth zoom or pinch under way: its unsnapped scale.
+    pub(crate) gesture: zoom::Gesture,
+    /// The photo last seen live and its orientation as last reported, which a turn maps
+    /// the retained centre from ([`Shell::follow_photo`]).
+    pub(crate) reported: zoom::Reported,
+    /// The photo area, in points, where the pointer was over it at the last frame: the
+    /// zoom's keys zoom about the pointer there (`docs/gui.md`, Zooming).
+    pub(crate) pointed: Option<egui::Rect>,
+    /// When the position marks show (`docs/gui.md`, Where the view is).
+    pub(crate) marks: zoom::Marks,
+    /// What the zoom's live region says: the scale after the last key, gesture or middle
+    /// click that zoomed (`docs/gui.md`, The zoom by keyboard and to screen readers).
+    pub(crate) said: String,
+}
+
+impl Default for ZoomView {
+    /// Fit, with no photo live and nothing said.
+    fn default() -> ZoomView {
+        ZoomView {
+            zoomed: zoom::Zoomed::FIT,
+            room: None,
+            gesture: zoom::Gesture::default(),
+            reported: zoom::Reported::default(),
+            pointed: None,
+            marks: zoom::Marks::default(),
+            said: String::new(),
+        }
+    }
+}
+
 impl Shell {
     /// Moves the photo's zoom by `step`, where it has somewhere to go, keeping the screen
     /// point `about` still, in physical pixels from the photo area's centre; a gesture
     /// under way ends.
     pub(crate) fn zoom_to(&mut self, step: zoom::ZoomStep, about: egui::Vec2) {
-        if let Some(room) = self.room
-            && let Some(zoomed) = self.zoom.step_about(step, about, &room)
+        if let Some(room) = self.zoom.room
+            && let Some(zoomed) = self.zoom.zoomed.step_about(step, about, &room)
         {
-            self.zoom = zoomed;
-            self.gesture.end();
+            self.zoom.zoomed = zoomed;
+            self.zoom.gesture.end();
         }
     }
 
     /// Has the zoom's live region say the scale now shown: after a key, a gesture, a middle
     /// click or a zoom-menu choice that lands elsewhere than its item names.
     pub(crate) fn say_zoom(&mut self, ctx: &egui::Context) {
-        let label = self.zoom.label_in(self.room.as_ref());
-        self.zoom_said = components::zoom_label(ctx, label);
+        let label = self.zoom.zoomed.label_in(self.zoom.room.as_ref());
+        self.zoom.said = components::zoom_label(ctx, label);
     }
 
     /// Moves the zoom as the viewer bar's zoom menu chose it, `action`, about the view's
@@ -54,14 +98,14 @@ impl Shell {
         let Some(step) = zoom::chosen(action) else {
             return;
         };
-        let before = self.zoom;
+        let before = self.zoom.zoomed;
         self.zoom_to(step, egui::Vec2::ZERO);
-        if self.zoom == before {
+        if self.zoom.zoomed == before {
             return;
         }
-        let shown = self.zoom.label_in(self.room.as_ref());
+        let shown = self.zoom.zoomed.label_in(self.zoom.room.as_ref());
         match action {
-            ViewerBarAction::Zoom(named) if named == shown => self.zoom_said.clear(),
+            ViewerBarAction::Zoom(named) if named == shown => self.zoom.said.clear(),
             _ => self.say_zoom(ctx),
         }
     }
@@ -100,16 +144,17 @@ impl Shell {
             told.through >= asked.0 || placed.is_some_and(at)
         };
         let mut taken = false;
-        if live.is_none_or(|open| self.reported.unseen(open))
+        if live.is_none_or(|open| self.zoom.reported.unseen(open))
             && let Some(told) = &mirror.view
             && answers(told)
-            && self.zoom.view() == asked.1
+            && self.zoom.zoomed.view() == asked.1
         {
-            self.zoom.centre = told.view.centre;
+            self.zoom.zoomed.centre = told.view.centre;
             taken = true;
         }
         if let Some(open) = live {
-            self.zoom = (self.reported).follow(open, mirror.orientation, self.zoom);
+            self.zoom.zoomed =
+                (self.zoom.reported).follow(open, mirror.orientation, self.zoom.zoomed);
         }
         taken
     }
@@ -118,14 +163,14 @@ impl Shell {
     /// region said goes with it, so a zoom back to that scale is said again. A way in that
     /// kept the zoom, its photo staying, keeps it.
     pub(crate) fn fitted_from(&mut self, before: zoom::Zoomed) {
-        if self.zoom != before {
-            self.zoom_said.clear();
+        if self.zoom.zoomed != before {
+            self.zoom.said.clear();
         }
     }
 
     /// Where `step` takes the photo's zoom in the room the Viewer last gave it; None with no
     /// photo live, or where the step has nowhere to go.
     pub(crate) fn zoom_to_step(&self, step: zoom::ZoomStep) -> Option<zoom::Zoomed> {
-        self.zoom.step(step, self.room.as_ref()?)
+        self.zoom.zoomed.step(step, self.zoom.room.as_ref()?)
     }
 }

@@ -430,14 +430,14 @@ fn the_zoom_button_is_disabled_until_live_showing_the_carried_scale() {
         for live in [false, true] {
             let (mut shell, ctx) = zoomed_shell(carried);
             // As `App::viewer` keeps the room: the live photo's alone.
-            shell.room = live.then_some(ZOOM_ROOM);
+            shell.zoom.room = live.then_some(ZOOM_ROOM);
             let mut harness = Harness::builder()
                 .with_size(egui::vec2(800.0, 40.0))
                 .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
                 .build_ui_state(
                     |ui, (shell, live): &mut (Shell, bool)| {
                         let layer = tr(ui.ctx(), "layer-image");
-                        let label = shell.zoom.label_in(shell.room.as_ref());
+                        let label = shell.zoom.zoomed.label_in(shell.zoom.room.as_ref());
                         ViewerBar::new(&layer, label).zoom_enabled(*live).show(ui);
                     },
                     (shell, live),
@@ -462,7 +462,7 @@ fn the_zoom_button_is_disabled_until_live_showing_the_carried_scale() {
             for id in ZOOM_ACTIONS {
                 assert!(!runs(id), "{carried:?}: {}", id.0);
                 shell.run(id, &state, &ctx, &[]);
-                assert_eq!(shell.zoom, carried, "{}", id.0);
+                assert_eq!(shell.zoom.zoomed, carried, "{}", id.0);
             }
         }
     }

@@ -100,8 +100,8 @@ impl App {
                 extent: self.mirror.values.extent,
                 bounds,
             });
-        self.shell.room = room.filter(|_| open);
-        if let Some(room) = self.shell.room {
+        self.shell.zoom.room = room.filter(|_| open);
+        if let Some(room) = self.shell.zoom.room {
             self.extent_before = Some(room.extent);
         }
         let viewer_bar = self.viewer_bar(ui, top, open, now);
@@ -136,7 +136,7 @@ impl App {
         let session = &self.session;
         let send = &mut |command| session.send(command);
         let extent = room.map(|room| room.extent);
-        let view = self.shell.zoom.view();
+        let view = self.shell.zoom.zoomed.view();
         self.view_sync.end(view, extent, open, now, send);
         self.carry_out(asked, ui.ctx());
         (
@@ -166,7 +166,7 @@ impl App {
             ui.ctx().request_repaint_after(from - now);
         }
         let told = (self.mirror.view.as_ref()).map(|told| (told.through, told.placement));
-        let shown = self.shell.room.as_ref();
+        let shown = self.shell.zoom.room.as_ref();
         let (view_slow, view_wait) = view_rendering(&mut self.view_sync.pending, told, shown, now);
         if let Some(wait) = view_wait {
             ui.ctx().request_repaint_after(wait);
@@ -202,15 +202,21 @@ impl App {
         // Every scale of the menu, the steps in order of scale for this photo and room.
         let steps = [zoom::ZoomStep::In, zoom::ZoomStep::Out]
             .map(|step| self.shell.zoom_to_step(step).is_some());
-        let mut bar = ViewerBar::new(&layer, self.shell.zoom.label_in(self.shell.room.as_ref()))
-            .toggles(
-                Toggle::new(false, false),
-                Toggle::new(self.shell.proof_margin, open),
-                Toggle::new(false, false),
-            )
-            .zoom_enabled(open)
-            .steps(steps[0], steps[1])
-            .status(rendering.as_deref());
+        let mut bar = ViewerBar::new(
+            &layer,
+            self.shell
+                .zoom
+                .zoomed
+                .label_in(self.shell.zoom.room.as_ref()),
+        )
+        .toggles(
+            Toggle::new(false, false),
+            Toggle::new(self.shell.proof_margin, open),
+            Toggle::new(false, false),
+        )
+        .zoom_enabled(open)
+        .steps(steps[0], steps[1])
+        .status(rendering.as_deref());
         if let Some((name, how)) = &picker_words {
             bar = bar.picker(name, how);
         }
@@ -262,7 +268,7 @@ impl App {
         };
         // A photo not yet live shows its picture at the zoom it opens at, Fit or the one
         // carried from the photo before, placed as its live frame will be (decision 77).
-        let zoomed = self.shell.zoom;
+        let zoomed = self.shell.zoom.zoomed;
         let shown = picture.map(|(p, _)| p);
         let shown_room = photo_room(room, shown, self.extent_before, &zoomed, bounds);
         let extent = shown_room.map(|room| room.extent);
@@ -305,7 +311,8 @@ impl App {
         {
             let picker = self.mirror.pickers.active().is_some();
             let drags = matches!(self.shell.cursors.press(picker), cursors::Press::Pan);
-            self.shell.zoom = pan_photo(ui, placed.photo, self.shell.zoom, room, drags);
+            self.shell.zoom.zoomed =
+                pan_photo(ui, placed.photo, self.shell.zoom.zoomed, room, drags);
         }
         // A right-click round the photo chooses the background behind it; the photo itself
         // keeps its right-click for a menu of its own, and what is drawn over the slot later
@@ -316,7 +323,7 @@ impl App {
         // Ctrl+scroll, a pinch and middle-click zoom about the pointer, and the keys zoom
         // there while it is over the photo (`docs/gui.md`, Zooming). A zoom shows on the
         // frame of its input, in the photo area it gives.
-        self.shell.pointed = None;
+        self.shell.zoom.pointed = None;
         let mut placed = placed;
         // Nothing under the customise mode's scrim or a task inside the main window, a touch
         // screen's pinch included, which their hit tests never see.
@@ -325,19 +332,19 @@ impl App {
             && self.shell.customising.is_none()
             && self.shell.inside.is_none()
         {
-            let before = self.shell.zoom;
-            let gesture = &mut self.shell.gesture;
+            let before = self.shell.zoom.zoomed;
+            let gesture = &mut self.shell.zoom.gesture;
             let now = Instant::now();
-            self.shell.zoom = zoom_photo(ui, slot, area, before, room, gesture, now);
-            if self.shell.zoom != before {
+            self.shell.zoom.zoomed = zoom_photo(ui, slot, area, before, room, gesture, now);
+            if self.shell.zoom.zoomed != before {
                 let extent = Some(room.extent);
-                placed = place_photo(&block, bounds, ppp, &self.shell.zoom, extent, None);
+                placed = place_photo(&block, bounds, ppp, &self.shell.zoom.zoomed, extent, None);
                 self.shell.say_zoom(ui.ctx());
             }
             let area = placed.as_ref().map_or(area, |p| p.photo);
-            self.shell.pointed = ui.rect_contains_pointer(area).then_some(area);
+            self.shell.zoom.pointed = ui.rect_contains_pointer(area).then_some(area);
         }
-        let zoomed = self.shell.zoom;
+        let zoomed = self.shell.zoom.zoomed;
         let placement = shown_room.map(|room| room.place(&zoomed));
         // A failed save says so until a write succeeds; a failed render until the next
         // frame. The edit of a photo left, which could not be written, is said over
@@ -431,8 +438,9 @@ impl App {
             let overflows = zoom::overflows(placement);
             // The system's reduce-motion preference, read only while the marks can show.
             let still = overflows && apertrust_display::reduce_motion();
-            let zoom = self.shell.zoom;
-            let opacity = marks_opacity(ui.ctx(), &mut self.shell.marks, zoom, overflows, still);
+            let zoom = self.shell.zoom.zoomed;
+            let opacity =
+                marks_opacity(ui.ctx(), &mut self.shell.zoom.marks, zoom, overflows, still);
             let [across, down] = zoom::spans(placement);
             // No language is right to left yet (`crates/ui/locales/README.md`).
             ViewMarks::new(placed.photo, block.margin())
@@ -541,7 +549,7 @@ impl App {
             self.picker_on_photo(ui, area, photo, pixels, fitted);
         }
         if open {
-            zoom_live_region(ui, slot.left_top(), &self.shell.zoom_said);
+            zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);
         }
         asked
     }
@@ -604,20 +612,20 @@ impl App {
         }
         // Past the area's edge, the view follows the pointer each frame, as darktable's.
         // It stops at the photo's edge, and so do the frames it asks for.
-        if let (Some(overshoot), Some(room)) = (picked.pan, self.shell.room) {
+        if let (Some(overshoot), Some(room)) = (picked.pan, self.shell.zoom.room) {
             let moved = -overshoot * ui.pixels_per_point();
-            let panned = self.shell.zoom.panned(moved, &room);
-            if panned != self.shell.zoom {
-                self.shell.zoom = panned;
+            let panned = self.shell.zoom.zoomed.panned(moved, &room);
+            if panned != self.shell.zoom.zoomed {
+                self.shell.zoom.zoomed = panned;
                 ui.ctx().request_repaint();
             }
         }
         // A key that moved the focused mark out of the part shown moves the view just
         // enough to show it again, as a focused control is scrolled into view.
-        if let (Some(mark), Some(room)) = (picked.reveal, self.shell.room) {
-            let revealed = self.shell.zoom.revealing(mark, &room);
-            if revealed != self.shell.zoom {
-                self.shell.zoom = revealed;
+        if let (Some(mark), Some(room)) = (picked.reveal, self.shell.zoom.room) {
+            let revealed = self.shell.zoom.zoomed.revealing(mark, &room);
+            if revealed != self.shell.zoom.zoomed {
+                self.shell.zoom.zoomed = revealed;
                 ui.ctx().request_repaint();
             }
         }
