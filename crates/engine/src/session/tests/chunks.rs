@@ -32,7 +32,7 @@ use crate::view::{View, ViewScale};
 /// The live pipeline of the photo `driven` has open.
 fn live(driven: &mut Driven) -> &mut Pipeline {
     let open = driven.engine.open.as_mut().expect("a photo open");
-    open.pipeline.as_mut().expect("its pipeline")
+    (open.viewport.pipeline.as_mut()).expect("its pipeline")
 }
 
 /// `On` for [`Sample`]'s picker `show`, which reads exposure's input and output.
@@ -211,8 +211,11 @@ fn a_command_sent_between_a_frame_s_chunks_renders_in_the_next_frame() {
 /// detail each took, a turn a chunk.
 fn chunk_turns(driven: &Driven) -> (Vec<u64>, Vec<u64>) {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = open.pipeline.as_ref().expect("its pipeline").chunk_turns();
+    let fitted = (open.viewport.pipeline.as_ref())
+        .expect("its pipeline")
+        .chunk_turns();
     let detail = open
+        .viewport
         .detail
         .as_ref()
         .expect("the detail")
@@ -323,7 +326,9 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
     let joined = (events.iter()).any(|e| matches!(e, Event::Frame(f) if f.overview.is_some()));
     assert!(joined, "both in one frame: {events:?}");
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = open.pipeline.as_ref().expect("its pipeline").chunks();
+    let fitted = (open.viewport.pipeline.as_ref())
+        .expect("its pipeline")
+        .chunks();
     assert!(fitted > 2, "{fitted} fitted chunks");
     assert_eq!(
         driven.engine.seams.in_flight_at_rounds,

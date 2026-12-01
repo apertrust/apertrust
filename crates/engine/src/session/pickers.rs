@@ -1238,7 +1238,7 @@ impl Engine {
         let Some(open) = &mut self.open else {
             return;
         };
-        let Some(pipeline) = &open.pipeline else {
+        let Some(pipeline) = &open.viewport.pipeline else {
             // Nothing rendered yet: the first frame measures it.
             return;
         };
@@ -1272,7 +1272,8 @@ impl Engine {
         );
         let mut recorded = None;
         let (sampled, error) = self.caught(|engine| {
-            let Some(pipeline) = engine.open.as_mut().and_then(|open| open.pipeline.as_mut())
+            let Some(pipeline) =
+                (engine.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut())
             else {
                 return false;
             };
@@ -1291,8 +1292,8 @@ impl Engine {
             // rendered from scratch.
             self.pickers_fail(error, events);
             if let Some(open) = &mut self.open {
-                open.pipeline = None;
-                open.detail = None;
+                open.viewport.pipeline = None;
+                open.viewport.detail = None;
             }
             return;
         }

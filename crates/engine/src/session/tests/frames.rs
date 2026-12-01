@@ -381,7 +381,8 @@ fn a_session_plans_within_the_budget_it_is_given() {
     let whole = frame(&driven.gpu, &events);
     let tiled = |driven: &Driven| {
         let open = driven.engine.open.as_ref().expect("a photo open");
-        open.pipeline
+        open.viewport
+            .pipeline
             .as_ref()
             .expect("a pipeline")
             .plan()

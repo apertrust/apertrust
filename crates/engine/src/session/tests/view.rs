@@ -53,8 +53,10 @@ fn whole(mut driven: Driven) -> Driven {
 /// detail each took: their chunks (decision 112).
 fn chunks(driven: &Driven) -> (u64, u64) {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = open.pipeline.as_ref().expect("its pipeline").chunks();
-    let detail = (open.detail.as_ref()).map_or(0, |detail| detail.pipeline.chunks());
+    let fitted = (open.viewport.pipeline.as_ref())
+        .expect("its pipeline")
+        .chunks();
+    let detail = (open.viewport.detail.as_ref()).map_or(0, |detail| detail.pipeline.chunks());
     (fitted as u64, detail as u64)
 }
 
@@ -965,6 +967,7 @@ fn a_view_at_100_renders_the_detail_first_and_the_fitted_frame_after_it() {
             .open
             .as_ref()
             .unwrap()
+            .viewport
             .detail
             .as_ref()
             .unwrap()
@@ -1024,7 +1027,7 @@ fn a_view_change_renders_the_detail_alone() {
     assert_eq!(kinds(&events), ["view", "frame"], "{events:?}");
     let frame = the_frame(&events);
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let detail = open.detail.as_ref().expect("the detail pipeline");
+    let detail = (open.viewport.detail.as_ref()).expect("the detail pipeline");
     assert_eq!(ran(frame), labels(detail.pipeline.plan()));
     let region = region_of(ViewScale::Factor(1.0), [0.8, 0.5]);
     assert_eq!(frame.place.origin, [region[0], region[1]]);
@@ -1329,8 +1332,10 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
 /// buffers, the detail's own, if any, and the colour pickers' reserve.
 fn taken(driven: &Driven) -> (u64, Option<u64>, u64) {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = open.pipeline.as_ref().expect("the fitted pipeline").plan();
-    let detail = (open.detail.as_ref()).map(|d| pipeline::detail_bytes(d.pipeline.plan()));
+    let fitted = (open.viewport.pipeline.as_ref())
+        .expect("the fitted pipeline")
+        .plan();
+    let detail = (open.viewport.detail.as_ref()).map(|d| pipeline::detail_bytes(d.pipeline.plan()));
     let size = driven.engine.size.expect("bounds");
     let viewport = viewport_limits(&driven.engine.limits, [size.0, size.1], &open.raw.sensor);
     let reserved = driven.engine.limits.budget - viewport.budget;
@@ -1390,7 +1395,11 @@ fn a_small_budget_drops_the_full_resolution_image_and_keeps_the_detail_exact() {
         };
         let open = untiled.engine.open.as_ref().unwrap();
         assert!(
-            open.pipeline.as_ref().unwrap().plan().tiled.is_none(),
+            (open.viewport.pipeline.as_ref())
+                .unwrap()
+                .plan()
+                .tiled
+                .is_none(),
             "{case}"
         );
         let mut small = cut(Driven::within(
@@ -1400,10 +1409,19 @@ fn a_small_budget_drops_the_full_resolution_image_and_keeps_the_detail_exact() {
         let rendered = frames(&mut small, &paths[1]);
         let open = small.engine.open.as_ref().unwrap();
         assert!(
-            open.pipeline.as_ref().unwrap().plan().tiled.is_some(),
+            (open.viewport.pipeline.as_ref())
+                .unwrap()
+                .plan()
+                .tiled
+                .is_some(),
             "{case}"
         );
-        let source = open.detail.as_ref().unwrap().pipeline.plan().input.format;
+        let source = (open.viewport.detail.as_ref())
+            .unwrap()
+            .pipeline
+            .plan()
+            .input
+            .format;
         assert_eq!(source, apertrust_plugin::Format::Mosaic, "{case}");
         assert!(rendered == expected, "{case}");
         for path in &paths {
@@ -1453,8 +1471,14 @@ fn at_fit_the_detail_is_freed_first() {
     assert!(taken(&driven).1.is_some(), "the detail at 100%");
     driven.run([fit, larger]);
     let open = driven.engine.open.as_ref().unwrap();
-    assert!(open.detail.is_none(), "the detail freed");
-    assert!(open.pipeline.as_ref().unwrap().plan().tiled.is_none());
+    assert!(open.viewport.detail.is_none(), "the detail freed");
+    assert!(
+        (open.viewport.pipeline.as_ref())
+            .unwrap()
+            .plan()
+            .tiled
+            .is_none()
+    );
     let events = driven.run([at_100]);
     assert!(taken(&driven).1.is_some(), "the detail built again");
     assert!(frame_bytes(&driven.gpu, the_frame(&events)) == expected);
@@ -1464,7 +1488,10 @@ fn at_fit_the_detail_is_freed_first() {
 /// The keys of the whole-image results the open photo's detail holds.
 fn held(driven: &Driven) -> Vec<(&'static str, Option<u64>)> {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    open.detail.as_ref().expect("the detail").results.keys()
+    (open.viewport.detail.as_ref())
+        .expect("the detail")
+        .results
+        .keys()
 }
 
 #[test]
@@ -1540,7 +1567,7 @@ fn a_tiled_viewport_takes_the_zoom() {
     let mut driven = cut(Driven::within(&[&Sample], 64 << 10));
     driven.open(&path);
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = open.pipeline.as_ref().expect("a pipeline");
+    let fitted = (open.viewport.pipeline.as_ref()).expect("a pipeline");
     assert!(fitted.plan().tiled.is_some());
     let events = driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
     assert_eq!(kinds(&events), ["view", "frame"], "{events:?}");
@@ -1549,7 +1576,7 @@ fn a_tiled_viewport_takes_the_zoom() {
     assert_eq!(frame.place, FramePlace::detail([84, 62], region, 1.0));
     assert!(frame_bytes(&driven.gpu, frame) == direct_detail(&driven.gpu, &[], region));
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let detail = open.detail.as_ref().expect("the detail pipeline");
+    let detail = (open.viewport.detail.as_ref()).expect("the detail pipeline");
     let mosaic = apertrust_plugin::Format::Mosaic;
     assert_eq!(detail.pipeline.plan().input.format, mosaic);
     // An edit: the detail first in its chunks, restarting after its demosaiced region,
@@ -1612,7 +1639,7 @@ fn a_tiled_viewports_detail_shrinks_its_margin_to_bind() {
         placed.visible
     ));
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let detail = open.detail.as_ref().expect("the detail pipeline");
+    let detail = (open.viewport.detail.as_ref()).expect("the detail pipeline");
     let plan = detail.pipeline.plan();
     assert_eq!(plan.input.format, apertrust_plugin::Format::Mosaic);
     assert_eq!(plan.binding_ratio(&driven.engine.limits), None);
@@ -1707,7 +1734,7 @@ fn a_view_sent_while_the_photo_opens_is_answered_as_it_goes_live() {
 /// The detail pipeline's output buffer and its region, from the session.
 fn kept(driven: &Driven) -> (wgpu::Buffer, [u32; 4]) {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    let detail = open.detail.as_ref().expect("the detail pipeline");
+    let detail = (open.viewport.detail.as_ref()).expect("the detail pipeline");
     (detail.pipeline.output().buffer().clone(), detail.region)
 }
 
@@ -1968,9 +1995,14 @@ fn an_upstream_drag_renders_the_fitted_frame_until_the_gesture_ends() {
             driven.run([on.clone()]);
             driven.run([view.clone()]);
             let open = driven.engine.open.as_ref().unwrap();
-            let plan = open.pipeline.as_ref().unwrap().plan();
+            let plan = (open.viewport.pipeline.as_ref()).unwrap().plan();
             assert_eq!(plan.tiled.is_some(), tiled, "{case}");
-            let source = open.detail.as_ref().unwrap().pipeline.plan().input.format;
+            let source = (open.viewport.detail.as_ref())
+                .unwrap()
+                .pipeline
+                .plan()
+                .input
+                .format;
             let mosaic = source == apertrust_plugin::Format::Mosaic;
             assert_eq!(mosaic, tiled, "{case}: the detail's source");
             let mut detail = None;
@@ -1987,7 +2019,7 @@ fn an_upstream_drag_renders_the_fitted_frame_until_the_gesture_ends() {
                 }
                 // The fitted frame's chunks alone (decision 112), no round's tiles.
                 let open = driven.engine.open.as_ref().unwrap();
-                let chunks = open.pipeline.as_ref().unwrap().chunks() as u64;
+                let chunks = (open.viewport.pipeline.as_ref()).unwrap().chunks() as u64;
                 assert_eq!(driven.gpu.gate.turns() - turns, chunks, "{case}: no round");
                 assert_eq!(frame.place, fitted, "{case}");
                 assert!(frame.overview.is_none(), "{case}");

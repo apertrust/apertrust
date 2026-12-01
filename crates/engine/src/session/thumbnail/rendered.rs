@@ -612,7 +612,7 @@ impl Engine {
         let state = &mut self.thumbnails.rendered;
         let retry = Instant::now() + RETRY_AFTER;
         // None after a failed render: tried again later, never every turn.
-        let Some(pipeline) = self.open.as_mut().and_then(|open| open.pipeline.as_mut()) else {
+        let Some(pipeline) = (self.open.as_mut()).and_then(|o| o.viewport.pipeline.as_mut()) else {
             state.not_before.insert(path, (hash, retry));
             return;
         };

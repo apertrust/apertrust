@@ -3627,7 +3627,9 @@ fn discard_history_writes_over_an_unreadable_file_taken_in() {
 /// The operations the open photo's live pipeline runs, in order, each once.
 fn live_operations(driven: &Driven) -> Vec<&'static str> {
     let open = driven.engine.open.as_ref().unwrap();
-    let plan = open.pipeline.as_ref().expect("a live pipeline").plan();
+    let plan = (open.viewport.pipeline.as_ref())
+        .expect("a live pipeline")
+        .plan();
     let mut ids: Vec<&'static str> = plan.passes().map(|(operation, _)| operation.id).collect();
     ids.dedup();
     ids
