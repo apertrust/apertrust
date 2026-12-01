@@ -18,7 +18,7 @@
 # Fails if interface code passes an English literal to a label, button, heading or
 # tooltip, instead of a translated message (docs/gui.md, Translation). An inline test
 # module is skipped from its `#[cfg(test)]` on, and test files named `tests.rs` or under a
-# `tests/` folder are skipped whole.
+# `tests/` folder, and the app's test-only `testing.rs` and `testing/`, are skipped whole.
 #   tools/check-ui-strings.sh FILE...   paths from the repository's root
 # pre-commit's `ui-strings` hook gives it the interface sources, the design system's and
 # the app's; every one of them:
@@ -36,6 +36,7 @@ found=0
 for file in "$@"; do
   case "$file" in
     tests.rs | */tests.rs | tests/* | */tests/*) continue ;;
+    crates/app/src/testing.rs | crates/app/src/testing/*) continue ;;
   esac
   # An inline test module ends the scan: `#[cfg(test)]` and, on the next line, `mod NAME {`.
   # A test-only declaration, `mod tests;` or a helper, does not.
