@@ -230,8 +230,14 @@ fn the_rating_keys_rate_the_active_photo_and_a_focused_slider_keeps_the_digits()
             modifiers: Modifiers::NONE,
         });
         harness.run();
-        let rate = harness.state_mut().shell.rate.take();
-        rate.map(|rate| rate.change(rated))
+        let rate = harness
+            .state_mut()
+            .shell
+            .take_ask(|ask| matches!(ask, Ask::Rate(_)));
+        let Some(Ask::Rate(rate)) = rate else {
+            return None;
+        };
+        Some(rate.change(rated))
     };
     let mut harness = bench(OperatingSystem::Windows);
     harness.state_mut().rating = Some(rated);
@@ -643,7 +649,7 @@ fn holding_h_still_peeks_but_not_while_typing_nor_in_a_dialog() {
     harness.run();
 
     // Nor does the view's H reach behind a dialog.
-    harness.state_mut().shell.settings = true;
+    harness.state_mut().shell.ask(Ask::Settings);
     harness.run();
     harness.hover_at(header.center());
     harness.key_down(Key::H);

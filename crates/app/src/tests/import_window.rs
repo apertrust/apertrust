@@ -618,7 +618,7 @@ fn inside_bench(
     };
     let mut harness = bench_in(os, &settings, size, Theme::builtin(which), 1.0);
     harness.run();
-    harness.state_mut().shell.task = Some(content);
+    harness.state_mut().shell.ask(Ask::Task(content));
     harness.run();
     assert!(harness.state().shell.inside.is_some(), "opened inside");
     harness
@@ -1023,7 +1023,7 @@ fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
     let form = harness.state().host.0.borrow().shown.map(|s| s.form);
     assert_eq!(form, Some(dialog_host::Form::Modeless));
     let stub = StubSheet::new(3, &std::rc::Rc::default());
-    harness.state_mut().shell.task = Some(Box::new(stub));
+    harness.state_mut().shell.ask(Ask::Task(Box::new(stub)));
     harness.run();
     assert!(
         harness.state().host.0.borrow().closing,

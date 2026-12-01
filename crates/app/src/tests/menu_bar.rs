@@ -138,7 +138,7 @@ fn f10_opens_the_menu_at_its_top_and_closes_it() {
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
     // Not over a dialog, where the view's keys rest too.
-    harness.state_mut().shell.settings = true;
+    harness.state_mut().shell.ask(Ask::Settings);
     harness.run();
     harness.key_press(Key::F10);
     harness.run();
@@ -328,22 +328,26 @@ fn close_runs_by_ctrl_w_and_from_the_drawn_file_menu_with_something_open() {
         harness.run();
         harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
         harness.run();
-        assert!(!harness.state().shell.close, "{os:?}: nothing open");
+        let close = |harness: &Harness<'_, Bench>| {
+            (harness.state().shell.asked.iter()).any(|ask| matches!(ask, Ask::Close))
+        };
+        assert!(!close(&harness), "{os:?}: nothing open");
         harness.state_mut().anything_open = true;
         harness.run();
         harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
         harness.run();
-        assert!(
-            std::mem::take(&mut harness.state_mut().shell.close),
-            "{os:?}"
-        );
+        let taken = harness
+            .state_mut()
+            .shell
+            .take_ask(|ask| matches!(ask, Ask::Close));
+        assert!(taken.is_some(), "{os:?}");
         assert_eq!(harness.state().pressed, [ActionId::CLOSE], "{os:?}");
         alt(&mut harness, Key::F, Some("f"));
         harness
             .get_by_role_and_label(Role::MenuItem, "Close")
             .click();
         harness.run();
-        assert!(harness.state().shell.close, "{os:?}");
+        assert!(close(&harness), "{os:?}");
         assert_eq!(harness.state().chosen, [ActionId::CLOSE], "{os:?}");
     }
 }
@@ -383,7 +387,8 @@ fn the_drawn_open_recent_opens_a_recent_and_clear_menu_empties_it() {
         .click();
     harness.run();
     assert_eq!(harness.state().chosen, [ActionId::OPEN_RECENT[0]]);
-    assert_eq!(harness.state_mut().shell.open_recent.take(), Some(wedding));
+    let taken = (harness.state_mut().shell).take_ask(|ask| matches!(ask, Ask::OpenRecent(_)));
+    assert!(matches!(taken, Some(Ask::OpenRecent(path)) if path == wedding));
     open_recent(&mut harness);
     harness.get_by_role_and_label(item, "Clear menu").click();
     harness.run();
@@ -422,7 +427,8 @@ fn a_choice_in_the_drawn_open_recent_opens_what_it_showed_though_the_list_change
         .click();
     harness.run();
     assert_eq!(harness.state().chosen, [ActionId::OPEN_RECENT[0]]);
-    assert_eq!(harness.state_mut().shell.open_recent.take(), Some(newer));
+    let taken = (harness.state_mut().shell).take_ask(|ask| matches!(ask, Ask::OpenRecent(_)));
+    assert!(matches!(taken, Some(Ask::OpenRecent(path)) if path == newer));
 }
 
 #[test]
@@ -492,7 +498,7 @@ fn a_key_that_runs_an_action_closes_the_menu_and_a_dialog_keeps_the_focus() {
     harness.key_press(Key::F10);
     harness.run();
     assert!(menu_open(&harness, "Menu"));
-    harness.state_mut().shell.settings = true;
+    harness.state_mut().shell.ask(Ask::Settings);
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
 }

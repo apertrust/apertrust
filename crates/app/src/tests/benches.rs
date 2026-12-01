@@ -1144,8 +1144,8 @@ pub(super) fn bench_in(
                 if let Some(picker) = bench.shell.cursors.asked_picker(active) {
                     bench.picker_on(picker);
                 }
-                // Settings asked for goes to the host, as `run_action` hands it on.
-                if std::mem::take(&mut bench.shell.settings) {
+                // Settings asked for goes to the host, as `App::answer` hands it on.
+                if (bench.shell.take_ask(|ask| matches!(ask, Ask::Settings))).is_some() {
                     let (keeper, _) = Keeper::nowhere();
                     let close = ctx.os() != OperatingSystem::Mac;
                     let settings = settings_dialog::Settings::new(&keeper, close);
@@ -1154,7 +1154,9 @@ pub(super) fn bench_in(
                 // A task asked for opens in its window or inside the main window, as
                 // `App::open_task` opens it, its commands recorded; still, as with
                 // reduced motion.
-                if let Some(content) = bench.shell.task.take() {
+                if let Some(Ask::Task(content)) =
+                    bench.shell.take_ask(|ask| matches!(ask, Ask::Task(_)))
+                {
                     let send = recording(&bench.task_sent);
                     let chosen = bench.shell.import_opens;
                     match task::presentation(chosen, false, bench.start_shown) {
@@ -1528,29 +1530,29 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
                     let mut leave = alerts::Leave::new(&mut d.quit, running, edit);
                     // The rows as the app's `jobs_view` holds them after its drain.
                     let view = d.jobs.view(&translator(&ctx));
-                    let (shell, dialogs, keeper) = (&mut d.shell, &mut d.dialogs, &d.keeper);
-                    let command = run_action(
-                        shell,
-                        dialogs,
-                        keeper,
-                        &view,
-                        (&storage::View::default(), &hardware::Running::default()),
-                        id,
-                        &state,
-                        &ctx,
-                        &[],
-                        &mut || leave.may(),
-                    );
+                    let (shell, dialogs) = (&mut d.shell, &mut d.dialogs);
+                    let command =
+                        run_action(shell, dialogs, id, &state, &ctx, &[], &mut || leave.may());
                     if leave.ask {
                         let (alerts, quit) = (&mut d.alerts, &mut d.quit);
                         let dialogs = &mut d.dialogs;
                         d.quit_again |=
                             alerts::ask_quit(alerts, dialogs, quit, running, edit, &ctx);
                     }
-                    if std::mem::take(&mut d.shell.export_again) {
+                    // Settings and the jobs window asked for, as `App::answer` opens them.
+                    if (d.shell.take_ask(|ask| matches!(ask, Ask::Settings))).is_some() {
+                        let shown = (&storage::View::default(), &hardware::Running::default());
+                        let at = d.shell.settings_window.position;
+                        open_settings(&mut d.dialogs, &d.keeper, shown, at, &ctx);
+                    }
+                    if (d.shell.take_ask(|ask| matches!(ask, Ask::ShowJobs))).is_some() {
+                        let (show, at) = (jobs::Show::Front, d.shell.jobs_window.position);
+                        jobs::refresh(&view, Vec::new(), &mut d.dialogs, show, at, &ctx);
+                    }
+                    if (d.shell.take_ask(|ask| matches!(ask, Ask::ExportAgain))).is_some() {
                         export_again(d, &ctx);
                     }
-                    if std::mem::take(&mut d.shell.discard_history) {
+                    if (d.shell.take_ask(|ask| matches!(ask, Ask::DiscardHistory))).is_some() {
                         discard_history(d, &ctx);
                     }
                     command

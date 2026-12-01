@@ -166,14 +166,24 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(rotate, &state, &ctx, &[]);
-    assert_eq!(shell.tool_action, None);
+    assert!(shell.asked.is_empty(), "{:?}", shell.asked);
     let state = State {
         editable: true,
         tool_actions: u64::MAX,
         ..state
     };
     assert_eq!(shell.run(rotate, &state, &ctx, &[]), None);
-    assert_eq!(shell.tool_action, Some(("flip", "rotate_cw")));
+    assert!(
+        matches!(
+            shell.asked[..],
+            [Ask::ToolAction {
+                tool: "flip",
+                action: "rotate_cw"
+            }]
+        ),
+        "{:?}",
+        shell.asked
+    );
     let mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
     let change = tool_action_change(&mirror.values, "flip", "rotate_cw");
     let Change::Action {
@@ -219,16 +229,18 @@ fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(enable, &state, &ctx, &[]);
-    assert_eq!(shell.enable, None);
+    assert!(shell.asked.is_empty(), "{:?}", shell.asked);
     let state = State {
         editable: true,
         ..state
     };
     assert_eq!(shell.run(enable, &state, &ctx, &[]), None);
-    assert_eq!(shell.enable, Some("vignette"));
+    let asked = &shell.asked;
+    assert!(matches!(asked[..], [Ask::Enable("vignette")]), "{asked:?}");
     let exposure = actions::named("tool-exposure-enable").unwrap().id;
     assert_eq!(shell.run(exposure, &state, &ctx, &[]), None);
-    assert_eq!(shell.enable, Some("exposure"));
+    let asked = &shell.asked;
+    assert!(matches!(asked[..], [Ask::Enable("exposure")]), "{asked:?}");
 
     let mut mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
     let toggles = [

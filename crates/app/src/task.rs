@@ -153,6 +153,13 @@ pub trait Content {
     fn folder_chosen(&mut self, _folder: &Path) {}
 }
 
+/// A task by its id, as the shell's ask for it prints ([`crate::shell::Ask::Task`]).
+impl std::fmt::Debug for dyn Content {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Content").field(&self.id()).finish()
+    }
+}
+
 /// Sends a command to the session from a task's window and returns its number: the
 /// session's own sender (`Session::sender`), or a test's list.
 pub type Sender = Box<dyn Fn(Command) -> u64>;
