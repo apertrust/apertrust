@@ -37,7 +37,12 @@ for file in "$@"; do
   case "$file" in
     tests.rs | */tests.rs | tests/* | */tests/*) continue ;;
   esac
-  hits=$(awk '/^ *#\[cfg\(test\)\]/ { exit } { print FILENAME ":" FNR ": " $0 }' "$file" | grep -E "$pattern" || true)
+  # An inline test module ends the scan: `#[cfg(test)]` and, on the next line, `mod NAME {`.
+  # A test-only declaration, `mod tests;` or a helper, does not.
+  hits=$(awk 'held ~ /^ *#\[cfg\(test\)\]/ && /^ *(pub(\([a-z]+\))? )?mod [a-z_]+ \{/ { exit }
+    held != "" { print FILENAME ":" FNR - 1 ": " held }
+    { held = $0 }
+    END { if (held != "") print FILENAME ":" FNR ": " held }' "$file" | grep -E "$pattern" || true)
   if [[ -n "$hits" ]]; then
     echo "$hits"
     found=1
