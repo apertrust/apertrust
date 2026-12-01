@@ -59,6 +59,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::time::{Instant, SystemTime};
 
+use apertrust_base::fs::file_name;
 pub use apertrust_export::disk::Why;
 use apertrust_export::disk::{self, Disk, Prepared, Skipped, Stored, Target};
 use apertrust_export::size::{self, Request};
@@ -952,7 +953,7 @@ impl Run {
             Err(error) => PhotoResult::Failed(Failure::disk(&error, Some(file.clone()))),
         };
         let ms = start.elapsed().as_secs_f64() * 1e3;
-        let name = sidecar::file_name(&file);
+        let name = file_name(&file);
         tracing::debug!(target: "perf", "stored {name} in {ms:.0} ms");
         Some(result)
     }
@@ -1036,7 +1037,7 @@ fn write(
         .and_then(|()| out.flush().map_err(apertrust_export::Error::Io));
     written.map_err(|error| Failure::encoder(&error, &file))?;
     let ms = start.elapsed().as_secs_f64() * 1e3;
-    let name = sidecar::file_name(&file);
+    let name = file_name(&file);
     tracing::debug!(target: "perf", "wrote {name} in {ms:.0} ms");
     Ok(())
 }

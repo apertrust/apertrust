@@ -44,6 +44,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use apertrust_base::fs::file_name;
 use apertrust_library::clock::Clock;
 use apertrust_library::fields::{
     self as library_fields, COPY_NAME, FieldChange, FieldEntry, FieldValue, Rating, TypedError,
@@ -445,7 +446,7 @@ impl Engine {
             rejected,
             labels,
         } = open.rating();
-        let name = crate::sidecar::file_name(&open.photo.path);
+        let name = file_name(&open.photo.path);
         tracing::debug!(target: "pipe", "rated {name}: {stars} stars, rejected: {rejected}, labels: {labels:05b}");
         let batch = batch.map(|batch| batch.id);
         let record = FieldRecord::new(Changed::Rating(change), changes, clock, batch);
@@ -588,7 +589,7 @@ fn change_fields(
     if changes.is_empty() {
         return false;
     }
-    let name = crate::sidecar::file_name(&open.photo.path);
+    let name = file_name(&open.photo.path);
     let set: Vec<&str> = changes.iter().map(|change| change.field.as_str()).collect();
     tracing::debug!(target: "pipe", "set {} of {name}", set.join(", "));
     open.history

@@ -34,6 +34,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use apertrust_base::fs::file_name;
 use apertrust_library::clock::{Clock, wall_clock};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{Moment, ProcessingTool, ToolValues};
@@ -42,7 +43,6 @@ use super::history::{PhotoHistory, as_read};
 use super::{Effect, Engine, SessionError, StyleMode};
 use crate::edit::{self, Edit, EditError};
 use crate::history::{AppliedStyle, BatchId, Log, Note, StepSource, StyleTool, Wrote, on_top};
-use crate::sidecar;
 
 /// What a command applies (decisions 106 and 109): a style, as [`super::Command::ApplyStyle`]
 /// names it, by its name as applied, its file and its mode; or an edit copied from the photo
@@ -74,7 +74,7 @@ impl Applied {
     fn note(&self) -> Note {
         match self {
             Applied::Style { name, .. } => Note::style(name),
-            Applied::Copied { from } => Note::applied_from(&sidecar::file_name(from)),
+            Applied::Copied { from } => Note::applied_from(&file_name(from)),
         }
     }
 }
