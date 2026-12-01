@@ -10,7 +10,7 @@ It drives one operation, `colorout` (display 70, [../ports/colorout.md](../ports
 
 **Status:** built, in `crates/tools/src/processing/output_colour_profile.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Default workspace's Raw tab, last (decision 38).
 
-- Its rows are tests in `crates/tools/tests/output_colour_profile.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/tests.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/output_colour_profile.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/processing/tests.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own default, so none has a proposed tolerance; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -100,6 +100,6 @@ What darktable's page has or does that the panel does not yet:
 - **The list:** darktable's twelve built-in export profiles in its order. Lab and linear XYZ are left out, as darktable's preference leaves them out (rule 12); ICC files are a gap.
 - **The promise:** "The colour profile the image is exported in.", since darktable's tooltip names folders Apertrust does not read and would promise files.
 - **Rows:** O0 to O5. No first step, since every photo runs colorout, and no order row, since there is one control. O1 binds the held-back profiles directly, so their binding is tested before they are choosable.
-- **The panel's test:** in `crates/app/src/tool_panel/tests.rs`, beside every other tool's.
+- **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** O, for Output colour profile.
 - **In `TOOLS`:** after Demosaic, before White balance.
