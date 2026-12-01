@@ -110,19 +110,3 @@ reason = "Its tests to move into viewport/tests.rs; by #897"
 [[inline-tests]]
 path = "crates/app/src/zoom.rs"
 reason = "Its tests to move into zoom/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/export_job.rs"
-reason = "Its tests to move into export_job/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/export_preview.rs"
-reason = "Its tests to move into export_preview/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/session/selection.rs"
-reason = "Its tests to move into session/selection/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/sidecar.rs"
-reason = "Its tests to move into sidecar/tests.rs; by #897"
