@@ -64,6 +64,7 @@ crates/app/src/reveal.rs
 crates/app/src/recovery.rs
 crates/app/src/instance.rs
 crates/engine/src/gpu.rs
+crates/engine/src/gpu/tests.rs
 crates/ui/src/components/alert.rs
 
 # Dependencies, the toolchain, the checkout and CI.

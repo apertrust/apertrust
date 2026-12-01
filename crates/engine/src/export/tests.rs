@@ -1,0 +1,377 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::{OPERATIONS, bloom, hazeremoval};
+use apertrust_tools::testing as tools;
+
+use super::*;
+use crate::edit::{self, Edit};
+use crate::gpu::GpuOptions;
+
+/// An export handed a submission at a time, each stepped as the engine thread steps it,
+/// waiting between steps, gives what one rendered here gives, bit for bit: in tiles, at
+/// a size after demosaic and at finalscale's place, through bloom, whose first round of
+/// tiles holds its scratch across rounds (decision 15), the operations before the tiles
+/// (the raw stage on a default edit) in row strips, a step each, as beside a live
+/// frame, or in one step, as with none.
+#[test]
+fn a_handed_export_equals_one_rendered_where_it_runs() {
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let image = tools::image();
+    let mut instances = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+        .all()
+        .unwrap();
+    let settings = bloom::Settings::default();
+    instances.push(Instance {
+        operation: &bloom::Bloom,
+        params: bloom::values(&settings),
+    });
+    let input = || GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
+    // The synthetic photo is 84 × 62.
+    let half = |finalscale| Resample {
+        output: [42, 31],
+        scale: 0.5,
+        finalscale,
+    };
+    // And with haze removal, whose first round at full resolution comes before the
+    // resample without high quality and bloom's at the export's scale after it
+    // (decision 15).
+    let mut hazy = instances.clone();
+    hazy.push(Instance {
+        operation: &hazeremoval::HazeRemoval,
+        params: hazeremoval::values(&hazeremoval::Settings {
+            strength: 0.9,
+            distance: 0.8,
+        }),
+    });
+    // A job's tiling, which tiles where the budget would not: two tiles across.
+    let job = Tiling::AtMost {
+        budget: BUDGET,
+        edge: SMALLEST_TILE,
+    };
+    let cases = [
+        (&instances, Tiling::Whole, None, 1),
+        (&instances, Tiling::Tiles([24, 20]), None, 2),
+        (&instances, job, None, 2),
+        (&instances, Tiling::Tiles([24, 20]), Some(half(false)), 2),
+        (&instances, Tiling::Tiles([24, 20]), Some(half(true)), 2),
+        (&hazy, Tiling::Tiles([24, 20]), Some(half(false)), 3),
+    ];
+    let strips = [Some(SYNTHETIC_STRIP), None];
+    for ((instances, tiling, resample, rounds), strip) in cases
+        .into_iter()
+        .flat_map(|case| strips.map(|strip| (case, strip)))
+    {
+        let at = format!("{tiling:?} at {resample:?} in {rounds} rounds, strip {strip:?}");
+        let here = export_at(&gpu, instances, &image, input(), tiling, resample);
+        let here = pollster::block_on(here).unwrap_or_else(|e| panic!("{at}: {e}"));
+        let mut hand = Stepped::new(&gpu, strip);
+        let handed = export_handing(
+            &gpu,
+            instances,
+            &image,
+            input(),
+            tiling,
+            resample,
+            &mut hand,
+        );
+        let handed = pollster::block_on(handed).unwrap_or_else(|e| panic!("{at}: {e}"));
+        let Stepped { steps, .. } = hand;
+        let submissions = steps.len();
+        // Each tile's render one step, its readback's included: a turn of the engine
+        // thread each, a readback taking no turn of its own (spike X1); the operations
+        // before them, the raw stage on a default edit, a step per strip of each pass
+        // and per pass without them, rawprepare, temperature and highlights' mask,
+        // dilation, sums and inpainting in two strips, its chroma (`opposed_chroma`)
+        // whole, and a step touching each new buffer before its first use, its two work
+        // buffers and highlights' four scratch buffers; or, with no strip's size, one
+        // step.
+        match (tiling, strip) {
+            (Tiling::Whole, _) => assert_eq!(steps, [1], "{at}"),
+            (_, None) => assert!(steps.iter().all(|&n| n == 1), "{at}: {steps:?}"),
+            _ => {
+                let touches = 2 + 4;
+                let before = 2 * 6 + 1 + touches;
+                assert_eq!(steps[0], before, "{at}: the steps before the tiles");
+                assert!(steps[1..].iter().all(|&n| n == 1), "{at}: {steps:?}");
+            }
+        }
+        assert_eq!(
+            (handed.tiles, handed.rounds, handed.desc),
+            (here.tiles, here.rounds, here.desc),
+            "{at}"
+        );
+        assert_eq!(here.rounds, rounds, "{at}");
+        assert!(tiling == Tiling::Whole || here.tiles > 1, "{at}: one tile");
+        // Whole, one; tiled, the operations before the tiles, then each tile of each
+        // round, all of the output's but haze removal's, at full resolution.
+        match (tiling, rounds) {
+            (Tiling::Whole, _) => assert_eq!(submissions, 1, "{at}"),
+            (_, 2) => assert_eq!(submissions, 1 + here.tiles * 2, "{at}"),
+            _ => assert!(submissions > 1 + here.tiles * 2, "{at}: {submissions}"),
+        }
+        assert!(handed.pixels == here.pixels, "{at}: the pixels differ");
+    }
+}
+
+/// What a strip of the synthetic mosaic binds at most in
+/// [`a_handed_export_equals_one_rendered_where_it_runs`]: 66 of the 68 rows of 92
+/// f32 photosites rawprepare's crop leaves, less up to an alignment, so that every
+/// pass that takes strips takes two, highlights' sums, in strips of 64 rows and a row
+/// above and below, and its dilation, in bands of 22 of its 24 rows, included.
+const SYNTHETIC_STRIP: u64 = 24 << 10;
+
+/// A [`Hand`] that steps each render as the engine thread steps it, waiting for its
+/// work before the next, as the engine thread's polls do, and counts each render's
+/// steps, those of the operations before the tiles in strips of `strip` bytes, or one
+/// with none.
+struct Stepped<'a> {
+    gpu: &'a GpuContext,
+    strip: Option<u64>,
+    steps: Vec<usize>,
+}
+
+impl<'a> Stepped<'a> {
+    fn new(gpu: &'a GpuContext, strip: Option<u64>) -> Self {
+        let steps = Vec::new();
+        Self { gpu, strip, steps }
+    }
+}
+
+impl Hand for Stepped<'_> {
+    fn hand(&mut self, mut submit: Submit) -> Result<Rendered, TaskError> {
+        self.steps.push(0);
+        loop {
+            *self.steps.last_mut().expect("this render's") += 1;
+            let step = submit.step(self.gpu).map_err(TaskError::Failed)?;
+            self.gpu.wait().unwrap();
+            if let Step::Done(rendered) = step {
+                return Ok(rendered);
+            }
+        }
+    }
+
+    fn hand_commands(&mut self, mut commands: Commands) -> Result<Readback, TaskError> {
+        let step = commands.step(self.gpu).map_err(TaskError::Failed)?;
+        self.gpu.wait().unwrap();
+        match step {
+            Step::Done(readback) => Ok(readback),
+            _ => unreachable!("commands are one step"),
+        }
+    }
+
+    fn wait(&mut self, mapping: &Mapping) -> Result<MapResult, TaskError> {
+        // The wait after the step answered it.
+        mapping.try_recv().map_err(|_| TaskError::Stopped)
+    }
+
+    fn strip(&self) -> Option<u64> {
+        self.strip
+    }
+}
+
+/// A job's export of the corpus's largest raws, the 7R V's 61 MP and the X-T5's 40 MP
+/// X-Trans, the operations before its tiles (the raw stage on a default edit) in row
+/// strips of [`STRIP_BINDING`] a step each, as beside a live frame, or in one step, as
+/// with none, gives what the same tiles rendered here give, bit for bit, so its file is
+/// the same too.
+#[test]
+#[ignore = "needs the raw.pixls.us corpus: tools/fetch-raw-corpus.sh"]
+fn a_job_s_raw_stage_in_strips_or_whole_exports_the_corpus_s_largest_raws_unchanged() {
+    use crate::export_job::{LARGEST_TILE, STRIP_BINDING};
+    use crate::raw;
+    let corpus = std::env::var_os("APERTRUST_RAW_CORPUS").map_or_else(
+        || {
+            let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+            manifest.join("../../test-images/raw.pixls.us")
+        },
+        std::path::PathBuf::from,
+    );
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let tiling = Tiling::AtMost {
+        budget: BUDGET,
+        edge: LARGEST_TILE,
+    };
+    let raws = [
+        "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW",
+        "Fujifilm/X-T5/DSCF0021.RAF",
+    ];
+    for name in raws {
+        let decoded = apertrust_raw::decode_file(corpus.join(name)).expect("the raw decodes");
+        let input = || raw::upload(&gpu, &decoded).expect("a mosaic").unwrap();
+        let image = raw::image_context(&decoded);
+        let instances = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+            .all()
+            .unwrap();
+        let here = export_at(&gpu, &instances, &image, input(), tiling, None);
+        let here = pollster::block_on(here).unwrap_or_else(|e| panic!("{name}: {e}"));
+        for strip in [Some(STRIP_BINDING), None] {
+            let mut hand = Stepped::new(&gpu, strip);
+            let handed = export_handing(&gpu, &instances, &image, input(), tiling, None, &mut hand);
+            let at = format!("{name}, strip {strip:?}");
+            let handed = pollster::block_on(handed).unwrap_or_else(|e| panic!("{at}: {e}"));
+            // The raw stage's seven passes, a default edit's operations before the
+            // tiles, in more steps than seven, in strips; or in one.
+            match strip {
+                Some(_) => assert!(hand.steps[0] > 7, "{at}: {:?}", &hand.steps[..2]),
+                None => assert_eq!(hand.steps[0], 1, "{at}"),
+            }
+            assert_eq!(handed.tiles, here.tiles, "{at}");
+            assert!(handed.pixels == here.pixels, "{at}: the pixels differ");
+        }
+    }
+}
+
+/// A job's tiling always tiles, at most its edge, where the budget would run the whole
+/// image, and never larger than the tiles the budget's search finds, so a budget that
+/// asks for smaller tiles gets them.
+#[test]
+fn a_job_s_tiles_are_at_most_its_edge_and_the_budget_s() {
+    let image = tools::image();
+    let instances = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+        .all()
+        .unwrap();
+    let mosaic = ImageDesc::new(96, 72, apertrust_plugin::Format::Mosaic16);
+    let whole = pipeline::plan(&instances, &image, mosaic, Pipe::Export, &Limits::NONE);
+    let whole = whole.unwrap();
+    let split = split(&whole.operations);
+    let tiles = |budget, at_most| {
+        let limits = Limits {
+            budget,
+            ..Limits::NONE
+        };
+        auto_tile(&whole, split, &instances, &image, &limits, None, at_most).unwrap()
+    };
+    assert_eq!(tiles(BUDGET, None), None, "the whole image fits");
+    assert_eq!(tiles(BUDGET, Some(1024)), Some([1024, 1024]));
+    // The 84 × 62 photo in one tile takes one byte more than this budget, and in the
+    // search's next tiles, of 64, two across, it fits.
+    let (_, after) = divide(&instances, &whole, split);
+    let source = whole.operations[split - 1].output_desc;
+    let pipe = Pipe::Tile {
+        region: [0, 0, 84, 62],
+        resample: None,
+    };
+    let one = pipeline::plan(&after, &image, source, pipe, &Limits::NONE).unwrap();
+    let budget = one.bytes() - 1;
+    assert_eq!(tiles(budget, None), Some([64, 64]));
+    assert_eq!(tiles(budget, Some(1024)), Some([64, 64]));
+}
+
+/// A tiled export's line adds up its renders, the GPU's times only where the device
+/// gave them all.
+#[test]
+fn a_tiled_export_adds_up_its_renders() {
+    let render = |wall_ms, passes: &[(&'static str, f64)]| Timings {
+        passes: passes.to_vec(),
+        wall_ms,
+    };
+    let renders = [
+        render(6.6, &[("rawprepare", 4.5)]),
+        render(300.3, &[("rcd_step_1", 150.0), ("agx", 100.5)]),
+        render(325.0, &[("rcd_step_1", 160.0), ("agx", 95.0)]),
+    ];
+    assert_eq!(
+        exported(2, 1195.4, &renders),
+        "exported 2 tiles in 1195 ms, rendering: 631.9 ms, GPU: 510.0 ms"
+    );
+    let untimed = [render(6.6, &[("rawprepare", f64::NAN)]), render(300.0, &[])];
+    assert_eq!(
+        exported(1, 400.0, &untimed),
+        "exported 1 tile in 400 ms, rendering: 306.6 ms"
+    );
+    // A job's renders are untimed.
+    assert_eq!(exported(3, 812.4, &[]), "exported 3 tiles in 812 ms");
+}
+
+/// A run's side of the resample is its place in the plan (decision 15), not whether
+/// its stage at the pipe's scale differs from its stage at full resolution. The two
+/// rules agree wherever an export can tell them apart: before the resample the stage
+/// at the pipe's scale is the stage itself, and after it the output, which equals the
+/// stage only at a scale of exactly 1, where a round in the output's tiles and one in
+/// tiles at full resolution take the same tiles and make the same pixels. So only
+/// this test, of the rule itself, fails under the extents': the tone equalizer after
+/// a resample at 1 is past it, its stage at the export's scale its stage, and haze
+/// removal before it is not.
+#[test]
+fn a_runs_side_of_the_resample_is_its_place_in_the_plan() {
+    use apertrust_operations::hazeremoval::HazeRemoval;
+    use apertrust_operations::toneequal::ToneEqual;
+    use apertrust_plugin::ParamValues;
+    let [width, height] = [96, 64];
+    let instances =
+        [&ToneEqual as &dyn apertrust_plugin::Operation, &HazeRemoval].map(|operation| Instance {
+            operation,
+            params: ParamValues::new(),
+        });
+    let resample = Resample {
+        output: [width, height],
+        scale: 1.0,
+        finalscale: false,
+    };
+    let whole = pipeline::plan(
+        &instances,
+        &ImageContext::full(width, height),
+        ImageDesc::rgba(width, height),
+        Pipe::Resampled(resample),
+        &Limits::NONE,
+    )
+    .unwrap();
+    let ids: Vec<&str> = whole.operations.iter().map(|op| op.id).collect();
+    assert_eq!(ids, ["hazeremoval", "toneequal"], "no pass at a scale of 1");
+    assert_eq!(whole.resample, Some(1..1));
+    let tone = &whole.operations[1].output_desc;
+    assert_eq!(tone.scaled_extent, tone.extent);
+    assert!(past_the_resample(&whole, "toneequal"));
+    assert!(!past_the_resample(&whole, "hazeremoval"));
+}
+
+#[test]
+fn tiles_cover_the_image_and_none_is_narrower_than_demosaic_needs() {
+    let check = |length: u32, size: u32| {
+        let spans = spans(length, size);
+        assert_eq!(
+            spans.len(),
+            length.div_ceil(size) as usize,
+            "{length} by {size}"
+        );
+        let mut next = 0;
+        for &(start, span) in &spans {
+            assert_eq!(start, next, "{length} by {size}: {spans:?}");
+            assert!(span <= size, "{length} by {size}: {spans:?}");
+            if spans.len() > 1 {
+                assert!(
+                    span >= NARROWEST_TILE.min(size / 2),
+                    "{length} by {size}: {spans:?}"
+                );
+            }
+            next += span;
+        }
+        assert_eq!(next, length);
+        spans
+    };
+    // The 7R V's declared width in tiles of 4096: the last is wide enough as it is.
+    assert_eq!(check(9504, 4096), [(0, 4096), (4096, 4096), (8192, 1312)]);
+    // One pixel over a tile: the last two share it.
+    assert_eq!(check(8193, 4096), [(0, 4096), (4096, 2048), (6144, 2049)]);
+    for length in [1, 31, 32, 33, 98, 1000, 6336, 9504] {
+        for size in [24, 37, 64, 256, 2048, 8192] {
+            check(length, size);
+        }
+    }
+}

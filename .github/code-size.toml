@@ -126,14 +126,6 @@ path = "crates/app/src/zoom.rs"
 reason = "Its tests to move into zoom/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/engine/src/edit.rs"
-reason = "Its tests to move into edit/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/export.rs"
-reason = "Its tests to move into export/tests.rs; by #897"
-
-[[inline-tests]]
 path = "crates/engine/src/export_job.rs"
 reason = "Its tests to move into export_job/tests.rs; by #897"
 
@@ -142,24 +134,12 @@ path = "crates/engine/src/export_preview.rs"
 reason = "Its tests to move into export_preview/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/engine/src/gpu.rs"
-reason = "Its tests to move into gpu/tests.rs; by #897"
-
-[[inline-tests]]
 path = "crates/engine/src/session/selection.rs"
 reason = "Its tests to move into session/selection/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/engine/src/settings.rs"
-reason = "Its tests to move into settings/tests.rs; by #897"
-
-[[inline-tests]]
 path = "crates/engine/src/sidecar.rs"
 reason = "Its tests to move into sidecar/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/engine/src/view.rs"
-reason = "Its tests to move into view/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/tools/src/messages.rs"
