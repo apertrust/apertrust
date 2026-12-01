@@ -156,28 +156,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     publishes: &[],
     controls: &[
-        Control {
-            id: "brightness",
-            kind: ControlKind::Number {
-                min: -3.0,
-                max: 4.0,
-                step: 0.01,
-                default: 0.0,
-            },
-            unit: Some(Unit::Ev),
-            unported: false,
-        },
-        Control {
-            id: "grain",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 100.0,
-                step: 1.0,
-                default: 0.0,
-            },
-            unit: Some(Unit::Percent),
-            unported: false,
-        },
+        Control::number("brightness", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
+        Control::number("grain", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
         Control {
             id: "size",
             kind: ControlKind::Choice {
@@ -198,28 +178,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             unit: None,
             unported: false,
         },
-        Control {
-            id: "bias",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 100.0,
-                step: 1.0,
-                default: 100.0,
-            },
-            unit: Some(Unit::Percent),
-            unported: false,
-        },
-        Control {
-            id: "coarseness",
-            kind: ControlKind::Number {
-                min: 50.0,
-                max: 200.0,
-                step: 1.0,
-                default: 100.0,
-            },
-            unit: Some(Unit::Percent),
-            unported: false,
-        },
+        Control::number("bias", (0.0, 100.0), 1.0, 100.0, Some(Unit::Percent)),
+        Control::number("coarseness", (50.0, 200.0), 1.0, 100.0, Some(Unit::Percent)),
     ],
     preset_rows: &[PresetRow {
         id: "look",
@@ -585,20 +545,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
-    controls: &[
-        Control {
-            id: "stray",
-            kind: ControlKind::Bool { default: false },
-            unit: None,
-            unported: false,
-        },
-        Control {
-            id: "panic",
-            kind: ControlKind::Bool { default: false },
-            unit: None,
-            unported: false,
-        },
-    ],
+    controls: &[Control::flag("stray", false), Control::flag("panic", false)],
     preset_rows: &[],
     views: &[],
     pickers: &[],
@@ -692,17 +639,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
-    controls: &[Control {
-        id: "amount",
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 10.0,
-            step: 0.1,
-            default: 0.0,
-        },
-        unit: None,
-        unported: false,
-    }],
+    controls: &[Control::number("amount", (0.0, 10.0), 0.1, 0.0, None)],
     preset_rows: &[],
     views: &[],
     pickers: &[],
@@ -765,28 +702,8 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     publishes: &[],
     controls: &[
-        Control {
-            id: "x",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 100.0,
-                step: 1.0,
-                default: 20.0,
-            },
-            unit: None,
-            unported: false,
-        },
-        Control {
-            id: "y",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 100.0,
-                step: 1.0,
-                default: 60.0,
-            },
-            unit: None,
-            unported: false,
-        },
+        Control::number("x", (0.0, 100.0), 1.0, 20.0, None),
+        Control::number("y", (0.0, 100.0), 1.0, 60.0, None),
     ],
     preset_rows: &[],
     views: &[

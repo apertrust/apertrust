@@ -50,17 +50,7 @@ impl ProcessingTool for Fake {
 }
 
 fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
-    static CONTROLS: &[Control] = &[Control {
-        id: "amount",
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            default: 0.0,
-        },
-        unit: None,
-        unported: false,
-    }];
+    static CONTROLS: &[Control] = &[Control::number("amount", (0.0, 1.0), 0.01, 0.0, None)];
     static TABS: &[Tab] = &[Tab {
         id: None,
         rows: &[Row::Slider(Slider::new("amount"))],

@@ -34,9 +34,7 @@
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Fact, Facts, Purpose};
-use crate::definition::{
-    Control, ControlKind, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition,
-};
+use crate::definition::{Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
 pub struct HazeRemoval;
@@ -58,28 +56,8 @@ const DISTANCE_DEFAULT: f32 = 0.2;
 /// soft range, so the tracks span them. Each steps by what `dt_bauhaus_slider_get_step`
 /// gives a range of 1 at its larger end, 0.01.
 static CONTROLS: [Control; 2] = [
-    Control {
-        id: STRENGTH,
-        kind: ControlKind::Number {
-            min: -1.0,
-            max: 1.0,
-            step: 0.01,
-            default: STRENGTH_DEFAULT,
-        },
-        unit: None,
-        unported: false,
-    },
-    Control {
-        id: DISTANCE,
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            default: DISTANCE_DEFAULT,
-        },
-        unit: None,
-        unported: false,
-    },
+    Control::number(STRENGTH, (-1.0, 1.0), 0.01, STRENGTH_DEFAULT, None),
+    Control::number(DISTANCE, (0.0, 1.0), 0.01, DISTANCE_DEFAULT, None),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -174,6 +152,7 @@ mod tests {
 
     use super::*;
     use crate::check;
+    use crate::definition::ControlKind;
     use crate::testing::DarktableSlider;
     use crate::values::ControlValue;
 
