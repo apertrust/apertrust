@@ -34,7 +34,10 @@ use apertrust_tools::Controls;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{self, Sample};
-use apertrust_tools::{Moment, ProcessingTool, check};
+use apertrust_tools::{
+    ChoiceStyle, ControlKind, Moment, ProcessingDefinition, ProcessingTool, Reset, Row, Slider,
+    ToolDefinition, check,
+};
 use apertrust_ui::components::Marker;
 use apertrust_ui::{Builtin, Theme, popup, theme};
 use eframe::egui;
@@ -494,5 +497,126 @@ pub(crate) fn exposure_reading() -> apertrust_engine::session::PickerReading {
             }),
         }),
         frame: None,
+    }
+}
+
+/// A page as local contrast draws one, for the paths no built tool takes yet:
+/// `sigma_r` under its own label with the bilateral grid and under Highlights with the
+/// local Laplacian filter, and the mask display after every tab's rows. It binds
+/// nothing; its words are its message ids.
+pub(crate) struct LocalContrast;
+
+pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "bilat",
+        tabs: &[
+            apertrust_tools::Tab {
+                id: Some("main"),
+                rows: &[
+                    Row::Choice {
+                        control: "mode",
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::When {
+                        control: "mode",
+                        is: &["bilateral"],
+                        rows: &[Row::Slider(Slider::new("sigma_r"))],
+                    },
+                    Row::When {
+                        control: "mode",
+                        is: &["laplacian"],
+                        rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
+                    },
+                ],
+            },
+            apertrust_tools::Tab {
+                id: Some("detail"),
+                rows: &[Row::Slider(Slider::new("detail"))],
+            },
+        ],
+        before: &[],
+        after: &[Row::Toggle {
+            control: "mask",
+            end: &[],
+        }],
+        reset: Reset::Tool,
+        presets: true,
+        open_at_first: false,
+        menus: &[],
+        toolbar: &[],
+        cursors: &[],
+        lives: apertrust_tools::Lives::ToolsPanel,
+    },
+    version: 1,
+    layers: true,
+    auto: false,
+    switched: false,
+    always_on: false,
+    copy_safe: true,
+    in_styles: false,
+    publishes: &[],
+    controls: &[
+        apertrust_tools::Control {
+            id: "mode",
+            kind: ControlKind::Choice {
+                options: &["bilateral", "laplacian"],
+                default: 0,
+                unported: &[],
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "sigma_r",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.5,
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "detail",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.0,
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "mask",
+            kind: ControlKind::Bool { default: false },
+            unit: None,
+            unported: false,
+        },
+    ],
+    preset_rows: &[],
+    views: &[],
+    pickers: &[],
+    facts: None,
+};
+
+impl ProcessingTool for LocalContrast {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &LOCAL_CONTRAST
+    }
+
+    fn owns(&self) -> &'static [apertrust_tools::Owned] {
+        &[]
+    }
+
+    fn bind(
+        &self,
+        _: &apertrust_tools::ToolValues,
+        _: &apertrust_plugin::ImageContext,
+        _: &apertrust_tools::Base,
+    ) -> Vec<apertrust_tools::Setting> {
+        Vec::new()
     }
 }

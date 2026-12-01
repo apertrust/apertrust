@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use crate::testing::tool_panel::{METHOD, MIDTONES, panel, set, shape, untouched};
+use crate::testing::tool_panel::{LocalContrast, METHOD, MIDTONES, panel, set, shape, untouched};
 use crate::tool_panel::*;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::testing::Sample;
@@ -236,6 +236,26 @@ fn a_row_before_every_tab_s_shows_whichever_tab_is_open() {
             .query_by_label("tool-sample-control-size-option-fine")
             .is_none()
     );
+}
+
+#[test]
+fn a_row_after_every_tab_s_shows_whichever_tab_is_open() {
+    let mut harness = panel(&LocalContrast, untouched(&LocalContrast));
+    harness.run();
+    let mask = "tool-bilat-control-mask-full";
+    harness.get_by_role_and_label(Role::Switch, mask);
+    harness
+        .get_by_role_and_label(Role::Tab, "tool-bilat-tab-detail")
+        .click();
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full");
+    // After the tab's rows, as the tone equalizer's mask display.
+    let detail = harness
+        .get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full")
+        .rect();
+    let below = harness.get_by_role_and_label(Role::Switch, mask).rect();
+    assert!(below.top() >= detail.bottom(), "{below:?} after {detail:?}");
 }
 
 #[test]
