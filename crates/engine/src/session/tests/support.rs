@@ -688,11 +688,6 @@ pub(super) fn brightened_log(build: &str) -> String {
     sidecar::log_xml(&loaded.file, log, clocks, (OPERATIONS, tools), build)
 }
 
-/// How a write over a sidecar as read ended, once the writer answers.
-pub(super) fn answered(over: mpsc::Receiver<Over>) -> Over {
-    over.recv_timeout(TEST_WAIT).expect("the writer answers")
-}
-
 /// The commands the frame in `events` includes.
 pub(super) fn frame_through(events: &[Event]) -> u64 {
     events
