@@ -151,7 +151,7 @@ use mirror::{Mirror, PhotoState, Reaction};
 use opening::{
     FolderChange, Opening, Opens, Remembered, Reopening, answered, change_folder, choose_first_day,
     close, destination, destination_opened, dropped_opens, forget_last, keep_at_exit, lands,
-    open_alone, open_destination, recent_states, reopen, reopened, stay_closed,
+    open_alone, open_destination, reopen, reopened, stay_closed,
 };
 use recents::Recents;
 use settings::{Keeper, Settings};
@@ -1577,109 +1577,6 @@ impl Shell {
             guide: self.guide.kind,
             guide_flip: self.guide.flip,
             escape_kept: self.escape_kept,
-        }
-    }
-
-    /// Alt with a top-level menu's access key, pressed this frame where the menus are
-    /// drawn: opens the menu button's menu with that menu expanded, before any widget sees
-    /// the press (decision 39), unless a dialog is open.
-    fn access_key(&mut self, ctx: &egui::Context, state: &State) {
-        if !self.drawn_menus || state.dialog {
-            return;
-        }
-        let Some(anchor) = Toolbar::menu_anchor(ctx) else {
-            return;
-        };
-        let mut request = None;
-        let mut shown = None;
-        let opened = apertrust_ui::access_key::pressed(ctx, |letter| {
-            let request = request.get_or_insert_with(|| {
-                let recents = self.recent_items(ctx);
-                let paths: Vec<PathBuf> = recents.iter().map(|item| item.path.clone()).collect();
-                let state = State {
-                    recents: recent_states(&self.recents, &paths),
-                    ..*state
-                };
-                shown = Some(paths);
-                let workspaces = self.workspace_items(ctx);
-                let lists = menus::Lists {
-                    recents: &recents,
-                    workspaces: &workspaces,
-                };
-                menus::request(ctx, &self.keymap, &state, lists, &self.steps, anchor)
-            });
-            let menu = request.access_key(letter)?.to_owned();
-            Some(request.clone().expanded(menu))
-        });
-        if let Some(request) = opened {
-            self.menu_recents = shown.unwrap_or_default();
-            popup::open(ctx, Toolbar::menu_popup(), request);
-        }
-    }
-
-    /// Draws the open popups, once a frame on every platform, as the popup service needs,
-    /// and returns the action chosen in the menu button's menu, if one was this frame.
-    fn popups(&self, ctx: &egui::Context) -> Option<ActionId> {
-        popup::show(ctx);
-        match popup::answer(ctx, Toolbar::menu_popup())? {
-            popup::Answer::Chosen(id) => menus::chosen(&id),
-            popup::Answer::Dismissed => None,
-        }
-    }
-
-    /// Asks for the menu button's menu to close after the frame ([`Shell::open_menu`]) when
-    /// the frame's keys ran an action, `pressed`, but its own: the menu, built as it
-    /// opened, would show what that action changed as it was before.
-    fn close_menu(&mut self, pressed: &[ActionId]) {
-        if pressed.iter().any(|id| *id != ActionId::MENU) {
-            self.close_menu = true;
-        }
-    }
-
-    /// After the frame's actions, with `state` as they left it: closes the menu button's
-    /// menu where a key ran an action, giving the focus back to what had it, and whenever a
-    /// dialog is open, leaving the dialog the focus. Then opens it at its top, as the menu
-    /// button or F10 asked during the frame, under the menu button as last drawn and with
-    /// what can run in `state`; F10 closes it where it is open.
-    fn open_menu(&mut self, ctx: &egui::Context, state: &State) {
-        let id = Toolbar::menu_popup();
-        let close = std::mem::take(&mut self.close_menu);
-        if state.dialog {
-            self.menu = false;
-            popup::dismiss(ctx, id);
-            return;
-        }
-        if close {
-            popup::close(ctx, id);
-        }
-        // Open Recent's choices go by the list it shows: the recents as they are while the
-        // menu is closed, as it was built while open.
-        if self.drawn_menus && !popup::is_open(ctx, id) {
-            self.menu_recents = self
-                .recent_folders()
-                .iter()
-                .map(|r| r.path.to_owned())
-                .collect();
-        }
-        if !std::mem::take(&mut self.menu) || !self.drawn_menus {
-            return;
-        }
-        if popup::is_open(ctx, id) {
-            popup::close(ctx, id);
-        } else if let Some(anchor) = Toolbar::menu_anchor(ctx) {
-            let recents = self.show_recents(ctx);
-            let state = State {
-                recents: self.recent_states(),
-                ..*state
-            };
-            let steps = &self.steps;
-            let workspaces = self.workspace_items(ctx);
-            let lists = menus::Lists {
-                recents: &recents,
-                workspaces: &workspaces,
-            };
-            let request = menus::request(ctx, &self.keymap, &state, lists, steps, anchor);
-            popup::open(ctx, id, request);
         }
     }
 
