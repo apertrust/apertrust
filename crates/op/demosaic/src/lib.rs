@@ -172,10 +172,7 @@ static SCHEMA: Schema = Schema {
             },
         },
         Param::float("cs_center", 0.0, 0.0, 1.0),
-        Param {
-            name: "cs_enabled",
-            kind: Kind::Bool { default: false },
-        },
+        Param::flag("cs_enabled", false),
     ],
 };
 

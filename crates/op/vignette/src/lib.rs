@@ -77,10 +77,7 @@ static SCHEMA: Schema = Schema {
         Param::float("saturation", -0.5, -1.0, 1.0),
         Param::float("center_x", 0.0, -1.0, 1.0),
         Param::float("center_y", 0.0, -1.0, 1.0),
-        Param {
-            name: "autoratio",
-            kind: Kind::Bool { default: false },
-        },
+        Param::flag("autoratio", false),
         Param::float("whratio", 1.0, 0.0, 2.0),
         Param::float("shape", 1.0, 0.0, 5.0),
         Param {
@@ -90,10 +87,7 @@ static SCHEMA: Schema = Schema {
                 choices: &["off", "8bit", "16bit"],
             },
         },
-        Param {
-            name: "unbound",
-            kind: Kind::Bool { default: true },
-        },
+        Param::flag("unbound", true),
     ],
 };
 

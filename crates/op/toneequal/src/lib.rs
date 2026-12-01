@@ -79,14 +79,7 @@ static MANIFEST: Manifest = Manifest {
 };
 
 const fn band(name: &'static str) -> Param {
-    Param {
-        name,
-        kind: Kind::Float {
-            default: 0.0,
-            min: -2.0,
-            max: 2.0,
-        },
-    }
+    Param::float(name, 0.0, -2.0, 2.0)
 }
 
 /// darktable `dt_iop_toneequalizer_params_t` version 2, by its field names, with its

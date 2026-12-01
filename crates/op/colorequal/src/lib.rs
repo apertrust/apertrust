@@ -33,8 +33,8 @@ pub mod reference;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -107,10 +107,7 @@ static SCHEMA: Schema = Schema {
         Param::float("white_level", 1.0, -2.0, 16.0),
         Param::float("chroma_size", 1.5, 1.0, 10.0),
         Param::float("param_size", 1.0, 1.0, 128.0),
-        Param {
-            name: "use_filter",
-            kind: Kind::Bool { default: true },
-        },
+        Param::flag("use_filter", true),
         saturation("sat_red"),
         saturation("sat_orange"),
         saturation("sat_yellow"),
@@ -234,6 +231,8 @@ impl Operation for ColorEqual {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_plugin::Kind;
+
     use super::*;
 
     #[test]

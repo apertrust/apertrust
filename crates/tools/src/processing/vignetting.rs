@@ -80,12 +80,7 @@ static CONTROLS: [Control; 10] = [
     Control::number("center_x", (-1.0, 1.0), 0.01, 0.0, None),
     Control::number("center_y", (-1.0, 1.0), 0.01, 0.0, None),
     Control::number("shape", (0.0, 5.0), 0.05, 1.0, None),
-    Control {
-        id: "autoratio",
-        kind: ControlKind::Bool { default: false },
-        unit: None,
-        unported: false,
-    },
+    Control::flag("autoratio", false),
     Control::number("whratio", (0.0, 2.0), 0.01, 1.0, None),
     Control {
         id: "dithering",

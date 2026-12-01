@@ -256,12 +256,7 @@ static CONTROLS: [Control; 32] = [
     Control::number("hue_shift", (-23.0, 23.0), 0.1, 0.0, Some(Unit::Degrees)),
     Control::number("white_level", (-2.0, 16.0), 0.01, 1.0, Some(Unit::Ev)),
     Control::number("smoothing_hue", (0.05, 2.0), 0.01, 1.0, None),
-    Control {
-        id: USE_FILTER,
-        kind: ControlKind::Bool { default: true },
-        unit: None,
-        unported: false,
-    },
+    Control::flag(USE_FILTER, true),
     Control::number("chroma_size", (1.0, 10.0), 0.1, 1.5, Some(Unit::Pixels)),
     Control::number("threshold", (0.0, 30.0), 0.1, 10.0, Some(Unit::Percent)),
     Control::number("contrast", (-1.0, 1.0), 0.01, 0.0, None),
