@@ -17,7 +17,7 @@
 //! The tools' layout: hidden tools, moves, the tools' options and Add Tool.
 
 use super::*;
-use crate::shell::workspace::hidden_change;
+use crate::shell::hidden_change;
 use crate::testing::actions::registry;
 
 /// Show Hidden Tools (decision 96): a checked action, kept app-wide in settings; on,

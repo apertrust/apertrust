@@ -773,17 +773,17 @@ struct Shell {
     presets: presets::Presets,
     /// The workspace as the Tools panel shows it, its tabs, Find Tool… and its sections
     /// (decision 96).
-    workspace: shell::workspace::WorkspaceView,
+    workspace: shell::WorkspaceView,
     /// The Toolbar's customise mode: its draft while it is on, and where its menu adds
     /// (decision 92).
-    customising: shell::toolbar::CustomiseMode,
+    customising: shell::CustomiseMode,
     /// The task open inside the main window, one at a time (decision 114;
     /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
     /// modal dialog would.
     inside: Option<task::Inside>,
     /// Import's state: its settings and window, the card in and what it does, and the
     /// photos its imports landed (decision 85).
-    import: shell::tasks::ImportState,
+    import: shell::ImportState,
     /// The order of a task's footer buttons on this desktop, read once at start.
     button_order: ButtonOrder,
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
@@ -804,7 +804,7 @@ struct Shell {
     proof_margin: bool,
     /// The photo's zoom, the room it was given and the gesture under way, and what its
     /// live region says (`docs/gui.md`, The zoom).
-    zoom: shell::zoom::ZoomView,
+    zoom: shell::ZoomView,
     /// The Viewer's margins, from the settings (`[viewer]`).
     viewer: settings::Viewer,
     /// What actions and widgets asked the app for since it last took them, each kind once,
@@ -823,7 +823,7 @@ struct Shell {
     recents: Recents,
     /// Collections' state for the run: whether it was shown, its tree's folders opened or
     /// closed, and the recent folders that could not be opened.
-    collections: shell::recents::CollectionsView,
+    collections: shell::CollectionsView,
     /// Whether the photos references were measured on are still there (decision 88).
     references: pickers::ReferencePhotos,
     /// The Export tool's settings, as it left them (`export.*`): what settings keep, the
@@ -898,7 +898,7 @@ struct Shell {
     /// Each action's keys: the platform's defaults, with the user's from settings.
     keymap: Keymap,
     /// The cursor chosen and whether a pick can be made on the photo now (decision 104).
-    cursors: shell::cursors::CursorsView,
+    cursors: shell::CursorsView,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -962,13 +962,13 @@ impl Shell {
         Shell {
             view: View::Edit,
             presets: presets::Presets::default(),
-            workspace: shell::workspace::WorkspaceView {
+            workspace: shell::WorkspaceView {
                 workspaces,
-                ..shell::workspace::WorkspaceView::new(settings)
+                ..shell::WorkspaceView::new(settings)
             },
-            customising: shell::toolbar::CustomiseMode::default(),
+            customising: shell::CustomiseMode::default(),
             inside: None,
-            import: shell::tasks::ImportState::new(settings),
+            import: shell::ImportState::new(settings),
             button_order: task::order(linux_desktop().as_deref()),
             panel_position_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
@@ -977,14 +977,14 @@ impl Shell {
             guides: false,
             guide: settings.guides,
             proof_margin: false,
-            zoom: shell::zoom::ZoomView::default(),
+            zoom: shell::ZoomView::default(),
             viewer: settings.viewer,
             asked: Vec::new(),
             about: about::About::default(),
             menu_recents: Vec::new(),
             leaving: false,
             recents: Recents::nowhere(),
-            collections: shell::recents::CollectionsView::default(),
+            collections: shell::CollectionsView::default(),
             references: pickers::ReferencePhotos::new(),
             kept_export: settings.export.clone(),
             kept_metadata: settings.metadata.clone(),
@@ -1013,7 +1013,7 @@ impl Shell {
             system_locale: system,
             registry,
             keymap,
-            cursors: shell::cursors::CursorsView::default(),
+            cursors: shell::CursorsView::default(),
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
@@ -1742,7 +1742,7 @@ impl App {
         recents.check();
         let base = Shell::listing(&settings, system, ctx.os(), workspaces);
         let mut shell = Shell {
-            workspace: shell::workspace::WorkspaceView {
+            workspace: shell::WorkspaceView {
                 files: workspaces_folder.map_or_else(workspaces::Files::nowhere, |folder| {
                     // A newer build's file found while the window rests: a frame to say so.
                     let ctx = ctx.clone();
@@ -1764,7 +1764,7 @@ impl App {
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
-            import: shell::tasks::ImportState {
+            import: shell::ImportState {
                 given: (apertrust_library::import::settings::registry::ALL.iter())
                     .copied()
                     .chain([
