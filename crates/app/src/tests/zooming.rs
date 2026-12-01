@@ -269,7 +269,7 @@ struct SessionView {
     live: bool,
     oriented: zoom::Orientation,
     told: Option<(apertrust_engine::view::View, Option<Placement>)>,
-    /// Whether that placement is an opening photo's, as `view_told_opening` is.
+    /// Whether that placement is an opening photo's, as `view::State::told_opening` is.
     told_opening: bool,
     facts: Vec<apertrust_engine::session::ViewState>,
 }

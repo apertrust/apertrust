@@ -85,8 +85,8 @@ impl Engine {
     /// it, until it is due again; `None` otherwise.
     pub(super) fn overview_wait(&self) -> Option<Duration> {
         let due = |(_, at): (u32, Instant)| at.saturating_duration_since(Instant::now());
-        let wait = self.overview_retry.map_or(Duration::ZERO, due);
-        self.overview_behind.map(|_| wait)
+        let wait = self.view.overview_retry.map_or(Duration::ZERO, due);
+        self.view.overview_behind.map(|_| wait)
     }
 
     /// The fitted frame a detail frame went out without (decision 99): the fitted
@@ -95,11 +95,11 @@ impl Engine {
     /// detail shows. Its latency counts from the first command the detail answered.
     pub(super) fn overview_frame(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
-        let Some(since) = self.overview_behind else {
+        let Some(since) = self.view.overview_behind else {
             return events;
         };
         let rendered = self.render(since, false, &mut events);
-        self.answer_view(&rendered, &mut events, 0);
+        self.view.answer(&rendered, &mut events, 0);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
             Ok(None) => {}
@@ -115,17 +115,17 @@ impl Engine {
     pub(super) fn settle_overview(&mut self, since: Instant, events: &[Event]) {
         let published = events.iter().any(|event| matches!(event, Event::Frame(_)));
         if published || self.open.is_none() {
-            self.overview_retry = None;
+            self.view.overview_retry = None;
             return;
         }
         // Whatever the failed render left due, it is due again after a stale frame's wait.
-        let tries = self.overview_retry.map_or(0, |(tries, _)| tries) + 1;
+        let tries = self.view.overview_retry.map_or(0, |(tries, _)| tries) + 1;
         if tries < STALE_FRAME_TRIES {
-            self.overview_behind = Some(self.overview_behind.unwrap_or(since));
-            self.overview_retry = Some((tries, Instant::now() + STALE_FRAME_RETRY));
+            self.view.overview_behind = Some(self.view.overview_behind.unwrap_or(since));
+            self.view.overview_retry = Some((tries, Instant::now() + STALE_FRAME_RETRY));
         } else {
-            self.overview_behind = None;
-            self.overview_retry = None;
+            self.view.overview_behind = None;
+            self.view.overview_retry = None;
             tracing::error!(target: "pipe", "zoom: the fitted frame stays behind the detail until the next change: rendering it failed {STALE_FRAME_TRIES} times");
         }
     }
@@ -304,7 +304,7 @@ impl Engine {
         }
         events.extend(self.view_event());
         let rendered = self.render(Instant::now(), false, &mut events);
-        self.answer_view(&rendered, &mut events, 0);
+        self.view.answer(&rendered, &mut events, 0);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
             Ok(None) => {}
@@ -354,10 +354,10 @@ impl Engine {
         probe: bool,
         reduced: &mut bool,
     ) -> Result<Option<Frame>, SessionError> {
-        self.zoom_refused = None;
+        self.view.zoom_refused = None;
         // Since when the fitted frame has followed the detail, should it still: any render
         // but a detail's first renders it.
-        let behind = self.overview_behind.take();
+        let behind = self.view.overview_behind.take();
         let (Some(open), Some((width, height))) = (&mut self.open, self.size) else {
             return Ok(None);
         };
@@ -388,9 +388,9 @@ impl Engine {
             tracing::debug!(target: "pipe", "zoom: stays at Fit: {why}");
             Some(SessionError::Zoom(why))
         };
-        let placed = crate::view::zoomed(extent, (width, height), &self.view);
+        let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
         let kept = open.detail.as_ref();
-        let (image, anticipate, device) = (&open.image, self.anticipate_move, &self.limits);
+        let (image, anticipate, device) = (&open.image, self.view.anticipate_move, &self.limits);
         let instances = &bound.instances;
         let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
             let Some(placed) = &placed else {
@@ -438,7 +438,7 @@ impl Engine {
         let detail = match detail {
             Ok(detail) => detail,
             Err(why) => {
-                self.zoom_refused = refuse(why);
+                self.view.zoom_refused = refuse(why);
                 None
             }
         };
@@ -561,7 +561,7 @@ impl Engine {
             let (planned, rounds) = match planned {
                 Ok(planned) => planned,
                 Err(error) => {
-                    self.zoom_refused = refuse(error.to_string());
+                    self.view.zoom_refused = refuse(error.to_string());
                     break 'detail;
                 }
             };
@@ -615,12 +615,12 @@ impl Engine {
                 (Ok(built), None) => built,
                 (Err(error), _) => {
                     tracing::error!(target: "pipe", "zoom: stays at Fit: the detail pipeline: {error}");
-                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    self.view.zoom_refused = Some(SessionError::Zoom(error.to_string()));
                     break 'detail;
                 }
                 (Ok(_), Some(error)) => {
                     tracing::error!(target: "pipe", "zoom: stays at Fit: the detail on the GPU: {error}");
-                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    self.view.zoom_refused = Some(SessionError::Zoom(error.to_string()));
                     break 'detail;
                 }
             };
@@ -714,12 +714,12 @@ impl Engine {
                 (Ok(rounds), None) => rounds,
                 (Err(error), _) => {
                     tracing::error!(target: "pipe", "zoom: stays at Fit: a round: {error}");
-                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    self.view.zoom_refused = Some(SessionError::Zoom(error.to_string()));
                     break 'detail;
                 }
                 (Ok(_), Some(error)) => {
                     tracing::error!(target: "pipe", "zoom: stays at Fit: a round on the GPU: {error}");
-                    self.zoom_refused = Some(SessionError::Zoom(error.to_string()));
+                    self.view.zoom_refused = Some(SessionError::Zoom(error.to_string()));
                     break 'detail;
                 }
             };
@@ -800,7 +800,7 @@ impl Engine {
                 height: desc.height,
             });
             if deferred {
-                self.overview_behind = Some(behind.unwrap_or(since));
+                self.view.overview_behind = Some(behind.unwrap_or(since));
             }
             let buffer = detail_display.buffers[detail_next].clone();
             open.detail = Some(Detail {

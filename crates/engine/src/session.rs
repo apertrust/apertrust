@@ -342,37 +342,10 @@ struct Engine {
     /// The build every edit written records.
     build: String,
     limits: Limits,
-    /// `viewer.anticipate_move`: the zoomed view's margin (decision 99).
-    anticipate_move: f64,
     load: Load,
     size: Option<(u32, u32)>,
-    /// The view as asked (decision 99), normalised: one per session, kept across photos.
-    /// Its centre takes the clamp to the photo it is placed on while that photo is live;
-    /// an opening photo's placement leaves it as asked ([`Self::view_event`]).
-    view: View,
-    /// The view and its placement last told as [`Event::View`], which the next is compared
-    /// with; the default view and none before any.
-    view_told: (View, Option<Placement>),
-    /// Whether that placement is an opening photo's, which the view is told again without
-    /// where the photo fails to open or is left while it opens ([`Self::view_event`]).
-    view_told_opening: bool,
-    /// Why the last render stayed at Fit where the view asks for the detail (decision 99),
-    /// which the `View` still to be answered is refused with.
-    zoom_refused: Option<SessionError>,
-    /// Since when the fitted frame has followed the detail (decision 99): a detail frame
-    /// went out without its overview, which a turn rendering nothing else renders, the
-    /// first command it answers reaching the session then; `None` while none follows.
-    overview_behind: Option<Instant>,
-    /// After the fitted frame that followed failed to render: how many times in a row, and
-    /// when it is due again, [`STALE_FRAME_RETRY`] later, at most [`STALE_FRAME_TRIES`]
-    /// times; `None` while none failed.
-    ///
-    /// [`STALE_FRAME_RETRY`]: render::STALE_FRAME_RETRY
-    /// [`STALE_FRAME_TRIES`]: render::STALE_FRAME_TRIES
-    overview_retry: Option<(u32, Instant)>,
-    /// The number of the last `View` no render has answered yet: one sent while the photo
-    /// opens is answered as it goes live ([`Self::answer_view`]).
-    view_asked: Option<u64>,
+    /// The view and its zoom (decision 99): one per session, kept across photos.
+    view: view::State,
     /// The open under way, from its `Open` until its photo is live or it fails (decision
     /// 77), while every command on the edit is refused.
     opening: Option<Opening>,
@@ -1087,16 +1060,9 @@ impl Engine {
             routes: Vec::new(),
             build,
             limits,
-            anticipate_move: view.anticipate_move,
             load: open::files(),
             size: None,
-            view: View::default(),
-            view_told: (View::default(), None),
-            view_told_opening: false,
-            zoom_refused: None,
-            overview_behind: None,
-            overview_retry: None,
-            view_asked: None,
+            view: view::State::new(view.anticipate_move),
             opening: None,
             decodes: Arc::default(),
             kernels: Kernels::default(),
@@ -1185,7 +1151,7 @@ impl Engine {
     /// was counted outside a batch since a failure (decision 87).
     fn turn(&mut self, batch: Vec<(Instant, Command)>, staged: Option<Box<Stage>>) -> Vec<Event> {
         // The fitted frame owed before the turn (decision 99).
-        let pending = self.overview_behind;
+        let pending = self.view.overview_behind;
         // What the writer has classified for the selection since.
         self.take_classified(false);
         let mut events = if batch.is_empty() {
@@ -1218,13 +1184,13 @@ impl Engine {
         // else: the detail's frame is with the client by then (decision 99).
         let published = events.iter().any(|e| matches!(e, Event::Frame(_)));
         if published {
-            self.overview_retry = None;
-        } else if self.overview_behind.is_none() && self.open.is_some() {
+            self.view.overview_retry = None;
+        } else if self.view.overview_behind.is_none() && self.open.is_some() {
             // A render of the batch's that failed owes the fitted frame still.
-            self.overview_behind = pending;
+            self.view.overview_behind = pending;
         }
-        let due = (self.overview_retry).is_none_or(|(_, at)| Instant::now() >= at);
-        if let Some(since) = self.overview_behind
+        let due = (self.view.overview_retry).is_none_or(|(_, at)| Instant::now() >= at);
+        if let Some(since) = self.view.overview_behind
             && !published
             && due
         {
@@ -1408,11 +1374,11 @@ impl Engine {
             });
         }
         // Told again, with no photo, so the next photo's placement is told too.
-        self.view_told = (self.view, None);
-        self.view_told_opening = false;
+        self.view.told = (self.view.zoom, None);
+        self.view.told_opening = false;
         events.push(Event::View(ViewState {
             through,
-            view: self.view,
+            view: self.view.zoom,
             placement: None,
         }));
         events.extend(self.selection_event(&events));
@@ -1539,9 +1505,9 @@ impl Engine {
                 // earlier in the batch taken in first.
                 Command::View(view) => {
                     self.follow_turn();
-                    self.view = view.normalized();
+                    self.view.zoom = view.normalized();
                     turn.viewed = Some(self.applied);
-                    self.view_asked = Some(self.applied);
+                    self.view.asked = Some(self.applied);
                     Ok(())
                 }
                 Command::Scopes(graphs) => {
@@ -1849,11 +1815,11 @@ impl Engine {
             && !turn.render
             && (self.open.as_ref()).is_some_and(|o| o.input.is_some())
         {
-            self.view_asked = None;
+            self.view.asked = None;
         }
         if turn.render {
             let rendered = self.render(since, dragging, &mut events);
-            self.answer_view(&rendered, &mut events, facts);
+            self.view.answer(&rendered, &mut events, facts);
             match rendered {
                 Ok(Some(frame)) => {
                     turn.published = true;
@@ -1873,7 +1839,7 @@ impl Engine {
         // Where the fitted frame follows the detail, its own frame samples it.
         if turn.resample
             && !turn.published
-            && self.overview_behind.is_none()
+            && self.view.overview_behind.is_none()
             && let Some(display) = &self.display
         {
             // The frame shown, measured under the picker's new region, where no new frame

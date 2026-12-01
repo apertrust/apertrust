@@ -18,11 +18,88 @@
 //! and its centre, placed on the open photo and told as [`Event::View`], followed through
 //! a turn of the photo, and the detail's region within what the GPU binds.
 
+use std::time::Instant;
+
 use apertrust_plugin::ImageDesc;
 
 use super::{Detail, Engine, Event, Frame, SessionError, ViewState};
 use crate::pipeline::{Limits, Plan, PlanError};
 use crate::view::{Placement, View};
+
+/// The view the session holds (decision 99): the zoom and its centre, what was last told of
+/// it, the `View` still to be answered, and the fitted frame that follows the detail.
+pub(super) struct State {
+    /// The view as asked, normalised: one per session, kept across photos. Its centre
+    /// takes the clamp to the photo it is placed on while that photo is live; an opening
+    /// photo's placement leaves it as asked ([`Engine::view_event`]).
+    pub(super) zoom: View,
+    /// `viewer.anticipate_move`: the zoomed view's margin.
+    pub(super) anticipate_move: f64,
+    /// The view and its placement last told as [`Event::View`], which the next is compared
+    /// with; the default view and none before any.
+    pub(super) told: (View, Option<Placement>),
+    /// Whether that placement is an opening photo's, which the view is told again without
+    /// where the photo fails to open or is left while it opens ([`Engine::view_event`]).
+    pub(super) told_opening: bool,
+    /// Why the last render stayed at Fit where the view asks for the detail, which the
+    /// `View` still to be answered is refused with.
+    pub(super) zoom_refused: Option<SessionError>,
+    /// The number of the last `View` no render has answered yet: one sent while the photo
+    /// opens is answered as it goes live ([`Self::answer`]).
+    pub(super) asked: Option<u64>,
+    /// Since when the fitted frame has followed the detail: a detail frame went out without
+    /// its overview, which a turn rendering nothing else renders, the first command it
+    /// answers reaching the session then; `None` while none follows.
+    pub(super) overview_behind: Option<Instant>,
+    /// After the fitted frame that followed failed to render: how many times in a row, and
+    /// when it is due again, [`STALE_FRAME_RETRY`] later, at most [`STALE_FRAME_TRIES`]
+    /// times; `None` while none failed.
+    ///
+    /// [`STALE_FRAME_RETRY`]: super::render::STALE_FRAME_RETRY
+    /// [`STALE_FRAME_TRIES`]: super::render::STALE_FRAME_TRIES
+    pub(super) overview_retry: Option<(u32, Instant)>,
+}
+
+impl State {
+    /// Fit, centred, nothing told yet, with `anticipate_move`'s margin.
+    pub(super) fn new(anticipate_move: f64) -> State {
+        State {
+            zoom: View::default(),
+            anticipate_move,
+            told: (View::default(), None),
+            told_opening: false,
+            zoom_refused: None,
+            asked: None,
+            overview_behind: None,
+            overview_retry: None,
+        }
+    }
+
+    /// After a render, `rendered`, the `View` still to be answered ([`Self::asked`]):
+    /// answered once a render published a frame or found the detail it asks for
+    /// refused, the refusal inserted at `facts`, where the render's path ends its
+    /// commands' failures and begins its facts (decision 99). A render that had nothing
+    /// to show, a photo still opening, leaves it to the next.
+    pub(super) fn answer(
+        &mut self,
+        rendered: &Result<Option<Frame>, SessionError>,
+        events: &mut Vec<Event>,
+        facts: usize,
+    ) {
+        let refused = self.zoom_refused.take();
+        if refused.is_none() && !matches!(rendered, Ok(Some(_))) {
+            return;
+        }
+        let Some(command) = self.asked.take() else {
+            return;
+        };
+        if let Some(error) = refused {
+            let error = Box::new(error);
+            let refused = Event::Failed(SessionError::Refused { command, error });
+            events.insert(facts.min(events.len()), refused);
+        }
+    }
+}
 
 /// What the live viewport of `viewport` bounds, over a raw uploaded as `sensor`, is
 /// planned within: `limits`, its budget less the colour pickers' buffers, which the plan's
@@ -107,39 +184,14 @@ pub(super) fn bound_detail(
 }
 
 impl Engine {
-    /// After a render, `rendered`, the `View` still to be answered ([`Self::view_asked`]):
-    /// answered once a render published a frame or found the detail it asks for
-    /// refused, the refusal inserted at `facts`, where the render's path ends its
-    /// commands' failures and begins its facts (decision 99). A render that had nothing
-    /// to show, a photo still opening, leaves it to the next.
-    pub(super) fn answer_view(
-        &mut self,
-        rendered: &Result<Option<Frame>, SessionError>,
-        events: &mut Vec<Event>,
-        facts: usize,
-    ) {
-        let refused = self.zoom_refused.take();
-        if refused.is_none() && !matches!(rendered, Ok(Some(_))) {
-            return;
-        }
-        let Some(command) = self.view_asked.take() else {
-            return;
-        };
-        if let Some(error) = refused {
-            let error = Box::new(error);
-            let refused = Event::Failed(SessionError::Refused { command, error });
-            events.insert(facts.min(events.len()), refused);
-        }
-    }
-
     /// The detail's region and scale the view asks of the open photo in the last bounds
     /// (decision 99; [`detail_region`]), placed on its extent as its values last reported
     /// it, or why none binds; `None` where it asks for Fit.
     pub(super) fn zoom_wanted(&self) -> Option<Result<([u32; 4], f64), String>> {
         let (open, bounds) = self.open.as_ref().zip(self.size)?;
-        let placed = crate::view::zoomed(open.extent, bounds, &self.view)?;
+        let placed = crate::view::zoomed(open.extent, bounds, &self.view.zoom)?;
         let kept = open.detail.as_ref();
-        let region = detail_region(kept, &placed, self.anticipate_move, &self.limits);
+        let region = detail_region(kept, &placed, self.view.anticipate_move, &self.limits);
         Some(region.map(|region| (region, placed.render)))
     }
 
@@ -172,32 +224,32 @@ impl Engine {
         self.follow_turn();
         let (view, placement) = match self.open.as_ref().zip(self.size) {
             Some((open, bounds)) => {
-                let clamped = crate::view::place(open.extent, bounds, &self.view);
+                let clamped = crate::view::place(open.extent, bounds, &self.view.zoom);
                 // Placed again from the centre as held, an `f32`, so the placement told is
                 // `place` of the view told and the next batch's, from the same centre, is
                 // the same, though the clamp's own centre rounds as it is held.
                 let view = View {
                     centre: clamped.centre,
-                    ..self.view
+                    ..self.view.zoom
                 };
                 (view, Some(crate::view::place(open.extent, bounds, &view)))
             }
-            None => (self.view, None),
+            None => (self.view.zoom, None),
         };
         let live = (self.open.as_ref()).is_some_and(|open| open.input.is_some());
         if live {
-            self.view = view;
-            self.view_told_opening = false;
+            self.view.zoom = view;
+            self.view.told_opening = false;
         }
-        let (told, told_placement) = self.view_told;
+        let (told, told_placement) = self.view.told;
         // An opening photo's placement told goes with it, where it fails to open or is
         // left while it opens: the view is told again with none.
-        let left = placement.is_none() && self.view_told_opening;
+        let left = placement.is_none() && self.view.told_opening;
         if view == told && (placement.is_none() || placement == told_placement) && !left {
             return None;
         }
-        self.view_told = (view, placement);
-        self.view_told_opening = placement.is_some() && !live;
+        self.view.told = (view, placement);
+        self.view.told_opening = placement.is_some() && !live;
         Some(Event::View(ViewState {
             through: self.applied,
             view,
@@ -217,10 +269,10 @@ impl Engine {
         // An opening photo's orientation, `Hide` hiding Orientation as it opens, is the one
         // it goes live in: no turn of the view, which a failed open leaves as asked.
         if now != open.oriented && open.input.is_some() {
-            let centre = crate::view::reoriented(self.view.centre, open.oriented, now);
-            self.view = View {
+            let centre = crate::view::reoriented(self.view.zoom.centre, open.oriented, now);
+            self.view.zoom = View {
                 centre,
-                ..self.view
+                ..self.view.zoom
             }
             .normalized();
         }
