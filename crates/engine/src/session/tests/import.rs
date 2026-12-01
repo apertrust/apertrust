@@ -841,7 +841,7 @@ fn a_watch_counts_each_card_in_until_it_stops() {
     let mounted = Arc::new(Mutex::new(vec![volume.clone()]));
     let mut driven = Driven::new(&[]);
     let reading = Arc::clone(&mounted);
-    driven.engine.card_reader = cards::Reader {
+    driven.engine.import.card_reader = cards::Reader {
         read: Arc::new(move || reading.lock().unwrap().clone()),
         period: Duration::from_millis(5),
         hold: None,
@@ -889,7 +889,7 @@ fn a_watch_counts_each_card_in_until_it_stops() {
     );
 
     driven.run([Command::Library(LibraryCommand::StopWatchingCards)]);
-    assert!(driven.engine.cards.is_none());
+    assert!(driven.engine.import.cards.is_none());
     mounted.lock().unwrap().push(volume);
     std::thread::sleep(Duration::from_millis(100));
     for item in driven.inbox.try_iter() {

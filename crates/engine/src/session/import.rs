@@ -29,9 +29,31 @@ use std::sync::{Arc, Mutex, PoisonError};
 use apertrust_library::import::source::Listed;
 use apertrust_library::ops::{self as library, LibraryCommand, LibraryEvent, Trees};
 
-use super::{Command, Engine, Event, import, thumbnail};
+use super::{Command, Engine, Event, cards, import, thumbnail};
 use crate::export_job::Numbering;
 use crate::jobs::{self, JobId, Queue};
+
+/// What the session holds of Import's source: the latest listing, the volumes' listing,
+/// the cards' watch, the places' subfolders and the import's preview, each job cancelled by
+/// the next of its kind; opens and closes of the library leave them.
+#[derive(Default)]
+pub(super) struct Sources {
+    /// The latest listing of Import's source, its jobs and its checks, which the next
+    /// `ListSource` or a `CancelListing` naming it cancels; opens and closes leave it.
+    pub(super) source: Option<SourceListing>,
+    /// The job listing the volumes mounted, which the next `ListVolumes` cancels.
+    pub(super) volumes: Option<JobId>,
+    /// The watch of the cards coming in, which the next `WatchCards` or a
+    /// `StopWatchingCards` ends.
+    pub(super) cards: Option<cards::Watch>,
+    /// How a watch reads the volumes: the system's, or a test's.
+    pub(super) card_reader: cards::Reader,
+    /// The job previewing an import, which the next `PreviewImport` cancels.
+    pub(super) preview: Option<JobId>,
+    /// The jobs listing a place's subfolders for the Import tool's Folders tree, each with
+    /// its folder, which a second ask for the folder or a `CancelListing` cancels.
+    pub(super) source_subfolders: Vec<(PathBuf, JobId)>,
+}
 
 /// The latest listing of Import's source, which the next `ListSource` or a
 /// `CancelListing` naming it cancels.
@@ -188,7 +210,7 @@ impl Engine {
                 Ok(())
             })
         });
-        self.source = Some(import::SourceListing {
+        self.import.source = Some(import::SourceListing {
             listing,
             job,
             check: None,
@@ -204,6 +226,7 @@ impl Engine {
     /// its job runs as it ends.
     pub(super) fn check_source(&mut self, listing: u64, trees: library::Trees) {
         let Some(source) = self
+            .import
             .source
             .as_mut()
             .filter(|source| source.listing == listing)
@@ -237,7 +260,7 @@ impl Engine {
                 Ok(())
             })
         });
-        if let Some(source) = self.source.as_mut() {
+        if let Some(source) = self.import.source.as_mut() {
             source.check = Some(job);
         }
     }
@@ -251,6 +274,7 @@ impl Engine {
     /// nothing.
     pub(super) fn source_thumbnails(&mut self, listing: u64, photos: Vec<PathBuf>, size: u32) {
         let Some(source) = self
+            .import
             .source
             .as_ref()
             .filter(|source| source.listing == listing)
@@ -275,7 +299,7 @@ impl Engine {
             }
         });
         let jobs = self.thumbnail_jobs(listing, wanted.collect(), size);
-        if let Some(source) = self.source.as_mut() {
+        if let Some(source) = self.import.source.as_mut() {
             let control = &self.jobs.control;
             source
                 .thumbnails
@@ -289,7 +313,7 @@ impl Engine {
     /// cancelled, as a `CancelListing` cancels it, answered by [`LibraryEvent::Volumes`],
     /// which carries no number.
     pub(super) fn list_volumes(&mut self) {
-        if let Some(older) = self.volumes.take() {
+        if let Some(older) = self.import.volumes.take() {
             self.jobs.control.cancel(older);
         }
         let outbox = self.jobs.outbox.clone();
@@ -302,7 +326,7 @@ impl Engine {
                 Ok(())
             })
         });
-        self.volumes = Some(job);
+        self.import.volumes = Some(job);
     }
 
     /// [`LibraryCommand::PreviewImport`], the command numbered [`Self::applied`] (decision
@@ -317,7 +341,7 @@ impl Engine {
         photos: library::ImportPhotos,
         settings: library::ImportSettings,
     ) {
-        if let Some(older) = self.import_preview.take() {
+        if let Some(older) = self.import.preview.take() {
             self.jobs.control.cancel(older);
         }
         let preview = self.applied;
@@ -340,7 +364,7 @@ impl Engine {
                 Ok(())
             })
         });
-        self.import_preview = Some(job);
+        self.import.preview = Some(job);
     }
 
     /// [`LibraryCommand::Import`], the command numbered [`Self::applied`] (decision 85): the
@@ -432,7 +456,7 @@ impl Engine {
     /// with a `..`. A second ask for the same folder cancels the first.
     pub(super) fn source_subfolders(&mut self, folder: PathBuf) {
         let control = &self.jobs.control;
-        self.source_subfolders.retain(|(asked, job)| {
+        self.import.source_subfolders.retain(|(asked, job)| {
             let running = control.state(*job).is_some();
             if running && *asked == folder {
                 control.cancel(*job);
@@ -459,13 +483,13 @@ impl Engine {
                 Ok(())
             })
         });
-        self.source_subfolders.push((folder, job));
+        self.import.source_subfolders.push((folder, job));
     }
 
     /// Cancels the latest listing of Import's source, its check and its photos'
     /// thumbnails, which then send nothing more.
     pub(super) fn drop_listing(&mut self) {
-        if let Some(source) = self.source.take() {
+        if let Some(source) = self.import.source.take() {
             let jobs = [source.job].into_iter().chain(source.check);
             for job in jobs.chain(source.thumbnails) {
                 self.jobs.control.cancel(job);

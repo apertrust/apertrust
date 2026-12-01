@@ -297,17 +297,17 @@ impl Engine {
     ///
     /// [`LibraryCommand::WatchCards`]: super::LibraryCommand::WatchCards
     pub(super) fn watch_cards(&mut self, trees: library::Trees) {
-        let was_in = (self.cards.as_ref()).map_or_else(Vec::new, cards::Watch::cards_in);
+        let was_in = (self.import.cards.as_ref()).map_or_else(Vec::new, cards::Watch::cards_in);
         self.stop_watching_cards();
-        let (inbox, reader) = (self.jobs.inbox.clone(), &self.card_reader);
-        self.cards = cards::Watch::start(self.applied, trees, reader, inbox, was_in);
+        let (inbox, reader) = (self.jobs.inbox.clone(), &self.import.card_reader);
+        self.import.cards = cards::Watch::start(self.applied, trees, reader, inbox, was_in);
     }
 
     /// [`LibraryCommand::StopWatchingCards`]: the watch ended, its counts cancelled.
     ///
     /// [`LibraryCommand::StopWatchingCards`]: super::LibraryCommand::StopWatchingCards
     pub(super) fn stop_watching_cards(&mut self) {
-        if let Some(watch) = self.cards.take() {
+        if let Some(watch) = self.import.cards.take() {
             watch.end(&self.jobs);
         }
     }
@@ -315,7 +315,7 @@ impl Engine {
     /// [`Inbox::Cards`]: the cards the watch numbered `watch` found come in or gone, for
     /// the watch now alone ([`cards::Watch::changed`]).
     pub(super) fn cards_changed(&mut self, watch: u64, changes: library::CardChanges) {
-        if let Some(cards) = self.cards.as_mut() {
+        if let Some(cards) = self.import.cards.as_mut() {
             cards.changed(watch, changes, &mut self.jobs, &self.fingerprints);
         }
     }
