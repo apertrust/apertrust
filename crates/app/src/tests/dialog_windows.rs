@@ -866,9 +866,9 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     harness.step();
     let d = harness.state();
     assert!(d.shell.browser.square_thumbnails);
-    assert!(!d.shell.tab_names);
+    assert!(!d.shell.workspace.tab_names);
     assert!(!d.shell.wheel_scrolls_panel);
-    assert!(d.shell.single_tool);
+    assert!(d.shell.workspace.single_tool);
     assert!(!apertrust_ui::components::wheel_scrolls_panel(&harness.ctx));
     assert_eq!(d.keeper.engine().budget, 4096 << 20);
     assert_eq!(d.keeper.page(), apertrust_base::settings::Page::Photos);

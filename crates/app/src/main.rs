@@ -110,7 +110,7 @@ mod viewport;
 mod window;
 mod zoom;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -778,34 +778,9 @@ struct Shell {
     /// The tools' presets' folder and the preset each last had applied or saved this run
     /// (decision 106).
     presets: presets::Presets,
-    /// The workspaces read as the app started, which View › Workspace lists (decision 96).
-    workspaces: layout::Workspaces,
-    /// The workspace the Tools panel shows, its layout worked out as it was read
+    /// The workspace as the Tools panel shows it, its tabs, Find Tool… and its sections
     /// (decision 96).
-    workspace: layout::Workspace,
-    /// The workspace settings keep, `workspace`, as read: one with no workspace stays
-    /// until another is chosen.
-    kept_workspace: String,
-    /// The workspaces' files: each move written once the layout has stood still, at once
-    /// on a switch and on exit (decision 96).
-    workspace_files: layout::Files,
-    /// The headers the last frame drew, by their tools: the one with the focus as an
-    /// action runs is the one the layout's actions act on (decisions 83 and 96,
-    /// [`Shell::focused_section`]).
-    headers: Vec<(&'static str, egui::Id)>,
-    /// What the last move says to screen readers ("Exposure pinned in Adjust").
-    announced: String,
-    /// What the polite live region in the Tools panel says now, and what it says next, a
-    /// message a frame, so two moves in one frame are each heard ([`Shell::announce`]).
-    said: String,
-    to_say: VecDeque<String>,
-    /// The workspaces whose file a write found a newer build's while another was shown:
-    /// said as each is shown again (decision 96).
-    newer_found: BTreeSet<String>,
-    /// Whether the workspace shown keeps no change, its file a newer build's, is to be said
-    /// at the next frame, the first time this run ([`Shell::warn_newer`]): one of those just
-    /// shown again, or one a move was made in; never once another is shown.
-    newer_shown: bool,
+    workspace: shell::workspace::WorkspaceView,
     /// The Toolbar's customise mode's draft, while the mode is on (decision 92).
     customising: Option<customise::CustomiseToolbar>,
     /// The task open inside the main window, one at a time (decision 114;
@@ -842,54 +817,12 @@ struct Shell {
     sheet_order: ButtonOrder,
     /// Where the customise menu open adds an item, by its place in the draft.
     adding_at: usize,
-    /// The tab whose icon takes the focus at the next frame: where a section went.
-    focus_tab: Option<usize>,
-    /// The tool whose header takes the focus once drawn: the one after a hidden tool's in
-    /// its tab, else the one before it; or a tool pinned or unpinned, in its new list.
-    focus_section: Option<&'static str>,
-    /// The header a move handed the focus to, by its tool, scrolled into view as the next
-    /// frame draws it: its list may have it out of sight, as an unpinned tool's at the top
-    /// of a list scrolled down.
-    reveal_header: Option<(&'static str, egui::Id)>,
-    /// The workspaces whose file a newer Apertrust wrote that a move has warned of this run,
-    /// once each.
-    newer_warned: BTreeSet<String>,
-    /// Whether the Tools panel says the workspace shown keeps no change, its file a newer
-    /// Apertrust's: from the first move in it this run until another is shown.
-    newer_warning: bool,
-    /// Whether `--conf` sets `workspace` for this run, so View › Workspace's items are
-    /// disabled, saying why, as the settings store refuses the change (decision 43).
-    workspace_given: bool,
-    /// Whether `--conf` sets `tools_panel.show_hidden` for this run, so Show Hidden Tools
-    /// is disabled, saying why, as the settings store refuses the change (decision 43).
-    show_hidden_given: bool,
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
     /// positions are disabled, saying why, as the settings store refuses the change.
     panel_position_given: bool,
-    /// The tab shown, by its place among the workspace's; while the Hidden tab is chosen,
-    /// the tab shown before it, shown again as it goes.
-    panel_tab: usize,
-    /// Whether the Hidden tab is the tab shown, while it shows (decision 96).
-    hidden_chosen: bool,
-    /// Show Hidden Tools: the Hidden tab shown last, kept app-wide
-    /// (`tools_panel.show_hidden`).
-    show_hidden: bool,
-    /// Whether the Hidden tab shows for the moment while Show Hidden Tools is off, where
-    /// something revealed a hidden tool there; until another tab is chosen.
-    hidden_for_now: bool,
-    /// Find Tool…'s search while it is open (decision 96): its field in the tab bar's
-    /// place and the tools found in the tab shown's, which stays as it was beneath.
-    find: Option<find::Search>,
-    tab_names: bool,
     /// Whether the mouse wheel scrolls the Tools panel, a row taking it only with Ctrl,
     /// Option on the Mac; off, a row under the pointer takes it plain.
     wheel_scrolls_panel: bool,
-    /// Whether opening a processing tool's section closes the tab shown's other processing
-    /// tools' sections, Open one processing tool at a time ([`Shell::open_section`]).
-    single_tool: bool,
-    /// The sections another's opening, or a reveal, closed since the app last looked
-    /// ([`Shell::closed_picker`]), for their pickers to turn off as their own close does.
-    closed: Vec<&'static str>,
     /// The Tools panel's width as the user dragged it, in points; None for the theme's.
     /// Kept while a narrower window shows the panel narrower ([`panel_widths`]).
     panel_width: Option<f32>,
@@ -1014,11 +947,6 @@ struct Shell {
     system_locale: Locale,
     /// Each action's keys: the platform's defaults, with the user's from settings.
     keymap: Keymap,
-    /// The sections the user opened or closed in Edit, by id.
-    sections: BTreeMap<String, bool>,
-    /// The tool whose section a History line opened, scrolled to as its tab next shows
-    /// ([`Shell::reveal`]).
-    reveal: Option<&'static str>,
     /// The cursor chosen, each group's active one and A held (decision 104): Select at
     /// every start, never saved; a picker cursor chosen exactly while its picker is on.
     cursors: cursors::Mode,
@@ -1030,9 +958,6 @@ struct Shell {
     /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
     /// peek), whose picks wait for it, kept up to date as `pick_why` is.
     pick_hidden: Option<&'static str>,
-    /// Whether a widget had the keys as the last frame ended, whose Escape this frame's is
-    /// ([`Shell::find_keys`]).
-    escape_kept: bool,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -1062,8 +987,6 @@ impl Shell {
         for warning in warnings {
             tracing::warn!(target: "settings", "{warning}");
         }
-        let workspace = layout::Workspace::builtin_default();
-        let panel_tab = workspace.opening();
         let locale = settings
             .locale
             .filter(|l| offered(*l, cfg!(debug_assertions)))
@@ -1071,16 +994,7 @@ impl Shell {
         Shell {
             view: View::Edit,
             presets: presets::Presets::default(),
-            workspaces: layout::Workspaces::builtin(),
-            workspace,
-            kept_workspace: settings.workspace.clone(),
-            workspace_files: layout::Files::nowhere(),
-            headers: Vec::new(),
-            announced: String::new(),
-            said: String::new(),
-            to_say: VecDeque::new(),
-            newer_found: BTreeSet::new(),
-            newer_shown: false,
+            workspace: shell::workspace::WorkspaceView::new(settings),
             customising: None,
             inside: None,
             import_opens: settings.import_opens,
@@ -1095,23 +1009,8 @@ impl Shell {
             landed: HashMap::new(),
             sheet_order: task::order(linux_desktop().as_deref()),
             adding_at: 0,
-            focus_tab: None,
-            focus_section: None,
-            reveal_header: None,
-            newer_warned: BTreeSet::new(),
-            newer_warning: false,
-            workspace_given: false,
-            show_hidden_given: false,
             panel_position_given: false,
-            panel_tab,
-            hidden_chosen: false,
-            show_hidden: settings.show_hidden,
-            hidden_for_now: false,
-            find: None,
-            tab_names: settings.tab_names,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
-            single_tool: settings.single_tool,
-            closed: Vec::new(),
             panel_width: settings.panel_width,
             panel_position: settings.panel_position,
             guides: false,
@@ -1160,13 +1059,10 @@ impl Shell {
             kept_locale: settings.locale,
             system_locale: system,
             keymap,
-            sections: settings.edit.sections.clone(),
-            reveal: None,
             cursors: cursors::Mode::new(),
             pick_why: None,
             pick_photo: None,
             pick_hidden: None,
-            escape_kept: false,
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
@@ -1192,17 +1088,17 @@ impl Shell {
             settings_window: self.settings_window,
             jobs_window: self.jobs_window,
             log: self.log.clone(),
-            tab_names: self.tab_names,
+            tab_names: self.workspace.tab_names,
             wheel_scrolls_panel: self.wheel_scrolls_panel,
-            single_tool: self.single_tool,
-            show_hidden: self.show_hidden,
+            single_tool: self.workspace.single_tool,
+            show_hidden: self.workspace.show_hidden,
             panel_position: self.panel_position,
             panel_width: self.panel_width,
             viewer: self.viewer,
             guides: self.guide,
-            workspace: self.kept_workspace.clone(),
+            workspace: self.workspace.kept.clone(),
             edit: settings::ViewState {
-                sections: self.sections.clone(),
+                sections: self.workspace.sections.clone(),
                 groups: self.groups.clone(),
             },
             scopes: self.scopes,
@@ -1266,12 +1162,13 @@ impl Shell {
             recents,
             // While Find Tool… is open, the tabs give way to its field: their keys and Tools
             // Panel Tab's items do nothing.
-            tabs: match self.find {
+            tabs: match self.workspace.find {
                 Some(_) => [false; layout::MOST_TABS],
-                None => self.workspace.enabled(),
+                None => self.workspace.shown.enabled(),
             },
-            hidden_tab: (self.find.is_none() && self.hidden_shown()).then_some(self.hidden_chosen),
-            show_hidden: self.show_hidden,
+            hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
+                .then_some(self.workspace.hidden_chosen),
+            show_hidden: self.workspace.show_hidden,
             scale: ctx.zoom_factor(),
             zoom_in: self.zoom_to_step(zoom::ZoomStep::In).is_some(),
             zoom_out: self.zoom_to_step(zoom::ZoomStep::Out).is_some(),
@@ -1291,15 +1188,15 @@ impl Shell {
             toolbar_labels: self.labels_shown(),
             toolbar_kept: match &self.customising {
                 Some(draft) => draft.resettable(),
-                None => self.workspace.keeps_toolbar(),
+                None => self.workspace.shown.keeps_toolbar(),
             },
             customising: self.customising.is_some(),
             toolbar_place: (self.customising.as_ref())
                 .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
-            panel_tab: self.panel_tab,
-            workspace: actions::workspace(&self.workspace.id),
-            workspace_given: self.workspace_given,
-            show_hidden_given: self.show_hidden_given,
+            panel_tab: self.workspace.panel_tab,
+            workspace: actions::workspace(&self.workspace.shown.id),
+            workspace_given: self.workspace.given,
+            show_hidden_given: self.workspace.show_hidden_given,
             panel_position: self.panel_position,
             panel_position_given: self.panel_position_given,
             section: self
@@ -1316,7 +1213,7 @@ impl Shell {
             guides: self.guides,
             guide: self.guide.kind,
             guide_flip: self.guide.flip,
-            escape_kept: self.escape_kept,
+            escape_kept: self.workspace.escape_kept,
         }
     }
 
@@ -1488,9 +1385,9 @@ impl Shell {
                 if let Some(id) = actions::next_region(regions, &focusable(ctx), focused, forward) {
                     ctx.memory_mut(|m| m.request_focus(id));
                     // The focus a move asked for earlier in the frame gives way to it.
-                    self.focus_section = None;
-                    self.reveal_header = None;
-                    self.focus_tab = None;
+                    self.workspace.focus_section = None;
+                    self.workspace.reveal_header = None;
+                    self.workspace.focus_tab = None;
                 }
             }
             Intent::FullScreen => {
@@ -1594,10 +1491,10 @@ impl Shell {
             }
         }
         self.toolbar_labels = settings.toolbar_labels;
-        self.tab_names = settings.tab_names;
+        self.workspace.tab_names = settings.tab_names;
         self.wheel_scrolls_panel = settings.wheel_scrolls_panel;
         apertrust_ui::components::set_wheel_scrolls_panel(ctx, self.wheel_scrolls_panel);
-        self.single_tool = settings.single_tool;
+        self.workspace.single_tool = settings.single_tool;
         self.browser.square_thumbnails = settings.browser.square_thumbnails;
         self.log.keep = settings.log.keep;
         self.log.domains.clone_from(&settings.log.domains);
@@ -1813,7 +1710,19 @@ impl App {
         // Collections comes into sight.
         let mut recents = recents;
         recents.check();
+        let base = Shell::new(&settings, system_locale(), cc.egui_ctx.os());
         let mut shell = Shell {
+            workspace: shell::workspace::WorkspaceView {
+                workspaces,
+                files: folder.map_or_else(layout::Files::nowhere, |folder| {
+                    // A newer build's file found while the window rests: a frame to say so.
+                    let ctx = cc.egui_ctx.clone();
+                    layout::Files::waking(folder, move || ctx.request_repaint())
+                }),
+                given: keeper.overridden(&settings::registry::WORKSPACE),
+                show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
+                ..base.workspace
+            },
             overwrite: alerts::Question::overwrite(
                 settings.ask_before_overwrite,
                 keeper.overridden(ask),
@@ -1823,15 +1732,7 @@ impl App {
                 keeper.overridden(discard),
             ),
             recents,
-            workspaces,
             presets,
-            workspace_files: folder.map_or_else(layout::Files::nowhere, |folder| {
-                // A newer build's file found while the window rests: a frame to say so.
-                let ctx = cc.egui_ctx.clone();
-                layout::Files::waking(folder, move || ctx.request_repaint())
-            }),
-            workspace_given: keeper.overridden(&settings::registry::WORKSPACE),
-            show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
             import_given: (apertrust_library::import::settings::registry::ALL.iter())
@@ -1843,7 +1744,7 @@ impl App {
                 .filter(|declared| keeper.overridden(*declared))
                 .map(|declared| declared.id().to_owned())
                 .collect(),
-            ..Shell::new(&settings, system_locale(), cc.egui_ctx.os())
+            ..base
         };
         // On the tab last shown in it, which the recents' `state.toml` keeps.
         shell.open_workspace(workspace);
@@ -4026,7 +3927,7 @@ impl App {
                     ..head
                 },
                 shown: self.export_shown(),
-                reveal: revealed && self.shell.reveal == Some(export::ID),
+                reveal: revealed && self.shell.workspace.reveal == Some(export::ID),
             }),
         };
         let recent = if collections {
@@ -4102,7 +4003,7 @@ impl App {
             &mut others,
         );
         if revealed {
-            self.shell.reveal = None;
+            self.shell.workspace.reveal = None;
         }
         for change in tab.scopes {
             self.shell.scopes_change(change);
@@ -5801,7 +5702,7 @@ impl eframe::App for App {
         apertrust_display::end_window_shadow();
         self.keeper.flush();
         // The moves made since the workspace's file was last written (decision 96).
-        self.shell.workspace_files.flush();
+        self.shell.workspace.files.flush();
         // What was open last, with the folder and photo active in it, for the next start;
         // as it was while it still reopens.
         keep_at_exit(
@@ -6377,7 +6278,7 @@ fn edit_tab(
     };
     // History alone in its tab, its header staying at the tab's top; found alone by Find
     // Tool…, it is listed as any tool found is.
-    if shell.find.is_none() && shell.shown_tab().is_some_and(history_alone) {
+    if shell.workspace.find.is_none() && shell.shown_tab().is_some_and(history_alone) {
         let mut history = history::HistoryTool { alone: true };
         let definition = &history::declared().tool;
         let head = shell.head(ui.ctx(), definition, state, peek);
@@ -6905,7 +6806,7 @@ fn panel_body(
         }
         // The section revealed, by a History line, View › Collections or Add Tool ▸, its
         // header at the top; Export scrolls itself ([`photos_tool`]).
-        if id != export::ID && shell.revealing() && shell.reveal == Some(id) {
+        if id != export::ID && shell.revealing() && shell.workspace.reveal == Some(id) {
             let x = ui.max_rect().x_range();
             let section = egui::Rect::from_x_y_ranges(x, top..=ui.cursor().top());
             ui.scroll_to_rect(section, Some(egui::Align::TOP));
@@ -6913,9 +6814,9 @@ fn panel_body(
     };
     // The header a move handed the focus to, drawn in `list`, scrolled into view in its
     // list's scroll area, at once, as a screen reader's Scroll Into View is
-    // ([`Shell::reveal_header`]).
+    // ([`WorkspaceView::reveal_header`]).
     let reveal = |ui: &egui::Ui, list: &[&'static str]| {
-        let Some((tool, header)) = shell.reveal_header else {
+        let Some((tool, header)) = shell.workspace.reveal_header else {
             return;
         };
         if list.contains(&tool)
@@ -6926,7 +6827,7 @@ fn panel_body(
     };
     let mut body = PanelBody::new();
     // The tools found scroll apart, so the tab keeps its place for when the search closes.
-    if shell.find.is_some() {
+    if shell.workspace.find.is_some() {
         body = body.scroll_id(find::FOUND);
     }
     if !tab.pinned.is_empty() {
@@ -6938,7 +6839,7 @@ fn panel_body(
         });
     }
     body.show(ui, |ui| {
-        match &shell.find {
+        match &shell.workspace.find {
             // Nothing listed until something is typed, then what matched, or that nothing did.
             Some(search) if !search.typed() => {
                 centred_note(ui, &tr(ui.ctx(), "find-tool-hint"), true);
@@ -6968,7 +6869,7 @@ fn panel_body(
 /// for the tab shown on a right-click (decision 96); never Find Tool…'s list's.
 fn space_menu(ui: &mut egui::Ui, shell: &Shell) {
     let space = ui.scope_id().with("space below");
-    if shell.find.is_none()
+    if shell.workspace.find.is_none()
         && let Some(at) = components::space_below(ui, space)
     {
         shell.open_tab_menu(ui.ctx(), None, at, None);
@@ -7033,7 +6934,7 @@ fn keep(shell: &mut Shell, keeper: &mut Keeper, ctx: &egui::Context, placed: boo
     // The workspace's file, once its layout has stood still, and what its writer found
     // (decision 96).
     shell.follow_files(ctx);
-    if let Some(wait) = shell.workspace_files.poll(Instant::now()) {
+    if let Some(wait) = shell.workspace.files.poll(Instant::now()) {
         ctx.request_repaint_after(wait);
     }
 }

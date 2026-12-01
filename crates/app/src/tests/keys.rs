@@ -517,13 +517,13 @@ fn help_opens_about_and_its_pages_go_one_step_in_and_back() {
 fn ctrl_1_to_5_choose_the_tools_panel_s_tabs() {
     let mut harness = bench(OperatingSystem::Windows);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
     let keys = [Key::Num2, Key::Num4, Key::Num5];
     let names = ["Adjust", "Geometry", "Effects"];
     for (tab, (key, name)) in [1, 3, 4].into_iter().zip(keys.into_iter().zip(names)) {
         harness.key_press_modifiers(Modifiers::COMMAND, key);
         harness.run();
-        assert_eq!(harness.state().shell.panel_tab, tab);
+        assert_eq!(harness.state().shell.workspace.panel_tab, tab);
         let node = harness.get_by_role_and_label(Role::Tab, name);
         let selected = node.accesskit_node().toggled();
         assert_eq!(selected, Some(egui::accesskit::Toggled::True), "{name}");
@@ -533,20 +533,20 @@ fn ctrl_1_to_5_choose_the_tools_panel_s_tabs() {
     assert!(detail.accesskit_node().is_disabled());
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num3);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, 4);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 4);
     // The Photos tab is the first: chosen by Ctrl+1, and not drawn disabled.
     let photos = harness.get_by_role_and_label(Role::Tab, "Photos");
     assert!(!photos.accesskit_node().is_disabled());
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
     // A click on a tab runs the same action.
     harness.get_by_role_and_label(Role::Tab, "Geometry").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, 3);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 3);
     harness.get_by_role_and_label(Role::Tab, "Photos").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
 }
 
 /// Raw and History, the sixth and seventh tabs, have their actions, `panel-tab-6` and
@@ -559,7 +559,7 @@ fn the_history_tab_is_chosen_by_its_action_its_click_and_a_key_given_it() {
     harness.run();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num6);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
     assert!(harness.state().pressed.is_empty());
     // At the panel's usual width History folds into », whose item chooses it.
     harness.get_by_label("More tabs").click();
@@ -568,21 +568,21 @@ fn the_history_tab_is_chosen_by_its_action_its_click_and_a_key_given_it() {
         .get_by_role_and_label(Role::MenuItem, "History")
         .click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     assert!(harness.state().pressed.is_empty());
     // So does Raw, which folds with it.
     harness.get_by_label("More tabs").click();
     harness.run();
     harness.get_by_role_and_label(Role::MenuItem, "Raw").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, 5);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 5);
     // Wide enough for every tab, a click on it.
-    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.state_mut().shell.workspace.panel_tab = ADJUST;
     harness.state_mut().shell.panel_width = Some(560.0);
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "History").click();
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
 
     let given = |key: &str| Settings {
         keys: BTreeMap::from([("panel-tab-7".to_owned(), vec![key.to_owned()])]),
@@ -601,7 +601,7 @@ fn the_history_tab_is_chosen_by_its_action_its_click_and_a_key_given_it() {
     harness.key_press_modifiers(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Y);
     harness.run();
     assert_eq!(harness.state().pressed, [ActionId::PANEL_TABS[6]]);
-    assert_eq!(harness.state().shell.panel_tab, HISTORY);
+    assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
 }
 
 #[test]
@@ -734,17 +734,17 @@ fn type_l(harness: &mut Harness<'_, Bench>, typed: &str) {
 fn a_plain_letter_runs_unless_its_press_typed_another_key_s_character() {
     let mut harness = bench(OperatingSystem::Windows);
     // L chooses Collections' tab from another.
-    harness.state_mut().shell.panel_tab = ADJUST;
+    harness.state_mut().shell.workspace.panel_tab = ADJUST;
     harness.run();
     // AltGr+L types ł on a Polish keyboard, and arrives as L.
     type_l(&mut harness, "ł");
     assert!(harness.state().pressed.is_empty());
-    assert_eq!(harness.state().shell.panel_tab, ADJUST);
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
     // Д is the Ukrainian layout's own letter on the L key.
     type_l(&mut harness, "д");
     assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS]);
-    assert_eq!(harness.state().shell.panel_tab, COLLECTIONS);
-    harness.state_mut().shell.panel_tab = ADJUST;
+    assert_eq!(harness.state().shell.workspace.panel_tab, COLLECTIONS);
+    harness.state_mut().shell.workspace.panel_tab = ADJUST;
     type_l(&mut harness, "l");
     assert_eq!(harness.state().pressed, vec![ActionId::SHOW_COLLECTIONS; 2]);
 }
@@ -756,7 +756,7 @@ fn a_digit_under_a_symbol_still_chooses_its_tab_but_a_letter_under_one_does_not_
     // French AZERTY types ' on the 4 key.
     press(&harness, Modifiers::COMMAND, Key::Quote, Key::Num4);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, 3);
+    assert_eq!(harness.state().shell.workspace.panel_tab, 3);
     // Dvorak types ' where QWERTY has Q: Ctrl+' is not Ctrl+Q.
     press(&harness, Modifiers::COMMAND, Key::Quote, Key::Q);
     harness.run();
@@ -765,7 +765,7 @@ fn a_digit_under_a_symbol_still_chooses_its_tab_but_a_letter_under_one_does_not_
     // Photos tab's, and never zooms.
     press(&harness, Modifiers::COMMAND, Key::Plus, Key::Num1);
     harness.run();
-    assert_eq!(harness.state().shell.panel_tab, PHOTOS);
+    assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
     assert_eq!(
         harness.state().pressed.last(),
         Some(&ActionId::PANEL_TABS[0])

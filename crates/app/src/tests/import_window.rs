@@ -16,6 +16,8 @@
 
 //! Import's window, and Import inside the main window.
 
+use std::collections::BTreeSet;
+
 use super::*;
 
 /// A stub task (decisions 86, 113 and 114): three photos of a card and, in its column, a
@@ -234,7 +236,7 @@ fn under_the_import_window_the_main_window_rests_as_under_any_modal_dialog() {
     assert!(harness.state().host.0.borrow().dialog.is_some(), "open");
     let guides = harness.get_by_role_and_label(Role::Button, "Guides");
     assert!(guides.accesskit_node().is_disabled());
-    let tab = harness.state().shell.panel_tab;
+    let tab = harness.state().shell.workspace.panel_tab;
     for (modifiers, key) in [
         (Modifiers::NONE, Key::G),
         (Modifiers::COMMAND, Key::Num1),
@@ -245,7 +247,7 @@ fn under_the_import_window_the_main_window_rests_as_under_any_modal_dialog() {
         harness.run();
     }
     assert!(!harness.state().shell.guides);
-    assert_eq!(harness.state().shell.panel_tab, tab);
+    assert_eq!(harness.state().shell.workspace.panel_tab, tab);
     let pressed = &harness.state().pressed;
     assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
     assert_eq!(
@@ -292,7 +294,7 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
     for labels in [true, false] {
         let mut harness = bench(OperatingSystem::Mac);
         harness.state_mut().shell.toolbar_labels = labels;
-        harness.state_mut().shell.panel_tab = PHOTOS;
+        harness.state_mut().shell.workspace.panel_tab = PHOTOS;
         harness.run_steps(2);
         assert!(dots(&harness).is_empty(), "{labels}");
         let mut cards = import::cards::Cards::default();
@@ -736,7 +738,7 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
     );
     assert_eq!(harness.state().commands.len(), commands);
     assert_eq!(harness.state().pressed.len(), pressed);
-    let tab = harness.state().shell.panel_tab;
+    let tab = harness.state().shell.workspace.panel_tab;
     for (modifiers, key) in [
         (Modifiers::NONE, Key::G),
         (Modifiers::COMMAND, Key::Num1),
@@ -747,7 +749,7 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
         harness.run();
     }
     assert!(!harness.state().shell.guides);
-    assert_eq!(harness.state().shell.panel_tab, tab);
+    assert_eq!(harness.state().shell.workspace.panel_tab, tab);
     let pressed = &harness.state().pressed;
     assert!(!pressed.contains(&ActionId::EXPORT), "{pressed:?}");
     assert!(!pressed.contains(&ActionId::IMPORT), "{pressed:?}");

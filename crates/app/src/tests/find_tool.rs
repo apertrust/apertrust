@@ -128,7 +128,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "Effects").click();
     harness.run();
-    let effects = harness.state().shell.panel_tab;
+    let effects = harness.state().shell.workspace.panel_tab;
     harness.get_by_role_and_label(Role::Button, "Vignetting");
 
     harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::F);
@@ -164,20 +164,20 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
     // Escape closes the search at once, giving back the tab shown before.
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.state().shell.find.is_none());
+    assert!(harness.state().shell.workspace.find.is_none());
     assert!(harness.query_by_role(Role::SearchInput).is_none());
     let tab = harness.get_by_role_and_label(Role::Tab, "Effects");
     assert_eq!(tab.accesskit_node().toggled(), Some(Toggled::True));
-    assert_eq!(harness.state().shell.panel_tab, effects);
+    assert_eq!(harness.state().shell.workspace.panel_tab, effects);
     harness.get_by_role_and_label(Role::Button, "Vignetting");
 
     // Cmd+Shift+F again closes it, from its own field too.
     harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::F);
     harness.run();
-    assert!(harness.state().shell.find.is_some());
+    assert!(harness.state().shell.workspace.find.is_some());
     harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::F);
     harness.run();
-    assert!(harness.state().shell.find.is_none());
+    assert!(harness.state().shell.workspace.find.is_none());
     harness.get_by_role_and_label(Role::Tab, "Effects");
 }
 
@@ -190,7 +190,7 @@ fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
     let mut harness = find_panel(&folder, egui::vec2(560.0, 900.0), Builtin::Dark);
     let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
-    assert!(harness.state().shell.workspace.hides("vignette"));
+    assert!(harness.state().shell.workspace.shown.hides("vignette"));
     harness.state_mut().shell.toggle_find();
     harness.run();
     find_field(&harness).type_text("vignetting");
@@ -269,8 +269,16 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
     // Opened in the search alone: closed, the tab's sections are as they were.
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.state().shell.find.is_none());
-    assert_eq!(harness.state().shell.sections.get("channelmixerrgb"), None);
+    assert!(harness.state().shell.workspace.find.is_none());
+    assert_eq!(
+        harness
+            .state()
+            .shell
+            .workspace
+            .sections
+            .get("channelmixerrgb"),
+        None
+    );
 }
 
 /// View › Collections while Find Tool… is open closes the search, its tab chosen, so
@@ -291,7 +299,7 @@ fn view_collections_closes_the_search() {
         .shell
         .run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
     harness.run();
-    assert!(harness.state().shell.find.is_none());
+    assert!(harness.state().shell.workspace.find.is_none());
     let photos = harness.get_by_role_and_label(Role::Tab, "Photos");
     assert_eq!(photos.accesskit_node().toggled(), Some(Toggled::True));
     harness.key_press(Key::Escape);
@@ -315,7 +323,7 @@ fn escape_closes_what_has_the_keys_before_the_search() {
     mirror.apply(Event::Values(photo_values(0.0, 2)));
     harness.state_mut().shell.toggle_find();
     harness.run();
-    let open = |harness: &Harness<'_, Editing>| harness.state().shell.find.is_some();
+    let open = |harness: &Harness<'_, Editing>| harness.state().shell.workspace.find.is_some();
 
     // A found tool's list: Highlight reconstruction's Method, opened from the field.
     find_field(&harness).type_text("highlight");
@@ -396,7 +404,15 @@ fn the_tools_found_scroll_apart_from_the_tab() {
     harness.run();
     find_field(&harness).type_text("o");
     harness.run();
-    let first = harness.state().shell.find.as_ref().unwrap().found().order[0];
+    let first = harness
+        .state()
+        .shell
+        .workspace
+        .find
+        .as_ref()
+        .unwrap()
+        .found()
+        .order[0];
     let first = tr(&harness.ctx, &tool_panel::title_message(first));
     let before = top(&harness, &first);
     harness.get_by_role_and_label(Role::Button, &first).hover();
@@ -417,7 +433,7 @@ fn the_tools_found_scroll_apart_from_the_tab() {
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.state().shell.find.is_none());
+    assert!(harness.state().shell.workspace.find.is_none());
     assert_eq!(top(&harness, "Exposure"), exposure);
 }
 
@@ -435,6 +451,7 @@ fn the_keys_scroll_the_header_focused_into_view() {
     let found = harness
         .state()
         .shell
+        .workspace
         .find
         .as_ref()
         .unwrap()
@@ -475,7 +492,15 @@ fn down_twice_in_a_row_goes_to_the_second_tool_found() {
     harness.run();
     find_field(&harness).type_text("o");
     harness.run();
-    let order = &harness.state().shell.find.as_ref().unwrap().found().order;
+    let order = &harness
+        .state()
+        .shell
+        .workspace
+        .find
+        .as_ref()
+        .unwrap()
+        .found()
+        .order;
     let (first, second) = (
         tool_panel::title_message(order[0]),
         tool_panel::title_message(order[1]),
@@ -521,7 +546,15 @@ fn down_from_the_field_scrolls_the_first_header_back_into_view() {
     harness.run();
     find_field(&harness).type_text("o");
     harness.run();
-    let first = harness.state().shell.find.as_ref().unwrap().found().order[0];
+    let first = harness
+        .state()
+        .shell
+        .workspace
+        .find
+        .as_ref()
+        .unwrap()
+        .found()
+        .order[0];
     let first = tr(&harness.ctx, &tool_panel::title_message(first));
     let below = find_field(&harness).rect().bottom();
     harness.get_by_role_and_label(Role::Button, &first).hover();
@@ -576,7 +609,10 @@ fn down_as_the_text_is_deleted_keeps_the_focus_in_the_field() {
     harness.step();
     harness.run();
     let shell = &harness.state().shell;
-    assert_eq!(shell.find.as_ref().map(|s| s.text.as_str()), Some(""));
+    assert_eq!(
+        shell.workspace.find.as_ref().map(|s| s.text.as_str()),
+        Some("")
+    );
     assert!(find_field(&harness).is_focused());
     // The text unchanged, ↓ goes to the first tool found.
     find_field(&harness).type_text("colour");
@@ -645,12 +681,15 @@ fn find_tool_forgets_the_focused_header() {
     assert_eq!(shell.focused_section(&ctx), None);
     let state = shell.state(&ctx, false, false);
     shell.run(ActionId::SECTION_HIDE, &state, &ctx, &[]);
-    assert!(!shell.workspace.hides("grain"));
+    assert!(!shell.workspace.shown.hides("grain"));
     // A tool found, its header drawn, then the search closed: forgotten too.
     let shell = &mut harness.state_mut().shell;
-    shell.headers.push(("grain", egui::Id::unique("grain")));
+    shell
+        .workspace
+        .headers
+        .push(("grain", egui::Id::unique("grain")));
     shell.toggle_find();
-    assert!(shell.headers.is_empty());
+    assert!(shell.workspace.headers.is_empty());
 }
 
 /// A paste over the text and Return in one frame open the first tool the pasted text
@@ -680,7 +719,7 @@ fn a_paste_and_return_together_open_the_first_the_paste_finds() {
     harness.run();
     let shell = &harness.state().shell;
     assert_eq!(
-        shell.find.as_ref().map(|s| s.text.as_str()),
+        shell.workspace.find.as_ref().map(|s| s.text.as_str()),
         Some("exposure")
     );
     assert!(shell.section_open(processing("exposure")));
@@ -743,7 +782,7 @@ fn escape_right_after_a_click_outside_the_panel_keeps_the_search() {
     harness.step();
     harness.key_press(Key::Escape);
     harness.step();
-    assert!(harness.state().shell.find.is_some());
+    assert!(harness.state().shell.workspace.find.is_some());
 }
 
 /// F6 from the field to a widget outside the Tools panel, then Escape in the next
@@ -777,7 +816,7 @@ fn escape_right_after_f6_out_of_the_panel_keeps_the_search() {
     press(&mut harness, Key::F6);
     assert!(harness.get_by_label("Outside").is_focused());
     press(&mut harness, Key::Escape);
-    assert!(harness.state().shell.find.is_some());
+    assert!(harness.state().shell.workspace.find.is_some());
 }
 
 /// A History line naming what no tool owns reveals nothing, so Find Tool…'s search
@@ -791,17 +830,17 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
     shell.open_workspace(workspace);
     shell.toggle_find();
     shell.reveal("no-such-tool");
-    assert!(shell.find.is_some());
-    assert_eq!(shell.reveal, None);
+    assert!(shell.workspace.find.is_some());
+    assert_eq!(shell.workspace.reveal, None);
     // Hidden in Essentials, revealed in the Hidden tab.
-    assert!(shell.workspace.hides("vignette"));
+    assert!(shell.workspace.shown.hides("vignette"));
     shell.reveal("vignette");
-    assert!(shell.find.is_none());
+    assert!(shell.workspace.find.is_none());
     assert_eq!(shown_id(&shell), layout::HIDDEN);
     // In a tab.
     shell.toggle_find();
     shell.reveal("exposure");
-    assert!(shell.find.is_none());
+    assert!(shell.workspace.find.is_none());
     assert!(shell.shown_tab().is_some_and(|tab| tab.holds("exposure")));
 }
 

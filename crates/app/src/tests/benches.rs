@@ -455,7 +455,7 @@ pub(super) fn tools_panel_in(
                     &mut |_, _, _| {},
                 );
                 if revealed {
-                    editing.shell.reveal = None;
+                    editing.shell.workspace.reveal = None;
                 }
                 editing.sent.extend(tab.commands);
                 editing.changes.extend(tab.changes);
@@ -505,8 +505,8 @@ pub(super) fn shown_id(shell: &Shell) -> &str {
 pub(super) fn effects_tab(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     let mut harness = tools_panel(folder);
     let shell = &mut harness.state_mut().shell;
-    shell.workspace_files = layout::Files::new(folder.0.join("workspaces"));
-    let effects = shell.workspace.position("effects").unwrap();
+    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+    let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     harness.run();
     harness
@@ -775,14 +775,14 @@ pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
     shell.open_workspace(layout::Workspace::builtin_default());
     shell.choose_tab(ADJUST);
     for tool in ["temperature", "grain"] {
-        shell.sections.insert(tool.to_owned(), true);
+        shell.workspace.sections.insert(tool.to_owned(), true);
     }
     shell
 }
 
 /// The tab `state.toml` keeps for the workspace.
 pub(super) fn kept_tab(shell: &Shell) -> Option<&str> {
-    shell.recents.tab(&shell.workspace.id)
+    shell.recents.tab(&shell.workspace.shown.id)
 }
 
 /// The shell as the app's frame runs it, without the engine, which `App` needs a GPU
@@ -1013,7 +1013,7 @@ pub(super) fn bench_in(
                     ui.set_width(width);
                     let state = bench.shell.state(&ctx, false, false);
                     let tab = bench.shell.tab_bar(ui, &state, &[]);
-                    if bench.shell.panel_tab == PHOTOS {
+                    if bench.shell.workspace.panel_tab == PHOTOS {
                         // As `App::tools_panel` draws it: Collections, then the Export
                         // tool.
                         let revealed = bench.shell.revealing();
@@ -1034,7 +1034,7 @@ pub(super) fn bench_in(
                                 others: export::Others::default(),
                                 jobs: export::Jobs::default(),
                             },
-                            reveal: revealed && bench.shell.reveal == Some(export::ID),
+                            reveal: revealed && bench.shell.workspace.reveal == Some(export::ID),
                         };
                         let collections_keys = library::Keys::default();
                         let card =
@@ -1098,7 +1098,7 @@ pub(super) fn bench_in(
                         });
                         let drawn = drawn.export;
                         if revealed {
-                            bench.shell.reveal = None;
+                            bench.shell.workspace.reveal = None;
                         }
                         if drawn.toggle {
                             bench
@@ -1774,7 +1774,7 @@ pub(super) fn show_toolbar(
     let (workspaces, warnings) = layout::Workspaces::read(Some(&files));
     assert!(warnings.is_empty(), "{warnings:?}");
     let shell = &mut harness.state_mut().shell;
-    shell.workspaces = workspaces;
+    shell.workspace.workspaces = workspaces;
     shell.switch_workspace("listed");
     harness.run();
 }

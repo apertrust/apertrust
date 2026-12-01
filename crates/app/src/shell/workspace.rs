@@ -20,6 +20,7 @@
 //! and what the shell gives each section's header. The workspaces' files and layouts are
 //! [`crate::layout`]'s.
 
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
 use apertrust_engine::session::PickerRef;
@@ -36,6 +37,130 @@ use crate::{
     pickers, styles, tool_panel, zoom,
 };
 
+/// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
+/// workspaces read and the one shown, its tab and the Hidden tab, Find Tool…, the sections
+/// open, the headers a move hands the focus to, and the live region that says where each
+/// went. Part of it is kept in settings.
+pub(crate) struct WorkspaceView {
+    /// The workspaces read as the app started, which View › Workspace lists (decision 96).
+    pub(crate) workspaces: layout::Workspaces,
+    /// The workspace the Tools panel shows, its layout worked out as it was read
+    /// (decision 96).
+    pub(crate) shown: layout::Workspace,
+    /// The workspace settings keep, `workspace`, as read: one with no workspace stays
+    /// until another is chosen.
+    pub(crate) kept: String,
+    /// The workspaces' files: each move written once the layout has stood still, at once
+    /// on a switch and on exit (decision 96).
+    pub(crate) files: layout::Files,
+    /// The headers the last frame drew, by their tools: the one with the focus as an
+    /// action runs is the one the layout's actions act on (decisions 83 and 96,
+    /// [`Shell::focused_section`]).
+    pub(crate) headers: Vec<(&'static str, egui::Id)>,
+    /// What the last move says to screen readers ("Exposure pinned in Adjust").
+    pub(crate) announced: String,
+    /// What the polite live region in the Tools panel says now, and what it says next, a
+    /// message a frame, so two moves in one frame are each heard ([`Shell::announce`]).
+    pub(crate) said: String,
+    pub(crate) to_say: VecDeque<String>,
+    /// The workspaces whose file a write found a newer build's while another was shown:
+    /// said as each is shown again (decision 96).
+    pub(crate) newer_found: BTreeSet<String>,
+    /// Whether the workspace shown keeps no change, its file a newer build's, is to be said
+    /// at the next frame, the first time this run ([`Shell::warn_newer`]): one of those just
+    /// shown again, or one a move was made in; never once another is shown.
+    pub(crate) newer_shown: bool,
+    /// The tab whose icon takes the focus at the next frame: where a section went.
+    pub(crate) focus_tab: Option<usize>,
+    /// The tool whose header takes the focus once drawn: the one after a hidden tool's in
+    /// its tab, else the one before it; or a tool pinned or unpinned, in its new list.
+    pub(crate) focus_section: Option<&'static str>,
+    /// The header a move handed the focus to, by its tool, scrolled into view as the next
+    /// frame draws it: its list may have it out of sight, as an unpinned tool's at the top
+    /// of a list scrolled down.
+    pub(crate) reveal_header: Option<(&'static str, egui::Id)>,
+    /// The workspaces whose file a newer Apertrust wrote that a move has warned of this run,
+    /// once each.
+    pub(crate) newer_warned: BTreeSet<String>,
+    /// Whether the Tools panel says the workspace shown keeps no change, its file a newer
+    /// Apertrust's: from the first move in it this run until another is shown.
+    pub(crate) newer_warning: bool,
+    /// Whether `--conf` sets `workspace` for this run, so View › Workspace's items are
+    /// disabled, saying why, as the settings store refuses the change (decision 43).
+    pub(crate) given: bool,
+    /// Whether `--conf` sets `tools_panel.show_hidden` for this run, so Show Hidden Tools
+    /// is disabled, saying why, as the settings store refuses the change (decision 43).
+    pub(crate) show_hidden_given: bool,
+    /// The tab shown, by its place among the workspace's; while the Hidden tab is chosen,
+    /// the tab shown before it, shown again as it goes.
+    pub(crate) panel_tab: usize,
+    /// Whether the Hidden tab is the tab shown, while it shows (decision 96).
+    pub(crate) hidden_chosen: bool,
+    /// Show Hidden Tools: the Hidden tab shown last, kept app-wide
+    /// (`tools_panel.show_hidden`).
+    pub(crate) show_hidden: bool,
+    /// Whether the Hidden tab shows for the moment while Show Hidden Tools is off, where
+    /// something revealed a hidden tool there; until another tab is chosen.
+    pub(crate) hidden_for_now: bool,
+    /// Find Tool…'s search while it is open (decision 96): its field in the tab bar's
+    /// place and the tools found in the tab shown's, which stays as it was beneath.
+    pub(crate) find: Option<find::Search>,
+    pub(crate) tab_names: bool,
+    /// Whether opening a processing tool's section closes the tab shown's other processing
+    /// tools' sections, Open one processing tool at a time ([`Shell::open_section`]).
+    pub(crate) single_tool: bool,
+    /// The sections another's opening, or a reveal, closed since the app last looked
+    /// ([`Shell::closed_picker`]), for their pickers to turn off as their own close does.
+    pub(crate) closed: Vec<&'static str>,
+    /// The sections the user opened or closed in Edit, by id.
+    pub(crate) sections: BTreeMap<String, bool>,
+    /// The tool whose section a History line opened, scrolled to as its tab next shows
+    /// ([`Shell::reveal`]).
+    pub(crate) reveal: Option<&'static str>,
+    /// Whether a widget had the keys as the last frame ended, whose Escape this frame's is
+    /// ([`Shell::find_keys`]).
+    pub(crate) escape_kept: bool,
+}
+
+impl WorkspaceView {
+    /// The view as `settings` left it, showing the Default workspace as built, on the tab
+    /// it opens on, until the app opens the one settings name ([`Shell::open_workspace`]).
+    pub(crate) fn new(settings: &Settings) -> WorkspaceView {
+        let shown = layout::Workspace::builtin_default();
+        let panel_tab = shown.opening();
+        WorkspaceView {
+            workspaces: layout::Workspaces::builtin(),
+            shown,
+            kept: settings.workspace.clone(),
+            files: layout::Files::nowhere(),
+            headers: Vec::new(),
+            announced: String::new(),
+            said: String::new(),
+            to_say: VecDeque::new(),
+            newer_found: BTreeSet::new(),
+            newer_shown: false,
+            focus_tab: None,
+            focus_section: None,
+            reveal_header: None,
+            newer_warned: BTreeSet::new(),
+            newer_warning: false,
+            given: false,
+            show_hidden_given: false,
+            panel_tab,
+            hidden_chosen: false,
+            show_hidden: settings.show_hidden,
+            hidden_for_now: false,
+            find: None,
+            tab_names: settings.tab_names,
+            single_tool: settings.single_tool,
+            closed: Vec::new(),
+            sections: settings.edit.sections.clone(),
+            reveal: None,
+            escape_kept: false,
+        }
+    }
+}
+
 impl Shell {
     /// Shows `workspace`, on the tab last shown in it, as `state.toml` keeps it in
     /// [`Shell::recents`], or the one it opens on where none is kept, or the one kept is
@@ -46,17 +171,17 @@ impl Shell {
         let kept = self.recents.tab(&workspace.id);
         // The Hidden tab, last shown while Show Hidden Tools was on, opens again while it is.
         let hidden = kept == Some(layout::HIDDEN);
-        self.hidden_chosen = hidden && self.show_hidden;
-        self.hidden_for_now = false;
-        self.newer_warning = false;
+        self.workspace.hidden_chosen = hidden && self.workspace.show_hidden;
+        self.workspace.hidden_for_now = false;
+        self.workspace.newer_warning = false;
         // A write found its file a newer build's while another was shown: said now.
-        self.newer_shown = self.newer_found.remove(&workspace.id);
+        self.workspace.newer_shown = self.workspace.newer_found.remove(&workspace.id);
         // Nothing of the workspace left: no header acted on or scrolled to, none or no tab
         // to focus, so a layout action in the same frame acts on nothing of it.
-        self.headers.clear();
-        self.focus_section = None;
-        self.reveal_header = None;
-        self.focus_tab = None;
+        self.workspace.headers.clear();
+        self.workspace.focus_section = None;
+        self.workspace.reveal_header = None;
+        self.workspace.focus_tab = None;
         let place = kept.and_then(|id| workspace.position(id));
         let enabled = workspace.enabled();
         let id = &workspace.id;
@@ -71,8 +196,8 @@ impl Shell {
             _ => {}
         }
         let place = place.filter(|place| enabled[*place]);
-        self.panel_tab = place.unwrap_or_else(|| workspace.opening());
-        self.workspace = workspace;
+        self.workspace.panel_tab = place.unwrap_or_else(|| workspace.opening());
+        self.workspace.shown = workspace;
     }
 
     /// Shows the workspace `id`, chosen by the person (decision 96, Switching): kept in
@@ -82,41 +207,45 @@ impl Shell {
     /// changes. An id of no workspace read shows Default, with a warning. The moves made in
     /// the workspace it leaves are written at once.
     pub(crate) fn switch_workspace(&mut self, id: &str) {
-        if self.workspace.id == id && self.kept_workspace == id {
+        if self.workspace.shown.id == id && self.workspace.kept == id {
             return;
         }
-        self.workspace_files.write_now();
-        let (workspace, warnings) = self.workspaces.open(id);
+        self.workspace.files.write_now();
+        let (workspace, warnings) = self.workspace.workspaces.open(id);
         for warning in warnings {
             tracing::warn!(target: "settings", "{warning}");
         }
-        self.kept_workspace = workspace.id.clone();
+        self.workspace.kept = workspace.id.clone();
         self.open_workspace(workspace);
     }
 
     /// The tab shown that `tool`'s layout actions act in: the tab shown where it holds it,
     /// else the first tab shown that does; none for a hidden tool.
     fn acting_tab(&self, tool: &str) -> Option<usize> {
-        let shown = self.workspace.tab(self.panel_tab);
-        let hidden_chosen = self.hidden_chosen && self.hidden_shown();
+        let shown = self.workspace.shown.tab(self.workspace.panel_tab);
+        let hidden_chosen = self.workspace.hidden_chosen && self.hidden_shown();
         if !hidden_chosen && shown.is_some_and(|tab| tab.holds(tool)) {
-            return Some(self.panel_tab);
+            return Some(self.workspace.panel_tab);
         }
-        self.workspace.holding(tool)
+        self.workspace.shown.holding(tool)
     }
 
     /// Where `tool` is, as the layout's actions see it ([`State::section`]): hidden, or in
     /// the tab they act in ([`Shell::acting_tab`]); none for no tool of the Tools panel.
     pub(crate) fn placing(&self, tool: &'static str) -> Option<actions::Placing> {
-        let hidden = self.workspace.hides(tool);
+        let hidden = self.workspace.shown.hides(tool);
         let place = self.acting_tab(tool);
-        let place = place.and_then(|tab| self.workspace.place(tool, tab));
+        let place = place.and_then(|tab| self.workspace.shown.place(tool, tab));
         if !hidden && place.is_none() {
             return None;
         }
-        let receiving = self.workspace.receiving();
+        let receiving = self.workspace.shown.receiving();
         let tabs = std::array::from_fn(|i| {
-            let holds = self.workspace.tab(i).is_some_and(|tab| tab.holds(tool));
+            let holds = self
+                .workspace
+                .shown
+                .tab(i)
+                .is_some_and(|tab| tab.holds(tool));
             receiving[i] && !holds
         });
         Some(actions::Placing {
@@ -126,7 +255,7 @@ impl Shell {
             down: place.is_some_and(|place| place.down),
             removable: tool != export::ID,
             tabs,
-            show: hidden && self.workspace.show_in(tool).is_some(),
+            show: hidden && self.workspace.shown.show_in(tool).is_some(),
         })
     }
 
@@ -137,23 +266,23 @@ impl Shell {
     /// another is shown, the one line saying its changes will not be kept (decision 96),
     /// said with the frame's message, never queued, so a switch after it says it no more.
     pub(crate) fn announce(&mut self, ui: &mut egui::Ui) {
-        let warning = std::mem::take(&mut self.newer_shown)
+        let warning = std::mem::take(&mut self.workspace.newer_shown)
             .then(|| self.warn_newer(ui.ctx()))
             .flatten();
-        let mut said = self.to_say.pop_front();
+        let mut said = self.workspace.to_say.pop_front();
         if let Some(warning) = warning {
             let words = match said {
                 Some(next) => format!("{next}\n{warning}"),
                 None => warning,
             };
-            self.announced.clone_from(&words);
+            self.workspace.announced.clone_from(&words);
             said = Some(words);
         }
         if let Some(said) = said {
-            self.said = said;
+            self.workspace.said = said;
             ui.ctx().request_repaint();
         }
-        if self.newer_warning {
+        if self.workspace.newer_warning {
             let t = theme(ui.ctx());
             let margin = apertrust_ui::components::Section::body_margin(&t);
             let (text, tip) = (
@@ -167,7 +296,7 @@ impl Shell {
                 });
         }
         let id = ui.scope_id().with("layout moved");
-        components::announce(ui, id, ui.cursor().min, &self.said);
+        components::announce(ui, id, ui.cursor().min, &self.workspace.said);
     }
 
     /// Carries out what the headers drawn this frame asked of the layout
@@ -175,16 +304,16 @@ impl Shell {
     /// the registry's layout actions to find the one with the focus.
     pub(crate) fn layout_asked(&mut self, state: &State, ctx: &egui::Context) {
         let asked = tool_panel::header::layout_asked(ctx);
-        self.headers = asked.headers;
+        self.workspace.headers = asked.headers;
         // The header a move asked the focus for, drawn this frame where the move put it:
         // the one after a hidden tool's, or a tool's pinned or unpinned. A move this frame
         // asks for its header as the next frame draws it, which scrolls it into view.
-        self.reveal_header = None;
-        if let Some(tool) = self.focus_section.take() {
-            let header = self.headers.iter().find(|(t, _)| *t == tool);
+        self.workspace.reveal_header = None;
+        if let Some(tool) = self.workspace.focus_section.take() {
+            let header = self.workspace.headers.iter().find(|(t, _)| *t == tool);
             if let Some((_, id)) = header {
                 ctx.memory_mut(|memory| memory.request_focus(*id));
-                self.reveal_header = Some((tool, *id));
+                self.workspace.reveal_header = Some((tool, *id));
             }
         }
         for (tool, id) in asked.run {
@@ -197,7 +326,7 @@ impl Shell {
     /// the focus went, none where it left the headers.
     pub(crate) fn focused_section(&self, ctx: &egui::Context) -> Option<&'static str> {
         let focused = ctx.memory(|memory| memory.focused())?;
-        let header = self.headers.iter().find(|(_, id)| *id == focused);
+        let header = self.workspace.headers.iter().find(|(_, id)| *id == focused);
         header.map(|(tool, _)| *tool)
     }
 
@@ -233,7 +362,7 @@ impl Shell {
         let Some(placing) = self.placing(tool) else {
             return;
         };
-        let tab_id = |at: usize| self.workspace.tab(at).map(|tab| tab.id.clone());
+        let tab_id = |at: usize| self.workspace.shown.tab(at).map(|tab| tab.id.clone());
         let at = self.acting_tab(tool).and_then(tab_id);
         let change = match (change, at) {
             (SectionMove::Pin, Some(tab)) if placing.pinned => layout::Move::Unpin { tool, tab },
@@ -245,41 +374,44 @@ impl Shell {
                 None => return,
             },
             (SectionMove::Hide, _) => layout::Move::Hide { tool },
-            (SectionMove::Show, None) => match self.workspace.show_in(tool).and_then(tab_id) {
-                Some(to) => layout::Move::ToTab {
-                    tool,
-                    from: None,
-                    to,
-                },
-                None => return,
-            },
+            (SectionMove::Show, None) => {
+                match self.workspace.shown.show_in(tool).and_then(tab_id) {
+                    Some(to) => layout::Move::ToTab {
+                        tool,
+                        from: None,
+                        to,
+                    },
+                    None => return,
+                }
+            }
             _ => return,
         };
         // The tab shown's tools as they were, for the focus where the tool leaves it.
         let shown = self.shown_tab();
         let was: Vec<&'static str> = shown.map(|tab| tab.tools().collect()).unwrap_or_default();
-        if !self.workspace.apply(&change) {
+        if !self.workspace.shown.apply(&change) {
             return;
         }
-        self.workspaces.keep(&self.workspace);
+        self.workspace.workspaces.keep(&self.workspace.shown);
         self.say(self.announcement(&change, ctx));
         // A newer build's workspace says it keeps no change with the move, as the next
         // frame shows it: a switch in the same frame drops it, never said in another.
-        self.newer_shown |= self.workspace.newer;
+        self.workspace.newer_shown |= self.workspace.shown.newer;
         let left = self.shown_tab().is_none_or(|tab| !tab.holds(tool));
         if let Some(at) = was.iter().position(|t| *t == tool).filter(|_| left) {
             self.focus_left(&change, &was, at);
             // Its header gone, it no longer counts as the one with the focus, so a layout
             // action later in the frame acts on nothing.
-            self.headers.retain(|(t, _)| *t != tool);
+            self.workspace.headers.retain(|(t, _)| *t != tool);
         }
         // Pinned or unpinned, its header is drawn in the other list, under another id: the
         // focus follows it there, as it follows a tool to another tab.
         if let layout::Move::Pin { .. } | layout::Move::Unpin { .. } = change {
-            self.focus_section = Some(tool);
+            self.workspace.focus_section = Some(tool);
         }
-        self.workspace_files
-            .moved(&self.workspace, change, Instant::now());
+        self.workspace
+            .files
+            .moved(&self.workspace.shown, change, Instant::now());
         ctx.request_repaint();
     }
 
@@ -287,10 +419,15 @@ impl Shell {
     /// Apertrust's, the first time this run (decision 96): shown over the Tools panel's
     /// sections until another workspace is, and its words for screen readers to hear.
     fn warn_newer(&mut self, ctx: &egui::Context) -> Option<String> {
-        if !self.workspace.newer || !self.newer_warned.insert(self.workspace.id.clone()) {
+        if !self.workspace.shown.newer
+            || !self
+                .workspace
+                .newer_warned
+                .insert(self.workspace.shown.id.clone())
+        {
             return None;
         }
-        self.newer_warning = true;
+        self.workspace.newer_warning = true;
         Some(tr(ctx, "tools-panel-newer"))
     }
 
@@ -298,25 +435,25 @@ impl Shell {
     /// file a newer Apertrust wrote after this one read it is never written from now, and,
     /// shown, says so at once, its moves lasting for the session.
     pub(crate) fn follow_files(&mut self, ctx: &egui::Context) {
-        for id in self.workspace_files.newer() {
-            self.workspaces.mark_newer(&id);
-            if self.workspace.id == id {
-                self.workspace.newer = true;
+        for id in self.workspace.files.newer() {
+            self.workspace.workspaces.mark_newer(&id);
+            if self.workspace.shown.id == id {
+                self.workspace.shown.newer = true;
                 if let Some(warning) = self.warn_newer(ctx) {
                     self.say(warning);
                     ctx.request_repaint();
                 }
             } else {
                 // Said as it is shown again.
-                self.newer_found.insert(id);
+                self.workspace.newer_found.insert(id);
             }
         }
     }
 
     /// Has screen readers hear `words`, after what they are still to hear ([`Shell::announce`]).
     pub(crate) fn say(&mut self, words: String) {
-        self.announced.clone_from(&words);
-        self.to_say.push_back(words);
+        self.workspace.announced.clone_from(&words);
+        self.workspace.to_say.push_back(words);
     }
 
     /// Has screen readers hear what a tool section's `change` did, where it says anything:
@@ -334,16 +471,16 @@ impl Shell {
     /// empty, is drawn disabled (`TabBar::focus`).
     fn focus_left(&mut self, change: &layout::Move, was: &[&'static str], at: usize) {
         if let layout::Move::ToTab { to, .. } = change {
-            self.focus_tab = self.workspace.position(to);
+            self.workspace.focus_tab = self.workspace.shown.position(to);
             return;
         }
         let next = was.get(at + 1).or_else(|| was.get(at.checked_sub(1)?));
         match next {
-            Some(tool) => self.focus_section = Some(tool),
-            None if self.hidden_chosen && self.hidden_shown() => {
-                self.focus_tab = Some(self.workspace.tabs().len());
+            Some(tool) => self.workspace.focus_section = Some(tool),
+            None if self.workspace.hidden_chosen && self.hidden_shown() => {
+                self.workspace.focus_tab = Some(self.workspace.shown.tabs().len());
             }
-            None => self.focus_tab = Some(self.panel_tab),
+            None => self.workspace.focus_tab = Some(self.workspace.panel_tab),
         }
     }
 
@@ -356,14 +493,14 @@ impl Shell {
         let tool = change.tool().unwrap_or_default();
         let mut args = apertrust_ui::i18n::Args::new();
         args.set("tool", tool_panel::tool_title(&words, tool));
-        let at = |id: &str| self.workspace.position(id);
-        let tab = |id: &str| match at(id).and_then(|at| self.workspace.tab(at)) {
+        let at = |id: &str| self.workspace.shown.position(id);
+        let tab = |id: &str| match at(id).and_then(|at| self.workspace.shown.tab(at)) {
             Some(tab) => tab_name(ctx, tab),
             None => id.to_owned(),
         };
         let message = match change {
             layout::Move::Up { tab: id, .. } | layout::Move::Down { tab: id, .. } => {
-                let place = at(id).and_then(|at| self.workspace.place(tool, at));
+                let place = at(id).and_then(|at| self.workspace.shown.place(tool, at));
                 args.set("tab", tab(id));
                 args.set("at", place.map_or(0, |place| place.at));
                 args.set("of", place.map_or(0, |place| place.of));
@@ -397,9 +534,10 @@ impl Shell {
     pub(crate) fn workspace_items(&self, ctx: &egui::Context) -> Vec<menus::WorkspaceItem> {
         let tr = translator(ctx);
         let tip = self
-            .workspace_given
+            .workspace
+            .given
             .then(|| tool_panel::utility::overridden(&tr));
-        let listed = self.workspaces.listed().iter();
+        let listed = self.workspace.workspaces.listed().iter();
         listed
             .map(|listed| menus::WorkspaceItem {
                 id: actions::workspace(&listed.id),
@@ -415,32 +553,33 @@ impl Shell {
     /// The tab shown, with its tools: the tools Find Tool… found while it is open, the
     /// Hidden tab while it is chosen.
     pub(crate) fn shown_tab(&self) -> Option<&layout::Tab> {
-        if let Some(search) = &self.find {
+        if let Some(search) = &self.workspace.find {
             return Some(search.found());
         }
-        if self.hidden_chosen && self.hidden_shown() {
-            return Some(self.workspace.hidden_tab());
+        if self.workspace.hidden_chosen && self.hidden_shown() {
+            return Some(self.workspace.shown.hidden_tab());
         }
-        self.workspace.tab(self.panel_tab)
+        self.workspace.shown.tab(self.workspace.panel_tab)
     }
 
     /// Whether the Hidden tab shows, last in the tab bar: while Show Hidden Tools is on, or
     /// for the moment, where a hidden tool was revealed (decision 96).
     pub(crate) fn hidden_shown(&self) -> bool {
-        self.show_hidden || self.hidden_for_now
+        self.workspace.show_hidden || self.workspace.hidden_for_now
     }
 
     /// Shows the Hidden tab and chooses it: for the moment where Show Hidden Tools is off,
     /// until another tab is chosen. Kept in `state.toml` as the tab last shown only while
     /// Show Hidden Tools is on, so a start opens on it only then.
     pub(crate) fn choose_hidden(&mut self) {
-        if !self.hidden_chosen {
+        if !self.workspace.hidden_chosen {
             self.left_tab();
         }
-        self.hidden_for_now |= !self.show_hidden;
-        self.hidden_chosen = true;
-        if self.show_hidden {
-            self.recents.set_tab(&self.workspace.id, layout::HIDDEN);
+        self.workspace.hidden_for_now |= !self.workspace.show_hidden;
+        self.workspace.hidden_chosen = true;
+        if self.workspace.show_hidden {
+            self.recents
+                .set_tab(&self.workspace.shown.id, layout::HIDDEN);
             self.recents.save();
         }
     }
@@ -448,13 +587,13 @@ impl Shell {
     /// Show Hidden Tools turned on, the Hidden tab shown and chosen, or off, the Hidden tab
     /// gone and, where it was shown, the tab shown before it shown again (decision 96).
     pub(crate) fn toggle_show_hidden(&mut self) {
-        self.show_hidden = !self.show_hidden;
-        self.hidden_for_now = false;
-        if self.show_hidden {
+        self.workspace.show_hidden = !self.workspace.show_hidden;
+        self.workspace.hidden_for_now = false;
+        if self.workspace.show_hidden {
             self.choose_hidden();
-        } else if std::mem::take(&mut self.hidden_chosen) {
+        } else if std::mem::take(&mut self.workspace.hidden_chosen) {
             self.left_tab();
-            self.choose_tab(self.panel_tab);
+            self.choose_tab(self.workspace.panel_tab);
         }
     }
 
@@ -464,7 +603,7 @@ impl Shell {
     /// none of them.
     pub(crate) fn toggle_find(&mut self) {
         self.left_tab();
-        self.find = match self.find {
+        self.workspace.find = match self.workspace.find {
             Some(_) => None,
             None => Some(find::Search::new()),
         };
@@ -478,12 +617,13 @@ impl Shell {
         ctx: &egui::Context,
         tool: &str,
     ) -> Option<tool_panel::header::Found> {
-        self.find.as_ref()?;
+        self.workspace.find.as_ref()?;
         Some(
             match self
                 .workspace
+                .shown
                 .holding(tool)
-                .and_then(|i| self.workspace.tab(i))
+                .and_then(|i| self.workspace.shown.tab(i))
             {
                 Some(tab) => tool_panel::header::Found {
                     place: tab_name(ctx, tab),
@@ -505,7 +645,7 @@ impl Shell {
         if self.hidden_shown() {
             return Vec::new();
         }
-        let hidden = self.workspace.shown.hidden.iter().copied();
+        let hidden = self.workspace.shown.shown.hidden.iter().copied();
         hidden.filter(|tool| edited.contains(tool)).collect()
     }
 
@@ -514,7 +654,7 @@ impl Shell {
     /// reads (decision 96). Never kept: the saved state is the tab's.
     pub(crate) fn drawn_settings(&self, ctx: &egui::Context) -> Settings {
         let mut settings = self.to_settings(ctx);
-        if let Some(search) = &self.find {
+        if let Some(search) = &self.workspace.find {
             for ((tool, group), open) in &search.groups {
                 let groups = settings.edit.groups.entry(tool.clone()).or_default();
                 groups.insert(group.clone(), *open);
@@ -528,10 +668,11 @@ impl Shell {
     /// Find Tool… is open, whether it was opened in the search, every tool found closed at
     /// first.
     pub(crate) fn section_open(&self, tool: &ToolDefinition) -> bool {
-        if let Some(search) = &self.find {
+        if let Some(search) = &self.workspace.find {
             return search.opened.contains(tool.id);
         }
-        self.sections
+        self.workspace
+            .sections
             .get(tool.id)
             .copied()
             .unwrap_or(tool.open_at_first)
@@ -556,7 +697,7 @@ impl Shell {
     /// Shift-click on a header (`dt_iop_gui_set_expanded`): never a utility's, nor another
     /// tab's, and a section closed closes alone.
     fn open_section(&mut self, id: &str, open: bool, shift: bool) {
-        if open && self.single_tool != shift && layout::processing(id) {
+        if open && self.workspace.single_tool != shift && layout::processing(id) {
             let shown = self.shown_tab();
             let others: Vec<&'static str> = (apertrust_tools::TOOLS.iter())
                 .map(|tool| &tool.definition().tool)
@@ -566,7 +707,7 @@ impl Shell {
                 .collect();
             for other in others {
                 self.keep_section_open(other, false);
-                self.closed.push(other);
+                self.workspace.closed.push(other);
             }
         }
         self.keep_section_open(id, open);
@@ -575,15 +716,15 @@ impl Shell {
     /// Keeps the section `id` open or closed alone; while Find Tool… is open, for the search
     /// alone, so the tab comes back as it was (decision 96).
     fn keep_section_open(&mut self, id: &str, open: bool) {
-        if let Some(search) = &mut self.find {
+        if let Some(search) = &mut self.workspace.find {
             match open {
                 true => search.opened.insert(id.to_owned()),
                 false => search.opened.remove(id),
             };
             return;
         }
-        if self.sections.get(id) != Some(&open) {
-            self.sections.insert(id.to_owned(), open);
+        if self.workspace.sections.get(id) != Some(&open) {
+            self.workspace.sections.insert(id.to_owned(), open);
         }
     }
 
@@ -592,7 +733,7 @@ impl Shell {
     /// decision 104): a header's toggle, a reveal or Find Tool…'s, whichever opened it; or
     /// a reveal that closed the tab's other sections ([`Shell::reveal_in`]).
     pub(crate) fn closed_picker(&mut self, active: Option<PickerRef>) -> Option<cursors::Ended> {
-        let closed = std::mem::take(&mut self.closed);
+        let closed = std::mem::take(&mut self.workspace.closed);
         closed.iter().find_map(|tool| cursors::closed(tool, active))
     }
 
@@ -604,7 +745,7 @@ impl Shell {
     /// Hidden Tools is off (decision 96). Anything else, as an operation's unowned
     /// parameters, changes nothing.
     pub(crate) fn reveal(&mut self, tool: &'static str) {
-        self.reveal_in(tool, self.workspace.holding(tool));
+        self.reveal_in(tool, self.workspace.shown.holding(tool));
     }
 
     /// Opens `tool`'s section in the tab shown at `tab`, chosen, as [`Shell::reveal`] does in
@@ -613,12 +754,12 @@ impl Shell {
     /// would close it, so the tool is the only one open there; other tabs are left as they
     /// are, and nothing reopens them.
     fn reveal_in(&mut self, tool: &'static str, tab: Option<usize>) {
-        if tab.is_none() && !self.workspace.hides(tool) {
+        if tab.is_none() && !self.workspace.shown.hides(tool) {
             return;
         }
         // Shown in its tab, so Find Tool…'s search, which would hide it, closes; never
         // where nothing is revealed.
-        self.find = None;
+        self.workspace.find = None;
         match tab {
             Some(tab) => self.choose_tab(tab),
             None => self.choose_hidden(),
@@ -630,14 +771,14 @@ impl Shell {
             .collect();
         for other in others {
             self.keep_section_open(other, false);
-            self.closed.push(other);
+            self.workspace.closed.push(other);
         }
         self.set_section_open(tool, true);
-        self.reveal = Some(tool);
+        self.workspace.reveal = Some(tool);
         // The header a move earlier asked the focus for, in this tab too, gives way: never
         // scrolled to after the section revealed.
-        self.focus_section = None;
-        self.reveal_header = None;
+        self.workspace.focus_section = None;
+        self.workspace.reveal_header = None;
     }
 
     /// What `definition`'s header is given by the shell (decision 93): its section open as
@@ -708,8 +849,8 @@ impl Shell {
             section: self.placing(tool).filter(|_| !state.modal),
             ..*state
         };
-        let receiving = self.workspace.receiving();
-        let tabs: Vec<menus::TabItem> = (self.workspace.tabs().iter().zip(receiving))
+        let receiving = self.workspace.shown.receiving();
+        let tabs: Vec<menus::TabItem> = (self.workspace.shown.tabs().iter().zip(receiving))
             .map(|(tab, receives)| menus::TabItem {
                 name: tab_name(ctx, tab),
                 enabled: receives,
@@ -726,7 +867,8 @@ impl Shell {
     /// scroll to this frame ([`Shell::reveal`]).
     pub(crate) fn revealing(&self) -> bool {
         let shown = self.shown_tab();
-        self.reveal
+        self.workspace
+            .reveal
             .is_some_and(|tool| shown.is_some_and(|tab| tab.holds(tool)))
     }
 
@@ -742,7 +884,7 @@ impl Shell {
     /// `default`, as Collections' Folders, open in folder mode, where it is Collections
     /// alone; while Find Tool… is open, as the search left it first.
     pub(crate) fn group_open_or(&self, tool: &str, group: &str, default: bool) -> bool {
-        let searched = (self.find.as_ref())
+        let searched = (self.workspace.find.as_ref())
             .and_then(|search| search.groups.get(&(tool.to_owned(), group.to_owned())));
         let kept = self.groups.get(tool).and_then(|groups| groups.get(group));
         searched.or(kept).copied().unwrap_or(default)
@@ -759,7 +901,7 @@ impl Shell {
     /// while Find Tool… is open, for the search alone.
     pub(crate) fn set_group_open(&mut self, tool: &str, group: &str, open: bool) {
         // While Find Tool… is open, for the search alone, so the tab comes back as it was.
-        if let Some(search) = &mut self.find {
+        if let Some(search) = &mut self.workspace.find {
             search
                 .groups
                 .insert((tool.to_owned(), group.to_owned()), open);
@@ -791,16 +933,17 @@ impl Shell {
     /// The workspace shown's name in the interface's language.
     pub(crate) fn workspace_name(&self, ctx: &egui::Context) -> String {
         match self
+            .workspace
             .workspaces
             .listed()
             .iter()
-            .find(|w| w.id == self.workspace.id)
+            .find(|w| w.id == self.workspace.shown.id)
         {
             Some(listed) => match listed.name() {
                 layout::Title::Message(message) => tr(ctx, &message),
                 layout::Title::Own(name) => name,
             },
-            None => self.workspace.id.clone(),
+            None => self.workspace.shown.id.clone(),
         }
     }
 
@@ -820,18 +963,20 @@ impl Shell {
         let ctx = ui.ctx().clone();
         let words = translator(&ctx);
         self.tab_menu(&ctx, state);
-        if self.find.is_some() {
+        if self.workspace.find.is_some() {
             self.find_bar(ui, &words);
             return None;
         }
         // A tab a build knows in the interface's language, one of a person's own as written,
         // then the Hidden tab while it shows.
-        let hidden = self.hidden_shown().then(|| self.workspace.hidden_tab());
-        let shown: Vec<&layout::Tab> = self.workspace.tabs().iter().chain(hidden).collect();
+        let hidden = self
+            .hidden_shown()
+            .then(|| self.workspace.shown.hidden_tab());
+        let shown: Vec<&layout::Tab> = self.workspace.shown.tabs().iter().chain(hidden).collect();
         let names: Vec<String> = shown.iter().map(|tab| tab_name(&ctx, tab)).collect();
         // The Hidden tab is chosen by its own action, after the twelve, and can always be
         // chosen, with nothing hidden saying so in its body.
-        let hidden_at = hidden.is_some().then(|| self.workspace.tabs().len());
+        let hidden_at = hidden.is_some().then(|| self.workspace.shown.tabs().len());
         let action = |i: usize| match hidden_at {
             Some(at) if i == at => Some(ActionId::PANEL_TAB_HIDDEN),
             _ => ActionId::PANEL_TABS.get(i).copied(),
@@ -848,30 +993,31 @@ impl Shell {
             })
             .collect();
         let chosen = match hidden_at {
-            Some(at) if self.hidden_chosen => at,
-            _ => self.panel_tab,
+            Some(at) if self.workspace.hidden_chosen => at,
+            _ => self.workspace.panel_tab,
         };
         let says = (!changing.is_empty()).then(|| hidden_change(&ctx, changing));
         // Where `--conf` sets Show Hidden Tools for this run, its item says so, as a
         // Settings row does, in place of the dot's words. Then Workspace ▸, as View ›
         // Workspace lists it.
         let given = self
+            .workspace
             .show_hidden_given
             .then(|| tool_panel::utility::overridden(&words));
         let tip = given.as_deref().or(says.as_deref());
         let workspaces = self.workspace_items(&ctx);
         let add = (self.adding_to(None)).and_then(|tab| self.add_tool_entry(&ctx, tab));
         let items = menus::tools_panel(&ctx, &self.keymap, state, tip, &workspaces, add);
-        match TabBar::new(&tabs, chosen, self.tab_names)
+        match TabBar::new(&tabs, chosen, self.workspace.tab_names)
             .customise(false)
             .items(items)
             .dot(says.as_deref())
-            .focus(self.focus_tab.take())
+            .focus(self.workspace.focus_tab.take())
             .show(ui)
         {
             Some(TabBarAction::Select(i)) => action(i),
             Some(TabBarAction::ShowNames(on)) => {
-                self.tab_names = on;
+                self.workspace.tab_names = on;
                 None
             }
             Some(TabBarAction::Chosen(id)) => match menus::tool_added(&id) {
@@ -892,10 +1038,10 @@ impl Shell {
     /// The tab Add Tool ▸ adds to (decision 96): `asked`, a tab's place among the tabs
     /// shown, else the tab shown; none for the Hidden tab, or past the tabs shown.
     fn adding_to(&self, asked: Option<usize>) -> Option<usize> {
-        let hidden = self.hidden_chosen && self.hidden_shown();
+        let hidden = self.workspace.hidden_chosen && self.hidden_shown();
         match asked {
-            Some(tab) => (tab < self.workspace.tabs().len()).then_some(tab),
-            None => (!hidden).then_some(self.panel_tab),
+            Some(tab) => (tab < self.workspace.shown.tabs().len()).then_some(tab),
+            None => (!hidden).then_some(self.workspace.panel_tab),
         }
     }
 
@@ -904,15 +1050,15 @@ impl Shell {
     /// Hidden ([`layout::Workspace::addable`]); none for a tab that takes no tool.
     fn add_tool_entry(&self, ctx: &egui::Context, tab: usize) -> Option<popup::Entry> {
         let words = translator(ctx);
-        let hidden = tab_name(ctx, self.workspace.hidden_tab());
+        let hidden = tab_name(ctx, self.workspace.shown.hidden_tab());
         // Each under the tab its move takes it from ([`Shell::acting_tab`]).
-        let hidden_chosen = self.hidden_chosen && self.hidden_shown();
-        let shown = (!hidden_chosen).then_some(self.panel_tab);
-        let listed: Vec<menus::AddTool> = (self.workspace.addable(tab, shown)?.into_iter())
+        let hidden_chosen = self.workspace.hidden_chosen && self.hidden_shown();
+        let shown = (!hidden_chosen).then_some(self.workspace.panel_tab);
+        let listed: Vec<menus::AddTool> = (self.workspace.shown.addable(tab, shown)?.into_iter())
             .map(|(tool, at)| menus::AddTool {
                 tool,
                 name: tool_panel::tool_title(&words, tool),
-                place: match at.and_then(|at| self.workspace.tab(at)) {
+                place: match at.and_then(|at| self.workspace.shown.tab(at)) {
                     Some(holding) => tab_name(ctx, holding),
                     None => hidden.clone(),
                 },
@@ -974,6 +1120,7 @@ impl Shell {
         self.run_on_section(tool, id, state, ctx);
         if self
             .workspace
+            .shown
             .tab(tab)
             .is_some_and(|added| added.holds(tool))
         {
@@ -986,13 +1133,13 @@ impl Shell {
     /// typing finds them at once, Return opens the first, and ✕ closes the search. Escape is
     /// [`Shell::find_escape`]'s.
     fn find_bar(&mut self, ui: &mut egui::Ui, words: &Translator) {
-        let Some(search) = &mut self.find else {
+        let Some(search) = &mut self.workspace.find else {
             return;
         };
         search.refresh(words);
         let count = search.typed().then(|| search.found().order.len());
         let focus = std::mem::take(&mut search.focus);
-        let asked = FindBar::new(&search.text, self.tab_names)
+        let asked = FindBar::new(&search.text, self.workspace.tab_names)
             .focus(focus)
             .count(count)
             .show(ui);
@@ -1011,7 +1158,7 @@ impl Shell {
                     self.set_section_open(first, true);
                 }
             }
-            Some(FindBarAction::Close) => self.find = None,
+            Some(FindBarAction::Close) => self.workspace.find = None,
             None => {}
         }
     }
@@ -1021,12 +1168,12 @@ impl Shell {
     /// open list or a text field below the field had the keys as the last frame ended,
     /// which Escape closes alone ([`Shell::find_keys`]), or a dialog is open.
     pub(crate) fn find_escape(&mut self, ctx: &egui::Context, state: &State) {
-        let Some(search) = &self.find else {
+        let Some(search) = &self.workspace.find else {
             return;
         };
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         if escape && !search.inner && !state.dialog && !state.modal {
-            self.find = None;
+            self.workspace.find = None;
             ctx.request_repaint();
         }
     }
@@ -1041,13 +1188,14 @@ impl Shell {
     /// an open list, Find Tool…'s search and the picker's own place on the photo, whose Esc
     /// ends it there, keep the first.
     pub(crate) fn find_keys(&mut self, ctx: &egui::Context, panel: egui::Rect) {
-        if let Some(search) = &mut self.find {
+        if let Some(search) = &mut self.workspace.find {
             search.inner = inner_keys(ctx, panel);
         }
         let focused = ctx.memory(|m| m.focused());
         let focused = focused.filter(|id| *id != zoom::photo_view_id());
-        let typing = ctx.text_edit_focused() || popup::any_open(ctx) || self.find.is_some();
-        self.escape_kept = if self.cursors.picking() {
+        let typing =
+            ctx.text_edit_focused() || popup::any_open(ctx) || self.workspace.find.is_some();
+        self.workspace.escape_kept = if self.cursors.picking() {
             typing || focused == Some(pickers::photo_id())
         } else {
             focused.is_some() || typing
@@ -1058,17 +1206,17 @@ impl Shell {
     /// workspace's tab last shown, the one kept before forgotten, even if it was one this
     /// build does not have. The Hidden tab shown for the moment goes.
     pub(crate) fn choose_tab(&mut self, tab: usize) {
-        let Some(chosen) = self.workspace.tab(tab) else {
+        let Some(chosen) = self.workspace.shown.tab(tab) else {
             return;
         };
-        self.recents.set_tab(&self.workspace.id, &chosen.id);
+        self.recents.set_tab(&self.workspace.shown.id, &chosen.id);
         self.recents.save();
-        if tab != self.panel_tab || self.hidden_chosen {
+        if tab != self.workspace.panel_tab || self.workspace.hidden_chosen {
             self.left_tab();
         }
-        self.panel_tab = tab;
-        self.hidden_chosen = false;
-        self.hidden_for_now = false;
+        self.workspace.panel_tab = tab;
+        self.workspace.hidden_chosen = false;
+        self.workspace.hidden_for_now = false;
     }
 
     /// The tab shown changed: the headers drawn in the one left no longer count, so a layout
@@ -1076,9 +1224,9 @@ impl Shell {
     /// scrolled to, a move's earlier in the frame included: the tab shown may draw a header
     /// of the same tool, as Scopes'.
     fn left_tab(&mut self) {
-        self.headers.clear();
-        self.focus_section = None;
-        self.reveal_header = None;
+        self.workspace.headers.clear();
+        self.workspace.focus_section = None;
+        self.workspace.reveal_header = None;
     }
 }
 

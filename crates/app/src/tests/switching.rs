@@ -140,7 +140,7 @@ fn a_switch_draws_the_photo_left_until_the_next_one_s_values_arrive() {
     // Every tab's sections, live, keep ids of their own: the Effects tab's three among
     // them, whose sliders share names.
     for tab in (ADJUST + 1..HISTORY).filter(|tab| default_enabled()[*tab]) {
-        harness.state_mut().shell.panel_tab = tab;
+        harness.state_mut().shell.workspace.panel_tab = tab;
         harness.run();
         for title in titles(tab) {
             harness.get_by_role_and_label(Role::Button, &title);
