@@ -24,18 +24,18 @@ use crate::testing::actions::registry;
 /// A stub task (decisions 86, 113 and 114): three photos of a card and, in its column, a
 /// text field row, drawn by the design system's frame in either form; how often its
 /// primary button was pressed, and the job it reports started on its first frame.
-struct StubSheet {
+struct StubTask {
     count: usize,
     checks: apertrust_ui::components::Checks,
     pressed: std::rc::Rc<std::cell::Cell<usize>>,
     started: Option<u64>,
 }
 
-impl StubSheet {
-    fn new(count: usize, pressed: &std::rc::Rc<std::cell::Cell<usize>>) -> StubSheet {
+impl StubTask {
+    fn new(count: usize, pressed: &std::rc::Rc<std::cell::Cell<usize>>) -> StubTask {
         let mut checks = apertrust_ui::components::Checks::new(count);
         checks.set_active((count > 0).then_some(0));
-        StubSheet {
+        StubTask {
             count,
             checks,
             pressed: std::rc::Rc::clone(pressed),
@@ -44,7 +44,7 @@ impl StubSheet {
     }
 }
 
-impl task::Content for StubSheet {
+impl task::Content for StubTask {
     fn id(&self) -> &'static str {
         "import"
     }
@@ -162,7 +162,7 @@ fn a_task_window_s_grid_taller_than_it_scrolls_with_the_wheel() {
     let host = FakeHost::on(OperatingSystem::Nix);
     let mut harness = dialogged(host.clone());
     harness.run();
-    let stub = StubSheet::new(200, &std::rc::Rc::default());
+    let stub = StubTask::new(200, &std::rc::Rc::default());
     open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
     window.run();
@@ -405,7 +405,7 @@ fn the_import_window_s_keys_reach_its_sheet_and_esc_closes_it() {
     let mut harness = dialogged(host.clone());
     harness.run();
     let pressed = std::rc::Rc::new(std::cell::Cell::new(0));
-    let stub = StubSheet::new(3, &pressed);
+    let stub = StubTask::new(3, &pressed);
     open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Nix, egui::vec2(1024.0, 720.0));
     window.run();
@@ -489,7 +489,7 @@ fn the_import_window_s_column_width_is_kept() {
     let host = FakeHost::on(OperatingSystem::Mac);
     let mut harness = dialogged(host.clone());
     harness.run();
-    let stub = StubSheet::new(3, &std::rc::Rc::default());
+    let stub = StubTask::new(3, &std::rc::Rc::default());
     open_task(&mut harness, Box::new(stub), &Recorded::default());
     let mut window = hosted_window(&host, OperatingSystem::Mac, egui::vec2(1024.0, 720.0));
     let edge = window.get_by_role_and_label(Role::Splitter, "Tool column width");
@@ -500,9 +500,9 @@ fn the_import_window_s_column_width_is_kept() {
     harness.step();
     assert_eq!(harness.state().shell.import.column, 450.0);
     let kept = harness.state().shell.to_settings(&harness.ctx);
-    assert_eq!(kept.sheet_column, 450.0);
+    assert_eq!(kept.import_column, 450.0);
     let ctx = harness.ctx.clone();
-    let next = StubSheet::new(3, &std::rc::Rc::default());
+    let next = StubTask::new(3, &std::rc::Rc::default());
     let send = Recorded::default().sender();
     let next = harness
         .state()
@@ -522,7 +522,7 @@ fn the_import_window_s_size_is_kept() {
     harness.set_size(egui::vec2(1440.0, 900.0));
     harness.run();
     let opening = |harness: &Harness<'static, Dialogged>| {
-        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        let stub = StubTask::new(3, &std::rc::Rc::default());
         let send = Recorded::default().sender();
         let shell = &harness.state().shell;
         let window = shell.task_window(Box::new(stub), send, &harness.ctx);
@@ -719,7 +719,7 @@ fn closing_import_inside_the_main_window_cancels_its_listing_once_however_it_goe
 /// press on the scrim reaches nothing and closes nothing; the jobs stay live.
 #[test]
 fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
-    let stub = StubSheet::new(3, &std::rc::Rc::default());
+    let stub = StubTask::new(3, &std::rc::Rc::default());
     let size = egui::vec2(1440.0, 900.0);
     let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
     let guides = harness.get_by_role_and_label(Role::Button, "Guides");
@@ -794,7 +794,7 @@ fn inside_the_main_window_what_the_scrim_covers_is_hidden_from_screen_readers() 
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
     assert!(!hidden(&harness, Role::Tab, "Photos"));
-    let stub = StubSheet::new(3, &std::rc::Rc::default());
+    let stub = StubTask::new(3, &std::rc::Rc::default());
     let size = egui::vec2(1200.0, 600.0);
     let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
     assert!(hidden(&harness, Role::Tab, "Photos"));
@@ -900,7 +900,7 @@ fn inside_the_main_window_the_toolbar_s_menus_open_nothing() {
         harness.run();
         press(&mut harness, name);
         assert_eq!(menus(&harness), 1, "{name} at rest");
-        let stub = StubSheet::new(3, &std::rc::Rc::default());
+        let stub = StubTask::new(3, &std::rc::Rc::default());
         let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
         press(&mut harness, name);
         assert_eq!(menus(&harness), 0, "{name} inside");
@@ -917,7 +917,7 @@ fn inside_the_main_window_the_toolbar_s_menus_open_nothing() {
 fn inside_the_main_window_exactly_a_task_window_s_actions_stay_available() {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
     let ctx = egui::Context::default();
-    let stub = StubSheet::new(3, &std::rc::Rc::default());
+    let stub = StubTask::new(3, &std::rc::Rc::default());
     shell.open_inside(Box::new(stub), Recorded::default().sender(), true, &ctx);
     let flags = shell.state(&ctx, true, true);
     assert!(flags.dialog && flags.modal && flags.dialog_window);
@@ -1012,7 +1012,7 @@ fn close_window_closes_import_inside_first_but_never_under_an_alert() {
 #[test]
 fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
     let size = egui::vec2(1440.0, 900.0);
-    let mut stub = StubSheet::new(3, &std::rc::Rc::default());
+    let mut stub = StubTask::new(3, &std::rc::Rc::default());
     stub.started = Some(7);
     let harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
     assert_eq!(harness.state().mirror.jobs.running().waiting, 1);
@@ -1031,7 +1031,7 @@ fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
     harness.run();
     let form = harness.state().host.0.borrow().shown.map(|s| s.form);
     assert_eq!(form, Some(dialog_host::Form::Modeless));
-    let stub = StubSheet::new(3, &std::rc::Rc::default());
+    let stub = StubTask::new(3, &std::rc::Rc::default());
     let ctx = harness.ctx.clone();
     harness.state_mut().answer(Ask::Task(Box::new(stub)), &ctx);
     harness.run();

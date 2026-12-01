@@ -785,7 +785,7 @@ struct Shell {
     /// photos its imports landed (decision 85).
     import: shell::tasks::ImportState,
     /// The order of a task's footer buttons on this desktop, read once at start.
-    sheet_order: ButtonOrder,
+    button_order: ButtonOrder,
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
     /// positions are disabled, saying why, as the settings store refuses the change.
     panel_position_given: bool,
@@ -969,7 +969,7 @@ impl Shell {
             customising: shell::toolbar::CustomiseMode::default(),
             inside: None,
             import: shell::tasks::ImportState::new(settings),
-            sheet_order: task::order(linux_desktop().as_deref()),
+            button_order: task::order(linux_desktop().as_deref()),
             panel_position_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
@@ -1062,7 +1062,7 @@ impl Shell {
             ask_before_discard: self.discard.asks(),
             style_mode: self.style_mode,
             rating_notes: self.rating_notes.clone(),
-            sheet_column: self.import.column,
+            import_column: self.import.column,
             import_window: self.import.window,
             import_opens: self.import.opens,
             card_connected: self.import.card_connected,

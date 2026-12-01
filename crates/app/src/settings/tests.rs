@@ -179,7 +179,7 @@ fn everything() -> Settings {
             stars: ["Maybe", "Fine", "Print candidates", "Keepers", "Portfolio"].map(str::to_owned),
             labels: ["Urgent", "Waiting", "Done", "Sky", "Sent to client"].map(str::to_owned),
         },
-        sheet_column: 512.0,
+        import_column: 512.0,
         import_window: WindowPlace {
             position: None,
             size: Some([1100.0, 700.0]),
@@ -354,7 +354,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             style_mode: StyleMode::Append,
             // No notes until the person gives them.
             rating_notes: RatingNotes::default(),
-            sheet_column: 440.0,
+            import_column: 440.0,
             import_window: WindowPlace::default(),
             import_opens: ImportWindow::Separate,
             card_connected: CardConnected::Mark,

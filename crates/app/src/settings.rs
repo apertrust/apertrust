@@ -283,7 +283,7 @@ pub struct Settings {
     /// `labels.note.*`: app-wide, never written to a photo.
     pub rating_notes: RatingNotes,
     /// The Import window's tool column's width, `import.column_width` (decision 86).
-    pub sheet_column: f32,
+    pub import_column: f32,
     /// Where the Import window was last left, its size alone, in points without the host's
     /// frame, `import.window_size` (decision 113); none opens it at its share of the
     /// main window.
@@ -439,7 +439,7 @@ impl Default for Settings {
             ask_before_discard: HISTORY_ASK_BEFORE_DISCARD.default(),
             style_mode: STYLES_MODE.default(),
             rating_notes: RatingNotes::default(),
-            sheet_column: IMPORT_COLUMN_WIDTH.default(),
+            import_column: IMPORT_COLUMN_WIDTH.default(),
             import_window: WindowPlace::default(),
             import_opens: IMPORT_WINDOW.default(),
             card_connected: IMPORT_CARD_CONNECTED.default(),
@@ -527,7 +527,7 @@ impl Settings {
                 stars: STARS_NOTES.map(|setting| store.get(setting)),
                 labels: LABELS_NOTES.map(|setting| store.get(setting)),
             },
-            sheet_column: store.get(&IMPORT_COLUMN_WIDTH),
+            import_column: store.get(&IMPORT_COLUMN_WIDTH),
             import_window: WindowPlace::read(store, &WindowKeys::IMPORT),
             import_opens: store.get(&IMPORT_WINDOW),
             card_connected: store.get(&IMPORT_CARD_CONNECTED),
@@ -613,8 +613,8 @@ impl Settings {
         if s.panel_width != was.panel_width {
             keep(store, &TOOLS_PANEL_WIDTH, s.panel_width);
         }
-        if s.sheet_column != was.sheet_column {
-            store.set(&IMPORT_COLUMN_WIDTH, s.sheet_column);
+        if s.import_column != was.import_column {
+            store.set(&IMPORT_COLUMN_WIDTH, s.import_column);
         }
         s.import_window
             .write(store, was.import_window, &WindowKeys::IMPORT);

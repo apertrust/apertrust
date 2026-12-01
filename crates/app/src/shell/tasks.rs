@@ -75,7 +75,7 @@ impl ImportState {
     pub(crate) fn new(settings: &Settings) -> ImportState {
         ImportState {
             opens: settings.import_opens,
-            column: settings.sheet_column,
+            column: settings.import_column,
             window: settings.import_window,
             settings: settings.import.clone(),
             given: Vec::new(),
@@ -164,7 +164,7 @@ impl Shell {
         task::Place {
             column: self.import.column,
             at_start: self.panel_position.at_start(),
-            order: self.sheet_order,
+            order: self.button_order,
         }
     }
 
