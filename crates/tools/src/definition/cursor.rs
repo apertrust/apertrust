@@ -130,3 +130,6 @@ impl ProcessingDefinition {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

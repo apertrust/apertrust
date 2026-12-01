@@ -467,3 +467,6 @@ impl Control {
         self.check(&value).map(|()| value)
     }
 }
+
+#[cfg(test)]
+mod tests;

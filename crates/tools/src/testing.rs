@@ -18,7 +18,11 @@
 //! others: [`Sample`], a tool [`crate::TOOLS`] never holds, with
 //! [`Following`], Sample with follow writes, a small synthetic photo's image context, and
 //! darktable's sliders, which each tool's slider table is held to
-//! ([`slider_differences`]).
+//! ([`slider_differences`]); and, in this crate alone, the fixtures the tests of a tool's
+//! definition share (`definition`).
+
+#[cfg(test)]
+pub(crate) mod definition;
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 

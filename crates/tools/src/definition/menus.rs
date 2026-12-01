@@ -216,3 +216,6 @@ pub fn check_toolbar(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
