@@ -133,10 +133,10 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    input([input]) --> build["build the UI from<br/>AppState and the mirror"]
+    input([input]) --> build["build the UI from<br/>Shell and the mirror"]
     build --> intents["UI intents"]
     build --> commands["commands"]
-    intents -->|after the frame| state[(AppState)]
+    intents -->|after the frame| state[(Shell)]
     commands --> engine["engine thread"]
     engine -->|events through one outbox| drain["App::logic drains<br/>Mirror::apply"]
     drain --> mirror[(session mirror)]
@@ -145,10 +145,10 @@ flowchart LR
     state --> build
 ```
 
-- **AppState** is the UI's own state: the Viewer's layout, the workspace and its tab shown, which sections are open, scroll positions, a tool being peeked at with H, open dialogs. Part of it persists in [settings](#settings-and-workspace).
+- **`Shell`** is the UI's own state (`crates/app/src/main.rs`, its methods by concept in `shell/`): the Viewer's layout, the workspace and its tab shown, which sections are open, scroll positions, a tool being peeked at with H, open dialogs. Part of it persists in [settings](#settings-and-workspace).
 - **The session mirror** is the engine's state as its latest events reported it: the active photo and the selection (decision 37), tool values and their marks (kept, set by Auto), layers, history and scope data. Widgets read it.
   - Events write it, with one exception: a value a widget has just sent shows in its place until a report includes that command (each report says how many commands it includes). So a slider never jumps back to a value reported late (decision 17).
-- **Outputs are plain values.** A UI intent changes AppState once the frame is drawn, so a frame never reads half-updated state. A command goes to the engine and comes back as an event.
+- **Outputs are plain values.** A UI intent changes `Shell` once the frame is drawn, so a frame never reads half-updated state. A command goes to the engine and comes back as an event.
 - **Transient interaction state** (a drag in progress, a value field's draft) may live in egui's memory under the component's id. It never holds a value the engine owns.
 
 ### Events enter in one place
@@ -161,7 +161,7 @@ Events enter the app through the mirror (decision 59; [engine.md](engine.md), Ev
 - **Reactions.** What must happen once in reply to an event, the reducer returns as a `Reaction`, which the app does as it drains (`App::drain`): the jobs window opening as the person's own job starts (decision 57, `Reaction::Jobs`), a preview handed to the Export tool (`Reaction::Preview`), and, planned, a notice posted to the one queue (`Reaction::Notice`, decision 118; [Notices and states](#notices-and-states)).
 - **Refusals.** A command the session refused names its number (`SessionError::Refused`), so the mirror stops showing the change it was sent for and stops waiting for a save it would have caused.
 - **What the mirror holds:** the photo, the values with the pending changes over them, the frame, the scopes' reading, whether the edit is saved, the jobs, the failure the Viewer shows, the open folder with its photos' thumbnails, and the Export tool's floor for previews.
-- **The app's own changes** (the theme, a setting, a tab, the hovered photo) are AppState, changed by intents after the frame, with no event. A setting the engine reads goes to it as a command.
+- **The app's own changes** (the theme, a setting, a tab, the hovered photo) are `Shell`'s, changed by intents after the frame, with no event. A setting the engine reads goes to it as a command.
 
 ### The edit, saved
 

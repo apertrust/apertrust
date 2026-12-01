@@ -15,7 +15,7 @@
 
 [[file]]
 path = "crates/app/src/main.rs"
-reason = "Split by #889 (impl Shell) and #900 (the Viewer); one concept per module after #868"
+reason = "impl App, about 3,200 lines, to spread over modules by concept by #966, as #889 did impl Shell"
 
 # Structs.
 
