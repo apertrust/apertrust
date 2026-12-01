@@ -31,7 +31,7 @@ use crate::viewer::{
 use crate::window::WindowControl;
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
-use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
+use apertrust_engine::session::{Event, Graphs, LibraryEvent, Mark, Photo};
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};

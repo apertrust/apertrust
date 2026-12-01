@@ -23,6 +23,7 @@ mod history;
 mod menus;
 mod panels;
 mod recents;
+mod scopes;
 mod tasks;
 mod toolbar;
 mod window;
