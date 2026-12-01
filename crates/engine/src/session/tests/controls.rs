@@ -768,8 +768,8 @@ fn an_action_whose_tool_s_rule_panics_reads_available_and_is_warned_of_once() {
     };
     assert_eq!(values(&events).tools[1].warnings, [off]);
     let open = driven.engine.open.as_ref().expect("the photo is open");
-    assert_eq!(open.actions_failed, BTreeSet::from(["unruly"]));
-    assert_eq!(open.warnings_failed, BTreeSet::from(["unruly"]));
+    assert_eq!(open.failed.actions, BTreeSet::from(["unruly"]));
+    assert_eq!(open.failed.warnings, BTreeSet::from(["unruly"]));
     remove(&path);
 }
 
@@ -955,7 +955,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     // Warned of once for the photo, though the values were reported twice.
     let open = driven.engine.open.as_ref().expect("the photo is open");
-    assert_eq!(open.presets_failed, BTreeSet::from(["brittle"]));
+    assert_eq!(open.failed.presets, BTreeSet::from(["brittle"]));
     remove(&path);
 }
 
@@ -990,7 +990,7 @@ fn a_view_whose_tool_panics_is_left_out_and_refuses_its_coordinates() {
     // The photo stays open, the rest of the edit renders, and the warning came once.
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     let open = driven.engine.open.as_ref().expect("the photo is open");
-    assert_eq!(open.views_failed, BTreeSet::from(["brittle"]));
+    assert_eq!(open.failed.views, BTreeSet::from(["brittle"]));
     // The last change saved before the folder goes.
     driven.writes();
     remove(&path);

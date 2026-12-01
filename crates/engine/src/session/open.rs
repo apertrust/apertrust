@@ -55,7 +55,7 @@ use apertrust_raw::{Exif, Pixels, RawImage};
 use apertrust_tools::{Moment, ProcessingTool};
 
 use super::cache::Upkeep;
-use super::values::{listed_options, photo_rows};
+use super::values::{self, listed_options, photo_rows};
 use super::view::viewport_limits;
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
@@ -995,17 +995,11 @@ impl Engine {
             view_only,
             photo: photo.clone(),
             failing: BTreeSet::new(),
-            presets_failed: BTreeSet::new(),
-            readouts_failed: BTreeSet::new(),
-            actions_failed: BTreeSet::new(),
-            warnings_failed: BTreeSet::new(),
-            available_failed: BTreeSet::new(),
-            ranges_failed: BTreeSet::new(),
+            failed: values::Failed::default(),
             options,
             rows,
             held: Held::default(),
             gesture: None,
-            views_failed: BTreeSet::new(),
             pipeline: None,
             detail: None,
             zoom_peak: 0,
