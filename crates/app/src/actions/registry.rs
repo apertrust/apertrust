@@ -16,6 +16,9 @@
 
 //! The actions: each one declared, the generated ones made, and their lookup by id.
 
+use std::borrow::Cow;
+use std::collections::HashMap;
+
 use apertrust_engine::session::{Command, SelectionCommand};
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, SortKey, ThumbnailSize, ToolsPanelPosition,
@@ -39,7 +42,7 @@ pub struct Action {
     /// Its name, a message id (`crates/ui/locales`), which the menus show.
     pub message: &'static str,
     /// Its default keys, the first one shown in tooltips.
-    pub keys: &'static [Binding],
+    pub keys: Cow<'static, [Binding]>,
     pub scope: Scope,
     pub trigger: Trigger,
     /// Whether it can run in this state; one that can't is drawn disabled.
@@ -125,7 +128,7 @@ const fn zoom(
     Action {
         id,
         message,
-        keys,
+        keys: Cow::Borrowed(keys),
         scope: Scope::View(View::Edit),
         trigger,
         available,
@@ -255,7 +258,7 @@ const fn rate(id: ActionId, message: &'static str, keys: &'static [Binding], rat
     Action {
         id,
         message,
-        keys,
+        keys: Cow::Borrowed(keys),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: rateable,
@@ -286,7 +289,7 @@ const fn browser_bar(
     Action {
         id,
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available,
@@ -310,7 +313,7 @@ const fn tools_panel_position(
     Action {
         id,
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tools_panel_movable,
@@ -324,7 +327,7 @@ const fn background(id: ActionId, message: &'static str, chosen: Background) -> 
     Action {
         id,
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: browser_anywhere,
@@ -349,7 +352,7 @@ const fn guide_type(id: ActionId, message: &'static str, chosen: Guide) -> Actio
     Action {
         id,
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Press,
         available: guided,
@@ -363,7 +366,7 @@ const fn guide_flip(id: ActionId, message: &'static str, chosen: GuideFlip) -> A
     Action {
         id,
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Press,
         available: flipped,
@@ -383,7 +386,7 @@ const fn open_recent<const I: usize>(message: &'static str) -> Action {
     Action {
         id: ActionId::OPEN_RECENT[I],
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: recent_enabled::<I>,
@@ -420,7 +423,7 @@ const fn to_tab<const I: usize>(message: &'static str) -> Action {
     Action {
         id: ActionId::SECTION_MOVE_TO_TAB[I],
         message,
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: to_tab_enabled::<I>,
@@ -435,7 +438,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::ABOUT,
         message: "action-about",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: no_modal_dialog,
@@ -446,7 +449,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SHOW_LOG,
         message: "action-show-log",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: always,
@@ -457,7 +460,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SHOW_JOBS,
         message: "action-show-jobs",
-        keys: &[command_shift(Key::J)],
+        keys: Cow::Borrowed(&[command_shift(Key::J)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: always,
@@ -469,7 +472,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::JOB_CANCEL,
         message: "jobs-cancel",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.job.is_some_and(|job| job.cancel),
@@ -480,7 +483,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::JOB_SHOW_IN_FOLDER,
         message: crate::reveal::FILE_MANAGER.show_message(),
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.job.is_some_and(|job| job.show),
@@ -489,7 +492,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::JOB_COPY_ERROR,
         message: "jobs-copy-error",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.job.is_some_and(|job| job.copy),
@@ -498,7 +501,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SETTINGS,
         message: "action-settings",
-        keys: &[command(Key::Comma)],
+        keys: Cow::Borrowed(&[command(Key::Comma)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: no_modal_dialog,
@@ -508,7 +511,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::OPEN,
         message: "action-open",
-        keys: &[command(Key::O)],
+        keys: Cow::Borrowed(&[command(Key::O)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: no_modal_dialog,
@@ -518,7 +521,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::OPEN_FOLDER,
         message: "action-open-folder",
-        keys: &[command_shift(Key::O)],
+        keys: Cow::Borrowed(&[command_shift(Key::O)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: no_modal_dialog,
@@ -539,7 +542,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CLEAR_RECENT,
         message: "action-clear-recent",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| no_modal_dialog(s) && s.recents[0].is_some(),
@@ -548,7 +551,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::IMPORT,
         message: "action-import",
-        keys: &[command(Key::I)],
+        keys: Cow::Borrowed(&[command(Key::I)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         // Never over a dialog, Import's own window included (decisions 86 and 113).
@@ -558,7 +561,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::EXPORT,
         message: "action-export",
-        keys: &[command(Key::E)],
+        keys: Cow::Borrowed(&[command(Key::E)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| (s.photo || s.exportable) && no_modal_dialog(s),
@@ -568,7 +571,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::EXPORT_AGAIN,
         message: "action-export-again",
-        keys: &[command_shift(Key::E)],
+        keys: Cow::Borrowed(&[command_shift(Key::E)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.exportable && no_modal_dialog(s),
@@ -582,7 +585,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::RESET,
         message: "action-reset",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.photo && s.edited && !s.view_only && on_main_window(s),
@@ -594,7 +597,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::DISCARD_HISTORY,
         message: "action-discard-history",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.photo && s.discard && on_main_window(s) && no_modal_dialog(s),
@@ -606,7 +609,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::COMPRESS_HISTORY,
         message: "history-options-compress",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.compress && on_main_window(s) && !s.modal,
@@ -615,7 +618,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TRUNCATE_HISTORY,
         message: "history-options-truncate",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.truncate && on_main_window(s) && !s.modal,
@@ -628,7 +631,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::STEP_GO_TO,
         message: "history-step-go-to",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| {
@@ -639,7 +642,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::STEP_SHOW_TOOL,
         message: "history-step-show-tool",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.step.is_some_and(|step| step.tool) && on_main_window(s) && !s.modal,
@@ -648,7 +651,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::STEP_COMPRESS,
         message: "history-step-compress",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.compress && s.step.is_some() && on_main_window(s) && !s.modal,
@@ -657,7 +660,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::STEP_TRUNCATE,
         message: "history-step-truncate",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| {
@@ -670,7 +673,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CREATE_STYLE,
         message: "history-options-style",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
@@ -679,7 +682,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SAVE_STYLE,
         message: "action-save-style",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
@@ -693,7 +696,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::UNDO,
         message: "action-undo",
-        keys: &[command(Key::Z)],
+        keys: Cow::Borrowed(&[command(Key::Z)]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| (s.undo || s.text) && on_main_window(s) && !s.modal,
@@ -702,11 +705,11 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::REDO,
         message: "action-redo",
-        keys: &[
+        keys: Cow::Borrowed(&[
             command(Key::Y).only(Platforms::Windows),
             command_shift(Key::Z),
             command(Key::Y).only(Platforms::Linux),
-        ],
+        ]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| (s.redo || s.text) && on_main_window(s) && !s.modal,
@@ -719,7 +722,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SELECT_ALL,
         message: "action-select-all",
-        keys: &[command(Key::A)],
+        keys: Cow::Borrowed(&[command(Key::A)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| (s.select.all || s.text) && on_main_window(s) && !s.modal,
@@ -728,7 +731,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SELECT_NONE,
         message: "action-select-none",
-        keys: &[command_shift(Key::A)],
+        keys: Cow::Borrowed(&[command_shift(Key::A)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.select.none && on_main_window(s) && !s.modal,
@@ -739,7 +742,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::INVERT_SELECTION,
         message: "action-invert-selection",
-        keys: &[command_shift(Key::I)],
+        keys: Cow::Borrowed(&[command_shift(Key::I)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.select.invert && on_main_window(s) && !s.modal,
@@ -749,7 +752,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SELECT_UNEDITED,
         message: "action-select-unedited",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.select.unedited && on_main_window(s) && !s.modal,
@@ -760,7 +763,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PREVIOUS_SELECTION,
         message: "action-previous-selection",
-        keys: &[command_shift(Key::D)],
+        keys: Cow::Borrowed(&[command_shift(Key::D)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.select.previous && on_main_window(s) && !s.modal,
@@ -772,7 +775,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::COPY_EDIT,
         message: "action-copy-edit",
-        keys: &[command_shift(Key::C)],
+        keys: Cow::Borrowed(&[command_shift(Key::C)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.copy && on_main_window(s) && !s.modal,
@@ -781,7 +784,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::APPLY_EDIT,
         message: "action-apply-edit",
-        keys: &[command_shift(Key::V)],
+        keys: Cow::Borrowed(&[command_shift(Key::V)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.apply && on_main_window(s) && !s.modal,
@@ -790,7 +793,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::COPY_APPLY_PARTS,
         message: "action-copy-apply-parts",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: never,
@@ -799,7 +802,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::EDIT_VIEW,
         message: "action-view-edit",
-        keys: &[plain(Key::E)],
+        keys: Cow::Borrowed(&[plain(Key::E)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.view != View::Edit,
@@ -808,7 +811,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SHOW_COLLECTIONS,
         message: "action-show-collections",
-        keys: &[plain(Key::L)],
+        keys: Cow::Borrowed(&[plain(Key::L)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: panel_available,
@@ -817,7 +820,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[0],
         message: "action-panel-tab-1",
-        keys: &[command(Key::Num1)],
+        keys: Cow::Borrowed(&[command(Key::Num1)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<0>,
@@ -826,7 +829,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[1],
         message: "action-panel-tab-2",
-        keys: &[command(Key::Num2)],
+        keys: Cow::Borrowed(&[command(Key::Num2)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<1>,
@@ -835,7 +838,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[2],
         message: "action-panel-tab-3",
-        keys: &[command(Key::Num3)],
+        keys: Cow::Borrowed(&[command(Key::Num3)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<2>,
@@ -844,7 +847,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[3],
         message: "action-panel-tab-4",
-        keys: &[command(Key::Num4)],
+        keys: Cow::Borrowed(&[command(Key::Num4)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<3>,
@@ -853,7 +856,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[4],
         message: "action-panel-tab-5",
-        keys: &[command(Key::Num5)],
+        keys: Cow::Borrowed(&[command(Key::Num5)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<4>,
@@ -865,7 +868,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[5],
         message: "action-panel-tab-6",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<5>,
@@ -874,7 +877,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[6],
         message: "action-panel-tab-7",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<6>,
@@ -885,7 +888,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[7],
         message: "action-panel-tab-8",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<7>,
@@ -894,7 +897,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[8],
         message: "action-panel-tab-9",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<8>,
@@ -903,7 +906,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[9],
         message: "action-panel-tab-10",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<9>,
@@ -912,7 +915,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[10],
         message: "action-panel-tab-11",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<10>,
@@ -921,7 +924,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TABS[11],
         message: "action-panel-tab-12",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tab_enabled::<11>,
@@ -931,7 +934,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PANEL_TAB_HIDDEN,
         message: "action-panel-tab-hidden",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| panel_available(s) && s.hidden_tab.is_some(),
@@ -942,7 +945,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::FIND_TOOL,
         message: "action-find-tool",
-        keys: &[command_shift(Key::F)],
+        keys: Cow::Borrowed(&[command_shift(Key::F)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: panel_available,
@@ -951,7 +954,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SHOW_HIDDEN_TOOLS,
         message: "action-tools-panel-show-hidden",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| panel_available(s) && !s.show_hidden_given,
@@ -962,7 +965,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_PIN,
         message: "action-section-pin",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| section_can(s, |s| !s.hidden),
@@ -971,7 +974,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_MOVE_UP,
         message: "action-section-move-up",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| section_can(s, |s| !s.hidden && s.up),
@@ -980,7 +983,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_MOVE_DOWN,
         message: "action-section-move-down",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| section_can(s, |s| !s.hidden && s.down),
@@ -1001,7 +1004,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_HIDE,
         message: "action-section-hide",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| section_can(s, |s| !s.hidden && s.removable),
@@ -1010,7 +1013,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_SHOW,
         message: "action-section-show",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| section_can(s, |s| s.hidden && s.show),
@@ -1021,7 +1024,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_RESET,
         message: "action-section-reset",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: never,
@@ -1030,7 +1033,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_COPY_SETTINGS,
         message: "action-section-copy-settings",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: never,
@@ -1039,7 +1042,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SECTION_PASTE_SETTINGS,
         message: "action-section-paste-settings",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: never,
@@ -1050,7 +1053,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SCALE_UP,
         message: "action-scale-up",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| s.scale < *SCALES.end(),
@@ -1059,7 +1062,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SCALE_DOWN,
         message: "action-scale-down",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| s.scale > *SCALES.start(),
@@ -1068,7 +1071,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::SCALE_RESET,
         message: "action-scale-reset",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.scale != 1.0,
@@ -1077,7 +1080,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::NEXT_REGION,
         message: "action-next-region",
-        keys: &[plain(Key::F6)],
+        keys: Cow::Borrowed(&[plain(Key::F6)]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| !s.dialog,
@@ -1086,7 +1089,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PREVIOUS_REGION,
         message: "action-previous-region",
-        keys: &[bind(Modifiers::SHIFT, Key::F6)],
+        keys: Cow::Borrowed(&[bind(Modifiers::SHIFT, Key::F6)]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
         available: |s| !s.dialog,
@@ -1097,7 +1100,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::MENU,
         message: "toolbar-menu",
-        keys: &[plain(Key::F10).only(Platforms::NotMac)],
+        keys: Cow::Borrowed(&[plain(Key::F10).only(Platforms::NotMac)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| !s.dialog,
@@ -1107,7 +1110,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TOOLBAR_LABELS,
         message: "action-toolbar-labels",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| on_main_window(s) && (!s.modal || s.customising),
@@ -1116,7 +1119,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CUSTOMISE_TOOLBAR,
         message: "action-customise-toolbar",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| on_main_window(s) && !s.modal,
@@ -1126,7 +1129,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TOOLBAR_MOVE_LEFT,
         message: "action-toolbar-move-left",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.customising && s.toolbar_place.is_some_and(|(at, _)| at > 0),
@@ -1135,7 +1138,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TOOLBAR_MOVE_RIGHT,
         message: "action-toolbar-move-right",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.customising && s.toolbar_place.is_some_and(|(at, of)| at + 1 < of),
@@ -1144,7 +1147,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TOOLBAR_REMOVE,
         message: "action-toolbar-remove",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.customising && s.toolbar_place.is_some(),
@@ -1153,7 +1156,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::TOOLBAR_DONE,
         message: "action-toolbar-done",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.customising,
@@ -1165,7 +1168,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::RESET_TOOLBAR,
         message: "action-reset-toolbar",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.customising && s.toolbar_kept && !s.workspace_given && on_main_window(s),
@@ -1175,10 +1178,10 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::FULL_SCREEN,
         message: "action-full-screen",
-        keys: &[
+        keys: Cow::Borrowed(&[
             bind(Modifiers::CTRL.plus(Modifiers::MAC_CMD), Key::F).only(Platforms::Mac),
             plain(Key::F11),
-        ],
+        ]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: on_main_window,
@@ -1190,7 +1193,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CLOSE,
         message: "action-close",
-        keys: &[command(Key::W).only(Platforms::NotMac)],
+        keys: Cow::Borrowed(&[command(Key::W).only(Platforms::NotMac)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.opened && on_main_window(s) && !s.modal,
@@ -1203,7 +1206,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CLOSE_WINDOW,
         message: "action-close-window",
-        keys: &[command(Key::W).only(Platforms::Mac)],
+        keys: Cow::Borrowed(&[command(Key::W).only(Platforms::Mac)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.dialog_window || !s.modal,
@@ -1212,7 +1215,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::QUIT,
         message: "action-quit",
-        keys: &[command(Key::Q)],
+        keys: Cow::Borrowed(&[command(Key::Q)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: always,
@@ -1223,7 +1226,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::RESTART,
         message: "action-restart",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: always,
@@ -1232,7 +1235,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PEEK,
         message: "action-peek",
-        keys: &[plain(Key::H)],
+        keys: Cow::Borrowed(&[plain(Key::H)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Hold,
         available: |s| s.photo,
@@ -1244,7 +1247,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CURSOR_SELECT,
         message: "cursor-select",
-        keys: &[plain(Key::Escape)],
+        keys: Cow::Borrowed(&[plain(Key::Escape)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Press,
         available: cursor_available,
@@ -1253,7 +1256,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::CURSOR_PAN,
         message: "cursor-pan",
-        keys: &[plain(Key::A)],
+        keys: Cow::Borrowed(&[plain(Key::A)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Hold,
         available: cursor_available,
@@ -1262,7 +1265,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::NEXT_PHOTO,
         message: "action-next-photo",
-        keys: &[plain(Key::Space), plain(Key::ArrowRight)],
+        keys: Cow::Borrowed(&[plain(Key::Space), plain(Key::ArrowRight)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Repeat,
         available: |s| s.next && on_main_window(s) && !s.modal,
@@ -1343,7 +1346,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::LABEL_CLEAR,
         message: "action-label-clear",
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: rateable,
@@ -1352,7 +1355,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::PREVIOUS_PHOTO,
         message: "action-previous-photo",
-        keys: &[plain(Key::Backspace), plain(Key::ArrowLeft)],
+        keys: Cow::Borrowed(&[plain(Key::Backspace), plain(Key::ArrowLeft)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Repeat,
         available: |s| s.previous && on_main_window(s) && !s.modal,
@@ -1675,7 +1678,7 @@ pub static ACTIONS: &[Action] = &[
     Action {
         id: ActionId::GUIDES,
         message: "action-guides",
-        keys: &[plain(Key::G)],
+        keys: Cow::Borrowed(&[plain(Key::G)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Press,
         available: guided,
@@ -1769,6 +1772,102 @@ pub const ICONS: [(ActionId, Icon); 11] = [
     (ActionId::PREVIOUS_PHOTO, Icon::Back),
 ];
 
+/// Every action the app has (decision 98): [`ACTIONS`], then those made as the app starts
+/// from what it holds, each tool's own ([`tool_actions`]), those turning each tool on or off
+/// ([`enable_actions`]), the tools' cursors' ([`cursor_actions`]) and the workspaces', and
+/// any added while it runs, each found by its id through one index. The shell owns it and
+/// lends it to what reads it.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shell owns it from the next commit")
+)]
+pub struct Registry {
+    /// The actions made at run time, after [`ACTIONS`], in the order they were made.
+    made: Vec<Action>,
+    /// Each action's place: one of [`ACTIONS`] below its length, one of `made` after.
+    index: HashMap<ActionId, usize>,
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shell owns it from the next commit")
+)]
+impl Registry {
+    /// The registry as the app starts: [`ACTIONS`], the tools' own actions, those turning
+    /// each tool on or off, the tools' cursors' and the built-in workspaces', Default then
+    /// Essentials. A person's own workspaces come through [`Registry::add_workspace`].
+    pub fn new() -> Registry {
+        let mut registry = Registry {
+            made: Vec::new(),
+            index: HashMap::new(),
+        };
+        for (at, action) in ACTIONS.iter().enumerate() {
+            registry.index.entry(action.id).or_insert(at);
+        }
+        let made = (made_tool_actions().into_iter())
+            .chain(made_enable_actions())
+            .chain(made_cursor_actions())
+            .chain(crate::layout::builtin_ids().map(made_for));
+        for action in made {
+            registry.add(action);
+        }
+        registry
+    }
+
+    /// The action `id`, if the registry has it.
+    pub fn action(&self, id: ActionId) -> Option<&Action> {
+        self.index.get(&id).map(|&at| self.at(at))
+    }
+
+    /// The action whose id reads `id`, if the registry has it, as settings and menus name
+    /// one.
+    pub fn named(&self, id: &str) -> Option<&Action> {
+        self.index.get(id).map(|&at| self.at(at))
+    }
+
+    /// Every action, in the registry's order: [`ACTIONS`], then those made, as they were.
+    pub fn all(&self) -> impl Iterator<Item = &Action> {
+        ACTIONS.iter().chain(&self.made)
+    }
+
+    /// The workspace `id`'s action, added where the registry lacks it, as the app adds
+    /// each workspace's as it starts, before the keys settings keep are loaded (decision
+    /// 96): `workspace-<id>`, no default keys, its words a built-in's message,
+    /// `workspace-<id>`, and for a person's own, which View › Workspace names by its file,
+    /// the submenu's, `menu-workspace`. It runs on the main window with no modal dialog
+    /// over it, unless `--conf` sets the workspace for this run.
+    pub fn add_workspace(&mut self, id: &str) -> ActionId {
+        let action = made_for(id);
+        let id = action.id;
+        if !self.index.contains_key(&id) {
+            self.add(action);
+        }
+        id
+    }
+
+    /// Adds `action` after the others; one whose id the registry has already is listed and
+    /// never found.
+    fn add(&mut self, action: Action) {
+        let at = ACTIONS.len() + self.made.len();
+        self.index.entry(action.id).or_insert(at);
+        self.made.push(action);
+    }
+
+    /// The action at `at`, the index's place.
+    fn at(&self, at: usize) -> &Action {
+        match at.checked_sub(ACTIONS.len()) {
+            Some(made) => &self.made[made],
+            None => &ACTIONS[at],
+        }
+    }
+}
+
+impl Default for Registry {
+    fn default() -> Registry {
+        Registry::new()
+    }
+}
+
 /// The action `id`, if the registry has it: one of [`ACTIONS`], a tool's
 /// ([`tool_actions`]) or a workspace's ([`workspace_actions`]).
 pub fn action(id: ActionId) -> Option<&'static Action> {
@@ -1801,26 +1900,29 @@ pub fn all() -> impl Iterator<Item = &'static Action> {
 /// disabled until what it runs is built, is listed and never runs.
 pub fn tool_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(|| {
-        (own_actions())
-            .map(|(tool, action, button)| {
-                let [_, full, _] = apertrust_tools::messages::action(tool, action);
-                let emits = match button {
-                    true => Emit::Intent(Intent::ToolAction { tool, action }),
-                    false => Emit::Later,
-                };
-                Action {
-                    id: ActionId(intern(&format!("tool-{tool}-{action}"))),
-                    message: intern(&full),
-                    keys: &[],
-                    scope: Scope::View(View::Edit),
-                    trigger: Trigger::Press,
-                    available: tool_action_available,
-                    emits,
-                }
-            })
-            .collect()
-    })
+    MADE.get_or_init(made_tool_actions)
+}
+
+/// The tools' own actions, made ([`tool_actions`]).
+fn made_tool_actions() -> Vec<Action> {
+    (own_actions())
+        .map(|(tool, action, button)| {
+            let [_, full, _] = apertrust_tools::messages::action(tool, action);
+            let emits = match button {
+                true => Emit::Intent(Intent::ToolAction { tool, action }),
+                false => Emit::Later,
+            };
+            Action {
+                id: ActionId(intern(&format!("tool-{tool}-{action}"))),
+                message: intern(&full),
+                keys: Cow::Borrowed(&[]),
+                scope: Scope::View(View::Edit),
+                trigger: Trigger::Press,
+                available: tool_action_available,
+                emits,
+            }
+        })
+        .collect()
 }
 
 /// Every built-in tool's own actions, in the tools' order and each in its panel's, each
@@ -1873,24 +1975,27 @@ pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
 /// always-on tool, whose rocker is fixed, has none.
 pub fn enable_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(|| {
-        (apertrust_tools::TOOLS.iter())
-            .map(|tool| tool.definition())
-            .filter(|definition| !definition.always_on)
-            .map(|definition| {
-                let id = intern(&apertrust_tools::messages::enable(definition.tool.id));
-                Action {
-                    id: ActionId(id),
-                    message: id,
-                    keys: &[],
-                    scope: Scope::View(View::Edit),
-                    trigger: Trigger::Press,
-                    available: tool_action_available,
-                    emits: Emit::Intent(Intent::Enable(definition.tool.id)),
-                }
-            })
-            .collect()
-    })
+    MADE.get_or_init(made_enable_actions)
+}
+
+/// The actions turning each tool on or off, made ([`enable_actions`]).
+fn made_enable_actions() -> Vec<Action> {
+    (apertrust_tools::TOOLS.iter())
+        .map(|tool| tool.definition())
+        .filter(|definition| !definition.always_on)
+        .map(|definition| {
+            let id = intern(&apertrust_tools::messages::enable(definition.tool.id));
+            Action {
+                id: ActionId(id),
+                message: id,
+                keys: Cow::Borrowed(&[]),
+                scope: Scope::View(View::Edit),
+                trigger: Trigger::Press,
+                available: tool_action_available,
+                emits: Emit::Intent(Intent::Enable(definition.tool.id)),
+            }
+        })
+        .collect()
 }
 
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
@@ -1900,33 +2005,37 @@ pub fn enable_actions() -> &'static [Action] {
 /// its face in the well does.
 pub fn cursor_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(|| {
-        let mut made = Vec::new();
-        for entry in crate::cursors::registry().entries() {
-            let crate::cursors::Owner::Tool(tool) = entry.cursor.owner else {
-                continue;
-            };
-            let id = apertrust_tools::messages::cursor(tool, entry.cursor.id);
-            let keys: Vec<Binding> = (entry.def.key.and_then(Shortcut::parse))
-                .map(|shortcut| Binding {
-                    shortcut,
-                    on: Platforms::All,
-                })
-                .into_iter()
-                .collect();
-            let id = intern(&id);
-            made.push(Action {
-                id: ActionId(id),
-                message: id,
-                keys: Box::leak(keys.into_boxed_slice()),
-                scope: Scope::View(View::Edit),
-                trigger: Trigger::Press,
-                available: cursor_available,
-                emits: Emit::Intent(Intent::Cursor(entry.cursor)),
-            });
-        }
-        made
-    })
+    MADE.get_or_init(made_cursor_actions)
+}
+
+/// The tools' picker cursors' actions, made ([`cursor_actions`]): a cursor's key, parsed
+/// from its declaration as the app starts, is the action's own.
+fn made_cursor_actions() -> Vec<Action> {
+    let mut made = Vec::new();
+    for entry in crate::cursors::registry().entries() {
+        let crate::cursors::Owner::Tool(tool) = entry.cursor.owner else {
+            continue;
+        };
+        let id = apertrust_tools::messages::cursor(tool, entry.cursor.id);
+        let keys: Vec<Binding> = (entry.def.key.and_then(Shortcut::parse))
+            .map(|shortcut| Binding {
+                shortcut,
+                on: Platforms::All,
+            })
+            .into_iter()
+            .collect();
+        let id = intern(&id);
+        made.push(Action {
+            id: ActionId(id),
+            message: id,
+            keys: Cow::Owned(keys),
+            scope: Scope::View(View::Edit),
+            trigger: Trigger::Press,
+            available: cursor_available,
+            emits: Emit::Intent(Intent::Cursor(entry.cursor)),
+        });
+    }
+    made
 }
 
 /// A tool's picker cursor's action: `tool-<tool>-cursor-<cursor>`, as made by
@@ -1957,7 +2066,7 @@ fn workspaces_made() -> std::sync::MutexGuard<'static, Vec<&'static Action>> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if made.is_empty() {
-        made.extend(crate::layout::builtin_ids().map(made_for));
+        made.extend(crate::layout::builtin_ids().map(|id| leaked(made_for(id))));
     }
     made
 }
@@ -1982,9 +2091,14 @@ pub fn workspace(id: &str) -> ActionId {
     if let Some(action) = made.iter().find(|a| a.id.0 == wanted) {
         return action.id;
     }
-    let action = made_for(id);
+    let action = leaked(made_for(id));
     made.push(action);
     action.id
+}
+
+/// `action`, kept for the run.
+fn leaked(action: Action) -> &'static Action {
+    Box::leak(Box::new(action))
 }
 
 /// Whether a workspace can be chosen: on the main window, with no modal dialog over it,
@@ -1994,18 +2108,18 @@ fn workspace_available(state: &State) -> bool {
 }
 
 /// The workspace `id`'s action, made for the run.
-fn made_for(id: &str) -> &'static Action {
+fn made_for(id: &str) -> Action {
     let action_id = intern(&format!("workspace-{id}"));
     let builtin = crate::layout::builtin_ids().any(|built| built == id);
-    Box::leak(Box::new(Action {
+    Action {
         id: ActionId(action_id),
         message: if builtin { action_id } else { "menu-workspace" },
-        keys: &[],
+        keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: workspace_available,
         emits: Emit::Intent(Intent::Workspace(intern(id))),
-    }))
+    }
 }
 
 #[cfg(test)]

@@ -779,3 +779,49 @@ fn f10_opens_the_menu() {
     state.dialog = true;
     assert!(!menu.enabled(&state));
 }
+
+/// Decision 98: the registry holds every action, in its order, each found by its id and
+/// by its text: [`ACTIONS`], each tool's own, those turning each tool on or off, the
+/// tools' cursors', with their keys, and the built-in workspaces'; a workspace added
+/// after them is held once, however often it is added.
+#[test]
+fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
+    let shown = |a: &Action| {
+        let Action {
+            id,
+            message,
+            keys,
+            scope,
+            trigger,
+            emits,
+            ..
+        } = a;
+        format!("{id:?} {message} {keys:?} {scope:?} {trigger:?} {emits:?}")
+    };
+    let workspaces = crate::layout::builtin_ids().map(|id| action(workspace(id)).unwrap());
+    let expected: Vec<String> = (ACTIONS.iter())
+        .chain(tool_actions())
+        .chain(enable_actions())
+        .chain(cursor_actions())
+        .chain(workspaces)
+        .map(shown)
+        .collect();
+    let mut registry = Registry::new();
+    let held: Vec<String> = registry.all().map(shown).collect();
+    assert_eq!(held, expected);
+    for action in registry.all() {
+        assert_eq!(registry.action(action.id).map(|a| a.id), Some(action.id));
+        assert_eq!(registry.named(action.id.0).map(|a| a.id), Some(action.id));
+    }
+    assert!(
+        registry
+            .named("tool-temperature-cursor-spot")
+            .is_some_and(|a| !a.keys.is_empty())
+    );
+    let street = registry.add_workspace("street");
+    assert_eq!(registry.add_workspace("street"), street);
+    assert_eq!(registry.all().count(), expected.len() + 1);
+    let added = registry.named("workspace-street").expect("added");
+    assert_eq!(added.message, "menu-workspace");
+    assert_eq!(added.emits, Emit::Intent(Intent::Workspace("street")));
+}
