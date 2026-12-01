@@ -146,7 +146,8 @@ pub enum Command {
     /// Cancel the gesture under way on a tool, as a slider popup's cancel does
     /// (decision 42). A gesture is a run of `SetControl { done: false }` on one tool;
     /// any other command on the edit, refused or not, ends it as completed, while a
-    /// resize, the scopes and a cancel naming another tool leave it under way. The
+    /// resize, the scopes, a cancel naming another tool, [`Command::RetrySave`] and a
+    /// `Step` refused as `DefaultSource` or `EmptyStep` leave it under way. The
     /// tool goes back exactly as it was before the gesture's first change: every
     /// control's value and mark, follow writes and clamps included, and the coordinates
     /// its views held. It is no history step, and nothing is written while the file holds
@@ -561,8 +562,11 @@ impl apertrust_base::settings::Choice for StyleMode {
 
 /// Whether `command` acts on the open photo's edit, as every command does but these: the
 /// values are reported after every command on the edit, and such a command ends a
-/// gesture under way, but a `Step` refused as `DefaultSource` or `EmptyStep`, and is
-/// refused on a photo open for viewing only, and on a photo not yet live.
+/// gesture under way, but for a change that goes on with it or takes it in, a `Step`
+/// refused as `DefaultSource` or `EmptyStep`, `RetrySave` and a `CancelGesture` naming
+/// another tool, and is refused on a photo open for viewing only, but `DiscardHistory` on
+/// one whose history cannot be read (`sidecar::Reason::Unreadable`), and on a photo not yet
+/// live.
 #[deny(
     clippy::wildcard_enum_match_arm,
     reason = "each command decided here by name (decision 119)"

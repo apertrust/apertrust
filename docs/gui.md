@@ -4879,7 +4879,7 @@ A slider row or a choice row in the Tools panel takes the mouse wheel as darktab
 Nothing new but the cancel. The client evaluates what is typed and sends numbers: `SetControl { done: false }` while the popup's value follows the pointer or the keys, `done: true` once it is set.
 
 - **A cancel is `CancelGesture { tool }`:** the session keeps the edit and the held view coordinates as they were before a gesture's first `done: false` change and puts them back. So every control's value and mark, a switched tool's `enabled` (decision 32), follow writes (decision 27, White balance's user modified) and clamps (decision 30, AgX's pushed pivot) return too, with no history step and no write while the file already holds that edit ([engine.md](engine.md), Session and threads). The writer reports `Saved` with the cancel's number.
-- **What ends a gesture:** any other command on the edit, refused or not, ends it as completed; a resize, the scopes and a cancel naming another tool do not.
+- **What ends a gesture:** any other command on the edit, refused or not, ends it as completed but for a change that goes on with it; a resize, the scopes, a cancel naming another tool, `RetrySave` and a `Step` refused as `DefaultSource` or `EmptyStep` do not.
 - **Until a report includes it,** the app shows the tool as reported when the gesture began.
 - A script that sends `done: false` changes cancels the same way.
 - **Tests:** a cancelled drag of White balance's coefficient putting `preset` back; `testing::Sample`'s clamp undone; a view's held coordinates restored; no write and `Saved` reported; a cancel after `done: true` or another command changing nothing; a photo open for viewing only refusing it; and a switched tool the gesture turned on off again (decision 32).

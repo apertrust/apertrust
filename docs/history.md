@@ -244,7 +244,7 @@ Built in the engine ([decision 109](decisions/0109-a-style-on-every-selected-pho
 
 ### Commands
 
-All but `Hide` are commands on the edit (`on_edit`): each ends a gesture under way, a gesture being one tool's changes of one source and note, but for a change that goes on with it or takes it in, of its source and note, and a `Step` refused as `DefaultSource` or `EmptyStep`, which leaves it under way; each is followed by a `Values`, and is refused on a photo open for viewing only or not yet live.
+All but `Hide` are commands on the edit (`on_edit`): each ends a gesture under way, a gesture being one tool's changes of one source and note, but for a change that goes on with it or takes it in, of its source and note, and a `Step` refused as `DefaultSource` or `EmptyStep`, which leaves it under way; each is followed by a `Values`, and is refused on a photo open for viewing only, but `DiscardHistory` on one whose history cannot be read, or not yet live.
 
 | Command | What it does |
 | --- | --- |
