@@ -220,3 +220,6 @@ pub(super) fn toolbar_items(
     let items = [ActionId::TOOLBAR_LABELS, ActionId::CUSTOMISE_TOOLBAR];
     items.into_iter().filter_map(item).map(Into::into).collect()
 }
+
+#[cfg(test)]
+mod tests;

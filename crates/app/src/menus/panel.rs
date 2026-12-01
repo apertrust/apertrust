@@ -238,3 +238,6 @@ pub fn tab_bar(ctx: &egui::Context, add: popup::Entry, anchor: Rect) -> popup::R
     let name = name(Place::TabBar, &Target::App, &tr);
     popup::Request::pull_down(anchor, name, vec![add])
 }
+
+#[cfg(test)]
+mod tests;

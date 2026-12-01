@@ -1,0 +1,420 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_ui::{Locale, Translator, popup};
+use eframe::egui::{self, Rect, os::OperatingSystem};
+
+use super::*;
+use crate::actions::{ActionId, Keymap, State};
+use crate::menus::context::{Place, Target, context};
+use crate::testing::actions::{bound, registry, without};
+use crate::testing::menus::{PLATFORMS, everything, guide_lines, placed};
+
+/// Each line of `menu` as (id, words, enabled, checked, tip), a line between groups as
+/// `-`; none may show its keys.
+#[allow(
+    clippy::type_complexity,
+    reason = "a line's parts, as the test reads them"
+)]
+fn toolbar_lines(
+    menu: &popup::Request,
+) -> Vec<(String, String, bool, Option<bool>, Option<String>)> {
+    (menu.entries.iter())
+        .map(|entry| match entry {
+            popup::Entry::Item(item) => {
+                assert!(item.shortcut.is_none(), "{} shows its keys", item.id);
+                let (id, text) = (item.id.clone(), item.text.clone());
+                (id, text, item.enabled, item.checked, item.tip.clone())
+            }
+            popup::Entry::Separator => ("-".into(), String::new(), false, None, None),
+            other => panic!("not a toolbar menu's: {other:?}"),
+        })
+        .collect()
+}
+
+/// The toolbar menu opened on `item`, with `state` on `os`, in British English.
+fn toolbar_menu(item: Option<&'static str>, state: &State, os: OperatingSystem) -> popup::Request {
+    let ctx = egui::Context::default();
+    ctx.set_os(os);
+    apertrust_ui::set_locale(&ctx, Locale::EnGb);
+    let keymap = Keymap::defaults(registry(), os);
+    let target = Target::Toolbar { item };
+    context(
+        &ctx,
+        Place::Toolbar,
+        &target,
+        bound(&keymap),
+        state,
+        Rect::NOTHING,
+    )
+}
+
+/// Decision 92: on Guides, the toolbar menu opens Guides' own menu first, named Guides:
+/// darktable's ten types, the one in use checked, a line, Flip ▸ with its four, a line,
+/// then the toolbar menu's entries, Toolbar Labels first. None shows its keys. Elsewhere
+/// on the Toolbar it is the toolbar menu alone.
+#[test]
+fn guides_opens_its_own_menu_then_the_toolbar_menu() {
+    use apertrust_ui::guides::{Guide, GuideFlip};
+    let mut state = everything();
+    state.guide = Guide::Perspective;
+    state.guide_flip = GuideFlip::Both;
+    for os in PLATFORMS {
+        let menu = toolbar_menu(Some("guides"), &state, os);
+        assert_eq!(menu.name, "Guides");
+        let lines = guide_lines(&menu.entries);
+        let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
+        assert_eq!(
+            words,
+            [
+                "Grid",
+                "Rules of thirds",
+                "Metering",
+                "Perspective",
+                "Diagonal method",
+                "Harmonious triangles",
+                "Golden sections",
+                "Golden spiral",
+                "Golden spiral sections",
+                "Golden mean (all guides)",
+                "—",
+                "Flip",
+                "—",
+                "Toolbar labels",
+                "Customise toolbar…",
+            ],
+            "{os:?}"
+        );
+        let checked: Vec<&str> = (lines.iter())
+            .filter(|line| line.2 == Some(true))
+            .map(|line| line.0.as_str())
+            .collect();
+        assert_eq!(checked, ["Perspective", "Toolbar labels"]);
+        assert!(lines.iter().all(|line| line.3.is_none()), "keys shown");
+        // Perspective takes no flip: Flip's four are disabled, keyless, saying why.
+        let popup::Entry::Submenu(flip) = &menu.entries[11] else {
+            panic!("no Flip ▸");
+        };
+        assert_eq!(flip.entries.len(), 4);
+        for line in guide_lines(&flip.entries) {
+            assert!(!line.1 && line.3.is_none(), "{line:?}");
+            assert!(line.4.is_some(), "{line:?}");
+        }
+        // The Toolbar's empty area and an item without one: the toolbar menu alone.
+        for item in [None, Some("undo")] {
+            let menu = toolbar_menu(item, &state, os);
+            assert_eq!(menu.name, "Toolbar");
+            assert!(!(guide_lines(&menu.entries).iter()).any(|line| line.0 == "Grid"));
+        }
+    }
+}
+
+/// Decision 92 (and 91): every item of an action's own menu on the Toolbar, and of what
+/// » holds for it, is reachable without a right-click, in the menu bar on every platform;
+/// » holds the action itself first.
+#[test]
+fn every_item_of_an_action_s_own_menu_is_in_the_menu_bar() {
+    for os in PLATFORMS {
+        let placed = placed(os);
+        for menu in &ACTION_MENUS {
+            let own = held(menu.own);
+            assert!(!own.is_empty());
+            for id in own.iter().chain(&held(menu.folded)) {
+                assert!(placed.contains(id), "{os:?}: {} is in no menu", id.0);
+            }
+            assert_eq!(held(menu.folded).first(), Some(&menu.action));
+            assert!(!own.contains(&menu.action), "{}", menu.action.0);
+        }
+    }
+}
+
+/// The ids of `entries`, a line `-`, a submenu its own id.
+fn ids(entries: &[popup::Entry]) -> Vec<String> {
+    (entries.iter())
+        .map(|entry| match entry {
+            popup::Entry::Item(item) => item.id.clone(),
+            popup::Entry::Submenu(submenu) => submenu.id.clone(),
+            _ => "-".to_owned(),
+        })
+        .collect()
+}
+
+/// Decision 92: the customise menu on an item holds Move Left, Move Right and Remove
+/// from Toolbar, a line, Add ▸, a line, Reset Toolbar, Toolbar Labels, a line and Done;
+/// on empty space the first three are left out. Move Left rests on the first item and
+/// Move Right on the last. No item shows its keys.
+#[test]
+fn the_customise_menu_holds_its_items_in_order() {
+    let tr = Translator::new(Locale::EnGb);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
+    let anchor = Rect::NOTHING;
+    let placed = ["import", "undo"];
+    let state = |place| State {
+        customising: true,
+        modal: true,
+        dialog: true,
+        toolbar_place: place,
+        ..everything()
+    };
+    let on = |place| {
+        let request = customise(
+            bound(&keymap),
+            &state(place),
+            OperatingSystem::Nix,
+            &tr,
+            &placed,
+            anchor,
+        );
+        request.entries
+    };
+    let item = on(Some((0, 2)));
+    assert_eq!(
+        ids(&item),
+        [
+            "toolbar-move-left",
+            "toolbar-move-right",
+            "toolbar-remove",
+            "-",
+            TOOLBAR_ADD,
+            "-",
+            "reset-toolbar",
+            "toolbar-labels",
+            "-",
+            "toolbar-done",
+        ]
+    );
+    let enabled = |entries: &[popup::Entry], id: &str| {
+        entries
+            .iter()
+            .any(|entry| matches!(entry, popup::Entry::Item(item) if item.id == id && item.enabled))
+    };
+    assert!(!enabled(&item, "toolbar-move-left"));
+    assert!(enabled(&item, "toolbar-move-right"));
+    assert!(enabled(&item, "toolbar-remove"));
+    assert!(enabled(&item, "toolbar-done"));
+    assert!(enabled(&item, "toolbar-labels"));
+    let last = on(Some((1, 2)));
+    assert!(enabled(&last, "toolbar-move-left"));
+    assert!(!enabled(&last, "toolbar-move-right"));
+    let empty = on(None);
+    assert_eq!(
+        ids(&empty),
+        [
+            TOOLBAR_ADD,
+            "-",
+            "reset-toolbar",
+            "toolbar-labels",
+            "-",
+            "toolbar-done"
+        ]
+    );
+    let keyless = (item.iter()).all(|entry| match entry {
+        popup::Entry::Item(item) => item.shortcut.is_none(),
+        _ => true,
+    });
+    assert!(keyless);
+    // Reset rests under `--conf workspace`, saying why; Done still runs.
+    let given = State {
+        workspace_given: true,
+        ..state(None)
+    };
+    let request = customise(
+        bound(&keymap),
+        &given,
+        OperatingSystem::Nix,
+        &tr,
+        &placed,
+        anchor,
+    );
+    assert!(!enabled(&request.entries, "reset-toolbar"));
+    assert!(enabled(&request.entries, "toolbar-done"));
+}
+
+/// Decision 92: Add ▸ lists what is not placed in the set's order, the parts, the app's
+/// actions, a submenu per tool with items left, then the two spacings, always; what is
+/// placed is left out, and a group left empty with its line, so with everything placed
+/// it holds the spacings alone. No platform lists a menu button.
+#[test]
+fn add_lists_what_is_not_placed() {
+    let tr = Translator::new(Locale::EnGb);
+    let entries = |placed: &[&str]| match add_entry(&tr, placed) {
+        popup::Entry::Submenu(submenu) => submenu.entries,
+        other => panic!("{other:?}"),
+    };
+    let added = |entries: &[popup::Entry]| -> Vec<&'static str> {
+        let mut found = Vec::new();
+        for entry in entries {
+            match entry {
+                popup::Entry::Item(item) => found.extend(toolbar_added(&item.id)),
+                popup::Entry::Submenu(submenu) => {
+                    let inner = submenu.entries.iter().filter_map(|entry| match entry {
+                        popup::Entry::Item(item) => toolbar_added(&item.id),
+                        _ => None,
+                    });
+                    found.extend(inner);
+                }
+                _ => {}
+            }
+        }
+        found
+    };
+    let set: Vec<&'static str> = crate::toolbar::set().iter().map(|p| p.id).collect();
+    let nothing = entries(&[]);
+    assert_eq!(added(&nothing), set, "everything, in the set's order");
+    assert!(!added(&nothing).contains(&"menu-button"));
+    let placed = ["undo", "jobs", "import", "tool-flip-rotate_cw", "space"];
+    let some = added(&entries(&placed));
+    for id in ["undo", "jobs", "import", "tool-flip-rotate_cw"] {
+        assert!(!some.contains(&id), "{id} is placed");
+    }
+    assert!(some.contains(&"space") && some.contains(&"flexible-space"));
+    assert!(
+        some.contains(&"tool-flip-rotate_ccw"),
+        "Orientation keeps its submenu"
+    );
+    let everything: Vec<&str> = set.clone();
+    let all = entries(&everything);
+    assert_eq!(
+        ids(&all),
+        ["toolbar-add/space", "toolbar-add/flexible-space"]
+    );
+    // Every tool's submenu holds that tool's items and no other.
+    for entry in &nothing {
+        if let popup::Entry::Submenu(submenu) = entry {
+            let tool = submenu.id.trim_start_matches("toolbar-add/tool-");
+            for entry in &submenu.entries {
+                let popup::Entry::Item(item) = entry else {
+                    continue;
+                };
+                let id = toolbar_added(&item.id).expect("an item of the set");
+                let placed = crate::toolbar::set().iter().find(|p| p.id == id).unwrap();
+                let of = matches!(placed.kind, crate::toolbar::Kind::Tool(t) if t == tool);
+                assert!(of, "{id} is not {tool}'s");
+            }
+        }
+    }
+    assert_eq!(toolbar_added("toolbar-add/menu-button"), None);
+    assert_eq!(toolbar_added("toolbar-add/undo"), Some("undo"));
+}
+
+/// Decision 92: the toolbar menu, named Toolbar, holds Toolbar Labels, checked while the
+/// labels are on, and Customise Toolbar…, enabled, the same on an item, on the empty
+/// areas and on the menu button: no Hide and no Reset Toolbar, since arranging and its
+/// reset are the customise mode's alone. None shows keys.
+#[test]
+fn the_toolbar_menu_holds_its_items_as_their_states_say() {
+    let line = |id: &str, text: &str, enabled, checked, tip: &Option<String>| {
+        (
+            id.to_owned(),
+            text.to_owned(),
+            enabled,
+            checked,
+            tip.clone(),
+        )
+    };
+    let rest = |labels| {
+        vec![
+            line(
+                "toolbar-labels",
+                "Toolbar labels",
+                true,
+                Some(labels),
+                &None,
+            ),
+            line("customise-toolbar", "Customise toolbar…", true, None, &None),
+        ]
+    };
+    for labels in [true, false] {
+        let mut state = everything();
+        state.checked.set(ActionId::TOOLBAR_LABELS, labels);
+        // On Undo, on Linux, and on the empty areas, as on the menu button: the two.
+        let menu = toolbar_menu(Some("undo"), &state, OperatingSystem::Nix);
+        assert_eq!(menu.name, "Toolbar");
+        assert_eq!(toolbar_lines(&menu), rest(labels));
+        let menu = toolbar_menu(None, &state, OperatingSystem::Windows);
+        assert_eq!(toolbar_lines(&menu), rest(labels));
+    }
+    // On the Mac, on a tool's item and on the save state, the same two.
+    let state = everything();
+    for item in ["tool-flip-rotate_cw", "save-state"] {
+        let mac = toolbar_menu(Some(item), &state, OperatingSystem::Mac);
+        let labels = state.checked.contains(ActionId::TOOLBAR_LABELS);
+        assert_eq!(toolbar_lines(&mac), rest(labels), "{item}");
+    }
+    // Under a modal dialog nothing runs: Toolbar Labels rests.
+    let modal = State {
+        modal: true,
+        ..everything()
+    };
+    let lines = toolbar_lines(&toolbar_menu(Some("undo"), &modal, OperatingSystem::Nix));
+    let ids: Vec<&str> = lines.iter().map(|(id, ..)| id.as_str()).collect();
+    assert_eq!(ids, ["toolbar-labels", "customise-toolbar"]);
+    assert!(
+        lines.iter().all(|(_, _, enabled, ..)| !enabled),
+        "{lines:?}"
+    );
+}
+
+/// Decision 92: Reset Toolbar is the customise mode's alone: in its menu, enabled only
+/// while the draft differs from the default or the workspace's file holds a list, and
+/// disabled, saying why, while `--conf` sets the workspace, as Workspace ▸'s items are;
+/// at rest it never runs.
+#[test]
+fn reset_toolbar_runs_only_while_customising_with_something_to_reset() {
+    let tr = Translator::new(Locale::EnGb);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
+    let reset = |state: &State| {
+        let request = customise(
+            bound(&keymap),
+            state,
+            OperatingSystem::Mac,
+            &tr,
+            &[],
+            Rect::NOTHING,
+        );
+        let line = (request.entries.into_iter()).find_map(|entry| match entry {
+            popup::Entry::Item(item) if item.id == "reset-toolbar" => Some(item),
+            _ => None,
+        });
+        let item = line.expect("Reset Toolbar");
+        (item.enabled, item.tip)
+    };
+    let customising = State {
+        customising: true,
+        modal: true,
+        dialog: true,
+        ..everything()
+    };
+    assert_eq!(reset(&customising), (true, None));
+    let none = without(customising, &[ActionId::RESET_TOOLBAR]);
+    assert_eq!(reset(&none), (false, None));
+    let at_rest = registry().action(ActionId::RESET_TOOLBAR).unwrap();
+    assert!(
+        !at_rest.enabled(&everything()),
+        "Reset Toolbar runs at rest"
+    );
+    for kept in [true, false] {
+        let mut given = State {
+            workspace_given: true,
+            ..customising
+        };
+        given.can.set(ActionId::RESET_TOOLBAR, kept);
+        let (enabled, tip) = reset(&given);
+        assert!(!enabled, "kept {kept}");
+        let tip = tip.expect("why");
+        assert!(tip.contains("--conf"), "{tip}");
+    }
+}
