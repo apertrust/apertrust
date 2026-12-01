@@ -761,18 +761,38 @@ fn alt_right_moves_a_fifth_and_shift_alt_right_a_whole_view() {
     let (mut shell, ctx) = zoomed_shell(zoomed_to(zoom::Scale::Factor(1.0), [0.3, 0.5]));
     let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
     run_live(&mut shell, &ctx, ActionId::PAN_RIGHT);
-    assert!(close(shell.zoom.centre[0], 0.38), "{:?}", shell.zoom);
+    assert!(
+        close(shell.zoom.zoomed.centre[0], 0.38),
+        "{:?}",
+        shell.zoom.zoomed
+    );
     run_live(&mut shell, &ctx, ActionId::PAN_PAGE_RIGHT);
-    assert!(close(shell.zoom.centre[0], 0.78), "{:?}", shell.zoom);
+    assert!(
+        close(shell.zoom.zoomed.centre[0], 0.78),
+        "{:?}",
+        shell.zoom.zoomed
+    );
     // Never past the edge: the view's right side stops at the photo's.
     run_live(&mut shell, &ctx, ActionId::PAN_PAGE_RIGHT);
-    assert!(close(shell.zoom.centre[0], 0.8), "{:?}", shell.zoom);
+    assert!(
+        close(shell.zoom.zoomed.centre[0], 0.8),
+        "{:?}",
+        shell.zoom.zoomed
+    );
     run_live(&mut shell, &ctx, ActionId::PAN_UP);
-    assert!(close(shell.zoom.centre[1], 0.42), "{:?}", shell.zoom);
+    assert!(
+        close(shell.zoom.zoomed.centre[1], 0.42),
+        "{:?}",
+        shell.zoom.zoomed
+    );
     run_live(&mut shell, &ctx, ActionId::PAN_PAGE_DOWN);
-    assert!(close(shell.zoom.centre[1], 0.8), "{:?}", shell.zoom);
+    assert!(
+        close(shell.zoom.zoomed.centre[1], 0.8),
+        "{:?}",
+        shell.zoom.zoomed
+    );
     // The scale stays.
-    assert_eq!(shell.zoom.scale, zoom::Scale::Factor(1.0));
+    assert_eq!(shell.zoom.zoomed.scale, zoom::Scale::Factor(1.0));
 }
 
 #[test]
@@ -786,15 +806,15 @@ fn pan_keys_are_disabled_at_fit() {
             assert!(!action.enabled(&state), "{scale:?}: {}", id.0);
             run_live(&mut shell, &ctx, id);
         }
-        assert_eq!(shell.zoom, at, "{scale:?}");
+        assert_eq!(shell.zoom.zoomed, at, "{scale:?}");
     }
     // Zoomed, but the photo not live: no room, nothing moves.
     let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
     let (mut shell, ctx) = zoomed_shell(hundred);
-    shell.room = None;
+    shell.zoom.room = None;
     assert!(!shell.state(&ctx, true, false).zoomed);
     run_live(&mut shell, &ctx, ActionId::PAN_LEFT);
-    assert_eq!(shell.zoom, hundred);
+    assert_eq!(shell.zoom.zoomed, hundred);
 }
 
 /// A photo of 6000 × 4000 shown at 100% in a room of 1620 × 1000, the part shown known:
@@ -934,30 +954,30 @@ fn the_photo_s_value_reads_the_scale_and_the_span() {
 fn the_live_region_says_the_new_scale_after_z_but_not_after_the_menu() {
     let (mut shell, ctx) = zoomed_shell(zoom::Zoomed::FIT);
     run_live(&mut shell, &ctx, ActionId::ZOOM_100);
-    assert_eq!(shell.zoom_said, "100%");
+    assert_eq!(shell.zoom.said, "100%");
     run_live(&mut shell, &ctx, ActionId::ZOOM_100);
-    assert_eq!(shell.zoom_said, "Fit");
+    assert_eq!(shell.zoom.said, "Fit");
     // The zoom menu's entries, chosen as the Viewer takes them: a scale's item was read
     // already, so nothing is said, and Z back to 100% after Fit chosen is said again.
     let menu = ViewerBarAction::Zoom;
     shell.choose_zoom(&ctx, menu(Zoom::Percent(200.0)));
-    assert_eq!(shell.zoom.scale, zoom::Scale::Factor(2.0));
-    assert_eq!(shell.zoom_said, "");
+    assert_eq!(shell.zoom.zoomed.scale, zoom::Scale::Factor(2.0));
+    assert_eq!(shell.zoom.said, "");
     run_live(&mut shell, &ctx, ActionId::ZOOM_100);
-    assert_eq!(shell.zoom_said, "100%");
+    assert_eq!(shell.zoom.said, "100%");
     shell.choose_zoom(&ctx, menu(Zoom::Fit));
-    assert_eq!(shell.zoom_said, "");
+    assert_eq!(shell.zoom.said, "");
     run_live(&mut shell, &ctx, ActionId::ZOOM_100);
-    assert_eq!(shell.zoom_said, "100%");
+    assert_eq!(shell.zoom.said, "100%");
     // Zoom In and Zoom Out name no scale, so the menu's say the new one.
     shell.choose_zoom(&ctx, ViewerBarAction::ZoomOut);
-    assert_eq!(shell.zoom_said, "50%");
+    assert_eq!(shell.zoom.said, "50%");
     shell.choose_zoom(&ctx, ViewerBarAction::ZoomIn);
-    assert_eq!(shell.zoom_said, "100%");
+    assert_eq!(shell.zoom.said, "100%");
     // 100% chosen at 100% goes to Fit, as Z does, and says so: its item named 100%.
     shell.choose_zoom(&ctx, menu(Zoom::Percent(100.0)));
-    assert_eq!(shell.zoom.scale, zoom::Scale::Fit);
-    assert_eq!(shell.zoom_said, "Fit");
+    assert_eq!(shell.zoom.zoomed.scale, zoom::Scale::Fit);
+    assert_eq!(shell.zoom.said, "Fit");
     // A polite region, saying it.
     let mut harness = Harness::new_ui(|ui| {
         zoom_live_region(ui, egui::pos2(10.0, 10.0), "Fit");

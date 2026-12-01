@@ -123,7 +123,7 @@ pub(super) fn turned(
     let values = oriented(choice, hidden, through, &mirror.photo.image());
     let extent = values.extent;
     mirror.apply(Event::Values(values));
-    shell.room = Some(zoom::Room {
+    shell.zoom.room = Some(zoom::Room {
         extent,
         bounds: (2400, 1600),
     });
@@ -566,8 +566,8 @@ pub(super) const SPOT: cursors::Cursor = cursors::Cursor {
 /// actions in.
 pub(super) fn zoomed_shell(zoomed: zoom::Zoomed) -> (Shell, egui::Context) {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    shell.room = Some(ZOOM_ROOM);
-    shell.zoom = zoomed;
+    shell.zoom.room = Some(ZOOM_ROOM);
+    shell.zoom.zoomed = zoomed;
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
     (shell, ctx)
@@ -1126,15 +1126,15 @@ pub(super) fn bench_in(
                 run.extend(chosen);
                 bench.regions = vec![top.response.rect, side.response.rect];
                 // The keys first, about the pointer, as `App::ui` runs them.
-                let pointed = bench.shell.pointed;
+                let pointed = bench.shell.zoom.pointed;
                 for (at, id) in run.into_iter().enumerate() {
-                    bench.shell.pointed = pointed.filter(|_| at < keyed);
+                    bench.shell.zoom.pointed = pointed.filter(|_| at < keyed);
                     let state = bench.state(&ctx);
                     let regions = bench.regions.clone();
                     let command = bench.shell.run(id, &state, &ctx, &regions);
                     bench.commands.extend(command);
                 }
-                bench.shell.pointed = pointed;
+                bench.shell.zoom.pointed = pointed;
                 // Another cursor chosen ends a tool's picker, and a picker cursor turns
                 // its picker on, as `App::follow_chosen_cursor` has it.
                 let active = bench.mirror.pickers.active();
@@ -1197,7 +1197,7 @@ pub(super) fn bench_in(
                             commands.push(command);
                             commands.len() as u64
                         };
-                        let (zoom, mirror) = (&mut bench.shell.zoom, &mut bench.mirror);
+                        let (zoom, mirror) = (&mut bench.shell.zoom.zoomed, &mut bench.mirror);
                         // A folder as `App::open_folder` opens it, a way in.
                         let (way_in, remembered) =
                             (FolderChange::WayIn, &mut Remembered::default());

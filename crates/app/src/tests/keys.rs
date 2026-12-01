@@ -792,7 +792,7 @@ fn a_disabled_action_s_key_does_nothing() {
     }
     assert!(harness.state().pressed.is_empty());
     assert!(harness.state().commands.is_empty());
-    assert_eq!(harness.state().shell.zoom, zoom::Zoomed::FIT);
+    assert_eq!(harness.state().shell.zoom.zoomed, zoom::Zoomed::FIT);
     assert_eq!(harness.ctx.zoom_factor(), 1.0);
     // And their buttons are drawn disabled.
     for name in ["Undo", "Reset"] {
@@ -806,12 +806,12 @@ fn ctrl_minus_equals_0_and_z_zoom_the_photo_in_order_of_scale() {
     for os in [OperatingSystem::Windows, OperatingSystem::Mac] {
         let mut harness = bench(os);
         // A 3:2 photo in a 3:2 room, Fit and Fill both 40%, as the Viewer gives it.
-        harness.state_mut().shell.room = Some(zoom::Room {
+        harness.state_mut().shell.zoom.room = Some(zoom::Room {
             extent: [6000, 4000],
             bounds: (2400, 1600),
         });
         harness.run();
-        let zoom = |harness: &Harness<'_, Bench>| harness.state().shell.zoom.scale;
+        let zoom = |harness: &Harness<'_, Bench>| harness.state().shell.zoom.zoomed.scale;
         let command = Modifiers::COMMAND;
         for (modifiers, key, scale) in [
             (command, Key::Minus, zoom::Scale::Small),
@@ -846,11 +846,11 @@ fn z_at_the_pointer_zooms_there() {
     // A 6000 × 4000 photo fitted at 15% in a room of 900 × 600, the pointer over it
     // 300 pixels right of its middle.
     let area = egui::Rect::from_center_size(egui::pos2(600.0, 320.0), egui::vec2(900.0, 600.0));
-    harness.state_mut().shell.room = Some(zoom::Room {
+    harness.state_mut().shell.zoom.room = Some(zoom::Room {
         extent: [6000, 4000],
         bounds: (900, 600),
     });
-    harness.state_mut().shell.pointed = Some(area);
+    harness.state_mut().shell.zoom.pointed = Some(area);
     let pointer = area.center() + egui::vec2(300.0, 0.0);
     harness.hover_at(pointer);
     harness.run();
@@ -858,7 +858,7 @@ fn z_at_the_pointer_zooms_there() {
     harness.run();
     // At 100%, the photo's point that was under it, 0.5 + 300 / (6000 × 0.15) across,
     // still is.
-    let zoomed = harness.state().shell.zoom;
+    let zoomed = harness.state().shell.zoom.zoomed;
     assert_eq!(zoomed.scale, zoom::Scale::Factor(1.0));
     let under = zoomed.centre[0] + 300.0 / 6000.0;
     assert!((under - (0.5 + 300.0 / 900.0)).abs() < 1e-5, "{zoomed:?}");
@@ -867,12 +867,12 @@ fn z_at_the_pointer_zooms_there() {
     let fit = |harness: &mut Harness<'_, Bench>| {
         harness.key_press_modifiers(Modifiers::COMMAND, Key::Num0);
         harness.run();
-        assert_eq!(harness.state().shell.zoom, zoom::Zoomed::FIT);
+        assert_eq!(harness.state().shell.zoom.zoomed, zoom::Zoomed::FIT);
     };
     fit(&mut harness);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Equals);
     harness.run();
-    let zoomed = harness.state().shell.zoom;
+    let zoomed = harness.state().shell.zoom.zoomed;
     assert_eq!(zoomed.scale, zoom::Scale::Factor(0.5));
     let under = zoomed.centre[0] + 300.0 / (6000.0 * 0.5);
     assert!((under - (0.5 + 300.0 / 900.0)).abs() < 1e-5, "{zoomed:?}");
@@ -886,17 +886,17 @@ fn z_at_the_pointer_zooms_there() {
         scale: zoom::Scale::Factor(1.0),
         centre: [0.5, 0.5],
     };
-    assert_eq!(harness.state().shell.zoom, centred);
+    assert_eq!(harness.state().shell.zoom.zoomed, centred);
     // A menu's choice zooms about the view's centre, wherever the pointer is.
     fit(&mut harness);
     let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 600.0));
-    harness.state_mut().shell.pointed = Some(window);
+    harness.state_mut().shell.zoom.pointed = Some(window);
     alt(&mut harness, Key::V, Some("v"));
     harness
         .get_by_role_and_label(Role::MenuItemCheckBox, "Zoom to 100%")
         .click();
     harness.run();
-    assert_eq!(harness.state().shell.zoom, centred);
+    assert_eq!(harness.state().shell.zoom.zoomed, centred);
 }
 
 #[test]

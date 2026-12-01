@@ -229,7 +229,7 @@ fn the_zoom_menu_shows_the_keys_of_its_entries_actions() {
 #[test]
 fn the_menu_shows_each_item_as_the_registry_has_it() {
     let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().shell.room = Some(zoom::Room {
+    harness.state_mut().shell.zoom.room = Some(zoom::Room {
         extent: [6000, 4000],
         bounds: (2400, 1600),
     });

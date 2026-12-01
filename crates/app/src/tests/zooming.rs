@@ -98,8 +98,11 @@ fn opening_a_folder_or_a_file_fits() {
 fn starting_the_app_fits() {
     for os in [OperatingSystem::Mac, OperatingSystem::Windows] {
         let shell = Shell::new(&Settings::default(), Locale::EnGb, os);
-        assert_eq!(shell.zoom, zoom::Zoomed::FIT, "{os:?}");
-        assert_eq!(shell.zoom.view(), apertrust_engine::view::View::default());
+        assert_eq!(shell.zoom.zoomed, zoom::Zoomed::FIT, "{os:?}");
+        assert_eq!(
+            shell.zoom.zoomed.view(),
+            apertrust_engine::view::View::default()
+        );
     }
     let kept = last(Some("b.ARW"));
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
@@ -119,15 +122,15 @@ fn a_way_in_clears_what_the_zoom_s_live_region_said() {
     for carried in CARRIED {
         let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
         let said = String::from("100%");
-        (shell.zoom, shell.zoom_said) = (carried, said.clone());
-        fit_view(&mut shell.zoom, &mut |_| 1);
+        (shell.zoom.zoomed, shell.zoom.said) = (carried, said.clone());
+        fit_view(&mut shell.zoom.zoomed, &mut |_| 1);
         shell.fitted_from(carried);
         let kept = if carried == zoom::Zoomed::FIT {
             said
         } else {
             String::new()
         };
-        assert_eq!(shell.zoom_said, kept, "{carried:?}");
+        assert_eq!(shell.zoom.said, kept, "{carried:?}");
     }
 }
 
@@ -374,7 +377,7 @@ impl ZoomRun {
     fn new(zoom: zoom::Zoomed) -> ZoomRun {
         let (mirror, sent, paths) = burst();
         let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-        shell.zoom = zoom;
+        shell.zoom.zoomed = zoom;
         let session = SessionView {
             view: zoom.view(),
             bounds: (0, 0),
@@ -416,8 +419,8 @@ impl ZoomRun {
         }
         let room = self.room();
         let live = self.mirror.live();
-        self.shell.room = room.filter(|_| live);
-        let view = self.shell.zoom.view();
+        self.shell.zoom.room = room.filter(|_| live);
+        let view = self.shell.zoom.zoomed.view();
         let extent = room.map(|room| room.extent);
         let send = &mut taking(&mut self.sent, &mut self.session);
         self.sync.end(view, extent, live, self.now, send);
@@ -482,9 +485,9 @@ impl ZoomRun {
 
     /// The person moves the photo `dx` physical pixels across in the room drawn.
     fn pan(&mut self, dx: f32) {
-        let room = self.shell.room.expect("the photo live");
+        let room = self.shell.zoom.room.expect("the photo live");
         let delta = egui::vec2(dx, 0.0);
-        self.shell.zoom = self.shell.zoom.panned(delta, &room);
+        self.shell.zoom.zoomed = self.shell.zoom.zoomed.panned(delta, &room);
         self.frame(self.size, false);
     }
 
@@ -508,14 +511,17 @@ impl ZoomRun {
     /// The zoom sent where it moved since the view was last, as `App::run_actions` does
     /// before each action and `App::ui` before the panels.
     fn flush(&mut self) {
-        let view = self.shell.zoom.view();
+        let view = self.shell.zoom.zoomed.view();
         let send = &mut taking(&mut self.sent, &mut self.session);
         self.sync.flush(view, self.now, send);
     }
 
     /// The retained centre's and the session's, across.
     fn across(&self) -> (f32, f32) {
-        (self.shell.zoom.centre[0], self.session.view.centre[0])
+        (
+            self.shell.zoom.zoomed.centre[0],
+            self.session.view.centre[0],
+        )
     }
 }
 
@@ -538,7 +544,12 @@ fn the_zoom_s_centre_carries_the_session_s() {
             0.2,
             |run| {
                 run.frame((3000, 1600), true);
-                let held = run.shell.room.expect("live").place(&run.shell.zoom);
+                let held = run
+                    .shell
+                    .zoom
+                    .room
+                    .expect("live")
+                    .place(&run.shell.zoom.zoomed);
                 assert!((held.centre[0] - 0.25).abs() < 1e-6, "{held:?}");
                 run.frame((2400, 1600), true);
                 run.settle();
@@ -565,7 +576,12 @@ fn the_zoom_s_centre_carries_the_session_s() {
                 run.pan(600.0);
                 run.frame((3600, 1600), true);
                 run.settle();
-                let drawn = run.shell.room.expect("live").place(&run.shell.zoom);
+                let drawn = run
+                    .shell
+                    .zoom
+                    .room
+                    .expect("live")
+                    .place(&run.shell.zoom.zoomed);
                 assert!((drawn.centre[0] - 0.3).abs() < 1e-6, "{drawn:?}");
             },
             (0.2, 0.3),
@@ -578,7 +594,10 @@ fn the_zoom_s_centre_carries_the_session_s() {
             |run| {
                 run.pan(-600.0);
                 run.step(true, [4000, 4000]);
-                let drawn = run.room().expect("its values").place(&run.shell.zoom);
+                let drawn = run
+                    .room()
+                    .expect("its values")
+                    .place(&run.shell.zoom.zoomed);
                 assert!((drawn.centre[0] - 0.7).abs() < 1e-6, "{drawn:?}");
                 run.values([4000, 4000], true);
             },
@@ -729,8 +748,8 @@ fn the_zoom_s_centre_carries_the_session_s() {
             |run| {
                 run.pan(600.0);
                 run.frame(run.size, false);
-                let room = run.shell.room.expect("live");
-                run.shell.zoom = run.shell.zoom.panned(egui::vec2(600.0, 0.0), &room);
+                let room = run.shell.zoom.room.expect("live");
+                run.shell.zoom.zoomed = run.shell.zoom.zoomed.panned(egui::vec2(600.0, 0.0), &room);
                 run.click(2);
                 run.frame(run.size, false);
                 run.values([6000, 4000], false);
@@ -766,7 +785,7 @@ fn the_zoom_s_centre_carries_the_session_s() {
                 let raw = vec![PathBuf::from("/trips/x.ARW")];
                 {
                     let send = &mut taking(&mut run.sent, &mut run.session);
-                    open_alone(raw, &mut run.shell.zoom, &mut run.mirror, send);
+                    open_alone(raw, &mut run.shell.zoom.zoomed, &mut run.mirror, send);
                 }
                 run.frame(run.size, false);
                 run.values([4000, 6000], true);
@@ -842,9 +861,9 @@ fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
                 let case = format!("{start} then {action} at {centre:?}");
                 let (mut shell, mut mirror) = turning();
                 let at = zoomed_to(zoom::Scale::Factor(2.0), centre);
-                shell.zoom = at;
+                shell.zoom.zoomed = at;
                 turned(&mut shell, &mut mirror, u32::from(start) + 1, false, 3);
-                assert_eq!(shell.zoom, at, "{case}");
+                assert_eq!(shell.zoom.zoomed, at, "{case}");
                 let to = turn(action, start).expect("a button");
                 let choice = ControlValue::Choice(u32::from(to) + 1);
                 let (tool, control) = (FLIP, ORIENTATION);
@@ -859,21 +878,21 @@ fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
                     (0, apertrust_engine::view::View::default()),
                     (2400, 1600),
                 );
-                assert_eq!(shell.zoom, at, "{case}: pending");
+                assert_eq!(shell.zoom.zoomed, at, "{case}: pending");
                 turned(&mut shell, &mut mirror, u32::from(to) + 1, false, 4);
-                assert_eq!(shell.zoom.scale, at.scale, "{case}");
-                let now = shell.zoom.centre;
+                assert_eq!(shell.zoom.zoomed.scale, at.scale, "{case}");
+                let now = shell.zoom.zoomed.centre;
                 assert!(
                     near(scene(now, to), scene(centre, start)),
                     "{case}: {now:?}"
                 );
                 // Undone: back where it was.
                 turned(&mut shell, &mut mirror, u32::from(start) + 1, false, 5);
-                assert!(near(shell.zoom.centre, centre), "{case}: undone");
+                assert!(near(shell.zoom.zoomed.centre, centre), "{case}: undone");
                 // Hidden by `Hide`: the photo's own orientation, auto's.
                 turned(&mut shell, &mut mirror, u32::from(start) + 1, true, 6);
                 let own = shown_bits(0, &mirror.photo.image());
-                let now = shell.zoom.centre;
+                let now = shell.zoom.zoomed.centre;
                 assert!(
                     near(scene(now, own), scene(centre, start)),
                     "{case}: hidden"
@@ -991,8 +1010,9 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
             "a pan, a flip and a click in one frame",
             [0.25, 0.5],
             |run, _, _| {
-                let room = run.shell.room.expect("live");
-                run.shell.zoom = run.shell.zoom.panned(egui::vec2(-600.0, 0.0), &room);
+                let room = run.shell.zoom.room.expect("live");
+                run.shell.zoom.zoomed =
+                    run.shell.zoom.zoomed.panned(egui::vec2(-600.0, 0.0), &room);
                 // Before each next action, as `App::run_actions` sends a move.
                 let flip = turn("flip_horizontally", 0).expect("a button");
                 run.flush();
@@ -1010,7 +1030,7 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
     for (case, from, steps, to) in cases {
         let mut run = ZoomRun::new(zoomed_to(zoom::Scale::Factor(1.0), from));
         steps(&mut run, cw, half);
-        let (kept, session) = (run.shell.zoom.centre, run.session.view.centre);
+        let (kept, session) = (run.shell.zoom.zoomed.centre, run.session.view.centre);
         assert!(near(kept, to), "{case}: kept {kept:?}");
         assert!(near(session, to), "{case}: the session's {session:?}");
     }
@@ -1022,7 +1042,7 @@ fn two_turns_in_flight_keep_the_centre_s_scene_point() {
     for (pan, ends) in [(0.0, [0.2, 0.5]), (600.0, [0.2, 0.35])] {
         let (mut shell, mut mirror) = turning();
         let at = zoomed_to(zoom::Scale::Factor(1.0), [0.8, 0.5]);
-        shell.zoom = at;
+        shell.zoom.zoomed = at;
         turned(&mut shell, &mut mirror, 1, false, 3);
         let first = turn("rotate_cw", 0).expect("a button");
         let second = turn("rotate_cw", first).expect("a button");
@@ -1042,15 +1062,23 @@ fn two_turns_in_flight_keep_the_centre_s_scene_point() {
                 (0, apertrust_engine::view::View::default()),
                 (2400, 1600),
             );
-            assert_eq!(shell.zoom, at, "pending");
+            assert_eq!(shell.zoom.zoomed, at, "pending");
         }
         turned(&mut shell, &mut mirror, u32::from(first) + 1, false, 4);
         let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()) < 1e-5;
-        assert!(near(shell.zoom.centre, [0.5, 0.8]), "{:?}", shell.zoom);
+        assert!(
+            near(shell.zoom.zoomed.centre, [0.5, 0.8]),
+            "{:?}",
+            shell.zoom.zoomed
+        );
         // As `pan_photo` moves it, in the portrait drawn.
-        let portrait = shell.room.expect("live");
-        shell.zoom = shell.zoom.panned(egui::vec2(pan, 0.0), &portrait);
+        let portrait = shell.zoom.room.expect("live");
+        shell.zoom.zoomed = shell.zoom.zoomed.panned(egui::vec2(pan, 0.0), &portrait);
         turned(&mut shell, &mut mirror, u32::from(second) + 1, false, 5);
-        assert!(near(shell.zoom.centre, ends), "{pan}: {:?}", shell.zoom);
+        assert!(
+            near(shell.zoom.zoomed.centre, ends),
+            "{pan}: {:?}",
+            shell.zoom.zoomed
+        );
     }
 }
