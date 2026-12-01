@@ -84,6 +84,7 @@ mod opening;
 mod parts;
 mod paths;
 mod pickers;
+mod platform;
 mod popups;
 mod presets;
 mod rating;
@@ -155,6 +156,7 @@ use opening::{
     open_alone, open_destination, reopen, reopened, stay_closed,
 };
 use parts::Parts;
+use platform::Platform;
 use recents::Recents;
 use session_link::SessionLink;
 use settings::{Keeper, Settings};
@@ -162,11 +164,10 @@ use shell::Ask;
 use tool_panel::utility::UtilityTool;
 use tool_panel::{Change, Panels};
 use window::{
-    APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, System, TitleBar,
+    APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar,
     WindowMin, button_room, frame_shadow, linux_desktop, place, placed_on_monitor, present_mode,
     raises_under_modal, reaches_under_modal, release_after_drag, reshape, resize_hover,
-    resize_press, run_title_bar, start_placement, under_modal, window, window_min, window_shadow,
-    window_title,
+    resize_press, start_placement, under_modal, window, window_min, window_shadow, window_title,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -584,8 +585,9 @@ struct App {
     keeper: Keeper,
     /// The Mac's menu bar (decision 39); none elsewhere, nor where muda failed.
     menus: Option<menus::NativeMenus>,
-    /// The open dialog's answer on its way, while it asks.
-    asking: Option<dialogs::Asking>,
+    /// The open dialog, the window's gestures and the files the system asks the app to
+    /// open (decision 120).
+    platform: Box<dyn Platform>,
     /// What was dropped onto the window, while it is looked at (`dropped`).
     drops: dropped::Drops,
     /// The files the system asked the app to open, Finder's, and the paths its command line
@@ -1645,7 +1647,8 @@ impl App {
     /// `engine.memory_budget`, zooming with its margin, `viewer.anticipate_move`, and
     /// keeping `cache`, the disk cache, if the app could open one; Settings says whether
     /// the adapter in use is the one `engine` chose. It opens the paths the command line
-    /// gave, `paths`, and the files Finder gave it at the launch. Once the app is made, the
+    /// gave, `paths`, and the files Finder gave it at the launch ([`platform::Desktop`]).
+    /// Once the app is made, the
     /// Mac's menus and popups are installed, in its language, the window given the other
     /// window's size and place where the start turned out otherwise than `built` says,
     /// before it first shows, and Finder's later files and the Dock's click made to wake
@@ -1751,10 +1754,6 @@ impl App {
             cache,
             move || ctx.request_repaint(),
         );
-        // Finder's files at the launch, which macOS hands over as it finishes launching,
-        // before the window, opened with the command line's paths.
-        let mut paths = paths;
-        paths.extend(apertrust_display::take_opened_files().unwrap_or_default());
         let (kept_window, scale) = (settings.window, settings.scale);
         let mut app = App::with(
             &cc.egui_ctx,
@@ -1772,6 +1771,7 @@ impl App {
                 kept,
                 launch,
                 session: Box::new(session),
+                platform: Box::<platform::Desktop>::default(),
                 dialogs,
                 hardware,
                 notice,
@@ -1807,7 +1807,8 @@ impl App {
 
     /// The app made of `parts` in `ctx`, needing no window, render state or device
     /// (decision 120): as `parts.settings` left it, before its first frame, opening
-    /// `parts.paths` once they have been looked at, and whether it starts as the start
+    /// `parts.paths` and the files the platform says the system gave it at the launch once
+    /// they have been looked at, and whether it starts as the start
     /// window, nothing being open or to open. The Tools panel shows the workspace the
     /// settings name, on the tab the recents' `state.toml` kept for it, and View ›
     /// Workspace lists the workspaces, as read. It keeps the session's log while settings
@@ -1832,6 +1833,7 @@ impl App {
             kept,
             launch,
             session,
+            platform,
             dialogs,
             hardware,
             notice,
@@ -1940,7 +1942,7 @@ impl App {
             resize: None,
             keeper,
             menus: None,
-            asking: None,
+            platform,
             drops: dropped::Drops::default(),
             opened: dropped::Drops::default(),
             hand_offs: None,
@@ -1998,6 +2000,8 @@ impl App {
         // (decision 89).
         // The cards coming in watched from the start, Import…'s mark (decision 85).
         app.follow_cards(false);
+        let mut paths = paths;
+        paths.extend(app.platform.opened_files().unwrap_or_default());
         app.join = instance::Join::new(paths, began, instance::Join::platform());
         if let Some(inbox) = hand_offs {
             let wake = ctx.clone();
@@ -2370,7 +2374,7 @@ impl App {
     /// Whether an alert or the open dialog keeps the main window's actions that open
     /// dialogs at rest, as a sheet does.
     fn asking_modal(&self) -> bool {
-        self.asking.is_some() || self.alerts.pending().is_some()
+        self.platform.asking() || self.alerts.pending().is_some()
     }
 
     /// Does what the log window asked: Open Diagnostics settings… opens Settings on
@@ -3750,7 +3754,8 @@ impl App {
             // The open dialog and the overwrite question are answered before Quit runs; the
             // quit alert is Quit's own, and decides below.
             let overwrite = self.alerts.pending() == Some(alerts::Purpose::Overwrite);
-            if !hold_for_panel(id, self.asking.is_some() || overwrite, &mut self.quit_held) {
+            let asking = self.platform.asking();
+            if !hold_for_panel(id, asking || overwrite, &mut self.quit_held) {
                 continue;
             }
             // In the Browser's sort as an earlier action may have left it, which Next Photo
@@ -4696,20 +4701,17 @@ impl App {
         let shown = self.mirror.folder.shown();
         // Over the modal dialog open, a task window's, where one is, else the main window.
         let parent = self.dialogs.parent();
-        let mut dialog = dialogs::Native {
-            window: parent.as_deref().unwrap_or(&*frame),
-            ctx,
-            asking: &mut self.asking,
-        };
-        let start = match &asked {
+        let window = parent.as_deref().unwrap_or(&*frame);
+        let mut start = match &asked {
             Some(dialogs::Pick::Destination(_)) => destination.map(|look| look.start),
             Some(dialogs::Pick::ImportFolder) => import_folder.map(|look| look.start),
             asked => dialogs::locate_start(asked.as_ref()),
         };
-        let chosen = dialogs::open(&mut dialog, asked, || match start {
+        let folder = &mut || match start.take() {
             Some(parent) => parent,
             None => dialogs::folder(shown, photo.path(), pictures),
-        });
+        };
+        let chosen = self.platform.open(asked, folder, window, ctx);
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
         // The Import tool's Folder, handed to the task open, which opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
@@ -4728,7 +4730,7 @@ impl App {
         });
         // Quit, held while the dialog asked, runs once it has answered, opening nothing.
         let overwrite = self.alerts.pending() == Some(alerts::Purpose::Overwrite);
-        if self.quit_held && self.asking.is_none() && !overwrite {
+        if self.quit_held && !self.platform.asking() && !overwrite {
             self.quit_held = false;
             self.run_actions([ActionId::QUIT], ctx, &[]);
         } else if let Some(opening) = chosen.and_then(|c| answered(&mut self.shell, c)) {
@@ -4756,14 +4758,10 @@ impl App {
             dropped::show_target(ctx, target);
         }
         if let Some(gesture) = gesture {
-            let mut system = System {
-                frame,
-                handed_off: false,
-            };
-            run_title_bar(gesture, ctx, &mut system);
+            let handed_off = self.platform.title_bar(gesture, ctx, frame);
             // The compositor or window manager moving the window keeps the release too.
             let moved = self.shell.draws_frame() && gesture == TitleBar::Move;
-            self.handed_off |= system.handed_off || moved;
+            self.handed_off |= handed_off || moved;
         }
         // The start window is never resized.
         if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
@@ -5466,7 +5464,7 @@ impl eframe::App for App {
         // Finder's files, taken here since `logic` runs while the window is minimised too,
         // which then comes back and to the front to show them. macOS has no hand-off, so
         // they never wait behind one: a look under way gives way to them, as a drop's does.
-        if let Some(files) = apertrust_display::take_opened_files() {
+        if let Some(files) = self.platform.opened_files() {
             self.opened.look(files, ctx);
             self.reveal(ctx);
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -5497,7 +5495,7 @@ impl eframe::App for App {
         // The recents checked again as the window gains the focus, a folder that came back
         // no longer shown missing; what their checks have found, without waiting.
         // The start window closed on the Mac comes back with a click on the Dock icon.
-        if apertrust_display::take_reopened() {
+        if self.platform.reopened() {
             self.reveal(ctx);
         }
         let focused = ctx.input(|i| i.focused);

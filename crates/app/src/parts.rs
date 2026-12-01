@@ -25,6 +25,7 @@ use apertrust_ui::Locale;
 use eframe::egui_wgpu;
 
 use crate::launch::Launch;
+use crate::platform::Platform;
 use crate::recents::Recents;
 use crate::session_link::SessionLink;
 use crate::settings::{Keeper, Settings};
@@ -32,8 +33,8 @@ use crate::{dialog_host, hardware, layout, presets, recovery, storage};
 
 /// The parts of the app [`crate::App::with`] puts together.
 pub(crate) struct Parts {
-    /// The paths to open: the command line's, and the files the system gave the app at its
-    /// launch.
+    /// The paths the command line gave to open, with which the files the system gives the
+    /// app at its launch open.
     pub(crate) paths: Vec<PathBuf>,
     /// Writes the settings back.
     pub(crate) keeper: Keeper,
@@ -57,6 +58,9 @@ pub(crate) struct Parts {
     pub(crate) launch: Launch,
     /// The session: the engine's, started on the window's device, or a test's.
     pub(crate) session: Box<dyn SessionLink>,
+    /// The open dialog, the window's gestures and the files the system asks the app to
+    /// open.
+    pub(crate) platform: Box<dyn Platform>,
     /// The dialogs' windows (decision 41).
     pub(crate) dialogs: dialog_host::AppDialogs,
     /// What Settings › Processing's Hardware acceleration group is handed.
