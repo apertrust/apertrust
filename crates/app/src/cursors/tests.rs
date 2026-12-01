@@ -1,0 +1,657 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use super::*;
+
+/// The built-in registry: Select, Pan, then Pick with White balance's cursor before
+/// Exposure's two, Colour calibration's and Colour balance RGB's four hue pickers', in
+/// its page's order.
+#[test]
+fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
+    let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
+        .map(|g| (g.group, g.cursors.iter().map(|e| e.cursor).collect()))
+        .collect();
+    let tool = |tool, id| Cursor {
+        owner: Owner::Tool(tool),
+        id,
+    };
+    assert_eq!(
+        groups,
+        vec![
+            (CursorGroup::Select, vec![Cursor::SELECT]),
+            (CursorGroup::Pan, vec![Cursor::PAN]),
+            (
+                CursorGroup::Pick,
+                vec![
+                    tool("temperature", "spot"),
+                    tool("exposure", "exposure"),
+                    tool("exposure", "reference"),
+                    tool("channelmixerrgb", "illuminant"),
+                    tool("colorbalancergb", "global_hue"),
+                    tool("colorbalancergb", "shadows_hue"),
+                    tool("colorbalancergb", "highlights_hue"),
+                    tool("colorbalancergb", "midtones_hue"),
+                ]
+            ),
+        ]
+    );
+}
+
+/// A cursor declared twice by one owner, a key on two cursors and a group's settings
+/// declared twice are refused.
+#[test]
+fn the_registry_refuses_what_does_not_hold_together() {
+    struct Twice;
+    impl CursorOwner for Twice {
+        fn cursors(&self) -> &'static [CursorDef] {
+            &[SELECT]
+        }
+        fn ready(&self, _: &str, _: &Context) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let refused = Registry::new(&[&AppCursors, &Twice], &[]).err();
+    assert_eq!(refused, Some(RegistryError::Duplicate(Cursor::SELECT)));
+    struct OnK;
+    impl CursorOwner for OnK {
+        fn cursors(&self) -> &'static [CursorDef] {
+            const K: CursorDef = CursorDef {
+                id: "other",
+                key: Some("K"),
+                ..PAN
+            };
+            &[K]
+        }
+        fn ready(&self, _: &str, _: &Context) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let refused = Registry::new(&[&OnK], apertrust_tools::TOOLS).err();
+    assert_eq!(refused, Some(RegistryError::Key("K")));
+    struct Settings;
+    impl CursorOwner for Settings {
+        fn cursors(&self) -> &'static [CursorDef] {
+            &[]
+        }
+        fn groups(&self) -> &'static [CursorGroupDef] {
+            &[CursorGroupDef {
+                group: CursorGroup::Pick,
+                settings: &[],
+            }]
+        }
+        fn ready(&self, _: &str, _: &Context) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let refused = Registry::new(&[&Settings, &Settings], &[]).err();
+    assert_eq!(refused, Some(RegistryError::Settings(CursorGroup::Pick)));
+}
+
+/// Select at start, each group's first active; a cursor chosen becomes its group's
+/// active one and stays; A held borrows Pan and gives the cursor back on release.
+#[test]
+fn the_mode_starts_at_select_and_keeps_each_group_s_active_cursor() {
+    let mut mode = Mode::new();
+    assert_eq!(mode.chosen(), Cursor::SELECT);
+    let exposure = Cursor {
+        owner: Owner::Tool("exposure"),
+        id: "exposure",
+    };
+    assert_eq!(mode.active(CursorGroup::Pick), Some(spot()));
+    mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
+    assert_eq!(mode.chosen(), exposure);
+    assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
+    mode.choose(Cursor::PAN);
+    assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
+    mode.choose(Cursor::SELECT);
+    mode.hold_pan(true);
+    assert_eq!(
+        (mode.chosen(), mode.acting()),
+        (Cursor::SELECT, Cursor::PAN)
+    );
+    mode.hold_pan(false);
+    assert_eq!(mode.acting(), Cursor::SELECT);
+    // A cursor no owner declares changes nothing.
+    mode.choose(Cursor {
+        owner: Owner::App,
+        id: "brush",
+    });
+    assert_eq!(mode.chosen(), Cursor::SELECT);
+}
+
+/// A picker cursor chosen, by its face, its list item or its key, asks for its picker
+/// on, as its button's `On` does, once, and is chosen only as the picker turns on; one
+/// whose picker is on already asks for nothing, which leaves it on; another cursor
+/// chosen after it in the same frame asks for none.
+#[test]
+fn a_picker_cursor_chosen_asks_for_its_picker_on() {
+    let mut mode = Mode::new();
+    mode.choose(spot());
+    assert_eq!(
+        mode.chosen(),
+        Cursor::SELECT,
+        "chosen as its picker turns on"
+    );
+    assert!(!mode.ends(None));
+    assert_eq!(mode.asked_picker(None), Some(SPOT_PICKER));
+    assert_eq!(mode.asked_picker(None), None, "asked once");
+    mode.follow(Some(SPOT_PICKER), Some(1), None);
+    assert_eq!(mode.chosen(), spot());
+    // Chosen again while its picker is on: left on.
+    mode.choose(spot());
+    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert!(!mode.ends(Some(SPOT_PICKER)));
+    // Another picker's cursor, from White balance's: that picker, its own `On` turning
+    // White balance's off in the session, so nothing ends it first.
+    let exposure = Cursor {
+        owner: Owner::Tool("exposure"),
+        id: "exposure",
+    };
+    mode.choose(exposure);
+    assert!(!mode.ends(Some(SPOT_PICKER)));
+    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
+    // Pan after it in the same frame: Pan, ending the picker, and no picker turned on.
+    mode.choose(exposure);
+    mode.choose(Cursor::PAN);
+    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert!(mode.ends(Some(SPOT_PICKER)));
+}
+
+/// Who takes a press on the photo: A held pans, over a picker too; a picker on, from
+/// every cursor; Pan pans; Select never does.
+#[test]
+fn a_picker_on_takes_the_photo_then_the_cursor_acting_does() {
+    let cases = [
+        (Cursor::SELECT, false, false, "select"),
+        (Cursor::SELECT, true, false, "pan"),
+        (Cursor::PAN, false, false, "pan"),
+        (Cursor::SELECT, false, true, "picker"),
+        (spot(), false, true, "picker"),
+        (spot(), true, true, "pan"),
+        (Cursor::PAN, false, true, "picker"),
+    ];
+    for (chosen, held, picker, takes) in cases {
+        let mut mode = Mode::new();
+        mode.choose(chosen);
+        if chosen == spot() {
+            mode.follow(Some(SPOT_PICKER), Some(1), None);
+        }
+        assert_eq!(mode.chosen(), chosen);
+        mode.hold_pan(held);
+        let found = match mode.press(picker) {
+            Press::Picker => "picker",
+            Press::Select => "select",
+            Press::Pan => "pan",
+        };
+        assert_eq!(found, takes, "{chosen:?}, A held {held}, picker {picker}");
+    }
+}
+
+/// A picker cursor cannot act, saying why, while the photo takes no pick, while its
+/// tool is hidden from the view, for Exposure's, toward a reference with
+/// none set, and for its reference's, while `--conf` gives the reference; Select and
+/// Pan always can.
+#[test]
+fn a_picker_cursor_says_why_it_cannot_act() {
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let settings = ToolSettings::new();
+    let cx = |why, hidden, settings| Context {
+        why,
+        hidden,
+        settings,
+        photo: None,
+        words: &words,
+    };
+    let entry = |id| *registry().entries().find(|e| e.cursor.id == id).unwrap();
+    let (spot, exposure) = (entry("spot"), entry("exposure"));
+    assert_eq!(ready(&spot, &cx(None, None, &settings)), Ok(()));
+    assert_eq!(
+        ready(&spot, &cx(Some("Opening IMG_2041…"), None, &settings)),
+        Err("Opening IMG_2041…".to_owned())
+    );
+    assert_eq!(
+        ready(&spot, &cx(None, Some("temperature"), &settings)),
+        Err("White balance hidden".to_owned())
+    );
+    assert_eq!(
+        ready(&exposure, &cx(None, Some("temperature"), &settings)),
+        Ok(())
+    );
+    let mut reference = ToolSettings::new();
+    let target = apertrust_tools::processing::exposure::PickerTarget::Reference;
+    let at =
+        <apertrust_tools::processing::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
+            .iter()
+            .position(|(option, _)| *option == target)
+            .unwrap();
+    reference.set("exposure", "target", ControlValue::Choice(at as u32));
+    let why = ready(&exposure, &cx(None, None, &reference)).unwrap_err();
+    assert_eq!(
+        why,
+        "Set a reference first, with the picker on the Reference row"
+    );
+    // The reference's own cursor can always turn its picker on, but where `--conf`
+    // gives the reference, which keeps its row's button disabled for the run.
+    let reference_cursor = entry("reference");
+    assert_eq!(
+        ready(&reference_cursor, &cx(None, None, &reference)),
+        Ok(())
+    );
+    let given = vec!["tools.exposure.reference_lightness=60".to_owned()];
+    let overrides = crate::settings::overrides(&given).expect("read");
+    let folder = crate::testing::settings::Folder::new("reference-conf-cursor");
+    let (_, kept) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
+    assert_eq!(
+        ready(&reference_cursor, &cx(None, None, &kept.tool_settings)),
+        Err("Set by --conf for this run".to_owned())
+    );
+    assert_eq!(
+        ready(&exposure, &cx(None, None, &kept.tool_settings)),
+        Ok(())
+    );
+    for app in [Cursor::SELECT, Cursor::PAN] {
+        let entry = registry().entry(app).unwrap();
+        assert_eq!(ready(entry, &cx(Some("Opening"), None, &settings)), Ok(()));
+    }
+}
+
+const SPOT_PICKER: PickerRef = PickerRef::Tool {
+    tool: "temperature",
+    picker: "spot",
+};
+const EXPOSURE_PICKER: PickerRef = PickerRef::Tool {
+    tool: "exposure",
+    picker: "exposure",
+};
+const REFERENCE_PICKER: PickerRef = PickerRef::Tool {
+    tool: "exposure",
+    picker: "reference",
+};
+
+fn spot() -> Cursor {
+    Cursor {
+        owner: Owner::Tool("temperature"),
+        id: "spot",
+    }
+}
+
+/// The well follows the picker on, whichever door turned it on: its cursor chosen while
+/// it is on, Select as it turns off; another picker's cursor as that one turns on, Select
+/// for one with no cursor; a cursor the person chose stays as the picker turns off, and
+/// it ends the picker, but its own cursor chosen again does not, nor the Colour picker's.
+#[test]
+fn the_mode_follows_the_picker_on() {
+    let mut mode = Mode::new();
+    mode.choose(Cursor::PAN);
+    assert!(!mode.ends(None), "no picker on");
+    let turned = mode.follow(Some(SPOT_PICKER), Some(1), None);
+    assert_eq!(
+        turned,
+        Some(Turned {
+            on: Some(SPOT_PICKER),
+            off: None
+        })
+    );
+    assert_eq!(mode.chosen(), spot());
+    assert_eq!(mode.active(CursorGroup::Pick), Some(spot()));
+    assert!(mode.picking());
+    assert_eq!(
+        mode.follow(Some(SPOT_PICKER), Some(1), None),
+        None,
+        "no turn"
+    );
+    // Its own key again leaves it on; its face again ends it.
+    mode.choose(spot());
+    assert!(!mode.ends(Some(SPOT_PICKER)));
+    assert!(mode.again(spot(), Some(SPOT_PICKER)));
+    assert!(!mode.again(Cursor::PAN, Some(SPOT_PICKER)));
+    mode.ending(9, Ended::Asked);
+    let turned = mode.follow(None, Some(1), Some(9)).unwrap();
+    assert_eq!(
+        turned.off.map(|(f, why)| (f.picker, why)),
+        Some((SPOT_PICKER, Some(Ended::Asked)))
+    );
+    assert_eq!(mode.chosen(), Cursor::SELECT);
+    assert!(!mode.picking());
+    // Another picker's cursor, then one with none: Select.
+    mode.follow(Some(SPOT_PICKER), Some(1), None);
+    mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
+    let exposure = Cursor {
+        owner: Owner::Tool("exposure"),
+        id: "exposure",
+    };
+    assert_eq!(mode.chosen(), exposure);
+    mode.follow(Some(REFERENCE_PICKER), Some(1), None);
+    assert_eq!(mode.chosen().id, "reference");
+    let agx = PickerRef::Tool {
+        tool: "agx",
+        picker: "white",
+    };
+    mode.follow(Some(agx), Some(1), None);
+    assert_eq!(mode.chosen(), Cursor::SELECT);
+    // Pan chosen by the person ends it, and stays as it turns off.
+    mode.follow(Some(SPOT_PICKER), Some(1), None);
+    mode.choose(Cursor::PAN);
+    assert!(mode.ends(Some(SPOT_PICKER)));
+    assert!(!mode.ends(Some(SPOT_PICKER)), "asked once");
+    mode.follow(None, Some(1), None);
+    assert_eq!(mode.chosen(), Cursor::PAN);
+    // The Colour picker's stays on as built.
+    mode.follow(Some(PickerRef::ColourPicker), Some(1), None);
+    mode.choose(Cursor::SELECT);
+    assert!(!mode.ends(Some(PickerRef::ColourPicker)));
+    assert!(!mode.picking());
+}
+
+/// What screen readers hear as a picker turns on and off: its name and on; off with
+/// why where the person did not ask, another photo and the photo closed read from the
+/// open, its tool turned off from the values, the rest from what the app sent; nothing
+/// where the person asked.
+#[test]
+fn a_picker_turning_on_and_off_is_said_with_why() {
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let tools = apertrust_tools::TOOLS;
+    let mut values = crate::testing::mirror::mirror().values;
+    let on = Turned {
+        on: Some(SPOT_PICKER),
+        off: None,
+    };
+    assert_eq!(
+        turned_words(&words, tools, &on, Some(1), &values),
+        "White balance picker on"
+    );
+    let reference = Turned {
+        on: Some(REFERENCE_PICKER),
+        off: None,
+    };
+    assert_eq!(
+        turned_words(&words, tools, &reference, Some(1), &values),
+        "Exposure reference picker on"
+    );
+    // A picker with no cursor: its tool's title and its own name.
+    let agx = Turned {
+        on: Some(PickerRef::Tool {
+            tool: "agx",
+            picker: "white",
+        }),
+        off: None,
+    };
+    let said = turned_words(&words, tools, &agx, Some(1), &values);
+    assert!(said.starts_with("AgX · "), "{said}");
+    let off = |why: Option<Ended>| Turned {
+        on: None,
+        off: Some((
+            Following {
+                picker: SPOT_PICKER,
+                cursor: Some(spot()),
+                open: Some(1),
+            },
+            why,
+        )),
+    };
+    let said = |why, open, values: &Values| turned_words(&words, tools, &off(why), open, values);
+    let control = Ended::Control {
+        tool: "temperature".to_owned(),
+        control: "temperature".to_owned(),
+    };
+    let cases = [
+        (Some(Ended::Asked), Some(1), ""),
+        (None, Some(1), "White balance picker off"),
+        (None, Some(2), "White balance picker off: another photo"),
+        (
+            Some(control.clone()),
+            None,
+            "White balance picker off: photo closed",
+        ),
+        (
+            Some(control),
+            Some(1),
+            "White balance picker off: Temperature changed",
+        ),
+        (
+            Some(Ended::Tool("exposure".to_owned())),
+            Some(1),
+            "White balance picker off: Exposure changed",
+        ),
+        (
+            Some(Ended::Closed("temperature".to_owned())),
+            Some(1),
+            "White balance picker off: White balance closed",
+        ),
+        (
+            Some(Ended::History),
+            Some(1),
+            "White balance picker off: history changed",
+        ),
+        (
+            Some(Ended::Reset),
+            Some(1),
+            "White balance picker off: edit reset",
+        ),
+    ];
+    for (why, open, text) in cases {
+        assert_eq!(said(why.clone(), open, &values), text, "{why:?}, {open:?}");
+    }
+    for state in &mut values.tools {
+        state.enabled &= state.tool != "temperature";
+    }
+    assert_eq!(
+        said(Some(Ended::History), Some(1), &values),
+        "White balance picker off: White balance turned off"
+    );
+    // Another picker replacing it: both said in one announcement; where the person
+    // ended it, the new one alone.
+    let both = |why| Turned {
+        on: Some(EXPOSURE_PICKER),
+        ..off(why)
+    };
+    assert_eq!(
+        turned_words(&words, tools, &both(None), Some(1), &values),
+        "White balance picker off: another picker turned on. Exposure picker on"
+    );
+    assert_eq!(
+        turned_words(&words, tools, &both(Some(Ended::Asked)), Some(1), &values),
+        "Exposure picker on"
+    );
+}
+
+/// A reason noted for a command that left the picker on, as a change to a keep-active
+/// picker's tool does, is dropped once the session answers it, so a later turn-off says
+/// no reason of its; one noted for a later command stays until it is answered, and a
+/// picker turned on starts with none.
+#[test]
+fn a_reason_lasts_only_until_its_command_is_answered() {
+    let mut mode = Mode::new();
+    mode.follow(Some(SPOT_PICKER), Some(1), None);
+    mode.ending(4, Ended::History);
+    mode.answered(3);
+    assert_eq!(mode.follow(Some(SPOT_PICKER), Some(1), None), None);
+    mode.answered(4);
+    let turned = mode.follow(None, Some(1), None).unwrap();
+    assert_eq!(turned.off.map(|(_, why)| why), Some(None));
+    mode.ending(7, Ended::Reset);
+    mode.answered(6);
+    let turned = mode.follow(Some(SPOT_PICKER), Some(1), None).unwrap();
+    assert_eq!(turned.off, None);
+    let turned = mode.follow(None, Some(1), None).unwrap();
+    assert_eq!(
+        turned.off.map(|(_, why)| why),
+        Some(None),
+        "not the earlier one's"
+    );
+}
+
+/// Two commands that may end the picker sent before the session's report of the first:
+/// each keeps its reason, and the turn-off says that of the command the report is
+/// through, at which the session ended it; the reasons go with the turn, so the next
+/// picker starts with none.
+#[test]
+fn two_commands_ending_a_picker_say_the_first() {
+    let mut mode = Mode::new();
+    mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
+    let control = Ended::Control {
+        tool: "exposure".to_owned(),
+        control: "black".to_owned(),
+    };
+    mode.ending(4, control.clone());
+    mode.ending(5, Ended::History);
+    mode.answered(3);
+    let turned = mode.follow(None, Some(1), Some(4)).unwrap();
+    assert_eq!(turned.off.map(|(_, why)| why), Some(Some(control)));
+    mode.follow(Some(EXPOSURE_PICKER), Some(1), Some(6));
+    let turned = mode.follow(None, Some(1), Some(7)).unwrap();
+    assert_eq!(
+        turned.off.map(|(_, why)| why),
+        Some(None),
+        "not the second's"
+    );
+}
+
+/// A keep-active picker's own control changed, then Undo, in one round trip: the change
+/// leaves it on and Undo ends it, so the turn-off says Undo's reason, the command the
+/// report is through, not the control's before it.
+#[test]
+fn a_keep_active_picker_ended_by_undo_after_its_control_says_undo() {
+    let mut mode = Mode::new();
+    mode.follow(Some(SPOT_PICKER), Some(1), Some(2));
+    let control = Ended::Control {
+        tool: "temperature".to_owned(),
+        control: "temperature".to_owned(),
+    };
+    mode.ending(3, control);
+    mode.ending(4, Ended::History);
+    mode.answered(2);
+    let turned = mode.follow(None, Some(1), Some(4)).unwrap();
+    assert_eq!(turned.off.map(|(_, why)| why), Some(Some(Ended::History)));
+}
+
+/// Clear Reference while Exposure picks toward the reference turns its picker off in the
+/// session, said with why; never the reference's own picker, one picking toward
+/// another target, nor another tool's.
+#[test]
+fn clearing_the_reference_ends_a_picker_toward_it() {
+    let tools = apertrust_tools::TOOLS;
+    let target = apertrust_tools::processing::exposure::PickerTarget::Reference;
+    let at =
+        <apertrust_tools::processing::exposure::PickerTarget as apertrust_base::settings::Choice>::OPTIONS
+            .iter()
+            .position(|(option, _)| *option == target)
+            .unwrap();
+    let cleared = [("target", ControlValue::Choice(at as u32))];
+    assert_eq!(
+        cleared_by(tools, "exposure", &cleared, Some(EXPOSURE_PICKER)),
+        Some(Ended::ReferenceCleared)
+    );
+    assert_eq!(
+        cleared_by(tools, "exposure", &cleared, Some(REFERENCE_PICKER)),
+        None
+    );
+    assert_eq!(
+        cleared_by(tools, "exposure", &[], Some(EXPOSURE_PICKER)),
+        None
+    );
+    assert_eq!(
+        cleared_by(tools, "exposure", &cleared, Some(SPOT_PICKER)),
+        None
+    );
+    assert_eq!(cleared_by(tools, "exposure", &cleared, None), None);
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let values = crate::testing::mirror::mirror().values;
+    let off = Turned {
+        on: None,
+        off: Some((
+            Following {
+                picker: EXPOSURE_PICKER,
+                cursor: cursor_of(EXPOSURE_PICKER),
+                open: Some(1),
+            },
+            Some(Ended::ReferenceCleared),
+        )),
+    };
+    assert_eq!(
+        turned_words(&words, tools, &off, Some(1), &values),
+        "Exposure picker off: reference cleared"
+    );
+}
+
+/// Why a command turns a tool's picker off in the session, and why a change of the
+/// Tools panel's turns it off in the app: another tool's control, its own section
+/// closed; never its own tool's change, which the session ends, nor the Colour picker's.
+#[test]
+fn what_ends_a_picker_is_named() {
+    let set = |tool: &str| Command::SetControl {
+        tool: tool.to_owned(),
+        control: "exposure".to_owned(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    };
+    assert_eq!(
+        ending_of(&set("exposure"), "exposure"),
+        Some(Ended::Control {
+            tool: "exposure".to_owned(),
+            control: "exposure".to_owned()
+        })
+    );
+    assert_eq!(ending_of(&set("temperature"), "exposure"), None);
+    assert_eq!(ending_of(&Command::Undo, "exposure"), Some(Ended::History));
+    assert_eq!(ending_of(&Command::Reset, "exposure"), Some(Ended::Reset));
+    let step = Command::Step {
+        source: apertrust_engine::history::StepSource::You,
+        note: None,
+        commands: vec![set("exposure")],
+    };
+    assert!(matches!(
+        ending_of(&step, "exposure"),
+        Some(Ended::Control { .. })
+    ));
+    // A preset applied, its whole values set inside a step, ends it too.
+    let preset = crate::presets::apply("exposure", "Bright", Default::default());
+    assert_eq!(
+        ending_of(&preset, "exposure"),
+        Some(Ended::Tool("exposure".to_owned()))
+    );
+    assert_eq!(ending_of(&preset, "temperature"), None);
+
+    use crate::tool_panel::Change;
+    let change = |tool| Change::Reset {
+        tool,
+        control: "exposure",
+    };
+    let open = |_: &str| true;
+    assert_eq!(
+        ended_by(&change("exposure"), Some(SPOT_PICKER), open),
+        Some(Ended::Tool("exposure".to_owned()))
+    );
+    assert_eq!(
+        ended_by(&change("temperature"), Some(SPOT_PICKER), open),
+        None
+    );
+    assert_eq!(
+        ended_by(&change("exposure"), Some(PickerRef::ColourPicker), open),
+        None
+    );
+    assert_eq!(ended_by(&change("exposure"), None, open), None);
+    let toggle = |tool| Change::Toggle { tool, shift: false };
+    assert_eq!(
+        ended_by(&toggle("temperature"), Some(SPOT_PICKER), open),
+        Some(Ended::Closed("temperature".to_owned()))
+    );
+    assert_eq!(
+        ended_by(&toggle("temperature"), Some(SPOT_PICKER), |_| false),
+        None
+    );
+    assert_eq!(ended_by(&toggle("exposure"), Some(SPOT_PICKER), open), None);
+}
