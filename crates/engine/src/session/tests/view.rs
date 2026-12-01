@@ -194,11 +194,11 @@ fn a_view_is_kept_across_photos() {
     let told = crate::view::place([62, 84], (40, 40), &state.view);
     assert_eq!(state.placement, Some(told));
     assert!(placed.centre[0] > 0.3 && placed.centre[1] == 0.6);
-    assert_eq!(driven.engine.view, state.view);
+    assert_eq!(driven.engine.view.zoom, state.view);
     // Closed, the view stays the session's, and nothing is told of it.
     let closed = driven.run([Command::Close]);
     assert!(views(&closed).is_empty(), "{closed:?}");
-    assert_eq!(driven.engine.view, state.view);
+    assert_eq!(driven.engine.view.zoom, state.view);
     remove(&path);
     remove(&portrait);
 }
@@ -375,7 +375,7 @@ fn a_photo_commits_the_view_s_clamp_once_it_is_live() {
             driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::Opened(_))));
             let events = driven.run([zoom(ViewScale::Factor(1.0), [0.9, 0.5])]);
             assert_eq!(told(&events).view.centre[0], across(0.9, (40, 40)));
-            assert_eq!(driven.engine.view.centre[0], 0.9);
+            assert_eq!(driven.engine.view.zoom.centre[0], 0.9);
             let events = driven.settle();
             assert_eq!(failures(&events).len(), 1, "{events:?}");
             0.9
@@ -394,9 +394,9 @@ fn a_photo_commits_the_view_s_clamp_once_it_is_live() {
         ]);
         driven.settle();
         driven.run([zoom(ViewScale::Factor(1.0), [from, 0.5])]);
-        assert_eq!(driven.engine.view.centre[0], from, "{case}");
+        assert_eq!(driven.engine.view.zoom.centre[0], from, "{case}");
         let kept = steps(&mut driven, &path);
-        assert_eq!(driven.engine.view.centre[0], kept, "{case}");
+        assert_eq!(driven.engine.view.zoom.centre[0], kept, "{case}");
         let events = opened(&mut driven, &wide);
         assert_eq!(values(&events).extent, [1088, 62], "{case}");
         let state = told(&events);
@@ -448,11 +448,11 @@ fn a_turn_maps_the_view_onto_the_same_point_of_the_scene() {
             let mapped = crate::view::reoriented(at, from, crate::view::Orientation::from_bits(to));
             let state = told(&events);
             assert!(near(state.view.centre, mapped), "{case}: {state:?}");
-            assert_eq!(driven.engine.view, state.view, "{case}");
+            assert_eq!(driven.engine.view.zoom, state.view, "{case}");
             // The next photo, upright, at the centre the turned one showed.
             let events = opened(&mut driven, &path.with_file_name("next.ARW"));
             assert_eq!(values(&events).extent, [84, 62], "{case}");
-            assert_eq!(driven.engine.view, state.view, "{case}");
+            assert_eq!(driven.engine.view.zoom, state.view, "{case}");
             let placement = crate::view::place([84, 62], (40, 40), &state.view);
             if let Some(next) = views(&events).last() {
                 assert_eq!(next.view, state.view, "{case}");
@@ -485,7 +485,7 @@ fn a_turn_in_the_batch_that_leaves_the_photo_goes_with_the_view() {
     let last = *views(&events).last().expect("a view fact");
     assert!((last.view.centre[0] - 0.75).abs() < 1e-6, "{last:?}");
     assert!(last.placement.is_some(), "{last:?}");
-    assert!((driven.engine.view.centre[0] - 0.75).abs() < 1e-6);
+    assert!((driven.engine.view.zoom.centre[0] - 0.75).abs() < 1e-6);
     remove(&path);
 }
 
@@ -503,11 +503,11 @@ fn a_view_in_the_batch_that_leaves_the_photo_goes_on_as_asked() {
     };
     let wide = path.with_file_name("wide.ARW");
     let mut events = driven.run([Command::View(asked), Command::Open(wide)]);
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     events.extend(driven.settle());
     assert_eq!(values(&events).extent, [1088, 62]);
     assert_eq!(views(&events).last().expect("a view fact").view, asked);
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     remove(&path);
 }
 
@@ -533,9 +533,9 @@ fn an_opening_photo_s_orientation_is_no_turn() {
         tool: FLIP.to_owned(),
         hidden: true,
     }]);
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     driven.settle();
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     remove(&path);
 }
 
@@ -559,7 +559,7 @@ fn a_decode_s_own_orientation_is_no_turn() {
     ]);
     let events = driven.settle();
     assert_eq!(values(&events).extent, [62, 84], "{events:?}");
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     remove(&path);
 }
 
@@ -662,7 +662,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
         let path = scratch(&format!("zoom-turn-{}", case.replace(' ', "-")));
         driven.open(&path);
         steps(&mut driven, zoom(ViewScale::Factor(1.0), at), cw, flip);
-        let centre = driven.engine.view.centre;
+        let centre = driven.engine.view.zoom.centre;
         let near = (centre[0] - want[0]).abs().max((centre[1] - want[1]).abs()) < 1e-6;
         assert!(near, "{case}: {centre:?}, not {want:?}");
         remove(&path);
@@ -736,9 +736,9 @@ fn a_resize_while_a_photo_opens_is_provisional() {
     let clamped = crate::view::place([84, 62], (60, 40), &asked).centre;
     assert!(clamped[0] > 0.3);
     assert_eq!(told(&events).view.centre, clamped, "{events:?}");
-    assert_eq!(driven.engine.view, asked);
+    assert_eq!(driven.engine.view.zoom, asked);
     driven.settle();
-    assert_eq!(driven.engine.view.centre, clamped);
+    assert_eq!(driven.engine.view.zoom.centre, clamped);
     remove(&path);
 }
 
@@ -761,7 +761,7 @@ fn a_photo_open_for_viewing_only_commits_its_clamp() {
     let clamped = crate::view::place([84, 62], (40, 40), &asked).centre;
     assert!(clamped[0] < 0.9);
     assert_eq!(told(&events).view.centre, clamped);
-    assert_eq!(driven.engine.view.centre, clamped);
+    assert_eq!(driven.engine.view.zoom.centre, clamped);
     assert!(driven.writes().is_empty());
     remove(&path);
 }
@@ -1032,7 +1032,7 @@ fn a_view_change_renders_the_detail_alone() {
     // The same view again renders nothing, and is answered so: no later render refuses it.
     let events = driven.run([zoom(ViewScale::Factor(1.0), [0.8, 0.5])]);
     assert!(events.is_empty(), "{events:?}");
-    assert_eq!(driven.engine.view_asked, None);
+    assert_eq!(driven.engine.view.asked, None);
     remove(&path);
 }
 

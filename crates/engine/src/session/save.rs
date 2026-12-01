@@ -380,7 +380,7 @@ impl Engine {
         }
         if changed && !closing && self.open.as_ref().is_some_and(|open| open.input.is_some()) {
             let rendered = self.render(Instant::now(), false, events);
-            self.answer_view(&rendered, events, facts);
+            self.view.answer(&rendered, events, facts);
             match rendered {
                 Ok(Some(frame)) => events.push(Event::Frame(frame)),
                 Ok(None) => {}

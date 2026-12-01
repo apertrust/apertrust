@@ -1114,7 +1114,7 @@ impl Engine {
         events.extend(self.view_event());
         // A `View` sent while the photo opened is answered by its first frame.
         let rendered = self.render(started, false, events);
-        self.answer_view(&rendered, events, facts);
+        self.view.answer(&rendered, events, facts);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
             Ok(None) => {}
