@@ -46,6 +46,9 @@
 //! - **Stale events:** while a photo opens, what an earlier open left on its way is dropped
 //!   ([`PhotoState::stale`]), and so is what a photo closed left ([`Mirror::closing`]); a library event naming a command other than the latest open or
 //!   close is dropped by the folder ([`folder::FolderState::apply`]).
+//! - **Facts by their `through`:** the selection, the view, the rating, the Metadata fields,
+//!   the history and the Export tool's preview are each the latest the session told, one
+//!   told through an earlier command dropped ([`latest`]).
 //! - **A refused command** ([`SessionError::Refused`]) names its number: its pending change
 //!   stops showing, a save it would have waited for is not waited for, and a job it would
 //!   have started is not waited for by quitting. The values report that follows a refusal
@@ -76,6 +79,7 @@ use crate::scopes::Scopes;
 pub mod pending;
 use pending::Pending;
 mod export_preview;
+mod latest;
 mod selection;
 use selection::{Ask, Asked};
 
@@ -669,7 +673,7 @@ impl Mirror {
     /// ([`PhotoState::stale`]), and returns what the app owes in reply.
     #[expect(
         clippy::too_many_lines,
-        reason = "one arm per event; #890 gives each fact its part, which apply then delegates to"
+        reason = "one arm per event, each fact handed to its part where it has one"
     )]
     pub fn apply(&mut self, event: Event) -> Vec<Reaction> {
         let mut reactions = Vec::new();
@@ -782,12 +786,7 @@ impl Mirror {
             }
             // The Export tool shows the preview, the newest it holds.
             Event::ExportPreview { through, preview } => {
-                if through >= self.export_floor {
-                    // A preview cancelled in time sends nothing, but one that had finished
-                    // sends its answer: only a newer one than this shows.
-                    self.export_floor = through;
-                    reactions.push(Reaction::Preview { through, preview });
-                }
+                reactions.extend(self.export_preview(through, preview));
             }
             // The jobs' events are the spinner's and the jobs window's (decisions 57 and 72).
             event @ Event::Job { .. } => {
@@ -826,26 +825,10 @@ impl Mirror {
             }
             // Taken in above, for Settings › Storage.
             Event::Cache(_) => {}
-            // The session's selection, the latest by its `through`.
-            Event::Selection(selection) => {
-                if selection.through >= self.selection.through {
-                    self.selected = selection.photos.iter().cloned().collect();
-                    // What it includes is the session's; the rest laid over it again.
-                    (self.asked).retain(|asked| asked.number > selection.through);
-                    self.selection = selection;
-                    self.lay_over();
-                    // At the first fact to include it, whatever was sent after it.
-                    let through = self.selection.through;
-                    if let Some(previous) = self.previous.filter(|&number| number <= through) {
-                        self.previous = None;
-                        self.follow(previous);
-                    }
-                }
-            }
-            // The session's view, the latest by its `through`; one numbered lower arrived
-            // late.
+            Event::Selection(selection) => self.told_selection(selection),
+            // The session's view, the latest by its `through`.
             Event::View(state) => {
-                if (self.view.as_ref()).is_none_or(|view| state.through >= view.through) {
+                if latest::takes(self.view.as_ref().map(|v| v.through), state.through) {
                     self.view = Some(state);
                 }
             }
@@ -855,46 +838,41 @@ impl Mirror {
                 // What it includes is told; another photo's sent are let go.
                 (self.rates)
                     .retain(|(number, photo, _)| *number > state.through && *photo == state.photo);
-                let newer =
-                    |kept: &RatingState| kept.photo != state.photo || state.through >= kept.through;
-                if self.rating.as_ref().is_none_or(newer) {
+                // Another photo's replaces it, whatever its `through`.
+                let kept = self.rating.as_ref().filter(|k| k.photo == state.photo);
+                if latest::takes(kept.map(|k| k.through), state.through) {
                     self.rating = Some(state);
                 }
             }
             Event::Rated { .. } => {}
             // The open photo's Metadata fields, as its rating is kept.
             Event::Metadata(state) => {
-                let newer = |kept: &MetadataState| {
-                    kept.photo != state.photo || state.through >= kept.through
-                };
-                if self.metadata.as_ref().is_none_or(newer) {
+                // Another photo's replaces it, whatever its `through`, as the rating's.
+                let kept = self.metadata.as_ref().filter(|k| k.photo == state.photo);
+                if latest::takes(kept.map(|k| k.through), state.through) {
                     // The same photo's fields or copy changed, which the Export tool's
                     // preview names files by; the first of a photo is no change, as its
                     // history's is not.
-                    let moved = self.metadata.as_ref().is_some_and(|kept| {
-                        kept.photo == state.photo
-                            && (kept.fields != state.fields
-                                || kept.copy != state.copy
-                                || kept.preserved_file_name != state.preserved_file_name)
+                    let moved = kept.is_some_and(|kept| {
+                        kept.fields != state.fields
+                            || kept.copy != state.copy
+                            || kept.preserved_file_name != state.preserved_file_name
                     });
                     self.edit_changes += u64::from(moved);
                     self.metadata = Some(state);
                 }
             }
             // The open photo's history, the latest by its `through`, which Undo and Redo
-            // name; one numbered lower arrived late.
+            // name.
             Event::History(history) => {
+                let open = matches!(self.photo, PhotoState::Open(_));
                 // A rating that changed anything recorded a step, so its turn tells the
                 // history through it, even where an Undo in the same turn left no `Rating`.
-                if matches!(self.photo, PhotoState::Open(_)) {
+                if open {
                     (self.rates).retain(|(number, _, _)| *number > history.through);
                 }
-                if matches!(self.photo, PhotoState::Open(_))
-                    && self
-                        .history
-                        .as_ref()
-                        .is_none_or(|h| history.through >= h.through)
-                {
+                let kept = self.history.as_ref().map(|h| h.through);
+                if open && latest::takes(kept, history.through) {
                     // The same photo's steps or end moved; the first history of a photo is
                     // no change, the photo being a new one for the preview.
                     let moved = self

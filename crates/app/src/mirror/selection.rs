@@ -22,9 +22,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use apertrust_engine::session::SelectionCommand;
+use apertrust_engine::session::{Selection, SelectionCommand};
 
-use super::Mirror;
+use super::{Mirror, latest};
 
 impl Mirror {
     /// The photos selected: as the session last told them, with the app's commands it has
@@ -68,12 +68,32 @@ impl Mirror {
         }
     }
 
+    /// The session's selection, the latest by its `through` ([`latest::takes`]): what it
+    /// includes is the session's, the commands sent after it laid over it again, and at the
+    /// first fact to include a Previous Selection sent, the photo it made active followed.
+    pub(super) fn told_selection(&mut self, selection: Selection) {
+        if !latest::takes(Some(self.selection.through), selection.through) {
+            return;
+        }
+        self.selected = selection.photos.iter().cloned().collect();
+        // What it includes is the session's; the rest laid over it again.
+        (self.asked).retain(|asked| asked.number > selection.through);
+        self.selection = selection;
+        self.lay_over();
+        // At the first fact to include it, whatever was sent after it.
+        let through = self.selection.through;
+        if let Some(previous) = self.previous.filter(|&number| number <= through) {
+            self.previous = None;
+            self.follow(previous);
+        }
+    }
+
     /// The first fact to include the Previous Selection numbered `previous` has come: the
     /// photo the session made active is shown, opening under that number as the session
     /// opened it, or none where it closed the one shown; the same photo, nothing. A failed
     /// write the photo left reported before it is kept apart, as one reported after
     /// ([`Saving::left`](super::Saving::left)).
-    pub(super) fn follow(&mut self, previous: u64) {
+    fn follow(&mut self, previous: u64) {
         let active = self.selection.active.clone();
         if active.as_deref() == self.photo.asked() {
             return;

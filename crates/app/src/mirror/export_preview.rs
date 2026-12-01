@@ -18,7 +18,9 @@
 //! from an earlier showing, another photo or outdated, and how often what the preview
 //! depends on changed while its photo and settings stay.
 
-use super::Mirror;
+use apertrust_engine::session::ExportPreview;
+
+use super::{Mirror, Reaction, latest};
 
 impl Mirror {
     /// The Export tool was shown, or the photo changed, and it asked for the preview
@@ -33,6 +35,22 @@ impl Mirror {
     /// export, whose files are then there. It only grows.
     pub fn preview_generation(&self) -> u64 {
         self.edit_changes + self.jobs.exports_ended()
+    }
+
+    /// The session's preview answering the command numbered `through`: shown where it is
+    /// the newest the tool holds, by the rule of the facts kept by their `through`
+    /// ([`latest::takes`]), the floor then rising to it.
+    pub(super) fn export_preview(
+        &mut self,
+        through: u64,
+        preview: Box<ExportPreview>,
+    ) -> Option<Reaction> {
+        // A preview cancelled in time sends nothing, but one that had finished sends its
+        // answer: only a newer one than this shows.
+        latest::takes(Some(self.export_floor), through).then(|| {
+            self.export_floor = through;
+            Reaction::Preview { through, preview }
+        })
     }
 }
 
