@@ -4636,9 +4636,13 @@ impl App {
         self.shell.open_menu(ctx, &state);
         // Open…'s, Open Folder…'s and the Export tool's folder button's dialog, over the
         // window; what is chosen opens a later frame, or becomes the export's path. Open…
-        // asked with Open Folder… opens first, the other waiting for a later frame.
+        // asked with Open Folder… opens first, the other waiting for a later frame. Each, and
+        // Locate…, is taken only where a chooser can open over the main window: asked while
+        // one is still open, or a modal dialog or alert is up, it waits for a later frame.
+        let free = !self.platform.asking();
+        let clear = free && !state.modal;
         let open = (self.shell)
-            .take_ask(|ask| matches!(ask, Ask::Open | Ask::OpenFolder))
+            .take_ask(|ask| clear && matches!(ask, Ask::Open | Ask::OpenFolder))
             .and_then(|ask| self.answer(ask, ctx));
         // The folder button's look is kept until its dialog can ask: no modal dialog or alert
         // up (`state.modal`), as drops and Open With wait, and Open… and Open Folder… first.
@@ -4655,19 +4659,20 @@ impl App {
             self.shell.import.chooser = export::folder::Looking::default();
             self.shell.import.asker = None;
         }
-        let import_folder = (open.is_none() && destination.is_none())
-            .then(|| self.shell.import.chooser.looked())
-            .flatten();
         let asked = open
             .or_else(|| {
                 (destination.as_ref()).map(|look| dialogs::Pick::Destination(look.file.clone()))
             })
             // Locate…'s, where no other dialog opens: else it waits for a later frame.
             .or_else(|| {
-                let locate = self.shell.take_ask(|ask| matches!(ask, Ask::Locate(_)));
+                let locate = (self.shell).take_ask(|ask| clear && matches!(ask, Ask::Locate(_)));
                 locate.and_then(|ask| self.answer(ask, ctx))
-            })
-            .or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
+            });
+        // Its look is kept, as the folder button's is, until its chooser opens.
+        let import_folder = (free && asked.is_none())
+            .then(|| self.shell.import.chooser.looked())
+            .flatten();
+        let asked = asked.or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
         let (photo, pictures) = (&self.mirror.photo, self.pictures.as_deref());
         let shown = self.mirror.folder.shown();
         // Over the modal dialog open, a task window's, where one is, else the main window.
