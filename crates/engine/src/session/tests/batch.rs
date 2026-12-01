@@ -375,6 +375,66 @@ fn the_active_photo_alone_ends_in_the_turn_and_a_refusal_skips_it() {
     remove(&active);
 }
 
+/// Each list a command names, routed against the photo open, and whether a batch may start
+/// then, in `state`.
+fn routes(driven: &Driven, state: &str, may_batch: bool, table: &[(&[&Path], PhotoRoute)]) {
+    assert_eq!(driven.engine.may_batch().is_ok(), may_batch, "{state}");
+    for (photos, route) in table {
+        let photos: Vec<PathBuf> = photos.iter().map(|photo| photo.to_path_buf()).collect();
+        let routed = driven.engine.route_photos(&photos);
+        assert_eq!(routed, *route, "{state}: {photos:?}");
+    }
+}
+
+/// Which photos a command naming photos reaches (decision 109), in each state of the active
+/// photo: none open, live, opening before its history is read, and opening after it, its
+/// decode not done, when a batch is refused whole.
+#[test]
+fn the_photos_a_command_names_are_routed_against_the_open_photo() {
+    let active = scratch("batch-routes");
+    let others = photos(&active, "other", 1);
+    let (a, o) = (active.as_path(), others[0].as_path());
+    let batch = |active| PhotoRoute::Batch { active };
+    let mut driven = Driven::new(TOOLS);
+    let none_open: &[(&[&Path], _)] = &[
+        (&[], PhotoRoute::Unnamed),
+        (&[a], batch(false)),
+        (&[a, o], batch(false)),
+    ];
+    routes(&driven, "none open", true, none_open);
+    driven.open(&active);
+    let live: &[(&[&Path], _)] = &[
+        (&[], PhotoRoute::Unnamed),
+        (&[a], PhotoRoute::Active),
+        (&[a, a], PhotoRoute::Active),
+        (&[a, o], batch(true)),
+        (&[o, a], batch(true)),
+        (&[o], batch(false)),
+    ];
+    routes(&driven, "live", true, live);
+    let (hold, begun, permit) = crate::testing::Hold::new();
+    driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
+    driven.run([Command::Open(o.to_owned())]);
+    let unread: &[(&[&Path], _)] = &[
+        (&[], PhotoRoute::Unnamed),
+        (&[o], batch(false)),
+        (&[o, a], batch(false)),
+    ];
+    routes(&driven, "opening, its history unread", false, unread);
+    driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::History(_))));
+    begun.recv_timeout(TEST_WAIT).expect("the decode begins");
+    let read: &[(&[&Path], _)] = &[
+        (&[], PhotoRoute::Unnamed),
+        (&[o], PhotoRoute::Active),
+        (&[o, a], batch(true)),
+        (&[a], batch(false)),
+    ];
+    routes(&driven, "opening, its history read", false, read);
+    permit.send(()).unwrap();
+    driven.settle();
+    remove(&active);
+}
+
 /// One batch job at a time, in the order sent: a second batch on the same photo waits for
 /// the first, so its steps land after the first's.
 #[test]

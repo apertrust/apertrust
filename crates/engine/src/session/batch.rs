@@ -214,6 +214,22 @@ impl Change {
     }
 }
 
+/// Which photos a command naming photos reaches, as [`Engine::route_photos`] reads its
+/// list against the open photo (decision 109). What each command does on each route is
+/// its own: `Rate` and `SetMetadata` set the active photo directly on [`Self::Unnamed`]
+/// and [`Self::Active`], `ApplyStyle` and `ApplyEdit` make even the active photo alone
+/// named a batch, and the session ending sets the open photo alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PhotoRoute {
+    /// None named: the active photo's own command.
+    Unnamed,
+    /// The active photo alone named, once or more.
+    Active,
+    /// Others named, the active photo among them (`active`) or not, or any named while none
+    /// is open: a batch on the photos named.
+    Batch { active: bool },
+}
+
 /// A batch on several photos while it lasts: its id and clock, what it does, the photos it
 /// has still to reach, and what it did to those it reached.
 pub(super) struct Pending {
@@ -540,16 +556,14 @@ impl Engine {
     /// clock the wall clock now; the active photo, where named, changed at once, a refusal
     /// skipping it rather than the command; the others by one `apply-style`, `apply-edit` or
     /// `rate` job; the batch's `Ended` now where there is no job. Refused whole while the
-    /// active photo opens, as any command on the edit; a gesture under way ends first.
+    /// active photo opens ([`Self::may_batch`]); a gesture under way ends first.
     pub(super) fn batch_to(
         &mut self,
         change: Change,
         photos: Vec<PathBuf>,
         events: &mut Vec<Event>,
     ) -> Result<Effect, SessionError> {
-        if self.opening.is_some() {
-            return Err(SessionError::NotLive);
-        }
+        self.may_batch()?;
         let id = (self.open.as_ref()).map_or_else(
             || Log::default().new_batch(),
             |open| open.history.new_batch(),
@@ -603,15 +617,29 @@ impl Engine {
         Ok(effect)
     }
 
-    /// Whether a command naming `photos` reaches the open photo: none named, the active
-    /// photo's alone, or the open one among them (decision 109).
-    pub(super) fn reaches_open(&self, photos: &[PathBuf]) -> bool {
-        photos.is_empty()
-            || (self.open.as_ref()).is_some_and(|open| {
-                photos
-                    .iter()
-                    .any(|photo| sidecar::path_for(photo) == open.sidecar)
-            })
+    /// Which photos a command naming `photos` reaches (decision 109): none named, the
+    /// active photo alone, or a batch, the open photo among its photos or not. A photo is
+    /// the open one where its sidecar is the open photo's.
+    pub(super) fn route_photos(&self, photos: &[PathBuf]) -> PhotoRoute {
+        let open = self.open.as_ref().map(|open| &open.sidecar);
+        let active = |photo: &PathBuf| Some(&sidecar::path_for(photo)) == open;
+        if photos.is_empty() {
+            PhotoRoute::Unnamed
+        } else if photos.iter().all(active) {
+            PhotoRoute::Active
+        } else {
+            let active = photos.iter().any(active);
+            PhotoRoute::Batch { active }
+        }
+    }
+
+    /// Whether a batch on several photos may start: refused whole while the active photo
+    /// opens ([`SessionError::NotLive`]), as any command on the edit.
+    pub(super) fn may_batch(&self) -> Result<(), SessionError> {
+        match self.opening {
+            Some(_) => Err(SessionError::NotLive),
+            None => Ok(()),
+        }
     }
 
     /// Every earlier batch that still has the active photo to come applied to it, in the
