@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use super::*;
 use crate::app::browser::{browser_count, browser_menu, cell_thumb, made_active};
 use crate::app::cards::import_free;
+use crate::app::dialogs::take_dialogs;
 use crate::app::edit::{completes, enable_change, sent, tool_action_change};
 use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_section};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
