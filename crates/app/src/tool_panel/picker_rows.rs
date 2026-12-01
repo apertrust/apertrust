@@ -537,3 +537,6 @@ pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option
         swatch: readout.swatch.map(|rgb| (colour(rgb), tip)),
     })
 }
+
+#[cfg(test)]
+mod tests;

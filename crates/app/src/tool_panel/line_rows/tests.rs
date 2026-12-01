@@ -1,0 +1,431 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use super::{action_writes, published};
+use crate::mirror::pending::values;
+use crate::testing::tool_panel::{THEMES, Toned, panel, set, toned, untouched};
+use crate::tool_panel::header::Head;
+use crate::tool_panel::picker_rows::Pickers;
+use crate::tool_panel::processing::section;
+use crate::tool_panel::*;
+use apertrust_plugin::ImageContext;
+use apertrust_tools::processing::agx::Agx;
+use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::testing;
+use apertrust_tools::{ProcessingDefinition, ProcessingTool, PublishedValues};
+use apertrust_ui::{Builtin, Theme, theme};
+use egui::Key;
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+/// A button's writes, one gesture: one write ends it at once; several are every one
+/// but the last `done: false`; none on a photo open for viewing only, nor for a tool
+/// or action there is not.
+#[test]
+fn a_button_s_writes_are_one_gesture() {
+    use apertrust_tools::processing::orientation::Orientation;
+    use apertrust_tools::{Base, Owned, Setting, ToolValues};
+
+    /// Orientation, its rotate writing a second control too.
+    struct Twice;
+    impl ProcessingTool for Twice {
+        fn definition(&self) -> &'static ProcessingDefinition {
+            Orientation.definition()
+        }
+        fn owns(&self) -> &'static [Owned] {
+            Orientation.owns()
+        }
+        fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+            Vec::new()
+        }
+        fn action(
+            &self,
+            _: &str,
+            _: &Controls,
+            _: &PublishedValues,
+            _: &ImageContext,
+        ) -> Option<Controls> {
+            let mut writes = Controls::new();
+            writes.set("first", ControlValue::Choice(1));
+            writes.set("second", ControlValue::Choice(2));
+            Some(writes)
+        }
+    }
+
+    let image = testing::image();
+    let values = Orientation.defaults(&image);
+    let orientation: &[&dyn ProcessingTool] = &[&Orientation];
+    let read = PublishedValues::new();
+    assert_eq!(
+        action_writes(
+            orientation,
+            "flip",
+            "rotate_cw",
+            &values,
+            &read,
+            &image,
+            false
+        ),
+        [("orientation", ControlValue::Choice(6), true)]
+    );
+    assert!(
+        action_writes(
+            orientation,
+            "flip",
+            "rotate_cw",
+            &values,
+            &read,
+            &image,
+            true
+        )
+        .is_empty()
+    );
+    assert!(action_writes(orientation, "flip", "spin", &values, &read, &image, false).is_empty());
+    assert!(
+        action_writes(
+            orientation,
+            "exposure",
+            "rotate_cw",
+            &values,
+            &read,
+            &image,
+            false
+        )
+        .is_empty()
+    );
+    let twice: &[&dyn ProcessingTool] = &[&Twice];
+    let dones: Vec<bool> = action_writes(twice, "flip", "rotate_cw", &values, &read, &image, false)
+        .into_iter()
+        .map(|(_, _, done)| done)
+        .collect();
+    assert_eq!(dones, [false, true]);
+}
+
+/// Orientation's page as darktable draws it: the transform label with darktable's
+/// four buttons inline, each named, and show guides with the guide settings button
+/// drawn disabled. A button reports its action on the values shown, which the tool
+/// turns as darktable's `do_rotate` does; a double-click on the label, or Delete on it
+/// focused, resets.
+#[test]
+fn orientation_draws_its_buttons_and_a_click_runs_one() {
+    use apertrust_tools::processing::orientation::Orientation;
+    let mut harness = panel(&Orientation, untouched(&Orientation));
+    harness.run();
+    let buttons: Vec<(String, bool)> = harness
+        .get_all_by_role(Role::Button)
+        .map(|node| {
+            let n = node.accesskit_node();
+            (n.label().unwrap_or_default(), n.is_disabled())
+        })
+        .filter(|(label, _)| label.starts_with("Rotate") || label.starts_with("Flip"))
+        .collect();
+    let names = [
+        "Rotate 90° anticlockwise",
+        "Rotate 90° clockwise",
+        "Flip horizontally",
+        "Flip vertically",
+    ];
+    assert_eq!(buttons, names.map(|name| (name.to_owned(), false)).to_vec());
+    assert!(
+        harness
+            .get_by_label("Transform")
+            .accesskit_node()
+            .label()
+            .is_some()
+    );
+    let guides = harness.get_by_label("Show guides");
+    assert!(guides.accesskit_node().is_disabled());
+    let settings = harness.get_by_label("Change global guide settings. These settings apply globally, to every tool that shows guide overlays.");
+    assert!(settings.accesskit_node().is_disabled());
+
+    harness.get_by_label("Rotate 90° clockwise").click();
+    harness.run();
+    let changes = std::mem::take(&mut harness.state_mut().changes);
+    let [
+        Change::Action {
+            tool: "flip",
+            action: "rotate_cw",
+            values,
+        },
+    ] = &changes[..]
+    else {
+        panic!("{changes:?}");
+    };
+    // On auto, the photo's own orientation, none here: a quarter turn clockwise.
+    let image = testing::image();
+    let read = PublishedValues::new();
+    let writes = Orientation
+        .action("rotate_cw", values, &read, &image)
+        .unwrap();
+    assert_eq!(
+        writes.get("orientation"),
+        Some(&ControlValue::Choice(6)),
+        "rotate_cw_90, darktable's 5"
+    );
+
+    // Half a second on, so the button's click makes no double-click; then two clicks
+    // on the label a frame apart.
+    for _ in 0..30 {
+        harness.step();
+    }
+    for _ in 0..2 {
+        harness.get_by_label("Transform").click();
+        harness.step();
+    }
+    harness.step();
+    let reset = Change::Reset {
+        tool: "flip",
+        control: "orientation",
+    };
+    let changes = std::mem::take(&mut harness.state_mut().changes);
+    assert!(changes.contains(&reset), "{changes:?}");
+
+    // Delete on the focused label resets too, as a slider's does.
+    harness.get_by_label("Transform").focus();
+    harness.run();
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
+}
+
+/// Set from above's writes as the app sends them: one `SetControl` for each control it
+/// writes, every one but the last `done: false`, so they are one gesture and one
+/// history step.
+#[test]
+fn set_from_above_is_sent_as_one_gesture() {
+    let mut values = values(&untouched(&Agx));
+    values.set("red_inset", ControlValue::Number(20.0));
+    let writes = action_writes(
+        &[&Agx],
+        "agx",
+        "set_from_above",
+        &values,
+        &PublishedValues::new(),
+        &testing::image(),
+        false,
+    );
+    assert_eq!(writes.len(), 8);
+    let done: Vec<bool> = writes.iter().map(|(_, _, done)| *done).collect();
+    assert_eq!(
+        done,
+        [false, false, false, false, false, false, false, true]
+    );
+    assert!(writes.contains(&("red_outset", ControlValue::Number(20.0), false)));
+    // Nothing on a photo open for viewing only.
+    let viewing = action_writes(
+        &[&Agx],
+        "agx",
+        "set_from_above",
+        &values,
+        &PublishedValues::new(),
+        &testing::image(),
+        true,
+    );
+    assert!(viewing.is_empty());
+}
+
+/// AgX's Primaries tab in `which`, its changes shown as the app's mirror shows them.
+fn primaried(which: Builtin) -> Harness<'static, Toned> {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 620.0))
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
+        .build_ui_state(
+            |ui, toned: &mut Toned| {
+                let panel = theme(ui.ctx()).colors.panel;
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                let mut panels = Panels::default();
+                panels.apply(&Change::Tab {
+                    tool: "agx",
+                    tab: 1,
+                });
+                let changes = section(
+                    ui,
+                    &Agx,
+                    &untouched(&Agx),
+                    Head {
+                        open: true,
+                        ..Head::default()
+                    },
+                    &panels,
+                    &|_: &str| GROUP_OPEN,
+                    true,
+                    None,
+                    &Pickers::NONE,
+                );
+                toned.changes.extend(changes);
+            },
+            Toned {
+                on: None,
+                changes: Vec::new(),
+                state: untouched(&Agx),
+            },
+        );
+    harness.run();
+    harness
+}
+
+/// Reset primaries is a line: its label, then a menu button that opens a menu of
+/// Blender-like, Smooth and Unmodified, reported expanded while open; choosing Smooth
+/// runs its action on the values shown, sent as one gesture, one history step.
+#[test]
+fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
+    let mut harness = primaried(Builtin::Dark);
+    // Its label, then its button, named by the same words.
+    assert_eq!(harness.query_all_by_label("Reset primaries").count(), 2);
+    let button = harness.get_by_role_and_label(Role::Button, "Reset primaries");
+    assert_eq!(button.accesskit_node().data().is_expanded(), Some(false));
+    button.click();
+    harness.run();
+    let menu = harness.get_by_role_and_label(Role::Menu, "Reset primaries");
+    let items: Vec<String> = menu
+        .query_all_by_role(Role::MenuItem)
+        .filter_map(|node| node.accesskit_node().label())
+        .collect();
+    assert_eq!(items, ["Blender-like", "Smooth", "Unmodified"]);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Smooth")
+        .click();
+    harness.run();
+    let Some(Change::Action {
+        tool: "agx",
+        action: "primaries_smooth",
+        values,
+    }) = harness.state().changes.last().cloned()
+    else {
+        panic!("{:?}", harness.state().changes);
+    };
+    let writes = action_writes(
+        &[&Agx],
+        "agx",
+        "primaries_smooth",
+        &values,
+        &PublishedValues::new(),
+        &testing::image(),
+        false,
+    );
+    let image = testing::image();
+    let read = PublishedValues::new();
+    let smooth = Agx
+        .action("primaries_smooth", &values, &read, &image)
+        .unwrap();
+    assert_eq!(writes.len(), smooth.iter().count());
+    assert!(writes[..writes.len() - 1].iter().all(|(_, _, done)| !done));
+    assert!(writes.last().unwrap().2);
+    for (control, value, _) in &writes {
+        assert_eq!(smooth.get(control), Some(value), "{control}");
+    }
+}
+
+/// AgX's Primaries tab, Reset primaries' menu button and Set from above at Reverse
+/// all's end, in each theme, and the menu open in the dark one.
+#[test]
+fn agx_s_primaries() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, theme) in THEMES {
+        let mut harness = primaried(which);
+        harness.snapshot(format!("agx-primaries-{theme}"));
+        results.extend_harness(&mut harness);
+    }
+    let mut harness = primaried(Builtin::Dark);
+    harness
+        .get_by_role_and_label(Role::Button, "Reset primaries")
+        .click();
+    harness.run();
+    harness.snapshot("agx-primaries-menu-dark");
+    results.extend_harness(&mut harness);
+}
+
+/// Read exposure reads Exposure's effective exposure as the panel shows Exposure, and
+/// sets the range from it as darktable does: with Exposure at +1 EV and Compensate
+/// camera exposure on, on a photo whose camera biased it +0.7 EV, from 0.3 EV, one
+/// gesture. A press on its button sends its action.
+#[test]
+fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
+    let mut image = testing::image();
+    let camera = image.camera.as_mut().unwrap();
+    camera.exposure_bias = 0.7;
+    camera.highlight_preservation = 0.0;
+    let mut exposure = untouched(&Exposure);
+    set(&mut exposure, "exposure", ControlValue::Number(1.0), None);
+    set(&mut exposure, "camera_bias", ControlValue::Bool(true), None);
+    let states = [untouched(&Agx), exposure];
+    let tools: &[&dyn ProcessingTool] = &[&Agx, &Exposure];
+    let read = published(tools, &states, "agx", "read_exposure", &image);
+    let fact = apertrust_tools::Published {
+        tool: "exposure",
+        id: "effective_exposure",
+    };
+    let e = read.get(&fact).unwrap();
+    assert!((e - 0.3).abs() < 1e-6, "{e}");
+    let values = values(&states[0]);
+    let writes = action_writes(tools, "agx", "read_exposure", &values, &read, &image, false);
+    let scaling = 1.0 + values.number("dynamic_range_scaling") / 100.0;
+    let black = (-8.0 + 0.5 * e) * scaling;
+    let white = ((4.0 + 0.8 * f64::from(e)) * f64::from(scaling)) as f32;
+    assert_eq!(
+        writes,
+        [
+            (
+                "range_black_relative_ev",
+                ControlValue::Number(black),
+                false
+            ),
+            ("range_white_relative_ev", ControlValue::Number(white), true),
+        ]
+    );
+    // Only what an action declares it reads: nothing for Set from above.
+    let none = published(tools, &states, "agx", "set_from_above", &image);
+    assert_eq!(none, PublishedValues::new());
+
+    let mut harness = toned(Builtin::Dark);
+    harness
+        .get_by_role_and_label(Role::Button, "Read exposure")
+        .click();
+    harness.run();
+    let pressed = harness.state().changes.last();
+    assert!(
+        matches!(
+            pressed,
+            Some(Change::Action {
+                tool: "agx",
+                action: "read_exposure",
+                ..
+            })
+        ),
+        "{pressed:?}"
+    );
+}
+
+/// On AgX's Settings tab, Tab meets Auto tune levels' picker and then Read exposure, the
+/// reading order of darktable's line.
+#[test]
+fn tab_meets_auto_tune_levels_then_read_exposure() {
+    let mut harness = toned(Builtin::Dark);
+    let mut met = Vec::new();
+    for _ in 0..20 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        let focused = harness.get_by(|node| node.is_focused());
+        met.push(focused.accesskit_node().label().unwrap_or_default());
+    }
+    let at = met
+        .iter()
+        .position(|label| label == "Auto tune levels: pick from the photo")
+        .unwrap_or_else(|| panic!("{met:?}"));
+    assert_eq!(met[at + 1], "Read exposure", "{met:?}");
+}

@@ -419,3 +419,6 @@ pub(super) fn line_row(
         None => {}
     }
 }
+
+#[cfg(test)]
+mod tests;

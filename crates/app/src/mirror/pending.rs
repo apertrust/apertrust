@@ -507,3 +507,6 @@ fn coordinate_marks(definition: &ProcessingDefinition, state: &mut ToolState) {
 pub(crate) fn control<'s>(state: &'s ToolState, id: &str) -> Option<&'s ControlState> {
     state.controls.iter().find(|control| control.control == id)
 }
+
+#[cfg(test)]
+mod tests;

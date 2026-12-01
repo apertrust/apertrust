@@ -1,0 +1,461 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The fixtures the tests of the Tools panel's files share: a processing tool's section
+//! drawn as the app draws it, its values changed as the mirror shows them, and its
+//! state as the session reports it on the sample photo.
+
+use crate::mirror::pending::{Pending, values};
+use crate::tool_panel::header::Head;
+use crate::tool_panel::picker_rows::{PICKING, Pickers};
+use crate::tool_panel::processing::section;
+use crate::tool_panel::{Change, GROUP_OPEN, Panels};
+use apertrust_engine::session::{
+    ActionState, ControlState, ControlValue, CoordinateState, Mark, PickerRef, PresetState,
+    ToolState, WarningState,
+};
+use apertrust_plugin::ImageContext;
+use apertrust_tools::Controls;
+use apertrust_tools::processing::agx::Agx;
+use apertrust_tools::processing::vignetting::Vignetting;
+use apertrust_tools::testing::{self, Sample};
+use apertrust_tools::{Moment, ProcessingTool, check};
+use apertrust_ui::components::Marker;
+use apertrust_ui::{Builtin, Theme, popup, theme};
+use eframe::egui;
+use egui::accesskit::Role;
+use egui::pos2;
+use egui_kittest::Harness;
+use std::collections::BTreeMap;
+
+/// The point `at` of the way along a slider's `track`, as the marker travels it: short of
+/// each end by the marker's stop (decision 75).
+pub(crate) fn along(track: egui::Rect, at: f32) -> egui::Pos2 {
+    let travel = Marker::default().travel(track.x_range());
+    pos2(travel.min + travel.span() * at, track.center().y)
+}
+
+/// A tool's controls at their definition's defaults, as the session reports them
+/// for an untouched photo, the sample photo.
+pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
+    let definition = tool.definition();
+    let mut state = ToolState {
+        tool: definition.tool.id,
+        always_on: definition.always_on,
+        off: definition.switched,
+        enabled: !definition.switched,
+        edited: false,
+        hidden: false,
+        controls: definition
+            .controls
+            .iter()
+            .map(|control| ControlState {
+                control: control.id,
+                value: control.default(),
+                default: control.default(),
+                mark: None,
+                available: true,
+                options: tool.options(control.id, &testing::image()),
+                range: tool.range(control.id, &definition.defaults()),
+                visible: tool.visible(control.id, &testing::image()),
+                label_value: tool.label_value(control.id, &testing::image()),
+            })
+            .collect(),
+        presets: Vec::new(),
+        views: views(tool),
+        computed: Vec::new(),
+        readouts: Vec::new(),
+        actions: Vec::new(),
+        warnings: Vec::new(),
+    };
+    state.presets = presets(tool, &state);
+    report_availability(tool, &mut state);
+    report_readouts(tool, &mut state);
+    state
+}
+
+/// Each readout of the tool's lines of pickers as the session reports it for the values
+/// `state` shows on the sample photo.
+pub(crate) fn report_readouts(tool: &dyn ProcessingTool, state: &mut ToolState) {
+    let (image, values) = (testing::image(), values(state));
+    state.readouts = (tool.definition().readouts())
+        .map(|readout| apertrust_engine::session::ReadoutState {
+            id: readout.id,
+            readout: tool.readout(readout.id, &values, &image),
+        })
+        .collect();
+}
+
+/// Each control's availability as the session reports it for the values `state`
+/// shows on the sample photo: what the tool says, never for a control not ported.
+pub(crate) fn report_availability(tool: &dyn ProcessingTool, state: &mut ToolState) {
+    let (image, values) = (testing::image(), values(state));
+    for (control, shown) in tool.definition().controls.iter().zip(&mut state.controls) {
+        shown.available = !control.unported && tool.available(control.id, &values, &image);
+    }
+    state.warnings = (tool.definition().warnings().into_iter())
+        .map(|id| WarningState {
+            id,
+            on: tool.warning(id, &values, &image),
+        })
+        .collect();
+    state.actions = (tool.definition().action_ids().into_iter())
+        .map(|(id, unported)| ActionState {
+            id,
+            available: !unported && tool.available(id, &values, &image),
+        })
+        .collect();
+}
+
+/// The tool's views' coordinates at its defaults, as the session reports them for
+/// an untouched photo.
+fn views(tool: &dyn ProcessingTool) -> Vec<CoordinateState> {
+    let image = testing::image();
+    let defaults = tool.defaults(&image);
+    let mut views = Vec::new();
+    for view in tool.definition().views {
+        let coordinates = tool.view(view.id, &defaults, &image).unwrap();
+        for (coordinate, value) in view.coordinates.iter().zip(coordinates) {
+            views.push(CoordinateState {
+                view: view.id,
+                coordinate: coordinate.id,
+                value,
+                default: value,
+                mark: None,
+                available: true,
+            });
+        }
+    }
+    views
+}
+
+/// What the app shows of a change it sends until a report includes it, if anything.
+fn pending(change: &Change) -> Option<Pending> {
+    Some(match *change {
+        Change::Set {
+            tool,
+            control,
+            ref value,
+            ..
+        } => Pending::Control {
+            tool,
+            control,
+            value: value.clone(),
+        },
+        Change::Reset { tool, control } => Pending::Reset { tool, control },
+        Change::Keep {
+            tool,
+            control,
+            kept,
+        } => Pending::Keep {
+            tool,
+            control,
+            kept,
+        },
+        Change::ResetTool { tool } => Pending::ResetTool { tool },
+        Change::Enable { tool, on } => Pending::Enable { tool, on },
+        _ => return None,
+    })
+}
+
+/// The tool's preset rows while its controls hold what `state` shows, as the
+/// session reports them for the sample photo, which records no exposure bias.
+fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
+    let image = testing::image();
+    let mut values = Controls::new();
+    for shown in &state.controls {
+        values.set(shown.control, shown.value.clone());
+    }
+    tool.definition()
+        .preset_rows
+        .iter()
+        .map(|row| PresetState {
+            preset: row.id,
+            matching: tool.matching(row.id, &values, &image),
+            // As the session lists them: an option that turns a picker on among them,
+            // and one the tool's memory as the photo opens gives.
+            available: row
+                .options
+                .iter()
+                .copied()
+                .filter(|option| {
+                    let memory = tool.remember(Moment::Opened, &Controls::new(), &values, &image);
+                    row.pickers.iter().any(|(id, _)| id == option)
+                        || tool.preset(row.id, option, &image).is_some()
+                        || tool.recall(row.id, option, &memory, &image).is_some()
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// The sample photo with a camera bias of −⅔ EV and 1 EV held back by a
+/// highlight-preserving mode, which Exposure's camera rows act on (decision 88).
+pub(crate) fn camera_photo() -> ImageContext {
+    let mut image = testing::image();
+    let camera = image.camera.as_mut().expect("a raw's");
+    camera.exposure_bias = -2.0 / 3.0;
+    camera.highlight_preservation = 1.0;
+    image
+}
+
+/// `state` as the session reports it on `image`: each row shown or hidden, the values
+/// after their labels, and what each can change, as the tool says for that photo.
+pub(crate) fn on_photo(tool: &dyn ProcessingTool, state: &mut ToolState, image: &ImageContext) {
+    let values = values(state);
+    for (definition, control) in tool.definition().controls.iter().zip(&mut state.controls) {
+        control.visible = tool.visible(control.control, image);
+        control.label_value = tool.label_value(control.control, image);
+        control.options = tool.options(control.control, image);
+        // As the session reports it: a choice the photo lists only the held option of
+        // is unavailable too (decision 30).
+        control.available = !definition.unported
+            && tool.available(control.control, &values, image)
+            && !check::lists_only(definition, &control.options, &control.value);
+    }
+}
+
+pub(crate) fn set(state: &mut ToolState, id: &str, value: ControlValue, mark: Option<Mark>) {
+    let shown = state.controls.iter_mut().find(|c| c.control == id).unwrap();
+    shown.value = value;
+    shown.mark = mark;
+    state.edited = state.controls.iter().any(|c| c.value != c.default);
+}
+
+/// One tool's section and what it reported, its values changed as the app's mirror
+/// shows them before the engine reports ([`Pending::show`]), an option of a preset row
+/// applied and its preset rows reported each frame as the session would, its groups
+/// opened and closed as the app's shell keeps them.
+pub(crate) struct Panel {
+    pub(crate) tool: &'static dyn ProcessingTool,
+    pub(crate) state: ToolState,
+    pub(crate) open: bool,
+    pub(crate) panels: Panels,
+    pub(crate) groups: BTreeMap<&'static str, bool>,
+    pub(crate) changes: Vec<Change>,
+    /// The picker on, and why the pickers cannot be pressed.
+    pub(crate) on: Option<PickerRef>,
+    pub(crate) why: Option<&'static str>,
+    /// ⋯'s entries, as the shell gives them; none by default.
+    pub(crate) options: Vec<popup::Entry>,
+    /// Whether the photo takes edits; true by default.
+    pub(crate) editable: bool,
+}
+
+pub(crate) fn panel(
+    tool: &'static dyn ProcessingTool,
+    state: ToolState,
+) -> Harness<'static, Panel> {
+    Harness::builder()
+        .with_size(egui::vec2(400.0, 300.0))
+        // Frames a sixtieth of a second apart, so two clicks make a double-click.
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, panel: &mut Panel| {
+                panel.state.presets = presets(panel.tool, &panel.state);
+                let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
+                // Sample's pickers, and White balance's, which Settings turns on.
+                let pickers = Pickers {
+                    drawn: &["sample", "temperature"],
+                    on: panel.on,
+                    enabled: panel.why.is_none(),
+                    why: panel.why,
+                    ..Pickers::NONE
+                };
+                let changes = section(
+                    ui,
+                    panel.tool,
+                    &panel.state,
+                    Head {
+                        open: panel.open,
+                        options: panel.options.clone(),
+                        enabled: true,
+                        ..Head::default()
+                    },
+                    &panel.panels,
+                    &groups,
+                    panel.editable,
+                    None,
+                    &pickers,
+                );
+                for change in &changes {
+                    panel.panels.apply(change);
+                    if matches!(change, Change::Toggle { .. }) {
+                        panel.open = !panel.open;
+                    }
+                    let shown: Vec<Pending> = match change {
+                        Change::Step(changes) => changes.iter().filter_map(pending).collect(),
+                        change => pending(change).into_iter().collect(),
+                    };
+                    for pending in shown {
+                        pending.show(panel.tool, &mut panel.state, &testing::image());
+                    }
+                    match change {
+                        Change::Group { group, .. } => {
+                            let open = panel.groups.entry(group).or_insert(GROUP_OPEN);
+                            *open = !*open;
+                        }
+                        Change::ApplyPreset { preset, option, .. } => {
+                            let image = testing::image();
+                            let tool = panel.tool;
+                            let memory = tool.remember(
+                                Moment::Opened,
+                                &Controls::new(),
+                                &values(&panel.state),
+                                &image,
+                            );
+                            let values = (tool.preset(preset, option, &image))
+                                .or_else(|| tool.recall(preset, option, &memory, &image))
+                                .unwrap();
+                            let row = panel.tool.definition().preset(preset).unwrap();
+                            for control in row.controls {
+                                let value = values.get(control).unwrap().clone();
+                                set(&mut panel.state, control, value, Some(Mark::Kept));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                panel.changes.extend(changes);
+            },
+            Panel {
+                tool,
+                state,
+                // Opened, as the person would, to show its page: every processing
+                // tool is closed at first (`ToolDefinition::open_at_first`).
+                open: true,
+                panels: Panels::default(),
+                groups: BTreeMap::new(),
+                changes: Vec::new(),
+                on: None,
+                why: None,
+                options: Vec::new(),
+                editable: true,
+            },
+        )
+}
+
+/// Sample's section open on its Shape tab, where its Midtones group is.
+pub(crate) fn shape(state: ToolState) -> Harness<'static, Panel> {
+    let mut harness = panel(&Sample, state);
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "sample",
+        tab: 1,
+    });
+    harness.run();
+    harness
+}
+
+/// Sample's Midtones group's row. Sample has no messages, so its words are its
+/// message ids.
+pub(crate) const MIDTONES: &str = "tool-sample-collapsible-midtones";
+
+/// The method's list, and Sample's bias slider while it shows.
+pub(crate) const METHOD: &str = "tool-sample-control-method-full";
+
+/// Twin's coordinates as `state` shows them, by view: its pair's, then its mix's.
+pub(crate) fn twin_views(state: &ToolState) -> [[f32; 2]; 2] {
+    let of = |view: &str| {
+        let shown: Vec<f32> = state
+            .views
+            .iter()
+            .filter(|c| c.view == view)
+            .map(|c| c.value)
+            .collect();
+        [shown[0], shown[1]]
+    };
+    [of("pair"), of("mix")]
+}
+
+/// The rows of Vignetting's page that hold a value, by their full names and roles, in
+/// darktable's order.
+pub(crate) const VIGNETTING: [(&str, Role); 10] = [
+    ("Fall-off start", Role::Slider),
+    ("Fall-off radius", Role::Slider),
+    ("Brightness", Role::Slider),
+    ("Saturation", Role::Slider),
+    ("Horizontal centre", Role::Slider),
+    ("Vertical centre", Role::Slider),
+    ("Shape", Role::Slider),
+    ("Automatic ratio", Role::Switch),
+    ("Width/height ratio", Role::Slider),
+    ("Dithering", Role::ComboBox),
+];
+
+/// Vignetting's section, tall enough for its whole page.
+pub(crate) fn vignetting(state: ToolState) -> Harness<'static, Panel> {
+    let mut harness = panel(&Vignetting, state);
+    harness.set_size(egui::vec2(400.0, 640.0));
+    harness
+}
+
+/// The tone equalizer's graph of its bands, on its Advanced tab.
+pub(crate) const GRAPH: &str = "Tone equalizer, curve";
+
+/// The themes the board's B states are snapshotted in, with their names' endings.
+pub(crate) const THEMES: [(Builtin, &str); 2] =
+    [(Builtin::Dark, "dark"), (Builtin::Light, "light")];
+
+/// AgX as a section draws it, its pickers drawn, on its Settings tab, the picker `on`
+/// on.
+pub(crate) struct Toned {
+    pub(crate) on: Option<PickerRef>,
+    pub(crate) changes: Vec<Change>,
+    /// AgX's values as the panel shows them.
+    pub(crate) state: ToolState,
+}
+
+/// AgX's section in `which`, open on Settings.
+pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 620.0))
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
+        .build_ui_state(
+            |ui, toned: &mut Toned| {
+                let panel = theme(ui.ctx()).colors.panel;
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                let pickers = Pickers {
+                    drawn: PICKING,
+                    on: toned.on,
+                    ..Pickers::NONE
+                };
+                let changes = section(
+                    ui,
+                    &Agx,
+                    &toned.state,
+                    Head {
+                        open: true,
+                        ..Head::default()
+                    },
+                    &Panels::default(),
+                    &|_: &str| GROUP_OPEN,
+                    true,
+                    None,
+                    &pickers,
+                );
+                toned.changes.extend(changes);
+            },
+            Toned {
+                on: None,
+                changes: Vec::new(),
+                state: untouched(&Agx),
+            },
+        );
+    harness.run();
+    harness
+}

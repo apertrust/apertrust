@@ -442,3 +442,6 @@ impl Band {
         shown_as(f64::from(value), self.decimals, self.min, self.max)
     }
 }
+
+#[cfg(test)]
+mod tests;
