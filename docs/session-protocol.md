@@ -48,7 +48,7 @@ Built. A client starts a session and talks to it through its handle:
 - `Session::events() -> Vec<Event>` drains the events that have arrived, oldest first. It never waits.
 - Dropping the handle ends the session: the edit commands still queued apply, rendering nothing, up to one that opens another photo or closes this one, `Close`, a `Selection` command that leaves it out or a `Previous` that opens another; the edit is saved; then the jobs end, as the control's shutdown ends them.
 
-The app sends commands from its frame and drains in `App::logic`, its `wake` `egui::Context::request_repaint`. The CLI runs the same session in-process: `apertrust-cli export` sends `Export` and waits on a channel its `wake` sends to, printing each photo's result as the job reports it (`crates/cli/src/export.rs`, `export_in_session`).
+The app sends commands from its frame and drains in `App::logic`, its `wake` `egui::Context::request_repaint`. Planned (decision 120), the app reaches its session through a trait of its own, `SessionLink`, holding the four calls its frame makes, `send`, `sender`, `events` and `values_due` (the number of the last command sent that a `Values` reports after), so its tests run the app's frame on a recorded session; the engine's handle does not change. The CLI runs the same session in-process: `apertrust-cli export` sends `Export` and waits on a channel its `wake` sends to, printing each photo's result as the job reports it (`crates/cli/src/export.rs`, `export_in_session`).
 
 ## Numbers and batches
 

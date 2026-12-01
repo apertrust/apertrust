@@ -154,6 +154,45 @@ flowchart LR
   - **At the end of the frame,** where one chooser a frame opens over the window, in this order: Open…, else Open Folder…; the Export tool's folder button's; Locate…; then the Import tool's Folder, whose lookup of what of Folder is there starts before any of them. One not opened because an earlier one opens waits for a later frame; Open…, Open Folder… or Locate… asked while a system chooser is still open is dropped (#970).
 - **Transient interaction state** (a drag in progress, a value field's draft) may live in egui's memory under the component's id. It never holds a value the engine owns.
 
+### The frame's steps
+
+Planned (decision 120). eframe calls `App::logic` before each frame, and alone while the window is minimised, then `App::ui`. `logic` calls one method per step, in this order:
+
+1. the start marker;
+2. the system's opens and the second starts' hand-offs;
+3. the picker on followed;
+4. the jobs the task windows started noted;
+5. the drain of the session's events into the mirror;
+6. the photo left let go;
+7. the picker on followed again;
+8. the recents and the references looked at again;
+9. an alert answered;
+10. the close held while a job runs or the edit is not on disk;
+11. the dialogs' outputs taken, Settings' changes applied;
+12. the menus' choices run;
+13. a card's Import opened;
+14. the dialogs' other outputs: storage, jobs, the log, presets and styles;
+15. the start window closed;
+16. the window's placement settled, and Quit run again;
+17. the Undo and Redo words for the menus.
+
+Its order rules, each held by a test through the real frame that fails when the two steps it orders swap; steps no rule orders may move:
+
+| Rule | Why |
+| --- | --- |
+| The picker followed before the drain and again after it | A picker the engine refuses before its first reading is seen to turn on and off, and its turn-off said (decision 104) |
+| A task window's jobs noted before the drain | A job's `Added` never comes before its note, so the jobs window and Quit's wait follow it |
+| The drain before every step that reads the mirror, and before `ui` | The actions and the frame see what the engine reported |
+| An alert answered before the close is held, the dialogs' outputs and the menus' choices | Its answer may release what it held |
+| A close asked sends the Metadata tool's drafts before the close is held | Their write holds the close, as Quit's does (decision 110) |
+| Settings' changes applied before the menus' choices and a card's Import | File › Import opens Import as Open Import now says, and never after Do nothing |
+| Quit run again only after every other action of the frame | Nothing the frame asked is lost to it |
+| The Undo and Redo words last | In the language Settings may just have changed |
+
+`ui` draws the panels in the order egui lays them out, and holds its own rules the same way: the keys read before any widget; the zoom's view flushed before the panels; the actions run after the panels are drawn, so a frame never draws half-updated state; the keys' actions before the clicks' and the menus', which zoom about the view's centre; the dialog asked at the frame's end (`App::finish_frame`); and who has the keys for the next Escape last.
+
+The tests run these two methods themselves, on an app made by `App::with`, a recorded session and the platform's stand-ins ([Testing](#testing), decision 120).
+
 ### Events enter in one place
 
 Events enter the app through the mirror (decision 59; [engine.md](engine.md), Events): `apply(event) -> Vec<Reaction>` in `crates/app/src/mirror.rs`, free of egui and tested by feeding it event sequences.
@@ -5651,6 +5690,7 @@ show_selected = false       # from Phase 3
   - settings migrations;
   - the mirror, fed event sequences (`crates/app/src/mirror/tests.rs`).
 - **Interaction tests** with `egui_kittest`, which finds widgets through AccessKit by role and label: drag a slider, type a value, press a shortcut, then check the command the app emitted. A section's move, float and dock emit no command on the edit, the Scopes request aside, which follows whether Scopes are shown, and leave the sidecar, the history and the render as they were (decision 83). A dialog's content is tested in a harness of its own, and the app's tests check which dialog the action opens through a recording host (decision 41). The windows, their modality and the system's alerts are checked by hand on each platform, since they do not run headless.
+- **The app's frame** (decision 120, planned): the tests run the app's own `ui` and `logic`, through egui_kittest's `build_eframe`, on an app made by `App::with(ctx, Parts)`, the constructor `App::new` calls once it has done the window's and the GPU's part. Its session is a recorded one (`testing::session::Recorded`) behind the app's trait `SessionLink`, `send`, `sender`, `values_due` and `events`, the engine's `Session` the other implementation; the test queues events, reads the commands sent, and may answer them, as the zoom tests' model of the session's view does. The open dialog, the window's gestures and the system's opens are the stand-ins of `Platform`, the dialog host `FakeHost`, and the native menus none. The frame needs no GPU of its own: no surface, and no viewport, since a recorded session sends no `Frame`. No test re-implements a frame step, and each [order rule](#the-frames-steps) has a test that fails when its two steps swap. The window, the native menus, dialogs and alerts, and the clock stay out, checked by hand or on their parts alone. Today the benches in `crates/app/src/tests/benches.rs` still copy the frame.
 - **Snapshot tests** of the gallery in every built-in theme and in the pseudo-locale.
   - They render through wgpu on CI's software GPU (decision 7), with a small image tolerance.
   - The tolerance, in `kittest.toml` for every snapshot test, lets 2/255 a channel and 2 pixels more through, since GPUs rasterise antialiased edges and text differently: a snapshot made on one machine passes on the others. `crates/ui/tests/tolerance.rs` checks on every runner that it still fails a colour token 3/255 off, a widget moved by a point and a label that lost its last letter.
@@ -5784,7 +5824,7 @@ The decisions this design rests on, by area; each decision record has the option
 | Icons | SVG files rendered by resvg at their pixel size, their lines 1.25 points wide, and tinted with a theme colour (decision 36); derived from Lucide's, with its ISC and MIT notices, or drawn in its style where it has none (decision 64) |
 | Notices and states | Events over the photo, states where they live, problems kept: an echo of a change made away from its control at the photo's top, 1.5 s, only while the control is out of sight; results and problems in the bottom lane, 12 points above the photo's foot, never its middle, at most two results, a result's time darktable's log's counted only while seen, Messages stay Standard, Longer or Until closed, a problem kept until closed or resolved, its owner's warning kept too; a state drawn by its owner, the enlarged view on the zoom's value and Rendering… in the caption; the viewer bar no status; no message history; one `Notice` through one queue and one renderer, `Event::Notice` with `severity` and `key` (decision 118, planned) |
 | Accessibility | AccessKit on, every component reporting its role, label and value (decision 36) |
-| UI tests | Interaction tests with `egui_kittest` through AccessKit; gallery snapshots per theme and in the pseudo-locale (decision 36) |
+| UI tests | Interaction tests with `egui_kittest` through AccessKit; gallery snapshots per theme and in the pseudo-locale (decision 36); the app's own frame run by its tests, on `App::with`, a recorded session behind `SessionLink` and the platform's stand-ins, each of `logic`'s order rules held by a test (decision 120, planned; [Testing](#testing)) |
 | Slider values and choices | darktable's: the value read-only at rest with its unit and sign, a click or a digit making it a field that takes a number, for now (darktable's expressions waiting until there is a need), darktable's popup for fine control on Enter, a right-click, Shift+F10 or the Menu key, drawn on every platform, a cancel put back by the session with no history step; choice rows Blended, darktable's combobox, in tool panels, the Export tool and the Import tool, and Boxed elsewhere, the drawn dropdown filtering as darktable's (decisions 42, 86 and 90; [Slider values and choices](#slider-values-and-choices)) |
 | Workspaces | A workspace its tabs with id, title and icon, each tab's tools, the tools it hides and its toolbar, each in `<user data>/workspaces/<id>.toml` with its own version; Default and Essentials built in, data files in `data/workspaces/`, written whole once changed (step 4), Workspace ▸'s Restore Defaults deleting the file (planned, step 5); a person's own by a file; switched from View › Workspace; a new tool in its default tab, else hidden; the Hidden tab, Show Hidden Tools and the dot; Find Tool…; the tab bar's menu (decision 96; built: the files read and written, both built-in workspaces, switching, the Hidden tab, Show Hidden Tools and the dot, ⋯'s layout items with their keys and screen readers' actions, Find Tool…, and the tab bar's menu with its Add Tool ▸ alone, mirrored in ⋮, on the Tools panel's empty space too; [Workspaces](#workspaces)) |
 | The Tools panel's layout | Each tab's pinned and scrolling sections and which float, the workspace's, in its file; changed by dragging a header, its ⋯, keys and the file; display order only, never the processing order; floating panels inside the window, belonging to no tab (decision 83; [Moving, pinning and floating sections](#moving-pinning-and-floating-sections)) |
