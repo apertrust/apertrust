@@ -76,7 +76,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
         3, steps, None, None,
     )));
     harness.run();
-    let item = |harness: &Harness<'_, Editing>, name: &str| {
+    let item = |harness: &Harness<'_, ToolsPanel>, name: &str| {
         harness
             .get_by_role_and_label(Role::TreeItem, name)
             .rect()
@@ -89,7 +89,7 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
     let to_first = Command::GoTo {
         step: Some(StepId(7)),
     };
-    assert_eq!(harness.state().sent, std::slice::from_ref(&to_first));
+    assert_eq!(harness.state().commands(), std::slice::from_ref(&to_first));
     assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     // Shift still down for egui, its release lost: a plain click is still plain.
     harness.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
@@ -107,18 +107,18 @@ fn a_click_on_a_step_goes_to_it_and_only_shift_click_opens_its_tool() {
     harness.run();
     harness.event(egui::Event::ModifiersChanged(Modifiers::NONE));
     harness.run();
-    assert_eq!(harness.state().sent, [to_first.clone(), to_first]);
+    assert_eq!(harness.state().commands(), [to_first.clone(), to_first]);
     assert_eq!(harness.state().shell.workspace.panel_tab, HISTORY);
     // Shift-click: Grain's section, in Effects, open; no command.
-    harness.state_mut().sent.clear();
+    harness.state_mut().forget_sent();
     harness
         .get_by_role_and_label(Role::TreeItem, "Step 2: Grain")
         .click_modifiers(Modifiers::SHIFT);
     harness.run();
     assert!(
-        harness.state().sent.is_empty(),
+        harness.state().commands().is_empty(),
         "{:?}",
-        harness.state().sent
+        harness.state().commands()
     );
     assert_eq!(harness.state().shell.workspace.panel_tab, 4);
     assert!(
@@ -135,7 +135,7 @@ fn three_steps(
     folder: &crate::testing::settings::Folder,
     opened: Photo,
     values: Values,
-) -> Harness<'static, Editing> {
+) -> Harness<'static, ToolsPanel> {
     let mut harness = tools_panel(folder);
     harness.state_mut().shell.workspace.panel_tab = HISTORY;
     let mirror = &mut harness.state_mut().mirror;
@@ -154,7 +154,7 @@ fn three_steps(
 }
 
 /// A step's menu's items, by their words, and whether each is enabled.
-fn step_menu_items(harness: &Harness<'_, Editing>, step: &str) -> Vec<(String, bool)> {
+fn step_menu_items(harness: &Harness<'_, ToolsPanel>, step: &str) -> Vec<(String, bool)> {
     let menu = harness.get_by_role_and_label(Role::Menu, step);
     (menu.query_all_by_role(Role::MenuItem))
         .map(|node| {
@@ -174,16 +174,16 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
     use apertrust_engine::session::StepId;
     let folder = crate::testing::settings::Folder::new("panel-history-step-menu");
     let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
-    let at = |harness: &Harness<'_, Editing>, name: &str| {
+    let at = |harness: &Harness<'_, ToolsPanel>, name: &str| {
         let item = harness.get_by_role_and_label(Role::TreeItem, name);
         item.rect().center()
     };
-    let choose = |harness: &mut Harness<'_, Editing>, step: &str, item: &str| {
+    let choose = |harness: &mut Harness<'_, ToolsPanel>, step: &str, item: &str| {
         let line = at(harness, step);
         right_click_at(harness, line);
         harness.get_by_role_and_label(Role::MenuItem, item).click();
         harness.run();
-        std::mem::take(&mut harness.state_mut().sent)
+        harness.state_mut().take_commands()
     };
     let first = at(&harness, "Step 1: Exposure");
     right_click_at(&mut harness, first);
@@ -198,7 +198,7 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
         ]
     );
     // A right-click goes to no step by itself.
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
     harness.key_press(egui::Key::Escape);
     harness.run();
     let to_first = Command::GoTo {
@@ -241,7 +241,7 @@ fn the_keys_open_a_focused_step_s_menu() {
     use apertrust_engine::session::StepId;
     let folder = crate::testing::settings::Folder::new("panel-history-step-menu-keys");
     let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
-    let focus = |harness: &mut Harness<'_, Editing>| {
+    let focus = |harness: &mut Harness<'_, ToolsPanel>| {
         harness
             .get_by_role_and_label(Role::TreeItem, "Step 2: Grain")
             .focus();
@@ -266,7 +266,7 @@ fn the_keys_open_a_focused_step_s_menu() {
         .click();
     harness.run();
     assert_eq!(
-        harness.state().sent,
+        harness.state().commands(),
         [Command::GoTo {
             step: Some(StepId(8))
         }]
@@ -329,7 +329,7 @@ fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
             .get_by_role_and_label(Role::MenuItem, "Show Tool")
             .click();
         harness.run();
-        assert!(harness.state().sent.is_empty(), "{name}");
+        assert!(harness.state().commands().is_empty(), "{name}");
         assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST, "{name}");
     }
 }
@@ -368,7 +368,7 @@ fn a_group_s_line_and_original_open_no_menu() {
         let line = line.rect().center();
         right_click_at(&mut harness, line);
         assert!(harness.query_by_role(Role::Menu).is_none(), "{name}");
-        assert!(harness.state().sent.is_empty(), "{name}");
+        assert!(harness.state().commands().is_empty(), "{name}");
     }
 }
 
@@ -395,9 +395,9 @@ fn a_step_s_menu_on_a_step_gone_sends_nothing() {
         .click();
     harness.run();
     assert!(
-        harness.state().sent.is_empty(),
+        harness.state().commands().is_empty(),
         "{:?}",
-        harness.state().sent
+        harness.state().commands()
     );
 }
 
@@ -424,9 +424,9 @@ fn a_step_s_menu_closes_as_another_photo_opens() {
     harness.run();
     assert!(harness.query_by_role(Role::Menu).is_none());
     assert!(
-        harness.state().sent.is_empty(),
+        harness.state().commands().is_empty(),
         "{:?}",
-        harness.state().sent
+        harness.state().commands()
     );
 }
 

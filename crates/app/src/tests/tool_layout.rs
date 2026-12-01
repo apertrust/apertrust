@@ -436,7 +436,7 @@ fn the_hidden_tab_and_the_dot() {
 }
 
 /// The Effects tab's scrolling list.
-fn effects_order(harness: &Harness<'_, Editing>) -> Vec<&'static str> {
+fn effects_order(harness: &Harness<'_, ToolsPanel>) -> Vec<&'static str> {
     let shell = &harness.state().shell;
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.workspace.shown.tab(effects).unwrap().order.clone()
@@ -476,7 +476,7 @@ fn a_rocker_s_click_is_said_politely() {
 }
 
 /// The polite live region that says where the last move took a tool.
-fn announced(harness: &Harness<'_, Editing>) -> String {
+fn announced(harness: &Harness<'_, ToolsPanel>) -> String {
     let said = harness.state().shell.workspace.announced.clone();
     let live = harness.get_by_role_and_label(Role::Status, &said);
     let polite = Some(egui::accesskit::Live::Polite);
@@ -519,7 +519,7 @@ fn alt_arrows_move_a_focused_header_in_its_list() {
     harness.key_press(Key::ArrowDown);
     harness.run();
     assert_eq!(effects_order(&harness), before);
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
 }
 
 /// The registry's layout actions act on the section whose header has the focus, and
@@ -631,7 +631,7 @@ fn screen_readers_move_a_tool_from_its_header() {
     use egui::accesskit::{Action, ActionData, ActionRequest};
     let folder = crate::testing::settings::Folder::new("layout-screen-readers");
     let mut harness = effects_tab(&folder);
-    let custom = |harness: &Harness<'_, Editing>| -> Vec<(i32, String)> {
+    let custom = |harness: &Harness<'_, ToolsPanel>| -> Vec<(i32, String)> {
         let header = harness.get_by_role_and_label(Role::Button, "Vignetting");
         let node = header.accesskit_node();
         let actions = node.data().custom_actions().iter();
@@ -644,7 +644,7 @@ fn screen_readers_move_a_tool_from_its_header() {
         named(custom(&harness)),
         ["Move Tool Down", "Pin Tool", "Remove Tool"]
     );
-    let request = |harness: &mut Harness<'_, Editing>, words: &str| {
+    let request = |harness: &mut Harness<'_, ToolsPanel>, words: &str| {
         let actions = custom(harness);
         let (id, _) = actions.iter().find(|(_, w)| w == words).unwrap();
         let header = harness.get_by_role_and_label(Role::Button, "Vignetting");
@@ -673,7 +673,7 @@ fn screen_readers_move_a_tool_from_its_header() {
     request(&mut harness, "Show Tool in Tab");
     assert_eq!(announced(&harness), "Vignetting shown in Effects");
     assert!(!harness.state().shell.workspace.shown.hides("vignette"));
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
 }
 
 /// Alt+↓ then Alt+↑ in one frame on the first header take it down and back, in the order
@@ -755,7 +755,7 @@ fn a_bound_pin_acts_on_the_header_focused_as_it_runs() {
         .shown
         .position("effects")
         .unwrap();
-    let pinned = |harness: &Harness<'_, Editing>| {
+    let pinned = |harness: &Harness<'_, ToolsPanel>| {
         let shell = &harness.state().shell;
         shell.workspace.shown.tab(effects).unwrap().pinned.clone()
     };
@@ -835,7 +835,7 @@ fn a_tool_moved_away_is_no_longer_the_focused_one() {
 #[test]
 fn an_unpinned_tool_s_header_is_scrolled_into_view() {
     let folder = crate::testing::settings::Folder::new("layout-unpin-reveal");
-    let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 320.0), Theme::default());
+    let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 320.0), Builtin::default());
     let shell = &mut harness.state_mut().shell;
     shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
     let effects = shell.workspace.shown.position("effects").unwrap();
@@ -1127,11 +1127,11 @@ fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
     let mut harness = effects_tab(&folder);
     let order = effects_order(&harness);
     let ctx = harness.ctx.clone();
-    let focused = |harness: &Harness<'_, Editing>, title: &str| {
+    let focused = |harness: &Harness<'_, ToolsPanel>, title: &str| {
         let header = harness.get_by_role_and_label(Role::Button, title);
         header.accesskit_node().is_focused()
     };
-    let hide = |harness: &mut Harness<'_, Editing>, title: &str| {
+    let hide = |harness: &mut Harness<'_, ToolsPanel>, title: &str| {
         harness.get_by_role_and_label(Role::Button, title).focus();
         harness.run();
         let state = harness.state().shell.state(&ctx, false, false);
@@ -1168,7 +1168,7 @@ fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
 fn a_move_to_a_folded_tab_focuses_more() {
     let folder = crate::testing::settings::Folder::new("layout-folded");
     let size = egui::vec2(240.0, 1200.0);
-    let mut harness = tools_panel_in(&folder, size, Theme::default());
+    let mut harness = tools_panel_in(&folder, size, Builtin::default());
     let shell = &mut harness.state_mut().shell;
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
@@ -1196,7 +1196,7 @@ fn a_move_to_a_folded_tab_focuses_more() {
 fn no_layout_action_is_offered_under_a_modal() {
     let folder = crate::testing::settings::Folder::new("layout-modal");
     let mut harness = effects_tab(&folder);
-    let custom = |harness: &Harness<'_, Editing>| {
+    let custom = |harness: &Harness<'_, ToolsPanel>| {
         let header = harness.get_by_role_and_label(Role::Button, "Vignetting");
         header.accesskit_node().data().custom_actions().len()
     };
@@ -1348,7 +1348,7 @@ fn a_move_writes_the_workspace_s_file_alone() {
     let shell = &mut harness.state_mut().shell;
     shell.run(ActionId::SECTION_HIDE, &state, &ctx, &[]);
     shell.workspace.files.flush();
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
     assert_eq!(std::fs::read(&sidecar).unwrap(), edit);
     assert_eq!(folder.files(), ["IMG_0001.CR3.apxmp", "workspaces"]);
     let file = folder.0.join("workspaces").join("default.toml");
@@ -1358,7 +1358,7 @@ fn a_move_writes_the_workspace_s_file_alone() {
 }
 
 /// `tool`'s ⋯ opened, `title` its header's title.
-fn open_options(harness: &mut Harness<'_, Editing>, title: &str) {
+fn open_options(harness: &mut Harness<'_, ToolsPanel>, title: &str) {
     let options = format!("{title} options");
     harness
         .get_by_role_and_label(Role::Button, &options)
@@ -1367,7 +1367,7 @@ fn open_options(harness: &mut Harness<'_, Editing>, title: &str) {
 }
 
 /// Whether the menu item `words` is enabled.
-fn menu_item(harness: &Harness<'_, Editing>, words: &str) -> bool {
+fn menu_item(harness: &Harness<'_, ToolsPanel>, words: &str) -> bool {
     let item = harness.get_by_role_and_label(Role::MenuItem, words);
     !item.accesskit_node().is_disabled()
 }
@@ -1380,7 +1380,7 @@ fn a_tool_s_options_hold_the_app_s_items_then_the_layout_s() {
     let folder = crate::testing::settings::Folder::new("app-options");
     let mut harness = effects_tab(&folder);
     open_options(&mut harness, "Vignetting");
-    let top = |h: &Harness<'_, Editing>, words: &str| {
+    let top = |h: &Harness<'_, ToolsPanel>, words: &str| {
         h.get_by_role_and_label(Role::MenuItem, words).rect().top()
     };
     let order = ["Reset", "Copy Settings", "Paste Settings", "Pin Tool"];
@@ -1411,7 +1411,7 @@ fn a_tool_s_options_end_with_the_layout_s_items() {
     open_options(&mut harness, "Vignetting");
     assert!(menu_item(&harness, "Pin Tool"));
     assert!(menu_item(&harness, "Remove Tool"));
-    let top = |h: &Harness<'_, Editing>, label: &str| h.get_by_label(label).rect().top();
+    let top = |h: &Harness<'_, ToolsPanel>, label: &str| h.get_by_label(label).rect().top();
     assert!(top(&harness, "Pin Tool") < top(&harness, "Move Tool Up"));
     assert!(top(&harness, "Move Tool Up") < top(&harness, "Move Tool Down"));
     assert!(top(&harness, "Move Tool Down") < top(&harness, "Move Tool to Tab"));
@@ -1441,7 +1441,7 @@ fn a_tool_s_options_end_with_the_layout_s_items() {
     let raw = shell.workspace.shown.position("raw").unwrap();
     assert!(shell.workspace.shown.tab(raw).unwrap().holds("vignette"));
     assert_eq!(shell.workspace.announced, "Vignetting moved to Raw");
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
     // Pinned, Pin Tool is Unpin Tool.
     open_options(&mut harness, "Grain");
     harness
@@ -1553,7 +1553,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
     assert_eq!(said, format!("Vignetting moved to 2 of {of} in Effects"));
     assert_eq!(said, announced(&by_keys));
     by_menu.state_mut().shell.workspace.files.flush();
-    assert!(by_menu.state().sent.is_empty());
+    assert!(by_menu.state().commands().is_empty());
     assert_eq!(std::fs::read(&sidecar).unwrap(), edit);
     assert_eq!(folder.files(), ["IMG_0001.CR3.apxmp", "workspaces"]);
 }
@@ -1655,7 +1655,9 @@ fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
 }
 
 /// The Effects tab with Grain hidden, the tab bar's menu closed.
-fn effects_without_grain(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
+fn effects_without_grain(
+    folder: &crate::testing::settings::Folder,
+) -> Harness<'static, ToolsPanel> {
     let mut harness = effects_tab(folder);
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
@@ -1666,13 +1668,13 @@ fn effects_without_grain(folder: &crate::testing::settings::Folder) -> Harness<'
 }
 
 /// Whether the tab bar's menu is open.
-fn tab_menu_open(harness: &Harness<'_, Editing>) -> bool {
+fn tab_menu_open(harness: &Harness<'_, ToolsPanel>) -> bool {
     let menu = harness.query_by_role_and_label(Role::Menu, "Tools panel tabs");
     menu.is_some()
 }
 
 /// `tool`'s section is open in the tab shown, `tab`.
-fn added_here(harness: &Harness<'_, Editing>, tool: &str, tab: &str) {
+fn added_here(harness: &Harness<'_, ToolsPanel>, tool: &str, tab: &str) {
     let shell = &harness.state().shell;
     assert_eq!(shown_id(shell), tab);
     assert!(shell.shown_tab().unwrap().holds(tool), "{tool} in {tab}");
@@ -1839,7 +1841,7 @@ fn a_tab_chosen_by_its_key_closes_the_tab_bar_s_menu() {
 #[test]
 fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
     let folder = crate::testing::settings::Folder::new("add-tool-scroll");
-    let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 900.0), Theme::default());
+    let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 900.0), Builtin::default());
     let shell = &mut harness.state_mut().shell;
     let adjust = shell.workspace.shown.position("adjust").unwrap();
     shell.choose_tab(adjust);
@@ -1945,11 +1947,19 @@ fn the_layout_s_items_are_photographed() {
         for hidden in [false, true] {
             let folder = crate::testing::settings::Folder::new("layout-snapshot");
             let size = egui::vec2(320.0, 420.0);
-            let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
+            let mut harness = tools_panel_in(&folder, size, which);
             let shell = &mut harness.state_mut().shell;
             let effects = shell.workspace.shown.position("effects").unwrap();
             shell.choose_tab(effects);
             if hidden {
+                // Vignetting hidden alone: the Info tool, the Default workspace's one hidden
+                // tool, in Photos.
+                let info = layout::Move::ToTab {
+                    tool: info::ID,
+                    from: None,
+                    to: "photos".to_owned(),
+                };
+                assert!(shell.workspace.shown.apply(&info));
                 let ctx = egui::Context::default();
                 let state = shell.state(&ctx, false, false);
                 shell.run_on_section("vignette", ActionId::SECTION_HIDE, &state, &ctx);
@@ -1979,7 +1989,7 @@ fn add_tool_is_photographed() {
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         let folder = crate::testing::settings::Folder::new("add-tool-snapshot");
         let size = egui::vec2(560.0, 740.0);
-        let mut harness = tools_panel_in(&folder, size, Theme::builtin(which));
+        let mut harness = tools_panel_in(&folder, size, which);
         let ctx = egui::Context::default();
         let shell = &mut harness.state_mut().shell;
         let effects = shell.workspace.shown.position("effects").unwrap();
