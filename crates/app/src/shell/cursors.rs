@@ -105,6 +105,13 @@ impl Shell {
             photo: self.cursors.pick_photo.as_deref(),
             words: &words,
         };
-        cursors::Well::new(&self.cursors.mode, &cx, &self.keymap, ctx.os(), photo)
+        cursors::Well::new(
+            &self.cursors.mode,
+            &cx,
+            &self.registry,
+            &self.keymap,
+            ctx.os(),
+            photo,
+        )
     }
 }

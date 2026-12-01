@@ -24,6 +24,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::testing::actions::registry;
 use crate::testing::presets::{drawn, state_of};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
@@ -109,6 +110,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
                 };
                 let changes = tool_panel::processing::section(
                     ui,
+                    registry(),
                     &Exposure,
                     &panel.state,
                     head,

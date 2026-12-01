@@ -17,6 +17,7 @@
 //! The start window: when it shows, where, and its keys.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// What shows at the start (`docs/gui.md`, The start window): with nothing kept, or
 /// Reopen what was open last off, the start window in place of the main window; with
@@ -94,7 +95,7 @@ fn the_start_window_rests_what_acts_on_the_main_window() {
     apertrust_ui::install(&ctx, Theme::default());
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     let state = in_start(shell.state(&ctx, false, false));
-    let enabled = |id, state: &State| actions::action(id).is_some_and(|a| a.enabled(state));
+    let enabled = |id, state: &State| registry().action(id).is_some_and(|a| a.enabled(state));
     for id in [
         ActionId::OPEN,
         ActionId::OPEN_FOLDER,
@@ -305,7 +306,7 @@ fn the_start_window_s_keys_reach_the_list_after_the_app_s() {
             |ui, both: &mut Both| {
                 let ctx = ui.ctx().clone();
                 let state = in_start(both.shell.state(&ctx, false, false));
-                let keys = actions::read(&ctx, &both.shell.keymap, &state);
+                let keys = actions::read(&ctx, &both.shell.registry, &both.shell.keymap, &state);
                 both.pressed.extend(keys.pressed);
                 let paths = [
                     PathBuf::from("/photos/Lisbon"),
@@ -363,21 +364,33 @@ fn close_window_on_the_mac_s_main_window_does_what_close_does() {
         ..shell.state(&ctx, true, false)
     };
     let mac = OperatingSystem::Mac;
-    assert_eq!(close_window_runs(mac, &open), ActionId::CLOSE);
+    assert_eq!(close_window_runs(registry(), mac, &open), ActionId::CLOSE);
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
-        assert_eq!(close_window_runs(os, &open), ActionId::CLOSE_WINDOW);
+        assert_eq!(
+            close_window_runs(registry(), os, &open),
+            ActionId::CLOSE_WINDOW
+        );
     }
     let nothing = shell.state(&ctx, false, false);
-    assert_eq!(close_window_runs(mac, &nothing), ActionId::CLOSE_WINDOW);
+    assert_eq!(
+        close_window_runs(registry(), mac, &nothing),
+        ActionId::CLOSE_WINDOW
+    );
     let modal = State {
         modal: true,
         ..open
     };
-    assert_eq!(close_window_runs(mac, &modal), ActionId::CLOSE_WINDOW);
+    assert_eq!(
+        close_window_runs(registry(), mac, &modal),
+        ActionId::CLOSE_WINDOW
+    );
     let settings = State {
         dialog: true,
         dialog_window: true,
         ..open
     };
-    assert_eq!(close_window_runs(mac, &settings), ActionId::CLOSE_WINDOW);
+    assert_eq!(
+        close_window_runs(registry(), mac, &settings),
+        ActionId::CLOSE_WINDOW
+    );
 }

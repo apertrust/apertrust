@@ -21,7 +21,7 @@ use eframe::egui::os::OperatingSystem;
 
 use super::*;
 use crate::actions::{Keymap, Selectable};
-use crate::testing::actions::{PLATFORMS, everything};
+use crate::testing::actions::{PLATFORMS, everything, registry};
 
 #[test]
 fn every_action_s_name_exists_in_every_language() {
@@ -51,7 +51,8 @@ fn the_rating_s_actions_are_checked_from_the_active_photo_and_rest_without_one()
         rejected: true,
         labels: 0b1_0001,
     });
-    let checked = |id: ActionId, state: &State| action(id).expect("registered").checked(state);
+    let checked =
+        |id: ActionId, state: &State| registry().action(id).expect("registered").checked(state);
     let stars: Vec<_> = ActionId::RATING
         .iter()
         .map(|id| checked(*id, &state))
@@ -72,7 +73,10 @@ fn the_rating_s_actions_are_checked_from_the_active_photo_and_rest_without_one()
             .chain(&[ActionId::REJECT])
     };
     for id in every() {
-        assert!(action(*id).expect("registered").enabled(&state), "{id:?}");
+        assert!(
+            registry().action(*id).expect("registered").enabled(&state),
+            "{id:?}"
+        );
     }
     for rests in [
         State {
@@ -85,22 +89,31 @@ fn the_rating_s_actions_are_checked_from_the_active_photo_and_rest_without_one()
         },
     ] {
         for id in every() {
-            assert!(!action(*id).expect("registered").enabled(&rests), "{id:?}");
+            assert!(
+                !registry().action(*id).expect("registered").enabled(&rests),
+                "{id:?}"
+            );
         }
     }
 }
 
 /// Each workspace has its action, `workspace-<id>` (decision 96): the built-in ones
-/// always, Default then darktable, named by their messages; a person's own made once,
-/// the first time it is asked for, as the app asks as it starts. None has a default key;
+/// always, Default then darktable, named by their messages; a person's own added once,
+/// however often it is added, as the app adds each as it starts. None has a default key;
 /// each chooses its workspace, checked while it is the one shown, on the main window
 /// with no modal dialog over it.
 #[test]
 fn each_workspace_has_its_action_made_once() {
-    let made: Vec<&str> = workspace_actions().iter().map(|a| a.id.0).collect();
+    let workspace_actions = |registry: &Registry| -> Vec<&'static str> {
+        let made = registry.all().map(|a| (a.id.0, &a.emits));
+        let made = made.filter(|(_, emits)| matches!(emits, Emit::Intent(Intent::Workspace(_))));
+        made.map(|(id, _)| id).collect()
+    };
+    let mut registry = Registry::new();
+    let made = workspace_actions(&registry);
     assert_eq!(made[..2], ["workspace-default", "workspace-essentials"]);
-    let own = workspace("street");
-    assert_eq!(own, workspace("street"));
+    let own = registry.add_workspace("street");
+    assert_eq!(own, registry.add_workspace("street"));
     assert_eq!(own.0, "workspace-street");
     let mut state = everything();
     for (id, message) in [
@@ -108,11 +121,11 @@ fn each_workspace_has_its_action_made_once() {
         ("essentials", "workspace-essentials"),
         ("street", "menu-workspace"),
     ] {
-        let action = action(workspace(id)).expect("registered");
+        let action = registry.action(workspace(id)).expect("registered");
         assert_eq!(action.message, message);
         assert!(action.keys.is_empty(), "{id}");
         assert_eq!(action.emits, Emit::Intent(Intent::Workspace(id)));
-        assert_eq!(named(action.id.0).map(|a| a.id), Some(action.id));
+        assert_eq!(registry.named(action.id.0).map(|a| a.id), Some(action.id));
         state.workspace = action.id;
         assert_eq!(action.checked(&state), Some(true));
         state.workspace = workspace("elsewhere");
@@ -126,7 +139,7 @@ fn each_workspace_has_its_action_made_once() {
         assert!(!action.enabled(&state));
         state.workspace_given = false;
     }
-    let ids: Vec<&str> = workspace_actions().iter().map(|a| a.id.0).collect();
+    let ids = workspace_actions(&registry);
     assert_eq!(
         ids.iter().filter(|id| **id == "workspace-street").count(),
         1
@@ -145,14 +158,18 @@ fn actions_not_built_yet_never_run() {
     for action in ACTIONS.iter().filter(|a| matches!(a.emits, Emit::Later)) {
         assert!(!action.can_run(&state), "{}", action.id.0);
     }
-    assert!(action(ActionId::RESET).is_some_and(|a| a.can_run(&state)));
+    assert!(
+        registry()
+            .action(ActionId::RESET)
+            .is_some_and(|a| a.can_run(&state))
+    );
 }
 
 /// Reset rests on a photo open for viewing only, whose edit takes no change, even
 /// where the edit holds something.
 #[test]
 fn reset_rests_on_a_photo_open_for_viewing_only() {
-    let reset = action(ActionId::RESET).unwrap();
+    let reset = registry().action(ActionId::RESET).unwrap();
     assert!(reset.enabled(&everything()));
     let viewing = State {
         view_only: true,
@@ -163,8 +180,8 @@ fn reset_rests_on_a_photo_open_for_viewing_only() {
 
 #[test]
 fn undo_and_redo_run_with_a_step_to_take_or_a_text_field_and_on_the_main_window() {
-    let undo = action(ActionId::UNDO).expect("declared");
-    let redo = action(ActionId::REDO).expect("declared");
+    let undo = registry().action(ActionId::UNDO).expect("declared");
+    let redo = registry().action(ActionId::REDO).expect("declared");
     let mut state = everything();
     assert_eq!(undo.emits, Emit::Command(Command::Undo));
     assert_eq!(redo.emits, Emit::Command(Command::Redo));
@@ -236,7 +253,7 @@ fn select_s_items_send_their_commands_and_rest_where_they_change_nothing() {
         ),
     ];
     for (id, command, rests) in items {
-        let item = action(id).expect("declared");
+        let item = registry().action(id).expect("declared");
         assert_eq!(item.emits, Emit::Command(Command::Selection(command)));
         let mut state = everything();
         assert!(item.enabled(&state), "{}", id.0);
@@ -251,7 +268,7 @@ fn select_s_items_send_their_commands_and_rest_where_they_change_nothing() {
         assert!(!item.enabled(&modal), "{}", id.0);
     }
     // Darktable's keys, but Invert Selection's Ctrl+I, which is Import's: Ctrl+Shift+I.
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let keys = |id| keymap.keys(id).to_vec();
     let ctrl = |modifiers, key| Shortcut { modifiers, key };
     assert_eq!(
@@ -270,8 +287,10 @@ fn select_s_items_send_their_commands_and_rest_where_they_change_nothing() {
 /// go to, under a modal dialog, and while a dialog's own window has the focus.
 #[test]
 fn next_and_previous_photo_run_with_a_photo_to_go_to() {
-    let next = action(ActionId::NEXT_PHOTO).expect("declared");
-    let previous = action(ActionId::PREVIOUS_PHOTO).expect("declared");
+    let next = registry().action(ActionId::NEXT_PHOTO).expect("declared");
+    let previous = registry()
+        .action(ActionId::PREVIOUS_PHOTO)
+        .expect("declared");
     assert_eq!(next.emits, Emit::Intent(Intent::Step { next: true }));
     assert_eq!(previous.emits, Emit::Intent(Intent::Step { next: false }));
     let mut state = everything();
@@ -298,8 +317,8 @@ fn next_and_previous_photo_run_with_a_photo_to_go_to() {
 fn a_view_s_action_rests_while_a_dialog_is_open() {
     let mut state = everything();
     state.view = View::Edit;
-    let peek = action(ActionId::PEEK).expect("declared");
-    let settings = action(ActionId::SETTINGS).expect("declared");
+    let peek = registry().action(ActionId::PEEK).expect("declared");
+    let settings = registry().action(ActionId::SETTINGS).expect("declared");
     assert!(peek.enabled(&state) && settings.enabled(&state));
     state.dialog = true;
     assert!(peek.can_run(&state) && !peek.enabled(&state));
@@ -318,7 +337,7 @@ fn every_action_that_opens_a_dialog_rests_while_a_modal_one_is_open() {
         // Its overwrite question is an alert, which one dialog at a time keeps out.
         ActionId::EXPORT_AGAIN,
     ];
-    let enabled = |id, state: &State| action(id).expect("declared").enabled(state);
+    let enabled = |id, state: &State| registry().action(id).expect("declared").enabled(state);
     assert!(opening.iter().all(|id| enabled(*id, &state)));
     // A sheet, as the dialog host reports it.
     (state.dialog, state.modal) = (true, true);
@@ -346,7 +365,7 @@ fn every_action_that_opens_a_dialog_rests_while_a_modal_one_is_open() {
 fn while_a_dialog_s_own_window_has_the_focus_the_main_window_s_items_rest() {
     let mut state = everything();
     state.view = View::Edit;
-    let enabled = |id, state: &State| action(id).expect("declared").enabled(state);
+    let enabled = |id, state: &State| registry().action(id).expect("declared").enabled(state);
     let main_window = [
         ActionId::PANEL_TABS[0],
         ActionId::PANEL_TABS[4],
@@ -382,7 +401,7 @@ fn while_a_dialog_s_own_window_has_the_focus_the_main_window_s_items_rest() {
 
 #[test]
 fn close_window_takes_cmd_w_on_the_mac_alone() {
-    let mac = Keymap::defaults(OperatingSystem::Mac);
+    let mac = Keymap::defaults(registry(), OperatingSystem::Mac);
     assert_eq!(
         mac.keys(ActionId::CLOSE_WINDOW),
         [Shortcut {
@@ -391,9 +410,13 @@ fn close_window_takes_cmd_w_on_the_mac_alone() {
         }]
     );
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
-        assert!(Keymap::defaults(os).keys(ActionId::CLOSE_WINDOW).is_empty());
+        assert!(
+            Keymap::defaults(registry(), os)
+                .keys(ActionId::CLOSE_WINDOW)
+                .is_empty()
+        );
     }
-    let close = action(ActionId::CLOSE_WINDOW).expect("declared");
+    let close = registry().action(ActionId::CLOSE_WINDOW).expect("declared");
     assert_eq!(close.emits, Emit::Intent(Intent::CloseWindow));
 }
 
@@ -407,14 +430,17 @@ fn close_takes_ctrl_w_off_the_mac_and_needs_something_open() {
         key: Key::W,
     };
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
-        assert_eq!(Keymap::defaults(os).keys(ActionId::CLOSE), [ctrl_w]);
+        assert_eq!(
+            Keymap::defaults(registry(), os).keys(ActionId::CLOSE),
+            [ctrl_w]
+        );
     }
     assert!(
-        Keymap::defaults(OperatingSystem::Mac)
+        Keymap::defaults(registry(), OperatingSystem::Mac)
             .keys(ActionId::CLOSE)
             .is_empty()
     );
-    let close = action(ActionId::CLOSE).expect("declared");
+    let close = registry().action(ActionId::CLOSE).expect("declared");
     assert_eq!(close.emits, Emit::Intent(Intent::Close));
     let mut state = everything();
     assert!(close.enabled(&state));
@@ -431,7 +457,7 @@ fn close_takes_ctrl_w_off_the_mac_and_needs_something_open() {
 /// opened, a missing one not; Clear Menu with any entry, missing or not.
 #[test]
 fn open_recent_s_items_follow_the_recents() {
-    let enabled = |id, state: &State| action(id).expect("declared").enabled(state);
+    let enabled = |id, state: &State| registry().action(id).expect("declared").enabled(state);
     let mut state = everything();
     state.recents = [None; crate::recents::MOST];
     assert!(!enabled(ActionId::CLEAR_RECENT, &state), "nothing to clear");
@@ -449,7 +475,7 @@ fn open_recent_s_items_follow_the_recents() {
     );
     state.modal = false;
     for (i, id) in ActionId::OPEN_RECENT.iter().enumerate() {
-        let recent = action(*id).expect("declared");
+        let recent = registry().action(*id).expect("declared");
         assert_eq!(recent.emits, Emit::Intent(Intent::OpenRecent(i)));
         assert!(recent.keys.is_empty());
         assert_eq!(recent.message, format!("action-open-recent-{}", i + 1));
@@ -467,11 +493,11 @@ fn open_takes_the_command_key_with_o_and_runs_with_no_photo_open() {
         (OperatingSystem::Nix, "Ctrl+O"),
         (OperatingSystem::Mac, "Cmd+O"),
     ] {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         assert_eq!(keymap.tip(ActionId::OPEN, os, &en).as_deref(), Some(keys));
         assert_eq!(keymap.keys(ActionId::OPEN).len(), 1, "{os:?}");
     }
-    let open = action(ActionId::OPEN).expect("declared");
+    let open = registry().action(ActionId::OPEN).expect("declared");
     assert_eq!(en.text(open.message), "Open…");
     assert_eq!(open.emits, Emit::Intent(Intent::Open));
     let mut state = everything();
@@ -486,7 +512,7 @@ fn open_takes_the_command_key_with_o_and_runs_with_no_photo_open() {
 /// why, or with a selection to export and none open.
 #[test]
 fn export_reveals_the_tool_with_a_photo_open_or_a_selection_to_export() {
-    let export = action(ActionId::EXPORT).expect("declared");
+    let export = registry().action(ActionId::EXPORT).expect("declared");
     let mut state = everything();
     (state.photo, state.exportable) = (true, false);
     assert!(export.enabled(&state));
@@ -500,14 +526,16 @@ fn export_reveals_the_tool_with_a_photo_open_or_a_selection_to_export() {
 fn export_again_is_ctrl_shift_e_and_needs_a_photo_to_export() {
     let en = Translator::new(Locale::EnGb);
     for os in PLATFORMS {
-        let keys = Keymap::defaults(os).keys(ActionId::EXPORT_AGAIN).to_vec();
+        let keys = Keymap::defaults(registry(), os)
+            .keys(ActionId::EXPORT_AGAIN)
+            .to_vec();
         let ctrl_shift_e = Shortcut {
             modifiers: Modifiers::COMMAND | Modifiers::SHIFT,
             key: Key::E,
         };
         assert_eq!(keys, [ctrl_shift_e], "{os:?}");
     }
-    let again = action(ActionId::EXPORT_AGAIN).expect("declared");
+    let again = registry().action(ActionId::EXPORT_AGAIN).expect("declared");
     assert_eq!(en.text(again.message), "Export Again");
     assert_eq!(again.emits, Emit::Intent(Intent::ExportAgain));
     let mut state = everything();
@@ -525,11 +553,11 @@ fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
         at_100: false,
         ..everything()
     };
-    let runs = |id, state: &State| action(id).expect("declared").can_run(state);
+    let runs = |id, state: &State| registry().action(id).expect("declared").can_run(state);
     assert!(!runs(ActionId::ZOOM_IN, &state) && !runs(ActionId::ZOOM_IN_ALL, &state));
     assert!(runs(ActionId::ZOOM_OUT, &state) && runs(ActionId::ZOOM_OUT_ALL, &state));
     assert!(runs(ActionId::ZOOM_FIT, &state) && runs(ActionId::ZOOM_SMALL, &state));
-    let fit = action(ActionId::ZOOM_FIT).expect("declared");
+    let fit = registry().action(ActionId::ZOOM_FIT).expect("declared");
     assert_eq!(fit.checked(&state), Some(true));
     assert_eq!(
         fit.checked(&State {
@@ -557,7 +585,7 @@ fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
     for id in [ActionId::ZOOM_100, ActionId::ZOOM_FILL, ActionId::ZOOM_1600] {
         assert!(runs(id, &state), "{}", id.0);
     }
-    let hundred = action(ActionId::ZOOM_100).expect("declared");
+    let hundred = registry().action(ActionId::ZOOM_100).expect("declared");
     assert_eq!(hundred.checked(&state), Some(false));
     let at_100 = State {
         at_100: true,
@@ -576,9 +604,17 @@ fn the_scale_steps_in_tenths_within_its_range() {
     assert_eq!(step_scale(0.5, false), 0.5);
     let mut state = everything();
     state.scale = 3.0;
-    assert!(!action(ActionId::SCALE_UP).is_some_and(|a| a.can_run(&state)));
+    assert!(
+        !registry()
+            .action(ActionId::SCALE_UP)
+            .is_some_and(|a| a.can_run(&state))
+    );
     state.scale = 1.0;
-    assert!(!action(ActionId::SCALE_RESET).is_some_and(|a| a.can_run(&state)));
+    assert!(
+        !registry()
+            .action(ActionId::SCALE_RESET)
+            .is_some_and(|a| a.can_run(&state))
+    );
 }
 
 /// Decisions 91 and 107: every built tool's own actions are registry actions, one for
@@ -602,12 +638,14 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-flip-flip_vertically",
         ]
     );
-    let every: Vec<&str> = all().map(|a| a.id.0).collect();
+    let every: Vec<&str> = registry().all().map(|a| a.id.0).collect();
     let unique: HashSet<&str> = every.iter().copied().collect();
     assert_eq!(unique.len(), every.len());
     assert!(every.len() >= ACTIONS.len() + tool_actions().len());
-    let rotate = named("tool-flip-rotate_cw").expect("Rotate 90° clockwise");
-    assert_eq!(action(rotate.id).map(|a| a.id), Some(rotate.id));
+    let rotate = registry()
+        .named("tool-flip-rotate_cw")
+        .expect("Rotate 90° clockwise");
+    assert_eq!(registry().action(rotate.id).map(|a| a.id), Some(rotate.id));
     assert_eq!(rotate.message, "tool-flip-action-rotate_cw-full");
     assert!(rotate.keys.is_empty());
     assert_eq!(rotate.scope, Scope::View(View::Edit));
@@ -637,7 +675,9 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
         assert!(!rotate.enabled(&rest), "{rest:?}");
     }
     // Read exposure runs, once ported (decision 107).
-    let read = named("tool-agx-read_exposure").expect("Read exposure");
+    let read = registry()
+        .named("tool-agx-read_exposure")
+        .expect("Read exposure");
     assert_eq!(
         read.emits,
         Emit::Intent(Intent::ToolAction {
@@ -682,7 +722,7 @@ fn every_tool_not_always_on_has_an_action_turning_it_on_or_off_and_no_other_does
     for tool in apertrust_tools::TOOLS {
         let definition = tool.definition();
         let id = definition.tool.id;
-        let found = named(&format!("tool-{id}-enable"));
+        let found = registry().named(&format!("tool-{id}-enable"));
         assert_eq!(found.is_some(), !definition.always_on, "{id}");
         let Some(found) = found else {
             continue;
@@ -701,10 +741,16 @@ fn every_tool_not_always_on_has_an_action_turning_it_on_or_off_and_no_other_does
             .count()
     );
     for always_on in ["rawprepare", "demosaic", "colorin", "colorout"] {
-        assert!(named(&format!("tool-{always_on}-enable")).is_none());
+        assert!(
+            registry()
+                .named(&format!("tool-{always_on}-enable"))
+                .is_none()
+        );
     }
-    assert!(named("tool-exposure-enable").is_some());
-    let vignetting = named("tool-vignette-enable").expect("Turn Vignetting on or off");
+    assert!(registry().named("tool-exposure-enable").is_some());
+    let vignetting = registry()
+        .named("tool-vignette-enable")
+        .expect("Turn Vignetting on or off");
     assert!(vignetting.enabled(&everything()));
     for rest in [
         State {
@@ -753,7 +799,7 @@ fn every_enable_action_has_its_words_in_every_language() {
         ),
         (Locale::Pl, "vignette", "Włącz lub wyłącz: Winietowanie"),
     ] {
-        let action = named(&format!("tool-{tool}-enable")).unwrap();
+        let action = registry().named(&format!("tool-{tool}-enable")).unwrap();
         assert_eq!(Translator::new(locale).text(action.message), said);
     }
 }
@@ -765,15 +811,19 @@ fn f10_opens_the_menu() {
         key: Key::F10,
     };
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
-        assert_eq!(Keymap::defaults(os).keys(ActionId::MENU), [f10], "{os:?}");
+        assert_eq!(
+            Keymap::defaults(registry(), os).keys(ActionId::MENU),
+            [f10],
+            "{os:?}"
+        );
     }
     assert!(
-        Keymap::defaults(OperatingSystem::Mac)
+        Keymap::defaults(registry(), OperatingSystem::Mac)
             .keys(ActionId::MENU)
             .is_empty()
     );
     // Not over a dialog.
-    let menu = action(ActionId::MENU).expect("declared");
+    let menu = registry().action(ActionId::MENU).expect("declared");
     let mut state = everything();
     assert!(menu.enabled(&state));
     state.dialog = true;
@@ -798,13 +848,12 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
         } = a;
         format!("{id:?} {message} {keys:?} {scope:?} {trigger:?} {emits:?}")
     };
-    let workspaces = crate::layout::builtin_ids().map(|id| action(workspace(id)).unwrap());
-    let expected: Vec<String> = (ACTIONS.iter())
-        .chain(tool_actions())
+    let made = (tool_actions().into_iter())
         .chain(enable_actions())
         .chain(cursor_actions())
-        .chain(workspaces)
-        .map(shown)
+        .chain(crate::layout::builtin_ids().map(made_for));
+    let expected: Vec<String> = (ACTIONS.iter().map(shown))
+        .chain(made.map(|action| shown(&action)))
         .collect();
     let mut registry = Registry::new();
     let held: Vec<String> = registry.all().map(shown).collect();

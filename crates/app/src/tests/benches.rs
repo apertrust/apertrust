@@ -17,6 +17,7 @@
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The Default workspace's tabs by place, as the tests choose them: Photos first, which
 /// holds Collections, Adjust, which it opens on, and History last
@@ -213,6 +214,7 @@ pub(super) fn side(folder: &crate::testing::settings::Folder) -> Harness<'static
                 let mut commands = Vec::new();
                 let mut cx = tool_panel::utility::Context {
                     mirror: Some(&side.mirror),
+                    registry: Some(registry()),
                     settings: &settings,
                     words: &words,
                     commands: &mut commands,
@@ -640,7 +642,8 @@ pub(super) fn thumbnail(live: bool) -> Harness<'static, Thumbnail> {
                 let id = slot.id.with("menu");
                 thumbnail.menu = Some(id);
                 let (keymap, asked) = (&thumbnail.shell.keymap, Some(&*thumbnail.asked));
-                let chosen = context_popup(&ctx, id, opened, keymap, &state, asked);
+                let registry = &thumbnail.shell.registry;
+                let chosen = context_popup(&ctx, id, opened, registry, keymap, &state, asked);
                 thumbnail.chosen.extend(chosen);
             },
             Thumbnail {
@@ -963,7 +966,7 @@ pub(super) fn bench_in(
                 bench.shell.steps = history::steps(bench.history.as_ref(), tools, &words);
                 let state = bench.state(&ctx);
                 bench.shell.access_key(&ctx, &state);
-                let keys = actions::read(&ctx, &bench.shell.keymap, &state);
+                let keys = actions::read(&ctx, &bench.shell.registry, &bench.shell.keymap, &state);
                 bench.shell.close_menu(&keys.pressed);
                 bench.pressed.extend(&keys.pressed);
                 bench.held.clone_from(&keys.held);
@@ -1057,6 +1060,7 @@ pub(super) fn bench_in(
                         let (words, mut commands) = (translator(&ctx), Vec::new());
                         let mut cx = tool_panel::utility::Context {
                             mirror: Some(&mirror),
+                            registry: Some(registry()),
                             settings: &settings,
                             words: &words,
                             commands: &mut commands,

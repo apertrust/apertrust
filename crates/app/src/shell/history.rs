@@ -24,7 +24,7 @@ use apertrust_engine::session::{Command, History};
 use eframe::egui;
 
 use crate::actions::{ActionId, Emit, Intent, State, StepItem};
-use crate::{Opened, Shell, actions, context_popup, history, menus, tool_panel};
+use crate::{Opened, Shell, context_popup, history, menus, tool_panel};
 
 impl Shell {
     /// Carries out what the History section's header and list asked for beyond the
@@ -99,9 +99,9 @@ impl Shell {
             anchor: egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO),
             opener: Some(asked.line),
         });
-        let chosen = context_popup(ctx, id, opened, &self.keymap, &state, photo);
+        let chosen = context_popup(ctx, id, opened, &self.registry, &self.keymap, &state, photo);
         let action = chosen
-            .and_then(actions::action)
+            .and_then(|id| self.registry.action(id))
             .filter(|a| a.enabled(&state));
         let Some(Emit::Intent(Intent::HistoryStep(item))) = action.map(|a| &a.emits) else {
             return None;

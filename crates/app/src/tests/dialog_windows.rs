@@ -17,6 +17,7 @@
 //! The jobs window, task windows and Settings' window beside the main window.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The jobs the events say, and the jobs as the window then draws them.
 fn jobs_after(
@@ -668,7 +669,7 @@ fn export_is_disabled_with_no_photo_open_on_every_platform() {
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     // Export Again does what the tool's Export does, so it is available as it is.
     for id in [ActionId::EXPORT, ActionId::EXPORT_AGAIN] {
-        let export = actions::action(id).expect("declared");
+        let export = registry().action(id).expect("declared");
         for os in [
             OperatingSystem::Mac,
             OperatingSystem::Windows,

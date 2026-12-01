@@ -27,7 +27,7 @@ use super::bar::{
     Lists, Steps, TOOLS_PANEL_POSITION, WORKSPACE, WorkspaceItem, action_item, drawn,
 };
 use super::context::{Place, Target, context, name};
-use crate::actions::{self, ActionId, Keymap, State};
+use crate::actions::{ActionId, Keymap, Registry, State};
 
 /// The entries of `tool`'s ⋯, its header's options (decisions 91 and 93): the app's editing
 /// items first, Reset where it has ↺, then Copy Settings and Paste Settings on a processing
@@ -35,12 +35,13 @@ use crate::actions::{self, ActionId, Keymap, State};
 /// `Place::Options` after them, each its registry action's, built as [`context()`] builds
 /// every menu, enabled from `state`, an item that cannot run drawn disabled with its tip,
 /// each saying in its tip what it does where the registry words it
-/// ([`actions::options_tip`]). Reset is enabled as ↺ is by the header
+/// ([`crate::actions::options_tip`]). Reset is enabled as ↺ is by the header
 /// (`tool_panel::header::header`). None for a utility with no ↺ that declares none; the
 /// shell adds the layout's items after them ([`layout_items`]).
 pub fn options(
     ctx: &egui::Context,
     tool: &'static str,
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
 ) -> Vec<popup::Entry> {
@@ -49,6 +50,7 @@ pub fn options(
         ctx,
         place,
         &Target::Tool(tool),
+        registry,
         keymap,
         state,
         Rect::NOTHING,
@@ -76,6 +78,7 @@ pub struct TabItem {
 pub fn layout_items(
     ctx: &egui::Context,
     tool: &str,
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     tabs: &[TabItem],
@@ -85,7 +88,7 @@ pub fn layout_items(
     };
     let (os, tr) = (ctx.os(), translator(ctx));
     let steps = Steps::default();
-    let item = |id: ActionId| action_item(id, keymap, state, &steps, os, &tr);
+    let item = |id: ActionId| action_item(id, registry, keymap, state, &steps, os, &tr);
     let to_tab = |(i, tab): (usize, &TabItem)| {
         let mut item = item(*ActionId::SECTION_MOVE_TO_TAB.get(i)?)?;
         item.text = tab.name.clone();
@@ -108,7 +111,7 @@ pub fn layout_items(
     }
     let mut entries = Vec::new();
     if let Some(mut pin) = item(ActionId::SECTION_PIN) {
-        pin.text = tr.text(actions::section_words(ActionId::SECTION_PIN, placing));
+        pin.text = tr.text(registry.section_words(ActionId::SECTION_PIN, placing));
         entries.push(pin.into());
     }
     // Move Tool Up and Move Tool Down, each disabled at its end of the tool's list, saying so.
@@ -162,6 +165,7 @@ pub fn layout_items(
 /// checked. The tab bar's menu's other items join them with that menu.
 pub fn tools_panel(
     ctx: &egui::Context,
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     tip: Option<&str>,
@@ -170,8 +174,24 @@ pub fn tools_panel(
 ) -> Vec<popup::Entry> {
     let (os, tr) = (ctx.os(), translator(ctx));
     let steps = Steps::default();
-    let find = action_item(ActionId::FIND_TOOL, keymap, state, &steps, os, &tr);
-    let item = action_item(ActionId::SHOW_HIDDEN_TOOLS, keymap, state, &steps, os, &tr);
+    let find = action_item(
+        ActionId::FIND_TOOL,
+        registry,
+        keymap,
+        state,
+        &steps,
+        os,
+        &tr,
+    );
+    let item = action_item(
+        ActionId::SHOW_HIDDEN_TOOLS,
+        registry,
+        keymap,
+        state,
+        &steps,
+        os,
+        &tr,
+    );
     let item = item.map(|item| match tip {
         Some(tip) => item.tip(tip),
         None => item,
@@ -180,8 +200,17 @@ pub fn tools_panel(
         recents: &[],
         workspaces,
     };
-    let workspace = drawn(&WORKSPACE, os, keymap, state, lists, &steps, &tr);
-    let position = drawn(&TOOLS_PANEL_POSITION, os, keymap, state, lists, &steps, &tr);
+    let workspace = drawn(&WORKSPACE, os, registry, keymap, state, lists, &steps, &tr);
+    let position = drawn(
+        &TOOLS_PANEL_POSITION,
+        os,
+        registry,
+        keymap,
+        state,
+        lists,
+        &steps,
+        &tr,
+    );
     let position = popup::Submenu::new(
         "tools-panel-position",
         tr.text("tools-panel-position"),

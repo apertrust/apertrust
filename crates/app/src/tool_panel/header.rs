@@ -29,7 +29,7 @@ use apertrust_ui::{Translator, popup, translator};
 use eframe::egui;
 use eframe::egui::accesskit::{Action as AccessAction, ActionData, CustomAction};
 
-use crate::actions::{self, ActionId, Placing};
+use crate::actions::{ActionId, Placing, Registry};
 
 /// What the shell gives a tool's header each frame (decision 93; `docs/gui.md`, One tool
 /// model): its section open or closed, the peek keys, and its ⋯. What the header shows
@@ -153,33 +153,37 @@ pub fn header<'a>(
 }
 
 /// What `tool`'s header, drawn as `out` reports, asked for this frame: its ↺ as the
-/// declaration's `reset` says, and the item chosen in ⋯, a registry action or one of its
-/// own, its Reset as ↺, unless the photo ⋯ acts on is no longer `photo`, the open of the
-/// photo now: ⋯, opened for the photo before, then closes, and its choice is dropped.
-/// An item chosen in a tool's presets comes as [`Pressed::Preset`]; an empty ⋯
+/// declaration's `reset` says, and the item chosen in ⋯, one of `registry`'s actions or
+/// one of its own, its Reset as ↺, unless the photo ⋯ acts on is no longer `photo`, the
+/// open of the photo now: ⋯, opened for the photo before, then closes, and its choice is
+/// dropped. An item chosen in a tool's presets comes as [`Pressed::Preset`]; an empty ⋯
 /// is drawn disabled, nothing behind it yet.
 ///
 /// What it asks of the layout, where `layout` places it in the workspace, goes to the
 /// shell apart, by the tool's id ([`layout_asked`]): Alt+↑ and Alt+↓ on its focused
 /// header, a layout item of ⋯, and screen readers' actions on its header, which it gives
-/// them here; and whether its header has the focus.
+/// them here; and whether its header has the focus. A task window's tool is drawn with no
+/// registry, its ⋯ holding none of its actions and its header no place in the layout.
 pub fn pressed(
     ui: &egui::Ui,
+    registry: Option<&Registry>,
     tool: &ToolDefinition,
     out: &parts::SectionOutput,
     photo: Option<u64>,
     layout: Option<Placing>,
 ) -> Vec<Pressed> {
-    if let Some(placing) = layout {
-        moves(ui, tool.id, out, placing);
+    if let (Some(registry), Some(placing)) = (registry, layout) {
+        moves(ui, registry, tool.id, out, placing);
     }
+    let chosen = |id: &str| registry.and_then(|registry| crate::menus::chosen(registry, id));
+    let moves_section = |id| registry.is_some_and(|registry| registry.moves_section(id));
     let photo_id = ui.make_persistent_id(("options photo", tool.id));
     let before = ui.data(|d| d.get_temp::<Option<u64>>(photo_id));
     ui.data_mut(|d| d.insert_temp(photo_id, photo));
     let replaced = before.is_some_and(|before| before != photo);
     let reset = match tool.reset {
         Reset::Tool | Reset::Own => Some(Pressed::Reset),
-        Reset::Action(id) => crate::menus::chosen(id).map(Pressed::Run),
+        Reset::Action(id) => chosen(id).map(Pressed::Run),
         Reset::None => None,
     };
     let mut pressed: Vec<Pressed> = (out.actions.iter())
@@ -202,9 +206,9 @@ pub fn pressed(
     } else if let Some(id) = &out.preset {
         pressed.push(Pressed::Preset(id.clone()));
     } else if let Some(id) = out.chosen.as_deref() {
-        match crate::menus::chosen(id) {
+        match chosen(id) {
             // The layout's, on this tool, whatever photo is open.
-            Some(action) if actions::moves_section(action) => {
+            Some(action) if moves_section(action) => {
                 ask_layout(ui.ctx(), |asked| asked.run.push((tool.id, action)));
             }
             // Reset, as ↺ is pressed.
@@ -255,12 +259,18 @@ const MOVES: [(i32, ActionId); 5] = [
 ];
 
 /// The layout's side of the header of `tool`, drawn as `out` reports, where `placing` says
-/// it is: Alt+↑ and Alt+↓ on its focused header and screen readers' actions on it, each
-/// asked of the shell ([`layout_asked`]), and its header named. Its
-/// actions are those that can do something where it is: Move Tool Up and Move Tool Down
-/// away from its list's ends, Pin Tool or Unpin Tool and Remove Tool, but Export's, in a
-/// tab, Show Tool in Tab hidden.
-fn moves(ui: &egui::Ui, tool: &'static str, out: &parts::SectionOutput, placing: Placing) {
+/// it is, its actions `registry`'s: Alt+↑ and Alt+↓ on its focused header and screen
+/// readers' actions on it, each asked of the shell ([`layout_asked`]), and its header
+/// named. Its actions are those that can do something where it is: Move Tool Up and Move
+/// Tool Down away from its list's ends, Pin Tool or Unpin Tool and Remove Tool, but
+/// Export's, in a tab, Show Tool in Tab hidden.
+fn moves(
+    ui: &egui::Ui,
+    registry: &Registry,
+    tool: &'static str,
+    out: &parts::SectionOutput,
+    placing: Placing,
+) {
     let ctx = ui.ctx();
     let keys = out.actions.iter().filter_map(|action| match action {
         SectionAction::MoveUp => Some(ActionId::SECTION_MOVE_UP),
@@ -281,7 +291,7 @@ fn moves(ui: &egui::Ui, tool: &'static str, out: &parts::SectionOutput, placing:
         let custom: Vec<CustomAction> = custom
             .map(|(id, action)| CustomAction {
                 id: *id,
-                description: words.text(actions::section_words(*action, placing)),
+                description: words.text(registry.section_words(*action, placing)),
             })
             .collect();
         ctx.accesskit_node_builder(header, |node| node.set_custom_actions(custom));

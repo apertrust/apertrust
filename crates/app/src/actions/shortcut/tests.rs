@@ -19,12 +19,12 @@ use apertrust_ui::Locale;
 use super::*;
 use crate::actions::keymap::conflict;
 use crate::actions::{ActionId, Keymap};
-use crate::testing::actions::{PLATFORMS, key};
+use crate::testing::actions::{PLATFORMS, key, registry};
 
 #[test]
 fn shortcuts_are_spelt_the_platform_s_way() {
     let en = Translator::new(Locale::EnGb);
-    let spell = |id, os| Keymap::defaults(os).tip(id, os, &en);
+    let spell = |id, os| Keymap::defaults(registry(), os).tip(id, os, &en);
     let windows = OperatingSystem::Windows;
     let mac = OperatingSystem::Mac;
     assert_eq!(
@@ -62,20 +62,28 @@ fn shortcuts_are_spelt_the_platform_s_way() {
     assert_eq!(spell(ActionId::RESET, windows), None);
     let uk = Translator::new(Locale::Uk);
     assert_eq!(
-        Keymap::defaults(windows)
+        Keymap::defaults(registry(), windows)
             .tip(ActionId::NEXT_PHOTO, windows, &uk)
             .as_deref(),
         Some("Пробіл")
     );
     // Ctrl+Y redoes only where Ctrl+Y is the custom.
-    assert_eq!(Keymap::defaults(windows).keys(ActionId::REDO).len(), 2);
     assert_eq!(
-        Keymap::defaults(OperatingSystem::Nix)
+        Keymap::defaults(registry(), windows)
             .keys(ActionId::REDO)
             .len(),
         2
     );
-    assert_eq!(Keymap::defaults(mac).keys(ActionId::REDO).len(), 1);
+    assert_eq!(
+        Keymap::defaults(registry(), OperatingSystem::Nix)
+            .keys(ActionId::REDO)
+            .len(),
+        2
+    );
+    assert_eq!(
+        Keymap::defaults(registry(), mac).keys(ActionId::REDO).len(),
+        1
+    );
 }
 
 #[test]

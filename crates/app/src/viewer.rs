@@ -31,7 +31,7 @@ use apertrust_ui::components::{
 use apertrust_ui::{Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
-use crate::actions::{ActionId, Keymap, State};
+use crate::actions::{ActionId, Keymap, Registry, State};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::{
     App, Opened, STATUS_FOR, ZOOM_MENU, batch_notice, context_popup, cursors, exposure, fade,
@@ -656,7 +656,16 @@ impl App {
         let picking = self.mirror.pickers.active().is_some();
         let state = self.state(ctx);
         let asked = self.mirror.photo.asked();
-        central_menu(ctx, slot, photo, picking, &self.shell.keymap, &state, asked)
+        central_menu(
+            ctx,
+            slot,
+            photo,
+            picking,
+            &self.shell.registry,
+            &self.shell.keymap,
+            &state,
+            asked,
+        )
     }
 
     /// Draws `frame` in the photo area `area` as the view `placement` shows it, the
@@ -1102,18 +1111,23 @@ pub fn photo_point(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
 }
 
 /// Opens the context menu at the pointer when `slot` is right-clicked, or Control-clicked
-/// on the Mac, built from `keymap` and `state` for the photo `asked` for
-/// ([`context_popup`]), and returns the action of the item chosen in it: the photo's on
+/// on the Mac, built from `registry`'s actions, `keymap` and `state` for the photo `asked`
+/// for ([`context_popup`]), and returns the action of the item chosen in it: the photo's on
 /// `photo`'s photo area while one is shown, the point in the coordinates of the whole
 /// photo's rectangle beside it as pickers take them, unless `picking`, a picker on, takes
 /// the right-click there (decision 91); the surround's outside it. Asked for otherwise, by AccessKit's
 /// ShowContextMenu or the keys, the photo's opens at its centre with no point, or the
 /// surround's at the slot's with no photo.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the slot, the photo in it, the actions and their keys, and the state"
+)]
 pub fn central_menu(
     ctx: &egui::Context,
     slot: &egui::Response,
     photo: Option<(egui::Rect, egui::Rect)>,
     picking: bool,
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     asked: Option<&Path>,
@@ -1143,7 +1157,7 @@ pub fn central_menu(
             opener: None,
         })
     });
-    context_popup(ctx, id, opened, keymap, state, asked)
+    context_popup(ctx, id, opened, registry, keymap, state, asked)
 }
 
 /// The zoomed photo's name and value to screen readers, the photo `file` shown at the scale

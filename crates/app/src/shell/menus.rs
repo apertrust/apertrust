@@ -56,7 +56,15 @@ impl Shell {
                     recents: &recents,
                     workspaces: &workspaces,
                 };
-                menus::request(ctx, &self.keymap, &state, lists, &self.steps, anchor)
+                menus::request(
+                    ctx,
+                    &self.registry,
+                    &self.keymap,
+                    &state,
+                    lists,
+                    &self.steps,
+                    anchor,
+                )
             });
             let menu = request.access_key(letter)?.to_owned();
             Some(request.clone().expanded(menu))
@@ -72,7 +80,7 @@ impl Shell {
     pub(crate) fn popups(&self, ctx: &egui::Context) -> Option<ActionId> {
         popup::show(ctx);
         match popup::answer(ctx, Toolbar::menu_popup())? {
-            popup::Answer::Chosen(id) => menus::chosen(&id),
+            popup::Answer::Chosen(id) => menus::chosen(&self.registry, &id),
             popup::Answer::Dismissed => None,
         }
     }
@@ -128,7 +136,15 @@ impl Shell {
                 recents: &recents,
                 workspaces: &workspaces,
             };
-            let request = menus::request(ctx, &self.keymap, &state, lists, steps, anchor);
+            let request = menus::request(
+                ctx,
+                &self.registry,
+                &self.keymap,
+                &state,
+                lists,
+                steps,
+                anchor,
+            );
             popup::open(ctx, id, request);
         }
     }

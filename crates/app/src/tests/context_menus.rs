@@ -17,6 +17,7 @@
 //! The photo's and a thumbnail's right-click menus, and what they choose.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// A frame as the app's: the Viewer's menus read over the whole window, the
 /// photo at `photo` if any, a picker on while `picking`, and the frame's popups drawn
@@ -50,7 +51,16 @@ fn surround(photo: Option<egui::Rect>, picking: bool) -> Harness<'static, Surrou
                 };
                 // At Fit the photo area is the whole photo.
                 let photo = photo.map(|photo| (photo, photo));
-                let chosen = central_menu(&ctx, &slot, photo, picking, &shell.keymap, &state, None);
+                let chosen = central_menu(
+                    &ctx,
+                    &slot,
+                    photo,
+                    picking,
+                    &shell.registry,
+                    &shell.keymap,
+                    &state,
+                    None,
+                );
                 surround.chosen.extend(chosen);
                 popup::show(&ctx);
             },
@@ -135,7 +145,7 @@ fn the_photo_s_orientation_submenu_chooses_a_button_s_action() {
     );
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
-    let rotate = actions::named("tool-flip-rotate_cw").unwrap().id;
+    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
     assert_eq!(harness.state().chosen, [rotate]);
 }
 
@@ -162,7 +172,7 @@ fn a_picker_on_takes_the_photo_s_right_click() {
 fn a_tool_s_registry_action_runs_as_its_button_does() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    let rotate = actions::named("tool-flip-rotate_cw").unwrap().id;
+    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(rotate, &state, &ctx, &[]);
@@ -225,7 +235,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
 fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    let enable = actions::named("tool-vignette-enable").unwrap().id;
+    let enable = registry().named("tool-vignette-enable").unwrap().id;
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(enable, &state, &ctx, &[]);
@@ -237,7 +247,7 @@ fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
     assert_eq!(shell.run(enable, &state, &ctx, &[]), None);
     let asked = &shell.asked;
     assert!(matches!(asked[..], [Ask::Enable("vignette")]), "{asked:?}");
-    let exposure = actions::named("tool-exposure-enable").unwrap().id;
+    let exposure = registry().named("tool-exposure-enable").unwrap().id;
     assert_eq!(shell.run(exposure, &state, &ctx, &[]), None);
     let asked = &shell.asked;
     assert!(matches!(asked[..], [Ask::Enable("exposure")]), "{asked:?}");
@@ -378,7 +388,7 @@ fn the_background_follows_the_theme_until_chosen_and_is_kept() {
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     prepare(&ctx, &shell, 1.0);
     let state = shell.state(&ctx, false, false);
-    let checked = |state: &State, id| actions::action(id).and_then(|a| a.checked(state));
+    let checked = |state: &State, id| registry().action(id).and_then(|a| a.checked(state));
     // The dark theme's own surround is Dark, checked with nothing chosen.
     assert_eq!(state.background, Some(Background::Dark));
     assert_eq!(checked(&state, ActionId::BACKGROUND[2]), Some(true));
@@ -412,7 +422,7 @@ fn a_guide_type_turns_the_guides_on_and_is_kept_with_its_flip() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     prepare(&ctx, &shell, 1.0);
-    let checked = |state: &State, id| actions::action(id).and_then(|a| a.checked(state));
+    let checked = |state: &State, id| registry().action(id).and_then(|a| a.checked(state));
     let state = shell.state(&ctx, true, false);
     assert_eq!((state.guides, state.guide), (false, Guide::RulesOfThirds));
     assert_eq!(checked(&state, ActionId::GUIDE_TYPES[1]), Some(true));
@@ -431,7 +441,7 @@ fn a_guide_type_turns_the_guides_on_and_is_kept_with_its_flip() {
     assert!(!shell.guides);
     // Rules of thirds takes no flip.
     let state = shell.state(&ctx, true, false);
-    let flip = actions::action(ActionId::GUIDE_FLIPS[3]).expect("Both");
+    let flip = registry().action(ActionId::GUIDE_FLIPS[3]).expect("Both");
     assert!(!flip.enabled(&state));
     assert_eq!(
         actions::why_unavailable(ActionId::GUIDE_FLIPS[3], &state),

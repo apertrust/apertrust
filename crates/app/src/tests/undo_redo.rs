@@ -204,7 +204,7 @@ fn field(os: OperatingSystem) -> Harness<'static, Field> {
                     ..shell.state(ctx, true, true)
                 };
                 let now = state(&ctx, &field.shell);
-                let keys = actions::read(&ctx, &field.shell.keymap, &now);
+                let keys = actions::read(&ctx, &field.shell.registry, &field.shell.keymap, &now);
                 field.shell.close_menu(&keys.pressed);
                 let top = field
                     .shell

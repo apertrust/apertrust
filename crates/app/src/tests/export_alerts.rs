@@ -17,6 +17,7 @@
 //! Export's questions: the overwrite alert, Discard History's and Export Again.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The export held for the overwrite question, as the app holds it as it asks.
 fn hold_export(d: &mut Dialogged) {
@@ -420,7 +421,7 @@ fn export_again_rests_with_no_photo_and_under_a_sheet_or_an_alert() {
     let mut harness = dialogged(host.clone());
     harness.run();
     let ctx = harness.ctx.clone();
-    let again = actions::action(ActionId::EXPORT_AGAIN).expect("declared");
+    let again = registry().action(ActionId::EXPORT_AGAIN).expect("declared");
     let state = harness.state().shell.state(&ctx, true, false);
     assert!(again.enabled(&state));
     assert!(!again.enabled(&harness.state().shell.state(&ctx, false, false)));
@@ -473,7 +474,7 @@ fn export_again_sends_nothing_for_a_photo_open_for_viewing_only_and_its_item_res
     let mut harness = dialogged(host);
     harness.run();
     let ctx = harness.ctx.clone();
-    let again = actions::action(ActionId::EXPORT_AGAIN).expect("declared");
+    let again = registry().action(ActionId::EXPORT_AGAIN).expect("declared");
     // The menu's item rests where the app says the photo cannot be exported.
     let state = harness.state().shell.state(&ctx, true, false);
     assert!(again.enabled(&state));

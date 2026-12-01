@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::testing::actions::registry;
 use crate::testing::mirror::{Live, mirror, photo, report, scratch};
 use apertrust_engine::session::{ControlValue, Mark};
 
@@ -1840,6 +1841,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
                 let words = apertrust_ui::translator(ui.ctx());
                 let mut cx = crate::tool_panel::utility::Context {
                     mirror: Some(&scene.live.mirror),
+                    registry: Some(registry()),
                     settings: &settings,
                     words: &words,
                     commands: &mut scene.commands,
@@ -1852,7 +1854,8 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
                 let rows = |ui: &mut eframe::egui::Ui| {
                     crate::tool_panel::utility::rows(ui, &mut tool, &mut cx)
                 };
-                let (_, (_, asked)) = crate::history::tab(ui, head, false, rows, |_| {});
+                let (_, (_, asked)) =
+                    crate::history::tab(ui, registry(), head, false, rows, |_| {});
                 scene.actions.extend(asked);
             },
             Scene {

@@ -35,6 +35,7 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, translator};
 use eframe::egui;
 
+use crate::actions::Registry;
 use crate::mirror::pending::control;
 use crate::settings::ToolSettings;
 
@@ -54,13 +55,15 @@ use super::{Change, Panels, mark, shown_as, track, widen};
 /// `opening` holds the tooltip of a photo opening, read-only until it is live (decision
 /// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says. Its
 /// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
-/// `editable`, and is drawn disabled otherwise. Returns what the user did.
+/// `editable`, and is drawn disabled otherwise. Its ⋯'s items are `registry`'s actions.
+/// Returns what the user did.
 #[expect(
     clippy::too_many_arguments,
     reason = "the app's own state for the section, each part apart"
 )]
 pub fn section(
     ui: &mut egui::Ui,
+    registry: &Registry,
     tool: &dyn ProcessingTool,
     state: &ToolState,
     head: Head,
@@ -162,7 +165,7 @@ pub fn section(
             on: !state.enabled,
         });
     }
-    for pressed in pressed(ui, &definition.tool, &out, photo, layout) {
+    for pressed in pressed(ui, Some(registry), &definition.tool, &out, photo, layout) {
         changes.push(match pressed {
             Pressed::Toggle => Change::Toggle {
                 tool: id,

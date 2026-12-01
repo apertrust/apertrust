@@ -16,6 +16,7 @@
 
 use super::{action_writes, published};
 use crate::mirror::pending::values;
+use crate::testing::actions::registry;
 use crate::testing::tool_panel::{THEMES, Toned, panel, set, toned, untouched};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
@@ -255,6 +256,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                 });
                 let changes = section(
                     ui,
+                    registry(),
                     &Agx,
                     &untouched(&Agx),
                     Head {

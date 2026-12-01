@@ -18,6 +18,7 @@
 
 use super::*;
 use crate::shell::workspace::hidden_change;
+use crate::testing::actions::registry;
 
 /// Show Hidden Tools (decision 96): a checked action, kept app-wide in settings; on,
 /// the Hidden tab shows last and is chosen, holding the workspace's hidden tools; off,
@@ -33,9 +34,9 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!(shell.workspace.panel_tab, adjust);
     let state = shell.state(&ctx, false, false);
     assert_eq!((state.hidden_tab, state.show_hidden), (None, false));
-    let show = actions::action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
+    let show = registry().action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
     assert_eq!(show.checked(&state), Some(false));
-    let hidden_tab = actions::action(ActionId::PANEL_TAB_HIDDEN).unwrap();
+    let hidden_tab = registry().action(ActionId::PANEL_TAB_HIDDEN).unwrap();
     assert!(!hidden_tab.enabled(&state));
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
     assert_eq!(shown_id(&shell), layout::HIDDEN);
@@ -47,7 +48,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!((state.hidden_tab, state.show_hidden), (Some(true), true));
     assert_eq!(show.checked(&state), Some(true));
     assert_eq!(hidden_tab.checked(&state), Some(true));
-    let adjust_item = actions::action(ActionId::PANEL_TABS[adjust]).unwrap();
+    let adjust_item = registry().action(ActionId::PANEL_TABS[adjust]).unwrap();
     assert_eq!(adjust_item.checked(&state), Some(false));
     assert!(shell.to_settings(&ctx).show_hidden);
     assert_eq!(kept_tab(&shell), Some(layout::HIDDEN));
@@ -357,7 +358,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
     assert!(state.show_hidden && state.show_hidden_given);
-    let show = actions::action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
+    let show = registry().action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
     assert!(!show.enabled(&state));
     harness
         .state_mut()
@@ -526,7 +527,7 @@ fn the_layout_s_actions_act_on_the_focused_header() {
     let state = harness.state().shell.state(&ctx, false, false);
     assert_eq!(state.section, None);
     for id in [ActionId::SECTION_PIN, ActionId::SECTION_HIDE] {
-        assert!(!actions::action(id).unwrap().enabled(&state), "{}", id.0);
+        assert!(!registry().action(id).unwrap().enabled(&state), "{}", id.0);
     }
     harness.get_by_role_and_label(Role::Button, "Grain").focus();
     harness.run();
@@ -567,7 +568,7 @@ fn the_layout_s_actions_run_where_they_can() {
         section: shell.placing(tool),
         ..shell.state(&ctx, false, false)
     };
-    let can = |state: &State, id: ActionId| actions::action(id).unwrap().enabled(state);
+    let can = |state: &State, id: ActionId| registry().action(id).unwrap().enabled(state);
     let photos = shell.workspace.shown.position("photos").unwrap();
     let adjust = shell.workspace.shown.position("adjust").unwrap();
     let history = shell.workspace.shown.position("history").unwrap();

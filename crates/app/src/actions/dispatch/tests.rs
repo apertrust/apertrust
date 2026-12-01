@@ -20,7 +20,7 @@ use super::*;
 use crate::actions::keymap::opens_menu;
 use crate::actions::registry::PAN_PAGE;
 use crate::actions::{Emit, Intent};
-use crate::testing::actions::{PLATFORMS, everything, overrides};
+use crate::testing::actions::{PLATFORMS, everything, overrides, registry};
 
 /// Copy Edit and Apply Edit keep Ctrl+Shift+C and Ctrl+Shift+V, Cmd on the Mac, each
 /// running its intent while it can run (`styles::can_copy`, `styles::can_apply`) and
@@ -32,11 +32,11 @@ fn copy_and_apply_edit_keep_their_keys() {
         (ActionId::COPY_EDIT, Key::C, Intent::CopyEdit, "C"),
         (ActionId::APPLY_EDIT, Key::V, Intent::ApplyEdit, "V"),
     ] {
-        let edit = action(id).expect("declared");
+        let edit = registry().action(id).expect("declared");
         assert_eq!(edit.emits, Emit::Intent(intent), "{}", id.0);
         for os in PLATFORMS {
             let mac = os == OperatingSystem::Mac;
-            let keymap = Keymap::defaults(os);
+            let keymap = Keymap::defaults(registry(), os);
             let tip = if mac {
                 format!("Shift+Cmd+{keys}")
             } else {
@@ -46,7 +46,7 @@ fn copy_and_apply_edit_keep_their_keys() {
             let shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
             let press = |state: &State| {
                 let mut events = vec![key_event(key, held(shift, mac))];
-                take_presses(&mut events, &keymap, state, Focus::None, mac)
+                take_presses(&mut events, (registry(), &keymap), state, Focus::None, mac)
             };
             assert_eq!(press(&everything()), [id], "{os:?}");
             for rest in [
@@ -76,15 +76,15 @@ fn copy_and_apply_edit_keep_their_keys() {
 fn ctrl_a_in_a_text_field_selects_its_text_not_the_photos() {
     for os in PLATFORMS {
         let mac = os == OperatingSystem::Mac;
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let state = everything();
         let ctrl_a = || vec![key_event(Key::A, held(Modifiers::COMMAND, mac))];
         let mut events = ctrl_a();
-        let pressed = take_presses(&mut events, &keymap, &state, Focus::Text, mac);
+        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::Text, mac);
         assert!(pressed.is_empty(), "{os:?}: {pressed:?}");
         assert_eq!(events, ctrl_a(), "{os:?}: left to the field");
         let mut events = ctrl_a();
-        let pressed = take_presses(&mut events, &keymap, &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
         assert_eq!(pressed, [ActionId::SELECT_ALL], "{os:?}");
         let [press, _] = field_keys(ActionId::SELECT_ALL, os).expect("Select All's");
         assert_eq!(press, ctrl_a()[0], "{os:?}");
@@ -97,7 +97,8 @@ fn ctrl_a_in_a_text_field_selects_its_text_not_the_photos() {
 fn a_kept_escape_holds_back_only_the_plain_key() {
     for os in PLATFORMS {
         let mac = os == OperatingSystem::Mac;
-        let (keymap, warnings) = Keymap::load(os, &overrides(&[("show-log", &["Ctrl+Esc"])]));
+        let (keymap, warnings) =
+            Keymap::load(registry(), os, &overrides(&[("show-log", &["Ctrl+Esc"])]));
         assert!(warnings.is_empty(), "{os:?}: {warnings:?}");
         let state = State {
             escape_kept: true,
@@ -105,11 +106,11 @@ fn a_kept_escape_holds_back_only_the_plain_key() {
         };
         let plain = || vec![key_event(Key::Escape, Modifiers::NONE)];
         let mut events = plain();
-        let pressed = take_presses(&mut events, &keymap, &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
         assert!(pressed.is_empty(), "{os:?}: {pressed:?}");
         assert_eq!(events, plain(), "{os:?}: left to the field");
         let mut events = vec![key_event(Key::Escape, held(Modifiers::COMMAND, mac))];
-        let pressed = take_presses(&mut events, &keymap, &state, Focus::None, mac);
+        let pressed = take_presses(&mut events, (registry(), &keymap), &state, Focus::None, mac);
         assert_eq!(pressed, [ActionId::SHOW_LOG], "{os:?}");
     }
 }
@@ -188,7 +189,7 @@ fn a_focused_control_keeps_insert_and_plus_for_the_curve() {
     // with it is still the first tab.
     let state = everything();
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let mac = os == OperatingSystem::Mac;
         let czech = |modifiers, typed| Press {
             key: Key::Plus,
@@ -197,9 +198,9 @@ fn a_focused_control_keeps_insert_and_plus_for_the_curve() {
             typed,
         };
         let plain = czech(Modifiers::NONE, Some("+"));
-        assert!(press_action(&keymap, &state, Focus::Control, &plain, mac).is_none());
+        assert!(press_action((registry(), &keymap), &state, Focus::Control, &plain, mac).is_none());
         let tab = press_action(
-            &keymap,
+            (registry(), &keymap),
             &state,
             Focus::Control,
             &czech(Modifiers::COMMAND, None),
@@ -223,7 +224,7 @@ fn pressed_on(
     physical: Key,
     modifiers: Modifiers,
 ) -> Option<ActionId> {
-    let keymap = Keymap::defaults(os);
+    let keymap = Keymap::defaults(registry(), os);
     let mac = os == OperatingSystem::Mac;
     let press = Press {
         key,
@@ -231,7 +232,7 @@ fn pressed_on(
         modifiers: held(modifiers, mac),
         typed: None,
     };
-    press_action(&keymap, &everything(), focus, &press, mac).map(|a| a.id)
+    press_action((registry(), &keymap), &everything(), focus, &press, mac).map(|a| a.id)
 }
 
 /// Each arrow with the pan action Alt with it runs, and the one Shift+Alt with it runs.
@@ -261,7 +262,10 @@ fn alt_arrows_pan_and_plain_arrows_change_the_photo() {
             };
             assert!(!opens_menu(alt, os), "{os:?}");
             for id in [step, page] {
-                assert_eq!(action(id).expect("declared").trigger, Trigger::Repeat);
+                assert_eq!(
+                    registry().action(id).expect("declared").trigger,
+                    Trigger::Repeat
+                );
             }
         }
         let right = pressed(os, Key::ArrowRight, Key::ArrowRight, Modifiers::NONE);
@@ -301,7 +305,7 @@ fn a_text_field_keeps_alt_arrows() {
 fn ctrl_equals_minus_and_zero_zoom_the_photo_not_the_interface() {
     let command = Modifiers::COMMAND;
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         for id in [
             ActionId::SCALE_UP,
             ActionId::SCALE_DOWN,
@@ -343,7 +347,7 @@ fn ctrl_equals_minus_and_zero_zoom_the_photo_not_the_interface() {
         (ActionId::ZOOM_FIT_ALL, ActionId::ZOOM_FIT),
         (ActionId::ZOOM_100_ALL, ActionId::ZOOM_100),
     ] {
-        let emits = |id| &action(id).expect("declared").emits;
+        let emits = |id| &registry().action(id).expect("declared").emits;
         assert_eq!(emits(all), emits(one), "{}", all.0);
     }
 }

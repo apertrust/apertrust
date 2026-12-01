@@ -311,13 +311,11 @@ fn main() -> eframe::Result {
         }
         None => Recents::nowhere(),
     };
-    // The workspaces, read once, here, each with its action made before the keys settings
-    // keep are loaded, and the one settings name, its layout worked out (decision 96).
+    // The workspaces, read once, here, each with its action made as the shell's registry
+    // is, before the keys settings keep are loaded, and the one settings name, its layout
+    // worked out (decision 96).
     let folder = folders.as_ref().map(Folders::workspaces);
     let (workspaces, mut warnings) = layout::Workspaces::read(folder.as_deref());
-    for listed in workspaces.listed() {
-        actions::workspace(&listed.id);
-    }
     let (workspace, opened) = workspaces.open(&settings.workspace);
     warnings.extend(opened);
     for warning in warnings {
@@ -890,6 +888,8 @@ struct Shell {
     kept_locale: Option<Locale>,
     /// The system's language, the interface's while settings keep none.
     system_locale: Locale,
+    /// Every action, made as the app starts, a workspace's added with it (decision 98).
+    registry: actions::Registry,
     /// Each action's keys: the platform's defaults, with the user's from settings.
     keymap: Keymap,
     /// The cursor chosen and whether a pick can be made on the photo now (decision 104).
@@ -914,12 +914,30 @@ struct Shell {
 }
 
 impl Shell {
+    /// The shell as [`Shell::listing`] makes it with the built-in workspaces alone, as the
+    /// tests make it.
+    #[cfg(test)]
+    fn new(settings: &Settings, system: Locale, os: OperatingSystem) -> Shell {
+        Shell::listing(settings, system, os, layout::Workspaces::builtin())
+    }
+
     /// The shell as `settings` left it, in `system`'s language unless they keep another,
     /// showing the Default workspace as built, on the tab it opens on, until the app opens
-    /// the one settings name ([`Shell::open_workspace`]). A key override that would clash
-    /// with another action's key is refused, with a warning.
-    fn new(settings: &Settings, system: Locale, os: OperatingSystem) -> Shell {
-        let (keymap, warnings) = Keymap::load(os, &settings.keys);
+    /// the one settings name ([`Shell::open_workspace`]), View › Workspace listing
+    /// `workspaces`, each with its action in the registry before the keys settings keep are
+    /// loaded. A key override that would clash with another action's key is refused, with
+    /// a warning.
+    fn listing(
+        settings: &Settings,
+        system: Locale,
+        os: OperatingSystem,
+        workspaces: layout::Workspaces,
+    ) -> Shell {
+        let mut registry = actions::Registry::new();
+        for listed in workspaces.listed() {
+            registry.add_workspace(&listed.id);
+        }
+        let (keymap, warnings) = Keymap::load(&registry, os, &settings.keys);
         for warning in warnings {
             tracing::warn!(target: "settings", "{warning}");
         }
@@ -930,7 +948,10 @@ impl Shell {
         Shell {
             view: View::Edit,
             presets: presets::Presets::default(),
-            workspace: shell::workspace::WorkspaceView::new(settings),
+            workspace: shell::workspace::WorkspaceView {
+                workspaces,
+                ..shell::workspace::WorkspaceView::new(settings)
+            },
             customising: shell::toolbar::CustomiseMode::default(),
             inside: None,
             import: shell::tasks::ImportState::new(settings),
@@ -976,6 +997,7 @@ impl Shell {
             locale,
             kept_locale: settings.locale,
             system_locale: system,
+            registry,
             keymap,
             cursors: shell::cursors::CursorsView::default(),
             groups: settings.edit.groups.clone(),
@@ -1153,7 +1175,7 @@ impl Shell {
         // A layout action's availability depends on where its section is as it runs, so
         // two in one frame each see the other's move (decision 83).
         let placed;
-        let state = if actions::moves_section(id) {
+        let state = if self.registry.moves_section(id) {
             let section = self
                 .focused_section(ctx)
                 .and_then(|tool| self.placing(tool));
@@ -1162,7 +1184,8 @@ impl Shell {
         } else {
             state
         };
-        let action = actions::action(id).filter(|a| a.enabled(state))?;
+        let action = self.registry.action(id).filter(|a| a.enabled(state))?;
+        let emits = action.emits.clone();
         if state.text
             && let Some(keys) = actions::field_keys(id, ctx.os())
         {
@@ -1170,10 +1193,10 @@ impl Shell {
             ctx.request_repaint();
             return None;
         }
-        match &action.emits {
-            Emit::Command(command) => Some(command.clone()),
+        match emits {
+            Emit::Command(command) => Some(command),
             Emit::Intent(intent) => {
-                self.apply(*intent, ctx, regions);
+                self.apply(intent, ctx, regions);
                 None
             }
             Emit::Later => None,
@@ -1638,10 +1661,9 @@ impl App {
         // Collections comes into sight.
         let mut recents = recents;
         recents.check();
-        let base = Shell::new(&settings, system_locale(), cc.egui_ctx.os());
+        let base = Shell::listing(&settings, system_locale(), cc.egui_ctx.os(), workspaces);
         let mut shell = Shell {
             workspace: shell::workspace::WorkspaceView {
-                workspaces,
                 files: folder.map_or_else(layout::Files::nowhere, |folder| {
                     // A newer build's file found while the window rests: a frame to say so.
                     let ctx = cc.egui_ctx.clone();
@@ -1710,7 +1732,7 @@ impl App {
             tracing::warn!(target: "gpu", "window moves not kept to the Toolbar: {e}");
         }
         // Now the window exists, in the language `prepare` set.
-        let menus = menus::NativeMenus::install(&cc.egui_ctx);
+        let menus = menus::NativeMenus::install(&cc.egui_ctx, &shell.registry);
         popups::install(&cc.egui_ctx);
         let state = cc
             .wgpu_render_state
@@ -1959,7 +1981,11 @@ impl App {
     /// to open ([`import_free`]); else the card is only marked. The start window closed on
     /// the Mac shows again for it, as for Import… chosen in the menus.
     fn open_import_for(&mut self, root: Option<PathBuf>, ctx: &egui::Context) {
-        let free = import_free(&self.state(ctx), self.dialogs.dialog_shown());
+        let free = import_free(
+            &self.shell.registry,
+            &self.state(ctx),
+            self.dialogs.dialog_shown(),
+        );
         let chosen = self.shell.import.card_connected;
         let Some(root) = import::cards::opens(chosen, root, free) else {
             return;
@@ -2339,7 +2365,14 @@ impl App {
             // Built here, with the keys and the state, as every menu is (decision 91).
             jobs::Do::Menu { asked, items } => {
                 let state = self.state(ctx);
-                let menu = jobs::row_menu(ctx, asked, items, &self.shell.keymap, &state);
+                let menu = jobs::row_menu(
+                    ctx,
+                    asked,
+                    items,
+                    &self.shell.registry,
+                    &self.shell.keymap,
+                    &state,
+                );
                 self.dialogs.jobs_menu(asked.job, menu);
                 false
             }
@@ -3647,13 +3680,13 @@ impl App {
             // dialog's own window with the focus, that window.
             let dialog_focused = self.dialogs.shown().is_some_and(|shown| shown.focused);
             if id == ActionId::CLOSE_WINDOW && self.start.shown && !dialog_focused {
-                let enabled = actions::action(id).is_some_and(|a| a.enabled(&state));
+                let enabled = (self.shell.registry.action(id)).is_some_and(|a| a.enabled(&state));
                 self.start.close |= enabled;
                 continue;
             }
             // On the Mac's main window, what Close does.
             let id = if id == ActionId::CLOSE_WINDOW && !self.start.shown {
-                close_window_runs(ctx.os(), &state)
+                close_window_runs(&self.shell.registry, ctx.os(), &state)
             } else {
                 id
             };
@@ -3889,7 +3922,8 @@ impl App {
             inside: self.mirror.folder.inside(),
             keys: &keys,
             home: self.places.home.as_deref(),
-            import: actions::action(ActionId::IMPORT).is_some_and(|a| a.enabled(&state)),
+            import: (self.shell.registry.action(ActionId::IMPORT))
+                .is_some_and(|a| a.enabled(&state)),
             card: card.as_deref(),
         };
         // Where Collections lives while Find Tool… lists it; Export's header says so as
@@ -4287,7 +4321,14 @@ impl App {
         let chosen = self.thumbnail_menu(ui.ctx(), id, menu);
         let id = ui.make_persistent_id("browser menu");
         let state = self.state(ui.ctx());
-        let own = browser_menu(ui.ctx(), id, space, &self.shell.keymap, &state);
+        let own = browser_menu(
+            ui.ctx(),
+            id,
+            space,
+            &self.shell.registry,
+            &self.shell.keymap,
+            &state,
+        );
         bar.map(|chosen| ActionId(chosen.id())).or(chosen).or(own)
     }
 
@@ -4311,7 +4352,15 @@ impl App {
         let selected = self.mirror.selected_count();
         let state = self.state(ctx);
         let asked = self.mirror.photo.asked();
-        let chosen = context_popup(ctx, id, opened, &self.shell.keymap, &state, asked);
+        let chosen = context_popup(
+            ctx,
+            id,
+            opened,
+            &self.shell.registry,
+            &self.shell.keymap,
+            &state,
+            asked,
+        );
         chosen.and_then(|chosen| menus::chosen_on_thumbnail(chosen, selected))
     }
 
@@ -4560,7 +4609,7 @@ impl App {
         let ctx = ui.ctx().clone();
         let room = self.window_buttons(frame, &ctx, start::STRIP);
         let state = self.state(&ctx);
-        let keys = actions::read(&ctx, &self.shell.keymap, &state);
+        let keys = actions::read(&ctx, &self.shell.registry, &self.shell.keymap, &state);
         let mut run = keys.pressed;
         let recents = self.shell.recent_folders();
         let shown = start::Shown {
@@ -4739,7 +4788,14 @@ impl App {
                 recents: &recents,
                 workspaces: &workspaces,
             };
-            menus.update(ctx, &self.shell.keymap, &state, lists, &self.shell.steps);
+            menus.update(
+                ctx,
+                &self.shell.registry,
+                &self.shell.keymap,
+                &state,
+                lists,
+                &self.shell.steps,
+            );
         }
         // The Mac's popup menus the frame asked for, shown from the run loop.
         popups::show(ctx, frame);
@@ -5055,12 +5111,14 @@ fn made_active(photo: usize, active: Option<usize>) -> Option<usize> {
 
 /// The Browser's own menu (decision 91), the popup `id`, asked for this frame by `asked`
 /// on its empty space or from the keys with no cell focused: Select All, Select None and
-/// the browser bar's options, built from `keymap` and `state` (`menus::Place::Browser`),
-/// drawn while open; returns the action of the item chosen in it.
+/// the browser bar's options, built from `registry`'s actions, `keymap` and `state`
+/// (`menus::Place::Browser`), drawn while open; returns the action of the item chosen in
+/// it.
 fn browser_menu(
     ctx: &egui::Context,
     id: egui::Id,
     asked: Option<SpaceMenu>,
+    registry: &actions::Registry,
     keymap: &Keymap,
     state: &State,
 ) -> Option<ActionId> {
@@ -5070,7 +5128,7 @@ fn browser_menu(
         anchor: egui::Rect::from_min_size(menu.at, egui::Vec2::ZERO),
         opener: menu.opener,
     });
-    context_popup(ctx, id, opened, keymap, state, None)
+    context_popup(ctx, id, opened, registry, keymap, state, None)
 }
 
 /// What a context menu opened with: its place and target, where it hangs from, and the
@@ -5104,8 +5162,9 @@ fn customise_dialog<R>(
     dialog.inner
 }
 
-/// The context menu `opened` this frame, if any, as the popup `id`, built from `keymap` and
-/// `state` (`menus::context`), and the action of the item chosen in it.
+/// The context menu `opened` this frame, if any, as the popup `id`, built from `registry`'s
+/// actions, `keymap` and `state` (`menus::context`), and the action of the item chosen in
+/// it.
 ///
 /// The photo's, a thumbnail's and a History step's act on the photo asked for as they open,
 /// `photo`, opening or open (decision 91): while one is open another photo can become
@@ -5128,6 +5187,7 @@ fn context_popup(
     ctx: &egui::Context,
     id: egui::Id,
     opened: Option<Opened>,
+    registry: &actions::Registry,
     keymap: &Keymap,
     state: &State,
     photo: Option<&Path>,
@@ -5139,6 +5199,7 @@ fn context_popup(
             ctx,
             opened.place,
             &opened.target,
+            registry,
             keymap,
             state,
             opened.anchor,
@@ -5191,7 +5252,7 @@ fn context_popup(
         return None;
     }
     match answer {
-        popup::Answer::Chosen(chosen) => menus::chosen(&chosen),
+        popup::Answer::Chosen(chosen) => menus::chosen(registry, &chosen),
         popup::Answer::Dismissed => None,
     }
 }
@@ -5243,7 +5304,7 @@ impl eframe::App for App {
         // after the frame, so the frame never draws half-updated state.
         let state = self.state(&ctx);
         self.shell.access_key(&ctx, &state);
-        let keys = actions::read(&ctx, &self.shell.keymap, &state);
+        let keys = actions::read(&ctx, &self.shell.registry, &self.shell.keymap, &state);
         self.shell.close_menu(&keys.pressed);
         // A pan or a zoom the last frame's actions made, before a panel's command can turn
         // the photo.
@@ -5505,7 +5566,8 @@ impl eframe::App for App {
         }
         // The menus' choices after what Settings' window changed is applied, so File ›
         // Import opens Import as Open Import now says.
-        let chosen = self.menus.as_ref().map(menus::NativeMenus::chosen);
+        let registry = &self.shell.registry;
+        let chosen = (self.menus.as_ref()).map(|menus| menus.chosen(registry));
         let chosen = chosen.unwrap_or_default();
         // A choice in the menus with the start window closed shows it again for what it
         // opens there, but for those that open no dialog over it.
@@ -5617,7 +5679,8 @@ impl eframe::App for App {
             // The main window's own state, whichever window has the focus, as AppKit checks
             // a window's buttons against that window.
             let state = self.state_in_window(ctx);
-            let closes = close_window_runs(ctx.os(), &state) == ActionId::CLOSE;
+            let closes =
+                close_window_runs(&self.shell.registry, ctx.os(), &state) == ActionId::CLOSE;
             let button = close_button(ctx.os(), quitting, self.start.shown, state.modal, closes);
             if button != CloseButton::Quit
                 && let Some(viewport) = raw_input.viewports.get_mut(&raw_input.viewport_id)
@@ -5745,7 +5808,7 @@ fn run_action(
     regions: &[egui::Rect],
     may_leave: &mut dyn FnMut() -> bool,
 ) -> Option<Command> {
-    let enabled = actions::action(id).is_some_and(|a| a.enabled(state));
+    let enabled = shell.registry.action(id).is_some_and(|a| a.enabled(state));
     // Under an alert the host draws, Close Window does nothing, as Quit does
     // (`AppDialogs::quit`): the alert is the person's to answer, and a dialog under it stays.
     if id == ActionId::CLOSE_WINDOW && dialogs.alert_shown() {
@@ -5823,6 +5886,7 @@ fn take_dialogs(
                 &keys.events,
                 keys.focus,
                 keys.os,
+                &shell.registry,
                 &shell.keymap,
                 state,
             )),
@@ -5954,23 +6018,33 @@ fn with_dialogs(mut state: State, asking: bool, shown: Option<dialog_host::Shown
     state
 }
 
-/// Whether Import may open by itself for a card newly in (decision 85): where Import… can
-/// run in `state`, no dialog, alert or task up, and no dialog's window `shown`, Settings'
-/// on the Mac among them, so it never takes the place of a window the person works in.
+/// Whether Import may open by itself for a card newly in (decision 85): where `registry`'s
+/// Import… can run in `state`, no dialog, alert or task up, and no dialog's window
+/// `shown`, Settings' on the Mac among them, so it never takes the place of a window the
+/// person works in.
 /// The jobs and the log windows, beside which Import… opens too, and the start window are
 /// no reason: Import opens in a window of its own from it.
-fn import_free(state: &State, shown: Option<dialog_host::Shown>) -> bool {
-    let import = actions::action(ActionId::IMPORT).is_some_and(|a| a.enabled(state));
+fn import_free(
+    registry: &actions::Registry,
+    state: &State,
+    shown: Option<dialog_host::Shown>,
+) -> bool {
+    let import = registry
+        .action(ActionId::IMPORT)
+        .is_some_and(|a| a.enabled(state));
     import && shown.is_none()
 }
 
-/// What Close Window runs on the main window, where it has the focus, in `state`
+/// What Close Window runs on the main window, where it has the focus, in `state`, of
+/// `registry`'s actions
 /// (`docs/gui.md`, File): on the Mac with something open, Close, the start window taking the
 /// main window's place, as the Mac's apps close a document's window and stay; else itself,
 /// which ends the app, as Quit does. A dialog's own window with the focus leaves Close
 /// disabled, so Close Window closes that window.
-fn close_window_runs(os: OperatingSystem, state: &State) -> ActionId {
-    let close = actions::action(ActionId::CLOSE).is_some_and(|a| a.enabled(state));
+fn close_window_runs(registry: &actions::Registry, os: OperatingSystem, state: &State) -> ActionId {
+    let close = registry
+        .action(ActionId::CLOSE)
+        .is_some_and(|a| a.enabled(state));
     if os == OperatingSystem::Mac && close {
         ActionId::CLOSE
     } else {
@@ -6221,6 +6295,7 @@ fn edit_tab(
     let mut tab = EditTab::default();
     let mut cx = tool_panel::utility::Context {
         mirror: Some(mirror),
+        registry: Some(&shell.registry),
         settings,
         words: &words,
         commands: &mut tab.commands,
@@ -6237,10 +6312,12 @@ fn edit_tab(
             photo: mirror.photo.open(),
             ..head
         };
-        let resettable = tool_panel::utility::resettable(definition, state);
+        let resettable = tool_panel::utility::resettable(&shell.registry, definition, state);
         let rows = |ui: &mut egui::Ui| tool_panel::utility::rows(ui, &mut history, &mut cx);
         let below = |ui: &mut egui::Ui| space_menu(ui, shell);
-        let (pressed, (changes, actions)) = history::tab(ui, head, resettable, rows, below);
+        let registry = &shell.registry;
+        let (pressed, (changes, actions)) =
+            history::tab(ui, registry, head, resettable, rows, below);
         tab.pressed = pressed;
         tab.changes = changes;
         tab.history = actions;
@@ -6715,7 +6792,8 @@ fn panel_body(
                     photo: mirror.photo.open(),
                     ..head
                 };
-                let resettable = tool_panel::utility::resettable(definition, state);
+                let resettable =
+                    tool_panel::utility::resettable(&shell.registry, definition, state);
                 let drawn = tool_panel::utility::section(ui, &mut history, cx, head, resettable);
                 pressed.extend(drawn.pressed);
                 changes.extend(drawn.changes);
@@ -6739,7 +6817,15 @@ fn panel_body(
                     // share one.
                     let drawn = ui.push_id(id, |ui| {
                         tool_panel::processing::section(
-                            ui, *tool, tool_state, head, panels, &groups, editable, opening,
+                            ui,
+                            &shell.registry,
+                            *tool,
+                            tool_state,
+                            head,
+                            panels,
+                            &groups,
+                            editable,
+                            opening,
                             pickers,
                         )
                     });

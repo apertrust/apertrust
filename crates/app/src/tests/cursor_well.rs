@@ -199,7 +199,8 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
             |ui, sliding: &mut Sliding| {
                 let ctx = ui.ctx().clone();
                 let state = sliding.shell.state(&ctx, true, false);
-                let keys = actions::read(&ctx, &sliding.shell.keymap, &state);
+                let keys =
+                    actions::read(&ctx, &sliding.shell.registry, &sliding.shell.keymap, &state);
                 for id in keys.pressed {
                     sliding.shell.run(id, &state, &ctx, &[]);
                 }

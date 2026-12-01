@@ -17,6 +17,7 @@
 //! A photo opening: its values disabled and its picture until it is live.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// A photo opening shows its values read-only until it is live (decision 77): every
 /// control disabled, its tooltip saying why, Scopes with no graph; live, enabled in
@@ -454,7 +455,7 @@ fn the_zoom_button_is_disabled_until_live_showing_the_carried_scale() {
                 waiting: !live,
                 ..shell.state(&ctx, true, false)
             };
-            let runs = |id: ActionId| actions::action(id).is_some_and(|a| a.enabled(&state));
+            let runs = |id: ActionId| registry().action(id).is_some_and(|a| a.enabled(&state));
             if live {
                 assert!(runs(ActionId::ZOOM_FIT) && runs(ActionId::ZOOM_100));
                 continue;

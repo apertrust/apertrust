@@ -26,7 +26,8 @@ use super::bar::*;
 use super::context::*;
 use super::toolbar::*;
 use super::*;
-use crate::actions::{ACTIONS, Focus, Keymap, Shortcut, State, Trigger, View};
+use crate::actions::{self, ACTIONS, Focus, Keymap, Shortcut, State, Trigger, View};
+use crate::testing::actions::registry;
 
 const PLATFORMS: [OperatingSystem; 3] = [
     OperatingSystem::Mac,
@@ -255,7 +256,9 @@ fn every_item_is_a_declared_action_placed_once_and_never_held() {
         let unique: HashSet<ActionId> = ids.iter().copied().collect();
         assert_eq!(unique.len(), ids.len(), "{os:?}: placed twice in {ids:?}");
         for id in ids {
-            let action = actions::action(id).unwrap_or_else(|| panic!("{} undeclared", id.0));
+            let action = registry()
+                .action(id)
+                .unwrap_or_else(|| panic!("{} undeclared", id.0));
             assert_ne!(action.trigger, Trigger::Hold, "{os:?}: {} is held", id.0);
         }
     }
@@ -273,7 +276,7 @@ fn every_action_is_placed_or_left_out_on_purpose() {
         }
     }
     for id in LEFT_OUT {
-        assert!(actions::action(id).is_some(), "{} undeclared", id.0);
+        assert!(registry().action(id).is_some(), "{} undeclared", id.0);
     }
 }
 
@@ -311,11 +314,17 @@ fn show_log_opens_help_on_every_platform() {
         let mut ids = Vec::new();
         placed_in(help, os, &mut ids);
         assert_eq!(ids.first(), Some(&ActionId::SHOW_LOG), "{os:?}");
-        let keymap = Keymap::defaults(os);
-        let item = shown(ActionId::SHOW_LOG, &keymap, &everything(), Focus::None);
+        let keymap = Keymap::defaults(registry(), os);
+        let item = shown(
+            ActionId::SHOW_LOG,
+            registry(),
+            &keymap,
+            &everything(),
+            Focus::None,
+        );
         assert!(item.enabled, "{os:?}");
     }
-    let action = actions::action(ActionId::SHOW_LOG).expect("declared");
+    let action = registry().action(ActionId::SHOW_LOG).expect("declared");
     assert_eq!(
         action.emits,
         actions::Emit::Intent(actions::Intent::ShowLog)
@@ -329,12 +338,13 @@ fn show_log_opens_help_on_every_platform() {
 #[test]
 fn show_log_stays_enabled_under_a_modal_dialog() {
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let mut state = everything();
         state.dialog = true;
         state.modal = true;
         assert!(
-            actions::action(ActionId::SHOW_LOG)
+            registry()
+                .action(ActionId::SHOW_LOG)
                 .expect("declared")
                 .enabled(&state),
             "{os:?}"
@@ -348,7 +358,7 @@ fn show_log_stays_enabled_under_a_modal_dialog() {
             .map(|menu| menu.title)
             .collect();
         assert_eq!(holding, ["menu-help"], "{os:?}");
-        let item = shown(ActionId::SHOW_LOG, &keymap, &state, Focus::None);
+        let item = shown(ActionId::SHOW_LOG, registry(), &keymap, &state, Focus::None);
         assert!(item.enabled, "{os:?}");
     }
 }
@@ -368,12 +378,18 @@ fn view_jobs_is_in_view_on_every_platform_with_its_key_and_always_enabled() {
             .map(|m| m.title)
             .collect();
         assert_eq!(holding, ["menu-view"], "{os:?}");
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let mut state = everything();
         state.dialog = true;
         state.modal = true;
         state.dialog_window = true;
-        let item = shown(ActionId::SHOW_JOBS, &keymap, &state, Focus::None);
+        let item = shown(
+            ActionId::SHOW_JOBS,
+            registry(),
+            &keymap,
+            &state,
+            Focus::None,
+        );
         assert!(item.enabled, "{os:?}");
         let words = Translator::new(Locale::EnGb);
         let key = item.key.map(|k| k.spell(os, &words));
@@ -384,7 +400,7 @@ fn view_jobs_is_in_view_on_every_platform_with_its_key_and_always_enabled() {
         };
         assert_eq!(key.as_deref(), Some(spelt), "{os:?}");
     }
-    let action = actions::action(ActionId::SHOW_JOBS).expect("declared");
+    let action = registry().action(ActionId::SHOW_JOBS).expect("declared");
     assert_eq!(
         action.emits,
         actions::Emit::Intent(actions::Intent::ShowJobs)
@@ -478,12 +494,21 @@ fn recent(words: &str, tip: &str) -> Recent {
 /// Open Recent's items as `os` lists them, with `recents` and `state`.
 fn open_recent(os: OperatingSystem, state: &State, recents: &[Recent]) -> Vec<Listed> {
     let tr = Translator::new(Locale::EnGb);
-    let keymap = Keymap::defaults(os);
+    let keymap = Keymap::defaults(registry(), os);
     let lists = Lists {
         recents,
         workspaces: &[],
     };
-    listed(&OPEN_RECENT, os, &keymap, state, lists, &tr, Focus::None)
+    listed(
+        &OPEN_RECENT,
+        os,
+        registry(),
+        &keymap,
+        state,
+        lists,
+        &tr,
+        Focus::None,
+    )
 }
 
 /// Open Recent the same on every platform: each recent's words, newest first, a missing
@@ -543,7 +568,8 @@ fn open_recent_lists_the_recents_then_clear_menu_on_every_platform() {
 /// checked, as the Mac's bar fills it and the menu button draws it.
 #[test]
 fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
-    let travel = actions::workspace("travel");
+    let mut registry = Registry::new();
+    let travel = registry.add_workspace("travel");
     let mut workspaces = builtin_workspaces();
     workspaces.push(WorkspaceItem {
         id: travel,
@@ -569,8 +595,17 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
             .collect();
         let at = submenus.iter().position(|t| *t == "menu-tools-panel-tab");
         assert_eq!(submenus.get(at.unwrap() + 1), Some(&"menu-workspace"));
-        let keymap = Keymap::defaults(os);
-        let shown = listed(&WORKSPACE, os, &keymap, &state, lists, &tr, Focus::None);
+        let keymap = Keymap::defaults(&registry, os);
+        let shown = listed(
+            &WORKSPACE,
+            os,
+            &registry,
+            &keymap,
+            &state,
+            lists,
+            &tr,
+            Focus::None,
+        );
         let items: Vec<(&str, &str, bool, Option<bool>)> = shown
             .iter()
             .map(|listed| match listed {
@@ -595,7 +630,16 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
         );
         // Under a modal dialog, none can be chosen.
         state.modal = true;
-        let shown = listed(&WORKSPACE, os, &keymap, &state, lists, &tr, Focus::None);
+        let shown = listed(
+            &WORKSPACE,
+            os,
+            &registry,
+            &keymap,
+            &state,
+            lists,
+            &tr,
+            Focus::None,
+        );
         assert!(shown.iter().all(|listed| matches!(
             listed,
             Listed::Item { shown, .. } if !shown.enabled
@@ -605,9 +649,10 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(&registry, OperatingSystem::Nix);
     let menu = request(
         &ctx,
+        &registry,
         &keymap,
         &state,
         lists,
@@ -624,7 +669,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
         ("Travel", Some(true))
     );
     assert_eq!(
-        chosen("workspace-travel"),
+        chosen(&registry, "workspace-travel"),
         Some(actions::workspace("travel"))
     );
 }
@@ -679,16 +724,24 @@ fn tools_panel_position_follows_browser_position_the_one_in_use_checked() {
         ]
     );
     assert_eq!(
-        chosen("tools-panel-position-right"),
+        chosen(registry(), "tools-panel-position-right"),
         Some(ActionId::TOOLS_PANEL_POSITION[1])
     );
     // The Tools panel's ⋮: Find Tool…, Show Hidden Tools, Workspace ▸, Add Tool ▸,
     // drawn disabled with nothing to list, saying why, then Position ▸.
     let ctx = egui::Context::default();
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let add = Some(add_tool(&ctx, 0, &[]));
-    let options = tools_panel(&ctx, &keymap, &state, None, &builtin_workspaces(), add);
+    let options = tools_panel(
+        &ctx,
+        registry(),
+        &keymap,
+        &state,
+        None,
+        &builtin_workspaces(),
+        add,
+    );
     let Some(popup::Entry::Item(add)) = options.iter().rev().nth(1) else {
         panic!("no Add Tool: {options:?}");
     };
@@ -735,13 +788,21 @@ fn the_drawn_open_recent_holds_the_recents_with_their_paths() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let steps = Steps::default();
     let lists = Lists {
         recents: &recents,
         workspaces: &[],
     };
-    let menu = request(&ctx, &keymap, &state, lists, &steps, Rect::NOTHING);
+    let menu = request(
+        &ctx,
+        registry(),
+        &keymap,
+        &state,
+        lists,
+        &steps,
+        Rect::NOTHING,
+    );
     let file = tops(&menu)[0];
     let submenu = file
         .entries
@@ -766,8 +827,14 @@ fn the_drawn_open_recent_holds_the_recents_with_their_paths() {
             popup::Item::new("clear-recent", "Clear menu").into(),
         ]
     );
-    assert_eq!(chosen("open-recent-2"), Some(ActionId::OPEN_RECENT[1]));
-    assert_eq!(chosen("clear-recent"), Some(ActionId::CLEAR_RECENT));
+    assert_eq!(
+        chosen(registry(), "open-recent-2"),
+        Some(ActionId::OPEN_RECENT[1])
+    );
+    assert_eq!(
+        chosen(registry(), "clear-recent"),
+        Some(ActionId::CLEAR_RECENT)
+    );
     // Close, with Linux's Ctrl+W, before Quit.
     let close = file
         .entries
@@ -846,8 +913,8 @@ fn every_title_and_system_item_has_words_in_every_language() {
 fn an_item_holds_no_key_the_focused_widget_keeps() {
     let state = everything();
     let mac = OperatingSystem::Mac;
-    let keymap = Keymap::defaults(mac);
-    let key = |id, focus| shown(id, &keymap, &state, focus).key;
+    let keymap = Keymap::defaults(registry(), mac);
+    let key = |id, focus| shown(id, registry(), &keymap, &state, focus).key;
     let command = |k| Shortcut {
         modifiers: Modifiers::COMMAND,
         key: k,
@@ -885,21 +952,21 @@ fn an_item_holds_no_key_the_focused_widget_keeps() {
         ..everything()
     };
     assert_eq!(
-        shown(ActionId::UNDO, &keymap, &in_dialog, Focus::Text).key,
+        shown(ActionId::UNDO, registry(), &keymap, &in_dialog, Focus::Text).key,
         None
     );
     assert_eq!(
-        shown(ActionId::REDO, &keymap, &in_dialog, Focus::None).key,
+        shown(ActionId::REDO, registry(), &keymap, &in_dialog, Focus::None).key,
         None
     );
     assert_eq!(
-        shown(ActionId::QUIT, &keymap, &in_dialog, Focus::None).key,
+        shown(ActionId::QUIT, registry(), &keymap, &in_dialog, Focus::None).key,
         Some(command(Key::Q))
     );
     // Whatever the focus, an item holds exactly the action's first key that it does
     // not keep, but the editing items, which keep theirs.
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         for id in placed(os) {
             for focus in [Focus::None, Focus::Control, Focus::Text] {
                 let first = keymap.keys(id).first().copied();
@@ -908,7 +975,12 @@ fn an_item_holds_no_key_the_focused_widget_keeps() {
                 } else {
                     first.filter(|k| !focus.keeps(k.key, k.modifiers))
                 };
-                assert_eq!(shown(id, &keymap, &state, focus).key, expected, "{}", id.0);
+                assert_eq!(
+                    shown(id, registry(), &keymap, &state, focus).key,
+                    expected,
+                    "{}",
+                    id.0
+                );
             }
         }
     }
@@ -916,9 +988,9 @@ fn an_item_holds_no_key_the_focused_widget_keeps() {
 
 #[test]
 fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
-    let keymap = Keymap::defaults(OperatingSystem::Mac);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
     let mut state = everything();
-    let enabled = |id, state: &State| shown(id, &keymap, state, Focus::None).enabled;
+    let enabled = |id, state: &State| shown(id, registry(), &keymap, state, Focus::None).enabled;
     assert!(enabled(ActionId::RESET, &state));
     assert!(enabled(ActionId::SETTINGS, &state));
     // Declared, not built: drawn disabled.
@@ -936,7 +1008,7 @@ fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
     // Save Edit as Style… and History's Create a Style…, while the edit makes one
     // (`styles::can_create`), resting under a modal dialog.
     for id in [ActionId::SAVE_STYLE, ActionId::CREATE_STYLE] {
-        let action = actions::action(id).expect("declared");
+        let action = registry().action(id).expect("declared");
         assert!(action.enabled(&state), "{}", id.0);
         let no_style = State {
             styles: false,
@@ -990,7 +1062,7 @@ fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
     assert_eq!(tip(&state).1, None);
     for os in PLATFORMS {
         for id in placed(os) {
-            let action = actions::action(id).expect("declared");
+            let action = registry().action(id).expect("declared");
             assert_eq!(enabled(id, &state), action.enabled(&state), "{}", id.0);
         }
     }
@@ -1007,7 +1079,7 @@ fn export_and_export_again_name_the_photos_while_several_are_selected() {
             exported,
             ..everything()
         };
-        let action = actions::action(id).expect("declared");
+        let action = registry().action(id).expect("declared");
         words(action, &Steps::default(), &state, &Translator::new(locale))
     };
     let (export, again) = (ActionId::EXPORT, ActionId::EXPORT_AGAIN);
@@ -1036,7 +1108,7 @@ fn apply_edit_names_how_many_photos_it_applies_to() {
             photos,
             ..everything()
         };
-        let action = actions::action(ActionId::APPLY_EDIT).expect("declared");
+        let action = registry().action(ActionId::APPLY_EDIT).expect("declared");
         words(action, &Steps::default(), &state, &Translator::new(locale))
     };
     assert_eq!(named(Locale::EnGb, 1), "Apply edit");
@@ -1112,11 +1184,11 @@ fn undo_and_redo_name_the_step_unless_a_text_field_has_the_focus() {
     assert_eq!(named(Locale::EnGb, &state, ActionId::REDO), "Redo");
     // The Mac's items take the same words.
     let tr = Translator::new(Locale::EnGb);
-    let undo = actions::action(ActionId::UNDO).expect("declared");
+    let undo = registry().action(ActionId::UNDO).expect("declared");
     assert_eq!(words(undo, &steps, &state, &tr), "Undo");
     state.text = false;
     assert_eq!(words(undo, &steps, &state, &tr), "Undo Exposure");
-    let reset = actions::action(ActionId::RESET).expect("declared");
+    let reset = registry().action(ActionId::RESET).expect("declared");
     assert_eq!(words(reset, &steps, &state, &tr), "Reset");
     assert!(names_a_step(ActionId::REDO) && !names_a_step(ActionId::RESET));
 }
@@ -1125,11 +1197,11 @@ fn undo_and_redo_name_the_step_unless_a_text_field_has_the_focus() {
 fn a_key_held_down_runs_again_only_an_action_that_repeats() {
     // Control+Cmd+F held: full screen once, not on every repeat; Cmd+= held: larger
     // each time.
-    assert!(runs(ActionId::FULL_SCREEN, false));
-    assert!(!runs(ActionId::FULL_SCREEN, true));
-    assert!(!runs(ActionId::QUIT, true));
-    assert!(runs(ActionId::SCALE_UP, true));
-    assert!(!runs(ActionId("no-such-action"), false));
+    assert!(runs(registry(), ActionId::FULL_SCREEN, false));
+    assert!(!runs(registry(), ActionId::FULL_SCREEN, true));
+    assert!(!runs(registry(), ActionId::QUIT, true));
+    assert!(runs(registry(), ActionId::SCALE_UP, true));
+    assert!(!runs(registry(), ActionId("no-such-action"), false));
 }
 
 #[cfg(target_os = "macos")]
@@ -1137,7 +1209,7 @@ fn a_key_held_down_runs_again_only_an_action_that_repeats() {
 fn every_default_key_of_a_placed_item_is_a_key_equivalent() {
     // None is left without one on purpose yet.
     let os = OperatingSystem::Mac;
-    let keymap = Keymap::defaults(os);
+    let keymap = Keymap::defaults(registry(), os);
     for id in placed(os) {
         if let Some(key) = keymap.keys(id).first() {
             assert!(
@@ -1199,7 +1271,8 @@ fn drawn_menu_naming(locale: Locale, state: &State, steps: &Steps) -> popup::Req
     apertrust_ui::set_locale(&ctx, locale);
     request(
         &ctx,
-        &Keymap::defaults(OperatingSystem::Nix),
+        registry(),
+        &Keymap::defaults(registry(), OperatingSystem::Nix),
         state,
         Lists {
             recents: &[],
@@ -1311,7 +1384,7 @@ fn the_menu_on_linux_holds_the_menus_with_items_as_the_registry_has_them() {
     // Recent, given no recents, holds Clear Menu alone. Two photos selected: Export…
     // and Export Again say so.
     assert_eq!(find(ActionId::EXPORT).text, "Export 2 Photos…");
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let en = Translator::new(Locale::EnGb);
     let ids: Vec<&str> = all.iter().map(|item| item.id.as_str()).collect();
     let placed: Vec<&str> = placed(OperatingSystem::Nix)
@@ -1321,8 +1394,8 @@ fn the_menu_on_linux_holds_the_menus_with_items_as_the_registry_has_them() {
         .collect();
     assert_eq!(ids, placed);
     for item in all {
-        let id = chosen(&item.id).expect("an action's id");
-        let action = actions::action(id).expect("declared");
+        let id = chosen(registry(), &item.id).expect("an action's id");
+        let action = registry().action(id).expect("declared");
         let named = words(action, &Steps::default(), &state, &en);
         assert_eq!(item.text, named, "{}", id.0);
         assert_eq!(item.enabled, action.enabled(&state), "{}", id.0);
@@ -1387,7 +1460,7 @@ fn select_holds_the_selection_s_items_between_photo_and_view() {
         );
     }
     // The Mac's: the registry's keys and enabled states.
-    let mac = Keymap::defaults(OperatingSystem::Mac);
+    let mac = Keymap::defaults(registry(), OperatingSystem::Mac);
     let state = everything();
     let shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
     let key = |modifiers, key| Some(Shortcut { modifiers, key });
@@ -1399,7 +1472,7 @@ fn select_holds_the_selection_s_items_between_photo_and_view() {
         (ActionId::PREVIOUS_SELECTION, key(shift, Key::D), true),
     ];
     for (id, key, enabled) in mac_items {
-        let shown = shown(id, &mac, &state, Focus::None);
+        let shown = shown(id, registry(), &mac, &state, Focus::None);
         assert_eq!(shown, Shown { enabled, key }, "{}", id.0);
     }
     // The ☰'s: Select, third, its items and line as the Mac's, its keys spelt as Linux
@@ -1521,12 +1594,12 @@ fn the_sheet_s_footer_buttons_have_access_keys_no_menu_has_in_any_language() {
 
 #[test]
 fn a_choice_names_its_action_by_id() {
-    assert_eq!(chosen("settings"), Some(ActionId::SETTINGS));
+    assert_eq!(chosen(registry(), "settings"), Some(ActionId::SETTINGS));
     assert_eq!(
-        chosen(ActionId::PANEL_TABS[3].0),
+        chosen(registry(), ActionId::PANEL_TABS[3].0),
         Some(ActionId::PANEL_TABS[3])
     );
-    assert_eq!(chosen("no-such-action"), None);
+    assert_eq!(chosen(registry(), "no-such-action"), None);
 }
 
 use apertrust_tools::{
@@ -1593,7 +1666,8 @@ fn tool(id: &'static str, menus: &[MenuItem]) -> &'static ProcessingDefinition {
 #[test]
 fn every_utility_s_item_is_within_the_limits_and_in_the_menu_bar() {
     let in_menus = |action: &str| {
-        chosen(action).is_some_and(|id| PLATFORMS.iter().all(|os| placed(*os).contains(&id)))
+        chosen(registry(), action)
+            .is_some_and(|id| PLATFORMS.iter().all(|os| placed(*os).contains(&id)))
     };
     // What the check refuses: an action in no menu, one the registry lacks.
     assert!(in_menus(ActionId::RESET.0));
@@ -1610,7 +1684,7 @@ fn every_utility_s_item_is_within_the_limits_and_in_the_menu_bar() {
             for action in item.entry.actions() {
                 let id = utility.tool.id;
                 assert!(
-                    chosen(action).is_some(),
+                    chosen(registry(), action).is_some(),
                     "{id}: {action} is no registry action"
                 );
                 let reached = item.place == Open::Options || in_menus(action);
@@ -1652,7 +1726,10 @@ fn every_utility_s_item_is_within_the_limits_and_in_the_menu_bar() {
     for tool in definitions() {
         for action in tool.tool.menus.iter().flat_map(|item| item.entry.actions()) {
             let id = format!("tool-{}-{action}", tool.tool.id);
-            assert!(chosen(&id).is_some(), "{id} is no registry action");
+            assert!(
+                chosen(registry(), &id).is_some(),
+                "{id} is no registry action"
+            );
         }
     }
 }
@@ -1734,10 +1811,10 @@ fn a_tool_s_options_begin_with_the_app_s_items_that_apply_to_it() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let state = everything();
     let ids = |tool| {
-        let entries = options(&ctx, tool, &keymap, &state);
+        let entries = options(&ctx, tool, registry(), &keymap, &state);
         let menu = popup::Request::pull_down(Rect::NOTHING, "", entries);
         lines(&menu)
             .into_iter()
@@ -1765,7 +1842,7 @@ fn a_tool_s_options_begin_with_the_app_s_items_that_apply_to_it() {
     assert_eq!(ids("export"), ["section-reset"]);
     assert!(ids("scopes").is_empty());
     assert!(ids("collections").is_empty());
-    let entries = options(&ctx, "exposure", &keymap, &state);
+    let entries = options(&ctx, "exposure", registry(), &keymap, &state);
     for item in items(&entries).into_iter().skip(1) {
         assert!(!item.enabled, "{}", item.id);
         assert_eq!(
@@ -1827,7 +1904,8 @@ fn a_menu_sorts_its_items_by_section_and_order_with_a_line_between_sections() {
             added(1000, 100, "reset"),
             added(2500, 100, "show-log"),
         ],
-        &Keymap::defaults(OperatingSystem::Nix),
+        registry(),
+        &Keymap::defaults(registry(), OperatingSystem::Nix),
         &State {
             photos: 1,
             ..everything()
@@ -1924,7 +2002,8 @@ fn context_menu(place: Open, target: Target, groups: &[&[&str]], state: &State) 
         Place::Open(place),
         &target,
         &added,
-        &Keymap::defaults(OperatingSystem::Nix),
+        registry(),
+        &Keymap::defaults(registry(), OperatingSystem::Nix),
         state,
         &Steps::default(),
         (OperatingSystem::Nix, &translator(&ctx)),
@@ -2121,7 +2200,7 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
         ..Steps::default()
     };
     let said = |id: ActionId, steps: &Steps| {
-        let action = actions::action(id).expect("declared");
+        let action = registry().action(id).expect("declared");
         words(action, steps, &state, &tr)
     };
     // The menu bar's: their words, then the note; none with none, and their ids kept.
@@ -2143,7 +2222,7 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     apertrust_ui::components::set_rating_notes(&ctx, notes);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let one = State {
         photos: 1,
         exported: 1,
@@ -2154,6 +2233,7 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
         &ctx,
         place,
         &Target::Selection,
+        registry(),
         &keymap,
         &one,
         Rect::NOTHING,
@@ -2193,10 +2273,18 @@ fn the_photo_s_and_a_thumbnail_s_menus_hold_reset_export_and_background_in_order
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let open = |place, target: Target, state: &State| {
         let place = Place::Open(place);
-        context(&ctx, place, &target, &keymap, state, Rect::NOTHING)
+        context(
+            &ctx,
+            place,
+            &target,
+            registry(),
+            &keymap,
+            state,
+            Rect::NOTHING,
+        )
     };
     let words = |menu: &popup::Request| -> Vec<String> {
         let line = |entry: &popup::Entry| match entry {
@@ -2332,14 +2420,14 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
         let view = menus(os).find(|m| m.title == "menu-view").expect("View");
         let groups = groups(view, os);
         assert!(matches!(groups[1][..], [Entry::Submenu(menu)] if menu.title == "menu-guides"));
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let mut state = everything();
         state.guides = false;
         state.guide = Guide::GoldenSpiral;
         state.guide_flip = GuideFlip::Vertically;
         let lists = Lists::default();
         let steps = Steps::default();
-        let guides = drawn(&GUIDES, os, &keymap, &state, lists, &steps, &tr);
+        let guides = drawn(&GUIDES, os, registry(), &keymap, &state, lists, &steps, &tr);
         assert_eq!(guides.text, "Guides");
         let lines = guide_lines(&guides.entries);
         let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
@@ -2389,7 +2477,7 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
         assert_eq!(flips, expected(true, None), "{os:?}");
         // Rules of thirds takes no flip: each disabled, saying why.
         state.guide = Guide::RulesOfThirds;
-        let guides = drawn(&GUIDES, os, &keymap, &state, lists, &steps, &tr);
+        let guides = drawn(&GUIDES, os, registry(), &keymap, &state, lists, &steps, &tr);
         let popup::Entry::Submenu(flip) = &guides.entries[13] else {
             panic!("no Flip ▸");
         };
@@ -2483,9 +2571,19 @@ fn a_step_s_menu_holds_its_four_items_enabled_from_the_step() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let target = Target::Step { number: 3 };
-    let open = |state: &State| context(&ctx, Place::Step, &target, &keymap, state, Rect::NOTHING);
+    let open = |state: &State| {
+        context(
+            &ctx,
+            Place::Step,
+            &target,
+            registry(),
+            &keymap,
+            state,
+            Rect::NOTHING,
+        )
+    };
     let lines = |menu: &popup::Request| -> Vec<(String, bool)> {
         let line = |entry: &popup::Entry| match entry {
             popup::Entry::Item(item) => {
@@ -2565,11 +2663,19 @@ fn a_job_s_menu_holds_only_what_its_job_allows() {
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     let tr = translator(&ctx);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let show = tr.text(crate::reveal::FILE_MANAGER.show_message());
     let open = |cancel, show, copy, state: &State| {
         let target = Target::Job(actions::JobItems { cancel, show, copy });
-        context(&ctx, Place::Job, &target, &keymap, state, Rect::NOTHING)
+        context(
+            &ctx,
+            Place::Job,
+            &target,
+            registry(),
+            &keymap,
+            state,
+            Rect::NOTHING,
+        )
     };
     let lines = |menu: &popup::Request| -> Vec<String> {
         let line = |entry: &popup::Entry| match entry {
@@ -2614,7 +2720,7 @@ fn a_job_s_menu_holds_only_what_its_job_allows() {
         ActionId::JOB_SHOW_IN_FOLDER,
         ActionId::JOB_COPY_ERROR,
     ] {
-        let action = actions::action(id).expect("declared");
+        let action = registry().action(id).expect("declared");
         assert!(!action.enabled(&everything()), "{}", id.0);
         assert!(action.keys.is_empty(), "{}", id.0);
     }
@@ -2627,14 +2733,23 @@ fn the_surround_s_menu_is_view_background_s_items() {
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let state = everything();
     let anchor = Rect::from_min_size(egui::pos2(30.0, 40.0), egui::Vec2::ZERO);
-    let menu = context(&ctx, Place::Surround, &Target::App, &keymap, &state, anchor);
+    let menu = context(
+        &ctx,
+        Place::Surround,
+        &Target::App,
+        registry(),
+        &keymap,
+        &state,
+        anchor,
+    );
     let tr = translator(&ctx);
     let background = drawn(
         &BACKGROUND,
         OperatingSystem::Nix,
+        registry(),
         &keymap,
         &state,
         Lists::default(),
@@ -2695,9 +2810,17 @@ fn toolbar_menu(item: Option<&'static str>, state: &State, os: OperatingSystem) 
     let ctx = egui::Context::default();
     ctx.set_os(os);
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
-    let keymap = Keymap::defaults(os);
+    let keymap = Keymap::defaults(registry(), os);
     let target = Target::Toolbar { item };
-    context(&ctx, Place::Toolbar, &target, &keymap, state, Rect::NOTHING)
+    context(
+        &ctx,
+        Place::Toolbar,
+        &target,
+        registry(),
+        &keymap,
+        state,
+        Rect::NOTHING,
+    )
 }
 
 /// Decision 92: on Guides, the toolbar menu opens Guides' own menu first, named Guides:
@@ -2797,7 +2920,7 @@ fn ids(entries: &[popup::Entry]) -> Vec<String> {
 #[test]
 fn the_customise_menu_holds_its_items_in_order() {
     let tr = Translator::new(Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let anchor = Rect::NOTHING;
     let placed = ["import", "undo"];
     let state = |place| State {
@@ -2809,6 +2932,7 @@ fn the_customise_menu_holds_its_items_in_order() {
     };
     let on = |place| {
         let request = customise(
+            registry(),
             &keymap,
             &state(place),
             OperatingSystem::Nix,
@@ -2869,7 +2993,15 @@ fn the_customise_menu_holds_its_items_in_order() {
         workspace_given: true,
         ..state(None)
     };
-    let request = customise(&keymap, &given, OperatingSystem::Nix, &tr, &placed, anchor);
+    let request = customise(
+        registry(),
+        &keymap,
+        &given,
+        OperatingSystem::Nix,
+        &tr,
+        &placed,
+        anchor,
+    );
     assert!(!enabled(&request.entries, "reset-toolbar"));
     assert!(enabled(&request.entries, "toolbar-done"));
 }
@@ -3007,9 +3139,10 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
 #[test]
 fn reset_toolbar_runs_only_while_customising_with_something_to_reset() {
     let tr = Translator::new(Locale::EnGb);
-    let keymap = Keymap::defaults(OperatingSystem::Mac);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
     let reset = |state: &State| {
         let request = customise(
+            registry(),
             &keymap,
             state,
             OperatingSystem::Mac,
@@ -3036,7 +3169,7 @@ fn reset_toolbar_runs_only_while_customising_with_something_to_reset() {
         ..customising
     };
     assert_eq!(reset(&none), (false, None));
-    let at_rest = actions::action(ActionId::RESET_TOOLBAR).unwrap();
+    let at_rest = registry().action(ActionId::RESET_TOOLBAR).unwrap();
     assert!(
         !at_rest.enabled(&everything()),
         "Reset Toolbar runs at rest"
@@ -3071,13 +3204,22 @@ fn view_panels_holds_the_toolbar_menu_s_items() {
                 .any(|entry| matches!(entry, Entry::Submenu(menu) if menu.title == "menu-panels")),
             "{os:?}"
         );
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let state = State {
             toolbar_labels: false,
             ..everything()
         };
         let steps = Steps::default();
-        let panels = drawn(&PANELS, os, &keymap, &state, Lists::default(), &steps, &tr);
+        let panels = drawn(
+            &PANELS,
+            os,
+            registry(),
+            &keymap,
+            &state,
+            Lists::default(),
+            &steps,
+            &tr,
+        );
         assert_eq!(panels.text, "Panels");
         let lines: Vec<(String, bool, Option<bool>, Option<String>)> = (panels.entries.iter())
             .map(|entry| match entry {
@@ -3177,11 +3319,12 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
     let bar = recording.0.lock().unwrap().last().cloned();
     let bar = bar.expect("the browser bar's options menu");
 
-    let keymap = Keymap::defaults(OperatingSystem::Nix);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
     let menu = context(
         &harness.ctx,
         Place::Browser,
         &Target::App,
+        registry(),
         &keymap,
         &state,
         Rect::NOTHING,

@@ -17,6 +17,7 @@
 //! Settings kept: what Settings changes and what a new shell reads back.
 
 use super::*;
+use crate::testing::actions::registry;
 use apertrust_base::settings::CONF_FLAG;
 
 /// What Settings changes reaches the shell, which keeps it, and the main window, which
@@ -286,6 +287,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                 let groups = |group: &str| shell.group_open("sample", group);
                 let changes = tool_panel::processing::section(
                     ui,
+                    registry(),
                     &Sample,
                     &state,
                     tool_panel::header::Head {

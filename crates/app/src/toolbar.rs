@@ -71,10 +71,11 @@ const PARTS: [(&str, Option<Icon>, Option<&str>); 3] = [
 const SPACINGS: [&str; 2] = ["space", "flexible-space"];
 
 /// Everything that can be placed on the Toolbar, each once: the parts, the app's own
-/// actions the registry holds with their icons, the items `tools` then `utilities` offer,
-/// in their order, then the spacings. A tool's item takes its registry action's id and
-/// words, its icon by name or, with none, its button's; one the registry lacks is left out.
+/// actions `registry` holds with their icons, the items `tools` then `utilities` offer, in
+/// their order, then the spacings. A tool's item takes its registry action's id and words,
+/// its icon by name or, with none, its button's; one the registry lacks is left out.
 pub fn placeable(
+    registry: &actions::Registry,
     tools: &[&'static ProcessingDefinition],
     utilities: &'static [UtilityDefinition],
 ) -> Vec<Placeable> {
@@ -85,7 +86,7 @@ pub fn placeable(
         words,
     });
     let app = actions::ICONS.iter().filter_map(|&(id, icon)| {
-        let action = actions::action(id)?;
+        let action = registry.action(id)?;
         Some(Placeable {
             id: action.id.0,
             kind: Kind::App,
@@ -98,13 +99,19 @@ pub fn placeable(
         let items = tool.tool.toolbar.iter();
         items.filter_map(move |item| {
             let button = button_icon(tool, item.action);
-            offered(id, &format!("tool-{id}-{}", item.action), item, button)
+            offered(
+                registry,
+                id,
+                &format!("tool-{id}-{}", item.action),
+                item,
+                button,
+            )
         })
     });
     let utilities = utilities.iter().flat_map(|utility| {
         let id = utility.tool.id;
         let items = utility.tool.toolbar.iter();
-        items.filter_map(move |item| offered(id, item.action, item, None))
+        items.filter_map(move |item| offered(registry, id, item.action, item, None))
     });
     let spacings = SPACINGS.map(|id| Placeable {
         id,
@@ -121,15 +128,16 @@ pub fn placeable(
         .collect()
 }
 
-/// The item `tool` offers, `action` its registry id, with its icon by name or else
+/// The item `tool` offers, `action` its id in `registry`, with its icon by name or else
 /// `button`, its button's; none where the registry lacks the action.
 fn offered(
+    registry: &actions::Registry,
     tool: &'static str,
     action: &str,
     item: &ToolbarItem,
     button: Option<Icon>,
 ) -> Option<Placeable> {
-    let action = actions::named(action)?;
+    let action = registry.named(action)?;
     Some(Placeable {
         id: action.id.0,
         kind: Kind::Tool(tool),
@@ -139,14 +147,16 @@ fn offered(
 }
 
 /// Everything that can be placed on the Toolbar, as [`placeable`] lists it for the tools
-/// this build has, worked out once.
+/// this build has, worked out once from a registry made as the app's is, kept only for its
+/// built-in actions' ids and words: an action added at run time is not placeable until the
+/// step that adds such actions.
 pub fn set() -> &'static [Placeable] {
     static SET: OnceLock<Vec<Placeable>> = OnceLock::new();
     SET.get_or_init(|| {
         let tools = apertrust_tools::TOOLS.iter();
         let tools: Vec<&'static ProcessingDefinition> =
             tools.map(|tool| tool.definition()).collect();
-        placeable(&tools, UTILITIES)
+        placeable(&actions::Registry::new(), &tools, UTILITIES)
     })
 }
 
@@ -247,6 +257,7 @@ mod tests {
 
     use super::*;
     use crate::actions::Trigger;
+    use crate::testing::actions::registry;
 
     fn tools() -> Vec<&'static ProcessingDefinition> {
         let tools = apertrust_tools::TOOLS.iter();
@@ -273,7 +284,7 @@ mod tests {
     fn every_declared_action_is_a_registry_action() {
         for (tool, action, _) in declared() {
             assert!(
-                actions::named(&action).is_some(),
+                registry().named(&action).is_some(),
                 "{tool}: no action {action}"
             );
         }
@@ -283,15 +294,14 @@ mod tests {
     /// offered or not, nor an item a utility offers, and each is pressed, never held.
     #[test]
     fn no_app_action_is_a_tool_s() {
-        let tools = actions::tool_actions()
-            .iter()
-            .map(|action| action.id.0.to_owned());
+        let tools = actions::tool_actions();
+        let tools = tools.iter().map(|action| action.id.0.to_owned());
         let offered: BTreeSet<String> = (declared().into_iter().map(|(_, id, _)| id))
             .chain(tools)
             .collect();
         for (id, _) in actions::ICONS {
             assert!(!offered.contains(id.0), "{} is a tool's too", id.0);
-            let action = actions::action(id).expect("in the registry");
+            let action = registry().action(id).expect("in the registry");
             assert_ne!(action.trigger, Trigger::Hold, "{} is held", id.0);
         }
     }
@@ -305,7 +315,7 @@ mod tests {
                 assert!(named(name).is_some(), "{tool}'s {action}: no icon {name}");
             }
         }
-        for placed in placeable(&tools(), UTILITIES) {
+        for placed in placeable(registry(), &tools(), UTILITIES) {
             if matches!(placed.kind, Kind::App | Kind::Tool(_)) {
                 assert!(placed.icon.is_some(), "{} has no icon", placed.id);
             }
@@ -317,10 +327,10 @@ mod tests {
     /// button's item takes its button's icon.
     #[test]
     fn the_set_is_the_parts_the_app_s_actions_the_tools_items_and_the_spacings() {
-        let set = placeable(&tools(), UTILITIES);
+        let set = placeable(registry(), &tools(), UTILITIES);
         let ids: Vec<&str> = set.iter().map(|placed| placed.id).collect();
         let app = actions::ICONS.iter().map(|(id, _)| id.0);
-        let app = app.filter(|id| actions::named(id).is_some());
+        let app = app.filter(|id| registry().named(id).is_some());
         let declared: Vec<String> = declared().into_iter().map(|(_, id, _)| id).collect();
         let expected: Vec<&str> = (PARTS.iter().map(|(id, _, _)| *id))
             .chain(app)
@@ -354,7 +364,7 @@ mod tests {
     /// A tool's item folds under » before the app's own actions; nothing else is marked.
     #[test]
     fn a_tool_s_items_fold_first() {
-        let set = placeable(&tools(), UTILITIES);
+        let set = placeable(registry(), &tools(), UTILITIES);
         let first = |id: &str| {
             set.iter()
                 .find(|placed| placed.id == id)
@@ -373,7 +383,10 @@ mod tests {
     #[test]
     fn no_part_s_id_is_a_registry_id() {
         for id in PARTS.iter().map(|(id, _, _)| *id).chain(SPACINGS) {
-            assert!(actions::named(id).is_none(), "{id} is a registry action's");
+            assert!(
+                registry().named(id).is_none(),
+                "{id} is a registry action's"
+            );
         }
     }
 
@@ -443,7 +456,7 @@ mod tests {
     /// Every item's words exist in every language.
     #[test]
     fn every_item_s_words_exist_in_every_language() {
-        let set = placeable(&tools(), UTILITIES);
+        let set = placeable(registry(), &tools(), UTILITIES);
         for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
             let tr = Translator::new(locale);
             for placed in &set {
@@ -464,7 +477,7 @@ mod tests {
     /// the caption size, Regular, in every language.
     #[test]
     fn every_action_s_word_is_its_own_and_at_most_96_points() {
-        let set = placeable(&tools(), UTILITIES);
+        let set = placeable(registry(), &tools(), UTILITIES);
         let messages: Vec<&str> = (set.iter())
             .filter(|placed| matches!(placed.kind, Kind::App | Kind::Tool(_)))
             .filter_map(|placed| placed.words)

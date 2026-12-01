@@ -17,6 +17,7 @@
 //! Quit and its alert, with jobs running, dialogs open and a restart.
 
 use super::*;
+use crate::testing::actions::registry;
 
 #[test]
 fn quit_with_nothing_running_asks_nothing_and_a_system_job_does_not_count() {
@@ -520,7 +521,7 @@ fn the_open_dialog_a_sheet_and_a_focused_window_each_rest_their_actions() {
     let ctx = egui::Context::default();
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     let state = shell.state(&ctx, true, true);
-    let rests = |state: State, id| !actions::action(id).expect("declared").enabled(&state);
+    let rests = |state: State, id| !registry().action(id).expect("declared").enabled(&state);
     let window = |focused| dialog_host::Shown {
         form: dialog_host::Form::Modeless,
         focused,

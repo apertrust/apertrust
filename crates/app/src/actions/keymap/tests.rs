@@ -18,11 +18,11 @@ use std::collections::HashSet;
 
 use super::*;
 use crate::actions::{ACTIONS, View};
-use crate::testing::actions::{PLATFORMS, key, overrides};
+use crate::testing::actions::{PLATFORMS, key, overrides, registry};
 
 /// Every pair of default keys of different actions, in `scopes`, that one press can be.
 fn conflicts(os: OperatingSystem, scopes: [Scope; 2]) -> HashSet<(ActionId, ActionId)> {
-    let keymap = Keymap::defaults(os);
+    let keymap = Keymap::defaults(registry(), os);
     let keys: Vec<(ActionId, Scope, Shortcut)> = ACTIONS
         .iter()
         .flat_map(|a| keymap.keys(a.id).iter().map(|k| (a.id, a.scope, *k)))
@@ -54,7 +54,7 @@ const ACCEPTED: [(ActionId, ActionId); 3] = [
 
 /// The accepted overlaps between actions of `scopes`, either way round.
 fn accepted(scopes: [Scope; 2]) -> HashSet<(ActionId, ActionId)> {
-    let scope = |id| action(id).expect("declared").scope;
+    let scope = |id| registry().action(id).expect("declared").scope;
     ACCEPTED
         .into_iter()
         .filter(|&(a, b)| {
@@ -186,7 +186,7 @@ fn the_keys_kept_for_later_features_are_free() {
         Key::C,
     ];
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         for action in ACTIONS {
             for key in keymap.keys(action.id) {
                 let plain = key.modifiers == Modifiers::NONE || key.modifiers == Modifiers::SHIFT;
@@ -246,24 +246,33 @@ fn modifiers_match_exactly_but_for_the_shift_a_symbol_needs() {
 fn overrides_round_trip_through_the_text_form_on_every_platform() {
     let shift_ctrl = Modifiers::COMMAND.plus(Modifiers::SHIFT);
     for os in PLATFORMS {
-        let mut keymap = Keymap::defaults(os);
-        keymap.set(ActionId::UNDO, vec![key(Modifiers::COMMAND, Key::K)]);
+        let mut keymap = Keymap::defaults(registry(), os);
         keymap.set(
+            registry(),
+            ActionId::UNDO,
+            vec![key(Modifiers::COMMAND, Key::K)],
+        );
+        keymap.set(
+            registry(),
             ActionId::REDO,
             vec![key(shift_ctrl, Key::K), key(shift_ctrl, Key::Z)],
         );
-        keymap.set(ActionId::QUIT, Vec::new());
-        keymap.set(ActionId::FULL_SCREEN, vec![key(Modifiers::NONE, Key::F12)]);
+        keymap.set(registry(), ActionId::QUIT, Vec::new());
+        keymap.set(
+            registry(),
+            ActionId::FULL_SCREEN,
+            vec![key(Modifiers::NONE, Key::F12)],
+        );
         // Set back to its defaults, an action has no override.
         let settings = keymap.keys(ActionId::SETTINGS).to_vec();
-        keymap.set(ActionId::SETTINGS, settings);
+        keymap.set(registry(), ActionId::SETTINGS, settings);
         assert_eq!(
             keymap.overrides().keys().collect::<Vec<_>>(),
             ["full-screen", "quit", "redo", "undo"],
             "{os:?}"
         );
         assert_eq!(keymap.overrides()["redo"], ["Ctrl+Shift+K", "Ctrl+Shift+Z"]);
-        let (loaded, warnings) = Keymap::load(os, keymap.overrides());
+        let (loaded, warnings) = Keymap::load(registry(), os, keymap.overrides());
         assert!(warnings.is_empty(), "{os:?}: {warnings:?}");
         assert_eq!(loaded.overrides(), keymap.overrides(), "{os:?}");
         for action in ACTIONS {
@@ -282,7 +291,7 @@ fn an_override_that_clashes_in_its_scope_is_refused() {
     let os = OperatingSystem::Windows;
     // Ctrl+Q quits; H peeks in Edit, where the app's keys work too.
     let wanted = overrides(&[("settings", &["Ctrl+Q"]), ("import", &["H"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     assert!(warnings[0].contains("quit"), "{}", warnings[0]);
     assert_eq!(
@@ -298,16 +307,16 @@ fn an_override_that_clashes_in_its_scope_is_refused() {
 
     // Two overrides on one press are both refused.
     let wanted = overrides(&[("undo", &["Ctrl+K"]), ("redo", &["Ctrl+K"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     assert_eq!(
         keymap.keys(ActionId::UNDO),
-        Keymap::defaults(os).keys(ActionId::UNDO)
+        Keymap::defaults(registry(), os).keys(ActionId::UNDO)
     );
 
     // Taking a key another override frees is no clash.
     let wanted = overrides(&[("undo", &["Ctrl+Y"]), ("redo", &["Ctrl+Shift+Z"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(
         keymap.keys(ActionId::UNDO),
@@ -316,14 +325,14 @@ fn an_override_that_clashes_in_its_scope_is_refused() {
 
     // Nor is a clash the defaults have: Ctrl++ with Ctrl+1 on Czech keyboards.
     let wanted = overrides(&[("zoom-in", &["Ctrl+Plus", "Ctrl+K"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(keymap.keys(ActionId::ZOOM_IN).len(), 2);
 
     // A refused override's action keeps its defaults, which another override then
     // clashes with: both are refused.
     let wanted = overrides(&[("settings", &["Ctrl+Q"]), ("export", &["Ctrl+Comma"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     assert_eq!(
         keymap.keys(ActionId::EXPORT),
@@ -339,11 +348,15 @@ fn an_override_that_clashes_in_its_scope_is_refused() {
 fn an_override_is_kept_as_it_was_read() {
     // A Mac's Control+Cmd+F, read on Linux as Ctrl+F, and a person's own spelling.
     let wanted = overrides(&[("full-screen", &["Ctrl+Meta+F"]), ("undo", &["ctrl + k"])]);
-    let (keymap, warnings) = Keymap::load(OperatingSystem::Nix, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), OperatingSystem::Nix, &wanted);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(keymap.overrides(), &wanted);
     let mut keymap = keymap;
-    keymap.set(ActionId::UNDO, vec![key(Modifiers::COMMAND, Key::J)]);
+    keymap.set(
+        registry(),
+        ActionId::UNDO,
+        vec![key(Modifiers::COMMAND, Key::J)],
+    );
     assert_eq!(keymap.overrides()["undo"], ["Ctrl+J"]);
     assert_eq!(keymap.overrides()["full-screen"], ["Ctrl+Meta+F"]);
 }
@@ -373,7 +386,7 @@ fn a_clipboard_key_is_refused_since_no_action_ever_sees_it() {
         windows
     ));
     for os in PLATFORMS {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         for action in ACTIONS {
             for &k in keymap.keys(action.id) {
                 assert!(!clipboard(k, os), "{}: {}", action.id.0, k.text(os));
@@ -381,7 +394,7 @@ fn a_clipboard_key_is_refused_since_no_action_ever_sees_it() {
         }
     }
     let wanted = overrides(&[("export", &["Ctrl+X"])]);
-    let (keymap, warnings) = Keymap::load(windows, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), windows, &wanted);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert_eq!(
         keymap.keys(ActionId::EXPORT),
@@ -393,11 +406,11 @@ fn a_clipboard_key_is_refused_since_no_action_ever_sees_it() {
 fn an_override_naming_no_action_or_no_key_is_kept_unused() {
     let os = OperatingSystem::Mac;
     let wanted = overrides(&[("teleport", &["Ctrl+T"]), ("undo", &["Ctrl+Nope"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     assert_eq!(
         keymap.keys(ActionId::UNDO),
-        Keymap::defaults(os).keys(ActionId::UNDO)
+        Keymap::defaults(registry(), os).keys(ActionId::UNDO)
     );
     assert_eq!(keymap.overrides(), &wanted);
 }
@@ -407,16 +420,20 @@ fn an_override_naming_no_action_or_no_key_is_kept_unused() {
 #[test]
 fn a_tool_s_action_takes_keys_from_settings() {
     let os = OperatingSystem::Nix;
-    let rotate = named("tool-flip-rotate_cw").unwrap().id;
-    assert!(Keymap::defaults(os).keys(rotate).is_empty());
+    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
+    assert!(Keymap::defaults(registry(), os).keys(rotate).is_empty());
     let wanted = overrides(&[("tool-flip-rotate_cw", &["Ctrl+Alt+R"])]);
-    let (keymap, warnings) = Keymap::load(os, &wanted);
+    let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert!(warnings.is_empty(), "{warnings:?}");
     let key = Shortcut::parse("Ctrl+Alt+R").unwrap();
     assert_eq!(keymap.keys(rotate), [key]);
     assert_eq!(keymap.overrides(), &wanted);
     // Undo's own keys clash with Undo.
-    let (keymap, warnings) = Keymap::load(os, &overrides(&[("tool-flip-rotate_cw", &["Ctrl+Z"])]));
+    let (keymap, warnings) = Keymap::load(
+        registry(),
+        os,
+        &overrides(&[("tool-flip-rotate_cw", &["Ctrl+Z"])]),
+    );
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(keymap.keys(rotate).is_empty());
 }
@@ -441,7 +458,7 @@ fn alt_with_a_letter_is_kept_from_actions() {
     assert!(opens_menu(alt(Key::F), OperatingSystem::Windows));
     assert!(!opens_menu(alt(Key::F), OperatingSystem::Mac));
     // No default key takes one.
-    let keymap = Keymap::defaults(nix);
+    let keymap = Keymap::defaults(registry(), nix);
     for a in ACTIONS {
         assert!(
             !keymap.keys(a.id).iter().any(|k| opens_menu(*k, nix)),
@@ -451,16 +468,16 @@ fn alt_with_a_letter_is_kept_from_actions() {
     }
     // Nor may the user's.
     let overrides = BTreeMap::from([("settings".to_owned(), vec!["Alt+E".to_owned()])]);
-    let (keymap, warnings) = Keymap::load(nix, &overrides);
+    let (keymap, warnings) = Keymap::load(registry(), nix, &overrides);
     assert_eq!(
         warnings,
         ["keys.settings: Alt+E opens the menus; default keys kept"]
     );
     assert_eq!(
         keymap.keys(ActionId::SETTINGS),
-        Keymap::defaults(nix).keys(ActionId::SETTINGS)
+        Keymap::defaults(registry(), nix).keys(ActionId::SETTINGS)
     );
-    let (keymap, warnings) = Keymap::load(OperatingSystem::Mac, &overrides);
+    let (keymap, warnings) = Keymap::load(registry(), OperatingSystem::Mac, &overrides);
     assert!(warnings.is_empty());
     assert_eq!(keymap.keys(ActionId::SETTINGS), [alt(Key::E)]);
 }
@@ -473,21 +490,21 @@ fn f10_is_kept_for_the_menu() {
     };
     let nix = OperatingSystem::Nix;
     let overrides = BTreeMap::from([("full-screen".to_owned(), vec!["F10".to_owned()])]);
-    let (keymap, warnings) = Keymap::load(nix, &overrides);
+    let (keymap, warnings) = Keymap::load(registry(), nix, &overrides);
     assert_eq!(
         warnings,
         ["keys.full-screen: F10 opens the menus; default keys kept"]
     );
     assert_eq!(
         keymap.keys(ActionId::FULL_SCREEN),
-        Keymap::defaults(nix).keys(ActionId::FULL_SCREEN)
+        Keymap::defaults(registry(), nix).keys(ActionId::FULL_SCREEN)
     );
     // Even once the menu has other keys.
     let overrides = BTreeMap::from([
         ("menu".to_owned(), vec!["F9".to_owned()]),
         ("full-screen".to_owned(), vec!["F10".to_owned()]),
     ]);
-    let (keymap, warnings) = Keymap::load(nix, &overrides);
+    let (keymap, warnings) = Keymap::load(registry(), nix, &overrides);
     assert_eq!(
         warnings,
         ["keys.full-screen: F10 opens the menus; default keys kept"]
@@ -495,14 +512,14 @@ fn f10_is_kept_for_the_menu() {
     assert_eq!(keymap.keys(ActionId::MENU)[0].key, Key::F9);
     // The menu's own may be F10 again; Windows keeps it too, and on the Mac it is free.
     let overrides = BTreeMap::from([("menu".to_owned(), vec!["F10".to_owned()])]);
-    assert!(Keymap::load(nix, &overrides).1.is_empty());
+    assert!(Keymap::load(registry(), nix, &overrides).1.is_empty());
     let overrides = BTreeMap::from([("full-screen".to_owned(), vec!["F10".to_owned()])]);
-    let (_, warnings) = Keymap::load(OperatingSystem::Windows, &overrides);
+    let (_, warnings) = Keymap::load(registry(), OperatingSystem::Windows, &overrides);
     assert_eq!(
         warnings,
         ["keys.full-screen: F10 opens the menus; default keys kept"]
     );
-    let (keymap, warnings) = Keymap::load(OperatingSystem::Mac, &overrides);
+    let (keymap, warnings) = Keymap::load(registry(), OperatingSystem::Mac, &overrides);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(keymap.keys(ActionId::FULL_SCREEN), [f10]);
 }

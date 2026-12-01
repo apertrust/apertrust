@@ -17,6 +17,7 @@
 //! Keys: what each reaches, and in which order.
 
 use super::*;
+use crate::testing::actions::registry;
 
 #[test]
 fn a_key_from_settings_runs_its_action_and_a_clashing_one_is_refused() {
@@ -46,7 +47,7 @@ fn a_key_from_settings_runs_its_action_and_a_clashing_one_is_refused() {
     let keymap = &harness.state().shell.keymap;
     assert_eq!(
         keymap.keys(ActionId::FULL_SCREEN),
-        Keymap::defaults(OperatingSystem::Windows).keys(ActionId::FULL_SCREEN)
+        Keymap::defaults(registry(), OperatingSystem::Windows).keys(ActionId::FULL_SCREEN)
     );
     // Both stay in settings as they were.
     assert_eq!(keymap.overrides(), &settings.keys);
@@ -90,7 +91,8 @@ fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
                         photos: 2,
                         ..picking.shell.state(&ctx, true, false)
                     };
-                    let keys = actions::read(&ctx, &picking.shell.keymap, &state);
+                    let keys =
+                        actions::read(&ctx, &picking.shell.registry, &picking.shell.keymap, &state);
                     picking.pressed.extend(keys.pressed);
                     let photo = egui::Rect::from_min_size(
                         egui::pos2(100.0, 100.0),
@@ -588,13 +590,13 @@ fn the_history_tab_is_chosen_by_its_action_its_click_and_a_key_given_it() {
         keys: BTreeMap::from([("panel-tab-7".to_owned(), vec![key.to_owned()])]),
         ..Settings::default()
     };
-    let (_, warnings) = Keymap::load(OperatingSystem::Windows, &given("Ctrl+6").keys);
+    let (_, warnings) = Keymap::load(registry(), OperatingSystem::Windows, &given("Ctrl+6").keys);
     assert_eq!(
         warnings,
         ["keys.panel-tab-7: Ctrl+6 clashes with zoom-out; default keys kept"]
     );
     let settings = given("Ctrl+Shift+Y");
-    let (_, warnings) = Keymap::load(OperatingSystem::Windows, &settings.keys);
+    let (_, warnings) = Keymap::load(registry(), OperatingSystem::Windows, &settings.keys);
     assert_eq!(warnings, Vec::<String>::new());
     let mut harness = bench_with(OperatingSystem::Windows, &settings);
     harness.run();

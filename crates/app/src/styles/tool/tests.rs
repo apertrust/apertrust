@@ -23,6 +23,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::settings::Settings;
+use crate::testing::actions::registry;
 use crate::tool_panel::header::Head;
 use apertrust_engine::sidecar::Parked;
 use apertrust_library::presets::{self as files, Kind};
@@ -338,6 +339,7 @@ fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Dr
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let mut cx = Context {
                     mirror: Some(&mirror),
+                    registry: Some(registry()),
                     settings: &settings,
                     words: &words,
                     commands: &mut commands,

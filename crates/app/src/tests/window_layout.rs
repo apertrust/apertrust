@@ -17,6 +17,7 @@
 //! The Tools panel's and the Browser's places and sizes, and the browser bar.
 
 use super::*;
+use crate::testing::actions::registry;
 
 #[test]
 fn the_browser_bar_s_choices_change_the_grid_and_survive_a_new_shell() {
@@ -59,7 +60,7 @@ fn the_browser_bar_s_choices_change_the_grid_and_survive_a_new_shell() {
         shown: true,
         ..shell.state(&ctx, false, false)
     };
-    let checked = |id| actions::action(id).and_then(|a| a.checked(&state));
+    let checked = |id| registry().action(id).and_then(|a| a.checked(&state));
     assert_eq!(checked(ActionId::SORT[1]), Some(true));
     assert_eq!(checked(ActionId::SORT[0]), Some(false));
     assert_eq!(checked(ActionId::SORT_DESCENDING), Some(true));
@@ -384,7 +385,7 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
     assert_eq!(kept.panel_position, ToolsPanelPosition::Left);
     let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Mac);
     let state = shell.state(&ctx, false, false);
-    let checked = |id: ActionId| actions::action(id).unwrap().checked(&state);
+    let checked = |id: ActionId| registry().action(id).unwrap().checked(&state);
     assert_eq!(checked(ActionId::TOOLS_PANEL_POSITION[0]), Some(true));
     assert_eq!(checked(ActionId::TOOLS_PANEL_POSITION[1]), Some(false));
     // View › Tools Panel Position › Right, back at the window's right edge.
@@ -414,7 +415,7 @@ fn a_tools_panel_position_given_by_conf_cannot_be_changed() {
     let state = harness.state().shell.state(&ctx, false, false);
     assert!(state.panel_position_given);
     for id in ActionId::TOOLS_PANEL_POSITION {
-        assert!(!actions::action(id).unwrap().enabled(&state), "{}", id.0);
+        assert!(!registry().action(id).unwrap().enabled(&state), "{}", id.0);
     }
     harness
         .state_mut()
@@ -517,7 +518,7 @@ fn the_browser_s_columns_are_never_more_than_half_the_window_s_width() {
 fn every_browser_bar_choice_is_an_action() {
     use apertrust_ui::components::BrowserBarAction;
     for chosen in BrowserBarAction::ALL {
-        let action = actions::action(ActionId(chosen.id())).expect("declared");
+        let action = registry().action(ActionId(chosen.id())).expect("declared");
         assert_eq!(action.message, format!("action-{}", chosen.id()));
     }
 }
@@ -591,7 +592,7 @@ fn panels(width: f32, settings: &Settings) -> Harness<'static, Panels> {
                     photos: 2,
                     ..shell.state(&ctx, true, false)
                 };
-                let keys = actions::read(&ctx, &shell.keymap, &state);
+                let keys = actions::read(&ctx, &shell.registry, &shell.keymap, &state);
                 panels.pressed.extend(keys.pressed);
                 let name = tr(&ctx, "tools-panel-width");
                 let edge = shell.panel_edge(&ctx, ui.available_width(), &name);

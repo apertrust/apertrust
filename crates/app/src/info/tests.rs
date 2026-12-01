@@ -27,6 +27,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::mirror::PhotoState;
 use crate::settings::Settings;
+use crate::testing::actions::registry;
 use crate::testing::metadata::photo;
 use crate::tool_panel::header::Head;
 
@@ -283,6 +284,7 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
         };
         let mut cx = Context {
             mirror: Some(&scene.mirror),
+            registry: Some(registry()),
             settings: &settings,
             words: &words,
             commands: &mut commands,

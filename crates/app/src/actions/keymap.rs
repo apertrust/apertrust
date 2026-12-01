@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use apertrust_ui::Translator;
 use eframe::egui::{Key, Modifiers, os::OperatingSystem};
 
-use super::{ActionId, Scope, Shortcut, action, all, named};
+use super::{ActionId, Registry, Scope, Shortcut};
 
 /// Each action's keys: the platform's defaults, with the user's own from settings in
 /// their place.
@@ -36,11 +36,11 @@ pub struct Keymap {
 }
 
 impl Keymap {
-    /// The default keys on `os`.
-    pub fn defaults(os: OperatingSystem) -> Keymap {
+    /// The default keys on `os` of `registry`'s actions.
+    pub fn defaults(registry: &Registry, os: OperatingSystem) -> Keymap {
         Keymap {
             os,
-            keys: all()
+            keys: (registry.all())
                 .map(|a| {
                     let keys = a.keys.iter().filter(|b| b.applies(os));
                     (a.id, keys.map(|b| b.shortcut).collect())
@@ -50,26 +50,28 @@ impl Keymap {
         }
     }
 
-    /// The defaults on `os` with the keys settings keep in their place, by action id, and
-    /// why any was refused. An override is refused when it names no action, holds text that
-    /// is no key, holds a key egui keeps for the clipboard ([`clipboard`]) or one that
-    /// opens the menu button's menu (F10, or Alt with a letter: [`opens_menu`]), or holds a
-    /// key that one press can be with another action's where both work: in one scope, or in
-    /// a view and the app ([`conflict`]). Two overrides that clash are both refused; a
-    /// clash the defaults already have stays, as Ctrl++ with Ctrl+1 on a Czech keyboard. A
-    /// refused override leaves its action its default keys. Every override stays in
+    /// The defaults on `os` of `registry`'s actions with the keys settings keep in their
+    /// place, by action id, and why any was refused. An override is refused when it names
+    /// no action, holds text that is no key, holds a key egui keeps for the clipboard
+    /// ([`clipboard`]) or one that opens the menu button's menu (F10, or Alt with a letter:
+    /// [`opens_menu`]), or holds a key that one press can be with another action's where
+    /// both work: in one scope, or in a view and the app ([`conflict`]). Two overrides that
+    /// clash are both refused; a clash the defaults already have stays, as Ctrl++ with
+    /// Ctrl+1 on a Czech keyboard. A refused override leaves its action its default keys.
+    /// Every override stays in
     /// [`Keymap::overrides`] as it was read, so that a file another platform or version
     /// wrote keeps it until the user changes the action.
     pub fn load(
+        registry: &Registry,
         os: OperatingSystem,
         overrides: &BTreeMap<String, Vec<String>>,
     ) -> (Keymap, Vec<String>) {
-        let defaults = Keymap::defaults(os);
+        let defaults = Keymap::defaults(registry, os);
         let mut warnings = Vec::new();
         let mut refused = BTreeMap::new();
         let mut wanted: Vec<(ActionId, Vec<Shortcut>)> = Vec::new();
         for (name, texts) in overrides {
-            let Some(action) = named(name) else {
+            let Some(action) = registry.named(name) else {
                 warnings.push(format!("keys.{name}: no action has this id; kept, unused"));
                 refused.insert(name.clone(), texts.clone());
                 continue;
@@ -81,7 +83,7 @@ impl Keymap {
             {
                 Ok(keys) => match keys
                     .iter()
-                    .find_map(|k| kept(action.id, *k, os).map(|why| (k, why)))
+                    .find_map(|k| kept(&defaults, action.id, *k).map(|why| (k, why)))
                 {
                     None => wanted.push((action.id, keys)),
                     Some((key, why)) => {
@@ -105,13 +107,14 @@ impl Keymap {
         loop {
             let mut keymap = defaults.clone();
             for (id, keys) in &wanted {
-                keymap.set(*id, keys.clone());
+                keymap.set(registry, *id, keys.clone());
             }
             let clashes: Vec<(usize, ActionId, Shortcut)> = wanted
                 .iter()
                 .enumerate()
                 .filter_map(|(i, (id, keys))| {
-                    clash(&keymap, &defaults, *id, keys).map(|(other, key)| (i, other, key))
+                    clash(registry, &keymap, &defaults, *id, keys)
+                        .map(|(other, key)| (i, other, key))
                 })
                 .collect();
             if clashes.is_empty() {
@@ -145,15 +148,16 @@ impl Keymap {
             .map_or(&[], |(_, keys)| keys.as_slice())
     }
 
-    /// Gives `id` `keys` in place of the ones it has; none leaves it without a key. It
-    /// checks nothing: [`conflict`] says whether another action has one of them.
-    pub fn set(&mut self, id: ActionId, keys: Vec<Shortcut>) {
+    /// Gives `id` `keys` in place of the ones it has, `registry`'s defaults saying whether
+    /// settings keep them; none leaves it without a key. It checks nothing: [`conflict`]
+    /// says whether another action has one of them.
+    pub fn set(&mut self, registry: &Registry, id: ActionId, keys: Vec<Shortcut>) {
         let os = self.os;
         let Some((_, own)) = self.keys.iter_mut().find(|(a, _)| *a == id) else {
             return;
         };
         let texts = |keys: &[Shortcut]| keys.iter().map(|k| k.text(os)).collect::<Vec<_>>();
-        if texts(&keys) == texts(Keymap::defaults(os).keys(id)) {
+        if texts(&keys) == texts(Keymap::defaults(registry, os).keys(id)) {
             self.overrides.remove(id.0);
         } else {
             self.overrides.insert(id.0.to_owned(), texts(&keys));
@@ -173,22 +177,23 @@ impl Keymap {
     }
 }
 
-/// Another action whose keys in `keymap` one press can share with one of `keys`, `id`'s,
-/// where both actions work at once, and that key. A clash the defaults already have does
-/// not count.
+/// Another of `registry`'s actions whose keys in `keymap` one press can share with one of
+/// `keys`, `id`'s, where both actions work at once, and that key. A clash the defaults
+/// already have does not count.
 fn clash(
+    registry: &Registry,
     keymap: &Keymap,
     defaults: &Keymap,
     id: ActionId,
     keys: &[Shortcut],
 ) -> Option<(ActionId, Shortcut)> {
     let os = keymap.os;
-    let scope = action(id)?.scope;
+    let scope = registry.action(id)?.scope;
     let default = |a: ActionId, key: Shortcut| {
         let text = key.text(os);
         defaults.keys(a).iter().any(|d| d.text(os) == text)
     };
-    all()
+    (registry.all())
         .filter(|other| other.id != id && together(scope, other.scope))
         .find_map(|other| {
             keys.iter().find_map(|&key| {
@@ -230,12 +235,13 @@ pub fn opens_menu(key: Shortcut, os: OperatingSystem) -> bool {
     os != OperatingSystem::Mac && alt_only(key.modifiers) && is_letter(key.key)
 }
 
-/// Why `id` may not have `key` on `os`, if it is kept from it: the clipboard's keys, and
-/// the keys that open the menu button's menu, Alt with a letter and the menu action's own,
-/// F10 on Linux, whatever keys that action is given.
-fn kept(id: ActionId, key: Shortcut, os: OperatingSystem) -> Option<&'static str> {
+/// Why `id` may not have `key` on the platform of `defaults`, its default keys, if it is
+/// kept from it: the clipboard's keys, and the keys that open the menu button's menu, Alt
+/// with a letter and the menu action's own, F10 on Linux, whatever keys that action is
+/// given.
+fn kept(defaults: &Keymap, id: ActionId, key: Shortcut) -> Option<&'static str> {
+    let os = defaults.os;
     let menu_key = || {
-        let defaults = Keymap::defaults(os);
         id != ActionId::MENU
             && defaults
                 .keys(ActionId::MENU)

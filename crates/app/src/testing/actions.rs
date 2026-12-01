@@ -14,10 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The actions' state in which everything built can run, and what the tests of the
-//! actions' modules share: the platforms, a key, and keys as settings keep them.
+//! The actions' state in which everything built can run, the registry as the app starts,
+//! and what the tests of the actions' modules share: the platforms, a key, and keys as
+//! settings keep them.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use apertrust_ui::Background;
 use apertrust_ui::components::ToolsPanelPosition;
@@ -25,7 +27,14 @@ use apertrust_ui::components::ToolsPanelPosition;
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 
-use crate::actions::{Selectable, Shortcut, State, View, first_tabs, workspace};
+use crate::actions::{Registry, Selectable, Shortcut, State, View, first_tabs, workspace};
+
+/// The registry as the app starts, with the built-in workspaces, built once for the tests
+/// that read it; a test that adds to it builds its own.
+pub(crate) fn registry() -> &'static Registry {
+    static BUILT: OnceLock<Registry> = OnceLock::new();
+    BUILT.get_or_init(Registry::new)
+}
 
 /// A state in which everything built can run.
 pub(crate) fn everything() -> State {
