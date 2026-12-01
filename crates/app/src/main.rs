@@ -137,7 +137,7 @@ use apertrust_ui::components::{
     ScopeView, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
 };
 use apertrust_ui::{Background, Builtin, Locale, Theme, Translator, popup, theme, tr, translator};
-use app::dialogs::{Taken, open_settings, take_dialogs};
+use app::dialogs::{Taken, take_dialogs};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
 use format::file_name;
@@ -2083,78 +2083,6 @@ impl App {
                 self.send_edit(command);
             }
         }
-    }
-
-    /// Answers what an action or a widget asked of the app ([`Ask`]), each in its own way,
-    /// in the order the shell hands them in ([`Shell::take_asked`], [`Shell::take_ask`]):
-    /// those after an action are carried out, and those of the frame's end return the
-    /// dialog they open over the window ([`App::finish_frame`]); the Import tool's Folder
-    /// starts looking for its folder, whose chooser opens a later frame.
-    #[deny(
-        clippy::wildcard_enum_match_arm,
-        reason = "each ask answered here by name (decision 119)"
-    )]
-    fn answer(&mut self, ask: Ask, ctx: &egui::Context) -> Option<dialogs::Pick> {
-        match ask {
-            Ask::Settings => {
-                let shown = (&self.storage_shown, &self.hardware);
-                let at = self.shell.settings_window.position;
-                open_settings(&mut self.dialogs, &self.keeper, shown, at, ctx);
-            }
-            Ask::ShowJobs => {
-                let (show, at) = (jobs::Show::Front, self.shell.jobs_window.position);
-                let dialogs = &mut self.dialogs;
-                jobs::refresh(&self.jobs_view, Vec::new(), dialogs, show, at, ctx);
-            }
-            Ask::ExportAgain => self.export_again(ctx),
-            Ask::Task(content) => {
-                // Touch mode, once built, always opens it inside; the start window never
-                // does.
-                let chosen = self.shell.import.opens;
-                let presentation = task::presentation(chosen, false, self.start.shown);
-                self.open_task(content, presentation, ctx);
-            }
-            Ask::Step(next) => {
-                let session = &self.session;
-                let send = &mut |command| session.send(command);
-                selection::step(next, &mut self.mirror, send);
-            }
-            // On every selected photo, which way a toggle goes following the active photo
-            // (decision 37).
-            Ask::Rate(rate) => {
-                if let Some(rating) = self.mirror.rateable() {
-                    let photos = selection::batched(&self.mirror);
-                    self.send_rating(rating::command(rate.change(rating), photos));
-                }
-            }
-            Ask::DiscardHistory => self.discard_history(ctx),
-            Ask::CreateStyle => self.style_dialog(ctx),
-            Ask::CopyEdit => self.copy_edit(ctx),
-            Ask::ApplyEdit => self.apply_copied(),
-            Ask::ToolAction { tool, action } => self.tool_action(tool, action, ctx),
-            Ask::Enable(tool) => self.enable(tool, ctx),
-            Ask::OpenRecent(path) => self.open_folder(path),
-            Ask::Close => self.close(),
-            Ask::ShowLog => {
-                let place = self.shell.log.window;
-                let size = place.size.map(egui::Vec2::from);
-                let window = log_window::Window::new(self.kept.clone(), size);
-                self.dialogs.open_log(window, place.position, ctx);
-            }
-            Ask::Open => return Some(dialogs::Pick::Files),
-            Ask::OpenFolder => return Some(dialogs::Pick::Folder),
-            // Asked under the main window or the start window: its chooser opens a later
-            // frame, once the disk has said what of Folder is there.
-            Ask::ImportFolder(start) => {
-                self.shell
-                    .import
-                    .chooser
-                    .start(start, self.places.home.clone(), ctx);
-                self.shell.import.asker = Some(std::rc::Rc::clone(&self.task_open));
-            }
-            Ask::Locate(path) => return Some(dialogs::Pick::Locate(path)),
-        }
-        None
     }
 
     /// Places the window's buttons in the Toolbar, `height` points tall, where it is the
