@@ -123,7 +123,7 @@ use std::time::Instant;
 use actions::{ActionId, Emit, Focus, Intent, Keymap, State, View};
 use apertrust_base::cache::{Cache, Limit};
 use apertrust_base::folders::Folders;
-use apertrust_display::{ColorSpace, WindowButtons};
+use apertrust_display::ColorSpace;
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::RawThumbnails;
 use apertrust_engine::session::{
@@ -158,9 +158,9 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use window::{
     APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar,
-    WindowMin, button_room, frame_shadow, linux_desktop, place, present_mode, raises_under_modal,
+    WindowMin, frame_shadow, linux_desktop, place, present_mode, raises_under_modal,
     reaches_under_modal, release_after_drag, reshape, resize_hover, resize_press, start_placement,
-    under_modal, window, window_min, window_shadow, window_title,
+    under_modal, window, window_title,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -2086,44 +2086,6 @@ impl App {
         }
     }
 
-    /// Places the window's buttons in the Toolbar, `height` points tall, where it is the
-    /// title bar, and returns the room they take at its start in egui's points: none in
-    /// full screen, where the system hides them, nor where it draws the title bar itself.
-    /// Every frame, since the system lays them out again as the window changes. Buttons
-    /// that cannot be placed keep the Toolbar the title bar, with room for them where
-    /// they are, so the window can still be moved: on the Mac, as `ctx` names the
-    /// platform, the room AppKit's own title bar gives them, so a test's frame with no
-    /// window is the Mac's on any machine. Where the app draws the caption buttons itself
-    /// ([`Shell::caption_buttons`], [`CAPTION_BUTTONS`]), at the panel's end, none at its
-    /// start, and no title bar where the system draws it ([`Shell::title_bar`]).
-    fn window_buttons(
-        &mut self,
-        frame: &eframe::Frame,
-        ctx: &egui::Context,
-        height: f32,
-    ) -> Option<f32> {
-        let full_screen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-        if self.shell.caption_buttons {
-            return self.shell.title_bar(full_screen);
-        }
-        // The window system's points are egui's times the interface's scale.
-        let zoom = ctx.zoom_factor();
-        let mut failed = |why: &dyn std::fmt::Display| {
-            if !self.buttons_failed {
-                tracing::warn!(target: "gpu", "window buttons not placed: {why}");
-                self.buttons_failed = true;
-            }
-        };
-        let placed = apertrust_display::place_window_buttons(frame, height * zoom);
-        match &placed {
-            Ok(WindowButtons::Unplaced(_)) => failed(&"unexpected views"),
-            Err(e) => failed(e),
-            Ok(_) => {}
-        }
-        let mac = ctx.os() == OperatingSystem::Mac;
-        button_room(placed.ok(), zoom, full_screen, mac)
-    }
-
     /// The window's frame times under `-d perf`, a line a second while a gesture or a
     /// render is under way ([`frame_times`]; decision 112): the frame's start, its interval
     /// since the frame before counted where that one ended under way
@@ -2149,39 +2111,6 @@ impl App {
         let under_way = ctx.dragged_id().is_some() || !self.mirror.pending.is_empty();
         if let Some(line) = self.frame_times.end(under_way) {
             tracing::debug!(target: "perf", "{line}");
-        }
-    }
-
-    /// Keeps the main window at least as wide as what the Toolbar just drawn never folds
-    /// ([`window_min`]), set again only as that changes: with the list, the interface size
-    /// or the language. A window left narrower is widened to it ([`WindowMin::check`]), as
-    /// X11 and Wayland do not do themselves: at once, or, before it shows, while it still has
-    /// the start window's size or while it is maximised or full screen, once it no longer
-    /// does or is.
-    fn follow_window_min(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        use egui_winit::winit::dpi::LogicalSize;
-        let zoom = ctx.zoom_factor();
-        let least = window_min(Toolbar::least_width(ctx), zoom);
-        let Some(window) = frame.winit_window() else {
-            return;
-        };
-        if self.window_min.set(least) {
-            let [width, height] = least.map(f64::from);
-            window.set_min_inner_size(Some(LogicalSize::new(width, height)));
-        }
-        let (inner, whole) = ctx.input(|i| {
-            let viewport = i.viewport();
-            let whole = viewport.maximized == Some(true) || viewport.fullscreen == Some(true);
-            (i.viewport_rect().size() * zoom, whole)
-        });
-        // Not before it shows, after eframe's first frame, since the configure Mutter sends
-        // as it maps the window gives it that frame's size back; nor while it still has the
-        // start window's size, until `reshape`'s comes; nor while it is to be maximised.
-        let settling = ctx.cumulative_frame_nr() < 1 || self.start.settling.is_some();
-        let whole = whole || self.shell.maximise;
-        if let Some(size) = self.window_min.check(inner.into(), settling, whole) {
-            let points = egui::Vec2::from(size) / zoom;
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(points));
         }
     }
 
@@ -2380,41 +2309,6 @@ impl App {
         // never a frame of the main window with nothing open.
         if self.shows_start(ctx) != self.start.shown {
             ctx.request_discard("the start window shows or goes");
-        }
-    }
-
-    /// Draws or hides the window's shadow on Wayland ([`Shell::shadowed`]), before the frame
-    /// is presented, so it changes with the window's next commit, and with it the hairline
-    /// inside the window's edge, as a dialog's card has: drawn by egui, so it stays sharp at
-    /// a fractional scale.
-    fn follow_shadow(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        let Some(window) = frame.winit_window() else {
-            return;
-        };
-        let t = theme(ctx);
-        let viewport = ctx.input(|i| i.viewport().clone());
-        let look = (self.shell.shadowed(&viewport)).then(|| window_shadow(&t, ctx.zoom_factor()));
-        let size = window.inner_size();
-        let size = [size.width, size.height];
-        let shown =
-            match apertrust_display::window_shadow(&**window, size, window.scale_factor(), look) {
-                Ok(shown) => shown,
-                Err(e) => {
-                    if !self.shadow_failed {
-                        tracing::warn!(target: "gpu", "window shadow not drawn: {e}");
-                        self.shadow_failed = true;
-                    }
-                    false
-                }
-            };
-        if shown {
-            let edge = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("window edge"));
-            ctx.layer_painter(edge).rect_stroke(
-                ctx.viewport_rect(),
-                0.0,
-                egui::Stroke::new(t.shape.hairline, t.colors.border),
-                egui::StrokeKind::Inside,
-            );
         }
     }
 }

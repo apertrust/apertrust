@@ -47,6 +47,7 @@ use crate::viewer::{
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
     whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
 };
+use crate::window::window_shadow;
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{
