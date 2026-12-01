@@ -5243,6 +5243,23 @@ fn context_popup(
 }
 
 impl eframe::App for App {
+    /// The frame: each panel in the order egui lays them out (`docs/gui.md`, The frame's
+    /// steps; decision 120). Its order rules, each held by a test in `tests/frame_steps.rs`
+    /// that fails when the two steps it orders swap, with two gaps: the second is held on
+    /// its part alone, as egui runs a discarded pass of the frame again; and the sixth's
+    /// test holds it after the frame's actions only, not after the dialog asked at the
+    /// frame's end, where a menu open rests Escape whichever comes first:
+    ///
+    /// 1. The keys are read before any widget.
+    /// 2. The zoom's view is flushed before the panels, before a panel's command can turn
+    ///    the photo ([`ViewSync::flush`]).
+    /// 3. The queued actions run after the panels are drawn, so a frame never draws
+    ///    half-updated state, and F6 moves among the regions this frame drew; the Tools
+    ///    panel's tab bar runs its own as it is drawn, before the Browser and the Viewer.
+    /// 4. The keys' actions run before the clicks' and the menus', which zoom about the
+    ///    view's centre.
+    /// 5. The dialog is asked at the frame's end ([`App::finish_frame`]).
+    /// 6. Who has the keys for the next Escape is noted last.
     #[expect(
         clippy::too_many_lines,
         reason = "the frame: each panel in the order egui lays them out"
@@ -5464,7 +5481,10 @@ impl eframe::App for App {
     /// such as Quit never waits for the window to show.
     ///
     /// The frame's steps, in order (`docs/gui.md`, The frame's steps; decision 120). Its
-    /// order rules; steps no rule orders may move:
+    /// order rules, each held by a test in `tests/frame_steps.rs` that fails when the two
+    /// steps it orders swap, but the fourth's and the sixth's halves before the menus'
+    /// choices, untested as the tests have no native menus, and the fourth's before the
+    /// dialogs' outputs; steps no rule orders may move:
     ///
     /// 1. The picker on is followed before the drain and again after it, so one the engine
     ///    refuses before its first reading is seen to turn on and off (decision 104).

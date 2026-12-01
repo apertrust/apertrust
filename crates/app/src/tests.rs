@@ -44,10 +44,10 @@ use apertrust_ui::components::{
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
     SPOT_PICKER, Side, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
-    asked_alerts, bench, bench_in, bench_with, closing, commanded, covered, default_enabled,
-    default_tools, dialogged, draws_no_photo, editing, editing_state, effects_tab, empty_point,
-    end_export, essentials, export_command, exported, exposure_slider, focused, focused_name,
-    frame, graph_says_in, kept, kept_tab, menu_line, menu_open, offs, on_toolbar,
+    asked_alerts, bench, bench_in, bench_on, bench_with, closing, commanded, covered,
+    default_enabled, default_tools, dialogged, draws_no_photo, editing, editing_state, effects_tab,
+    empty_point, end_export, essentials, export_command, exported, exposure_slider, focused,
+    focused_name, frame, graph_says_in, kept, kept_tab, menu_line, menu_open, offs, on_toolbar,
     one_tool_at_a_time, opened_on, oriented, photo_at, photo_values, pointer, press, press_action,
     press_in_frame, processing, right_click_at, run_frame, set_in_settings, show_toolbar, shown_id,
     side, spot_on, start_export, stopped, thumbnail, titles, toolbar, tools_opened, tools_panel,
@@ -72,6 +72,7 @@ mod drops;
 mod editing;
 mod export_alerts;
 mod find_tool;
+mod frame_steps;
 mod history_tab;
 mod import_window;
 mod keys;
