@@ -315,73 +315,6 @@ pub(super) fn exposure_slider<S>(harness: &Harness<'_, S>) -> (String, bool) {
     )
 }
 
-/// The Tools panel as `App::tools_panel` draws it, its tab bar with every tab in sight:
-/// a tab clicked runs its action, and what the History section asks for is carried
-/// out as the app does ([`Shell::history_asked`]), the commands it sends kept in
-/// `sent`.
-pub(super) fn tools_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
-    tools_panel_in(folder, egui::vec2(560.0, 3000.0), Theme::default())
-}
-
-/// [`tools_panel`] at `size`, in `theme`.
-pub(super) fn tools_panel_in(
-    folder: &crate::testing::settings::Folder,
-    size: egui::Vec2,
-    theme: Theme,
-) -> Harness<'static, Editing> {
-    let (_, settings) = Keeper::open(folder.storage());
-    Harness::builder()
-        .with_size(size)
-        .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
-        .build_ui_state(
-            |ui, editing: &mut Editing| {
-                let ctx = ui.ctx().clone();
-                let state = editing.shell.state(&ctx, false, false);
-                let changing = editing.shell.hidden_changing(editing.mirror.edited());
-                if let Some(id) = editing.shell.tab_bar(ui, &state, &changing) {
-                    editing.shell.run(id, &state, &ctx, &[]);
-                }
-                ui.spacing_mut().item_spacing.y = 0.0;
-                editing.shell.announce(ui);
-                let panels = tool_panel::Panels::default();
-                let (shell, mirror) = (&editing.shell, &editing.mirror);
-                let revealed = shell.revealing();
-                let (settings, state) = editing_state(&ctx, shell, mirror);
-                let tab = edit_tab(
-                    ui,
-                    shell,
-                    mirror,
-                    &settings,
-                    &state,
-                    &panels,
-                    false,
-                    &mut |_, _, _| {},
-                );
-                if revealed {
-                    editing.shell.workspace.reveal = None;
-                }
-                editing.sent.extend(tab.commands);
-                editing.changes.extend(tab.changes);
-                editing.history.extend(tab.history.iter().copied());
-                editing.shell.history_asked(tab.pressed, &tab.history, &ctx);
-                let (history, photo) = (
-                    editing.mirror.history.as_ref(),
-                    editing.mirror.photo.asked(),
-                );
-                let step = (editing.shell).step_menu(&ctx, &tab.history, history, &state, photo);
-                editing.sent.extend(step);
-                editing.shell.layout_asked(&state, &ctx);
-            },
-            Editing {
-                shell: Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac),
-                mirror: crate::testing::mirror::mirror(),
-                history: Vec::new(),
-                sent: Vec::new(),
-                changes: Vec::new(),
-            },
-        )
-}
-
 /// The Essentials workspace's shell, kept in `folder`'s `state.toml`, as built.
 pub(super) fn essentials(folder: &crate::testing::settings::Folder, show_hidden: bool) -> Shell {
     let (recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
@@ -401,18 +334,6 @@ pub(super) fn essentials(folder: &crate::testing::settings::Folder, show_hidden:
 /// The id of the tab the Tools panel shows.
 pub(super) fn shown_id(shell: &Shell) -> &str {
     shell.shown_tab().map_or("", |tab| tab.id.as_str())
-}
-
-/// The Tools panel of the Default workspace on its Effects tab, its workspace's file
-/// kept in `folder`'s `workspaces`.
-pub(super) fn effects_tab(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
-    let mut harness = tools_panel(folder);
-    let shell = &mut harness.state_mut().shell;
-    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
-    let effects = shell.workspace.shown.position("effects").unwrap();
-    shell.choose_tab(effects);
-    harness.run();
-    harness
 }
 
 /// Every tool's values as the session reports them for a photo, every control live,
@@ -928,31 +849,9 @@ fn bench_from(
         // Before the app is made, whose shell draws its menus where the platform has none.
         .with_context_setup(move |ctx| ctx.set_os(os))
         .build_eframe(move |cc| {
-            let (record, stand) = (Recorded::default(), Standing::default());
-            // The view each `View` asks for, told at once, so nothing waits on the clock
-            // for a frame that never comes (decision 120).
-            record.answer(|command, through| match command {
-                Command::View(view) => vec![Event::View(apertrust_engine::session::ViewState {
-                    through,
-                    view: view.normalized(),
-                    placement: None,
-                })],
-                _ => Vec::new(),
-            });
-            let relaunch = restart::Slot::default();
-            let restart = restart(relaunch.clone());
-            let parts = parts(&settings, &record, &stand, &host, restart);
-            let app = App::with(&cc.egui_ctx, parts);
+            let mut bench = made(cc, &settings, host, restart);
             // Tooltips at once, as the tests hover and read them.
             (cc.egui_ctx).global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
-            let mut bench = Bench {
-                app,
-                record,
-                stand,
-                host,
-                relaunch,
-                seen: 0,
-            };
             // The person's Pictures folder, where the open dialog starts with nothing open.
             bench.pictures = Some(PathBuf::from("Pictures"));
             // No caption buttons of the app's own, whatever machine runs the test: a test of
@@ -964,6 +863,126 @@ fn bench_from(
     // The photo opened, and what the app sends as it starts looked at.
     harness.run();
     harness.state_mut().forget_sent();
+    harness
+}
+
+/// The bench's app, made in `cc` by [`App::with`] of [`parts`] with `settings`, the dialog
+/// host `host` and Restart now made by `restart` on its slot, nothing open yet.
+fn made(
+    cc: &eframe::CreationContext<'_>,
+    settings: &Settings,
+    host: FakeHost,
+    restart: impl FnOnce(restart::Slot) -> restart::Restart,
+) -> Bench {
+    let (record, stand) = (Recorded::default(), Standing::default());
+    // The view each `View` asks for, told at once, so nothing waits on the clock for a
+    // frame that never comes (decision 120).
+    record.answer(|command, through| match command {
+        Command::View(view) => vec![Event::View(apertrust_engine::session::ViewState {
+            through,
+            view: view.normalized(),
+            placement: None,
+        })],
+        _ => Vec::new(),
+    });
+    let relaunch = restart::Slot::default();
+    let restart = restart(relaunch.clone());
+    let parts = parts(settings, &record, &stand, &host, restart);
+    let app = App::with(&cc.egui_ctx, parts);
+    Bench {
+        app,
+        record,
+        stand,
+        host,
+        relaunch,
+        seen: 0,
+    }
+}
+
+/// The Tools panel as the app draws it (decision 120): [`App::tools_panel`] of a bench's app
+/// ([`made`]), drawn alone where egui_kittest draws a `ui` harness's closure, and the tab
+/// it says was clicked run as the frame runs it. Its `logic` is not run: a test feeds the
+/// mirror itself, and reads what the panel sent from the record ([`Bench::commands`]).
+/// Nothing is open at first.
+pub(super) struct ToolsPanel(Bench);
+
+impl std::ops::Deref for ToolsPanel {
+    type Target = Bench;
+
+    fn deref(&self) -> &Bench {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ToolsPanel {
+    fn deref_mut(&mut self) -> &mut Bench {
+        &mut self.0
+    }
+}
+
+impl eframe::App for ToolsPanel {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // In the frame egui_kittest draws a `ui` harness's closure in, where the panel's
+        // snapshots have it.
+        ui.scope_builder(egui::UiBuilder::new(), |ui| {
+            let framed = egui::Frame::central_panel(ui.style())
+                .outer_margin(8.0)
+                .inner_margin(0.0);
+            framed.show(ui, |ui| {
+                let clicked = self.0.app.tools_panel(ui, false);
+                let ctx = ui.ctx().clone();
+                self.0.app.run_actions(clicked, &ctx, &[]);
+            });
+        });
+    }
+}
+
+/// The Tools panel of the Mac's app with the settings in `folder`, as [`ToolsPanel`] draws
+/// it, its tab bar with every tab in sight.
+pub(super) fn tools_panel(
+    folder: &crate::testing::settings::Folder,
+) -> Harness<'static, ToolsPanel> {
+    tools_panel_in(folder, egui::vec2(560.0, 3000.0), Builtin::default())
+}
+
+/// [`tools_panel`] at `size`, in the theme `which`.
+pub(super) fn tools_panel_in(
+    folder: &crate::testing::settings::Folder,
+    size: egui::Vec2,
+    which: Builtin,
+) -> Harness<'static, ToolsPanel> {
+    let (_, settings) = Keeper::open(folder.storage());
+    let settings = Settings {
+        theme: which,
+        ..settings
+    };
+    let os = OperatingSystem::Mac;
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let mut harness = Harness::builder()
+        .with_size(size)
+        .with_os(os)
+        .with_context_setup(move |ctx| ctx.set_os(os))
+        .build_eframe(move |cc| {
+            let mut bench = made(cc, &settings, FakeHost::on(os), restart);
+            // The main window's, which the Tools panel is drawn in, though nothing is open.
+            bench.start.shown = false;
+            ToolsPanel(bench)
+        });
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The Tools panel of the Default workspace on its Effects tab, its workspace's file
+/// kept in `folder`'s `workspaces`.
+pub(super) fn effects_tab(
+    folder: &crate::testing::settings::Folder,
+) -> Harness<'static, ToolsPanel> {
+    let mut harness = tools_panel(folder);
+    let shell = &mut harness.state_mut().shell;
+    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+    let effects = shell.workspace.shown.position("effects").unwrap();
+    shell.choose_tab(effects);
+    harness.run();
     harness
 }
 
