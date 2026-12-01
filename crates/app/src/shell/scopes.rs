@@ -1,0 +1,48 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The Scopes section as the shell keeps it (decision 19; `docs/gui.md`, The scopes):
+//! whether the Tools panel shows it, what it asked for kept for this run and the next, and
+//! what the session is to count of each frame for it. The section itself is
+//! [`crate::scopes`]'s.
+
+use apertrust_engine::session::Graphs;
+
+use crate::{Shell, scopes};
+
+impl Shell {
+    /// Whether the Tools panel shows the Scopes section: the tab shown holds it, pinned
+    /// in the Default workspace's editing tabs.
+    fn scopes_shown(&self) -> bool {
+        self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID))
+    }
+
+    /// Applies what the Scopes section asked for, for this run and the next.
+    pub(crate) fn scopes_change(&mut self, change: scopes::Change) {
+        match change {
+            scopes::Change::Toggle => self.toggle_section(&scopes::declared().tool, false),
+            scopes::Change::View(action) => self.scopes.apply(action),
+        }
+    }
+
+    /// What the session is to count of each frame for the Scopes section as it stands
+    /// ([`scopes::wanted`]); asked whether a photo is open or not, so a photo's first frame
+    /// is counted as it renders.
+    pub(crate) fn scopes_wanted(&self) -> Option<Graphs> {
+        let open = self.section_open(&scopes::declared().tool);
+        scopes::wanted(self.scopes_shown(), open, self.scopes)
+    }
+}

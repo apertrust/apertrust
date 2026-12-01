@@ -123,9 +123,9 @@ use apertrust_display::{ColorSpace, WindowButtons};
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::{EditState, RawThumbnails};
 use apertrust_engine::session::{
-    BatchId, CacheCommand, CacheOptions, Command, ControlValue, Event, Graphs, LibraryCommand,
-    PickKeys, PickerCommand, PickerRef, Places, Session, SessionError, StepSource, StyleMode,
-    Values, ViewOnly,
+    BatchId, CacheCommand, CacheOptions, Command, ControlValue, Event, LibraryCommand, PickKeys,
+    PickerCommand, PickerRef, Places, Session, SessionError, StepSource, StyleMode, Values,
+    ViewOnly,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
@@ -1283,28 +1283,6 @@ impl Shell {
             card_connected: self.card_connected,
             import: self.import.clone(),
         }
-    }
-
-    /// Whether the Tools panel shows the Scopes section: the tab shown holds it, pinned
-    /// in the Default workspace's editing tabs.
-    fn scopes_shown(&self) -> bool {
-        self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID))
-    }
-
-    /// Applies what the Scopes section asked for, for this run and the next.
-    fn scopes_change(&mut self, change: scopes::Change) {
-        match change {
-            scopes::Change::Toggle => self.toggle_section(&scopes::declared().tool, false),
-            scopes::Change::View(action) => self.scopes.apply(action),
-        }
-    }
-
-    /// What the session is to count of each frame for the Scopes section as it stands
-    /// ([`scopes::wanted`]); asked whether a photo is open or not, so a photo's first frame
-    /// is counted as it renders.
-    fn scopes_wanted(&self) -> Option<Graphs> {
-        let open = self.section_open(&scopes::declared().tool);
-        scopes::wanted(self.scopes_shown(), open, self.scopes)
     }
 
     /// What the actions' availability depends on this frame; `photo` and `edited` come
