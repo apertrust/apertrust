@@ -61,7 +61,7 @@ The promises, the tooltips, are darktable's in British English where it has them
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_equalizer.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes have no slider of their own: their graph draws each over darktable's range, steps it by darktable's step and rounds it to its digits.
+Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_equalizer/tests.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes have no slider of their own: their graph draws each over darktable's range, steps it by darktable's step and rounds it to its digits.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

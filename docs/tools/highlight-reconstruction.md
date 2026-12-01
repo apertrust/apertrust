@@ -84,7 +84,7 @@ The words are darktable's labels and tooltips from its `en@truecase` catalogue, 
 
 Audited against darktable's `src/iop/highlights.c`, its params and `gui_init`, and against darktable's panel as it draws it for a raw: "method" at "inpaint opposed" and "clipping threshold" at "1.000", the track at its middle, with the showmask button ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor its slider shows them by.
 
-`its_sliders_are_darktable_s`, in `crates/tools/src/processing/highlight_reconstruction.rs`, holds the definition to this table.
+`its_sliders_are_darktable_s`, in `crates/tools/src/processing/highlight_reconstruction/tests.rs`, holds the definition to this table.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |

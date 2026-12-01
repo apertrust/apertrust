@@ -135,7 +135,7 @@ The Polish file departs from darktable's po twice, as its header says: a typo fi
 
 Audited against darktable's `src/iop/agx.c`, its params and `gui_init`, and against its panel as darktable draws it (the Settings tab's top: white relative exposure 6.50 EV, black −10.00 EV, dynamic range scaling +10.00 %, pivot relative exposure +0.00 EV, pivot target output 18.00 %, contrast 3.00, shoulder power 3.30, toe power 1.50; [README.md](README.md), Sliders against darktable).
 
-`its_sliders_are_darktable_s`, in `crates/tools/src/processing/agx.rs`, holds the definition to this table at the defaults, and `the_pivot_s_slider_is_darktable_s_at_every_input_range` the pivot's to darktable's at four other input ranges, from −20 to +20 EV down to −1 to +2 EV.
+`its_sliders_are_darktable_s`, in `crates/tools/src/processing/agx/tests.rs`, holds the definition to this table at the defaults, and `the_pivot_s_slider_is_darktable_s_at_every_input_range` the pivot's to darktable's at four other input ranges, from −20 to +20 EV down to −1 to +2 EV.
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/agx.rs`, the tool's sour
 
 The hand check, to fill the last row: open the 7R V and the X-T5 in darktable 5.6.2 and in Apertrust, AgX at its defaults in both; pick the same areas with each picker, a bright one for White relative exposure, a dark one for Black, one area for Auto tune levels, a mid-tone for Pivot relative exposure and Pivot target output, from the defaults each time; note White and Black relative exposure, Pivot relative exposure and Pivot target output each writes. darktable's denoised area, the photo's size and the area's exact place differ, so values agree to a few hundredths of an EV, not to the bit.
 
-The pickers' unit tests in `crates/tools/src/processing/agx.rs` restate darktable's arithmetic in f64: black and white within 1.4e-6 EV of the bound of 1e-5 at Dynamic range scaling −50 %, 0, +10 % and +200 %; the pivot within 7.7e-8 EV and Pivot target output within 4.9e-8 in its parameter, with Keep the pivot on the diagonal off and on, of the bound of 1e-5, Curve y gamma never written.
+The pickers' unit tests in `crates/tools/src/processing/agx/tests.rs` restate darktable's arithmetic in f64: black and white within 1.4e-6 EV of the bound of 1e-5 at Dynamic range scaling −50 %, 0, +10 % and +200 %; the pivot within 7.7e-8 EV and Pivot target output within 4.9e-8 in its parameter, with Keep the pivot on the diagonal off and on, of the bound of 1e-5, Curve y gamma never written.
 
 A4 in detail:
 
