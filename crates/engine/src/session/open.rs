@@ -42,7 +42,7 @@
 //! metadata read, the decode's start and end; the engine thread's, the values, the upload
 //! and the first live frame.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Instant;
@@ -52,17 +52,21 @@ use apertrust_base::jobs::{Context, Interrupted};
 use apertrust_library::ops::{self as library, Origin, RawStamp, RawThumbnails, Thumbnail};
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
 use apertrust_raw::{Exif, Pixels, RawImage};
-use apertrust_tools::ProcessingTool;
+use apertrust_tools::{Moment, ProcessingTool};
 
 use super::cache::Upkeep;
-use super::{Decoded, Event, Inbox, OpenPreview, Outbox, PreviewSource, SessionError};
+use super::{
+    Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
+    SessionError, history, listed_options, open, photo_rows, viewport_limits,
+};
 use crate::compute::GpuImage;
-use crate::edit::Edit;
+use crate::edit::{self, Edit, Held};
 use crate::export_job::Snapshot;
 use crate::gpu::GpuContext;
 use crate::history::{Clock, Log};
-use crate::jobs;
+use crate::jobs::{self, JobId, Queue};
 use crate::names::Shot;
+use crate::pipeline::{self, Pipe};
 use crate::sidecar::{self, Edits, Stamp, ViewOnly};
 
 /// What a photo's raw says of it without its pixels: what the engine thread shows the
@@ -755,6 +759,376 @@ fn edit(
         file,
         ..read
     })
+}
+
+impl Engine {
+    /// [`Command::Open`], numbered `open`, which reached the session `at` (decision 77): the
+    /// photo before it saved and closed, the open before it cancelled, and this one's job
+    /// added, which reads the photo on a worker and hands the engine thread what it read
+    /// ([`Self::take_stage`]).
+    ///
+    /// [`Command::Open`]: super::Command::Open
+    pub(super) fn open(&mut self, path: PathBuf, open: u64, at: Instant) -> Vec<Event> {
+        // The old photo's edit is saved, and its buffers go before the new one's arrive.
+        let events = self.close_saving();
+        let job = self.open_job(&path, open, at);
+        self.opening = Some(Opening {
+            open,
+            path,
+            job,
+            started: at,
+        });
+        self.tell_live_frame();
+        events
+    }
+
+    /// Adds the job that opens `path` for the open numbered `open`, which reached the
+    /// session at `started`: an `open` on `SystemForeground`, with no progress.
+    fn open_job(&mut self, path: &Path, open: u64, started: Instant) -> JobId {
+        let run = open::Run {
+            open,
+            path: path.to_owned(),
+            started,
+            room: self.size,
+            raw: self.raw_thumbnails,
+            load: Arc::clone(&self.load),
+            cache: self.cache.clone(),
+            fingerprints: Arc::clone(&self.fingerprints),
+            operations: self.operations,
+            tools: self.tools.clone(),
+            retired: self.retired,
+            // Read once the writer has written the edits handed to it, the photo
+            // before's among them.
+            snapshot: self.writer.read(vec![sidecar::path_for(path)]),
+            decodes: Arc::clone(&self.decodes),
+            inbox: self.jobs.inbox.clone(),
+            outbox: self.jobs.outbox.clone(),
+            #[cfg(test)]
+            hold: self.seams.decode.take(),
+        };
+        self.jobs
+            .add(open, Queue::SystemForeground, |_| open::job(run))
+    }
+
+    /// What an open's job read (decision 77), for the open under way alone: an older
+    /// open's, and one whose photo has closed, is dropped. Its metadata and sidecar install
+    /// the photo, not yet live, and send `Opened` and its values; the decode's start
+    /// compiles its kernels; its mosaic is uploaded, and the values, live, and the first
+    /// frame follow. A failure closes the photo and fails the open.
+    pub(super) fn take_stage(&mut self, stage: Stage) -> Vec<Event> {
+        let mut events = Vec::new();
+        let Some(opening) = (self.opening.as_ref()).filter(|o| o.open == stage.open()) else {
+            return events;
+        };
+        let (open, started, path) = (opening.open, opening.started, opening.path.clone());
+        let name = sidecar::file_name(&path);
+        let failure = match stage {
+            Stage::Read { read: Ok(read), .. } => {
+                let photo = self.install(*read, open);
+                let values = (self.open.as_mut())
+                    .map(|photo| photo.values(self.operations, &self.tools, self.applied));
+                events.push(Event::Opened(photo));
+                events.extend(values.map(Event::Values));
+                events.extend(self.history_event());
+                events.extend(self.rating_fact());
+                events.extend(self.metadata_fact());
+                // The view placed on the photo, where its extent or the bounds since the
+                // last photo differ.
+                events.extend(self.view_event());
+                let ms = started.elapsed().as_secs_f64() * 1e3;
+                tracing::debug!(target: "perf", "open {name}: values, at {ms:.0} ms");
+                None
+            }
+            Stage::Decoding {
+                embedded,
+                stamp,
+                fingerprint,
+                ..
+            } => {
+                if let Some(photo) = &mut self.open {
+                    photo.embedded = embedded;
+                    photo.stamp = stamp;
+                    photo.fingerprint = fingerprint;
+                }
+                #[cfg(test)]
+                self.decoding.push(open);
+                self.compile(&name);
+                None
+            }
+            Stage::Decoded {
+                decoded: Ok(decoded),
+                ..
+            } => {
+                #[cfg(test)]
+                self.uploaded.push(open);
+                (self.go_live(*decoded, started, &name, &mut events)).err()
+            }
+            // Dropped from the stack before it ran: added again.
+            Stage::Gone { began: false, .. } => {
+                tracing::debug!(target: "control", "open {name}: its job was dropped, added again");
+                let job = self.open_job(&path, open, started);
+                if let Some(opening) = &mut self.opening {
+                    opening.job = job;
+                }
+                None
+            }
+            Stage::Read {
+                read: Err(error), ..
+            }
+            | Stage::Decoded {
+                decoded: Err(error),
+                ..
+            } => Some(error),
+            Stage::Gone { began: true, .. } => Some(SessionError::Panicked(
+                "the photo's open ended before its decode".to_owned(),
+            )),
+        };
+        if let Some(error) = failure {
+            tracing::error!(target: "pipe", "open {name}: {error}");
+            self.selection.open_failed(&path);
+            self.close();
+            events.push(Event::Failed(SessionError::Open {
+                open,
+                error: Box::new(error),
+            }));
+            // The view as asked again, with no placement, where the photo's metadata placed it.
+            events.extend(self.view_event());
+        }
+        events
+    }
+
+    /// Installs the photo `read` gives for the open numbered `open`, not yet live: its
+    /// edit, its image context and the options its choices list. Returns what `Opened`
+    /// says of it.
+    fn install(&mut self, read: open::Read, open: u64) -> Photo {
+        let open::Read {
+            metadata,
+            hash,
+            edit,
+            view_only,
+            log,
+            clocks,
+            file,
+            stamp,
+            file_stamp,
+        } = read;
+        let fields = (file.copies.first()).map_or_else(Vec::new, |copy| copy.fields.clone());
+        let opened = file_stamp.map(|stamp| (stamp, fields));
+        // What the file holds, which the first write compares: the default steps a photo
+        // with no history is given are not in it until the first change writes them.
+        let base = history::Base::of(&log, &clocks);
+        // A photo open for viewing only takes no change, so it is given no default steps.
+        let defaults = match view_only {
+            None => crate::history::default_tools(&self.tools, self.operations),
+            Some(_) => Vec::new(),
+        };
+        let mut history = history::PhotoHistory::read(log, clocks, &defaults);
+        history.set_reader(&self.tools, &metadata.image);
+        let path = (self.opening.as_ref())
+            .map(|opening| opening.path.clone())
+            .unwrap_or_default();
+        let image = metadata.image;
+        let phase_one = library::RawFacts::phase_one(&metadata.camera);
+        let photo = Photo {
+            path: path.clone(),
+            open,
+            camera: metadata.camera,
+            width: image.width,
+            height: image.height,
+            view_only: view_only.clone(),
+            exposure_time: metadata.shot.exposure_time,
+            aperture: metadata.shot.aperture,
+            focal_length: metadata.shot.focal_length,
+            exif: metadata.exif,
+            format: metadata.format,
+            file_size: metadata.file_size,
+            sensor: [metadata.sensor.width, metadata.sensor.height],
+            image: Box::new(image.clone()),
+        };
+        let options = listed_options(&self.tools, &image);
+        let rows = photo_rows(&self.tools, &image);
+        // Its saves are the ones its thumbnail waits for, and the file as read is what the
+        // first compares.
+        self.writer
+            .watch(Some((&sidecar::path_for(&path), stamp, base)));
+        self.open = Some(Open {
+            sidecar: sidecar::path_for(&path),
+            file,
+            written: false,
+            thumbnail_hash: hash,
+            thumbnail_saved_at: Some(Instant::now()),
+            thumbnail_through: None,
+            unedited: false,
+            shown_at: None,
+            phase_one,
+            embedded: open::EmbeddedRead::Unread,
+            stamp: None,
+            fingerprint: None,
+            image,
+            input: None,
+            sensor: metadata.sensor,
+            extent: [photo.width, photo.height],
+            oriented: crate::view::Orientation::default(),
+            shot: metadata.shot,
+            edit,
+            view_only,
+            photo: photo.clone(),
+            unreadable: None,
+            opened,
+            unsaved: false,
+            fields_unsaved: false,
+            failing: BTreeSet::new(),
+            presets_failed: BTreeSet::new(),
+            readouts_failed: BTreeSet::new(),
+            actions_failed: BTreeSet::new(),
+            warnings_failed: BTreeSet::new(),
+            available_failed: BTreeSet::new(),
+            ranges_failed: BTreeSet::new(),
+            options,
+            rows,
+            held: Held::default(),
+            gesture: None,
+            views_failed: BTreeSet::new(),
+            pipeline: None,
+            detail: None,
+            zoom_peak: 0,
+            history,
+            memories: BTreeMap::new(),
+            hidden: BTreeSet::new(),
+            histogram_failed: false,
+            stale_frame: false,
+            stale_tries: 0,
+        });
+        // darktable's panel memory as the photo loads, then as it is first drawn.
+        if let Some(open) = &mut self.open {
+            open.remember(&self.tools, Moment::Opened, None);
+            open.remember(&self.tools, Moment::Redrawn, None);
+            // The view carried in is placed as it is: a photo shown in another orientation
+            // than the one before is no turn.
+            open.oriented = open.orientation();
+        }
+        photo
+    }
+
+    /// As an open's decode begins: plans the photo's pipeline at the viewport's size and
+    /// compiles its kernels, so they are ready when the raw arrives. Nothing before the
+    /// viewport's size is given; a plan or a kernel that fails here fails the first render,
+    /// which reports it.
+    fn compile(&mut self, name: &str) {
+        let (Some(open), Some((width, height))) = (&self.open, self.size) else {
+            return;
+        };
+        let start = Instant::now();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let pipe = Pipe::Viewport { width, height };
+        let limits = viewport_limits(&self.limits, [width, height], &open.sensor);
+        let planned = pipeline::plan(&bound.instances, &open.image, open.sensor, pipe, &limits);
+        let Ok(plan) = planned else {
+            return;
+        };
+        let compiled = pollster::block_on(pipeline::compile(&self.gpu, &plan, &mut self.kernels));
+        let ms = start.elapsed().as_secs_f64() * 1e3;
+        match compiled {
+            Ok(count) => {
+                #[cfg(test)]
+                {
+                    self.compiled += count;
+                }
+                tracing::debug!(target: "perf", "open {name}: compiled {count} kernels as it decodes, {ms:.0} ms");
+            }
+            Err(error) => tracing::debug!(target: "pipe", "open {name}: not compiled: {error}"),
+        }
+    }
+
+    /// Uploads the decoded mosaic of the open under way, which reached the session at
+    /// `started`, makes the photo live and renders its first frame: the values, live, then
+    /// the frame or the render's failure, in `events`. The decode's image context is taken
+    /// where it differs from the metadata's, said under `-d raw`. A failed upload is the
+    /// open's failure.
+    fn go_live(
+        &mut self,
+        decoded: (open::Metadata, open::Mosaic),
+        started: Instant,
+        name: &str,
+        events: &mut Vec<Event>,
+    ) -> Result<(), SessionError> {
+        let (metadata, mosaic) = decoded;
+        let start = Instant::now();
+        let input = mosaic.upload(&self.gpu)?;
+        drop(mosaic);
+        let ms = start.elapsed().as_secs_f64() * 1e3;
+        let at = started.elapsed().as_secs_f64() * 1e3;
+        tracing::debug!(target: "perf", "open {name}: upload, {ms:.0} ms, at {at:.0} ms");
+        // Its metadata installed it, which came first from the same job.
+        let Some(photo) = &mut self.open else {
+            let error = "the photo's raw arrived before its metadata";
+            return Err(SessionError::Panicked(error.to_owned()));
+        };
+        if metadata.image != photo.image {
+            tracing::debug!(target: "raw", "{name}: the decode's image context differs from the metadata's, taken");
+            // An edit holding nothing but what reading the fold made of it is read again
+            // from the fold on the decode's context, as the history will read it.
+            if history::as_read_only(photo) {
+                photo.edit = photo.history.stepped().clone();
+            }
+            photo.options = listed_options(&self.tools, &metadata.image);
+            photo.rows = photo_rows(&self.tools, &metadata.image);
+            photo.image = metadata.image;
+            photo.photo.width = photo.image.width;
+            photo.photo.height = photo.image.height;
+            *photo.photo.image = photo.image.clone();
+            // Clamped again to the ranges the decode's context gives and redrawn, as an
+            // opened edit is; one open for viewing only redrawn alone.
+            photo.history.set_reader(&self.tools, &photo.image);
+            if photo.view_only.is_none() {
+                history::as_read(&mut photo.edit, &self.tools, &photo.image);
+            } else {
+                photo.edit.redraw(&self.tools, &photo.image);
+            }
+            // darktable's panel memory as the photo loads on the decode's context, then
+            // as it is drawn, so a memory not set takes the decode's defaults.
+            photo.remember(&self.tools, Moment::Opened, None);
+            photo.remember(&self.tools, Moment::Redrawn, None);
+            // Its steps described on the new context; a value clamped is a change not yet a
+            // step.
+            photo.history.describe_anew();
+            events.push(Event::Opened(photo.photo.clone()));
+        }
+        photo.sensor = input.desc();
+        photo.shot = metadata.shot;
+        // The orientation it goes live in, the decode's own where it differs: no turn.
+        photo.oriented = photo.orientation();
+        photo.input = Some(input);
+        self.opening = None;
+        self.count_raw_histogram(events);
+        let Some(photo) = &mut self.open else {
+            return Ok(());
+        };
+        let values = photo.values(self.operations, &self.tools, self.applied);
+        let facts = events.len();
+        events.push(Event::Values(values));
+        events.extend(self.history_event());
+        // The decode's image context may size the photo otherwise than its metadata.
+        events.extend(self.view_event());
+        // A `View` sent while the photo opened is answered by its first frame.
+        let rendered = self.render(started, false, events);
+        self.answer_view(&rendered, events, facts);
+        match rendered {
+            Ok(Some(frame)) => events.push(Event::Frame(frame)),
+            Ok(None) => {}
+            Err(error) => events.push(Event::Failed(error)),
+        }
+        // A photo opened with no edit: its thumbnail waits for a dwell from its first frame
+        // drawn, this one or the first after a `Resize`.
+        let unedited = (self.open.as_ref())
+            .is_some_and(|open| open.thumbnail_through.is_none() && self.renders_unedited(open));
+        if let Some(open) = &mut self.open {
+            open.unedited = unedited;
+        }
+        let at = started.elapsed().as_secs_f64() * 1e3;
+        tracing::debug!(target: "perf", "open {name}: live, at {at:.0} ms");
+        Ok(())
+    }
 }
 
 /// A test's synthetic raws, read as files are: the engine's tests', and its clients' through
