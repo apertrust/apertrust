@@ -927,10 +927,6 @@ struct Shell {
     /// answered in one order ([`Ask::place`], [`App::answer`]).
     asked: Vec<Ask>,
     about: about::About,
-    /// Whether Open… ran, for the app to show the open dialog after the frame.
-    open: bool,
-    /// Whether Open Folder… ran, for the app to show the folder dialog after the frame.
-    open_folder: bool,
     /// The recents' paths as Open Recent last showed them, newest first: what a choice of
     /// its item at a place opens, though the list has changed since ([`Shell::show_recents`]).
     menu_recents: Vec<PathBuf>,
@@ -947,12 +943,6 @@ struct Shell {
     /// The folders the user opened (true) or closed (false) in Collections' tree, for this
     /// run: neither a folder chosen in the tree nor a way in changes them.
     tree: BTreeMap<PathBuf, bool>,
-    /// The missing recent Locate… asked about, for the folder dialog after the frame.
-    locate: Option<PathBuf>,
-    /// Where the Import tool asked for the system's folder chooser since the last frame,
-    /// for its Folder: Folder with its variables filled in, empty where its pattern does not
-    /// read.
-    import_folder: Option<String>,
     /// The recent folders that could not be opened when tried this run, and why.
     missing: BTreeMap<PathBuf, String>,
     /// Whether the photos references were measured on are still there (decision 88).
@@ -1137,15 +1127,11 @@ impl Shell {
             viewer: settings.viewer,
             asked: Vec::new(),
             about: about::About::default(),
-            open: false,
-            open_folder: false,
             menu_recents: Vec::new(),
             leaving: false,
             recents: Recents::nowhere(),
             collections_shown: false,
             tree: BTreeMap::new(),
-            locate: None,
-            import_folder: None,
             missing: BTreeMap::new(),
             references: pickers::ReferencePhotos::new(),
             export: settings.export.clone(),
@@ -1387,8 +1373,8 @@ impl Shell {
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),
             Intent::Settings => self.ask(Ask::Settings),
-            Intent::Open => self.open = true,
-            Intent::OpenFolder => self.open_folder = true,
+            Intent::Open => self.ask(Ask::Open),
+            Intent::OpenFolder => self.ask(Ask::OpenFolder),
             // The folder its item showed, though the list has changed since.
             Intent::OpenRecent(place) => {
                 if let Some(path) = self.menu_recents.get(place) {
@@ -3850,6 +3836,7 @@ impl App {
                 let dialogs = &mut self.dialogs;
                 self.quit_again |= alerts::ask_quit(alerts, dialogs, quit, running, edit, ctx);
             }
+            // What the action asked of the app; a dialog of the frame's end waits for it.
             for ask in self.shell.take_asked() {
                 self.answer(ask, ctx);
             }
@@ -3870,8 +3857,15 @@ impl App {
     }
 
     /// Answers what an action or a widget asked of the app ([`Ask`]), each in its own way,
-    /// in the order [`Shell::take_asked`] hands them in.
-    fn answer(&mut self, ask: Ask, ctx: &egui::Context) {
+    /// in the order the shell hands them in ([`Shell::take_asked`], [`Shell::take_ask`]):
+    /// those after an action are carried out, and those of the frame's end return the
+    /// dialog they open over the window ([`App::finish_frame`]); the Import tool's Folder
+    /// starts looking for its folder, whose chooser opens a later frame.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each ask answered here by name (decision 119)"
+    )]
+    fn answer(&mut self, ask: Ask, ctx: &egui::Context) -> Option<dialogs::Pick> {
         match ask {
             Ask::Settings => {
                 let shown = (&self.storage_shown, &self.hardware);
@@ -3918,7 +3912,18 @@ impl App {
                 let window = log_window::Window::new(self.kept.clone(), size);
                 self.dialogs.open_log(window, place.position, ctx);
             }
+            Ask::Open => return Some(dialogs::Pick::Files),
+            Ask::OpenFolder => return Some(dialogs::Pick::Folder),
+            // Asked under the main window or the start window: its chooser opens a later
+            // frame, once the disk has said what of Folder is there.
+            Ask::ImportFolder(start) => {
+                self.import_folder
+                    .start(start, self.places.home.clone(), ctx);
+                self.import_asker = Some(std::rc::Rc::clone(&self.task_open));
+            }
+            Ask::Locate(path) => return Some(dialogs::Pick::Locate(path)),
         }
+        None
     }
 
     /// Places the window's buttons in the Toolbar, `height` points tall, where it is the
@@ -4284,9 +4289,9 @@ impl App {
             // An ask comes each frame a folder waits for its listing, and needs no frame.
             repaint |= !matches!(action, library::Action::Ask(_));
             match action {
-                library::Action::OpenFolder => self.shell.open_folder = true,
+                library::Action::OpenFolder => self.shell.ask(Ask::OpenFolder),
                 library::Action::Import => self.run_actions([ActionId::IMPORT], ctx, &[]),
-                library::Action::OpenFiles => self.shell.open = true,
+                library::Action::OpenFiles => self.shell.ask(Ask::Open),
                 // A field's draft goes to its photos before another folder leaves them.
                 library::Action::Open(path) => {
                     self.send_drafts(ctx);
@@ -4313,7 +4318,7 @@ impl App {
                 library::Action::Reveal(path) => reveal::reveal(&reveal::Reveal::Folder(path)),
                 library::Action::ShowInFolder(path) => reveal::reveal(&reveal::Reveal::File(path)),
                 library::Action::Remove(path) => self.shell.forget_recent(&path),
-                library::Action::Locate(path) => self.shell.locate = Some(path),
+                library::Action::Locate(path) => self.shell.ask(Ask::Locate(path)),
                 // Open Recent's Clear Menu, run as its item runs, on the list as it stands.
                 library::Action::ClearRecents => {
                     self.shell.show_recents(ctx);
@@ -4765,26 +4770,19 @@ impl App {
         let state = self.state(ctx);
         self.shell.open_menu(ctx, &state);
         // Open…'s, Open Folder…'s and the Export tool's folder button's dialog, over the
-        // window; what is chosen opens a later frame, or becomes the export's path.
-        let open = if std::mem::take(&mut self.shell.open) {
-            Some(dialogs::Pick::Files)
-        } else if std::mem::take(&mut self.shell.open_folder) {
-            Some(dialogs::Pick::Folder)
-        } else {
-            None
-        };
+        // window; what is chosen opens a later frame, or becomes the export's path. Open…
+        // asked with Open Folder… opens first, the other waiting for a later frame.
+        let open = (self.shell)
+            .take_ask(|ask| matches!(ask, Ask::Open | Ask::OpenFolder))
+            .and_then(|ask| self.answer(ask, ctx));
         // The folder button's look is kept until its dialog can ask: no modal dialog or alert
         // up (`state.modal`), as drops and Open With wait, and Open… and Open Folder… first.
         let destination = (open.is_none() && !state.modal)
             .then(|| self.export_folder.looked())
             .flatten();
-        // The Import window's Folder button, asked under the main window or the start
-        // window: its chooser opens a later frame, once the disk has said what of Folder is
-        // there.
-        if let Some(start) = self.shell.import_folder.take() {
-            self.import_folder
-                .start(start, self.places.home.clone(), ctx);
-            self.import_asker = Some(std::rc::Rc::clone(&self.task_open));
+        // The Import window's Folder button.
+        if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::ImportFolder(_))) {
+            self.answer(ask, ctx);
         }
         // The Import tool's, over its window, at Folder where it is there; none where the
         // window that asked has gone meanwhile.
@@ -4799,7 +4797,11 @@ impl App {
             .or_else(|| {
                 (destination.as_ref()).map(|look| dialogs::Pick::Destination(look.file.clone()))
             })
-            .or_else(|| self.shell.locate.take().map(dialogs::Pick::Locate))
+            // Locate…'s, where no other dialog opens: else it waits for a later frame.
+            .or_else(|| {
+                let locate = self.shell.take_ask(|ask| matches!(ask, Ask::Locate(_)));
+                locate.and_then(|ask| self.answer(ask, ctx))
+            })
             .or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
         let (photo, pictures) = (&self.mirror.photo, self.pictures.as_deref());
         let shown = self.mirror.folder.shown();

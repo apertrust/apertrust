@@ -190,7 +190,8 @@ impl Shell {
             task::Asked::Started(number) => self.note_started(number, jobs),
             task::Asked::ChooseFolder(start) => {
                 let start = start.as_deref().map(Path::display);
-                self.import_folder = Some(start.map(|s| s.to_string()).unwrap_or_default());
+                let start = start.map(|s| s.to_string()).unwrap_or_default();
+                self.ask(Ask::ImportFolder(start));
             }
             task::Asked::Sized(size) => {
                 self.import_window.size = Some([size.x.round(), size.y.round()]);

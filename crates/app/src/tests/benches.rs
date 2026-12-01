@@ -1172,12 +1172,18 @@ pub(super) fn bench_in(
                 }
                 let state = bench.state(&ctx);
                 bench.shell.open_menu(&ctx, &state);
-                let asked = if std::mem::take(&mut bench.shell.open) {
+                // The dialog asked for, one a frame, as `App::finish_frame` opens it.
+                let shell = &mut bench.shell;
+                let asked = if (shell.take_ask(|ask| matches!(ask, Ask::Open))).is_some() {
                     Some(dialogs::Pick::Files)
-                } else if std::mem::take(&mut bench.shell.open_folder) {
+                } else if (shell.take_ask(|ask| matches!(ask, Ask::OpenFolder))).is_some() {
                     Some(dialogs::Pick::Folder)
+                } else if let Some(Ask::Locate(path)) =
+                    shell.take_ask(|ask| matches!(ask, Ask::Locate(_)))
+                {
+                    Some(dialogs::Pick::Locate(path))
                 } else {
-                    bench.shell.locate.take().map(dialogs::Pick::Locate)
+                    None
                 };
                 let pictures = || Some(PathBuf::from("Pictures"));
                 // The app's own start and answer, `App` needing a session and a GPU.
