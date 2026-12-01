@@ -87,6 +87,43 @@ pub(super) struct Viewport {
     pub(super) failing: BTreeSet<&'static str>,
 }
 
+/// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
+/// counted after a failure where the edit as shown reads it, the frame shown renders
+/// automatic mode as manual mode until a frame goes out.
+#[derive(Default)]
+pub(super) struct Histogram {
+    /// Whether counting the raw's histogram failed, reported once for the photo.
+    pub(super) failed: bool,
+    /// Whether the frame shown renders automatic mode as manual mode, the histogram
+    /// counted since after a failure.
+    pub(super) stale_frame: bool,
+    /// The turns that tried to render a stale frame and published none.
+    pub(super) stale_tries: u32,
+}
+
+impl Histogram {
+    /// After a refresh's `events`, as published: a stale frame is fresh once the refresh's
+    /// frame went out, and stays stale for the next turn where none did, as after a GPU
+    /// error the guard dropped it, at most [`STALE_FRAME_TRIES`] turns, then left as it is,
+    /// said once.
+    fn settle(&mut self, events: &[Event]) {
+        if !self.stale_frame {
+            return;
+        }
+        if events.iter().any(|event| matches!(event, Event::Frame(_))) {
+            self.stale_frame = false;
+            self.stale_tries = 0;
+            return;
+        }
+        self.stale_tries += 1;
+        if self.stale_tries >= STALE_FRAME_TRIES {
+            tracing::error!(target: "pipe", "the frame stays at manual mode's exposure: rendering it with the raw's histogram failed {STALE_FRAME_TRIES} times");
+            self.stale_frame = false;
+            self.stale_tries = 0;
+        }
+    }
+}
+
 impl Engine {
     /// How long the engine thread may wait before a stale frame is tried again, while one
     /// is (decision 87); `None` otherwise.
@@ -279,8 +316,8 @@ impl Engine {
         let error = match (counted, gpu_error) {
             (Ok(Some(histogram)), None) => {
                 open.image.raw_histogram = Some(histogram);
-                let failed = std::mem::take(&mut open.histogram_failed);
-                open.stale_frame |= failed && shown_reads;
+                let failed = std::mem::take(&mut open.histogram.failed);
+                open.histogram.stale_frame |= failed && shown_reads;
                 // A thumbnail that waited for it is planned at the next tick.
                 let path = open.sidecar.path.with_extension("");
                 self.thumbnails.rendered.due(&path);
@@ -290,11 +327,11 @@ impl Engine {
             (_, Some(error)) => SessionError::Gpu(error),
             (Err(error), None) => error.into(),
         };
-        if open.histogram_failed {
+        if open.histogram.failed {
             tracing::debug!(target: "pipe", "the raw's histogram, again: {error}");
         } else {
             tracing::error!(target: "pipe", "the raw's histogram: {error}");
-            open.histogram_failed = true;
+            open.histogram.failed = true;
             events.push(Event::Failed(error));
         }
     }
@@ -332,30 +369,14 @@ impl Engine {
     /// Whether the frame shown renders automatic mode as manual mode, the raw's histogram
     /// counted since after a failure (decision 87): the turn renders it again.
     pub(super) fn stale(&self) -> bool {
-        self.open.as_ref().is_some_and(|open| open.stale_frame)
+        (self.open.as_ref()).is_some_and(|open| open.histogram.stale_frame)
     }
 
-    /// After a refresh's `events`, as published: a stale frame is fresh once the refresh's
-    /// frame went out, and stays stale for the next turn where none did, as after a GPU
-    /// error the guard dropped it, at most [`STALE_FRAME_TRIES`] turns, then left as it is,
-    /// said once (decision 87).
+    /// After a refresh's `events`, as published, the open photo's stale frame settled
+    /// ([`Histogram::settle`], decision 87).
     pub(super) fn settle_stale_frame(&mut self, events: &[Event]) {
-        let Some(open) = &mut self.open else {
-            return;
-        };
-        if !open.stale_frame {
-            return;
-        }
-        if events.iter().any(|event| matches!(event, Event::Frame(_))) {
-            open.stale_frame = false;
-            open.stale_tries = 0;
-            return;
-        }
-        open.stale_tries += 1;
-        if open.stale_tries >= STALE_FRAME_TRIES {
-            tracing::error!(target: "pipe", "the frame stays at manual mode's exposure: rendering it with the raw's histogram failed {STALE_FRAME_TRIES} times");
-            open.stale_frame = false;
-            open.stale_tries = 0;
+        if let Some(open) = &mut self.open {
+            open.histogram.settle(events);
         }
     }
 

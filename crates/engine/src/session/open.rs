@@ -1002,9 +1002,7 @@ impl Engine {
             history,
             memories: BTreeMap::new(),
             hidden: BTreeSet::new(),
-            histogram_failed: false,
-            stale_frame: false,
-            stale_tries: 0,
+            histogram: render::Histogram::default(),
         });
         // darktable's panel memory as the photo loads, then as it is first drawn.
         if let Some(open) = &mut self.open {

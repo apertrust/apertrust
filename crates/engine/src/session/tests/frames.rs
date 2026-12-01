@@ -292,7 +292,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
             .iter()
             .any(|e| matches!(e, Event::Values(_) | Event::Frame(_)))
     );
-    driven.engine.open.as_mut().unwrap().stale_frame = true;
+    driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
     let events = driven.engine.turn(Vec::new(), None);
     assert!(failures(&events).is_empty(), "{events:?}");
     let computed = values(&events).tools[0].computed[0].value;
@@ -304,7 +304,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     // A GPU error rendering it: reported, the photo open, the frame still stale; the
     // next turn, healthy, publishes it.
     driven.engine.seams.poison = Some(Poison::Always);
-    driven.engine.open.as_mut().unwrap().stale_frame = true;
+    driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
     let events = driven.engine.turn(Vec::new(), None);
     assert!(
         matches!(failures(&events)[..], [SessionError::Gpu(_)]),
@@ -320,7 +320,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     // A frame the turn published before its refresh, as a batch's, or a newer
     // sidecar's after it recovered the histogram, proves nothing: the refresh failing,
     // the frame stays stale, and the thread wakes to try again.
-    driven.engine.open.as_mut().unwrap().stale_frame = true;
+    driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
     assert_eq!(driven.engine.stale_wait(), Some(STALE_FRAME_RETRY));
     driven.engine.seams.poison_refresh = true;
     let batch = vec![(
@@ -350,7 +350,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     assert_eq!(driven.engine.stale_wait(), None);
     // Failing every time: tried STALE_FRAME_TRIES turns, then left.
     driven.engine.seams.poison = Some(Poison::Always);
-    driven.engine.open.as_mut().unwrap().stale_frame = true;
+    driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
     for turn in 1..=STALE_FRAME_TRIES {
         let events = driven.engine.turn(Vec::new(), None);
         assert!(
