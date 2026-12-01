@@ -173,7 +173,7 @@ impl Platform for Standing {
         false
     }
 
-    fn reduce_motion(&self) -> bool {
-        false
+    fn motion(&self) -> fn() -> bool {
+        || false
     }
 }

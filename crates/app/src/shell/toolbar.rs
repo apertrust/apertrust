@@ -42,6 +42,10 @@ pub(crate) struct CustomiseMode {
     pub(crate) draft: Option<customise::CustomiseToolbar>,
     /// Where the customise menu open adds an item, by its place in the draft.
     pub(crate) adding_at: usize,
+    /// How the platform reads the system's preference for less motion
+    /// (`Platform::motion`), read as the mode starts; none in a shell no app made, which
+    /// never asks for less.
+    pub(crate) reduce_motion: Option<fn() -> bool>,
 }
 
 /// The Toolbar's actions that go under » last as it narrows, after the status words; a
@@ -428,7 +432,7 @@ impl Shell {
             self.toolbar_labels,
             item,
             ctx.input(|i| i.time),
-            apertrust_display::reduce_motion(),
+            self.customising.reduce_motion.is_some_and(|read| read()),
         );
         let words = translator(ctx);
         let mut args = apertrust_ui::i18n::Args::new();
