@@ -28,6 +28,7 @@ pub mod import;
 pub mod jobs;
 pub mod metadata;
 pub mod mirror;
+pub mod opening;
 pub mod presets;
 pub mod restart;
 pub mod scopes;

@@ -15,6 +15,9 @@ crates/app/src/window/**
 packaging/**
 
 # Paths, files and folders.
+crates/app/src/opening.rs
+crates/app/src/opening/**
+crates/app/src/testing/opening.rs
 crates/base/src/cache/**
 crates/base/src/fs.rs
 crates/base/src/fs/**

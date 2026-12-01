@@ -17,8 +17,12 @@
 //! The app's tests, by what they test, beside the harnesses they share (`benches`).
 
 use super::*;
-use crate::mirror::{Shown, reported, show};
+use crate::mirror::{reported, show};
+use crate::opening::{choose_folder, fit_view, open_folder, open_listed};
 use crate::testing::dialog_host::FakeHost;
+use crate::testing::opening::{
+    any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
+};
 use crate::viewer::{
     area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
@@ -26,6 +30,7 @@ use crate::viewer::{
 };
 use crate::window::WindowControl;
 use apertrust_display::DoubleClick;
+use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
@@ -33,16 +38,15 @@ use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components::{Margin, PhotoFrame, Section, SliderRow, Toggle, ViewerBar};
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,
-    SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert,
-    any_zoom, apart, ask_export, ask_overwrite, asked_alerts, at_with_its_photo, bench, bench_in,
-    bench_with, closing, commanded, covered, default_enabled, default_tools, dialogged,
-    draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
-    export_again, export_command, exposure_slider, fitted, focused, focused_name, folder_opened,
-    frame, graph_says_in, kept, kept_last, kept_tab, last, listed, menu_line, menu_open, offs,
-    on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_shown, photo_values, pointer, press,
-    press_action, processing, recording, right_click_at, run_frame, send_job, sender,
+    SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
+    ask_export, ask_overwrite, asked_alerts, bench, bench_in, bench_with, closing, commanded,
+    covered, default_enabled, default_tools, dialogged, draws_no_photo, editing, editing_state,
+    effects_tab, empty_point, end_export, essentials, export_again, export_command,
+    exposure_slider, focused, focused_name, frame, graph_says_in, kept, kept_tab, menu_line,
+    menu_open, offs, on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_values, pointer,
+    press, press_action, processing, recording, right_click_at, run_frame, send_job,
     set_in_settings, show_toolbar, shown_id, side, spot_on, start_export, thumbnail, titles,
-    told_alone, tools_opened, tools_panel, tools_panel_in, turned, window, window_in, with_alerts,
+    tools_opened, tools_panel, tools_panel_in, turned, window, window_in, with_alerts,
     with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};

@@ -53,10 +53,11 @@ use apertrust_engine::session::library::EditState;
 use apertrust_engine::session::{Command, SelectionCommand};
 use apertrust_ui::components::BrowserAction;
 
+use crate::SendCommand;
 use crate::actions::Selectable;
 use crate::folder::{self, Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
-use crate::{SendCommand, open_listed};
+use crate::opening::open_listed;
 
 /// Does what `action` asks of the Browser's photos, `order` their paths in its sort, which
 /// its indices count; `alone` when they are photos opened alone. A click on empty space
