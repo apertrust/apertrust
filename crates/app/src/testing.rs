@@ -80,6 +80,18 @@ pub fn photograph<S>(
     }
 }
 
+/// The actions `requests` hold for Collections to carry out, Collections' and the Metadata
+/// tool's Show in Folder, as the app carries them out (`App::utility_asked`).
+pub fn collections(
+    requests: Vec<crate::tool_panel::utility::Request>,
+) -> Vec<crate::library::Action> {
+    let collections = |request| match request {
+        crate::tool_panel::utility::Request::Collections(action) => Some(action),
+        _ => None,
+    };
+    requests.into_iter().filter_map(collections).collect()
+}
+
 /// A log of its own, keeping `chosen`'s domains, and the dispatch that logs to it, with
 /// the guard that keeps other tests' logs out while it is held.
 pub fn kept(chosen: Option<&[Domain]>) -> (Kept, Dispatch, MutexGuard<'static, ()>) {

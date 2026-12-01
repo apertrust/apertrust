@@ -706,6 +706,9 @@ pub struct Export {
     before: Option<egui::Id>,
     /// Whether Ctrl+Return pressed Export this frame, as the button would be.
     keyed: bool,
+    /// Whether it was drawn in the Tools panel this frame, which asks for its preview
+    /// ([`Export::take_drawn`]).
+    drawn: bool,
 }
 
 /// The settings an Export preset's `settings` give over the defaults (decision 106),
@@ -782,8 +785,12 @@ impl UtilityTool for Export {
         drawn.asked.changed |= set;
         out.changes.extend(changes);
         out.presets.extend(drawn.preset.map(|item| (ID, item)));
-        out.export_summary |= drawn.toggle_summary;
-        out.export = Some(drawn.asked);
+        // Its Summary's state is the shell's, which told it what it shows ([`Export::set_shown`]).
+        if drawn.toggle_summary {
+            out.groups.push((ID, SUMMARY, !self.summary));
+        }
+        out.requests.push(utility::Request::Export(drawn.asked));
+        self.drawn = true;
     }
 
     /// Taken by [`Export::show`], which its [`UtilityTool::panel`] draws with.
@@ -1076,6 +1083,7 @@ impl Export {
             focus_button: false,
             before: None,
             keyed: false,
+            drawn: false,
         }
     }
 
@@ -1216,6 +1224,12 @@ impl Export {
     /// The settings as they stand.
     pub fn values(&self) -> &Values {
         &self.values
+    }
+
+    /// Whether it was drawn in the Tools panel since last asked, which asks for its preview
+    /// while it is open.
+    pub fn take_drawn(&mut self) -> bool {
+        std::mem::take(&mut self.drawn)
     }
 
     /// What the app tells it each frame before it is drawn: whether the Summary is open,

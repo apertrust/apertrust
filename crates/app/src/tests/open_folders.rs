@@ -336,7 +336,7 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                     );
                     let tool: &mut dyn tool_panel::utility::PanelTool = &mut collections;
                     tool.draw(ui, &mut cx, head, layout, false, &mut asked);
-                    actions.extend(asked.collections);
+                    actions.extend(crate::testing::collections(asked.requests));
                 });
                 for action in actions {
                     match action {

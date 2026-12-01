@@ -58,7 +58,7 @@ use crate::actions::ActionId;
 use crate::mirror::Mirror;
 use crate::presets::{self, Item as PresetItem, Line, Menu, Settings};
 use crate::tool_panel::header::{Head, Pressed};
-use crate::tool_panel::utility::{self, Asked, Context, UtilityTool, own_first};
+use crate::tool_panel::utility::{self, Asked, Context, Request, UtilityTool, own_first};
 use crate::{library, reveal};
 use apertrust_engine::session::facts::FieldSummary;
 use apertrust_engine::session::facts::{FactSummary, Summary};
@@ -297,6 +297,9 @@ pub struct Metadata {
     /// What Clear Metadata Fields… clears once its alert says yes: the photos and the
     /// fields, as it was asked.
     clearing: Option<Command>,
+    /// Whether it was drawn in the Tools panel this frame, which asks for several photos'
+    /// summary ([`Metadata::take_drawn`]).
+    drawn: bool,
 }
 
 impl Metadata {
@@ -315,6 +318,7 @@ impl Metadata {
             ran: Vec::new(),
             fields: fields::Fields::default(),
             clearing: None,
+            drawn: false,
         }
     }
 
@@ -591,6 +595,12 @@ impl Metadata {
     /// The rating's actions Rating's and Colour labels' marks asked for since, to run.
     pub fn take_ran(&mut self) -> Vec<ActionId> {
         std::mem::take(&mut self.ran)
+    }
+
+    /// Whether it was drawn in the Tools panel since last asked, which asks for several
+    /// photos' summary while it is open ([`Self::ask`]).
+    pub fn take_drawn(&mut self) -> bool {
+        std::mem::take(&mut self.drawn)
     }
 
     /// The `Summarise` went out as the command numbered `number`.
@@ -1244,7 +1254,7 @@ impl UtilityTool for Metadata {
     /// Drawn as every utility is, closed with a field still being edited sending its
     /// draft, and its stars and labels running the rating's actions, as the keys do.
     fn panel(&mut self, ui: &mut egui::Ui, cx: &mut Context<'_>, head: Head, out: &mut Asked) {
-        out.metadata_drawn = true;
+        self.drawn = true;
         // Closed with a field still being edited, as a reveal of another tool in its tab
         // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus
         // leave: its draft goes to its photos as that would send it (decision 110).
@@ -1258,7 +1268,7 @@ impl UtilityTool for Metadata {
     /// Clear Metadata Fields… asks first; Copy Information and Copy Coordinates copy.
     fn pressed(&mut self, pressed: Pressed, cx: &Context<'_>, out: &mut Asked) {
         match pressed {
-            Pressed::Own(id) if id == CLEAR_FIELDS => out.clear_metadata = true,
+            Pressed::Own(id) if id == CLEAR_FIELDS => out.requests.push(Request::ClearMetadata),
             Pressed::Own(id) => out.copied = self.copied(&id, cx),
             pressed => utility::pressed(&definition().tool, pressed, out),
         }
@@ -1276,7 +1286,8 @@ impl UtilityTool for Metadata {
 
     /// Show in Folder's, as Collections' are carried out.
     fn rows_asked(&mut self, actions: Vec<library::Action>, out: &mut Asked) {
-        out.collections.extend(actions);
+        out.requests
+            .extend(actions.into_iter().map(Request::Collections));
     }
 
     /// Rating and Colour labels in Basic, enabled while the rating's actions can run, a click

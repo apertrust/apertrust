@@ -425,7 +425,9 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
             scene.tool.apply_item(&scene.folder, &item);
         }
         scene.copied.extend(out.copied);
-        scene.actions.extend(out.collections);
+        scene
+            .actions
+            .extend(crate::testing::collections(out.requests));
         scene.ran.extend(out.run);
         // Each a change the save state waits a write for, as `App::send_edit` sends it.
         for command in commands {

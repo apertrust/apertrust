@@ -39,7 +39,7 @@ use crate::format::{home_relative, last_part};
 use crate::recents::OpenKind;
 use crate::reveal;
 use crate::tool_panel::header::Pressed;
-use crate::tool_panel::utility::{Asked, Context, UtilityTool, own_first};
+use crate::tool_panel::utility::{Asked, Context, Request, UtilityTool, own_first};
 
 /// Collections' id (decision 73), by which settings keep whether its section is open, and
 /// under which they keep its groups.
@@ -320,12 +320,15 @@ impl UtilityTool for Collections<'_> {
     fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
         match pressed {
             Pressed::Run(id) => out.run.push(id),
-            pressed => out.collections.extend(self::pressed(self, &pressed)),
+            pressed => out
+                .requests
+                .extend(self::pressed(self, &pressed).map(Request::Collections)),
         }
     }
 
     fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
-        out.collections.extend(actions);
+        out.requests
+            .extend(actions.into_iter().map(Request::Collections));
     }
 }
 
