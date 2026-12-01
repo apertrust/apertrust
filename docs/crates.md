@@ -136,7 +136,7 @@ Decision 99, [engine.md](engine.md#the-zoomed-view), in seven steps, all built:
 
 `session` is an editing session on the engine thread: one photo, its edit and the viewport pipe. `Session::start` takes the memory budget, and every photo of the session is planned within it, and the disk cache, if any ([The cache](#the-cache)).
 
-- `session.rs`: `Engine`, the engine thread's state, and `Open`, the photo open, with the turn: `apply_batch`, `apply_command` and the plumbing they share. Each concept's `impl Engine` is in a module of its own beside it (decision 119):
+- `session.rs`: `Engine`, the engine thread's state, and `Open`, the photo open, with the turn: `apply_batch`, its commands' arms gathering what they leave to its end in a `Turn` (`Turn::merge` of an `Effect`, `merge_picker`, and `Engine::leave_photo` where the active photo changes), `apply_command` and the plumbing they share. Each concept's `impl Engine` is in a module of its own beside it (decision 119):
   - `session/open.rs`: a photo opening in stages (decision 77);
   - `session/render.rs`: the live frame, the raw's histogram and a stale frame rendered again, and the fitted frame following the detail (decisions 12, 87, 99 and 112);
   - `session/view.rs`: the view, its placement on the photo and the detail's region (decision 99);

@@ -962,6 +962,93 @@ struct Effect {
     wrote: Vec<crate::history::Wrote>,
 }
 
+/// What a turn's commands leave to its end ([`Engine::apply_batch`]): the open photo as the
+/// turn began, which its facts are told against, and what the commands asked of the end.
+#[derive(Debug)]
+struct Turn {
+    /// The open photo's rating as the turn began, which a `Rated` is told against.
+    rating: Option<(PathBuf, Rating)>,
+    /// What the open photo's `Metadata` told as the turn began.
+    beside: Option<MetadataState>,
+    /// Whether the values are reported: after every change asked for, failed or not, so a
+    /// client's own value is replaced by the engine's either way.
+    values: bool,
+    /// Whether the image may have changed: the frame is rendered.
+    render: bool,
+    /// Whether a change completed: the edit is saved.
+    save: bool,
+    /// Whether a cancel put the edit back or left it as it was.
+    cancelled: bool,
+    /// Whether a command owed an answer, a tool picker's or a field's, has nothing to
+    /// write.
+    answer: bool,
+    /// Whether the scopes now count a graph the published frame was not counted for.
+    recount: bool,
+    /// Whether the active colour picker's region changed, to be measured on the frame.
+    resample: bool,
+    /// The turn's last `View`, by its number: its refusal is told where the frame stays at
+    /// Fit (decision 99).
+    viewed: Option<u64>,
+    /// Whether every command is a change of a gesture, as a drag sends them (decision 99).
+    gesture_only: bool,
+    /// Whether the turn published a frame, which the colour picker measured as it did.
+    published: bool,
+}
+
+impl Turn {
+    /// A turn beginning on the open photo whose rating and `Metadata` are `rating` and
+    /// `beside`.
+    fn new(rating: Option<(PathBuf, Rating)>, beside: Option<MetadataState>) -> Self {
+        Turn {
+            rating,
+            beside,
+            values: false,
+            render: false,
+            save: false,
+            cancelled: false,
+            answer: false,
+            recount: false,
+            resample: false,
+            viewed: None,
+            gesture_only: true,
+            published: false,
+        }
+    }
+
+    /// What a command did to the open photo's edit, taken in.
+    fn merge(&mut self, effect: Effect) {
+        self.render |= effect.render;
+        self.save |= effect.save;
+        self.cancelled |= effect.cancelled;
+    }
+
+    /// What a picker's command did, taken in.
+    fn merge_picker(&mut self, effect: &pickers::PickerEffect) {
+        self.resample |= effect.moved;
+        self.values |= effect.values;
+        self.render |= effect.render;
+        self.save |= effect.save;
+        self.answer |= effect.answer;
+    }
+
+    /// A field's command on the active photo done: saved where it `changed` a field, else
+    /// answered as written, so a client waiting for its write stops waiting.
+    fn fields_set(&mut self, changed: bool) {
+        match changed {
+            true => self.save = true,
+            false => self.answer = true,
+        }
+    }
+
+    /// The active photo changed: what the turn's commands asked of the photo before it is
+    /// dropped with it.
+    fn photo_changed(&mut self) {
+        (self.values, self.render, self.save, self.cancelled) = (false, false, false, false);
+        self.answer = false;
+        self.resample = false;
+    }
+}
+
 impl Engine {
     /// The engine, planning within `view`'s budget, and an event for each tool it
     /// leaves out.
@@ -1384,7 +1471,7 @@ impl Engine {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "one turn of the engine; #891 gives it one rule for the photos a command reaches and a turn accumulator"
+        reason = "one turn of the engine: an arm per command on its `Turn`, the classifier kept whole, then the turn's end"
     )]
     #[deny(
         clippy::wildcard_enum_match_arm,
@@ -1395,30 +1482,11 @@ impl Engine {
             return Vec::new();
         };
         let mut events = Vec::new();
-        let (mut values, mut render, mut save, mut cancelled) = (false, false, false, false);
-        // The open photo's rating as the batch began, and whether a `Rate` changed the
-        // undo records, which a `History` then tells.
-        let rating = self.open_rating();
-        let beside = self.open_beside();
-        let mut rated = false;
-        // Whether a tool picker's command owed an answer has nothing to write.
-        let mut answer = false;
-        // Whether the scopes now count a graph the published frame was not counted for.
-        let mut recount = false;
-        // Whether the active colour picker's region changed, to be measured on the frame.
-        let mut resample = false;
-        // The batch's last `View`, by its number: its refusal is told where the frame
-        // stays at Fit (decision 99).
-        let mut viewed = None;
-        // Whether every command is a change of a gesture, as a drag sends them (decision
-        // 99).
-        let mut gesture_only = true;
+        let mut turn = Turn::new(self.open_rating(), self.open_beside());
         for (at, command) in batch {
             self.applied += 1;
-            gesture_only &= history::gesture_of(&command).is_some();
-            // Values follow every change asked for, failed or not, so a client's own
-            // value is replaced by the engine's either way.
-            values |= on_edit(&command);
+            turn.gesture_only &= history::gesture_of(&command).is_some();
+            turn.values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
             // colour picker on turns off as its tool changes.
             #[expect(
@@ -1444,35 +1512,23 @@ impl Engine {
                 .flatten();
             let result = match command {
                 Command::Open(path) => {
-                    // Its number, which its `Opened` or its failure carries. What was
-                    // asked for the photo before it is gone with it, its picker turned
-                    // off.
-                    self.picker_off(&mut events);
-                    self.pickers.forget_photo();
-                    // Selected alone, unless it is selected already.
+                    // Its number, which its `Opened` or its failure carries.
                     let active = self.active().map(Path::to_owned);
+                    self.leave_photo(&mut turn, &mut events);
+                    // Selected alone, unless it is selected already.
                     self.selection.opening(&path, active.as_deref());
-                    events.extend(self.rated_closing(&rating));
                     events.extend(self.open(path, self.applied, at));
-                    (values, render, save, cancelled) = (false, false, false, false);
-                    answer = false;
-                    resample = false;
                     Ok(())
                 }
                 // Its edit is saved and the photo dropped: nothing more is said of it but
                 // its picker turning off and a rating the turn changed.
                 Command::Close => {
-                    self.picker_off(&mut events);
-                    self.pickers.forget_photo();
-                    events.extend(self.rated_closing(&rating));
+                    self.leave_photo(&mut turn, &mut events);
                     events.extend(self.close_saving());
-                    (values, render, save, cancelled) = (false, false, false, false);
-                    answer = false;
-                    resample = false;
                     Ok(())
                 }
                 Command::Resize { width, height } => {
-                    render |= self.size != Some((width, height));
+                    turn.render |= self.size != Some((width, height));
                     self.size = Some((width, height));
                     self.tell_live_frame();
                     Ok(())
@@ -1484,12 +1540,12 @@ impl Engine {
                 Command::View(view) => {
                     self.follow_turn();
                     self.view = view.normalized();
-                    viewed = Some(self.applied);
+                    turn.viewed = Some(self.applied);
                     self.view_asked = Some(self.applied);
                     Ok(())
                 }
                 Command::Scopes(graphs) => {
-                    recount |= match (graphs, self.graphs) {
+                    turn.recount |= match (graphs, self.graphs) {
                         (Some(asked), Some(counted)) => asked.adds_to(counted),
                         (asked, _) => asked.is_some(),
                     };
@@ -1498,15 +1554,11 @@ impl Engine {
                 }
                 // View state: its values say so, and the frame shows it.
                 Command::Hide { tool, hidden } => self.hide(&tool, hidden).map(|changed| {
-                    values |= changed;
-                    render |= changed;
+                    turn.values |= changed;
+                    turn.render |= changed;
                 }),
                 Command::Picker(command) => self.picker(command, &mut events).map(|effect| {
-                    resample |= effect.moved;
-                    values |= effect.values;
-                    render |= effect.render;
-                    save |= effect.save;
-                    answer |= effect.answer;
+                    turn.merge_picker(&effect);
                     // What a picker wrote, saved: a step of source Auto, as the log the
                     // writer is handed holds only steps.
                     if effect.save {
@@ -1524,10 +1576,10 @@ impl Engine {
                     Ok(())
                 }
                 // A batch on several photos taken back from any photo (decision 109).
-                Command::UndoBatch { batch } => self.undo_batch(batch, &mut events).map(|effect| {
-                    render |= effect.render;
-                    save |= effect.save;
-                }),
+                Command::UndoBatch { batch } => {
+                    let undone = self.undo_batch(batch, &mut events);
+                    undone.map(|effect| turn.merge(effect))
+                }
                 // A style, or a copied edit, on several photos (decision 109): an earlier
                 // batch still to reach the active photo applied to it first.
                 Command::ApplyStyle {
@@ -1541,10 +1593,8 @@ impl Engine {
                         applied: styles::Applied::Style { name, file, mode },
                         tools,
                     };
-                    self.style_batch(style, photos, &mut events).map(|effect| {
-                        render |= effect.render;
-                        save |= effect.save;
-                    })
+                    let applied = self.style_batch(style, photos, &mut events);
+                    applied.map(|effect| turn.merge(effect))
                 }
                 Command::ApplyEdit {
                     from,
@@ -1555,10 +1605,8 @@ impl Engine {
                         applied: styles::Applied::Copied { from },
                         tools,
                     };
-                    self.style_batch(edit, photos, &mut events).map(|effect| {
-                        render |= effect.render;
-                        save |= effect.save;
-                    })
+                    let applied = self.style_batch(edit, photos, &mut events);
+                    applied.map(|effect| turn.merge(effect))
                 }
                 Command::PreviewExport {
                     photos,
@@ -1587,17 +1635,12 @@ impl Engine {
                         // Left out of the selection, the active photo closes, as by `Close`;
                         // the previous selection's opens as by `Open`, numbered so.
                         Ok(change @ (Active::Closes | Active::Opens(_))) => {
-                            self.picker_off(&mut events);
-                            self.pickers.forget_photo();
-                            events.extend(self.rated_closing(&rating));
+                            self.leave_photo(&mut turn, &mut events);
                             if let Active::Opens(path) = change {
                                 events.extend(self.open(path, self.applied, at));
                             } else {
                                 events.extend(self.close_saving());
                             }
-                            (values, render, save, cancelled) = (false, false, false, false);
-                            answer = false;
-                            resample = false;
                             Ok(())
                         }
                         Ok(Active::Stays) => Ok(()),
@@ -1609,8 +1652,7 @@ impl Engine {
                     // Earlier batches still to come on the active photo first, in the
                     // order sent (decision 109).
                     let caught = self.catch_up(None, &mut events);
-                    render |= caught.render;
-                    save |= caught.save;
+                    turn.merge(caught);
                     let rated_now = match self.route_photos(&photos) {
                         PhotoRoute::Unnamed | PhotoRoute::Active => {
                             self.rate(change, at).map(|_| Effect {
@@ -1622,11 +1664,7 @@ impl Engine {
                             self.batch_to(batch::Change::Rate(change), photos, &mut events)
                         }
                     };
-                    rated_now.map(|effect| {
-                        rated = true;
-                        render |= effect.render;
-                        save |= effect.save;
-                    })
+                    rated_now.map(|effect| turn.merge(effect))
                 }
                 Command::SetMetadata {
                     photos,
@@ -1637,36 +1675,30 @@ impl Engine {
                     // Earlier batches still to come on the active photo first, as a
                     // rating's.
                     let caught = self.catch_up(None, &mut events);
-                    (render, save) = (render | caught.render, save | caught.save);
+                    turn.merge(caught);
                     match self.route_photos(&photos) {
                         // One that changes nothing is answered as written, so a client
                         // waiting for its write stops waiting.
-                        PhotoRoute::Unnamed | PhotoRoute::Active => {
-                            self.set_metadata(&set, at).map(|changed| match changed {
-                                true => save = true,
-                                false => answer = true,
-                            })
-                        }
+                        PhotoRoute::Unnamed | PhotoRoute::Active => self
+                            .set_metadata(&set, at)
+                            .map(|changed| turn.fields_set(changed)),
                         // Refused whole before any photo is changed.
                         PhotoRoute::Batch { .. } => fields::wanted(None, &set).and_then(|_| {
                             let change = batch::Change::Metadata(set);
                             self.batch_to(change, photos, &mut events).map(|effect| {
-                                render |= effect.render;
-                                save |= effect.save;
                                 // The open photo left as it was is answered as written,
                                 // as above: the client waits for its write.
-                                answer |= !effect.save;
+                                turn.answer |= !effect.save;
+                                turn.merge(effect);
                             })
                         }),
                     }
                 }
                 Command::RenameCopy { name } => {
                     let caught = self.catch_up(None, &mut events);
-                    (render, save) = (render | caught.render, save | caught.save);
-                    self.rename_copy(&name, at).map(|changed| match changed {
-                        true => save = true,
-                        false => answer = true,
-                    })
+                    turn.merge(caught);
+                    self.rename_copy(&name, at)
+                        .map(|changed| turn.fields_set(changed))
                 }
                 Command::Test(command) => {
                     self.test_command(command);
@@ -1706,8 +1738,7 @@ impl Engine {
                     // 109).
                     if on_edit(&command) {
                         let caught = self.catch_up(None, &mut events);
-                        render |= caught.render;
-                        save |= caught.save;
+                        turn.merge(caught);
                     }
                     // Undo or Redo moving over a remembered batch on several photos moves it
                     // on its other photos too (decision 109).
@@ -1728,11 +1759,9 @@ impl Engine {
                     let crossing = (self.open.as_ref())
                         .zip(redo)
                         .and_then(|(open, redo)| Some((open.history.batch_moving(redo)?, redo)));
-                    let applied = self.apply_edit(command, at).map(|effect| {
-                        render |= effect.render;
-                        save |= effect.save;
-                        cancelled |= effect.cancelled;
-                    });
+                    let applied = self
+                        .apply_edit(command, at)
+                        .map(|effect| turn.merge(effect));
                     if let (Some((batch, redo)), Ok(())) = (crossing, &applied) {
                         self.batch_crossed(batch, redo, &mut events);
                     }
@@ -1771,11 +1800,11 @@ impl Engine {
         // Where the batch's commands' failures end and its facts begin: a `View`'s refusal,
         // which only its render finds, goes there.
         let facts = events.len();
-        if values {
+        if turn.values {
             self.count_raw_histogram(&mut events);
         }
         if let Some(open) = &mut self.open
-            && values
+            && turn.values
         {
             events.push(Event::Values(open.values(
                 self.operations,
@@ -1785,7 +1814,7 @@ impl Engine {
         }
         // The rating's facts first, so a client that takes the history through a rating it
         // sent as answering it already holds the rating (decision 110).
-        events.extend(self.rating_events(rating));
+        events.extend(self.rating_events(turn.rating));
         // Once a batch, after its values and before its frame: a rating's, or a batch on
         // several photos whose count changed, with none.
         events.extend(self.history_event());
@@ -1793,53 +1822,57 @@ impl Engine {
         // and before its frame.
         events.extend(self.view_event());
         let needs_save = self.needs_save();
-        if save && needs_save {
+        if turn.save && needs_save {
             self.save();
-        } else if cancelled && !needs_save || answer && !self.unsaved() {
+        } else if turn.cancelled && !needs_save || turn.answer && !self.unsaved() {
             // The writer has the edit a cancel put back or left as it was, or a pick's
             // completed command left as it was, and reports it saved without writing it,
             // unless its last write has failed by then, when it writes it again.
             self.save_held();
         }
         // After the write, which copies darktable's fields in with their clocks.
-        events.extend(self.metadata_events(beside));
-        // Whether the batch published a frame, which the colour picker measured as it did.
-        let mut published = false;
+        events.extend(self.metadata_events(turn.beside));
         // A view that moves the frame renders: to or from the detail, or the detail's
         // region elsewhere (decision 99). One the session cannot render past Fit renders
         // the fitted frame, and is refused.
-        render |= viewed.is_some() && self.zoom_wanted() != self.zoom_shown().map(Ok);
+        turn.render |= turn.viewed.is_some() && self.zoom_wanted() != self.zoom_shown().map(Ok);
         // A batch of a gesture's changes alone, the gesture still under way, renders the
         // fitted frame alone where its change would rerun a whole-image round of the detail;
         // any other batch renders a detail a drag left pending: the gesture's end, its
         // cancel or any other command (decision 99).
-        let dragging = gesture_only && (self.open.as_ref()).is_some_and(|o| o.gesture.is_some());
-        render |= !dragging && self.detail_pending();
+        let dragging =
+            turn.gesture_only && (self.open.as_ref()).is_some_and(|o| o.gesture.is_some());
+        turn.render |= !dragging && self.detail_pending();
         // A `View` of the frame shown, on a live photo, is answered as it is: nothing is
         // left for a later render to refuse it for.
-        if viewed.is_some() && !render && (self.open.as_ref()).is_some_and(|o| o.input.is_some()) {
+        if turn.viewed.is_some()
+            && !turn.render
+            && (self.open.as_ref()).is_some_and(|o| o.input.is_some())
+        {
             self.view_asked = None;
         }
-        if render {
+        if turn.render {
             let rendered = self.render(since, dragging, &mut events);
             self.answer_view(&rendered, &mut events, facts);
             match rendered {
                 Ok(Some(frame)) => {
-                    published = true;
+                    turn.published = true;
                     events.push(Event::Frame(frame));
                 }
                 Ok(None) => {}
                 Err(error) => events.push(Event::Failed(error)),
             }
-        } else if recount && let Some(display) = &self.display {
+        } else if turn.recount
+            && let Some(display) = &self.display
+        {
             // The frame shown, counted again for what it was not counted for.
             let buffer = display.buffers[display.published].clone();
             let (size, through) = ([display.size.0, display.size.1], display.through);
             self.count(&buffer, size, through, &mut events);
         }
         // Where the fitted frame follows the detail, its own frame samples it.
-        if resample
-            && !published
+        if turn.resample
+            && !turn.published
             && self.overview_behind.is_none()
             && let Some(display) = &self.display
         {
@@ -1853,6 +1886,16 @@ impl Engine {
         // a sample-only render after the frame.
         self.probe_alone(&mut events);
         events
+    }
+
+    /// The active photo changes in `turn`, by `Open`, `Close` or a selection that leaves it
+    /// out: its picker off, what was asked of the pickers for it forgotten, a rating the
+    /// turn changed told, and what the turn's commands asked of it dropped.
+    fn leave_photo(&mut self, turn: &mut Turn, events: &mut Vec<Event>) {
+        self.picker_off(events);
+        self.pickers.forget_photo();
+        events.extend(self.rated_closing(&turn.rating));
+        turn.photo_changed();
     }
 
     /// Whether `Hide` hides any tool of the open photo, while which a tool's picker measures
