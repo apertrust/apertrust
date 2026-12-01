@@ -1498,57 +1498,6 @@ impl Shell {
         }
     }
 
-    /// Chooses `cursor`, as its face, its line in its group's list or its key asks; a
-    /// picker cursor's picker turns on, unless it cannot turn on now, its cursor then never
-    /// chosen, and the cursor is chosen as it does (`docs/cursors.md`, A cursor;
-    /// [`App::follow_chosen_cursor`]). Its tool's section is neither opened nor scrolled to.
-    fn choose_cursor(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
-        let words = translator(ctx);
-        let cx = cursors::Context {
-            why: self.pick_why.as_deref(),
-            hidden: self.pick_hidden,
-            settings: &self.tool_settings,
-            photo: self.pick_photo.as_deref(),
-            words: &words,
-        };
-        if cursors::registry()
-            .entry(cursor)
-            .is_some_and(|entry| cursors::ready(entry, &cx).is_err())
-        {
-            return;
-        }
-        self.cursors.choose(cursor);
-    }
-
-    /// Follows the picker on as `mirror` shows it (decision 104; `docs/cursors.md`, A
-    /// cursor): its cursor chosen while it is on, whichever door turned it on, and Select,
-    /// or the cursor the person chose, as it turns off; screen readers hear it turn on and
-    /// off, with why where the person did not ask. A reason noted for a command the session
-    /// has answered with the picker still on goes.
-    fn follow_picker(&mut self, mirror: &Mirror, words: &Translator) {
-        let open = mirror.photo.open();
-        let (on, through) = (mirror.pickers.active(), mirror.pickers.through());
-        if let Some(turned) = self.cursors.follow(on, open, through) {
-            let text = cursors::turned_words(words, mirror.tools(), &turned, open, &mirror.values);
-            self.cursors.say_turned(text);
-        }
-        self.cursors.answered(mirror.values.through);
-    }
-
-    /// The cursors' well as this frame draws it (decision 104): the mode's cursors with
-    /// their words, keys and readiness; disabled while no photo is shown, `photo`.
-    fn well(&self, ctx: &egui::Context, photo: bool) -> cursors::Well {
-        let words = translator(ctx);
-        let cx = cursors::Context {
-            why: self.pick_why.as_deref(),
-            hidden: self.pick_hidden,
-            settings: &self.tool_settings,
-            photo: self.pick_photo.as_deref(),
-            words: &words,
-        };
-        cursors::Well::new(&self.cursors, &cx, &self.keymap, ctx.os(), photo)
-    }
-
     /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its
     /// command for the session. Keys, clicks and the menu button's menu's choices arrive
     /// here after the frame, the Mac's menus' choices before it (`App::logic`); `regions`
