@@ -752,7 +752,7 @@ pub(super) fn window(settings: &Settings, count: usize) -> Harness<'static, Wind
     window_in(settings, count, egui::vec2(1400.0, 900.0))
 }
 
-/// [`window`] `size` points in size.
+/// [`window()`] `size` points in size.
 pub(super) fn window_in(
     settings: &Settings,
     count: usize,

@@ -10,6 +10,8 @@
 
 # The window's platform code, and the packages.
 crates/display/**
+crates/app/src/window.rs
+crates/app/src/window/**
 packaging/**
 
 # Paths, files and folders.

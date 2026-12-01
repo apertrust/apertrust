@@ -618,8 +618,8 @@ fn every_package_names_the_app_by_one_id() {
     )));
     assert!(metainfo.contains(&format!("<icon type=\"stock\">{APP_ID}</icon>")));
     assert_eq!(program(false).app_id(), APP_ID, "the window's");
-    let main = read("crates/app/src/main.rs");
-    assert!(main.contains("const APP_ID: &str = apertrust_base::program!().app_id();"));
+    let window = read("crates/app/src/window.rs");
+    assert!(window.contains("const APP_ID: &str = apertrust_base::program!().app_id();"));
 }
 
 /// The files `tools/package.sh --nightly` gives Apertrust Nightly's identity.

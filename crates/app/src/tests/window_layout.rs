@@ -222,7 +222,7 @@ fn the_browser_bar_s_options_move_the_panel_and_each_place_keeps_its_lines() {
 }
 
 /// The window with the Tools panel at `panel` and the Browser at `browser`, 30 photos
-/// in it, as [`window`] lays it out.
+/// in it, as [`window()`] lays it out.
 fn placed(
     panel: ToolsPanelPosition,
     browser: BrowserPosition,
@@ -241,7 +241,7 @@ fn placed(
     harness
 }
 
-/// The Tools panel's edge's middle, as screen readers find it, in a [`window`].
+/// The Tools panel's edge's middle, as screen readers find it, in a [`window()`].
 fn window_panel_edge(harness: &Harness<'_, Window>) -> egui::Pos2 {
     let edge = harness.get_by_role_and_label(Role::Splitter, "Tools panel width");
     edge.rect().center()

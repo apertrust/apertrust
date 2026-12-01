@@ -24,6 +24,8 @@ use crate::viewer::{
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
     whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
 };
+use crate::window::WindowControl;
+use apertrust_display::DoubleClick;
 use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;

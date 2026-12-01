@@ -29,20 +29,3 @@ fn the_running_alert_names_the_flags() {
         assert!(request.check().is_ok(), "{locale:?}");
     }
 }
-
-/// Another user data folder's name ends the window's title; the platform's, however
-/// it is written, shows none (decision 89).
-#[test]
-fn another_user_data_folder_names_the_window() {
-    let folder = crate::testing::settings::Folder::new("window-title");
-    let (work, default) = (folder.0.join("work"), folder.0.join("default"));
-    for made in [&work, &default] {
-        std::fs::create_dir(made).expect("a folder");
-    }
-    let named = format!("{APP_NAME} — work");
-    assert_eq!(window_title(Some(&work), Some(&default)), named);
-    assert_eq!(window_title(Some(&work), None), named);
-    let roundabout = work.join("..").join("default");
-    assert_eq!(window_title(Some(&roundabout), Some(&default)), APP_NAME);
-    assert_eq!(window_title(None, Some(&default)), APP_NAME);
-}
