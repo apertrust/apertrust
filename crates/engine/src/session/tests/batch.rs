@@ -238,12 +238,12 @@ fn a_batch_cancelled_midway_keeps_the_photos_done_in_one_batch() {
     // it then hands over too late.
     for _ in 0..10 {
         let route = next_route(&mut driven);
-        driven.engine.routes.push(route);
+        driven.engine.batches.routes.push(route);
         driven.engine.take_routes();
     }
     let eleventh = next_route(&mut driven);
     driven.run([Command::CancelJob { job }]);
-    driven.engine.routes.push(eleventh);
+    driven.engine.batches.routes.push(eleventh);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended {
@@ -296,7 +296,7 @@ fn a_photo_opened_during_the_job_takes_the_batch_before_a_later_style() {
             Some(crate::history::Note::style("Cool film"))
         ]
     );
-    driven.engine.routes.push(first);
+    driven.engine.batches.routes.push(first);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended { changed, .. }) = ended(&heard) else {
@@ -326,7 +326,7 @@ fn a_file_changed_between_its_read_and_its_write_is_read_again() {
     (edit.set_tool(&Vignetting, &on("scale", 50.0), &image)).unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, TOOLS, BUILD);
     std::fs::write(sidecar::path_for(&others[0]), xml).unwrap();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended {
@@ -624,7 +624,7 @@ fn undo_batch_from_a_view_only_photo_skips_it_and_takes_the_others_back() {
     let named = [vec![active.clone()], others.clone()].concat();
     driven.run([warm(40.0, &named)]);
     until_let_go(&mut driven);
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     // Grain at a version above its own: newer, the batch's step still read.
     driven.open(&others[0]);
     let sidecar = sidecar::path_for(&active);
@@ -666,7 +666,7 @@ fn undo_batch_catches_a_later_batch_up_first() {
     let others = photos(&active, "other", 2);
     driven.run([warm(40.0, &others)]);
     until_let_go(&mut driven);
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     // Faded on both, its job holding the first's route; that photo opens.
     driven.run([Command::ApplyStyle {
         name: "Faded".to_owned(),
@@ -675,13 +675,13 @@ fn undo_batch_catches_a_later_batch_up_first() {
         tools: vec![("soften".to_owned(), on("amount", 20.0))],
         photos: others.clone(),
     }]);
-    let faded = driven.engine.remembered.back().unwrap().batch.id;
+    let faded = driven.engine.batches.remembered.back().unwrap().batch.id;
     let route = next_route(&mut driven);
     assert_eq!(route.photo(), others[0].as_path());
     driven.open(&others[0]);
     let events = driven.run([Command::UndoBatch { batch }]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ends(&mut driven, 2);
     let taken = ends(&heard)
@@ -715,7 +715,7 @@ fn undo_batch_while_the_active_photo_opens_takes_it_back_once_live() {
     driven.run([warm(40.0, &named)]);
     until_let_go(&mut driven);
     driven.writes();
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     let (hold, begun, permit) = crate::testing::Hold::new();
     driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
     driven.run([Command::Open(others[0].clone())]);
@@ -760,7 +760,7 @@ fn a_view_only_photo_reached_live_by_an_undo_is_named_view_only() {
     std::fs::write(&sidecar, &xml).unwrap();
     driven.open(&others[0]);
     assert!(driven.engine.open.as_ref().unwrap().view_only.is_some());
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let [(action, changed, skipped)] = &ends(&heard)[..] else {
@@ -800,7 +800,7 @@ fn an_undo_s_write_landing_as_its_photo_opens_is_reached() {
         values: on("amount", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let [(action, changed, skipped)] = &ends(&heard)[..] else {
@@ -827,7 +827,7 @@ fn undo_of_a_running_batch_cancels_its_job_first() {
     // Three photos reached, then Undo on the active one.
     for _ in 0..3 {
         let route = next_route(&mut driven);
-        driven.engine.routes.push(route);
+        driven.engine.batches.routes.push(route);
         driven.engine.take_routes();
     }
     driven.run([Command::Undo]);
@@ -871,12 +871,12 @@ fn a_take_back_made_as_its_batch_writes_a_photo_lands_there_before_an_edit() {
     driven.open(&active);
     let others = photos(&active, "other", 2);
     driven.run([warm(40.0, &others)]);
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     // The first photo's write handed over and held, the Undo made meanwhile: the writer held
     // once the job has read the file, so its read never waits behind the hold.
     let route = next_route(&mut driven);
     let permit = driven.engine.writer.hold();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let events = driven.run([Command::UndoBatch { batch }]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -943,7 +943,7 @@ fn a_photo_opening_as_it_is_handed_over_takes_the_batch_once_live() {
     // It opens, not yet live, as the route reaches the engine thread.
     driven.run([Command::Open(others[0].clone())]);
     assert!(driven.engine.opening.is_some());
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     driven.settle();
     let heard = until_ended(&mut driven);
@@ -967,7 +967,7 @@ fn a_dropped_write_is_routed_again() {
     driven.run([warm(40.0, &others)]);
     let route = next_route(&mut driven);
     let permit = driven.engine.writer.hold();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     // Its photo watched meanwhile, as an open does, then left: the write queued is dropped.
     driven
@@ -978,7 +978,7 @@ fn a_dropped_write_is_routed_again() {
     drop(permit);
     let again = next_route(&mut driven);
     assert_eq!(again.photo(), others[0].as_path());
-    driven.engine.routes.push(again);
+    driven.engine.batches.routes.push(again);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended { changed, .. }) = ended(&heard) else {
@@ -1010,14 +1010,14 @@ fn a_waiting_batch_starts_after_the_one_before_is_cancelled() {
     };
     driven.run([faded]);
     // One job runs, the first's.
-    let jobs: Vec<_> = (driven.engine.batches.iter())
+    let jobs: Vec<_> = (driven.engine.batches.pending.iter())
         .map(|pending| pending.job())
         .collect();
     let [Some(first), None] = jobs[..] else {
         panic!("{jobs:?}")
     };
     let route = next_route(&mut driven);
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     driven.run([Command::CancelJob { job: first }]);
     let mut heard = until_ended(&mut driven);
@@ -1066,7 +1066,7 @@ fn undo_photos(events: &[Event]) -> Option<usize> {
 fn until_let_go(driven: &mut Driven) -> Vec<Event> {
     let mut heard = until_ended(driven);
     let deadline = Instant::now() + TEST_WAIT;
-    while !driven.engine.batches.is_empty() {
+    while !driven.engine.batches.pending.is_empty() {
         assert!(Instant::now() < deadline, "the batch is let go");
         heard.extend(driven.pump_for(Duration::from_millis(10)));
     }
@@ -1097,7 +1097,13 @@ fn undo_names_the_photos_a_batch_changed() {
     driven.run([warm(60.0, &named)]);
     let deadline = Instant::now() + TEST_WAIT;
     let job = loop {
-        let jobs: Vec<_> = driven.engine.batches.iter().map(|p| p.job()).collect();
+        let jobs: Vec<_> = driven
+            .engine
+            .batches
+            .pending
+            .iter()
+            .map(|p| p.job())
+            .collect();
         if let [Some(job)] = jobs[..] {
             break job;
         }
@@ -1106,7 +1112,7 @@ fn undo_names_the_photos_a_batch_changed() {
     };
     for _ in 0..3 {
         let route = next_route(&mut driven);
-        driven.engine.routes.push(route);
+        driven.engine.batches.routes.push(route);
         driven.engine.take_routes();
     }
     driven.run([Command::CancelJob { job }]);
@@ -1180,7 +1186,9 @@ fn a_batch_cancelled_while_queued_lets_the_next_run() {
         photos: second.clone(),
     };
     driven.run([faded]);
-    let job = driven.engine.batches[0].job().expect("its job queued");
+    let job = driven.engine.batches.pending[0]
+        .job()
+        .expect("its job queued");
     driven.run([Command::CancelJob { job }]);
     // The turn after the cancel ends it and starts the next.
     let events = driven.engine.start_batches();
@@ -1192,7 +1200,7 @@ fn a_batch_cancelled_while_queued_lets_the_next_run() {
     };
     assert!(*cancelled);
     assert!(changed.is_empty());
-    assert!(driven.engine.batches[0].job().is_some());
+    assert!(driven.engine.batches.pending[0].job().is_some());
     drop(gos);
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended { what, changed, .. }) = ended(&heard) else {
@@ -1227,9 +1235,9 @@ fn a_waiting_batch_taken_back_never_reaches_a_photo() {
         photos: second.clone(),
     };
     driven.run([faded]);
-    let waiting = Arc::clone(&driven.engine.batches[1]);
+    let waiting = Arc::clone(&driven.engine.batches.pending[1]);
     assert_eq!(waiting.job(), None);
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     let events = driven.run([Command::UndoBatch { batch }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     // Its second photo opened meanwhile: nothing catches it up.
@@ -1247,7 +1255,7 @@ fn a_waiting_batch_taken_back_never_reaches_a_photo() {
             .all(|(action, ..)| *action != BatchAction::PutBack)
     );
     let deadline = Instant::now() + TEST_WAIT;
-    while !driven.engine.batches.is_empty() {
+    while !driven.engine.batches.pending.is_empty() {
         assert!(Instant::now() < deadline, "the batches let go");
         driven.pump_for(Duration::from_millis(10));
     }
@@ -1271,7 +1279,7 @@ fn a_cancelled_batch_catches_up_no_photo() {
     driven.open(&active);
     let others = photos(&active, "other", 3);
     driven.run([warm(40.0, &others)]);
-    let job = driven.engine.batches[0].job().expect("its job");
+    let job = driven.engine.batches.pending[0].job().expect("its job");
     // The job holds its first photo's route, so it has not ended.
     let route = next_route(&mut driven);
     driven.run([Command::CancelJob { job }]);
@@ -1284,7 +1292,7 @@ fn a_cancelled_batch_catches_up_no_photo() {
     let open = driven.engine.open.as_ref().unwrap();
     assert!(batches(open.history.log()).is_empty());
     // Then the route held, and the job's end.
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended {
@@ -1344,7 +1352,7 @@ fn undo_failing_on(driven: &mut Driven, failing: &Path) -> Vec<Event> {
     let saved = std::fs::read(&sidecar).unwrap();
     std::fs::remove_file(&sidecar).unwrap();
     std::fs::create_dir(&sidecar).unwrap();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_let_go(driven);
     std::fs::remove_dir(&sidecar).unwrap();
@@ -1363,7 +1371,7 @@ fn undone_but_one(name: &str) -> (Driven, PathBuf, Vec<PathBuf>, BatchId) {
     driven.run([warm(40.0, &named)]);
     until_let_go(&mut driven);
     driven.writes();
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     let heard = undo_failing_on(&mut driven, &others[0]);
     let [(action, changed, skipped)] = &ends(&heard)[..] else {
         panic!("{heard:?}")
@@ -1420,16 +1428,16 @@ fn an_undo_after_a_cancelled_one_goes_on_with_the_rest() {
     driven.run([warm(40.0, &others)]);
     until_let_go(&mut driven);
     driven.writes();
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     driven.run([Command::UndoBatch { batch }]);
     let route = next_route(&mut driven);
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     // The second photo's route held while the job is cancelled.
     let route = next_route(&mut driven);
-    let job = driven.engine.batches[0].job().expect("its job");
+    let job = driven.engine.batches.pending[0].job().expect("its job");
     driven.run([Command::CancelJob { job }]);
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_let_go(&mut driven);
     let [(action, changed, _)] = &ends(&heard)[..] else {
@@ -1470,7 +1478,7 @@ fn a_rating_s_failed_write_is_tried_again_by_the_next_undo() {
     driven.run([three_stars(&named)]);
     until_let_go(&mut driven);
     driven.writes();
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     let heard = undo_failing_on(&mut driven, &others[0]);
     let [(_, changed, skipped)] = &ends(&heard)[..] else {
         panic!("{heard:?}")
@@ -1566,7 +1574,7 @@ fn rating_undone(
     driven.run([three_stars(&[active.clone(), other.clone()])]);
     until_let_go(&mut driven);
     driven.writes();
-    let batch = driven.engine.remembered.back().unwrap().batch.id;
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
     driven.run([Command::Undo]);
     let route = next_route(&mut driven);
     assert_eq!(route.photo(), other.as_path());
@@ -1588,7 +1596,7 @@ fn landed_as_it_opens(
     let sidecar = sidecar::path_for(other);
     let bytes = bytes(route.xml());
     let permit = driven.engine.writer.hold();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     std::fs::write(&sidecar, bytes).unwrap();
     driven.engine.writer.files().raise(&sidecar);
@@ -1616,7 +1624,7 @@ fn landed_as_it_opens(
         values: on("amount", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.engine.routes.extend(held);
+    driven.engine.batches.routes.extend(held);
     driven.engine.take_routes();
     let heard = until_ended(driven);
     let [(action, changed, skipped)] = &ends(&heard)[..] else {
@@ -2095,8 +2103,8 @@ fn a_metadata_batch_with_a_field_it_cannot_set_is_refused_whole() {
         matches!(failures(&events)[..], [SessionError::UnknownField { .. }]),
         "{events:?}"
     );
-    assert!(driven.engine.batches.is_empty());
-    assert!(driven.engine.remembered.is_empty());
+    assert!(driven.engine.batches.pending.is_empty());
+    assert!(driven.engine.batches.remembered.is_empty());
     remove(&active);
 }
 
@@ -2238,12 +2246,12 @@ fn a_cancelled_title_batch_keeps_those_written_and_undo_takes_them_back() {
     };
     for _ in 0..5 {
         let route = next_route(&mut driven);
-        driven.engine.routes.push(route);
+        driven.engine.batches.routes.push(route);
         driven.engine.take_routes();
     }
     let sixth = next_route(&mut driven);
     driven.run([Command::CancelJob { job }]);
-    driven.engine.routes.push(sixth);
+    driven.engine.batches.routes.push(sixth);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended {
@@ -2292,7 +2300,7 @@ fn a_title_batch_reads_a_file_changed_before_its_write_again() {
     apertrust_library::fields::set(&mut copy.fields, "photoshop:City", Some(city), clock);
     copy.clocks.push(clock);
     std::fs::write(sidecar::path_for(&others[0]), file.to_xml()).unwrap();
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     driven.engine.take_routes();
     let heard = until_ended(&mut driven);
     let Some(BatchEvent::Ended {
@@ -2359,7 +2367,7 @@ fn a_title_routed_to_the_open_photo_is_told() {
     driven.run([titled(&others, Some("Tram 28"))]);
     let route = next_route(&mut driven);
     driven.open(&others[0]);
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     let events = driven.engine.take_routes();
     assert_eq!(told_title(&events), Some(Some("Tram 28".to_owned())));
     let heard = until_ended(&mut driven);
@@ -2374,7 +2382,7 @@ fn a_title_routed_to_the_open_photo_is_told() {
     driven.open(&others[0]);
     driven.run([Command::UndoBatch { batch }]);
     let route = next_route(&mut driven);
-    driven.engine.routes.push(route);
+    driven.engine.batches.routes.push(route);
     let events = driven.engine.take_routes();
     assert_eq!(told_title(&events), Some(None));
     remove(&active);

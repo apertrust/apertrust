@@ -414,13 +414,13 @@ pub(super) fn set_wanted(copy: &mut VirtualCopy, wanted: Wanted, clock: Clock) -
 impl Engine {
     /// [`super::Command::Rate`] on the active photo, sent at `at`: `change` set on its
     /// fields, an undo record, in the batch being reached where a batch on several photos
-    /// reaches it ([`Engine::batching`]), the edit left as it is, then saved. Refused with no
-    /// photo open ([`SessionError::NotLive`] while one opens, else [`SessionError::NoPhoto`])
-    /// and on a photo open for viewing only. Allowed before the photo is live, since it
-    /// needs no decode. A change that changes nothing records and writes nothing; whether it
-    /// changed any field.
+    /// reaches it ([`super::batch::State::batching`]), the edit left as it is, then saved.
+    /// Refused with no photo open ([`SessionError::NotLive`] while one opens, else
+    /// [`SessionError::NoPhoto`]) and on a photo open for viewing only. Allowed before the
+    /// photo is live, since it needs no decode. A change that changes nothing records and
+    /// writes nothing; whether it changed any field.
     pub(super) fn rate(&mut self, change: RatingChange, at: Instant) -> Result<bool, SessionError> {
-        let batch = self.batching;
+        let batch = self.batches.batching;
         let open = self.fields_open()?;
         let clock = open.history.next_clock(batch.map(|batch| batch.wall));
         let changes = change.apply(first_mut(&mut open.file), clock);
@@ -455,7 +455,7 @@ impl Engine {
         set: &MetadataSet,
         at: Instant,
     ) -> Result<bool, SessionError> {
-        let batch = self.batching;
+        let batch = self.batches.batching;
         let open = self.fields_open()?;
         let wanted = wanted(open.file.copies.first(), set)?;
         let change = Changed::Metadata(properties(&wanted));
