@@ -141,3 +141,6 @@ fn set_param(
     edit.set_param(operations, tools, id, name, param.parse(text)?)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

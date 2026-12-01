@@ -271,3 +271,6 @@ pub(crate) fn adapter_lines(
     }
     text
 }
+
+#[cfg(test)]
+mod tests;

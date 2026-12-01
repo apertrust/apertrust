@@ -1,0 +1,522 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_engine::edit::EditError;
+use apertrust_plugin::Value;
+use apertrust_tools::ControlValue;
+use apertrust_tools::testing::Sample;
+use clap::{CommandFactory, FromArgMatches};
+
+use super::*;
+use crate::sidecar_edit::saved_edit;
+use crate::testing::{WITH_SAMPLE, apply, flags, refusal};
+use crate::{Cli, Command, OPERATIONS, TOOLS};
+
+/// A switched tool on at its defaults is shown on, not as no settings, and its
+/// reset control by control leaves it so.
+#[test]
+fn a_switched_tool_on_at_its_defaults_is_shown_on() {
+    use apertrust_tools::processing::grain::Grain;
+    let tools: &[&dyn ProcessingTool] = &[&Grain];
+    let mut edit = Edit::default();
+    apply(
+        &mut edit,
+        &flags(&["grain.strength=25"], &[]),
+        OPERATIONS,
+        tools,
+    )
+    .unwrap();
+    assert_eq!(
+        describe(&edit, OPERATIONS, tools),
+        ["grain: strength 25 (kept)"]
+    );
+    edit.reset_control(&Grain, "strength").unwrap();
+    assert_eq!(describe(&edit, OPERATIONS, tools), ["grain: on"]);
+}
+
+/// A tool turned off is shown off with the values it keeps, switched or on by default,
+/// and one on by default turned off at its defaults as off alone (decision 115); a
+/// switched tool off holding nothing is no setting. An always-on tool and an unknown
+/// one are refused.
+#[test]
+fn a_tool_turned_off_is_shown_off_with_the_values_it_keeps() {
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::grain::Grain;
+    use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
+    let tools: &[&dyn ProcessingTool] = &[&HighlightReconstruction, &Exposure, &Grain];
+    let mut edit = Edit::default();
+    let sets = flags(&["grain.strength=25", "exposure.exposure=1"], &[]);
+    apply(&mut edit, &sets, OPERATIONS, tools).unwrap();
+    let on = describe(&edit, OPERATIONS, tools);
+    assert_eq!(on.len(), 2, "{on:?}");
+    for id in ["grain", "exposure", "highlights"] {
+        enable(&mut edit, tools, id, false).unwrap();
+    }
+    let off = describe(&edit, OPERATIONS, tools);
+    let expected: Vec<String> = ["highlights: off".to_owned()]
+        .into_iter()
+        .chain(on.iter().map(|line| {
+            let (id, values) = line.split_once(": ").unwrap();
+            format!("{id}: off, {values}")
+        }))
+        .collect();
+    let expected: Vec<&str> = expected.iter().map(String::as_str).collect();
+    assert_eq!(off, expected);
+    // On again: the values it kept; a switched tool off at its defaults is no setting.
+    for id in ["grain", "exposure", "highlights"] {
+        enable(&mut edit, tools, id, true).unwrap();
+    }
+    assert_eq!(describe(&edit, OPERATIONS, tools), on);
+    edit.reset_control(&Grain, "strength").unwrap();
+    enable(&mut edit, tools, "grain", false).unwrap();
+    assert_eq!(describe(&edit, OPERATIONS, tools), on[..1]);
+    // Refused, naming why.
+    let refused = |id, on| {
+        format!(
+            "{:#}",
+            enable(&mut Edit::default(), TOOLS, id, on).unwrap_err()
+        )
+    };
+    assert_eq!(
+        refused("demosaic", false),
+        "demosaic is always on: it cannot be turned on or off"
+    );
+    assert_eq!(refused("nosuch", true), "no tool nosuch");
+}
+
+#[test]
+fn set_and_reset_take_tool_controls() {
+    let mut edit = Edit::default();
+    apply(
+        &mut edit,
+        &flags(&["sample.brightness=0.5", "sample.size=coarse"], &[]),
+        OPERATIONS,
+        WITH_SAMPLE,
+    )
+    .unwrap();
+    let values = edit.tool("sample").unwrap();
+    assert_eq!(values.number("brightness"), Some(0.5));
+    assert_eq!(values.get("size"), Some(&ControlValue::Choice(2)));
+    assert_eq!(values.mark("brightness"), Some(Mark::Kept));
+    assert_eq!(
+        describe(&edit, OPERATIONS, WITH_SAMPLE),
+        ["sample: brightness 0.5 (kept), size coarse (kept)"]
+    );
+
+    for (set, says) in [
+        ("sample.brightness=9", "outside -3 to 4"),
+        ("sample.brightness=bright", "cannot read"),
+        ("sample.contrast=1", "no control contrast"),
+        ("exposure.exposure=1", "no tool exposure"),
+        ("sample.brightness", "expected TOOL.CONTROL=VALUE"),
+        ("brightness=1", "expected TOOL.CONTROL"),
+    ] {
+        let said = refusal(apply(
+            &mut edit,
+            &flags(&[set], &[]),
+            OPERATIONS,
+            WITH_SAMPLE,
+        ));
+        assert!(said.contains(says), "--set {set}: {said}");
+    }
+    reset_control(
+        &mut edit,
+        WITH_SAMPLE,
+        "sample.brightness",
+        &ImageContext::full(0, 0),
+    )
+    .unwrap();
+    reset_control(
+        &mut edit,
+        WITH_SAMPLE,
+        "sample.size",
+        &ImageContext::full(0, 0),
+    )
+    .unwrap();
+    assert!(edit.is_empty());
+    assert!(
+        reset_control(
+            &mut edit,
+            WITH_SAMPLE,
+            "sample.contrast",
+            &ImageContext::full(0, 0)
+        )
+        .is_err()
+    );
+}
+
+/// `--set` and `--reset` bring back inside its range a number their move of a range
+/// leaves outside, in the same change, kept (decision 30): AgX's pivot reaches from
+/// black to white relative exposure.
+#[test]
+fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
+    use apertrust_tools::processing::agx::PIVOT;
+    let pivot = |edit: &Edit| {
+        let values = edit.tool("agx").unwrap();
+        (values.number(PIVOT), values.mark(PIVOT))
+    };
+    // Black raised past the pivot at −5 EV.
+    let mut edit = Edit::default();
+    let raised = flags(
+        &["agx.curve_pivot_x=-5", "agx.range_black_relative_ev=-4"],
+        &[],
+    );
+    apply(&mut edit, &raised, OPERATIONS, TOOLS).unwrap();
+    assert_eq!(pivot(&edit), (Some(-4.0), Some(Mark::Kept)));
+    // Black reset from −15 EV to its default of −10, past the pivot at −12.
+    let mut edit = Edit::default();
+    let lowered = flags(
+        &["agx.range_black_relative_ev=-15", "agx.curve_pivot_x=-12"],
+        &[],
+    );
+    apply(&mut edit, &lowered, OPERATIONS, TOOLS).unwrap();
+    edit.keep(edit::tool(TOOLS, "agx").unwrap(), PIVOT, false)
+        .unwrap();
+    let image = ImageContext::full(0, 0);
+    reset_control(&mut edit, TOOLS, "agx.range_black_relative_ev", &image).unwrap();
+    assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
+}
+
+#[test]
+fn param_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
+    let mut edit = Edit::default();
+    apply(
+        &mut edit,
+        &flags(&[], &["exposure.black=0.01", "agx.base_primaries=srgb"]),
+        OPERATIONS,
+        WITH_SAMPLE,
+    )
+    .unwrap();
+    assert_eq!(
+        edit.params("exposure").unwrap().get("black"),
+        Some(Value::Float(0.01))
+    );
+    for (set, refused) in [
+        (
+            "exposure.exposure=1",
+            EditError::Owned {
+                operation: "exposure",
+                param: "exposure",
+                tool: "sample",
+            },
+        ),
+        (
+            "grain.strength=10",
+            EditError::Optional { operation: "grain" },
+        ),
+    ] {
+        let error = apply(&mut edit, &flags(&[], &[set]), OPERATIONS, WITH_SAMPLE).unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<EditError>(),
+            Some(&refused),
+            "--param {set}"
+        );
+    }
+    let said = refusal(apply(
+        &mut edit,
+        &flags(&[], &["exposure.black=2"]),
+        OPERATIONS,
+        WITH_SAMPLE,
+    ));
+    assert!(said.contains("outside -1 to 1"), "{said}");
+    // The built-in Exposure tool owns every exposure parameter, so its control sets
+    // them instead.
+    let error = apply(
+        &mut edit,
+        &flags(&[], &["exposure.exposure=1"]),
+        OPERATIONS,
+        TOOLS,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<EditError>(),
+        Some(&EditError::Owned {
+            operation: "exposure",
+            param: "exposure",
+            tool: "exposure",
+        })
+    );
+    apply(
+        &mut edit,
+        &flags(&["exposure.exposure=1"], &[]),
+        OPERATIONS,
+        TOOLS,
+    )
+    .unwrap();
+    assert_eq!(edit.tool("exposure").unwrap().number("exposure"), Some(1.0));
+    reset_control(
+        &mut edit,
+        TOOLS,
+        "exposure.exposure",
+        &ImageContext::full(0, 0),
+    )
+    .unwrap();
+    reset_param(&mut edit, OPERATIONS, WITH_SAMPLE, "exposure.black").unwrap();
+    assert!(reset_param(&mut edit, OPERATIONS, WITH_SAMPLE, "grain.strength").is_err());
+    assert_eq!(
+        describe(&edit, OPERATIONS, WITH_SAMPLE),
+        ["agx: base_primaries srgb"]
+    );
+}
+
+#[test]
+fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
+    let directory = std::env::temp_dir().join(format!("apertrust-cli-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let photo = directory.join("IMG.ARW");
+    std::fs::write(&photo, b"not read").unwrap();
+    let run = |sets: &[&str], params: &[&str], resets: &[&str], clear| {
+        let resets: Vec<String> = resets.iter().map(|s| (*s).to_owned()).collect();
+        edit(
+            &photo,
+            EditArgs {
+                flags: &flags(sets, params),
+                note: None,
+                resets: &resets,
+                param_resets: &[],
+                enables: &[],
+                disables: &[],
+                clear,
+                order: FlagOrder::default(),
+            },
+            OPERATIONS,
+            WITH_SAMPLE,
+        )
+    };
+    run(&["sample.grain=40"], &["exposure.black=0.01"], &[], false).unwrap();
+    // A choice's options are the photo's (decision 30), so setting one decodes the
+    // raw, which this file is not: refused, the saved edit as it was.
+    let refused = run(&["sample.size=fine"], &[], &[], false).unwrap_err();
+    assert!(
+        format!("{refused:#}").contains("for its options"),
+        "{refused:#}"
+    );
+    run(&["sample.brightness=0.5"], &[], &[], false).unwrap();
+    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE).unwrap();
+    assert!(!newer);
+    let values = saved.tool("sample").unwrap();
+    assert_eq!(values.number("grain"), Some(40.0));
+    assert_eq!(values.number("brightness"), Some(0.5));
+    assert_eq!(values.choice("size"), None);
+    assert_eq!(
+        saved.params("exposure").unwrap().get("black"),
+        Some(Value::Float(0.01))
+    );
+    let xml = std::fs::read_to_string(sidecar::path_for(&photo)).unwrap();
+    assert!(xml.contains(r#"apertrust:version="2""#), "{xml}");
+    assert!(xml.contains(r#"apertrust:photo="IMG.ARW""#), "{xml}");
+    // The build that wrote it: this one's version (decision 44).
+    let build = format!(
+        r#"x:xmptk="Apertrust {}""#,
+        apertrust_base::program!().version
+    );
+    assert!(xml.contains(&build), "{xml}");
+
+    // The instances an export renders from it: grain joins the default pipeline.
+    let ids: Vec<&str> = edit::instances(
+        &saved,
+        OPERATIONS,
+        WITH_SAMPLE,
+        &apertrust_tools::testing::image(),
+    )
+    .all()
+    .unwrap()
+    .iter()
+    .map(|instance| instance.operation.manifest().id)
+    .collect();
+    assert!(ids.contains(&"grain"), "{ids:?}");
+
+    run(&[], &[], &["sample.grain"], false).unwrap();
+    assert!(
+        saved_edit(&photo, OPERATIONS, WITH_SAMPLE)
+            .unwrap()
+            .0
+            .tool("sample")
+            .unwrap()
+            .get("grain")
+            .is_none()
+    );
+    run(&[], &[], &[], true).unwrap();
+    assert!(
+        saved_edit(&photo, OPERATIONS, WITH_SAMPLE)
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    // Each run a change of its own, a step of each tool and operation it wrote, in
+    // the order of its flags, sharing a batch where there are several, after the steps
+    // before it; --clear one Reset, the log kept. A run that changes nothing adds none.
+    run(&[], &[], &["sample.grain"], false).unwrap();
+    let path = sidecar::path_for(&photo);
+    let log = sidecar::read(&path, OPERATIONS, WITH_SAMPLE, &[])
+        .unwrap()
+        .log;
+    let steps = log.steps();
+    assert_eq!((steps.len(), log.end()), (5, 5));
+    assert!(steps[0].batch.is_some() && steps[0].batch == steps[1].batch);
+    let names: Vec<_> = (steps.iter())
+        .map(|step| match step.change.entries() {
+            [Entry::Tool { tool, .. }] => tool.clone(),
+            [Entry::Operation { operation, .. }] => operation.clone(),
+            _ => "reset".to_owned(),
+        })
+        .collect();
+    assert_eq!(names, ["sample", "exposure", "sample", "sample", "reset"]);
+    assert!(steps.iter().all(|step| step.source == StepSource::You));
+    assert_eq!(steps[4].note, Some(Note::reset()));
+    std::fs::remove_dir_all(&directory).unwrap();
+}
+
+/// `edit`'s steps follow the command line: each flag at its place, `--clear` first
+/// wherever it came.
+#[test]
+fn the_edit_command_s_steps_follow_the_command_line() {
+    let argv = [
+        "apertrust-cli",
+        "edit",
+        "IMG.ARW",
+        "--param",
+        "exposure.black=0.01",
+        "--disable",
+        "exposure",
+        "--set",
+        "sample.grain=40",
+        "--reset-param",
+        "colorin.type",
+        "--clear",
+        "--reset",
+        "grain.strength",
+        "--enable",
+        "grain",
+    ];
+    let matches = Cli::command().try_get_matches_from(argv).unwrap();
+    let cli = Cli::from_arg_matches(&matches).unwrap();
+    let Command::Edit(crate::edit::Args {
+        flags,
+        resets,
+        param_resets,
+        enables,
+        disables,
+        clear,
+        ..
+    }) = cli.command
+    else {
+        panic!("edit");
+    };
+    let args = EditArgs {
+        flags: &flags,
+        note: None,
+        resets: &resets,
+        param_resets: &param_resets,
+        enables: &enables,
+        disables: &disables,
+        clear,
+        order: FlagOrder::of(matches.subcommand_matches("edit").unwrap()),
+    };
+    let sets = read_sets(&flags.sets, WITH_SAMPLE).unwrap();
+    let tool = |id: &str| Wrote::Tool(id.to_owned());
+    let operation = |id: &str| Wrote::Operation(id.to_owned());
+    assert_eq!(
+        wrote(&args, &sets),
+        [
+            Wrote::All,
+            operation("exposure"),
+            tool("exposure"),
+            tool("sample"),
+            operation("colorin"),
+            tool("grain"),
+            tool("grain"),
+        ]
+    );
+    // `--enable` and `--disable` turn their tools on and off in that order too.
+    assert_eq!(args.toggles(), [("exposure", false), ("grain", true)]);
+    // With no command line, kind by kind.
+    let args = EditArgs {
+        order: FlagOrder::default(),
+        ..args
+    };
+    assert_eq!(
+        wrote(&args, &sets),
+        [
+            Wrote::All,
+            tool("grain"),
+            operation("colorin"),
+            tool("sample"),
+            operation("exposure"),
+            tool("grain"),
+            tool("exposure"),
+        ]
+    );
+    assert_eq!(args.toggles(), [("grain", true), ("exposure", false)]);
+}
+
+#[test]
+fn the_edit_command_refuses_a_newer_apertrust_s_edit_and_leaves_it_as_it_is() {
+    let directory =
+        std::env::temp_dir().join(format!("apertrust-cli-newer-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let photo = directory.join("IMG.ARW");
+    std::fs::write(&photo, b"not read").unwrap();
+    // Sample's grain, and a tool of a newer Apertrust's that this build lacks.
+    let mut grainy = Edit::default();
+    grainy
+        .set_control(
+            &Sample,
+            "grain",
+            ControlValue::Number(40.0),
+            &apertrust_tools::testing::image(),
+        )
+        .unwrap();
+    let xml = sidecar::to_xml(&grainy, OPERATIONS, WITH_SAMPLE, "0.9.0").replacen(
+        "<rdf:Seq>\n",
+        "<rdf:Seq>\n<rdf:li><rdf:Description apertrust:tool=\"lens\" apertrust:toolVersion=\"1\"/></rdf:li>\n",
+        1,
+    );
+    let path = sidecar::path_for(&photo);
+    std::fs::write(&path, &xml).unwrap();
+    for (sets, clear) in [(&["sample.grain=10"][..], false), (&[], true), (&[], false)] {
+        let refused = edit(
+            &photo,
+            EditArgs {
+                flags: &flags(sets, &[]),
+                note: None,
+                resets: &[],
+                param_resets: &[],
+                enables: &[],
+                disables: &[],
+                clear,
+                order: FlagOrder::default(),
+            },
+            OPERATIONS,
+            WITH_SAMPLE,
+        )
+        .unwrap_err();
+        let view_only = refused
+            .downcast_ref::<sidecar::ViewOnly>()
+            .expect("refused as a newer Apertrust's");
+        assert_eq!(view_only.build.as_deref(), Some("0.9.0"));
+        assert!(
+            format!("{refused:#}").contains("Apertrust 0.9.0"),
+            "{refused:#}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), xml);
+    }
+    // Export and preview render what this build reads of it, as it was: no read clamp.
+    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE).unwrap();
+    assert_eq!(saved, grainy);
+    assert!(newer);
+    std::fs::remove_dir_all(&directory).unwrap();
+}
