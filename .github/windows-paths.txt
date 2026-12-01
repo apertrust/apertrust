@@ -29,9 +29,12 @@ crates/export/**
 crates/library/**
 crates/cli/**
 crates/engine/src/sidecar.rs
+crates/engine/src/sidecar/tests.rs
 crates/engine/src/names.rs
 crates/engine/src/export_preview.rs
+crates/engine/src/export_preview/tests.rs
 crates/engine/src/export_job.rs
+crates/engine/src/export_job/tests.rs
 crates/app/build.rs
 crates/app/src/main.rs
 crates/app/src/tests.rs
@@ -49,6 +52,7 @@ crates/app/tests/packaging.rs
 # Other files with a platform cfg.
 crates/engine/src/session/cache/tests.rs
 crates/engine/src/session/selection.rs
+crates/engine/src/session/selection/tests.rs
 crates/engine/src/session/tests/selection.rs
 crates/engine/src/session/tests/import.rs
 crates/app/src/jobs.rs
