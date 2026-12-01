@@ -27,6 +27,7 @@ use apertrust_tools::{
 };
 
 use super::*;
+use crate::testing::problem_kind;
 
 /// An operation with one parameter of each kind, which an unedited photo runs.
 struct Fake;
@@ -1194,29 +1195,7 @@ fn a_newer_file_version_reads_as_this_one_and_is_newer() {
     );
 }
 
-/// What each [`Problem`] is, by name: a new kind of problem fails to compile here, so it
-/// is added to [`every_problem_opens_the_edit_for_viewing_only`].
-pub(crate) fn kind(problem: &Problem) -> &'static str {
-    match problem {
-        Problem::StepClock { .. } => "step clock",
-        Problem::VectorClock { .. } => "vector clock",
-        Problem::TwoNotes { .. } => "two notes",
-        Problem::ArgumentsWithoutMessage { .. } => "arguments without a message",
-        Problem::NoteArguments { .. } => "note arguments",
-        Problem::UnreadableNote { .. } => "unreadable note",
-        Problem::StepId { .. } => "step id",
-        Problem::Batch { .. } => "batch",
-        Problem::Source { .. } => "source",
-        Problem::End { .. } => "end",
-        Problem::UnknownField { .. } => "unknown field",
-        Problem::DuplicateStep { .. } => "duplicate step",
-        Problem::ClockPastVector { .. } => "clock past vector",
-        Problem::AppliedStyle { .. } => "applied style",
-        Problem::Field { .. } => "field",
-    }
-}
-
-/// [`logged_xml`] with each kind of [`Problem`], by its [`kind`].
+/// [`logged_xml`] with each kind of [`Problem`], by its [`problem_kind`].
 fn damaged() -> Vec<(&'static str, String)> {
     let xml = logged_xml();
     let replaced = |from: &str, to: &str| {
@@ -1330,7 +1309,7 @@ fn every_problem_opens_the_edit_for_viewing_only() {
         let Reason::Unreadable(problem) = &view_only.reason else {
             panic!("{name}: {view_only:?}");
         };
-        assert_eq!(kind(problem), name, "{name}: {problem}");
+        assert_eq!(problem_kind(problem), name, "{name}: {problem}");
         // A field a save would drop is history this build cannot keep, the rest history
         // it cannot read.
         let said = if name == "unknown field" {

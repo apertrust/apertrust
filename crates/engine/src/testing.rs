@@ -17,7 +17,8 @@
 //! What the engine's tests share across its modules (decision 119): [`Hold`], which holds a
 //! job's step until the test lets it go; a photo's folder of a test's own, [`scratch`] and
 //! [`remove`]; and an export's path, [`path_in`], and a photo's title in its sidecar,
-//! darktable's or its own ([`darktable_title`], [`sidecar_title`]).
+//! darktable's or its own ([`darktable_title`], [`sidecar_title`]); and a sidecar problem's
+//! name, [`problem_kind`].
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -195,4 +196,27 @@ pub fn sidecar_title(photo: &Path, title: &str, copies: usize) {
         file.copies.push(copy);
     }
     std::fs::write(&path, file.to_xml()).unwrap();
+}
+
+/// What each sidecar [`Problem`](sidecar::Problem) is, by name, as the sidecar's and the
+/// session's tests name it: a new kind of problem fails to compile here, so it is added to
+/// the sidecar's `every_problem_opens_the_edit_for_viewing_only`.
+pub(crate) fn problem_kind(problem: &sidecar::Problem) -> &'static str {
+    match problem {
+        sidecar::Problem::StepClock { .. } => "step clock",
+        sidecar::Problem::VectorClock { .. } => "vector clock",
+        sidecar::Problem::TwoNotes { .. } => "two notes",
+        sidecar::Problem::ArgumentsWithoutMessage { .. } => "arguments without a message",
+        sidecar::Problem::NoteArguments { .. } => "note arguments",
+        sidecar::Problem::UnreadableNote { .. } => "unreadable note",
+        sidecar::Problem::StepId { .. } => "step id",
+        sidecar::Problem::Batch { .. } => "batch",
+        sidecar::Problem::Source { .. } => "source",
+        sidecar::Problem::End { .. } => "end",
+        sidecar::Problem::UnknownField { .. } => "unknown field",
+        sidecar::Problem::DuplicateStep { .. } => "duplicate step",
+        sidecar::Problem::ClockPastVector { .. } => "clock past vector",
+        sidecar::Problem::AppliedStyle { .. } => "applied style",
+        sidecar::Problem::Field { .. } => "field",
+    }
 }

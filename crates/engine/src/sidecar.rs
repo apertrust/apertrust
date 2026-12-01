@@ -1081,4 +1081,4 @@ fn read_operation(
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
