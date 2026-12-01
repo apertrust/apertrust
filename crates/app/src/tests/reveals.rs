@@ -324,7 +324,7 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                     counts: &HashMap::new(),
                     recent: &[],
                     open: shell.collections_open(),
-                    tree: &shell.tree,
+                    tree: &shell.collections.tree,
                     inside: &HashMap::new(),
                     keys: &keys,
                     home: None,

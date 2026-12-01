@@ -182,7 +182,10 @@ fn a_folder_opened_joins_the_recents_and_a_missing_one_says_why() {
     };
     assert_eq!(shown(&shell), [(a.clone(), None), (b.clone(), None)]);
     shell.recents.mark(recents::OpenKind::Folder, &b, false);
-    shell.missing.insert(a.clone(), "refused".to_owned());
+    shell
+        .collections
+        .missing
+        .insert(a.clone(), "refused".to_owned());
     shell.recents.mark(recents::OpenKind::Folder, &a, false);
     let failed = Some(format!("{:?}", library::Missing::Failed("refused")));
     let gone = Some(format!("{:?}", library::Missing::Gone));
@@ -204,7 +207,7 @@ fn the_tree_keeps_what_was_opened_for_the_run() {
     assert!(!shell.toggle_tree(open, true));
     assert!(shell.toggle_tree(sub, false));
     assert!(shell.toggle_tree(open, true));
-    assert_eq!(shell.tree.get(sub), Some(&true));
+    assert_eq!(shell.collections.tree.get(sub), Some(&true));
 }
 
 /// Remove from the List takes a recent out, and Locate…'s answer points it elsewhere in
@@ -220,7 +223,10 @@ fn a_missing_recent_is_removed_or_located() {
     for path in [&a, &b] {
         shell.remember_folder(path.clone());
     }
-    shell.missing.insert(b.clone(), "refused".to_owned());
+    shell
+        .collections
+        .missing
+        .insert(b.clone(), "refused".to_owned());
     shell.forget_recent(&b);
     let paths = |shell: &Shell| -> Vec<PathBuf> {
         shell
@@ -230,11 +236,14 @@ fn a_missing_recent_is_removed_or_located() {
             .collect()
     };
     assert_eq!(paths(&shell), std::slice::from_ref(&a));
-    assert!(!shell.missing.contains_key(&b));
-    shell.missing.insert(a.clone(), "refused".to_owned());
+    assert!(!shell.collections.missing.contains_key(&b));
+    shell
+        .collections
+        .missing
+        .insert(a.clone(), "refused".to_owned());
     shell.located(&a, c.clone());
     assert_eq!(paths(&shell), [c]);
-    assert!(shell.missing.is_empty());
+    assert!(shell.collections.missing.is_empty());
 }
 
 /// Locate…'s answer, the platform's folder dialog's, points the missing recent to the

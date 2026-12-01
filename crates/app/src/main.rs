@@ -818,14 +818,9 @@ struct Shell {
     /// What was opened, newest first, kept in `state.toml`: Collections' recent folders and
     /// Open Recent's list, with what was open last beside them.
     recents: Recents,
-    /// Whether Collections was shown at the last frame, so the recents are checked again as
-    /// it comes into sight.
-    collections_shown: bool,
-    /// The folders the user opened (true) or closed (false) in Collections' tree, for this
-    /// run: neither a folder chosen in the tree nor a way in changes them.
-    tree: BTreeMap<PathBuf, bool>,
-    /// The recent folders that could not be opened when tried this run, and why.
-    missing: BTreeMap<PathBuf, String>,
+    /// Collections' state for the run: whether it was shown, its tree's folders opened or
+    /// closed, and the recent folders that could not be opened.
+    collections: shell::recents::CollectionsView,
     /// Whether the photos references were measured on are still there (decision 88).
     references: pickers::ReferencePhotos,
     /// The Export tool's settings, as it left them (`export.*`).
@@ -961,9 +956,7 @@ impl Shell {
             menu_recents: Vec::new(),
             leaving: false,
             recents: Recents::nowhere(),
-            collections_shown: false,
-            tree: BTreeMap::new(),
-            missing: BTreeMap::new(),
+            collections: shell::recents::CollectionsView::default(),
             references: pickers::ReferencePhotos::new(),
             export: settings.export.clone(),
             metadata: settings.metadata.clone(),
@@ -2560,7 +2553,7 @@ impl App {
                         }
                     }
                     Reaction::FolderFailed { path, reason } => {
-                        self.shell.missing.insert(path, reason);
+                        self.shell.collections.missing.insert(path, reason);
                     }
                     Reaction::Swapped { open, generation } => {
                         // The system's reduce-motion preference, read as each fade begins.
@@ -3844,10 +3837,10 @@ impl App {
             let read = styles::tool::read(folder.as_deref(), tools, &words);
             self.shell.styles.listed = Some(read);
         }
-        if collections && !self.shell.collections_shown {
+        if collections && !self.shell.collections.shown {
             self.shell.recents.check();
         }
-        self.shell.collections_shown = collections;
+        self.shell.collections.shown = collections;
         if exporting {
             // A photo opened since the last frame has no answer of the earlier one's to draw.
             let photo = match &self.mirror.photo {
@@ -3897,7 +3890,7 @@ impl App {
             counts: self.mirror.folder.counts(),
             recent: &recent,
             open: self.shell.collections_open(),
-            tree: &self.shell.tree,
+            tree: &self.shell.collections.tree,
             inside: self.mirror.folder.inside(),
             keys: &keys,
             home: self.places.home.as_deref(),
