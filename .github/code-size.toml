@@ -32,7 +32,7 @@ reason = "The workspace's, Import's, the zoom's, the customise mode's, Collectio
 [[struct]]
 path = "crates/app/src/actions.rs"
 name = "State"
-reason = "#880 derives its one-action flags, 37 of its fields, from one set"
+reason = "One concept, the facts the actions' availability and check marks read, each shared by several actions or choosing one of a set; whether an action can run or shows checked is its id in can or checked, never a field"
 
 [[struct]]
 path = "crates/app/src/mirror.rs"
