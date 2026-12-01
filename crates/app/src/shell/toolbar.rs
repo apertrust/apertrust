@@ -165,7 +165,8 @@ impl Shell {
                     }
                     // Import…'s dot while a card with new photos is in (decision 85).
                     if action.id == ActionId::IMPORT {
-                        button = button.dot(self.card.as_ref().map(|card| card.words(&words)));
+                        button =
+                            button.dot(self.import.card.as_ref().map(|card| card.words(&words)));
                     }
                     // Apply edit's line, what it applies: "Copied from IMG_2041.ARW: 5 tools".
                     if action.id == ActionId::APPLY_EDIT {

@@ -173,7 +173,7 @@ fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
     );
     assert!(text.contains(r#"subfolder = "$(YEAR)""#), "{text}");
     // What the next Import opens with (`Shell::open_import`).
-    let opened = (harness.state().shell.import).settings(export::places());
+    let opened = (harness.state().shell.import.settings).settings(export::places());
     assert_eq!(
         (opened.default_folder.as_str(), opened.subfolder.as_str()),
         (inbox, by_year)
@@ -214,7 +214,7 @@ fn open_import_from_settings_reaches_the_file_and_the_next_import() {
     harness.run();
     // How the next Import opens (`App::open_task`).
     let opens = |harness: &Harness<'_, Kept>| {
-        task::presentation(harness.state().shell.import_opens, false, false)
+        task::presentation(harness.state().shell.import.opens, false, false)
     };
     assert_eq!(opens(&harness), task::Presentation::Window);
     let inside = settings_dialog::Change::Set("import.window", "inside".into());

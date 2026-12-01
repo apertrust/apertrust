@@ -277,7 +277,7 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
     // The mirror's cards into the shell, as `App::drain` takes them.
     let tell = |harness: &mut Harness<'static, Bench>, cards: &mut import::cards::Cards, event| {
         cards.apply(&event);
-        harness.state_mut().shell.card = cards.marked().cloned();
+        harness.state_mut().shell.import.card = cards.marked().cloned();
         harness.run_steps(2);
     };
     // The accent dots drawn in the last frame, by their centres.
@@ -497,7 +497,7 @@ fn the_import_window_s_column_width_is_kept() {
     window.key_press(Key::ArrowLeft);
     window.run();
     harness.step();
-    assert_eq!(harness.state().shell.sheet_column, 450.0);
+    assert_eq!(harness.state().shell.import.column, 450.0);
     let kept = harness.state().shell.to_settings(&harness.ctx);
     assert_eq!(kept.sheet_column, 450.0);
     let ctx = harness.ctx.clone();
@@ -533,14 +533,14 @@ fn the_import_window_s_size_is_kept() {
     host.0.borrow_mut().outputs.push(sized);
     harness.step();
     assert_eq!(
-        harness.state().shell.import_window.size,
+        harness.state().shell.import.window.size,
         Some([1100.0, 700.0])
     );
     let kept = harness.state().shell.to_settings(&harness.ctx);
     assert_eq!(kept.import_window.size, Some([1100.0, 700.0]));
     assert_eq!(opening(&harness), Some(egui::vec2(1100.0, 700.0)));
     // A size kept below the least, as a file edited by hand may hold, opens at the least.
-    harness.state_mut().shell.import_window.size = Some([300.0, 200.0]);
+    harness.state_mut().shell.import.window.size = Some([300.0, 200.0]);
     assert_eq!(opening(&harness), Some(egui::vec2(500.0, 560.0)));
 }
 
@@ -575,7 +575,7 @@ fn a_job_a_task_window_started_is_taken_before_the_frame_s_events() {
         shell.note_started(number, &mut jobs);
     }
     assert_eq!(jobs.running().waiting, 1, "Quit waits for it");
-    assert!(shell.landed.contains_key(&7), "its copies kept");
+    assert!(shell.import.landed.contains_key(&7), "its copies kept");
     let ids = crate::testing::jobs::ids(1);
     let added = crate::testing::jobs::import_added(ids[0], 3, 7, None);
     assert_eq!(jobs.apply(&added), jobs::Show::Open);
@@ -1007,7 +1007,7 @@ fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
     stub.started = Some(7);
     let harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
     assert_eq!(harness.state().mirror.jobs.running().waiting, 1);
-    assert!(harness.state().shell.landed.contains_key(&7));
+    assert!(harness.state().shell.import.landed.contains_key(&7));
     let settings = Settings {
         import_opens: components::ImportWindow::Inside,
         ..Settings::default()
