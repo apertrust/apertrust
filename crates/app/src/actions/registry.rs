@@ -31,7 +31,7 @@ use crate::zoom::{Direction, Scale, ZoomStep};
 use super::shortcut::{bind, command, command_shift, plain};
 use super::{
     ActionId, Binding, Emit, Intent, JobItem, Placing, Platforms, Scope, SectionMove, Shortcut,
-    State, StepItem, Trigger, View, scopes,
+    State, StepItem, Trigger, View, intern, scopes,
 };
 
 /// An action, as the registry declares it.
@@ -1801,7 +1801,6 @@ pub fn all() -> impl Iterator<Item = &'static Action> {
 pub fn tool_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
     MADE.get_or_init(|| {
-        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
         let mut made = Vec::new();
         for tool in apertrust_tools::TOOLS {
             let definition = tool.definition();
@@ -1815,8 +1814,8 @@ pub fn tool_actions() -> &'static [Action] {
                     false => Emit::Later,
                 };
                 made.push(Action {
-                    id: ActionId(leak(format!("tool-{}-{action}", definition.tool.id))),
-                    message: leak(full),
+                    id: ActionId(intern(&format!("tool-{}-{action}", definition.tool.id))),
+                    message: intern(&full),
                     keys: &[],
                     scope: Scope::View(View::Edit),
                     trigger: Trigger::Press,
@@ -1876,12 +1875,11 @@ pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
 pub fn enable_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
     MADE.get_or_init(|| {
-        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
         (apertrust_tools::TOOLS.iter())
             .map(|tool| tool.definition())
             .filter(|definition| !definition.always_on)
             .map(|definition| {
-                let id = leak(apertrust_tools::messages::enable(definition.tool.id));
+                let id = intern(&apertrust_tools::messages::enable(definition.tool.id));
                 Action {
                     id: ActionId(id),
                     message: id,
@@ -1904,7 +1902,6 @@ pub fn enable_actions() -> &'static [Action] {
 pub fn cursor_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
     MADE.get_or_init(|| {
-        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
         let mut made = Vec::new();
         for entry in crate::cursors::registry().entries() {
             let crate::cursors::Owner::Tool(tool) = entry.cursor.owner else {
@@ -1918,7 +1915,7 @@ pub fn cursor_actions() -> &'static [Action] {
                 })
                 .into_iter()
                 .collect();
-            let id = leak(id);
+            let id = intern(&id);
             made.push(Action {
                 id: ActionId(id),
                 message: id,
@@ -1999,8 +1996,7 @@ fn workspace_available(state: &State) -> bool {
 
 /// The workspace `id`'s action, made for the run.
 fn made_for(id: &str) -> &'static Action {
-    let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
-    let action_id = leak(format!("workspace-{id}"));
+    let action_id = intern(&format!("workspace-{id}"));
     let builtin = crate::layout::builtin_ids().any(|built| built == id);
     Box::leak(Box::new(Action {
         id: ActionId(action_id),
@@ -2009,7 +2005,7 @@ fn made_for(id: &str) -> &'static Action {
         scope: Scope::App,
         trigger: Trigger::Press,
         available: workspace_available,
-        emits: Emit::Intent(Intent::Workspace(leak(id.to_owned()))),
+        emits: Emit::Intent(Intent::Workspace(intern(id))),
     }))
 }
 
