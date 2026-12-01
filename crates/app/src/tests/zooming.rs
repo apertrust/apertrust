@@ -17,6 +17,7 @@
 //! The zoom carried from photo to photo, and turned with it.
 
 use super::*;
+use crate::window::RESIZE_SETTLED;
 
 /// Where the commands `sent` hold `command`, first.
 fn sent_at(sent: &[Command], command: &Command) -> Option<usize> {

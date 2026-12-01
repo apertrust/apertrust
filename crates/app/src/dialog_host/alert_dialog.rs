@@ -44,7 +44,7 @@ impl AlertDialog {
         AlertDialog {
             request: request.clone(),
             ticked: false,
-            order: crate::task::order(crate::linux_desktop().as_deref()),
+            order: crate::task::order(crate::window::linux_desktop().as_deref()),
             answer,
             wake: wake.clone(),
         }

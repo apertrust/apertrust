@@ -392,9 +392,18 @@ pub fn show(
                 .max_rect(strip)
                 .layout(Layout::right_to_left(Align::Center)),
         );
-        end.add_space(crate::CAPTION_STYLE.end_margin());
+        end.add_space(crate::window::CAPTION_STYLE.end_margin());
         let name = tr(&ctx, "window-close");
-        if caption_button(&mut end, Icon::Close, &name, true, crate::CAPTION_STYLE, &t).clicked() {
+        if caption_button(
+            &mut end,
+            Icon::Close,
+            &name,
+            true,
+            crate::window::CAPTION_STYLE,
+            &t,
+        )
+        .clicked()
+        {
             asked.push(Asked::Close);
         }
     }

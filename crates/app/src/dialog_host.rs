@@ -493,7 +493,7 @@ fn chrome(ctx: &egui::Context) -> egui::Vec2 {
 /// window's edge: through the card's inset ([`card_inset`]) and the main window's band
 /// inside the card's edge, so the person resizes from the card they see.
 fn resize_band(ctx: &egui::Context) -> f32 {
-    card_inset(ctx) + crate::RESIZE_BAND
+    card_inset(ctx) + crate::window::RESIZE_BAND
 }
 
 /// egui's way to resize a window as winit's.
@@ -2042,14 +2042,14 @@ impl Open {
         egui_winit::update_viewport_info(&mut self.info, &self.ctx, &self.window, first);
         let mut input = self.state.take_egui_input(&self.window);
         if std::mem::take(&mut self.moved) {
-            crate::release_after_drag(&self.ctx, &mut input);
+            crate::window::release_after_drag(&self.ctx, &mut input);
         }
         input.viewports = std::iter::once((ViewportId::ROOT, self.info.clone())).collect();
         // Where the host draws the frame, a window the person resizes resizes from the
         // bands inside its edges, as the main window does there.
         let banded = self.resizable && platform::draws_frame(self.ctx.os());
         let band = resize_band(&self.ctx);
-        if banded && let Some(way) = crate::resize_press(&self.ctx, &mut input, band) {
+        if banded && let Some(way) = crate::window::resize_press(&self.ctx, &mut input, band) {
             match self.window.drag_resize_window(resize_direction(way)) {
                 Ok(()) => self.moved = true,
                 Err(e) => tracing::warn!(target: "gpu", "dialog not resized: {e}"),
@@ -2060,7 +2060,7 @@ impl Open {
         let output = self.ctx.run_ui(input, |ui| {
             drawn = Some(gathered(drawn.take(), draw(ui, dialog)));
             if banded {
-                crate::resize_hover(ui.ctx(), band);
+                crate::window::resize_hover(ui.ctx(), band);
             }
         });
         crate::popups::show(&self.ctx, &*self.window);
@@ -2205,13 +2205,14 @@ impl Open {
             .window
             .inner_size()
             .to_logical::<f32>(self.window.scale_factor());
-        let monitors = crate::monitors(&self.window);
+        let monitors = crate::window::monitors(&self.window);
         let mac = cfg!(target_os = "macos");
         let place = place.filter(|_| self.form == Form::Modeless);
-        let kept =
-            place.and_then(|at| crate::on_screen(&at, [size.width, size.height], &monitors, mac));
+        let kept = place.and_then(|at| {
+            crate::window::on_screen(&at, [size.width, size.height], &monitors, mac)
+        });
         if let Some(spot) = kept {
-            crate::move_to(&self.window, spot);
+            crate::window::move_to(&self.window, spot);
         } else if let Ok(at) = main.outer_position() {
             let (main_size, size) = (main.outer_size(), self.window.outer_size());
             let x = f64::from(at.x) + (f64::from(main_size.width) - f64::from(size.width)) / 2.0;
@@ -2661,15 +2662,19 @@ mod tests {
             (OperatingSystem::Windows, false),
             (OperatingSystem::Nix, false),
         ] {
-            assert_eq!(resize_band(&on(os, wayland)), crate::RESIZE_BAND, "{os:?}");
+            assert_eq!(
+                resize_band(&on(os, wayland)),
+                crate::window::RESIZE_BAND,
+                "{os:?}"
+            );
         }
         let linux = on(OperatingSystem::Nix, true);
         let card = card_inset(&linux);
         assert_eq!(card, MARGIN + Theme::default().shape.hairline);
         let band = resize_band(&linux);
-        assert_eq!(band, card + crate::RESIZE_BAND);
+        assert_eq!(band, card + crate::window::RESIZE_BAND);
         let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
-        let at = |x, y| crate::resize_direction(window, egui::pos2(x, y), band);
+        let at = |x, y| crate::window::resize_direction(window, egui::pos2(x, y), band);
         // The transparent margin, the card's border and just inside it resize.
         assert_eq!(at(1.0, 200.0), Some(Way::West));
         assert_eq!(at(card + 2.0, 200.0), Some(Way::West));
