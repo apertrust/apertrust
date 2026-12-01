@@ -615,11 +615,10 @@ mod tests {
     use apertrust_tools::testing::{self as tools, Sample};
 
     use super::*;
-    use crate::export_job::testing::path_in;
     use crate::gpu::{GpuContext, GpuOptions};
     use crate::session::open::{self, Metadata, Mosaic};
     use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
-    use crate::testing::Hold;
+    use crate::testing::{Hold, path_in};
 
     const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
@@ -1051,9 +1050,9 @@ mod tests {
         use apertrust_library::fields::{FieldValue, Fields};
         let out = scratch("titles");
         let raws = photos(&out, &["open.ARW", "saved.ARW", "dt.ARW", "none.ARW"]);
-        crate::export_job::testing::sidecar_title(&raws[0], "On disk", 1);
-        crate::export_job::testing::sidecar_title(&raws[1], "Harbour", 1);
-        crate::export_job::testing::darktable_title(&raws[2], "Lighthouse");
+        crate::testing::sidecar_title(&raws[0], "On disk", 1);
+        crate::testing::sidecar_title(&raws[1], "Harbour", 1);
+        crate::testing::darktable_title(&raws[2], "Lighthouse");
         let mut open = active(&raws[0], false);
         let title = FieldValue::LangAlt(vec![("x-default".to_owned(), "Market".to_owned())]);
         open.copy.fields = Fields {
