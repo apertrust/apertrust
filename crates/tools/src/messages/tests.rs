@@ -1,0 +1,409 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use super::*;
+use crate::ProcessingTool;
+use crate::definition::{ActionEnd, ChoiceStyle, Control, Face, Reset, Tab, ToolDefinition, Track};
+use crate::testing::Sample;
+
+#[test]
+fn a_definition_implies_its_messages_in_the_scheme() {
+    assert_eq!(
+        of(Sample.definition()),
+        [
+            "tool-sample-title",
+            "tool-sample-description",
+            "tool-sample-enable",
+            "tool-sample-tab-grain",
+            "tool-sample-tab-shape",
+            "tool-sample-group-grain",
+            "tool-sample-group-measure",
+            "tool-sample-collapsible-midtones",
+            // A quad's picker takes its slider's label, and an area's needs no
+            // sentence of its own.
+            "tool-sample-picker-brightness-full",
+            "tool-sample-picker-brightness-promise",
+            "tool-sample-picker-spread-label",
+            "tool-sample-picker-spread-full",
+            "tool-sample-picker-spread-promise",
+            "tool-sample-picker-spread-what",
+            "tool-sample-picker-show-label",
+            "tool-sample-picker-show-full",
+            "tool-sample-picker-show-promise",
+            "tool-sample-picker-show-what",
+            "tool-sample-control-brightness-label",
+            "tool-sample-control-brightness-full",
+            "tool-sample-control-brightness-promise",
+            "tool-sample-control-grain-label",
+            "tool-sample-control-grain-full",
+            "tool-sample-control-grain-promise",
+            "tool-sample-control-size-label",
+            "tool-sample-control-size-full",
+            "tool-sample-control-size-promise",
+            "tool-sample-control-size-option-fine",
+            "tool-sample-control-size-option-medium",
+            "tool-sample-control-size-option-coarse",
+            "tool-sample-control-method-label",
+            "tool-sample-control-method-full",
+            "tool-sample-control-method-promise",
+            "tool-sample-control-method-option-even",
+            "tool-sample-control-method-option-biased",
+            "tool-sample-control-method-option-film",
+            "tool-sample-control-method-option-camera",
+            "tool-sample-control-bias-label",
+            "tool-sample-control-bias-full",
+            "tool-sample-control-bias-promise",
+            "tool-sample-control-coarseness-label",
+            "tool-sample-control-coarseness-full",
+            "tool-sample-control-coarseness-promise",
+            "tool-sample-control-sum-label",
+            "tool-sample-control-sum-full",
+            "tool-sample-control-sum-promise",
+            "tool-sample-control-difference-label",
+            "tool-sample-control-difference-full",
+            "tool-sample-control-difference-promise",
+            "tool-sample-preset-look-label",
+            "tool-sample-preset-look-full",
+            "tool-sample-preset-look-promise",
+            "tool-sample-preset-look-option-untouched",
+            "tool-sample-preset-look-option-grainy",
+            "tool-sample-preset-look-option-camera",
+            "unit-ev",
+            "unit-percent",
+            "preset-custom",
+        ]
+    );
+}
+
+#[test]
+fn a_row_with_words_of_its_own_implies_them_once() {
+    static CONTROLS: &[Control] = &[
+        Control {
+            id: "mode",
+            kind: ControlKind::Choice {
+                options: &["bilateral", "laplacian", "neural"],
+                default: 0,
+                unported: &["neural"],
+            },
+            unit: None,
+            unported: false,
+        },
+        Control {
+            id: "sigma_r",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.5,
+            },
+            unit: None,
+            unported: false,
+        },
+    ];
+    static ROWS: &[Row] = &[
+        Row::Choice {
+            control: "mode",
+            style: ChoiceStyle::List,
+            end: &[],
+        },
+        Row::When {
+            control: "mode",
+            is: &["bilateral"],
+            rows: &[Row::Slider(Slider::new("sigma_r"))],
+        },
+        Row::When {
+            control: "mode",
+            is: &["laplacian"],
+            rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
+        },
+        Row::When {
+            control: "mode",
+            is: &["neural"],
+            rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
+        },
+    ];
+    static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
+        tool: ToolDefinition {
+            id: "bilat",
+            tabs: &[Tab {
+                id: None,
+                rows: ROWS,
+            }],
+            before: &[],
+            after: &[],
+            reset: Reset::Tool,
+            presets: true,
+            open_at_first: false,
+            menus: &[],
+            toolbar: &[],
+            cursors: &[],
+            lives: crate::Lives::ToolsPanel,
+        },
+        version: 1,
+        layers: true,
+        auto: false,
+        switched: false,
+        always_on: false,
+        copy_safe: true,
+        in_styles: false,
+        publishes: &[],
+        controls: CONTROLS,
+        preset_rows: &[],
+        views: &[],
+        pickers: &[],
+        facts: None,
+    };
+    LOCAL_CONTRAST.check().unwrap();
+    let ids = of(&LOCAL_CONTRAST);
+    let words = row_words("bilat", "sigma_r", "highlights");
+    assert_eq!(
+        words,
+        [
+            "tool-bilat-control-sigma_r-as-highlights-label",
+            "tool-bilat-control-sigma_r-as-highlights-full",
+            "tool-bilat-control-sigma_r-as-highlights-promise",
+        ]
+    );
+    assert_eq!(&ids[3..6], words);
+    // The control's own words stay, for the CLI and MCP.
+    assert!(ids.contains(&label("bilat", "sigma_r")));
+    assert_eq!(ids.len(), 3 + 3 + 3 + 3 + 3);
+}
+
+#[test]
+fn a_tool_s_setting_implies_its_words_and_options() {
+    static CONTROLS: &[Control] = &[Control {
+        id: "amount",
+        kind: ControlKind::Number {
+            min: 0.0,
+            max: 1.0,
+            step: 0.01,
+            default: 0.0,
+        },
+        unit: None,
+        unported: false,
+    }];
+    static CHECKER: ProcessingDefinition = ProcessingDefinition {
+        tool: ToolDefinition {
+            id: "mixer",
+            tabs: &[Tab {
+                id: None,
+                rows: &[Row::Slider(Slider::new("amount"))],
+            }],
+            before: &[],
+            after: &[Row::Setting(SettingRow {
+                id: "chart",
+                kind: ControlKind::Choice {
+                    options: &["classic", "passport"],
+                    default: 0,
+                    unported: &[],
+                },
+                decimals: 0,
+                track: Track::Plain,
+                key: None,
+                words: None,
+                end: &[],
+            })],
+            reset: Reset::Tool,
+            presets: true,
+            open_at_first: false,
+            menus: &[],
+            toolbar: &[],
+            cursors: &[],
+            lives: crate::Lives::ToolsPanel,
+        },
+        version: 1,
+        layers: false,
+        auto: false,
+        switched: false,
+        always_on: false,
+        copy_safe: true,
+        in_styles: false,
+        publishes: &[],
+        controls: CONTROLS,
+        preset_rows: &[],
+        views: &[],
+        pickers: &[],
+        facts: None,
+    };
+    CHECKER.check().unwrap();
+    assert_eq!(
+        of(&CHECKER),
+        [
+            "tool-mixer-title",
+            "tool-mixer-description",
+            "tool-mixer-enable",
+            "tool-mixer-setting-chart-label",
+            "tool-mixer-setting-chart-full",
+            "tool-mixer-setting-chart-promise",
+            "tool-mixer-setting-chart-option-classic",
+            "tool-mixer-setting-chart-option-passport",
+            "tool-mixer-control-amount-label",
+            "tool-mixer-control-amount-full",
+            "tool-mixer-control-amount-promise",
+        ]
+    );
+
+    // A picker whose words follow the chart: a promise and a hint per option in place
+    // of its promise, and a tooltip for each of the chart's options (decision 88).
+    static PICKER: crate::Picker = crate::Picker {
+        id: "amount",
+        operation: "mixer",
+        kind: crate::PickerKind::Area,
+        denoise: false,
+        output: false,
+        space: crate::Space::Operation,
+        keep: false,
+        writes: &["amount"],
+        settings: &["chart"],
+        words_by: Some("chart"),
+    };
+    static QUAD: &[Tab] = &[Tab {
+        id: None,
+        rows: &[Row::Slider(
+            Slider::new("amount").end(crate::End::Picker("amount")),
+        )],
+    }];
+    let following = ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs: QUAD,
+            ..CHECKER.tool
+        },
+        pickers: std::slice::from_ref(&PICKER),
+        ..CHECKER
+    };
+    following.check().unwrap();
+    assert_eq!(
+        of(&following),
+        [
+            "tool-mixer-title",
+            "tool-mixer-description",
+            "tool-mixer-enable",
+            "tool-mixer-setting-chart-label",
+            "tool-mixer-setting-chart-full",
+            "tool-mixer-setting-chart-promise",
+            "tool-mixer-setting-chart-option-classic",
+            "tool-mixer-setting-chart-option-passport",
+            "tool-mixer-setting-chart-option-classic-promise",
+            "tool-mixer-setting-chart-option-passport-promise",
+            "tool-mixer-picker-amount-promise-classic",
+            "tool-mixer-picker-amount-hint-classic",
+            "tool-mixer-picker-amount-promise-passport",
+            "tool-mixer-picker-amount-hint-passport",
+            "tool-mixer-control-amount-label",
+            "tool-mixer-control-amount-full",
+            "tool-mixer-control-amount-promise",
+        ]
+    );
+}
+
+#[test]
+fn an_action_implies_its_words() {
+    static CONTROLS: &[Control] = &[Control {
+        id: "white",
+        kind: ControlKind::Number {
+            min: 0.0,
+            max: 1.0,
+            step: 0.01,
+            default: 0.5,
+        },
+        unit: None,
+        unported: false,
+    }];
+    static LEVELS: ProcessingDefinition = ProcessingDefinition {
+        tool: ToolDefinition {
+            id: "levels",
+            tabs: &[Tab {
+                id: None,
+                rows: &[
+                    Row::Slider(Slider::new("white")),
+                    Row::Line {
+                        start: LineStart::None,
+                        readout: None,
+                        end: &[End::Action(ActionEnd {
+                            id: "auto_tune",
+                            face: Face::Text,
+                            menu: &[],
+                            reads: &[],
+                            unported: true,
+                        })],
+                    },
+                ],
+            }],
+            before: &[],
+            after: &[],
+            reset: Reset::Tool,
+            presets: true,
+            open_at_first: false,
+            menus: &[],
+            toolbar: &[],
+            cursors: &[],
+            lives: crate::Lives::ToolsPanel,
+        },
+        version: 1,
+        layers: false,
+        auto: false,
+        switched: false,
+        always_on: false,
+        copy_safe: true,
+        in_styles: false,
+        publishes: &[],
+        controls: CONTROLS,
+        preset_rows: &[],
+        views: &[],
+        pickers: &[],
+        facts: None,
+    };
+    LEVELS.check().unwrap();
+    assert_eq!(
+        of(&LEVELS),
+        [
+            "tool-levels-title",
+            "tool-levels-description",
+            "tool-levels-enable",
+            "tool-levels-action-auto_tune-label",
+            "tool-levels-action-auto_tune-full",
+            "tool-levels-action-auto_tune-promise",
+            "tool-levels-control-white-label",
+            "tool-levels-control-white-full",
+            "tool-levels-control-white-promise",
+        ]
+    );
+}
+
+/// A cursor implies its name, and how to use it unless its picker's words, following a
+/// setting, say so.
+#[test]
+fn a_cursor_implies_its_words() {
+    let balance = of(crate::processing::white_balance::WhiteBalance.definition());
+    for id in [
+        "tool-temperature-cursor-spot",
+        "tool-temperature-cursor-spot-how",
+    ] {
+        assert!(balance.iter().any(|found| found == id), "{id}");
+    }
+    let exposure = of(crate::processing::exposure::Exposure.definition());
+    assert!(
+        exposure
+            .iter()
+            .any(|id| id == "tool-exposure-cursor-exposure")
+    );
+    assert!(
+        !exposure
+            .iter()
+            .any(|id| id.starts_with("tool-exposure-cursor-exposure-"))
+    );
+}
