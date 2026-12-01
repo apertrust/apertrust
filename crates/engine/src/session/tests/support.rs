@@ -285,7 +285,7 @@ impl Driven {
                 Inbox::Open(stage) => events.extend(self.engine.stage(*stage)),
                 Inbox::Task(waiting) => self.engine.jobs.background.add(waiting),
                 Inbox::Route(route) => {
-                    self.engine.routes.push(*route);
+                    self.engine.batches.routes.push(*route);
                     events.extend(self.engine.take_routes());
                 }
                 Inbox::BatchEnded => events.extend(self.engine.start_batches()),
@@ -327,7 +327,7 @@ impl Driven {
                 Ok(Inbox::Open(stage)) => events.extend(self.engine.stage(*stage)),
                 Ok(Inbox::Task(waiting)) => self.engine.jobs.background.add(waiting),
                 Ok(Inbox::Route(route)) => {
-                    self.engine.routes.push(*route);
+                    self.engine.batches.routes.push(*route);
                     events.extend(self.engine.take_routes());
                 }
                 Ok(Inbox::BatchEnded) => events.extend(self.engine.start_batches()),

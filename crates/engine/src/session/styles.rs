@@ -244,7 +244,7 @@ impl Engine {
             return Ok(Effect::default());
         };
         // A batch on several photos gives its own (decision 109).
-        let batch = self.batching.unwrap_or_else(|| Batch {
+        let batch = self.batches.batching.unwrap_or_else(|| Batch {
             id: open.history.new_batch(),
             wall: wall_clock(),
         });

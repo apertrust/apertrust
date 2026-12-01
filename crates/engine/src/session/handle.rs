@@ -329,7 +329,7 @@ impl Session {
                                 break;
                             }
                             Inbox::Saved | Inbox::Newer => {}
-                            Inbox::Route(route) => engine.routes.push(*route),
+                            Inbox::Route(route) => engine.batches.routes.push(*route),
                             // The turn starts the next batch job.
                             Inbox::BatchEnded => {}
                             // The handle's last word: the tasks after it are the end's.

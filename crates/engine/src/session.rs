@@ -332,15 +332,8 @@ struct Engine {
     /// The ids of the tools Apertrust has retired, whose values a saved edit loses
     /// without making the photo view-only: `apertrust_tools::RETIRED`.
     retired: &'static [&'static str],
-    /// The batch a style on several photos gives the active photo's change, while it is
-    /// applied (decision 109).
-    batching: Option<styles::Batch>,
-    /// The batches on several photos whose jobs have not ended, in the order sent.
-    batches: Vec<Arc<batch::Pending>>,
-    /// The latest batches applied on several photos, for their Undo across photos.
-    remembered: VecDeque<Arc<batch::Pending>>,
-    /// The batches' photos their jobs handed the engine thread, to route.
-    routes: Vec<batch::Route>,
+    /// The batches on several photos (decision 109).
+    batches: batch::State,
     /// The build every edit written records.
     build: String,
     limits: Limits,
@@ -1017,10 +1010,7 @@ impl Engine {
             operations,
             tools,
             retired: apertrust_tools::RETIRED,
-            batching: None,
-            batches: Vec::new(),
-            remembered: VecDeque::new(),
-            routes: Vec::new(),
+            batches: batch::State::default(),
             build,
             limits,
             load: open::files(),
@@ -1367,7 +1357,7 @@ impl Engine {
     fn finish(mut self, inbox: mpsc::Receiver<Inbox>) {
         // A batch job's photos handed over and not routed: dropped, their workers hearing
         // the engine stopped, so the jobs' end waits for none (decision 109).
-        self.routes.clear();
+        self.batches.routes.clear();
         let saved = catch_unwind(AssertUnwindSafe(|| {
             self.save_unsaved();
             self.thumbnails.rendered.cancel_all(&self.jobs.control);
@@ -1668,7 +1658,7 @@ impl Engine {
                     };
                     // A change not yet a step, a gesture's among them, made one first, as
                     // the move would, so what it moves over is read as it will move.
-                    if redo.is_some() && !self.remembered.is_empty() {
+                    if redo.is_some() && !self.batches.remembered.is_empty() {
                         self.step_pending();
                     }
                     let crossing = (self.open.as_ref())

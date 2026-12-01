@@ -41,6 +41,7 @@
 //! batch applied to it first ([`Engine::catch_up`]), so each photo's batches land in the
 //! order sent. One batch job runs at a time, the next waiting for the one before.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
@@ -550,6 +551,22 @@ const OPENING_WAIT: Duration = Duration::from_millis(20);
 /// more after a write found it changed (decision 109).
 const TRIES: usize = 3;
 
+/// The batches on several photos the session holds: those whose jobs have not ended, the
+/// latest remembered for their Undo, the photos their jobs handed over, and the batch the
+/// active photo's change is part of while one is applied.
+#[derive(Default)]
+pub(super) struct State {
+    /// The batch a style on several photos gives the active photo's change, while it is
+    /// applied.
+    pub(super) batching: Option<Batch>,
+    /// The batches on several photos whose jobs have not ended, in the order sent.
+    pub(super) pending: Vec<Arc<Pending>>,
+    /// The latest batches applied on several photos, for their Undo across photos.
+    pub(super) remembered: VecDeque<Arc<Pending>>,
+    /// The batches' photos their jobs handed the engine thread, to route.
+    pub(super) routes: Vec<Route>,
+}
+
 impl Engine {
     /// [`Command::ApplyStyle`], [`Command::ApplyEdit`] or [`Command::Rate`] naming `photos`,
     /// `change` what it does, the command numbered [`Self::applied`]: one batch drawn, its
@@ -575,14 +592,15 @@ impl Engine {
         let what = (batch, change, BatchAction::Applied);
         let pending = Arc::new(Pending::new(what, self.applied, photos));
         // Remembered for its Undo across photos, the latest kept.
-        let forgotten = match self.remembered.len() == REMEMBERED {
+        let forgotten = match self.batches.remembered.len() == REMEMBERED {
             true => self
+                .batches
                 .remembered
                 .pop_front()
                 .map(|forgotten| forgotten.batch.id),
             false => None,
         };
-        self.remembered.push_back(Arc::clone(&pending));
+        self.batches.remembered.push_back(Arc::clone(&pending));
         let active = self.open.as_ref().map(|open| open.sidecar.clone());
         let mut effect = Effect::default();
         match active.as_deref().and_then(|active| pending.to_come(active)) {
@@ -592,7 +610,7 @@ impl Engine {
         if pending.state().to_come.is_empty() {
             events.extend(pending.end(false));
         } else {
-            self.batches.push(pending);
+            self.batches.pending.push(pending);
             events.extend(self.start_waiting());
         }
         // Undo or Redo over the batch forgotten names one photo now: told after the turn's
@@ -656,7 +674,7 @@ impl Engine {
         let Some(active) = self.open.as_ref().map(|open| open.sidecar.clone()) else {
             return effect;
         };
-        for pending in self.batches.clone() {
+        for pending in self.batches.pending.clone() {
             if Some(pending.batch.id) == but {
                 continue;
             }
@@ -728,9 +746,9 @@ impl Engine {
         }
         // The picker's tool before, turned off below only where the style changes it.
         let picker_before = self.picker_tool_state();
-        self.batching = Some(pending.batch);
+        self.batches.batching = Some(pending.batch);
         let applied = self.apply_edit(style.command(), Instant::now());
-        self.batching = None;
+        self.batches.batching = None;
         let (outcome, effect) = match applied {
             Ok(effect) => {
                 let changed = (self.open.as_ref()).is_some_and(|open| {
@@ -787,9 +805,9 @@ impl Engine {
         let holds =
             (self.open.as_ref()).is_some_and(|open| open.history.field_record(id).is_some());
         if !holds {
-            self.batching = Some(pending.batch);
+            self.batches.batching = Some(pending.batch);
             let rated = set(self);
-            self.batching = None;
+            self.batches.batching = None;
             let skipped = match rated {
                 Ok(true) => None,
                 Ok(false) => Some(Outcome::Unchanged),
@@ -833,7 +851,7 @@ impl Engine {
 
     /// The job `job` cancelled: the batch it runs, if any, reaches no more photos.
     pub(super) fn batch_cancelled(&mut self, job: jobs::JobId) {
-        for pending in &self.batches {
+        for pending in &self.batches.pending {
             if pending.state().job == Some(job) {
                 pending.cancel();
             }
@@ -858,14 +876,14 @@ impl Engine {
         let mut events = Vec::new();
         // The batches that ended, by id, as they are let go.
         let mut ended: Vec<BatchId> = Vec::new();
-        self.batches.retain(|pending| {
+        self.batches.pending.retain(|pending| {
             let gone = pending.has_ended();
             if gone {
                 ended.push(pending.batch.id);
             }
             !gone
         });
-        while let Some(first) = self.batches.first().cloned() {
+        while let Some(first) = self.batches.pending.first().cloned() {
             let job = first.state().job;
             if let Some(job) = job {
                 // Gone without its end, cancelled while queued or its body panicking: ended
@@ -873,7 +891,7 @@ impl Engine {
                 if self.jobs.control.state(job).is_none() {
                     events.extend(first.end(true));
                     ended.push(first.batch.id);
-                    self.batches.remove(0);
+                    self.batches.pending.remove(0);
                     continue;
                 }
                 break;
@@ -882,7 +900,7 @@ impl Engine {
             if first.state().to_come.is_empty() {
                 events.extend(first.end(false));
                 ended.push(first.batch.id);
-                self.batches.remove(0);
+                self.batches.pending.remove(0);
                 continue;
             }
             self.batch_job(first);
@@ -940,7 +958,7 @@ impl Engine {
     /// while that runs, those it changed and those still to come, once ended those it
     /// changed. `None` for one the session does not remember.
     pub(super) fn batch_photos(&self, batch: BatchId, redo: bool) -> Option<usize> {
-        let pending = (self.remembered.iter()).find(|pending| pending.batch.id == batch)?;
+        let pending = (self.batches.remembered.iter()).find(|pending| pending.batch.id == batch)?;
         let wanted = match redo {
             true => BatchAction::TakenBack,
             false => BatchAction::PutBack,
@@ -957,7 +975,7 @@ impl Engine {
     /// After the open photo's Undo, or Redo where `redo`, moved over the batch `batch`: one
     /// the session remembers moved on its other photos too (decision 109).
     pub(super) fn batch_crossed(&mut self, batch: BatchId, redo: bool, events: &mut Vec<Event>) {
-        let Some(pending) = (self.remembered.iter())
+        let Some(pending) = (self.batches.remembered.iter())
             .find(|pending| pending.batch.id == batch)
             .cloned()
         else {
@@ -979,7 +997,7 @@ impl Engine {
         batch: BatchId,
         events: &mut Vec<Event>,
     ) -> Result<Effect, SessionError> {
-        let Some(pending) = (self.remembered.iter())
+        let Some(pending) = (self.batches.remembered.iter())
             .find(|pending| pending.batch.id == batch)
             .cloned()
         else {
@@ -1083,7 +1101,7 @@ impl Engine {
         }
         // Started by the engine thread once the batches before it end, its batch's job among
         // them.
-        self.batches.push(moving);
+        self.batches.pending.push(moving);
         events.extend(self.start_waiting());
     }
 
@@ -1217,7 +1235,7 @@ impl Engine {
         // changes.
         let rating = self.open_rating();
         let beside = self.open_beside();
-        for route in std::mem::take(&mut self.routes) {
+        for route in std::mem::take(&mut self.batches.routes) {
             let sidecar = sidecar::path_for(&route.photo);
             let opening =
                 (self.opening.as_ref()).is_some_and(|o| sidecar::path_for(&o.path) == sidecar);
