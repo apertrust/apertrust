@@ -132,6 +132,7 @@ impl Shell {
             dialog: false,
             modal: false,
             dialog_window: false,
+            inside: false,
             ..*state
         };
         let state = if resting { &at_rest } else { state };

@@ -330,8 +330,7 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
 }
 
 /// File › Close: Ctrl+W on Windows and Linux, and the menu button's File › Close, with
-/// something open; with nothing open, the start window, Ctrl+W is Close Window's, which
-/// closes it and leaves.
+/// something open; with nothing open, on the start window, Ctrl+W rests.
 #[test]
 fn close_runs_by_ctrl_w_and_from_the_drawn_file_menu_with_something_open() {
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
@@ -341,17 +340,18 @@ fn close_runs_by_ctrl_w_and_from_the_drawn_file_menu_with_something_open() {
                 .take_commands()
                 .contains(&Command::Close)
         };
-        // Nothing open: the start window, whose Close Window Ctrl+W runs, which closes
-        // it, and the app with it, on Windows and Linux; File › Close rests.
+        // Nothing open: the start window, where Ctrl+W rests, closing nothing.
         let mut harness = bench(os);
         harness.run();
         harness.state_mut().close();
         harness.run();
         harness.state_mut().forget_sent();
         press_in_frame(&mut harness, Modifiers::COMMAND, Key::W);
-        // Quit runs before the next frame.
         harness.step();
-        assert!(commanded(&harness, &egui::ViewportCommand::Close), "{os:?}");
+        assert!(
+            !commanded(&harness, &egui::ViewportCommand::Close),
+            "{os:?}"
+        );
         assert!(!close(&mut harness), "{os:?}: nothing open");
         // A photo open.
         let mut harness = bench(os);

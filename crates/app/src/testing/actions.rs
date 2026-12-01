@@ -91,6 +91,7 @@ pub(crate) fn everything() -> State {
         dialog: false,
         modal: false,
         dialog_window: false,
+        inside: false,
         customising: false,
         toolbar_place: None,
         panel_tab: 0,

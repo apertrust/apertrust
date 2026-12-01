@@ -761,7 +761,7 @@ macOS only: the app menu, which macOS titles with the app's name.
 | — | | | |
 | Show in Folder; on macOS Show in Finder | `show-in-folder` | — | New, Phase 2, with folder mode |
 | — | | | |
-| Close | `close` | Ctrl+W on Windows and Linux; none of its own on the Mac, where Cmd+W is Close Window's, which does what Close does on the main window | Built: [the start window](#the-start-window) takes the main window's place |
+| Close | `close` | Ctrl+W on Windows and Linux, which closes a task inside the main window as Close Window would and rests with nothing open; none of its own on the Mac, where Cmd+W is Close Window's, which does what Close does on the main window | Built: [the start window](#the-start-window) takes the main window's place |
 | Close Window, macOS only | `close-window` | Cmd+W | Built: the key window, a dialog's own, the start window, or the main window as Close |
 | Exit on Windows, Quit on Linux | `quit` | Ctrl+Q | Built |
 
