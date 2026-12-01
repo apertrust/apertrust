@@ -73,6 +73,20 @@ pub(super) fn frame_line(wall: Duration, timings: &Timings, submissions: Submiss
     )
 }
 
+/// The open photo's live frame: its pipelines, and the tools its last render left out.
+#[derive(Default)]
+pub(super) struct Viewport {
+    /// The fitted pipeline, the viewport pipe's.
+    pub(super) pipeline: Option<Pipeline>,
+    /// The zoomed view's detail pipeline, from the first frame zoomed past Fit (decision
+    /// 99).
+    pub(super) detail: Option<Detail>,
+    /// The most memory both pipelines' buffers have taken while zoomed, logged as it grows.
+    pub(super) zoom_peak: u64,
+    /// The tools whose binding failed at the last render, each reported once.
+    pub(super) failing: BTreeSet<&'static str>,
+}
+
 impl Engine {
     /// How long the engine thread may wait before a stale frame is tried again, while one
     /// is (decision 87); `None` otherwise.
@@ -181,8 +195,8 @@ impl Engine {
         // after any GPU error.
         let start_over = |engine: &mut Self| {
             if let Some(open) = &mut engine.open {
-                open.pipeline = None;
-                open.detail = None;
+                open.viewport.pipeline = None;
+                open.viewport.detail = None;
             }
             engine.display = None;
             if let Some(meter) = &mut engine.scopes.meter {
@@ -372,12 +386,12 @@ impl Engine {
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
         let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
         for (tool, source) in bound.failed {
-            if !open.failing.contains(tool) {
+            if !open.viewport.failing.contains(tool) {
                 tracing::error!(target: "pipe", "tool {tool} left out: {source}");
                 events.push(Event::Failed(SessionError::Tool { tool, source }));
             }
         }
-        open.failing = failing;
+        open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
         let mut plan = pipeline::plan(
             &bound.instances,
@@ -397,7 +411,7 @@ impl Engine {
             Some(SessionError::Zoom(why))
         };
         let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
-        let kept = open.detail.as_ref();
+        let kept = open.viewport.detail.as_ref();
         let (image, anticipate, device) = (&open.image, self.view.anticipate_move, &self.limits);
         let instances = &bound.instances;
         let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
@@ -453,7 +467,7 @@ impl Engine {
         // At Fit, the detail kept is the first to go where it takes the fitted pipeline past
         // the budget; going back past Fit builds it again.
         if placed.is_none()
-            && let Some(kept) = &open.detail
+            && let Some(kept) = &open.viewport.detail
             && plan.bytes() <= limits.budget
             && plan.bytes() + pipeline::detail_bytes(kept.pipeline.plan()) > limits.budget
         {
@@ -464,7 +478,7 @@ impl Engine {
                 pipeline::mebibytes(plan.bytes()),
                 pipeline::mebibytes(limits.budget)
             );
-            open.detail = None;
+            open.viewport.detail = None;
         }
         // The instances the detail runs over its source, for its whole-image results.
         let after = pipeline::detail_instances(&bound.instances, &plan);
@@ -480,7 +494,7 @@ impl Engine {
                 )
             })
             .flatten();
-        let pipeline = match open.pipeline.take() {
+        let pipeline = match open.viewport.pipeline.take() {
             Some(pipeline) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
             // The photo's first, taking the kernels earlier photos compiled; the session
             // keeps its own, so a build that fails loses none of them.
@@ -495,7 +509,7 @@ impl Engine {
                 pipeline
             }
         };
-        let pipeline = open.pipeline.insert(pipeline);
+        let pipeline = open.viewport.pipeline.insert(pipeline);
         #[cfg(test)]
         if let Some(chunking) = self.seams.chunking {
             pipeline.set_chunking(chunking);
@@ -534,10 +548,11 @@ impl Engine {
             let fitted_due = fresh || !pipeline.rendered();
             let (source, key) = (pipeline.detail_source()).expect("a viewport's first cache point");
             // What the frame shown last is, kept should this render not publish one.
-            let was_shown = (open.detail.as_ref()).map_or((region, scale, false, false), |d| {
-                (d.region, d.scale, d.shown, d.pending)
-            });
-            let (old, old_display, mut results) = match open.detail.take() {
+            let was_shown = (open.viewport.detail.as_ref())
+                .map_or((region, scale, false, false), |d| {
+                    (d.region, d.scale, d.shown, d.pending)
+                });
+            let (old, old_display, mut results) = match open.viewport.detail.take() {
                 Some(old) => (Some(old.pipeline), Some(old.display), old.results),
                 None => (None, None, Results::with_kernels(pipeline.shared_kernels())),
             };
@@ -581,7 +596,7 @@ impl Engine {
             let (old, old_display) = match (old, old_display) {
                 (Some(kept), Some(display)) if dragging && !rounds.is_empty() => {
                     let (region, scale, ..) = was_shown;
-                    open.detail = Some(Detail {
+                    open.viewport.detail = Some(Detail {
                         pipeline: kept,
                         results,
                         display,
@@ -779,7 +794,7 @@ impl Engine {
                         detail.forget_render();
                     }
                     let (region, scale, shown, pending) = was_shown;
-                    open.detail = Some(Detail {
+                    open.viewport.detail = Some(Detail {
                         pipeline: detail,
                         results,
                         display: detail_display,
@@ -812,7 +827,7 @@ impl Engine {
                 self.view.overview_behind = Some(behind.unwrap_or(since));
             }
             let buffer = detail_display.buffers[detail_next].clone();
-            open.detail = Some(Detail {
+            open.viewport.detail = Some(Detail {
                 pipeline: detail,
                 results,
                 display: detail_display,
@@ -821,8 +836,8 @@ impl Engine {
                 shown: true,
                 pending: false,
             });
-            if peak > open.zoom_peak {
-                open.zoom_peak = peak;
+            if peak > open.viewport.zoom_peak {
+                open.viewport.zoom_peak = peak;
                 tracing::debug!(
                     target: "perf",
                     "zoom: peak {:.0} MiB for both pipelines' buffers, {:.0} MiB of them the fitted pipeline's, against the {:.0} MiB budget",
@@ -859,7 +874,7 @@ impl Engine {
         }
         // At Fit the detail pipeline is kept, not rendered; past it, a gesture's change
         // leaves it pending, the fitted frame standing in for it.
-        if let Some(detail) = &mut open.detail {
+        if let Some(detail) = &mut open.viewport.detail {
             detail.shown = false;
             detail.pending = detail_pending;
         }

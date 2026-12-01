@@ -714,6 +714,7 @@ fn the_still_equals_the_live_frame_at_the_same_size_before_jpeg() {
             .open
             .as_mut()
             .unwrap()
+            .viewport
             .pipeline
             .as_mut()
             .unwrap();
@@ -747,7 +748,8 @@ fn the_still_equals_the_live_frame_at_the_same_size_before_jpeg() {
                     width: 700,
                     height: 700,
                 }]);
-                let live = driven.engine.open.as_ref().unwrap().pipeline.as_ref();
+                let open = driven.engine.open.as_ref().unwrap();
+                let live = open.viewport.pipeline.as_ref();
                 assert!(!live.unwrap().writes(&sources));
             }
             turns += 1;
@@ -953,6 +955,7 @@ fn departure_retains_a_kernel_first_used_by_its_thumbnail() {
         .open
         .as_ref()
         .unwrap()
+        .viewport
         .pipeline
         .as_ref()
         .unwrap()
@@ -1071,6 +1074,7 @@ fn a_departed_photo_s_still_reads_the_live_pipe_in_one_turn() {
         .open
         .as_mut()
         .unwrap()
+        .viewport
         .pipeline
         .as_mut()
         .unwrap();
@@ -1130,6 +1134,7 @@ fn a_change_postpones_the_still_s_next_turn() {
         .open
         .as_mut()
         .unwrap()
+        .viewport
         .pipeline
         .as_mut()
         .unwrap();
@@ -2009,6 +2014,7 @@ fn time_rendered_thumbnails() {
                     .open
                     .as_mut()
                     .unwrap()
+                    .viewport
                     .pipeline
                     .as_mut()
                     .unwrap()
@@ -2040,6 +2046,7 @@ fn time_rendered_thumbnails() {
                     .open
                     .as_mut()
                     .unwrap()
+                    .viewport
                     .pipeline
                     .as_mut()
                     .unwrap()

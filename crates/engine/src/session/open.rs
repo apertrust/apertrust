@@ -59,7 +59,7 @@ use super::values::{self, listed_options, photo_rows};
 use super::view::viewport_limits;
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
-    SessionError, history, open, save, thumbnail,
+    SessionError, history, open, render, save, thumbnail,
 };
 use crate::compute::GpuImage;
 use crate::edit::{self, Edit, Held};
@@ -991,18 +991,15 @@ impl Engine {
             },
             extent: [photo.width, photo.height],
             oriented: crate::view::Orientation::default(),
+            viewport: render::Viewport::default(),
             edit,
             view_only,
             photo: photo.clone(),
-            failing: BTreeSet::new(),
             failed: values::Failed::default(),
             options,
             rows,
             held: Held::default(),
             gesture: None,
-            pipeline: None,
-            detail: None,
-            zoom_peak: 0,
             history,
             memories: BTreeMap::new(),
             hidden: BTreeSet::new(),

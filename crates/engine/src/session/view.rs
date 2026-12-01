@@ -190,14 +190,14 @@ impl Engine {
     pub(super) fn zoom_wanted(&self) -> Option<Result<([u32; 4], f64), String>> {
         let (open, bounds) = self.open.as_ref().zip(self.size)?;
         let placed = crate::view::zoomed(open.extent, bounds, &self.view.zoom)?;
-        let kept = open.detail.as_ref();
+        let kept = open.viewport.detail.as_ref();
         let region = detail_region(kept, &placed, self.view.anticipate_move, &self.limits);
         Some(region.map(|region| (region, placed.render)))
     }
 
     /// The detail's region and scale the frame published last shows; `None` at Fit.
     pub(super) fn zoom_shown(&self) -> Option<([u32; 4], f64)> {
-        let detail = self.open.as_ref()?.detail.as_ref()?;
+        let detail = self.open.as_ref()?.viewport.detail.as_ref()?;
         detail.shown.then_some((detail.region, detail.scale))
     }
 
@@ -205,7 +205,7 @@ impl Engine {
     /// it (decision 99).
     pub(super) fn detail_pending(&self) -> bool {
         (self.open.as_ref())
-            .and_then(|open| open.detail.as_ref())
+            .and_then(|open| open.viewport.detail.as_ref())
             .is_some_and(|detail| detail.pending)
     }
 

@@ -611,14 +611,14 @@ struct Open {
     /// The orientation the view was last placed on the photo in, which a turn of it maps
     /// the view from ([`Engine::view_event`]).
     oriented: crate::view::Orientation,
+    /// The live frame's pipelines.
+    viewport: render::Viewport,
     edit: Edit,
     /// Set when a newer Apertrust wrote the edit, or part of its history cannot be read: no
     /// change applies, and nothing is ever written.
     view_only: Option<ViewOnly>,
     /// What `Opened` said of it, sent again should it turn view-only.
     photo: Photo,
-    /// The tools whose binding failed at the last render, each reported once.
-    failing: BTreeSet<&'static str>,
     /// The tools whose code failed as the values were reported, each warned of once for
     /// the photo.
     failed: values::Failed,
@@ -632,12 +632,6 @@ struct Open {
     held: Held,
     /// The gesture under way, which [`Command::CancelGesture`] puts back (decision 42).
     gesture: Option<Gesture>,
-    pipeline: Option<Pipeline>,
-    /// The zoomed view's detail pipeline, from the first frame zoomed past Fit (decision
-    /// 99).
-    detail: Option<Detail>,
-    /// The most memory both pipelines' buffers have taken while zoomed, logged as it grows.
-    zoom_peak: u64,
     /// The edit's history in memory, and its undo records (decision 78).
     history: history::PhotoHistory,
     /// Each tool's memory of the photo, as darktable's panel keeps one, which no edit
@@ -1037,8 +1031,8 @@ impl Engine {
             // starts over.
             events.retain(|event| !matches!(event, Event::Frame(_)));
             if let Some(open) = &mut self.open {
-                open.pipeline = None;
-                open.detail = None;
+                open.viewport.pipeline = None;
+                open.viewport.detail = None;
             }
             self.display = None;
             if let Some(meter) = &mut self.scopes.meter {
@@ -1096,7 +1090,7 @@ impl Engine {
         {
             self.jobs.background.wake_job(job);
         }
-        if let Some(pipeline) = self.open.take().and_then(|open| open.pipeline) {
+        if let Some(pipeline) = self.open.take().and_then(|open| open.viewport.pipeline) {
             self.kernels = pipeline.into_kernels();
         }
         self.tell_live_frame();

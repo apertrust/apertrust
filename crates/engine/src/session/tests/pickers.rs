@@ -2229,7 +2229,9 @@ fn a_reading_carries_its_operation_s_input_maximum() {
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let open = driven.engine.open.as_ref().unwrap();
-    let plan = open.pipeline.as_ref().expect("a live pipeline").plan();
+    let plan = (open.viewport.pipeline.as_ref())
+        .expect("a live pipeline")
+        .plan();
     let at = (plan.operations.iter())
         .position(|operation| operation.id == "exposure")
         .unwrap();
@@ -2570,7 +2572,9 @@ fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
     let set = driven.run([unit("red"), unit("green"), unit("blue")]);
     assert!(failures(&set).is_empty(), "{set:?}");
     let open = driven.engine.open.as_ref().unwrap();
-    let plan = open.pipeline.as_ref().expect("its pipeline").plan();
+    let plan = (open.viewport.pipeline.as_ref())
+        .expect("its pipeline")
+        .plan();
     assert!(plan.operations.iter().any(|op| op.id == "temperature"));
     let mut events = driven.run([on_picker("temperature", "spot", true)]);
     events.extend(driven.picked());
