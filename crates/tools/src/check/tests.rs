@@ -1,0 +1,469 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::OPERATIONS;
+use apertrust_plugin::Value;
+
+use super::*;
+use crate::definition::{
+    End, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition,
+};
+use crate::testing::{self, Sample};
+
+/// A tool with one control, owning `owns`, whose binding sets `sets` whenever the
+/// control is off its default.
+struct Fake {
+    definition: &'static ProcessingDefinition,
+    owns: &'static [Owned],
+    sets: Vec<Setting>,
+}
+
+impl ProcessingTool for Fake {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        self.definition
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        self.owns
+    }
+
+    fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        if values.is_empty() {
+            Vec::new()
+        } else {
+            self.sets.clone()
+        }
+    }
+}
+
+fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
+    static CONTROLS: &[Control] = &[Control {
+        id: "amount",
+        kind: ControlKind::Number {
+            min: 0.0,
+            max: 1.0,
+            step: 0.01,
+            default: 0.0,
+        },
+        unit: None,
+        unported: false,
+    }];
+    static TABS: &[Tab] = &[Tab {
+        id: None,
+        rows: &[Row::Slider(Slider::new("amount"))],
+    }];
+    Fake {
+        definition: Box::leak(Box::new(ProcessingDefinition {
+            tool: ToolDefinition {
+                id,
+                tabs: TABS,
+                before: &[],
+                after: &[],
+                reset: Reset::Tool,
+                presets: true,
+                open_at_first: false,
+                menus: &[],
+                toolbar: &[],
+                cursors: &[],
+                lives: crate::Lives::ToolsPanel,
+            },
+            version: 1,
+            layers: true,
+            auto: false,
+            switched: false,
+            always_on: false,
+            copy_safe: true,
+            in_styles: false,
+            publishes: &[],
+            controls: CONTROLS,
+            preset_rows: &[],
+            views: &[],
+            pickers: &[],
+            facts: None,
+        })),
+        owns: Box::leak(owns.into()),
+        sets,
+    }
+}
+
+#[test]
+fn a_sweep_never_tries_an_option_not_ported() {
+    let method = Sample.definition().control("method").unwrap();
+    // Even, biased and camera, whichever photo lists it (decision 30); film, which
+    // darktable lists, is not ported.
+    assert_eq!(
+        sweep_values(method),
+        [
+            ControlValue::Choice(0),
+            ControlValue::Choice(1),
+            ControlValue::Choice(3)
+        ]
+    );
+    let size = Sample.definition().control("size").unwrap();
+    assert_eq!(sweep_values(size).len(), 3);
+}
+
+#[test]
+fn the_sample_tool_holds_against_the_built_in_operations() {
+    let (accepted, rejected) = accept(&[&Sample], OPERATIONS);
+    assert_eq!(accepted.len(), 1);
+    assert!(rejected.is_empty(), "{rejected:?}");
+    let problems = sweep(&Sample, OPERATIONS, &testing::image());
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+#[test]
+fn a_parameter_has_one_owner_and_must_exist() {
+    let second = fake("second", &[Owned::new("exposure", "exposure")], Vec::new());
+    let unknown = fake("unknown", &[Owned::new("lens", "distortion")], Vec::new());
+    let no_param = fake("no_param", &[Owned::new("exposure", "gamma")], Vec::new());
+    let twice = fake(
+        "twice",
+        &[
+            Owned::new("vignette", "unbound"),
+            Owned::new("vignette", "unbound"),
+        ],
+        Vec::new(),
+    );
+    let (accepted, rejected) = accept(
+        &[&Sample, &second, &unknown, &no_param, &twice, &Sample],
+        OPERATIONS,
+    );
+    assert_eq!(accepted.len(), 1);
+    let errors: Vec<_> = rejected.iter().map(|r| (r.tool, &r.error)).collect();
+    assert_eq!(
+        errors,
+        [
+            (
+                "second",
+                &ToolError::OwnedTwice {
+                    operation: "exposure",
+                    param: "exposure",
+                    owner: "sample"
+                }
+            ),
+            ("unknown", &ToolError::UnknownOperation("lens")),
+            (
+                "no_param",
+                &ToolError::UnknownParam {
+                    operation: "exposure",
+                    param: "gamma"
+                }
+            ),
+            (
+                "twice",
+                &ToolError::OwnedTwice {
+                    operation: "vignette",
+                    param: "unbound",
+                    owner: "twice"
+                }
+            ),
+            ("sample", &ToolError::Duplicate("sample")),
+        ]
+    );
+}
+
+#[test]
+fn a_picker_reads_an_operation_its_tool_drives_a_mosaic_as_it_is() {
+    // A tool owning `owns` with one picker on its slider's quad.
+    let picking = |owns: &[Owned], picker: Picker| {
+        let mut tool = fake("picking", owns, Vec::new());
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            tool: ToolDefinition {
+                tabs: Box::leak(Box::new([Tab {
+                    id: None,
+                    rows: Box::leak(Box::new([Row::Slider(
+                        Slider::new("amount").end(End::Picker(picker.id)),
+                    )])),
+                }])),
+                ..tool.definition.tool
+            },
+            pickers: Box::leak(Box::new([picker])),
+            ..*tool.definition
+        }));
+        let (_, rejected) = accept(&[&tool], OPERATIONS);
+        rejected.into_iter().map(|r| r.error).collect::<Vec<_>>()
+    };
+    let exposure = [Owned::new("exposure", "exposure")];
+    let pick = Picker {
+        id: "pick",
+        operation: "exposure",
+        kind: PickerKind::PointArea,
+        denoise: true,
+        output: true,
+        space: Space::Hsl,
+        keep: false,
+        writes: &["amount"],
+        settings: &[],
+        words_by: None,
+    };
+    assert_eq!(picking(&exposure, pick), []);
+    let elsewhere = Picker {
+        operation: "grain",
+        ..pick
+    };
+    assert_eq!(
+        picking(&exposure, elsewhere),
+        [ToolError::PickerOperation {
+            picker: "pick",
+            operation: "grain"
+        }]
+    );
+    // White balance's: the mosaic, per CFA colour, as it is.
+    let temperature = [Owned::new("temperature", "red")];
+    let spot = Picker {
+        operation: "temperature",
+        denoise: false,
+        space: Space::Operation,
+        ..pick
+    };
+    assert_eq!(picking(&temperature, spot), []);
+    for wrong in [
+        Picker {
+            denoise: true,
+            ..spot
+        },
+        Picker {
+            space: Space::Lch,
+            ..spot
+        },
+    ] {
+        assert_eq!(
+            picking(&temperature, wrong),
+            [ToolError::PickerMosaic("pick")]
+        );
+    }
+}
+
+#[test]
+fn rows_following_a_control_that_is_not_a_choice_or_a_toggle_are_refused() {
+    const AMOUNT: &[Row] = &[Row::Slider(Slider::new("amount"))];
+    let following = |id: &'static str, control: &'static str| {
+        let mut tool = fake(id, &[], Vec::new());
+        let rows: &'static [Row] = Box::leak(Box::new([Row::When {
+            control,
+            is: &["true"],
+            rows: AMOUNT,
+        }]));
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            tool: ToolDefinition {
+                tabs: Box::leak(Box::new([Tab { id: None, rows }])),
+                ..tool.definition.tool
+            },
+            ..*tool.definition
+        }));
+        tool
+    };
+    let (missing, number) = (following("missing", "gone"), following("number", "amount"));
+    let (accepted, rejected) = accept(&[&Sample, &missing, &number], OPERATIONS);
+    assert_eq!(accepted.len(), 1);
+    let errors: Vec<_> = rejected.iter().map(|r| (r.tool, &r.error)).collect();
+    assert_eq!(
+        errors,
+        [
+            (
+                "missing",
+                &ToolError::Definition(DefinitionError::Condition("gone"))
+            ),
+            (
+                "number",
+                &ToolError::Definition(DefinitionError::Condition("amount"))
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_sweep_finds_follow_writes_that_rewrite_their_control_or_name_none_in_range() {
+    use crate::testing::{Follow, Following};
+    let image = testing::image();
+    assert!(sweep(&Following(Follow::Size), OPERATIONS, &image).is_empty());
+    // Once for each of the 18 values grain's sweep tries, 0 to 100.
+    for (follow, says) in [
+        (
+            Follow::OutOfRange,
+            "sample, following grain 100: bias is 150, outside 0 to 100",
+        ),
+        (
+            Follow::Unknown,
+            "sample, following grain 100: writes contrast, which it lacks",
+        ),
+        (
+            Follow::Itself,
+            "sample, following grain 100: rewrites grain",
+        ),
+    ] {
+        let problems = sweep(&Following(follow), OPERATIONS, &image);
+        assert_eq!(problems.len(), 18, "{follow:?}: {problems:?}");
+        assert_eq!(problems.last().map(String::as_str), Some(says));
+    }
+}
+
+/// Sample's coarseness reaches up to 100 % plus the bias (decision 30): a bias of 20 %
+/// leaves 150 % outside, which the clamp writes at 120 %, and nothing else.
+#[test]
+fn a_range_follows_the_tool_s_values_and_the_clamp_brings_a_number_inside() {
+    let mut values = Sample.definition().defaults();
+    values.set("coarseness", ControlValue::Number(150.0));
+    let at = |values: &Controls| range(&Sample, "coarseness", values).unwrap().unwrap();
+    assert_eq!((at(&values).max, at(&values).soft), (200.0, (50.0, 200.0)));
+    assert!(clamp(&Sample, &values).is_empty());
+    values.set("bias", ControlValue::Number(20.0));
+    assert_eq!((at(&values).max, at(&values).soft), (120.0, (50.0, 120.0)));
+    let writes = clamp(&Sample, &values);
+    assert_eq!(
+        writes.iter().collect::<Vec<_>>(),
+        [("coarseness", &ControlValue::Number(120.0))]
+    );
+    // A control that is no number has none; one with a static range, the definition's.
+    assert_eq!(range(&Sample, "size", &values), None);
+    assert_eq!(
+        range(&Sample, "grain", &values),
+        Some(Ok(Sample.definition().range("grain").unwrap()))
+    );
+}
+
+/// [`Sample`] with ranges that break a rule, the one its name says, for the sweep to
+/// find; its presets and pair are Sample's.
+struct Ranged(&'static str);
+
+impl ProcessingTool for Ranged {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        Sample.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        Sample.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        Sample.bind(values, image, base)
+    }
+
+    fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
+        Sample.preset(preset, option, image)
+    }
+
+    fn range(&self, control: &str, values: &Controls) -> Option<Range> {
+        let range = Sample.range(control, values)?;
+        let up_to = |max: f32| Range {
+            max,
+            soft: (range.min, max),
+            ..range
+        };
+        let (grain, coarseness) = (values.number("grain"), values.number("coarseness"));
+        Some(match (self.0, control) {
+            // Up to its own value, at least just above its minimum.
+            ("its own value", "coarseness") => up_to(coarseness.max(60.0)),
+            // Below its default of 100 % while the bias is under 50 %.
+            ("its default outside", "coarseness") if values.number("bias") < 50.0 => up_to(90.0),
+            // Beyond the definition's 200 %.
+            ("beyond the definition's", "coarseness") => up_to(300.0),
+            // A track at the defaults other than the definition's.
+            ("a track", "coarseness") => Range {
+                soft: (50.0, 150.0),
+                ..range
+            },
+            // Coarseness up to 200 % less the grain, and brightness up to 1 EV while
+            // coarseness is at most 100 % and the grain over 50 %: every control at its
+            // end clamps coarseness from 200 % to 100 %, which then leaves brightness,
+            // at 4 EV, outside.
+            ("a chain", "coarseness") => up_to(200.0 - grain),
+            ("a chain", "brightness") if coarseness <= 100.0 && grain > 50.0 => up_to(1.0),
+            // The bias, which the pair covers, from a tenth of the grain.
+            ("a view's control", "bias") => Range {
+                min: grain / 10.0,
+                soft: (grain / 10.0, range.max),
+                ..range
+            },
+            // Coarseness up to 99 % on coarse grain neither off nor at its end, as the
+            // grainy look writes it, so that the look needs a clamp; no state the
+            // sweep tries has one.
+            ("a look", "coarseness")
+                if values.choice("size") == 2 && grain > 0.0 && grain < 100.0 =>
+            {
+                up_to(99.0)
+            }
+            _ => range,
+        })
+    }
+}
+
+#[test]
+fn a_sweep_finds_a_range_that_breaks_a_rule() {
+    let image = testing::image();
+    assert!(sweep(&Sample, OPERATIONS, &image).is_empty());
+    for (fault, says) in [
+        ("its own value", "its range moves with its own value"),
+        ("its default outside", "its default 100 is outside"),
+        (
+            "beyond the definition's",
+            "does not hold inside the definition's",
+        ),
+        (
+            "a track",
+            "at its defaults its track and step are not the definition's",
+        ),
+        (
+            "a chain",
+            "sample, every control at its end: one clamp pass is not enough",
+        ),
+        (
+            "a view's control",
+            "sample.bias, grain 100: a view covers it and its range moves",
+        ),
+        ("a look", "sample.look: grainy needs a clamp"),
+    ] {
+        let problems = sweep(&Ranged(fault), OPERATIONS, &image);
+        assert!(
+            problems.iter().any(|problem| problem.contains(says)),
+            "{fault}: {problems:?}"
+        );
+    }
+}
+
+#[test]
+fn a_sweep_finds_a_binding_that_sets_what_it_does_not_own_or_too_much() {
+    let image = testing::image();
+    let strays = fake(
+        "strays",
+        &[Owned::new("grain", "strength")],
+        vec![Setting::new("exposure", "black", Value::Float(0.0))],
+    );
+    let too_much = fake(
+        "too_much",
+        &[Owned::new("grain", "strength")],
+        vec![Setting::new("grain", "strength", Value::Float(150.0))],
+    );
+    let wrong_kind = fake(
+        "wrong_kind",
+        &[Owned::new("grain", "strength")],
+        vec![Setting::new("grain", "strength", Value::Bool(true))],
+    );
+    for tool in [&strays, &too_much, &wrong_kind] {
+        assert!(
+            !sweep(tool, OPERATIONS, &image).is_empty(),
+            "{}",
+            tool.definition.tool.id
+        );
+    }
+    let fine = fake(
+        "fine",
+        &[Owned::new("grain", "strength")],
+        vec![Setting::new("grain", "strength", Value::Float(50.0))],
+    );
+    assert!(sweep(&fine, OPERATIONS, &image).is_empty());
+}

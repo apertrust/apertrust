@@ -1,0 +1,433 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::OPERATIONS;
+use apertrust_operations::colorbalancergb::ColorBalanceRgb as ColourBalanceOperation;
+use apertrust_plugin::{Kind, Operation};
+
+use super::*;
+use crate::check;
+use crate::testing::{DarktablePicker, DarktableSlider};
+use crate::values::ControlValue;
+
+fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
+    let image = crate::testing::image();
+    let mut values = ToolValues::new();
+    for (control, value) in set {
+        values.set(control, value.clone());
+    }
+    let values = values.off_defaults(&ColourBalanceRgb.defaults(&image));
+    ColourBalanceRgb.bind(&values, &image, &Base::new(OPERATIONS, &image))
+}
+
+#[test]
+fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
+    DEFINITION.check().unwrap();
+    let (accepted, rejected) = check::accept(&[&ColourBalanceRgb], OPERATIONS);
+    assert!(rejected.is_empty(), "{rejected:?}");
+    assert_eq!(accepted.len(), 1);
+    for image in [crate::testing::image(), ImageContext::full(8, 8)] {
+        let problems = check::sweep(&ColourBalanceRgb, OPERATIONS, &image);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+}
+
+#[test]
+fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
+    let schema = ColourBalanceOperation.schema();
+    let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
+    let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
+    assert_eq!(owned.len(), params.len());
+    for param in &params {
+        assert!(owned.contains(param), "{param}");
+    }
+    // Each number control's default and ends are its parameter's, shown as its slider
+    // shows them: within an f32 step, as 18.45 % over 100 is 0.18450001 where
+    // darktable's default is 0.1845; the binding never writes a default.
+    for p in &PARAMETERS {
+        let control = DEFINITION.control(p.control).unwrap();
+        let ControlKind::Number {
+            min, max, default, ..
+        } = control.kind
+        else {
+            panic!("{} is a number", p.control);
+        };
+        let param = schema.param(p.param).unwrap();
+        let Kind::Float {
+            min: low,
+            max: high,
+            default: untouched,
+        } = param.kind
+        else {
+            panic!("{} is a float", p.param);
+        };
+        for (shown, darktable) in [(min, low), (max, high), (default, untouched)] {
+            let bound = shown / p.scale;
+            assert!(
+                (bound - darktable).abs() <= f32::EPSILON * darktable.abs(),
+                "{}: {bound} for {darktable}",
+                p.control
+            );
+        }
+    }
+    // The formula's options are the operation's choices, in its order, its default
+    // darktable UCS.
+    let Kind::Choice { default, choices } = schema.param(FORMULA).unwrap().kind else {
+        panic!("the formula is a choice");
+    };
+    assert_eq!(choices, FORMULAS);
+    assert_eq!(default, UCS);
+}
+
+/// A slider darktable shows as a percentage: `set_digits(4)` then the "%" format,
+/// whose factor of 100 takes two of the digits.
+const fn percent(id: &'static str, hard: (f32, f32)) -> DarktableSlider {
+    DarktableSlider::new(id, hard, 2).shown_as(100.0, 0.0)
+}
+
+/// A hue in degrees, `from_params`'s two digits.
+const fn degrees(id: &'static str, hard: (f32, f32)) -> DarktableSlider {
+    DarktableSlider::new(id, hard, 2)
+}
+
+const SIGNED: (f32, f32) = (-1.0, 1.0);
+const UNIT: (f32, f32) = (0.0, 1.0);
+
+/// darktable's color balance rgb sliders (`src/iop/colorbalancergb.c`, the
+/// params and `gui_init`), in its parameters' units: `docs/tools/colour-balance-rgb.md`'s
+/// slider table.
+const DARKTABLE: [DarktableSlider; 32] = [
+    degrees("hue_angle", (-180.0, 180.0)),
+    percent("vibrance", SIGNED).soft(-0.5, 0.5),
+    percent("contrast", SIGNED).soft(-0.5, 0.5),
+    percent("chroma_global", SIGNED).soft(-0.5, 0.5),
+    percent("chroma_shadows", SIGNED),
+    percent("chroma_midtones", SIGNED),
+    percent("chroma_highlights", SIGNED),
+    percent("saturation_global", SIGNED),
+    percent("saturation_shadows", SIGNED),
+    percent("saturation_midtones", SIGNED),
+    percent("saturation_highlights", SIGNED),
+    percent("brilliance_global", SIGNED),
+    percent("brilliance_shadows", SIGNED),
+    percent("brilliance_midtones", SIGNED),
+    percent("brilliance_highlights", SIGNED),
+    percent("global_y", SIGNED).soft(-0.05, 0.05),
+    degrees("global_h", (0.0, 360.0)),
+    percent("global_c", UNIT).soft(0.0, 0.01),
+    percent("shadows_y", SIGNED).soft(-1.0, 1.0),
+    degrees("shadows_h", (0.0, 360.0)),
+    percent("shadows_c", UNIT).soft(0.0, 0.5),
+    percent("highlights_y", SIGNED).soft(-0.5, 0.5),
+    degrees("highlights_h", (0.0, 360.0)),
+    percent("highlights_c", UNIT).soft(0.0, 0.2),
+    percent("midtones_y", SIGNED).soft(-0.25, 0.25),
+    degrees("midtones_h", (0.0, 360.0)),
+    percent("midtones_c", UNIT).soft(0.0, 0.1),
+    percent("shadows_weight", (0.0, 3.0)),
+    percent("mask_grey_fulcrum", UNIT),
+    percent("highlights_weight", (0.0, 3.0)),
+    // The " EV" format gives no factor.
+    DarktableSlider::new("white_fulcrum", (-16.0, 16.0), 2).soft(-2.0, 2.0),
+    percent("grey_fulcrum", UNIT).soft(0.1, 0.5),
+];
+
+#[test]
+fn its_sliders_are_darktable_s() {
+    let differences =
+        crate::testing::slider_differences(&ColourBalanceRgb, &DEFINITION.defaults(), &DARKTABLE);
+    assert!(differences.is_empty(), "{differences:#?}");
+    // The factor each shows is the one its binding divides by.
+    for p in &PARAMETERS {
+        let darktable = DARKTABLE.iter().find(|s| s.id == p.control).unwrap();
+        assert_eq!(darktable.factor, p.scale, "{}", p.control);
+    }
+}
+
+/// darktable's pickers (`colorbalancergb.c:1886`, `:1907`, `:1928`, `:1949`, `:2019`,
+/// `:2024`), each an area on its slider: a wheel's hue writing its hue and chroma, a
+/// fulcrum its own value (`color_picker_apply`, `:1278-1338`).
+#[test]
+fn its_pickers_are_darktable_s() {
+    const fn area(
+        id: &'static str,
+        slider: &'static str,
+        writes: &'static [&'static str],
+    ) -> DarktablePicker {
+        DarktablePicker {
+            id,
+            slider,
+            kind: PickerKind::Area,
+            denoise: false,
+            output: false,
+            writes,
+            settings: &[],
+        }
+    }
+    let darktable = [
+        area("global_hue", "global_h", &["global_h", "global_c"]),
+        area("shadows_hue", "shadows_h", &["shadows_h", "shadows_c"]),
+        area("midtones_hue", "midtones_h", &["midtones_h", "midtones_c"]),
+        area(
+            "highlights_hue",
+            "highlights_h",
+            &["highlights_h", "highlights_c"],
+        ),
+        area("white_fulcrum", "white_fulcrum", &["white_fulcrum"]),
+        area("grey_fulcrum", "grey_fulcrum", &["grey_fulcrum"]),
+    ];
+    assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
+}
+
+#[test]
+fn at_its_defaults_it_sets_nothing() {
+    let image = crate::testing::image();
+    let base = Base::new(OPERATIONS, &image);
+    assert!(
+        ColourBalanceRgb
+            .bind(&ToolValues::new(), &image, &base)
+            .is_empty()
+    );
+    let defaults: Vec<(&str, ControlValue)> =
+        CONTROLS.iter().map(|c| (c.id, c.default())).collect();
+    assert!(bind(&defaults).is_empty());
+}
+
+// The pickers: darktable's `color_picker_apply` (`colorbalancergb.c:1278-1338`) on
+// readings made for the test, against its arithmetic in f64.
+
+const HUE_PICKERS: [&str; 4] = [
+    "global_hue",
+    "shadows_hue",
+    "midtones_hue",
+    "highlights_hue",
+];
+
+/// Working RGB, linear Rec2020: red, green, blue, a skin tone and a cyan.
+const COLOURS: [[f32; 3]; 5] = [
+    [0.5, 0.05, 0.05],
+    [0.05, 0.4, 0.08],
+    [0.04, 0.06, 0.5],
+    [0.45, 0.3, 0.22],
+    [0.03, 0.26, 0.34],
+];
+
+/// A reading at the operation's input whose mean is `mean` and each channel's maximum
+/// `max`.
+fn reading(mean: [f32; 3], max: [f32; 3]) -> Reading {
+    let [r, g, b] = mean;
+    let [mr, mg, mb] = max;
+    Reading {
+        input: crate::pick::Stats {
+            mean: [r, g, b, 1.0],
+            min: [r, g, b, 1.0],
+            max: [mr, mg, mb, 1.0],
+        },
+        output: None,
+        input_maximum: [1.0; 3],
+    }
+}
+
+fn pick(picker: &str, reading: &Reading, command: bool) -> Option<Picked> {
+    let image = crate::testing::image();
+    ColourBalanceRgb.pick(
+        picker,
+        reading,
+        &ColourBalanceRgb.defaults(&image),
+        &image,
+        &[],
+        None,
+        None,
+        PickKeys {
+            command,
+            shift: false,
+        },
+    )
+}
+
+/// darktable's `pipe_RGB_to_Ych` restated in f64: the working profile's matrix as
+/// lcms builds it for linear Rec2020, CAT16 to D65, LMS 2006 and Yrg, then its Y, c and
+/// hue in radians.
+fn ych_wide(rgb: [f32; 3]) -> [f64; 3] {
+    use apertrust_color::{
+        LMS_TO_GRADING_RGB, Mat3d, PROFILE_D65, REC2020_PRIMARIES, XYZ_D65_TO_LMS_2006,
+        profile_rgb_to_xyz_d50,
+    };
+    let wide = |m: &[[f32; 3]; 3]| m.map(|row| row.map(f64::from));
+    let times = |m: &Mat3d, v: [f64; 3]| -> [f64; 3] {
+        std::array::from_fn(|r| (0..3).map(|c| m[r][c] * v[c]).sum())
+    };
+    let to_xyz = profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES);
+    let xyz = times(&to_xyz, rgb.map(f64::from));
+    let xyz = times(&wide(&XYZ_D50_TO_D65_CAT16), xyz);
+    let lms = times(&wide(&XYZ_D65_TO_LMS_2006), xyz);
+    let y = 0.68990272 * lms[0] + 0.34832189 * lms[1];
+    let a: f64 = lms.iter().sum();
+    let grading = times(&wide(&LMS_TO_GRADING_RGB), lms.map(|v| v / a));
+    let (r, g) = (grading[0] - 0.21902143, grading[1] - 0.54371398);
+    [y, g.hypot(r), g.atan2(r)]
+}
+
+/// darktable's hue in its GUI's degrees, the opposite unless `command`.
+fn hue_wide(rgb: [f32; 3], command: bool) -> f64 {
+    let hue = ych_wide(rgb)[2].to_degrees() + 30.0;
+    if command { hue } else { hue + 180.0 }
+}
+
+fn written(picked: &Picked, control: &str) -> f64 {
+    f64::from(picked.writes.number(control))
+}
+
+/// Each hue picker writes the area's opposite hue, or with Ctrl its own, and its chroma
+/// `c · Y` as a percentage, on red, green, blue, a skin tone and a cyan: within 1e-4°
+/// in hue and 1e-5 relative in chroma of darktable's arithmetic in f64; darktable's
+/// hue from −150° to 390°, before the session wraps it.
+#[test]
+fn a_hue_picker_writes_the_opposite_hue_or_with_ctrl_its_own_and_its_chroma() {
+    let (mut hue_off, mut chroma_off) = (0.0_f64, 0.0_f64);
+    let (mut below, mut above) = (false, false);
+    for picker in HUE_PICKERS {
+        let writes = DEFINITION.picker(picker).unwrap().writes;
+        let [hue, chroma] = writes else {
+            panic!("{picker}: {writes:?}");
+        };
+        for rgb in COLOURS {
+            let [y, c, _] = ych_wide(rgb);
+            for command in [false, true] {
+                let picked = pick(picker, &reading(rgb, rgb), command).unwrap();
+                let mut ids: Vec<&str> = picked.writes.iter().map(|(id, _)| id).collect();
+                ids.sort_unstable();
+                let mut want = writes.to_vec();
+                want.sort_unstable();
+                assert_eq!(ids, want, "{picker}");
+                let got = written(&picked, hue);
+                let expected = hue_wide(rgb, command);
+                hue_off = hue_off.max((got - expected).abs());
+                assert!(
+                    (got - expected).abs() <= 1e-4,
+                    "{picker} {rgb:?} {command}: {got} for {expected}"
+                );
+                assert!((-150.0..=390.0).contains(&got), "{got}");
+                below |= got < 0.0;
+                above |= got > 360.0;
+                let got = written(&picked, chroma);
+                let expected = 100.0 * c * y;
+                chroma_off = chroma_off.max((got - expected).abs() / expected);
+                assert!(
+                    (got - expected).abs() <= 1e-5 * expected,
+                    "{picker} {rgb:?}: {got} for {expected}"
+                );
+                assert_eq!(picked.shown, Shown::default());
+            }
+            // The two are half a turn apart.
+            let opposite = pick(picker, &reading(rgb, rgb), false).unwrap();
+            let own = pick(picker, &reading(rgb, rgb), true).unwrap();
+            let apart = written(&opposite, hue) - written(&own, hue);
+            assert!((apart - 180.0).abs() < 1e-4, "{apart}");
+        }
+    }
+    // Red's and blue's own hues lie below 0°, the cyan's opposite past 360°, as darktable
+    // stores them.
+    assert!(below && above);
+    println!("hue pickers: hue within {hue_off:.1e}°, chroma {chroma_off:.1e} relative");
+}
+
+/// A neutral area has no chroma: its own hue then is darktable's for a chroma of 0,
+/// `atan2(0, 1)` + 30°, and the opposite 180° on.
+#[test]
+fn a_neutral_area_picks_no_chroma_and_darktable_s_hue_for_none() {
+    for grey in [0.02, 0.18, 0.9] {
+        let picked = pick("global_hue", &reading([grey; 3], [grey; 3]), false).unwrap();
+        let chroma = written(&picked, "global_c");
+        assert!(chroma.abs() < 1e-5, "{grey}: {chroma}");
+    }
+    // The white's own Yrg, as `ych_to_yrg` gives it for no chroma.
+    let white = apertrust_color::ych_to_yrg([0.18, 0.0, 1.0, 0.0]);
+    let none = apertrust_color::yrg_to_ych(white);
+    assert_eq!(none[1], 0.0);
+    assert_eq!(picked_hue(none, true), 30.0);
+    assert_eq!(picked_hue(none, false), 210.0);
+}
+
+/// White fulcrum is `log2` of the luminance of each channel's maximum, in EV, from a
+/// reading whose maximum is not its mean; Contrast grey fulcrum the mean's luminance as
+/// a percentage; each within 1e-5 relative of darktable's arithmetic in f64.
+#[test]
+fn the_fulcrums_take_the_maximum_s_and_the_mean_s_luminance() {
+    let (mut white_off, mut grey_off) = (0.0_f64, 0.0_f64);
+    for (mean, max) in [
+        ([0.18, 0.18, 0.18], [0.9, 0.7, 0.5]),
+        ([0.45, 0.3, 0.22], [2.5, 1.8, 1.1]),
+        ([0.05, 0.4, 0.08], [0.3, 0.6, 0.12]),
+    ] {
+        let picked = pick("white_fulcrum", &reading(mean, max), false).unwrap();
+        assert_eq!(picked.writes.iter().count(), 1);
+        let got = written(&picked, "white_fulcrum");
+        let expected = ych_wide(max)[0].log2();
+        white_off = white_off.max((got - expected).abs() / expected.abs());
+        assert!(
+            (got - expected).abs() <= 1e-5 * expected.abs(),
+            "{max:?}: {got} for {expected}"
+        );
+        let picked = pick("grey_fulcrum", &reading(mean, max), true).unwrap();
+        assert_eq!(picked.writes.iter().count(), 1);
+        let got = written(&picked, "grey_fulcrum");
+        let expected = 100.0 * ych_wide(mean)[0];
+        grey_off = grey_off.max((got - expected).abs() / expected);
+        assert!(
+            (got - expected).abs() <= 1e-5 * expected,
+            "{mean:?}: {got} for {expected}"
+        );
+    }
+    // A black maximum: `log2` of 0, not finite, which the session leaves out.
+    let picked = pick("white_fulcrum", &reading([0.0; 3], [0.0; 3]), false).unwrap();
+    assert!(!picked.writes.number("white_fulcrum").is_finite());
+    println!("fulcrums: white within {white_off:.1e} relative, grey {grey_off:.1e}");
+}
+
+/// A picker the tool does not declare picks nothing.
+#[test]
+fn an_unknown_picker_picks_nothing() {
+    let rgb = [0.3, 0.2, 0.1];
+    assert_eq!(pick("hue_angle", &reading(rgb, rgb), false), None);
+    assert_eq!(pick("", &reading(rgb, rgb), true), None);
+}
+
+#[test]
+fn a_percentage_sets_its_parameter_over_100_and_degrees_and_ev_as_they_are() {
+    let number = ControlValue::Number;
+    let settings = bind(&[
+        ("contrast", number(25.0)),
+        ("grey_fulcrum", number(30.0)),
+        ("global_h", number(120.0)),
+        ("white_fulcrum", number(-1.5)),
+        ("shadows_weight", number(150.0)),
+        (FORMULA, ControlValue::Choice(0)),
+    ]);
+    let value = |param: &str| {
+        settings
+            .iter()
+            .find(|setting| setting.param == param)
+            .map(|setting| setting.value)
+    };
+    assert_eq!(value("contrast"), Some(Value::Float(0.25)));
+    assert_eq!(value("grey_fulcrum"), Some(Value::Float(0.3)));
+    assert_eq!(value("global_H"), Some(Value::Float(120.0)));
+    assert_eq!(value("white_fulcrum"), Some(Value::Float(-1.5)));
+    assert_eq!(value("shadows_weight"), Some(Value::Float(1.5)));
+    assert_eq!(value(FORMULA), Some(Value::Choice(0)));
+    assert_eq!(settings.len(), 6);
+}
