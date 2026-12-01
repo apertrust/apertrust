@@ -37,7 +37,7 @@ reason = "#880 derives its one-action flags, 37 of its fields, from one set"
 [[struct]]
 path = "crates/app/src/mirror.rs"
 name = "Mirror"
-reason = "#890 moves the selection's fields into mirror/selection.rs, and the facts kept by their through into Latest<T>"
+reason = "the session as the app last heard of it: a field per fact it tells and per part that keeps one, the selection shown already one; the photo's opening and switch (shown, held, switched, plain, live, closed, asked_at) are the largest group left"
 
 [[struct]]
 path = "crates/app/src/settings.rs"
