@@ -54,7 +54,6 @@
 //!   have started is not waited for by quitting. The values report that follows a refusal
 //!   in the same batch says what the edit holds.
 
-use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -81,7 +80,7 @@ use pending::Pending;
 mod export_preview;
 mod latest;
 mod selection;
-use selection::{Ask, Asked};
+use selection::{Ask, Selected};
 
 /// What the app must do in reply to an event, that the mirror cannot: it touches egui, the
 /// dialog host or the platform.
@@ -235,8 +234,9 @@ pub struct Mirror {
     /// The selection and the active photo, the session's (decision 37), as it last told
     /// them, the latest by its `through`: empty before it tells any.
     pub selection: Selection,
-    /// The photos of `selection`.
-    selected: HashSet<PathBuf>,
+    /// The selection shown: `selection`'s photos with the commands sent since laid over
+    /// them, and a Previous Selection under way.
+    selected: Selected,
     /// The session's view and its placement (decision 99), shared by every client of the
     /// session, as it last told them, the latest by its `through`: none before it tells any.
     /// Not a photo's: another photo keeps it.
@@ -264,16 +264,6 @@ pub struct Mirror {
     /// of Orientation is still pending, which `values` shows at once: what the zoom's
     /// retained centre turns with (`docs/gui.md`, The zoom's centre).
     pub orientation: crate::zoom::Orientation,
-    /// The selection commands and the opens the app sent that no fact includes yet, in the
-    /// order sent ([`Mirror::selecting`]).
-    asked: Vec<Asked>,
-    /// The number of the Previous Selection sent that no fact includes yet, unless a photo
-    /// was asked for or closed since: once one does, the photo the session made active is
-    /// shown ([`Mirror::follow`]).
-    previous: Option<u64>,
-    /// `selected` with `asked` laid over it, as the session will make it: what the cells
-    /// mark ([`Mirror::is_selected`]).
-    selected_shown: HashSet<PathBuf>,
     /// The disk cache's latest sizes and the Clears under way, Settings › Storage's.
     pub cache: crate::storage::Mirror,
     /// The cards in, as the session's watch tells them: Import…'s mark (decision 85).
@@ -324,7 +314,7 @@ impl Mirror {
             jobs,
             folder: FolderState::default(),
             selection: Selection::default(),
-            selected: HashSet::new(),
+            selected: Selected::default(),
             view: None,
             rating: None,
             rates: Vec::new(),
@@ -333,9 +323,6 @@ impl Mirror {
             batch_ended_through: 0,
             refused: std::collections::VecDeque::new(),
             orientation: crate::zoom::Orientation::default(),
-            asked: Vec::new(),
-            previous: None,
-            selected_shown: HashSet::new(),
             cache: crate::storage::Mirror::default(),
             cards: crate::import::cards::Cards::default(),
             export_floor: 0,
@@ -382,14 +369,14 @@ impl Mirror {
     /// only, and not while a Previous Selection sent may have made another photo active.
     pub fn takes_edits(&self) -> bool {
         // Not while Previous Selection may have made another photo active.
-        self.shown == Shown::Photo { editable: true } && self.previous.is_none()
+        self.shown == Shown::Photo { editable: true } && self.selected.previous.is_none()
     }
 
     /// Whether a style can be applied to the photos selected now (decision 109): the photo
     /// is live, open for viewing only or not, which the batch skips and names, and no
     /// Previous Selection is under way.
     pub fn takes_batches(&self) -> bool {
-        matches!(self.shown, Shown::Photo { .. }) && self.previous.is_none()
+        matches!(self.shown, Shown::Photo { .. }) && self.selected.previous.is_none()
     }
 
     /// The open photo's rating where the rating's actions can run on it (decision 110):
@@ -400,7 +387,7 @@ impl Mirror {
     /// active, so a rating never reaches a photo it was not worked out for. The rating told
     /// with the changes sent since laid over it, as the session will have it once they land.
     pub fn rateable(&self) -> Option<Rating> {
-        if self.previous.is_some() || self.selection_pending() {
+        if self.selected.previous.is_some() || self.selection_pending() {
             return None;
         }
         let PhotoState::Open(photo) = &self.photo else {
@@ -459,7 +446,7 @@ impl Mirror {
         // The session selects a photo opened from outside the selection alone.
         self.ask(open, Ask::Open(path.clone()));
         // Asked for, it wins over the photo a Previous Selection sent before would show.
-        self.previous = None;
+        self.selected.previous = None;
         self.show_opening(path, open, now);
     }
 
@@ -557,14 +544,14 @@ impl Mirror {
     /// but the write of its edit, which `saving` waits for as for a photo left.
     pub fn closing(&mut self) {
         // Closed, no photo a Previous Selection sent before would show comes.
-        self.previous = None;
+        self.selected.previous = None;
         self.show_closed();
     }
 
     /// Select None is sent with no photo shown: no photo a Previous Selection sent before
     /// it would show comes, as [`Mirror::closing`] says where one is shown.
     pub fn clearing(&mut self) {
-        self.previous = None;
+        self.selected.previous = None;
     }
 
     /// No photo shown, as [`Mirror::closing`] leaves it.
@@ -934,12 +921,12 @@ impl Mirror {
             self.saving.refused(command);
             self.jobs.refused(command);
             // A selection command refused changed nothing: the rest laid over without it.
-            if self.asked.iter().any(|asked| asked.number == command) {
-                self.asked.retain(|asked| asked.number != command);
+            if (self.selected.asked.iter()).any(|asked| asked.number == command) {
+                self.selected.asked.retain(|asked| asked.number != command);
                 self.lay_over();
             }
-            if self.previous == Some(command) {
-                self.previous = None;
+            if self.selected.previous == Some(command) {
+                self.selected.previous = None;
             }
         }
         // The app sends no change on the edit before the photo is live, its controls drawn

@@ -30,7 +30,7 @@ impl Mirror {
     /// The photos selected: as the session last told them, with the app's commands it has
     /// not told yet laid over them (decision 37).
     fn shown_selection(&self) -> &HashSet<PathBuf> {
-        &self.selected_shown
+        &self.selected.shown
     }
 
     /// Whether `path` is selected, as the Browser's cells mark it: with the app's selection
@@ -64,7 +64,7 @@ impl Mirror {
         let active = (self.photo.asked().map(Path::to_owned)).zip(self.photo.open());
         self.ask(number, Ask::Select(command.clone(), active));
         if *command == SelectionCommand::Previous {
-            self.previous = Some(number);
+            self.selected.previous = Some(number);
         }
     }
 
@@ -75,15 +75,15 @@ impl Mirror {
         if !latest::takes(Some(self.selection.through), selection.through) {
             return;
         }
-        self.selected = selection.photos.iter().cloned().collect();
+        self.selected.told = selection.photos.iter().cloned().collect();
         // What it includes is the session's; the rest laid over it again.
-        (self.asked).retain(|asked| asked.number > selection.through);
+        (self.selected.asked).retain(|asked| asked.number > selection.through);
         self.selection = selection;
         self.lay_over();
         // At the first fact to include it, whatever was sent after it.
         let through = self.selection.through;
-        if let Some(previous) = self.previous.filter(|&number| number <= through) {
-            self.previous = None;
+        if let Some(previous) = self.selected.previous.filter(|&number| number <= through) {
+            self.selected.previous = None;
             self.follow(previous);
         }
     }
@@ -112,7 +112,7 @@ impl Mirror {
     /// Invert, Unedited or Previous, is sent and not yet told: what the selection is waits
     /// for the session until then.
     pub fn selection_pending(&self) -> bool {
-        self.asked.iter().any(|asked| {
+        self.selected.asked.iter().any(|asked| {
             matches!(
                 asked.ask,
                 Ask::Select(
@@ -130,25 +130,26 @@ impl Mirror {
     /// told, and as many photos shown as its last fact names. What the Metadata tool shows
     /// of several photos is of the session's selection, so it waits for it.
     pub fn selection_settled(&self) -> bool {
-        let selecting = (self.asked.iter()).any(|asked| matches!(asked.ask, Ask::Select(..)));
+        let selecting =
+            (self.selected.asked.iter()).any(|asked| matches!(asked.ask, Ask::Select(..)));
         !selecting && self.selected_count() == self.selection.photos.len()
     }
 
     /// Whether Previous Selection is sent and not yet told: the earlier selection the last
     /// fact says the session keeps may be the one it has just put back.
     pub fn previous_pending(&self) -> bool {
-        (self.asked.iter())
+        (self.selected.asked.iter())
             .any(|asked| matches!(asked.ask, Ask::Select(SelectionCommand::Previous, _)))
     }
 
     /// The open numbered `open` failed: it selected nothing, and a range sent after it runs
     /// from no photo, as the session, with none active then, applies it.
     pub(super) fn open_failed(&mut self, open: u64) {
-        let before = self.asked.len();
-        self.asked.retain(|asked| asked.number != open);
-        let mut changed = self.asked.len() != before;
+        let before = self.selected.asked.len();
+        self.selected.asked.retain(|asked| asked.number != open);
+        let mut changed = self.selected.asked.len() != before;
         // By the open's number, not its photo's: a later open of the same photo stands.
-        for asked in &mut self.asked {
+        for asked in &mut self.selected.asked {
             if let Ask::Select(_, active) = &mut asked.ask
                 && active.as_ref().is_some_and(|(_, number)| *number == open)
             {
@@ -163,18 +164,36 @@ impl Mirror {
 
     /// Lays `ask`, numbered `number`, over the selection until a fact includes it.
     pub(super) fn ask(&mut self, number: u64, ask: Ask) {
-        self.asked.push(Asked { number, ask });
+        self.selected.asked.push(Asked { number, ask });
         self.lay_over();
     }
 
     /// `selected_shown`: the session's selection, each command not yet told applied in order.
     pub(super) fn lay_over(&mut self) {
-        let mut photos = self.selected.clone();
-        for asked in &self.asked {
+        let mut photos = self.selected.told.clone();
+        for asked in &self.selected.asked {
             asked.ask.apply(&mut photos);
         }
-        self.selected_shown = photos;
+        self.selected.shown = photos;
     }
+}
+
+/// The selection as the mirror shows it, beside the session's last fact
+/// ([`Mirror::selection`]).
+#[derive(Debug, Default)]
+pub(super) struct Selected {
+    /// The photos of the session's last fact.
+    told: HashSet<PathBuf>,
+    /// The selection commands and the opens the app sent that no fact includes yet, in the
+    /// order sent ([`Mirror::selecting`]).
+    pub(super) asked: Vec<Asked>,
+    /// The number of the Previous Selection sent that no fact includes yet, unless a photo
+    /// was asked for or closed since: once one does, the photo the session made active is
+    /// shown ([`Mirror::follow`]).
+    pub(super) previous: Option<u64>,
+    /// `told` with `asked` laid over it, as the session will make it: what the cells mark
+    /// ([`Mirror::is_selected`]).
+    shown: HashSet<PathBuf>,
 }
 
 /// A command the app sent that changes the selection, laid over the session's until a
