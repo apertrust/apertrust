@@ -169,9 +169,23 @@ fn a_new_root_or_a_close_cancels_the_walk_and_a_folder_inside_starts_none() {
         events.clear();
     }
 
-    // Inside the tree: no walk of its own.
+    // Inside the tree: no walk of its own, so none takes the hold left for the next walk,
+    // which a hold put in its place then drops, never begun; a walk that had taken it
+    // would keep it, begun or not.
+    let (hold, begun, permit) = crate::testing::Hold::new();
+    session.send(Command::Test(TestCommand::HoldWalk(hold)));
     let inside = session.send(open_folder(&other.join("Day 1")));
     follow(&session, &wakes, &mut events, inside, ended);
+    let (next, _, next_permit) = crate::testing::Hold::new();
+    drop(next_permit);
+    session.send(Command::Test(TestCommand::HoldWalk(next)));
+    let left = begun.recv_timeout(TEST_WAIT);
+    assert_eq!(
+        left,
+        Err(mpsc::RecvTimeoutError::Disconnected),
+        "{events:?}"
+    );
+    drop(permit);
     let root = session.send(open_folder(&folder));
     events.extend(until(&session, &wakes, walk_done(root)));
     assert!(!walks(&events).contains(&inside), "{events:?}");

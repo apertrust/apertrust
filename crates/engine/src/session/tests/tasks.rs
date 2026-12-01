@@ -381,10 +381,10 @@ fn a_session_ends_with_a_gpu_job_that_cannot_be_cancelled_in_flight() {
     let (told, mut heard) = Heard::start();
     let (stubborn, go) = Synthetic::new("stubborn", Queue::UserBackground, 40, &told).held();
     let stubborn = session.send(Command::Test(TestCommand::Synthetic(stubborn)));
+    // Its second step waits an hour, so it never finishes before the drop.
     let yielding = Synthetic::new("yielding", Queue::UserBackground, 100_000, &told);
-    session.send(Command::Test(TestCommand::Synthetic(
-        yielding.cancellable(),
-    )));
+    let yielding = yielding.cancellable().fault(Fault::StepSleeps(2));
+    session.send(Command::Test(TestCommand::Synthetic(yielding)));
     heard.until(&Told::Began("yielding", 1));
     let mut events = Vec::new();
     let (job, _) = follow(&session, &wakes, &mut events, stubborn, |e| {

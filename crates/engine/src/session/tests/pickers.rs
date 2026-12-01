@@ -2322,7 +2322,7 @@ fn a_pick_ends_a_slider_s_gesture_as_a_step_of_its_own_source() {
 /// step they made as `History`, after their `Values`, so Undo is named at once.
 #[test]
 fn a_settled_pick_sends_its_history() {
-    let path = scratch("picker-history");
+    let path = scratch("picker-settled-history");
     let mut driven = Driven::new(&[&Sample]);
     driven.open(&path);
     driven.run([on_tool("brightness", true)]);

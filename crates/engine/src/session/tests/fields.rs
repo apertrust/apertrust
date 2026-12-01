@@ -212,7 +212,7 @@ fn a_newer_file_s_rating_is_told() {
 /// and Discard History leave the rating as it is.
 #[test]
 fn undo_takes_the_edit_and_the_rating_back_in_order_and_reset_keeps_it() {
-    let path = scratch("rate-order");
+    let path = scratch("rate-undo-order");
     let mut driven = Driven::new(&[&Sample]);
     driven.open(&path);
     driven.run([set("brightness", ControlValue::Number(0.5), true)]);
