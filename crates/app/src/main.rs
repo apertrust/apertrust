@@ -2659,7 +2659,7 @@ impl App {
                     }
                     Reaction::Swapped { open, generation } => {
                         // The system's reduce-motion preference, read as each fade begins.
-                        let reduce = apertrust_display::reduce_motion();
+                        let reduce = self.platform.reduce_motion();
                         let kept = &mut self.picture;
                         self.fade = fade::Fade::begin(ctx, kept, open, generation, reduce);
                     }
@@ -3723,7 +3723,7 @@ impl App {
             }
             task::Presentation::Inside => {
                 self.dialogs.close_modeless();
-                let still = apertrust_display::reduce_motion();
+                let still = self.platform.reduce_motion();
                 self.task_open = self.shell.open_inside(content, send, still, ctx);
             }
         }
