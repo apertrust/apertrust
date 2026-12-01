@@ -311,7 +311,7 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                     import: true,
                     card: None,
                 };
-                // As the Photos tab draws it ([`photos_tool`]).
+                // As the Tools panel draws it ([`utility_section`]).
                 let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let mut cx = tool_panel::utility::Context {
@@ -323,12 +323,18 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 };
                 let mut actions = Vec::new();
                 PanelBody::new().show(ui, |ui| {
-                    let head = library::head(ui, &collections);
-                    let drawn =
-                        tool_panel::utility::section(ui, &mut collections, &mut cx, head, false);
-                    let pressed = drawn.pressed.iter();
-                    actions.extend(pressed.filter_map(|p| library::pressed(&collections, p)));
-                    actions.extend(drawn.actions);
+                    let head = tool_panel::header::Head {
+                        open: collections.open.collections,
+                        enabled: true,
+                        ..tool_panel::header::Head::default()
+                    };
+                    let (layout, mut asked) = (
+                        tool_panel::header::Head::default(),
+                        tool_panel::utility::Asked::default(),
+                    );
+                    let tool: &mut dyn tool_panel::utility::PanelTool = &mut collections;
+                    tool.draw(ui, &mut cx, head, layout, false, &mut asked);
+                    actions.extend(asked.collections);
                 });
                 for action in actions {
                     match action {

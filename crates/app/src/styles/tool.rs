@@ -56,7 +56,7 @@ use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
 use crate::tool_panel::header::Pressed;
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{self, Asked, Context, UtilityTool};
 use crate::tree_row::{LEVEL_INDENT, TreeRow};
 
 /// The tool's id, and its declaration's.
@@ -342,6 +342,10 @@ pub struct StylesTool<'a> {
     /// Whether the app has a user data folder, whose Custom Styles a built-in can be copied
     /// into: where it has none, Copy to Custom Styles… is disabled, saying why.
     pub custom: bool,
+    /// The mode a style is applied in, which ⋯'s Mode ▸ checks, and whether `--conf`
+    /// gives it for this run, Mode ▸ then saying so, its options disabled.
+    pub mode: StyleMode,
+    pub mode_given: bool,
 }
 
 /// The Styles tool's declaration, among the utilities (decision 93).
@@ -359,6 +363,25 @@ impl UtilityTool for StylesTool<'_> {
 
     fn definition(&self) -> &'static UtilityDefinition {
         declared()
+    }
+
+    /// Its declared item, Create a Style…, then its own: Mode ▸, its mode checked, and the
+    /// later ones ([`options`]).
+    fn options(&self, mut declared: Vec<Entry>, cx: &Context<'_>) -> Vec<Entry> {
+        declared.extend(options(cx.words, self.mode, self.mode_given));
+        declared
+    }
+
+    /// Mode ▸'s options choose the mode.
+    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
+        match pressed {
+            Pressed::Own(_) => out.styles.extend(self::pressed(&pressed)),
+            pressed => utility::pressed(&declared().tool, pressed, out),
+        }
+    }
+
+    fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
+        out.styles.extend(actions);
     }
 
     fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Action> {

@@ -1019,25 +1019,23 @@ pub(super) fn bench_in(
                         // As `App::tools_panel` draws it: Collections, then the Export
                         // tool.
                         let revealed = bench.shell.revealing();
-                        let shown = ExportShown {
-                            head: tool_panel::header::Head {
-                                open: bench.shell.section_open(&export::definition().tool),
-                                ..tool_panel::header::Head::default()
-                            },
-                            shown: export::Shown {
-                                summary: export::SUMMARY_OPEN,
-                                photo: if bench.photo {
-                                    export::Photo::Ready {
-                                        name: "IMG_2041.ARW".to_owned(),
-                                    }
-                                } else {
-                                    export::Photo::None
-                                },
-                                others: export::Others::default(),
-                                jobs: export::Jobs::default(),
-                            },
-                            reveal: revealed && bench.shell.workspace.reveal == Some(export::ID),
+                        let reveal = bench.shell.revealed(export::ID);
+                        let export_head = tool_panel::header::Head {
+                            open: bench.shell.section_open(&export::definition().tool),
+                            ..tool_panel::header::Head::default()
                         };
+                        bench.export.set_shown(&export::Shown {
+                            summary: export::SUMMARY_OPEN,
+                            photo: if bench.photo {
+                                export::Photo::Ready {
+                                    name: "IMG_2041.ARW".to_owned(),
+                                }
+                            } else {
+                                export::Photo::None
+                            },
+                            others: export::Others::default(),
+                            jobs: export::Jobs::default(),
+                        });
                         let collections_keys = library::Keys::default();
                         let card = (bench.shell.import.card.as_ref())
                             .map(|card| card.words(&translator(&ctx)));
@@ -1054,6 +1052,11 @@ pub(super) fn bench_in(
                             import: true,
                             card: card.as_deref(),
                         };
+                        let collections_head = tool_panel::header::Head {
+                            open: collections.open.collections,
+                            enabled: true,
+                            ..tool_panel::header::Head::default()
+                        };
                         let (mirror, settings) =
                             (crate::testing::mirror::mirror(), Settings::default());
                         let (words, mut commands) = (translator(&ctx), Vec::new());
@@ -1064,46 +1067,25 @@ pub(super) fn bench_in(
                             words: &words,
                             commands: &mut commands,
                         };
-                        let export = &mut bench.export;
-                        let mut shown = PhotosShown {
-                            collections: tool_panel::header::Head::default(),
-                            styles: None,
-                            metadata: None,
-                            info: None,
-                            export: Some(shown),
-                        };
-                        let no_titles = |id: &str| id.to_owned();
-                        let kept = styles::tool::Kept::default();
-                        let mut styles = styles::tool::StylesTool {
-                            listed: &[],
-                            applied: None,
-                            kept: &kept,
-                            unavailable: None,
-                            titles: &no_titles,
-                            alerts: true,
-                            photos: 1,
-                            clearable: true,
-                            custom: true,
-                        };
-                        let mut metadata_tool = metadata::Metadata::new(metadata::View::default());
-                        let mut drawn = PhotosDrawn::default();
+                        let mut drawn = tool_panel::utility::Asked::default();
                         PanelBody::new().show(ui, |ui| {
-                            for id in [library::ID, export::ID] {
-                                let out = &mut drawn;
-                                let tools = PhotosTools {
-                                    collections: &mut collections,
-                                    styles: &mut styles,
-                                    metadata: &mut metadata_tool,
-                                    export: &mut *export,
-                                };
-                                photos_tool(ui, id, &mut cx, tools, &mut shown, out);
+                            let (head, layout) =
+                                (collections_head, tool_panel::header::Head::default());
+                            let tool: &mut dyn tool_panel::utility::PanelTool = &mut collections;
+                            tool.draw(ui, &mut cx, head, layout, false, &mut drawn);
+                            let (top, layout) =
+                                (ui.cursor().top(), tool_panel::header::Head::default());
+                            let tool: &mut dyn tool_panel::utility::PanelTool = &mut bench.export;
+                            tool.draw(ui, &mut cx, export_head, layout, reveal, &mut drawn);
+                            // As the Tools panel scrolls to the section revealed.
+                            if reveal {
+                                scroll_to_section(ui, top);
                             }
                         });
-                        let drawn = drawn.export;
                         if revealed {
                             bench.shell.workspace.reveal = None;
                         }
-                        if drawn.toggle {
+                        if drawn.toggled.iter().any(|tool| tool.id == export::ID) {
                             bench
                                 .shell
                                 .toggle_section(&export::definition().tool, false);

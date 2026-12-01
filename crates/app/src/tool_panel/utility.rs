@@ -33,6 +33,13 @@
 //!   custom row by the utility's `body`. `UtilityDefinition::check` refuses every row that
 //!   edits, so the drawer leaves a utility nothing else. History's tab draws its page with
 //!   [`rows`] under a header of its own ([`header`]), which stays at the tab's top.
+//! - **The Tools panel** draws each utility of a tab but Scopes and History through its
+//!   `UtilityTool`, whatever its actions ([`PanelTool`], [`panel()`]): its ⋯'s items ([`UtilityTool::options`]), its reveal ([`UtilityTool::reveal`]), its
+//!   section ([`UtilityTool::panel`]) and what it asked for, into one [`Asked`].
+
+mod panel;
+
+pub use panel::{Asked, PanelTool, own_first, panel, pressed};
 
 use std::cell::RefCell;
 
@@ -77,7 +84,8 @@ impl<'a> Context<'a> {
 }
 
 /// A utility tool's behaviour (decision 93), darktable's `lib_api.h`: its declaration, its
-/// page's custom rows, and its own ↺.
+/// page's custom rows, its own ↺, and what it asks of the app as the Tools panel draws it
+/// ([`panel()`]), so a utility needs only this and its place in the frame's list.
 pub trait UtilityTool {
     /// What its page's widgets ask the app for, beyond the session's commands.
     type Action;
@@ -238,6 +246,39 @@ pub trait UtilityTool {
 
     /// The row `id` was chosen in ＋: show it, or hide it.
     fn row_chosen(&mut self, _id: &str) {}
+
+    /// Its ⋯'s items in the Tools panel, `declared` those its declaration gives, before
+    /// the layout's: those alone, unless it has items of its own, put first
+    /// ([`own_first`]) or after them.
+    fn options(&self, declared: Vec<MenuEntry>, _cx: &Context<'_>) -> Vec<MenuEntry> {
+        declared
+    }
+
+    /// A menu, a key or a History line asked for its section, which the Tools panel
+    /// scrolls to: called before it is drawn in that frame, as Export… gives Export's
+    /// button the focus.
+    fn reveal(&mut self, _ctx: &egui::Context) {}
+
+    /// Draws its section in the Tools panel with `head`, what it asked for going into
+    /// `out`: as [`panel()`] draws a utility's, unless it draws its own.
+    fn panel(&mut self, ui: &mut egui::Ui, cx: &mut Context<'_>, head: Head, out: &mut Asked)
+    where
+        Self: Sized,
+    {
+        panel(ui, self, cx, head, out);
+    }
+
+    /// A press of its header, `pressed`, as the app takes it into `out`: as [`pressed()`]
+    /// takes every utility's, unless it has items of its own in ⋯ or takes a press its
+    /// own way.
+    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
+        self::pressed(&self.definition().tool, pressed, out);
+    }
+
+    /// What its custom rows asked for, `actions`, as the app takes it into `out`; every
+    /// utility says, so none loses its rows' actions unseen, one drawn apart from the
+    /// Tools panel's list taking nothing here.
+    fn rows_asked(&mut self, actions: Vec<Self::Action>, out: &mut Asked);
 }
 
 /// What builds a utility's presets' pull-down as it opens, in the words given
@@ -768,6 +809,8 @@ mod tests {
             &SAMPLE
         }
 
+        fn rows_asked(&mut self, _actions: Vec<Widget>, _out: &mut Asked) {}
+
         fn body(&mut self, widget: Widget, ui: &mut egui::Ui, _: &mut Context<'_>) -> Vec<Widget> {
             ui.label(format!("{widget:?}"));
             vec![widget]
@@ -927,6 +970,8 @@ mod tests {
         fn definition(&self) -> &'static UtilityDefinition {
             &KEEPER
         }
+
+        fn rows_asked(&mut self, _actions: Vec<()>, _out: &mut Asked) {}
 
         fn body(&mut self, _: Widget, ui: &mut egui::Ui, _: &mut Context<'_>) -> Vec<()> {
             ui.label("graph");
@@ -1194,6 +1239,8 @@ mod tests {
         fn definition(&self) -> &'static UtilityDefinition {
             &SIZER
         }
+
+        fn rows_asked(&mut self, _actions: Vec<()>, _out: &mut Asked) {}
 
         fn body(&mut self, _: Widget, _: &mut egui::Ui, _: &mut Context<'_>) -> Vec<()> {
             Vec::new()

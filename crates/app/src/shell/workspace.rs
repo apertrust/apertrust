@@ -34,7 +34,7 @@ use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
     Shell, actions, cursors, declaration, dialog_host, export, find, layout, library, menus,
-    pickers, styles, tool_panel, zoom,
+    pickers, tool_panel, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -784,11 +784,8 @@ impl Shell {
         self.workspace.reveal_header = None;
     }
 
-    /// What `definition`'s header is given by the shell (decision 93): its section open as
-    /// kept, or as declared at first, peeking while `peek` holds, ⋯ holding its declared
-    /// items as the menu builder lists them, then the layout's ([`Shell::layout_head`]),
-    /// with the keymap's keys, enabled as `state` says, while Find Tool… is open where
-    /// the tool lives ([`Shell::found`]), and for a tool with presets their folder.
+    /// What `definition`'s header is given by the shell (decision 93): its own
+    /// ([`Shell::declared_head`]), then the layout's items in ⋯ ([`Shell::layout_head`]).
     pub(crate) fn head(
         &self,
         ctx: &egui::Context,
@@ -796,7 +793,23 @@ impl Shell {
         state: &State,
         peek: bool,
     ) -> tool_panel::header::Head {
-        let head = tool_panel::header::Head {
+        let head = self.declared_head(ctx, definition, state, peek);
+        head.with_layout(self.layout_head(ctx, definition.id, state))
+    }
+
+    /// What `definition`'s header is given by the shell before the layout's part: its
+    /// section open as kept, or as declared at first, peeking while `peek` holds, ⋯
+    /// holding its declared items as the menu builder lists them, with the keymap's keys,
+    /// enabled as `state` says, while Find Tool… is open where the tool lives
+    /// ([`Shell::found`]), and for a tool with presets their folder.
+    pub(crate) fn declared_head(
+        &self,
+        ctx: &egui::Context,
+        definition: &ToolDefinition,
+        state: &State,
+        peek: bool,
+    ) -> tool_panel::header::Head {
+        tool_panel::header::Head {
             open: self.section_open(definition),
             peek,
             options: menus::options(ctx, definition.id, self.bound(), state),
@@ -810,32 +823,7 @@ impl Shell {
                     self.presets.menu(definition.id, alerts)
                 })
                 .flatten(),
-        };
-        head.with_layout(self.layout_head(ctx, definition.id, state))
-    }
-
-    /// The Styles tool's header (decision 106): its declared ⋯ item, Create a Style…, then its
-    /// own, Mode ▸ and the later ones (`styles::tool::options`), then the layout's.
-    pub(crate) fn styles_head(
-        &self,
-        ctx: &egui::Context,
-        state: &State,
-    ) -> tool_panel::header::Head {
-        let definition = &styles::tool::declared().tool;
-        let mut options = menus::options(ctx, definition.id, self.bound(), state);
-        let (mode, given) = (self.style_mode, self.style_mode_given);
-        options.extend(styles::tool::options(&translator(ctx), mode, given));
-        let head = tool_panel::header::Head {
-            open: self.section_open(definition),
-            peek: false,
-            options,
-            enabled: true,
-            photo: None,
-            layout: None,
-            found: self.found(ctx, definition.id),
-            presets: None,
-        };
-        head.with_layout(self.layout_head(ctx, definition.id, state))
+        }
     }
 
     /// What the workspace's layout gives `tool`'s header (decisions 83 and 96): where it is,
@@ -873,6 +861,12 @@ impl Shell {
         self.workspace
             .reveal
             .is_some_and(|tool| shown.is_some_and(|tab| tab.holds(tool)))
+    }
+
+    /// Whether `tool` is the one revealed, which its tab scrolls to this frame
+    /// ([`Shell::revealing`]).
+    pub(crate) fn revealed(&self, tool: &str) -> bool {
+        self.revealing() && self.workspace.reveal == Some(tool)
     }
 
     /// Whether `tool`'s collapsible group `group` is open: as the user left it, or

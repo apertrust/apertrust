@@ -57,7 +57,8 @@ use eframe::egui;
 use crate::actions::ActionId;
 use crate::mirror::Mirror;
 use crate::presets::{self, Item as PresetItem, Line, Menu, Settings};
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::header::{Head, Pressed};
+use crate::tool_panel::utility::{self, Asked, Context, UtilityTool, own_first};
 use crate::{library, reveal};
 use apertrust_engine::session::facts::FieldSummary;
 use apertrust_engine::session::facts::{FactSummary, Summary};
@@ -1232,6 +1233,40 @@ impl UtilityTool for Metadata {
 
     fn definition(&self) -> &'static UtilityDefinition {
         definition()
+    }
+
+    /// Its own items first: Copy Information, Copy Coordinates and Clear Metadata Fields…
+    /// ([`Metadata::options`]).
+    fn options(&self, declared: Vec<Entry>, cx: &Context<'_>) -> Vec<Entry> {
+        own_first(Metadata::options(self, cx.words, cx.mirror()), declared)
+    }
+
+    /// Drawn as every utility is, closed with a field still being edited sending its
+    /// draft, and its stars and labels running the rating's actions, as the keys do.
+    fn panel(&mut self, ui: &mut egui::Ui, cx: &mut Context<'_>, head: Head, out: &mut Asked) {
+        out.metadata_drawn = true;
+        // Closed with a field still being edited, as a reveal of another tool in its tab
+        // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus
+        // leave: its draft goes to its photos as that would send it (decision 110).
+        if !head.open {
+            cx.commands.extend(self.drafts(ui.ctx(), cx.words));
+        }
+        utility::panel(ui, self, cx, head, out);
+        out.run.extend(self.take_ran());
+    }
+
+    /// Clear Metadata Fields… asks first; Copy Information and Copy Coordinates copy.
+    fn pressed(&mut self, pressed: Pressed, cx: &Context<'_>, out: &mut Asked) {
+        match pressed {
+            Pressed::Own(id) if id == CLEAR_FIELDS => out.clear_metadata = true,
+            Pressed::Own(id) => out.copied = self.copied(&id, cx),
+            pressed => utility::pressed(&definition().tool, pressed, out),
+        }
+    }
+
+    /// Show in Folder's, as Collections' are carried out.
+    fn rows_asked(&mut self, actions: Vec<library::Action>, out: &mut Asked) {
+        out.collections.extend(actions);
     }
 
     /// Rating and Colour labels in Basic, enabled while the rating's actions can run, a click

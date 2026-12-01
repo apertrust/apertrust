@@ -355,6 +355,8 @@ fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Dr
                     photos: state.photos,
                     clearable: state.unavailable.is_none() && state.clearable,
                     custom: state.custom,
+                    mode: StyleMode::default(),
+                    mode_given: false,
                 };
                 let head = Head {
                     open: true,
@@ -544,6 +546,8 @@ fn find_style_searches_both_roots_and_hides_one_with_no_match() {
             photos: 1,
             clearable: true,
             custom: true,
+            mode: StyleMode::default(),
+            mode_given: false,
         };
         let words = Translator::new(Locale::EnGb);
         let (nodes, _) = tool.nodes(find, &words);
@@ -603,6 +607,8 @@ fn return_applies_the_first_style_the_tree_shows() {
             photos: 1,
             clearable: true,
             custom: true,
+            mode: StyleMode::default(),
+            mode_given: false,
         };
         let words = Translator::new(Locale::EnGb);
         tool.first_shown(&kept.find, &words)
