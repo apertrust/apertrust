@@ -417,15 +417,15 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
             commands: &mut commands,
         };
         // The app's own routing; then its preset applied, as `App::metadata_preset`.
-        let mut out = crate::PhotosDrawn::default();
+        let mut out = crate::tool_panel::utility::Asked::default();
         parts::PanelBody::new().show(ui, |ui| {
-            crate::metadata_section(ui, &mut scene.tool, &mut cx, head, &mut out);
+            UtilityTool::panel(&mut scene.tool, ui, &mut cx, head, &mut out);
         });
-        if let Some(item) = out.metadata_preset {
+        for (_, item) in out.presets {
             scene.tool.apply_item(&scene.folder, &item);
         }
         scene.copied.extend(out.copied);
-        scene.actions.extend(out.actions);
+        scene.actions.extend(out.collections);
         scene.ran.extend(out.run);
         // Each a change the save state waits a write for, as `App::send_edit` sends it.
         for command in commands {
@@ -1634,9 +1634,9 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
             words: &words,
             commands: &mut commands,
         };
-        let mut out = crate::PhotosDrawn::default();
+        let mut out = crate::tool_panel::utility::Asked::default();
         parts::PanelBody::new().show(ui, |ui| {
-            crate::metadata_section(ui, &mut scene.tool, &mut cx, head, &mut out);
+            UtilityTool::panel(&mut scene.tool, ui, &mut cx, head, &mut out);
         });
         scene.sent.extend(commands);
         for id in keys.pressed {

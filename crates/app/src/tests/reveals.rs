@@ -285,7 +285,7 @@ struct Photos {
 
 /// The Photos tab as `App::tools_panel` draws it, `height` points tall, in the Default
 /// workspace: Collections pinned and open, as declared, over Metadata, Styles and
-/// Export, all drawn by [`photos_tool`], Export on a photo ready; the reveal ended as
+/// Export, all drawn by [`utility_section`], Export on a photo ready; the reveal ended as
 /// the app ends it, and Export's header opening or closing it.
 fn photos_panel(height: f32) -> Harness<'static, Photos> {
     Harness::builder()
@@ -299,25 +299,14 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                 let mirror = crate::testing::mirror::mirror();
                 let (settings, state) = editing_state(&ctx, shell, &mirror);
                 let revealed = shell.revealing();
-                let declared = &export::definition().tool;
-                let mut shown = PhotosShown {
-                    collections: shell.layout_head(&ctx, library::ID, &state),
-                    export: Some(ExportShown {
-                        head: shell.head(&ctx, declared, &state, false),
-                        shown: export::Shown {
-                            summary: export::SUMMARY_OPEN,
-                            photo: export::Photo::Ready {
-                                name: "IMG_2041.ARW".to_owned(),
-                            },
-                            others: export::Others::default(),
-                            jobs: export::Jobs::default(),
-                        },
-                        reveal: revealed && shell.workspace.reveal == Some(export::ID),
-                    }),
-                    styles: Some(shell.styles_head(&ctx, &state)),
-                    metadata: Some(shell.head(&ctx, &metadata::definition().tool, &state, false)),
-                    ..PhotosShown::default()
-                };
+                photos.export.set_shown(&export::Shown {
+                    summary: export::SUMMARY_OPEN,
+                    photo: export::Photo::Ready {
+                        name: "IMG_2041.ARW".to_owned(),
+                    },
+                    others: export::Others::default(),
+                    jobs: export::Jobs::default(),
+                });
                 let keys = library::Keys::default();
                 let mut collections = library::Collections {
                     folder: &folder::Folder::None,
@@ -344,19 +333,20 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                     photos: 1,
                     clearable: true,
                     custom: true,
+                    mode: shell.style_mode,
+                    mode_given: false,
                 };
                 let mut metadata = metadata::Metadata::new(metadata::View::default());
-                let mut drawn = PhotosDrawn::default();
-                let export = &mut photos.export;
+                let mut drawn = tool_panel::utility::Asked::default();
+                let mut utilities: [&mut dyn tool_panel::utility::PanelTool; 4] = [
+                    &mut collections,
+                    &mut styles,
+                    &mut metadata,
+                    &mut photos.export,
+                ];
                 let mut others =
                     |ui: &mut egui::Ui, id, cx: &mut tool_panel::utility::Context<'_>| {
-                        let tools = PhotosTools {
-                            collections: &mut collections,
-                            styles: &mut styles,
-                            metadata: &mut metadata,
-                            export: &mut *export,
-                        };
-                        photos_tool(ui, id, cx, tools, &mut shown, &mut drawn);
+                        utility_section(ui, id, cx, &mut utilities, shell, &state, &mut drawn);
                     };
                 let panels = tool_panel::Panels::default();
                 edit_tab(
@@ -372,8 +362,10 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                 if revealed {
                     photos.shell.workspace.reveal = None;
                 }
-                if drawn.export.toggle {
-                    photos.shell.toggle_section(declared, false);
+                if drawn.toggled.iter().any(|tool| tool.id == export::ID) {
+                    photos
+                        .shell
+                        .toggle_section(&export::definition().tool, false);
                 }
             },
             Photos {

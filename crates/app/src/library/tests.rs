@@ -16,10 +16,12 @@
 
 use super::*;
 use crate::testing::actions::registry;
+use crate::tool_panel::header::Head;
+use crate::tool_panel::utility::PanelTool;
 
-/// Collections drawn as the Photos tab draws it (`photos_tool`): its header every
-/// tool's, with its own ⋯ items, its page through its `UtilityTool`. Returns what it
-/// asked for.
+/// Collections drawn as the Tools panel draws it (`utility_section`): its header every
+/// tool's, open as `collections.open` says, with its own ⋯ items, its page through its
+/// `UtilityTool`. Returns what it asked for.
 fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
     let (mirror, settings) = (crate::testing::mirror::mirror(), Settings::default());
     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
@@ -30,13 +32,15 @@ fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
         words: &words,
         commands: &mut commands,
     };
-    let head = head(ui, collections);
-    let section = crate::tool_panel::utility::section(ui, collections, &mut cx, head, false);
-    let mut actions: Vec<Action> = (section.pressed.iter())
-        .filter_map(|asked| pressed(collections, asked))
-        .collect();
-    actions.extend(section.actions);
-    actions
+    let head = Head {
+        open: collections.open.collections,
+        enabled: true,
+        ..Head::default()
+    };
+    let mut asked = Asked::default();
+    let layout = Head::default();
+    PanelTool::draw(collections, ui, &mut cx, head, layout, false, &mut asked);
+    asked.collections
 }
 use crate::folder::Listing;
 

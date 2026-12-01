@@ -172,7 +172,7 @@ fn tool_on(
                 bench
                     .content
                     .retire(&bench.previews, bench.opened.as_deref());
-                let shown = bench.shown.clone();
+                bench.content.set_shown(&bench.shown);
                 // As the Photos tab gives every utility its context.
                 let mirror = crate::testing::mirror::mirror();
                 let (words, mut commands) = (apertrust_ui::translator(ui.ctx()), Vec::new());
@@ -201,7 +201,7 @@ fn tool_on(
                     bench.content.reveal(ui.ctx());
                 }
                 PanelBody::new().show(ui, |ui| {
-                    let section = ui.scope(|ui| bench.content.show(ui, head, &shown, &mut cx));
+                    let section = ui.scope(|ui| bench.content.show(ui, head, &mut cx));
                     bench.bottom = section.response.rect.bottom();
                     let drawn = section.inner;
                     bench.toggled += usize::from(drawn.toggle);

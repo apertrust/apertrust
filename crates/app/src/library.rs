@@ -38,8 +38,8 @@ use crate::folder::Folder;
 use crate::format::{home_relative, last_part};
 use crate::recents::OpenKind;
 use crate::reveal;
-use crate::tool_panel::header::{Head, Pressed};
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::header::Pressed;
+use crate::tool_panel::utility::{Asked, Context, UtilityTool, own_first};
 
 /// Collections' id (decision 73), by which settings keep whether its section is open, and
 /// under which they keep its groups.
@@ -310,25 +310,29 @@ impl UtilityTool for Collections<'_> {
         }
         actions
     }
-}
 
-/// What Collections' header is given (decision 93): open as `collections.open` says, ⋯
-/// holding its own items ([`options`]), which act on no photo, and no peek, since it edits
-/// nothing of the photo's.
-pub fn head(ui: &egui::Ui, collections: &Collections<'_>) -> Head {
-    Head {
-        open: collections.open.collections,
-        options: options(ui, collections),
-        enabled: true,
-        ..Head::default()
+    /// Its own items first ([`options`]).
+    fn options(&self, declared: Vec<Entry>, cx: &Context<'_>) -> Vec<Entry> {
+        own_first(options(cx.words, self), declared)
+    }
+
+    /// Its header's toggle and its own items as Collections' actions ([`pressed`]).
+    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
+        match pressed {
+            Pressed::Run(id) => out.run.push(id),
+            pressed => out.collections.extend(self::pressed(self, &pressed)),
+        }
+    }
+
+    fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
+        out.collections.extend(actions);
     }
 }
 
 /// Collections' own items in its ⋯, not yet declared as registry actions (decision 93
 /// leaves them open): Show in Finder, which shows the root, what the top line names, or the
 /// active photo alone in its folder; for photos alone Open This Folder before it.
-fn options(ui: &egui::Ui, collections: &Collections<'_>) -> Vec<Entry> {
-    let words = translator(ui.ctx());
+fn options(words: &Translator, collections: &Collections<'_>) -> Vec<Entry> {
     let open = collections.root.is_some();
     let alone = alone(collections.folder);
     let reveal = Item::new(REVEAL, words.text(reveal::FILE_MANAGER.show_message()))

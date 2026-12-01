@@ -40,7 +40,7 @@ use apertrust_ui::components::{
 use eframe::egui::{self, Color32};
 
 use crate::mirror::Shown;
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{Asked, Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.
 pub const ID: &str = "scopes";
@@ -169,6 +169,9 @@ impl UtilityTool for ScopesTool {
     fn definition(&self) -> &'static UtilityDefinition {
         declared()
     }
+
+    /// Drawn apart, by `panel_body`, which takes its changes itself.
+    fn rows_asked(&mut self, _actions: Vec<Change>, _out: &mut Asked) {}
 
     fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Change> {
         if widget != Widget::Scopes {

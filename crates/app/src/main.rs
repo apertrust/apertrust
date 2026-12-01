@@ -3856,8 +3856,6 @@ impl App {
         let holds = |tool: &str| self.shell.shown_tab().is_some_and(|tab| tab.holds(tool));
         let (collections, exporting) = (holds(library::ID), holds(export::ID));
         let styling = holds(styles::tool::ID);
-        let describing = holds(metadata::ID);
-        let glancing = holds(info::ID);
         // The styles are read as the tool first shows, and again after one is created,
         // copied, renamed or deleted, or the language changes: the built-ins whatever the
         // user data folder, the person's only with one.
@@ -3878,6 +3876,8 @@ impl App {
                 _ => None,
             };
             self.export.tool.retire(&self.export.previews, photo);
+            let shown = self.export_shown();
+            self.export.tool.set_shown(&shown);
         }
         // A tool's section a History line asked for, or the Export tool a menu or Ctrl+E
         // asked for, is scrolled to once its tab shows.
@@ -3886,27 +3886,6 @@ impl App {
             self.state_in_window(ui.ctx()),
             self.shell.drawn_settings(ui.ctx()),
         );
-        // Export's header is the shell's, as every utility's (decision 93), with the photo
-        // its ⋯ acts on, so a choice made for another photo is dropped.
-        let declared = &export::definition().tool;
-        let head = self.shell.head(ui.ctx(), declared, &state, false);
-        let mut photos_shown = PhotosShown {
-            styles: styling.then(|| tool_panel::header::Head {
-                photo: self.mirror.photo.open(),
-                ..self.shell.styles_head(ui.ctx(), &state)
-            }),
-            metadata: describing.then(|| self.metadata_head(ui.ctx(), &state)),
-            info: glancing.then(|| self.info_head(ui.ctx(), &state)),
-            collections: (self.shell).layout_head(ui.ctx(), library::ID, &state),
-            export: exporting.then(|| ExportShown {
-                head: tool_panel::header::Head {
-                    photo: self.mirror.photo.open(),
-                    ..head
-                },
-                shown: self.export_shown(),
-                reveal: revealed && self.shell.workspace.reveal == Some(export::ID),
-            }),
-        };
         let recent = if collections {
             self.shell.recent_folders()
         } else {
@@ -3927,12 +3906,6 @@ impl App {
             import: (self.shell.registry.action(ActionId::IMPORT))
                 .is_some_and(|a| a.enabled(&state)),
             card: card.as_deref(),
-        };
-        // Where Collections lives while Find Tool… lists it; Export's header says so as
-        // every header the shell gives does.
-        let mut photos = PhotosDrawn {
-            found: self.shell.found(ui.ctx(), library::ID),
-            ..PhotosDrawn::default()
         };
         let words = translator(ui.ctx());
         let titles = |id: &str| tool_panel::tool_title(&words, id);
@@ -3955,19 +3928,24 @@ impl App {
             photos: styled.max(1),
             clearable: styles::tool::unavailable(photo_open, view_only, takes.0, &words).is_none(),
             custom: self.shell.presets.styles().is_some(),
+            mode: self.shell.style_mode,
+            mode_given: self.shell.style_mode_given,
         };
-        let export = &mut self.export.tool;
-        let metadata_tool = &mut self.metadata;
+        // The utilities the tab shown may hold beside Scopes and History, each drawn where
+        // it holds it through its `UtilityTool`, in the tab's order (decision 93).
+        let mut info = info::Info;
+        let mut utilities: [&mut dyn tool_panel::utility::PanelTool; 5] = [
+            &mut library,
+            &mut styles_tool,
+            &mut self.metadata,
+            &mut info,
+            &mut self.export.tool,
+        ];
+        let mut asked = tool_panel::utility::Asked::default();
+        let shell = &self.shell;
         let mut others =
             |ui: &mut egui::Ui, id: &'static str, cx: &mut tool_panel::utility::Context<'_>| {
-                let shown = &mut photos_shown;
-                let tools = PhotosTools {
-                    collections: &mut library,
-                    styles: &mut styles_tool,
-                    metadata: &mut *metadata_tool,
-                    export,
-                };
-                photos_tool(ui, id, cx, tools, shown, &mut photos);
+                utility_section(ui, id, cx, &mut utilities, shell, &state, &mut asked);
             };
         let (mirror, panels) = (&self.mirror, &self.panels);
         let tab = edit_tab(
@@ -3986,15 +3964,9 @@ impl App {
         for change in tab.scopes {
             self.shell.scopes_change(change);
         }
-        // The tools', then Collections' page's, then Export's: its settings, routed back to
-        // it, and Global options opened or closed.
-        let export_changes = std::mem::take(&mut photos.export.changes);
-        for change in tab
-            .changes
-            .into_iter()
-            .chain(photos.changes)
-            .chain(export_changes)
-        {
+        // The tools', then the utilities' page's: their settings, routed back to them, and
+        // their groups opened or closed.
+        for change in tab.changes.into_iter().chain(asked.changes) {
             self.change(change, ui.ctx());
         }
         // The commands the utilities send: History's and the Metadata tool's, none of
@@ -4004,38 +3976,26 @@ impl App {
             let number = self.send_edit(command);
             self.metadata.command_sent(&sent, number);
         }
-        let export = photos.export;
-        // An item of its presets (decision 106).
-        if let Some(item) = export.preset.clone() {
-            self.preset(export::ID, item, ui.ctx());
+        // An item of a utility's presets (decision 106).
+        for (tool, item) in asked.presets {
+            self.preset(tool, item, ui.ctx());
         }
-        if export.toggle {
-            self.shell.toggle_section(&export::definition().tool, false);
+        for tool in asked.toggled {
+            self.shell.toggle_section(tool, false);
         }
-        if export.toggle_summary {
+        if asked.export_summary {
             let open = self
                 .shell
                 .group_open_or(export::ID, export::SUMMARY, export::SUMMARY_OPEN);
             self.shell
                 .set_group_open(export::ID, export::SUMMARY, !open);
         }
-        self.carry_out(photos.actions, ui.ctx());
-        if photos.styles_toggle {
-            self.shell
-                .toggle_section(&styles::tool::declared().tool, false);
-        }
-        if photos.metadata_toggle {
-            self.shell
-                .toggle_section(&metadata::definition().tool, false);
-        }
-        if photos.info_toggle {
-            self.shell.toggle_section(&info::definition().tool, false);
-        }
-        if let Some(text) = photos.copied.take() {
+        self.carry_out(asked.collections, ui.ctx());
+        if let Some(text) = asked.copied {
             ui.ctx().copy_text(text);
         }
         // Clear Metadata Fields…: its alert first, with the count (decision 110).
-        if photos.metadata_clear
+        if asked.clear_metadata
             && let Some(count) = self.metadata.ask_clear(&self.mirror)
         {
             let request = alerts::clear_metadata_request(ui.ctx(), count);
@@ -4044,12 +4004,9 @@ impl App {
                 .ask(&mut self.dialogs, purpose, &request, ui.ctx());
         }
         // Show in Metadata: the Metadata tool opened in its tab, as Add Tool ▸ shows a tool.
-        if photos.show_metadata {
-            self.shell.reveal(metadata::ID);
+        if let Some(tool) = asked.reveal {
+            self.shell.reveal(tool);
             ui.ctx().request_repaint();
-        }
-        if let Some(item) = photos.metadata_preset.take() {
-            self.preset(metadata::ID, item, ui.ctx());
         }
         // ＋, a group opened or closed, or a preset applied, as the settings keep them.
         self.shell.kept_metadata = self.metadata.view().clone();
@@ -4058,7 +4015,7 @@ impl App {
         let open = self.shell.section_open(&metadata::definition().tool);
         if let Some(command) = self
             .metadata
-            .ask(photos.metadata_drawn && open, &self.mirror)
+            .ask(asked.metadata_drawn && open, &self.mirror)
         {
             let number = self.session.send(command);
             self.metadata.sent(number);
@@ -4066,15 +4023,13 @@ impl App {
         if let Some(wait) = self.metadata.until_dotted() {
             ui.ctx().request_repaint_after(wait);
         }
-        self.styles_asked(photos.styles, ui.ctx());
-        self.export(export.asked, ui.ctx());
-        if export.show_jobs {
-            self.run_actions([ActionId::SHOW_JOBS], ui.ctx(), &[]);
-        }
-        self.run_actions(photos.run, ui.ctx(), &[]);
+        self.styles_asked(asked.styles, ui.ctx());
+        let exported = asked.export.is_some();
+        self.export(asked.export.unwrap_or_default(), ui.ctx());
+        self.run_actions(asked.run, ui.ctx(), &[]);
         // The preview is the tool's feedback: asked while it is open and shown.
         let open = self.shell.section_open(&export::definition().tool);
-        self.preview_export(photos.exported && open);
+        self.preview_export(exported && open);
         let asked = self
             .shell
             .history_asked(tab.pressed, &tab.history, ui.ctx());
@@ -4087,41 +4042,6 @@ impl App {
         }
         self.shell.layout_asked(&state, ui.ctx());
         asked.or(tab_clicked)
-    }
-
-    /// The Metadata tool's header (decision 110): its own ⋯ items, Copy Information and Copy
-    /// Coordinates, then the layout's, with the photo they act on, and its presets.
-    fn metadata_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::header::Head {
-        let own = self.metadata.options(&translator(ctx), &self.mirror);
-        self.own_head(ctx, &metadata::definition().tool, own, state)
-    }
-
-    /// The Info tool's header: its own ⋯ items, Copy Information and Show in Metadata, then
-    /// the layout's.
-    fn info_head(&self, ctx: &egui::Context, state: &State) -> tool_panel::header::Head {
-        let own = info::options(&translator(ctx), &self.mirror);
-        self.own_head(ctx, &info::definition().tool, own, state)
-    }
-
-    /// A utility's header as the shell gives it, its ⋯ starting with its own items `own`,
-    /// then the layout's after a separator, with the photo they act on.
-    fn own_head(
-        &self,
-        ctx: &egui::Context,
-        definition: &ToolDefinition,
-        mut own: Vec<apertrust_ui::popup::Entry>,
-        state: &State,
-    ) -> tool_panel::header::Head {
-        let head = self.shell.head(ctx, definition, state, false);
-        if !head.options.is_empty() {
-            own.push(apertrust_ui::popup::Entry::Separator);
-        }
-        own.extend(head.options);
-        tool_panel::header::Head {
-            options: own,
-            photo: self.mirror.photo.open(),
-            ..head
-        }
     }
 
     /// What the Export tool is told each frame: its groups as the shell keeps them, the
@@ -6230,9 +6150,10 @@ struct EditTab {
     commands: Vec<Command>,
 }
 
-/// Draws the tools of the tab shown that need the app's own state, Collections and Export,
-/// in their place among the tab's tools ([`App::tools_panel`], [`photos_tool`]); the tests
-/// that draw no such tool pass one that draws nothing.
+/// Draws the utilities of the tab shown but Scopes and History, which need the app's own
+/// state, in their place among the tab's tools, each through its `UtilityTool`
+/// ([`App::tools_panel`], [`utility_section`]); the tests that draw no such tool pass one
+/// that draws nothing.
 type Others<'o> =
     dyn FnMut(&mut egui::Ui, &'static str, &mut tool_panel::utility::Context<'_>) + 'o;
 
@@ -6250,7 +6171,7 @@ type Others<'o> =
 /// its tab keeps its header at the tab's top, drawn from the mirror's history, Original
 /// alone and disabled while it has none. The utilities are drawn through their
 /// `UtilityTool`s with `settings`, every header from its declaration, its buttons and ⋯'s
-/// items enabled as `state` says (decision 93); Collections and Export by `others`.
+/// items enabled as `state` says (decision 93); all but Scopes and History by `others`.
 #[expect(
     clippy::too_many_arguments,
     reason = "the app's own state for the Tools panel, each part apart"
@@ -6436,40 +6357,6 @@ fn only_history(pinned: &[&str], order: &[&str]) -> bool {
     tools.next().is_some_and(|id| *id == history::ID) && tools.next().is_none()
 }
 
-/// How the Photos tab shows the Export tool: its header, the shell's, what the tool is
-/// told each frame, and whether Export… asked for it to be scrolled into view.
-#[derive(Debug)]
-struct ExportShown {
-    head: tool_panel::header::Head,
-    shown: export::Shown,
-    reveal: bool,
-}
-
-/// What the shell gives the Photos tab's own tools ([`photos_tool`]): Collections' place in
-/// the workspace's layout, the rest of its header its own, and the Export tool, taken as
-/// it is drawn.
-#[derive(Debug, Default)]
-struct PhotosShown {
-    /// What the layout gives Collections' header, where it is and ⋯'s layout items
-    /// (`Shell::layout_head`), the rest of its header its own.
-    collections: tool_panel::header::Head,
-    /// The Styles tool's header, where the tab shown holds it.
-    styles: Option<tool_panel::header::Head>,
-    /// The Metadata tool's header, where the tab shown holds it.
-    metadata: Option<tool_panel::header::Head>,
-    /// The Info tool's, where the tab shown holds it.
-    info: Option<tool_panel::header::Head>,
-    export: Option<ExportShown>,
-}
-
-/// The Photos tab's utilities [`photos_tool`] draws, as the frame gives them.
-struct PhotosTools<'t, 'a> {
-    collections: &'t mut library::Collections<'a>,
-    styles: &'t mut styles::tool::StylesTool<'a>,
-    metadata: &'t mut metadata::Metadata,
-    export: &'t mut export::Export,
-}
-
 /// The actions that change the photos the Metadata tool describes, or leave them with the
 /// window, before which a field's draft is sent to the photos it began on; Open Recent's
 /// too.
@@ -6485,40 +6372,6 @@ const LEAVES_PHOTOS: [ActionId; 10] = [
     ActionId::PREVIOUS_SELECTION,
     ActionId::CLOSE,
 ];
-
-/// What Collections and Export asked for, drawn in the tab shown ([`photos_tool`]).
-#[derive(Debug, Default)]
-struct PhotosDrawn {
-    /// Collections' own.
-    actions: Vec<library::Action>,
-    /// The registry actions Collections' header ran.
-    run: Vec<ActionId>,
-    /// The page drawer's rows of Collections' page.
-    changes: Vec<Change>,
-    /// Export's.
-    export: export::Drawn,
-    /// Whether Export was drawn.
-    exported: bool,
-    /// Where Collections lives while Find Tool… lists it, which its header says.
-    found: Option<tool_panel::header::Found>,
-    /// What the Styles tool asked for, its page's and its header's own.
-    styles: Vec<styles::tool::Action>,
-    /// Whether the Styles tool's header was toggled.
-    styles_toggle: bool,
-    /// Whether the Metadata tool's header was toggled, the item of its presets chosen, and
-    /// the text one of its own ⋯ items copies.
-    metadata_toggle: bool,
-    metadata_preset: Option<presets::Item>,
-    copied: Option<String>,
-    /// Whether the Metadata tool's Clear Metadata Fields… was chosen.
-    metadata_clear: bool,
-    /// Whether the Metadata tool was drawn, which asks for several photos' summary.
-    metadata_drawn: bool,
-    /// Whether the Info tool's header was toggled, and its Show in Metadata chosen; what
-    /// its Copy Information copies goes into `copied`.
-    info_toggle: bool,
-    show_metadata: bool,
-}
 
 /// Routes the change of a utility's setting row, `key` in full set to `value` (decision
 /// 93): to the utility that keeps it, and from it to the shell's settings, which the store
@@ -6547,143 +6400,28 @@ fn utility_setting(
     *shell = export.values().clone();
 }
 
-/// Draws `id`, Collections or the Export tool, where the tab shown holds it: Collections
-/// through its `UtilityTool`, its header from its declaration with its own ⋯ items, placed
-/// in the layout as `shown` says, and Export as `shown` has it, taken as it is drawn,
-/// scrolled into view and its button focused where Export… asked. What either asked for goes into `out`.
-fn photos_tool(
+/// Draws `id`'s section where it is one of `utilities`, the utilities the tab shown may
+/// hold beside Scopes and History, through its `UtilityTool` (decision 93): its header the
+/// shell's for its declaration, with no peek, since it edits nothing of the photo's, ⋯ its
+/// items then the layout's, scrolled to by [`panel_body`] and revealed first where a
+/// menu, a key or a History line asked for it. What it asked for goes into `out`.
+fn utility_section(
     ui: &mut egui::Ui,
     id: &str,
     cx: &mut tool_panel::utility::Context<'_>,
-    tools: PhotosTools<'_, '_>,
-    shown: &mut PhotosShown,
-    out: &mut PhotosDrawn,
+    utilities: &mut [&mut dyn tool_panel::utility::PanelTool],
+    shell: &Shell,
+    state: &State,
+    out: &mut tool_panel::utility::Asked,
 ) {
-    let PhotosTools {
-        collections,
-        styles,
-        metadata,
-        export,
-    } = tools;
-    if id == metadata::ID
-        && let Some(head) = shown.metadata.take()
-    {
-        metadata_section(ui, metadata, cx, head, out);
-    } else if id == info::ID
-        && let Some(head) = shown.info.take()
-    {
-        info_section(ui, cx, head, out);
-    } else if id == styles::tool::ID
-        && let Some(head) = shown.styles.take()
-    {
-        let section = tool_panel::utility::section(ui, styles, cx, head, false);
-        for pressed in &section.pressed {
-            match pressed {
-                tool_panel::header::Pressed::Run(id) => out.run.push(*id),
-                tool_panel::header::Pressed::Toggle => out.styles_toggle = true,
-                pressed => out.styles.extend(styles::tool::pressed(pressed)),
-            }
-        }
-        out.styles.extend(section.actions);
-        out.changes.extend(section.changes);
-    } else if id == library::ID {
-        // The active photo's open, so a ⋯ choice made before another photo opened is
-        // dropped, never run on the new photo's folder.
-        let layout = std::mem::take(&mut shown.collections);
-        let head = tool_panel::header::Head {
-            photo: cx.mirror().photo.open(),
-            found: out.found.clone(),
-            ..library::head(ui, collections)
-        }
-        .with_layout(layout);
-        let section = tool_panel::utility::section(ui, collections, cx, head, false);
-        for pressed in &section.pressed {
-            match pressed {
-                tool_panel::header::Pressed::Run(id) => out.run.push(*id),
-                pressed => out.actions.extend(library::pressed(collections, pressed)),
-            }
-        }
-        out.actions.extend(section.actions);
-        out.changes.extend(section.changes);
-    } else if id == export::ID
-        && let Some(shown) = shown.export.take()
-    {
-        // Export… revealed it: its button takes the focus, which Esc gives back.
-        if shown.reveal {
-            export.reveal(ui.ctx());
-        }
-        let tool = ui.push_id(export::ID, |ui| {
-            export.show(ui, shown.head, &shown.shown, cx)
-        });
-        // The section Export… asked for, its header at the top.
-        if shown.reveal {
-            ui.scroll_to_rect(tool.response.rect, Some(egui::Align::TOP));
-        }
-        out.export = tool.inner;
-        out.exported = true;
-    }
-}
-
-/// Draws the Metadata tool's section with `head`, what it asked for going into `out`: its
-/// header's registry actions, its toggle, the preset chosen, the text ⋯ copies, and Open
-/// This Folder's action.
-fn metadata_section(
-    ui: &mut egui::Ui,
-    metadata: &mut metadata::Metadata,
-    cx: &mut tool_panel::utility::Context<'_>,
-    head: tool_panel::header::Head,
-    out: &mut PhotosDrawn,
-) {
-    out.metadata_drawn = true;
-    // Closed with a field still being edited, as a reveal of another tool in its tab
-    // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus leave:
-    // its draft goes to its photos as that would send it (decision 110).
-    if !head.open {
-        cx.commands.extend(metadata.drafts(ui.ctx(), cx.words));
-    }
-    let section = tool_panel::utility::section(ui, metadata, cx, head, false);
-    for pressed in &section.pressed {
-        match pressed {
-            tool_panel::header::Pressed::Run(id) => out.run.push(*id),
-            tool_panel::header::Pressed::Toggle => out.metadata_toggle = true,
-            tool_panel::header::Pressed::Preset(id) => out.metadata_preset = presets::Item::of(id),
-            tool_panel::header::Pressed::Own(id) if id == metadata::CLEAR_FIELDS => {
-                out.metadata_clear = true
-            }
-            tool_panel::header::Pressed::Own(id) => out.copied = metadata.copied(id, cx),
-            _ => {}
-        }
-    }
-    out.actions.extend(section.actions);
-    out.changes.extend(section.changes);
-    // Rating's stars and the labels' dots run the rating's actions, as the keys do.
-    out.run.extend(metadata.take_ran());
-}
-
-/// Draws the Info tool's section with `head`, what it asked for going into `out`: its
-/// header's registry actions, its toggle, what Copy Information copies and Show in Metadata.
-fn info_section(
-    ui: &mut egui::Ui,
-    cx: &mut tool_panel::utility::Context<'_>,
-    head: tool_panel::header::Head,
-    out: &mut PhotosDrawn,
-) {
-    let section = tool_panel::utility::section(ui, &mut info::Info, cx, head, false);
-    for pressed in &section.pressed {
-        match pressed {
-            tool_panel::header::Pressed::Run(id) => out.run.push(*id),
-            tool_panel::header::Pressed::Toggle => out.info_toggle = true,
-            tool_panel::header::Pressed::Own(id) if id == info::COPY_INFORMATION => {
-                let photo = metadata::active_photo(cx.mirror());
-                out.copied = photo.map(|photo| info::Card::of(photo, cx.words).copied);
-            }
-            tool_panel::header::Pressed::Own(id) if id == info::SHOW_IN_METADATA => {
-                out.show_metadata = true
-            }
-            _ => {}
-        }
-    }
-    out.changes.extend(section.changes);
+    let Some(tool) = utilities.iter_mut().find(|tool| tool.declared().id == id) else {
+        return;
+    };
+    let (ctx, definition) = (ui.ctx().clone(), tool.declared());
+    let head = shell.declared_head(&ctx, definition, state, false);
+    let layout = shell.layout_head(&ctx, definition.id, state);
+    let reveal = shell.revealed(definition.id);
+    tool.draw(ui, cx, head, layout, reveal, out);
 }
 
 /// What the tab shown's sections asked for, as [`panel_body`] returns it: Scopes', the
@@ -6696,6 +6434,14 @@ type Body = (
     Vec<history::Action>,
 );
 
+/// Scrolls the section drawn last, from `top` to `ui`'s cursor, its header to the top of
+/// its scroll area, as a reveal does.
+fn scroll_to_section(ui: &egui::Ui, top: f32) {
+    let x = ui.max_rect().x_range();
+    let section = egui::Rect::from_x_y_ranges(x, top..=ui.cursor().top());
+    ui.scroll_to_rect(section, Some(egui::Align::TOP));
+}
+
 /// `id`'s declaration, a processing tool's or a utility's.
 fn declaration(id: &str) -> Option<&'static ToolDefinition> {
     let processing = (apertrust_tools::TOOLS.iter()).map(|tool| &tool.definition().tool);
@@ -6706,8 +6452,8 @@ fn declaration(id: &str) -> Option<&'static ToolDefinition> {
 /// The Tools panel's sections under its tab bar, the tab shown's tools as the workspace
 /// lays them out (decision 96): its pinned tools over the band, then the rest, each drawn
 /// by its id: Scopes through its `UtilityTool`, its graph from what `cx`'s mirror
-/// measured, drawn disabled unless a photo is shown; History as a section; Collections and
-/// Export by `others`; and the processing tools among the mirror's, drawn from their
+/// measured, drawn disabled unless a photo is shown; History as a section; the other
+/// utilities by `others`; and the processing tools among the mirror's, drawn from their
 /// definitions with the mirror's values. Each section open as the shell keeps it, peeking
 /// while `peek` holds, its header's buttons and ⋯ enabled as `state` says, its reset
 /// disabled unless `editable`, and its colour pickers as `pickers` says; the section a
@@ -6775,9 +6521,8 @@ fn panel_body(
                 changes.extend(drawn.changes);
                 history_asked.extend(drawn.actions);
             }
-            library::ID | export::ID | styles::tool::ID | metadata::ID | info::ID => {
-                others(ui, id, cx);
-            }
+            // The other utilities, each through its `UtilityTool` ([`utility_section`]).
+            _ if apertrust_tools::utility::utility(id).is_some() => others(ui, id, cx),
             _ => {
                 let tool = tools.iter().find(|tool| tool.definition().tool.id == id);
                 let state_of = values.tools.iter().find(|state| state.tool == id);
@@ -6815,12 +6560,10 @@ fn panel_body(
                 }
             }
         }
-        // The section revealed, by a History line, View › Collections or Add Tool ▸, its
-        // header at the top; Export scrolls itself ([`photos_tool`]).
-        if id != export::ID && shell.revealing() && shell.workspace.reveal == Some(id) {
-            let x = ui.max_rect().x_range();
-            let section = egui::Rect::from_x_y_ranges(x, top..=ui.cursor().top());
-            ui.scroll_to_rect(section, Some(egui::Align::TOP));
+        // The section revealed, by a History line, View › Collections, Add Tool ▸ or
+        // Export…, its header at the top.
+        if shell.revealed(id) {
+            scroll_to_section(ui, top);
         }
     };
     // The header a move handed the focus to, drawn in `list`, scrolled into view in its

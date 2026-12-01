@@ -37,7 +37,8 @@ use eframe::egui::{self, FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, 
 
 use crate::metadata::{self, format};
 use crate::mirror::Mirror;
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::header::Pressed;
+use crate::tool_panel::utility::{self, Asked, Context, UtilityTool, own_first};
 
 /// The tool's id.
 pub const ID: &str = "info";
@@ -347,6 +348,27 @@ impl UtilityTool for Info {
         }
         Vec::new()
     }
+
+    /// Its own items first: Copy Information and Show in Metadata ([`options`]).
+    fn options(&self, declared: Vec<Entry>, cx: &Context<'_>) -> Vec<Entry> {
+        own_first(options(cx.words, cx.mirror()), declared)
+    }
+
+    /// Copy Information copies the card of the photo it shows; Show in Metadata shows the
+    /// Metadata tool in its tab, as Add Tool ▸ shows a tool.
+    fn pressed(&mut self, pressed: Pressed, cx: &Context<'_>, out: &mut Asked) {
+        match pressed {
+            Pressed::Own(id) if id == COPY_INFORMATION => {
+                let photo = metadata::active_photo(cx.mirror());
+                out.copied = photo.map(|photo| Card::of(photo, cx.words).copied);
+            }
+            Pressed::Own(id) if id == SHOW_IN_METADATA => out.reveal = Some(metadata::ID),
+            pressed => utility::pressed(&definition().tool, pressed, out),
+        }
+    }
+
+    /// Its card asks the app for nothing.
+    fn rows_asked(&mut self, _actions: Vec<()>, _out: &mut Asked) {}
 }
 
 /// Draws `card`, or "No photo" where there is none.

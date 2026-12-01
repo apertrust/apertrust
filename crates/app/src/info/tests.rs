@@ -255,10 +255,12 @@ fn whole_seconds_take_the_plural_and_a_fraction_its_own_form() {
     );
 }
 
-/// What the tool is drawn with, and what it asked for.
+/// What the tool is drawn with, and what it asked for: the text copied, and whether the
+/// Metadata tool was asked for.
 struct Scene {
     mirror: Mirror,
-    out: crate::PhotosDrawn,
+    copied: Option<String>,
+    show_metadata: bool,
 }
 
 fn scene(photo: Option<Photo>) -> Scene {
@@ -268,7 +270,8 @@ fn scene(photo: Option<Photo>) -> Scene {
     }
     Scene {
         mirror,
-        out: crate::PhotosDrawn::default(),
+        copied: None,
+        show_metadata: false,
     }
 }
 
@@ -289,12 +292,13 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
             words: &words,
             commands: &mut commands,
         };
-        let mut out = crate::PhotosDrawn::default();
+        // As the Tools panel draws it, through its `UtilityTool`.
+        let mut out = crate::tool_panel::utility::Asked::default();
         parts::PanelBody::new().show(ui, |ui| {
-            crate::info_section(ui, &mut cx, head, &mut out);
+            UtilityTool::panel(&mut Info, ui, &mut cx, head, &mut out);
         });
-        scene.out.copied = out.copied.or(scene.out.copied.take());
-        scene.out.show_metadata |= out.show_metadata;
+        scene.copied = out.copied.or(scene.copied.take());
+        scene.show_metadata |= out.reveal == Some(metadata::ID);
     })
 }
 
@@ -384,13 +388,13 @@ fn copy_information_and_show_in_metadata_from_the_options() {
     harness.run();
     harness.get_by_label("Copy Information").click();
     harness.run();
-    let copied = harness.state().out.copied.clone().unwrap_or_default();
+    let copied = harness.state().copied.clone().unwrap_or_default();
     assert!(copied.starts_with("File name: R0001225.DNG\n"), "{copied}");
     harness.get_by_label("Info options").click();
     harness.run();
     harness.get_by_label("Show in Metadata").click();
     harness.run();
-    assert!(harness.state().out.show_metadata);
+    assert!(harness.state().show_metadata);
 }
 
 /// The card is one Tab stop; Ctrl+C on it copies what Copy Information copies.

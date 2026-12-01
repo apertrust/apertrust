@@ -89,12 +89,13 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, RichText, Ui, vec2};
 
+use crate::actions::ActionId;
 use crate::format::{file_name, home_relative};
 use crate::presets::{self, Item, Line, Listed, Menu, Settings};
 use crate::tool_panel::Change;
 use crate::tool_panel::header::{Head, Pressed};
 use crate::tool_panel::page::Note;
-use crate::tool_panel::utility::{Context, UtilityTool};
+use crate::tool_panel::utility::{self, Context, UtilityTool};
 
 mod end;
 pub mod folder;
@@ -757,6 +758,33 @@ impl UtilityTool for Export {
         Vec::new()
     }
 
+    /// Export… revealed the tool: the Export button takes the focus as it is drawn, so
+    /// Return presses it, and Esc gives the focus back to what had it, `ctx`'s now. Called
+    /// before [`Export::show`] in the frame that scrolls to the tool.
+    fn reveal(&mut self, ctx: &egui::Context) {
+        self.before = ctx.memory(|m| m.focused());
+        self.focus_button = true;
+    }
+
+    /// Drawn by [`Export::show`], in an id of its own, what it asked for taken as every
+    /// utility's is, but for the Summary's row and what Export itself asked.
+    fn panel(&mut self, ui: &mut Ui, cx: &mut Context<'_>, head: Head, out: &mut utility::Asked) {
+        let drawn = ui.push_id(ID, |ui| self.show(ui, head, cx)).inner;
+        if drawn.toggle {
+            out.toggled.push(&definition().tool);
+        }
+        if drawn.show_jobs {
+            out.run.push(ActionId::SHOW_JOBS);
+        }
+        out.changes.extend(drawn.changes);
+        out.presets.extend(drawn.preset.map(|item| (ID, item)));
+        out.export_summary |= drawn.toggle_summary;
+        out.export = Some(drawn.asked);
+    }
+
+    /// Taken by [`Export::show`], which its [`UtilityTool::panel`] draws with.
+    fn rows_asked(&mut self, _actions: Vec<Page>, _out: &mut utility::Asked) {}
+
     /// Metadata, whose rows wait for metadata in exports.
     fn group_later(&self, group: &str, words: &Translator) -> Option<String> {
         (group == "metadata").then(|| words.text("export-later"))
@@ -1143,20 +1171,25 @@ impl Export {
         &self.values
     }
 
-    /// Draws the section in `ui`, its header as `head` has it, the shell's as every
-    /// utility's is, and the rest as `shown` says, through its `UtilityTool` with every
-    /// tool's header and the one page drawer (decision 93): Global options open as `cx`'s
-    /// settings keep it, the Summary, the photo it acts on and the jobs. Returns what it
-    /// asked of the app: the header pressed, the Summary's, the settings changed, those of
-    /// its setting rows as changes for the app to route back to it, Global options', Export
-    /// and Show jobs.
-    pub fn show(&mut self, ui: &mut Ui, head: Head, shown: &Shown, cx: &mut Context<'_>) -> Drawn {
-        let ctx = ui.ctx().clone();
-        let before = self.values.clone();
+    /// What the app tells it each frame before it is drawn: whether the Summary is open,
+    /// the photo it acts on and how the user's exports stand.
+    pub fn set_shown(&mut self, shown: &Shown) {
         self.photo = shown.photo.clone();
         self.others = shown.others;
         self.jobs = shown.jobs.clone();
         self.summary = shown.summary;
+    }
+
+    /// Draws the section in `ui`, its header as `head` has it, the shell's as every
+    /// utility's is, and the rest as the app last told it ([`Export::set_shown`]), through
+    /// its `UtilityTool` with every tool's header and the one page drawer (decision 93):
+    /// Global options open as `cx`'s settings keep it, the Summary, the photo it acts on and
+    /// the jobs. Returns what it asked of the app: the header pressed, the Summary's, the
+    /// settings changed, those of its setting rows as changes for the app to route back to
+    /// it, Global options', Export and Show jobs.
+    pub fn show(&mut self, ui: &mut Ui, head: Head, cx: &mut Context<'_>) -> Drawn {
+        let ctx = ui.ctx().clone();
+        let before = self.values.clone();
         // Its ↺ applies Default settings, drawn disabled while they hold; then the presets
         // button, then its options, whose Reset is ↺.
         let resettable = self.values != self.defaults();
@@ -1201,14 +1234,6 @@ impl Export {
                 _ => None,
             }),
         }
-    }
-
-    /// Export… revealed the tool: the Export button takes the focus as it is drawn, so
-    /// Return presses it, and Esc gives the focus back to what had it, `ctx`'s now. Called
-    /// before [`Export::show`] in the frame that scrolls to the tool.
-    pub fn reveal(&mut self, ctx: &egui::Context) {
-        self.before = ctx.memory(|m| m.focused());
-        self.focus_button = true;
     }
 
     /// The tool's keys while the focus is in it, but in an open list, whose keys are its
