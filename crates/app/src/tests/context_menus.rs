@@ -415,7 +415,8 @@ fn a_guide_type_turns_the_guides_on_and_is_kept_with_its_flip() {
     prepare(&ctx, &shell, 1.0);
     let checked = |state: &State, id| registry().action(id).and_then(|a| a.checked(state));
     let state = shell.state(&ctx, true, false);
-    assert_eq!((state.guides, state.guide), (false, Guide::RulesOfThirds));
+    let guides = state.checked.contains(ActionId::GUIDES);
+    assert_eq!((guides, state.guide), (false, Guide::RulesOfThirds));
     assert_eq!(checked(&state, ActionId::GUIDE_TYPES[1]), Some(true));
     // With no photo, nothing.
     let none = shell.state(&ctx, false, false);

@@ -61,6 +61,14 @@ pub(crate) fn everything() -> State {
         can: (ACTIONS.iter().map(|action| action.id))
             .filter(|id| *id != ActionId::RESET_TOOLBAR)
             .collect(),
+        // Zoomed to Fit, the Toolbar's words and the guides on.
+        checked: [
+            ActionId::ZOOM_FIT,
+            ActionId::TOOLBAR_LABELS,
+            ActionId::GUIDES,
+        ]
+        .into_iter()
+        .collect(),
         view_only: false,
         unreadable: false,
         discard_why: None,
@@ -78,16 +86,11 @@ pub(crate) fn everything() -> State {
         recents: [Some(true); crate::recents::MOST],
         tabs: first_tabs(7),
         hidden_tab: Some(false),
-        show_hidden: false,
         scale: 1.5,
-        fitted: true,
-        at_100: false,
         zoomed: true,
         dialog: false,
         modal: false,
         dialog_window: false,
-        full_screen: false,
-        toolbar_labels: true,
         customising: false,
         toolbar_place: None,
         panel_tab: 0,
@@ -102,7 +105,6 @@ pub(crate) fn everything() -> State {
         shown: true,
         background: Some(Background::Dark),
         // A type that takes a flip, so every flip can run.
-        guides: true,
         guide: apertrust_ui::guides::Guide::GoldenMean,
         guide_flip: apertrust_ui::guides::GuideFlip::None,
         escape_kept: false,

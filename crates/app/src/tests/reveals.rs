@@ -54,7 +54,7 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, Some(true));
-    assert!(!state.show_hidden);
+    assert!(!state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS));
     // Another tab chosen: the Hidden tab goes, as it was there only for the moment.
     shell.run(ActionId::PANEL_TABS[0], &state, &ctx, &[]);
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("skin"));

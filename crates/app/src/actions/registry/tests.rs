@@ -547,11 +547,10 @@ fn export_again_is_ctrl_shift_e_and_needs_a_photo_to_export() {
 
 #[test]
 fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
-    let mut state = State {
-        fitted: true,
-        at_100: false,
-        ..everything()
-    };
+    let mut state = everything();
+    state
+        .checked
+        .extend([(ActionId::ZOOM_FIT, true), (ActionId::ZOOM_100, false)]);
     state.can.set(ActionId::ZOOM_IN, false);
     state.can.set(ActionId::ZOOM_IN_ALL, false);
     let runs = |id, state: &State| registry().action(id).expect("declared").can_run(state);
@@ -560,13 +559,9 @@ fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
     assert!(runs(ActionId::ZOOM_FIT, &state) && runs(ActionId::ZOOM_SMALL, &state));
     let fit = registry().action(ActionId::ZOOM_FIT).expect("declared");
     assert_eq!(fit.checked(&state), Some(true));
-    assert_eq!(
-        fit.checked(&State {
-            fitted: false,
-            ..state
-        }),
-        Some(false)
-    );
+    let mut unfitted = state;
+    unfitted.checked.set(ActionId::ZOOM_FIT, false);
+    assert_eq!(fit.checked(&unfitted), Some(false));
     // Nothing moves on a photo not yet live, nor with none.
     for blocked in [
         State {
@@ -588,10 +583,8 @@ fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
     }
     let hundred = registry().action(ActionId::ZOOM_100).expect("declared");
     assert_eq!(hundred.checked(&state), Some(false));
-    let at_100 = State {
-        at_100: true,
-        ..state
-    };
+    let mut at_100 = state;
+    at_100.checked.set(ActionId::ZOOM_100, true);
     assert_eq!(hundred.checked(&at_100), Some(true));
     assert_eq!(hundred.emits, Emit::Intent(Intent::Zoom(ZoomStep::Hundred)));
 }

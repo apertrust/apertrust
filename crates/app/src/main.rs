@@ -1095,6 +1095,23 @@ impl Shell {
                     !self.workspace.show_hidden_given,
                 ),
             ]),
+            checked: actions::ActionSet::of([
+                (
+                    ActionId::ZOOM_FIT,
+                    self.zoom.zoomed.scale == zoom::Scale::Fit,
+                ),
+                (
+                    ActionId::ZOOM_100,
+                    self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
+                ),
+                (
+                    ActionId::FULL_SCREEN,
+                    ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
+                ),
+                (ActionId::TOOLBAR_LABELS, self.labels_shown()),
+                (ActionId::SHOW_HIDDEN_TOOLS, self.workspace.show_hidden),
+                (ActionId::GUIDES, self.guides),
+            ]),
             view_only: false,
             // The app's, from the photo's history ([`App::shell_state`]).
             unreadable: false,
@@ -1119,10 +1136,7 @@ impl Shell {
             },
             hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
                 .then_some(self.workspace.hidden_chosen),
-            show_hidden: self.workspace.show_hidden,
             scale: ctx.zoom_factor(),
-            fitted: self.zoom.zoomed.scale == zoom::Scale::Fit,
-            at_100: self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
             zoomed: (self.zoom.room)
                 .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
             dialog: self.about.is_open()
@@ -1138,8 +1152,6 @@ impl Shell {
             // holds it as a dialog's own window would: what acts on the window or its photo
             // rests, and Close Window closes the task (decision 114).
             dialog_window: self.inside.is_some(),
-            full_screen: ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
-            toolbar_labels: self.labels_shown(),
             customising: self.customising.draft.is_some(),
             toolbar_place: (self.customising.draft.as_ref())
                 .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
@@ -1159,7 +1171,6 @@ impl Shell {
             // The app's, from the folder it shows ([`App::shell_state`]).
             shown: false,
             background: Background::of(theme(ctx).colors.photo_surround),
-            guides: self.guides,
             guide: self.guide.kind,
             guide_flip: self.guide.flip,
             escape_kept: self.workspace.escape_kept,

@@ -656,6 +656,10 @@ pub struct State {
     /// shares; the shell puts in its own (`Shell::state`), the app the mirror's
     /// (`App::shell_state`, `history::Options::can`).
     pub can: ActionSet,
+    /// The toggles that are on, as Full Screen and Guides, and Zoom to Fit and Zoom to 100%
+    /// where the zoom is there, each shown checked ([`Action::checked`]). One of a set is
+    /// checked from the fact that chooses it, as the tab shown or the background.
+    pub checked: ActionSet,
     /// Whether the photo open is open for viewing only (decision 43): a newer Apertrust
     /// wrote its edit, or part of its history cannot be read. Reset rests, as every change
     /// of its edit does.
@@ -694,14 +698,8 @@ pub struct State {
     /// Whether the Hidden tab shows, and whether it is the tab chosen: None while it does
     /// not show (decision 96).
     pub hidden_tab: Option<bool>,
-    /// Whether Show Hidden Tools is on, which its item shows checked.
-    pub show_hidden: bool,
     /// The interface's scale: egui's zoom factor.
     pub scale: f32,
-    /// Whether the photo's zoom is at Fit and at 100%, which Zoom to Fit's and Zoom to
-    /// 100%'s items show checked.
-    pub fitted: bool,
-    pub at_100: bool,
     /// Whether the photo is zoomed past Fit, so it overflows the room and its view can move:
     /// the pan actions' state (`docs/gui.md`, Panning).
     pub zoomed: bool,
@@ -718,11 +716,6 @@ pub struct State {
     /// rest, as AppKit rests an item whose target is not in the key window's responder
     /// chain, and Close Window closes that window.
     pub dialog_window: bool,
-    /// Whether the window is full screen, which Full Screen's item shows checked.
-    pub full_screen: bool,
-    /// Whether the Toolbar shows its words under its icons, which Toolbar Labels' item shows
-    /// checked (decision 92).
-    pub toolbar_labels: bool,
     /// Whether the Toolbar's customise mode is on (decision 92): a modal state whose own
     /// actions run while every other that opens a dialog rests.
     pub customising: bool,
@@ -757,9 +750,7 @@ pub struct State {
     /// The background behind the photo, whose item is shown checked; None for a theme's
     /// own surround that is none of the six.
     pub background: Option<Background>,
-    /// Whether the guides are on, which Guides shows checked, and the type and flip in use,
-    /// whose items are shown checked (decision 92).
-    pub guides: bool,
+    /// The guide type and flip in use, whose items are shown checked (decision 92).
     pub guide: Guide,
     pub guide_flip: GuideFlip,
     /// Whether a widget had the keys as the last frame ended, a focused control, a field,
@@ -768,8 +759,9 @@ pub struct State {
     pub escape_kept: bool,
 }
 
-/// Every action a fact is told of ([`State::can`]), each at its bit of an [`ActionSet`].
-const FACTS: [ActionId; 20] = [
+/// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
+/// an [`ActionSet`].
+const FACTS: [ActionId; 25] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -790,11 +782,16 @@ const FACTS: [ActionId; 20] = [
     ActionId::STEP_COMPRESS,
     ActionId::TRUNCATE_HISTORY,
     ActionId::DISCARD_HISTORY,
+    ActionId::ZOOM_FIT,
+    ActionId::ZOOM_100,
+    ActionId::FULL_SCREEN,
+    ActionId::TOOLBAR_LABELS,
+    ActionId::GUIDES,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);
 
-/// The actions for which one fact holds ([`State::can`]): a bit for each of [`FACTS`], so
+/// The actions for which one fact holds ([`State::can`], [`State::checked`]): a bit for each of [`FACTS`], so
 /// the state the app builds each frame holds it with no allocation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ActionSet(u32);

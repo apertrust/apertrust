@@ -33,7 +33,8 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let adjust = shell.workspace.shown.position("adjust").expect("Adjust");
     assert_eq!(shell.workspace.panel_tab, adjust);
     let state = shell.state(&ctx, false, false);
-    assert_eq!((state.hidden_tab, state.show_hidden), (None, false));
+    let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
+    assert_eq!((state.hidden_tab, shows), (None, false));
     let show = registry().action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
     assert_eq!(show.checked(&state), Some(false));
     let hidden_tab = registry().action(ActionId::PANEL_TAB_HIDDEN).unwrap();
@@ -45,7 +46,8 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert!(hidden.holds("vignette") && !hidden.holds("exposure"));
     assert!(!hidden.holds(export::ID));
     let state = shell.state(&ctx, false, false);
-    assert_eq!((state.hidden_tab, state.show_hidden), (Some(true), true));
+    let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
+    assert_eq!((state.hidden_tab, shows), (Some(true), true));
     assert_eq!(show.checked(&state), Some(true));
     assert_eq!(hidden_tab.checked(&state), Some(true));
     let adjust_item = registry().action(ActionId::PANEL_TABS[adjust]).unwrap();
@@ -57,7 +59,8 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!(shown_id(&shell), "adjust");
     assert_eq!(kept_tab(&shell), Some("adjust"));
     let state = shell.state(&ctx, false, false);
-    assert_eq!((state.hidden_tab, state.show_hidden), (None, false));
+    let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
+    assert_eq!((state.hidden_tab, shows), (None, false));
     assert!(!shell.to_settings(&ctx).show_hidden);
     // On again, then History chosen: the Hidden tab stays, chosen again by its action.
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
@@ -110,7 +113,8 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
-    assert_eq!((state.hidden_tab, state.show_hidden), (Some(true), false));
+    let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
+    assert_eq!((state.hidden_tab, shows), (Some(true), false));
     // For the moment: not kept as the tab last shown, nor Show Hidden Tools turned on.
     assert_eq!(kept_tab(&shell), None);
     assert!(!shell.to_settings(&ctx).show_hidden);
@@ -357,7 +361,8 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     harness.run();
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
-    assert!(state.show_hidden && !state.can.contains(ActionId::SHOW_HIDDEN_TOOLS));
+    let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
+    assert!(shows && !state.can.contains(ActionId::SHOW_HIDDEN_TOOLS));
     let show = registry().action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
     assert!(!show.enabled(&state));
     harness
