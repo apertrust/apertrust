@@ -17,7 +17,6 @@
 //! The actions: each one declared, the generated ones made, and their lookup by id.
 
 use apertrust_engine::session::{Command, SelectionCommand};
-use apertrust_tools::ProcessingDefinition;
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, SortKey, ThumbnailSize, ToolsPanelPosition,
 };
@@ -53,7 +52,9 @@ impl Action {
     /// its tool's rule does not allow now ([`State::tool_actions`]).
     pub fn can_run(&self, state: &State) -> bool {
         let allowed = match self.emits {
-            Emit::Intent(Intent::ToolAction { .. }) => tool_action_allowed(self.id, state),
+            Emit::Intent(Intent::ToolAction { tool, action }) => {
+                tool_action_allowed(tool, action, state)
+            }
             _ => true,
         };
         !matches!(self.emits, Emit::Later) && allowed && (self.available)(state)
@@ -1801,39 +1802,37 @@ pub fn all() -> impl Iterator<Item = &'static Action> {
 pub fn tool_actions() -> &'static [Action] {
     static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
     MADE.get_or_init(|| {
-        let mut made = Vec::new();
-        for tool in apertrust_tools::TOOLS {
-            let definition = tool.definition();
-            for (action, button) in own_actions(definition) {
-                let [_, full, _] = apertrust_tools::messages::action(definition.tool.id, action);
+        (own_actions())
+            .map(|(tool, action, button)| {
+                let [_, full, _] = apertrust_tools::messages::action(tool, action);
                 let emits = match button {
-                    true => Emit::Intent(Intent::ToolAction {
-                        tool: definition.tool.id,
-                        action,
-                    }),
+                    true => Emit::Intent(Intent::ToolAction { tool, action }),
                     false => Emit::Later,
                 };
-                made.push(Action {
-                    id: ActionId(intern(&format!("tool-{}-{action}", definition.tool.id))),
+                Action {
+                    id: ActionId(intern(&format!("tool-{tool}-{action}"))),
                     message: intern(&full),
                     keys: &[],
                     scope: Scope::View(View::Edit),
                     trigger: Trigger::Press,
                     available: tool_action_available,
                     emits,
-                });
-            }
-        }
-        made
+                }
+            })
+            .collect()
     })
 }
 
-/// A tool's own actions, in its panel's order, each with whether it runs, not unported: a
-/// menu's items in their button's place, the button running nothing (decision 107).
-fn own_actions(definition: &'static ProcessingDefinition) -> Vec<(&'static str, bool)> {
-    (definition.own_actions().into_iter())
-        .map(|(id, unported)| (id, !unported))
-        .collect()
+/// Every built-in tool's own actions, in the tools' order and each in its panel's, each
+/// with its tool and whether it runs, not unported: a menu's items in their button's
+/// place, the button running nothing (decision 107). An action's place here is its bit in
+/// [`State::tool_actions`].
+fn own_actions() -> impl Iterator<Item = (&'static str, &'static str, bool)> {
+    apertrust_tools::TOOLS.iter().flat_map(|tool| {
+        let definition = tool.definition();
+        (definition.own_actions().into_iter())
+            .map(move |(action, unported)| (definition.tool.id, action, !unported))
+    })
 }
 
 /// Whether a tool's button can run: the photo takes edits, live and not open for viewing
@@ -1842,10 +1841,10 @@ fn tool_action_available(state: &State) -> bool {
     state.editable && on_main_window(state) && no_modal_dialog(state)
 }
 
-/// Whether the tool's own action `id` is one its tool's rule allows now
+/// Whether the tool `tool`'s own action `action` is one its rule allows now
 /// ([`State::tool_actions`]).
-fn tool_action_allowed(id: ActionId, state: &State) -> bool {
-    let at = tool_actions().iter().position(|action| action.id == id);
+fn tool_action_allowed(tool: &str, action: &str, state: &State) -> bool {
+    let at = own_actions().position(|(t, a, _)| (t, a) == (tool, action));
     at.is_some_and(|at| state.tool_actions & (1 << at) != 0)
 }
 
@@ -1853,10 +1852,10 @@ fn tool_action_allowed(id: ActionId, state: &State) -> bool {
 /// tool reports it available, with its pending changes shown (decision 107).
 pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
     let mut bits = 0;
-    for (at, action) in tool_actions().iter().enumerate() {
-        let Emit::Intent(Intent::ToolAction { tool, action }) = action.emits else {
+    for (at, (tool, action, runs)) in own_actions().enumerate() {
+        if !runs {
             continue;
-        };
+        }
         let state = tools.iter().find(|state| state.tool == tool);
         let reported = state.and_then(|state| state.actions.iter().find(|a| a.id == action));
         if reported.is_some_and(|reported| reported.available) {
