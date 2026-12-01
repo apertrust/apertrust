@@ -169,14 +169,14 @@ impl Engine {
             }
             // The live photo's thumbnail is chosen again under it.
             LibraryCommand::RawThumbnails(raw) => {
-                self.raw_thumbnails = raw;
-                self.rendered_thumbnails.forget_done();
+                self.thumbnails.raw = raw;
+                self.thumbnails.rendered.forget_done();
                 return;
             }
             LibraryCommand::Open(source) => Some(source),
             LibraryCommand::Close => None,
         };
-        self.rendered_thumbnails.clear_asked();
+        self.thumbnails.rendered.clear_asked();
         if let Some((older, _)) = self.folders.reading.take() {
             self.jobs.control.cancel(older);
         }
@@ -185,6 +185,7 @@ impl Engine {
         }
         for job in self
             .thumbnails
+            .jobs
             .drain(..)
             .chain(self.folders.subfolders.drain(..))
         {

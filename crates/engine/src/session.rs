@@ -179,7 +179,9 @@ pub use crate::picker::{
     FrameReading, PickKeys, PickerCommand, PickerReading, PickerRef, Region, Shown, Stats,
     ToolReading,
 };
-use crate::pipeline::{self, Kernels, Limits, Pipeline};
+#[cfg(test)]
+use crate::pipeline;
+use crate::pipeline::{Kernels, Limits, Pipeline};
 use crate::scopes::Meter;
 pub use crate::scopes::{Graphs, Reading};
 use crate::sidecar::{self, Stamp};
@@ -383,20 +385,12 @@ struct Engine {
     /// The folder open, or the photos opened alone, and the jobs listing them (decisions 46
     /// and 54).
     folders: folders::State,
-    /// The thumbnail jobs asked for of that folder, or of photos alone, that may not have
-    /// ended, which the next open or a close cancels.
-    thumbnails: Vec<JobId>,
-    rendered_thumbnails: thumbnail::rendered::State,
+    /// The thumbnails' jobs and the live photo's rendered thumbnail (decisions 53 and 76).
+    thumbnails: thumbnail::State,
     /// The photos' fingerprints read this session, which the thumbnails' slots are keyed by
     /// (decision 53), shared by the thumbnail jobs, the open's job and the live photo's
     /// renders.
     fingerprints: Arc<library::Fingerprints>,
-    /// When the live photo last rendered a frame, which a thumbnail's still yields to
-    /// (`pipeline::EDITING_QUIET`).
-    last_change: pipeline::LastChange,
-    /// From which size a photo with no edit shows a render of its raw: the client's
-    /// setting, `LibraryCommand::RawThumbnails`.
-    raw_thumbnails: library::RawThumbnails,
     /// The latest listing of Import's source, its jobs and its checks, which the next
     /// `ListSource` or a `CancelListing` naming it cancels; opens and closes leave it.
     source: Option<import::SourceListing>,
@@ -1061,11 +1055,8 @@ impl Engine {
             preview: None,
             summarising: None,
             folders: folders::State::default(),
-            thumbnails: Vec::new(),
-            rendered_thumbnails: thumbnail::rendered::State::default(),
+            thumbnails: thumbnail::State::default(),
             fingerprints: Arc::default(),
-            last_change: pipeline::LastChange::default(),
-            raw_thumbnails: library::RawThumbnails::default(),
             source: None,
             volumes: None,
             cards: None,
@@ -1313,7 +1304,7 @@ impl Engine {
         self.writer.watch(None);
         // A still of it asleep, yielding to the editing now over, wakes to hurry.
         if let Some(open) = &self.open
-            && let Some(job) = (self.rendered_thumbnails).depart(&open.sidecar.with_extension(""))
+            && let Some(job) = (self.thumbnails.rendered).depart(&open.sidecar.with_extension(""))
         {
             self.jobs.background.wake_job(job);
         }
@@ -1396,7 +1387,7 @@ impl Engine {
         self.routes.clear();
         let saved = catch_unwind(AssertUnwindSafe(|| {
             self.save_unsaved();
-            self.rendered_thumbnails.cancel_all(&self.jobs.control);
+            self.thumbnails.rendered.cancel_all(&self.jobs.control);
             self.close();
         }));
         // The tree's walk is cancelled first: the shutdown would too, but a walk is never

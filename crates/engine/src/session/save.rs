@@ -93,7 +93,8 @@ impl Engine {
                 if !log_held {
                     let hash = library::edit_hash(xml.as_bytes());
                     if open.thumbnail_hash != Some(hash) {
-                        self.rendered_thumbnails
+                        self.thumbnails
+                            .rendered
                             .invalidate(&open.sidecar.with_extension(""));
                     }
                     open.thumbnail_hash = Some(hash);

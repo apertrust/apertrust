@@ -267,7 +267,7 @@ impl Engine {
                 open.stale_frame |= failed && shown_reads;
                 // A thumbnail that waited for it is planned at the next tick.
                 let path = open.sidecar.with_extension("");
-                self.rendered_thumbnails.due(&path);
+                self.thumbnails.rendered.due(&path);
                 return;
             }
             (Ok(None), None) => return,
@@ -495,8 +495,9 @@ impl Engine {
         // A thumbnail reading what this frame writes stops before it, and the others wait
         // for the editing to pause.
         let path = open.sidecar.with_extension("");
-        (self.rendered_thumbnails).before_frame(&path, &self.jobs.control, pipeline);
+        (self.thumbnails.rendered).before_frame(&path, &self.jobs.control, pipeline);
         *self
+            .thumbnails
             .last_change
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());

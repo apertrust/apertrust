@@ -330,7 +330,7 @@ impl Engine {
     /// acknowledgement or a job's end.
     pub(in crate::session) fn thumbnail_wait(&self) -> Option<Duration> {
         let (path, hash, due) = self.thumbnail_saved(false)?;
-        let state = &self.rendered_thumbnails;
+        let state = &self.thumbnails.rendered;
         if state.done(&path, &hash, self.open.as_ref()?.stamp) {
             return None;
         }
@@ -356,17 +356,17 @@ impl Engine {
     /// where it is due. The writer's read barrier covers a departure's last gesture: no GPU
     /// work starts until that edit is on disk, and a failed write makes no thumbnail.
     pub(in crate::session) fn thumbnail_tick(&mut self, leaving: bool) {
-        self.rendered_thumbnails.forget_ended(&self.jobs.control);
+        self.thumbnails.rendered.forget_ended(&self.jobs.control);
         let Some((path, hash, due)) = self.thumbnail_saved(leaving) else {
             // A photo never edited leaves with nothing started, and nothing to try again; a
             // still of it under way is hurried as it departs.
             if leaving && let Some(open) = &self.open {
                 let path = open.sidecar.with_extension("");
-                self.rendered_thumbnails.not_before.remove(&path);
+                self.thumbnails.rendered.not_before.remove(&path);
             }
             return;
         };
-        let state = &self.rendered_thumbnails;
+        let state = &self.thumbnails.rendered;
         if state.done(&path, &hash, self.open.as_ref().and_then(|open| open.stamp)) {
             return;
         }
@@ -493,7 +493,7 @@ impl Engine {
         // Its slots: the fingerprint its open read and the copy its saved edit is of.
         let Some(fingerprint) = open.fingerprint.clone() else {
             tracing::debug!(target: "pipe", "no thumbnail of {photo}: no fingerprint");
-            self.rendered_thumbnails.finish(&path, hash, open.stamp);
+            self.thumbnails.rendered.finish(&path, hash, open.stamp);
             return;
         };
         let copy = saved_copy(open);
@@ -512,7 +512,8 @@ impl Engine {
             if crate::raw_histogram::read_by(&saved.instances, &open.image) {
                 tracing::debug!(target: "pipe", "thumbnail of {photo}: waits for the raw's histogram");
                 let retry = Instant::now() + RETRY_AFTER;
-                self.rendered_thumbnails
+                self.thumbnails
+                    .rendered
                     .not_before
                     .insert(path, (hash, retry));
                 return;
@@ -543,14 +544,14 @@ impl Engine {
         };
         if made {
             tracing::debug!(target: "perf", "thumbnail of {photo}: cached already");
-            self.rendered_thumbnails.finish(&path, hash, open.stamp);
+            self.thumbnails.rendered.finish(&path, hash, open.stamp);
             return;
         }
         let (plan, unaltered) = match plan {
             Ok(ThumbnailPlan { plan, unaltered }) => (*plan, unaltered),
             Err(error) => {
                 tracing::warn!(target: "pipe", "no thumbnail of {photo}: {error}");
-                self.rendered_thumbnails.finish(&path, hash, open.stamp);
+                self.thumbnails.rendered.finish(&path, hash, open.stamp);
                 return;
             }
         };
@@ -566,7 +567,7 @@ impl Engine {
             phase_one: open.phase_one,
         };
         let stamp = open.stamp;
-        let state = &mut self.rendered_thumbnails;
+        let state = &mut self.thumbnails.rendered;
         let retry = Instant::now() + RETRY_AFTER;
         // None after a failed render: tried again later, never every turn.
         let Some(pipeline) = self.open.as_mut().and_then(|open| open.pipeline.as_mut()) else {
@@ -608,7 +609,7 @@ impl Engine {
         );
         // A person editing goes first.
         let still = still.map(|(mut still, sources)| {
-            still.yield_to(Arc::clone(&self.last_change));
+            still.yield_to(Arc::clone(&self.thumbnails.last_change));
             (still, sources)
         });
         let (still, sources) = still.unzip();
