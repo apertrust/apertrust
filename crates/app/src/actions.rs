@@ -55,11 +55,13 @@
 //! [`Modifiers::COMMAND`]: eframe::egui::Modifiers::COMMAND
 
 mod dispatch;
+mod intern;
 mod keymap;
 mod registry;
 mod shortcut;
 
 pub use dispatch::{Focus, field_keys, next_region, read, read_from_dialog};
+pub use intern::intern;
 pub use keymap::Keymap;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
