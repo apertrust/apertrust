@@ -6,32 +6,64 @@ Each crate lives in `crates/<name>`, its package name without `apertrust-`: the 
 
 ## How they depend on each other
 
-The arrows are normal dependencies. `apertrust-base` is left out: nearly every crate uses it. The engine never depends on the operations: each binary hands it `apertrust-operations`' list. The root `Cargo.toml`'s `[workspace.metadata.crate-deps]` holds each crate's rule, the workspace crates it may depend on and the libraries it never may, and `tools/check-crate-deps.py` fails on a manifest that breaks one; dev-dependencies, the tests', may reach up the layers.
+Every workspace crate and every dependency between them, from each crate's `Cargo.toml`: a solid arrow a normal dependency, a dashed one a dev-dependency that is not also a normal one. Build-dependencies follow arrows already drawn: the binaries read their version, and the app, the engine, the export, the library and the tools generate their settings, with `apertrust-base` in their build scripts. `apertrust-op-<id>` stands for every operation crate: each depends on `apertrust-plugin`, and all but demosaic, exposure, flip, hazeremoval, rawprepare and vignette on `apertrust-color`.
+
+The engine depends on the operations only in its tests: each binary hands it `apertrust-operations`' list. The root `Cargo.toml`'s `[workspace.metadata.crate-deps]` holds each crate's rule, the workspace crates it may depend on and the libraries it never may, and `tools/check-crate-deps.py` fails on a manifest that breaks one; dev-dependencies, the tests', may reach up the layers.
 
 ```mermaid
 flowchart TD
     app["apertrust (desktop app)"] --> ui[apertrust-ui]
     app --> display[apertrust-display]
     app --> engine[apertrust-engine]
-    app --> library
-    cli[apertrust-cli] --> engine
-    golden[apertrust-golden] --> engine
     app --> operations[apertrust-operations]
+    app --> tools[apertrust-tools]
+    app --> library[apertrust-library]
+    app --> export[apertrust-export]
+    app --> plugin[apertrust-plugin]
+    app --> base[apertrust-base]
+    cli[apertrust-cli] --> engine
     cli --> operations
+    cli --> tools
+    cli --> library
+    cli --> export
+    cli --> raw[apertrust-raw]
+    cli --> plugin
+    cli --> base
+    golden[apertrust-golden] --> engine
     golden --> operations
-    operations --> op["apertrust-op-&lt;id&gt;"]
-    op --> plugin[apertrust-plugin]
-    op --> color
-    engine --> modules[apertrust-tools]
-    engine --> library[apertrust-library]
-    engine --> export[apertrust-export]
-    engine --> raw[apertrust-raw]
+    golden --> tools
+    golden --> export
+    golden --> raw
+    golden --> plugin
+    golden --> color[apertrust-color]
+    golden --> base
+    engine --> tools
+    engine --> library
+    engine --> export
+    engine --> raw
     engine --> plugin
-    engine --> color[apertrust-color]
-    modules --> plugin
-    modules --> color
-    export --> color
+    engine --> color
+    engine --> base
+    engine -.-> operations
+    operations --> op["apertrust-op-&lt;id&gt;"]
+    operations --> plugin
+    op --> plugin
+    op --> color
+    tools --> plugin
+    tools --> color
+    tools --> base
+    tools -.-> engine
+    tools -.-> golden
+    tools -.-> operations
+    tools -.-> raw
+    tools -.-> ui
     library --> raw
+    library --> base
+    export --> color
+    export --> base
+    raw --> base
+    plugin --> base
+    ui --> base
 ```
 
 ## apertrust-engine
