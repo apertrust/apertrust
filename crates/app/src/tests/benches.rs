@@ -968,7 +968,7 @@ pub(super) fn bench_in(
                 bench.pressed.extend(&keys.pressed);
                 bench.held.clone_from(&keys.held);
                 // A held borrows Pan, as `App::ui` reads it.
-                (bench.shell.cursors).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
+                (bench.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
                 // The well follows the picker on, as `App::logic` has it.
                 bench.shell.follow_picker(&bench.mirror, &words);
                 let keyed = keys.pressed.len();
@@ -991,7 +991,7 @@ pub(super) fn bench_in(
                     Some(FromToolbar::Cursor(cursor)) => bench.shell.choose_cursor(cursor, &ctx),
                     Some(FromToolbar::CursorAgain(cursor)) => {
                         let active = bench.mirror.pickers.active();
-                        if bench.shell.cursors.again(cursor, active) {
+                        if bench.shell.cursors.mode.again(cursor, active) {
                             bench.picker_off();
                         }
                     }
@@ -1138,10 +1138,10 @@ pub(super) fn bench_in(
                 // Another cursor chosen ends a tool's picker, and a picker cursor turns
                 // its picker on, as `App::follow_chosen_cursor` has it.
                 let active = bench.mirror.pickers.active();
-                if bench.shell.cursors.ends(active) {
+                if bench.shell.cursors.mode.ends(active) {
                     bench.picker_off();
                 }
-                if let Some(picker) = bench.shell.cursors.asked_picker(active) {
+                if let Some(picker) = bench.shell.cursors.mode.asked_picker(active) {
                     bench.picker_on(picker);
                 }
                 // Settings asked for goes to the host, as `App::answer` hands it on.
@@ -1297,7 +1297,10 @@ impl Bench {
         self.commands.push(Command::Picker(PickerCommand::Off));
         let number = self.commands.len() as u64;
         self.mirror.pickers.asked(number, None);
-        self.shell.cursors.ending(number, cursors::Ended::Asked);
+        self.shell
+            .cursors
+            .mode
+            .ending(number, cursors::Ended::Asked);
     }
 
     /// The actions' availability, the shell's with the host's dialog, as the app has it.

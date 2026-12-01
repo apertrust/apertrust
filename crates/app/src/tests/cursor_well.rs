@@ -24,7 +24,7 @@ use super::*;
 /// White balance's; A held borrowing Pan and giving the cursor back on release.
 #[test]
 fn the_cursors_are_chosen_from_the_well_and_their_keys() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let checked = |harness: &Harness<'_, Bench>, name: &str| {
         let face = harness.get_by_role_and_label(Role::RadioButton, name);
         face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
@@ -66,6 +66,7 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
                 .state()
                 .shell
                 .cursors
+                .mode
                 .active(apertrust_tools::CursorGroup::Pick),
             Some(SPOT)
         );
@@ -73,11 +74,14 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
         harness.key_down(Key::A);
         harness.run();
         assert_eq!(harness.state().held, vec![ActionId::CURSOR_PAN]);
-        assert_eq!(harness.state().shell.cursors.acting(), cursors::Cursor::PAN);
+        assert_eq!(
+            harness.state().shell.cursors.mode.acting(),
+            cursors::Cursor::PAN
+        );
         assert_eq!(chosen(&harness), SPOT);
         harness.key_up(Key::A);
         harness.run();
-        assert_eq!(harness.state().shell.cursors.acting(), SPOT);
+        assert_eq!(harness.state().shell.cursors.mode.acting(), SPOT);
         // Esc ends the picker on wherever the focus is, the chevron its list gave the
         // focus back to among them, and goes back to Select.
         harness.key_press(Key::Escape);
@@ -101,13 +105,16 @@ fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
         &["import", "flexible-space", "save-state"],
     );
     assert!(harness.query_by_role(Role::RadioGroup).is_none());
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     harness.key_press(Key::K);
     harness.run();
     assert_eq!(chosen(&harness), SPOT);
     harness.key_down(Key::A);
     harness.run();
-    assert_eq!(harness.state().shell.cursors.acting(), cursors::Cursor::PAN);
+    assert_eq!(
+        harness.state().shell.cursors.mode.acting(),
+        cursors::Cursor::PAN
+    );
     harness.key_up(Key::A);
     harness.run();
     harness.key_press(Key::Escape);
@@ -126,20 +133,27 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
         .state_mut()
         .shell
         .cursors
+        .mode
         .choose(cursors::Cursor::PAN);
     harness.run();
-    assert_eq!(harness.state().shell.cursors.chosen(), cursors::Cursor::PAN);
+    assert_eq!(
+        harness.state().shell.cursors.mode.chosen(),
+        cursors::Cursor::PAN
+    );
     harness
         .get_by_role_and_label(Role::Button, "Exposure")
         .focus();
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(harness.state().shell.cursors.chosen(), cursors::Cursor::PAN);
+    assert_eq!(
+        harness.state().shell.cursors.mode.chosen(),
+        cursors::Cursor::PAN
+    );
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(
-        harness.state().shell.cursors.chosen(),
+        harness.state().shell.cursors.mode.chosen(),
         cursors::Cursor::SELECT
     );
 
@@ -149,7 +163,7 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
     harness.key_press(Key::K);
     harness.run();
     assert_eq!(
-        harness.state().shell.cursors.chosen(),
+        harness.state().shell.cursors.mode.chosen(),
         cursors::Cursor::SELECT
     );
     let pan = harness.get_by_role_and_label(Role::RadioButton, "Pan, A");
@@ -173,7 +187,7 @@ struct Sliding {
 #[test]
 fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    shell.cursors.choose(cursors::Cursor::PAN);
+    shell.cursors.mode.choose(cursors::Cursor::PAN);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(400.0, 200.0))
         .with_os(OperatingSystem::Mac)
@@ -210,7 +224,10 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(harness.state().value, 0.0);
-    assert_eq!(harness.state().shell.cursors.chosen(), cursors::Cursor::PAN);
+    assert_eq!(
+        harness.state().shell.cursors.mode.chosen(),
+        cursors::Cursor::PAN
+    );
     // The slider took the focus back; the next Esc is its, the one after it Select's.
     for _ in 0..3 {
         harness.key_press(Key::Escape);
@@ -218,7 +235,7 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     }
     assert_eq!(harness.state().value, 0.0);
     assert_eq!(
-        harness.state().shell.cursors.chosen(),
+        harness.state().shell.cursors.mode.chosen(),
         cursors::Cursor::SELECT
     );
 }
@@ -230,8 +247,9 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
 /// ending it and staying; neither its tool's section opened nor scrolled to.
 #[test]
 fn the_well_follows_the_picker_whichever_door_turned_it_on() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
-    let turned = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.turned().to_owned();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
+    let turned =
+        |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.turned().to_owned();
     let checked = |harness: &Harness<'_, Bench>, name: &str| {
         let face = harness.get_by_role_and_label(Role::RadioButton, name);
         face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
@@ -250,6 +268,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
         .state_mut()
         .shell
         .cursors
+        .mode
         .ending(200, cursors::Ended::Asked);
     harness.state_mut().mirror.pickers.asked(200, None);
     harness.run();
@@ -265,7 +284,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     // Turned off by the session as Undo moves its tool: said with why.
     spot_on(&mut harness);
-    (harness.state_mut().shell.cursors).ending(300, cursors::Ended::History);
+    (harness.state_mut().shell.cursors.mode).ending(300, cursors::Ended::History);
     harness.state_mut().mirror.pickers.apply(300, None);
     harness.run();
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
@@ -292,7 +311,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
 /// Select or the cursor the person chose.
 #[test]
 fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let checked = |harness: &Harness<'_, Bench>, name: &str| {
         let face = harness.get_by_role_and_label(Role::RadioButton, name);
         face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
@@ -339,7 +358,7 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
 /// puts the value back, the next the picker's (`docs/cursors.md`, Keys).
 #[test]
 fn esc_ends_a_picker_from_any_focus_but_a_field_being_typed_in() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     spot_on(&mut harness);
@@ -375,14 +394,14 @@ fn a_held_pans_over_a_picker_and_gives_it_back() {
     spot_on(&mut harness);
     harness.key_down(Key::A);
     harness.run();
-    let mode = &harness.state().shell.cursors;
+    let mode = &harness.state().shell.cursors.mode;
     assert!(matches!(mode.press(true), cursors::Press::Pan));
     assert_eq!((mode.acting(), mode.chosen()), (cursors::Cursor::PAN, SPOT));
     assert_eq!(offs(&mut harness), 0);
     harness.key_up(Key::A);
     harness.run();
     assert!(matches!(
-        harness.state().shell.cursors.press(true),
+        harness.state().shell.cursors.mode.press(true),
         cursors::Press::Picker
     ));
 }
@@ -392,12 +411,12 @@ fn a_held_pans_over_a_picker_and_gives_it_back() {
 #[test]
 fn a_picker_cursor_that_cannot_act_is_never_chosen() {
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().shell.pick_why = Some("Opening IMG_2041…".to_owned());
+    harness.state_mut().shell.cursors.pick_why = Some("Opening IMG_2041…".to_owned());
     harness.run();
     harness.key_press(Key::K);
     harness.run();
     assert_eq!(
-        harness.state().shell.cursors.chosen(),
+        harness.state().shell.cursors.mode.chosen(),
         cursors::Cursor::SELECT
     );
     assert_eq!(harness.state().mirror.pickers.active(), None);
@@ -428,7 +447,7 @@ fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
 /// face again sends `Off`; nothing else is sent.
 #[test]
 fn a_picker_cursor_turns_its_picker_on_and_off() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.chosen();
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let on = |harness: &Harness<'_, Bench>| PickerCommand::On {
         picker: SPOT_PICKER,
         area: true,
@@ -523,7 +542,7 @@ fn exposure_s_reference_cursor_turns_its_picker_on() {
         settings,
     );
     assert_eq!(picker_commands(&mut harness), [button]);
-    let chosen = harness.state().shell.cursors.chosen();
+    let chosen = harness.state().shell.cursors.mode.chosen();
     assert_eq!(
         (chosen.owner, chosen.id),
         (cursors::Owner::Tool("exposure"), "reference")

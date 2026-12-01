@@ -3946,13 +3946,18 @@ fn the_app_s_esc_leaves_the_tool_its_own() {
         let os = egui::os::OperatingSystem::Mac;
         let settings = crate::settings::Settings::default();
         let mut shell = crate::Shell::new(&settings, Locale::EnGb, os);
-        shell.cursors.choose(pan);
+        shell.cursors.mode.choose(pan);
         harness.state_mut().shell = Some(Box::new(shell));
         harness.run();
         harness
     };
-    let chosen =
-        |harness: &Harness<'_, Bench>| harness.state().shell.as_ref().map(|s| s.cursors.chosen());
+    let chosen = |harness: &Harness<'_, Bench>| {
+        harness
+            .state()
+            .shell
+            .as_ref()
+            .map(|s| s.cursors.mode.chosen())
+    };
     // Export's Esc gives the focus back to the row focused before its reveal.
     let mut harness = with_keys();
     harness
