@@ -2674,8 +2674,8 @@ The names are written as names, capitalised as the tabs and tools are; the bars 
 | --- | --- | --- | --- |
 | Toolbar | `components::toolbar`, `Toolbar`, `ToolbarEntry`, `ToolbarButton`, `ToolbarAction`; the themes' sizes `toolbar` and `toolbar_labelled` | `fn toolbar`, `toolbar::listed`, the workspace's `toolbar` | `toolbar`, `toolbar-menu`, `toolbar-more` |
 | Tools panel | `components::tools_panel`; the themes' size `tools_panel` | `fn tools_panel` | `tools-panel-tabs`, `tools-panel-width`, `menu-tools-panel-tab`, `settings-group-tools-panel` |
-| Viewer | | `fn viewer`, `settings::Viewer` | |
-| Viewer bar | `components::viewer_bar`, `ViewerBar`, `ViewerBarAction` | | `viewer-bar` |
+| Viewer | | `viewer`: `fn viewer`, `fn viewer_photo`, `fn viewer_overlays`; `settings::Viewer` | |
+| Viewer bar | `components::viewer_bar`, `ViewerBar`, `ViewerBarAction` | `fn viewer_bar` | `viewer-bar` |
 | Browser | `components::browser`, `Browser`, `BrowserAction`, `BrowserOutput`, `BrowserPosition`; its edge `BrowserEdge` | `fn browser`, `fn browser_edge`, `settings::BrowserSettings` | `browser`, `browser-height`, `browser-width`, `browser-position`, `menu-browser-position` |
 | Browser bar | `BrowserBarAction` | | `browser-bar`, `browser-bar-options` |
 | Collections | | `library::Collections`, `ActionId::SHOW_COLLECTIONS` | `section-collections`, `action-show-collections`, `collections-*` |
