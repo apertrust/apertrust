@@ -18,6 +18,7 @@
 //! submit gate.
 
 use super::*;
+use crate::session::render::{STALE_FRAME_RETRY, STALE_FRAME_TRIES, frame_line};
 
 #[test]
 fn a_live_frame_s_line_gives_its_times_and_its_submissions() {

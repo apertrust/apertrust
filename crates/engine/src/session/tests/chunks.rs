@@ -26,6 +26,7 @@
 
 use super::*;
 use crate::pipeline::Chunking;
+use crate::session::render::OVERVIEW_LAG;
 use crate::view::{View, ViewScale};
 
 /// The live pipeline of the photo `driven` has open.

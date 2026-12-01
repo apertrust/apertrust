@@ -56,8 +56,8 @@ use apertrust_tools::{
 };
 
 use super::*;
-use crate::compute::read_buffer;
-use crate::gpu::GpuOptions;
+use crate::compute::{Timings, read_buffer};
+use crate::gpu::{GpuOptions, Submissions};
 use crate::jobs::testing::{Fault, Synthetic, Told};
 use crate::jobs::{Destination, Message, Offer, State, TaskError};
 use crate::pipeline::{Instance, PlanError};
