@@ -637,14 +637,8 @@ struct Open {
     /// The tools `Hide` hides from the live frame ([`Command::Hide`]):
     /// view state, never in the edit, gone with the photo.
     hidden: BTreeSet<&'static str>,
-    /// Whether counting the raw's histogram failed, reported once for the photo
-    /// (decision 87).
-    histogram_failed: bool,
-    /// Whether the frame shown renders automatic mode as manual mode, the histogram
-    /// counted since after a failure (decision 87).
-    stale_frame: bool,
-    /// The turns that tried to render a stale frame and published none.
-    stale_tries: u32,
+    /// The raw's histogram's failure, and the stale frame it leaves (decision 87).
+    histogram: render::Histogram,
 }
 
 /// A gesture under way (decision 42): the run of `SetControl { done: false }` on one
