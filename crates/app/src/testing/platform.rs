@@ -116,7 +116,8 @@ impl Default for Stub {
 
 /// The app's platform in a test: the person answering the open dialog, the window's
 /// stand-in, and the files the system asks the app to open, in turn; the Dock icon is
-/// never clicked. A clone is a handle on the same, the test's beside the app's.
+/// never clicked, and the system never asks for less motion, whatever the machine running
+/// the test does. A clone is a handle on the same, the test's beside the app's.
 #[derive(Clone, Default)]
 pub(crate) struct Standing(Rc<RefCell<Stand>>);
 
@@ -169,6 +170,10 @@ impl Platform for Standing {
     }
 
     fn reopened(&mut self) -> bool {
+        false
+    }
+
+    fn reduce_motion(&self) -> bool {
         false
     }
 }

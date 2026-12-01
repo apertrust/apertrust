@@ -15,11 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The platform as the app's frame reaches it (decision 120): the open dialog, the
-//! window's gestures on its title bar, and the files the system asks the app to open
-//! with the Dock icon's click. [`Desktop`] is the platform's own, made by `App::new`; the
-//! tests' stand-in is `testing::platform::Standing`. Everything else that takes
-//! eframe's frame (the colour tag, the window's buttons and shadow, the surface, the
-//! start window's reshape) does nothing without a window, as the tests' frame has none.
+//! window's gestures on its title bar, the files the system asks the app to open with
+//! the Dock icon's click, and the system's preference for less motion. [`Desktop`] is
+//! the platform's own, made by `App::new`; the tests' stand-in is
+//! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
+//! tag, the window's buttons and shadow, the surface, the start window's reshape) does
+//! nothing without a window, as the tests' frame has none.
 
 use std::path::PathBuf;
 
@@ -54,10 +55,14 @@ pub(crate) trait Platform {
 
     /// Whether the Dock icon was clicked since the last look.
     fn reopened(&mut self) -> bool;
+
+    /// Whether the system asks apps to reduce motion, read as an animation begins.
+    fn reduce_motion(&self) -> bool;
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
-/// own moves and zoom ([`System`]) and `apertrust-display`'s opens.
+/// own moves and zoom ([`System`]), and `apertrust-display`'s opens and preference for
+/// less motion.
 #[derive(Default)]
 pub(crate) struct Desktop {
     /// The open dialog's answer on its way, while it asks.
@@ -99,5 +104,9 @@ impl Platform for Desktop {
 
     fn reopened(&mut self) -> bool {
         apertrust_display::take_reopened()
+    }
+
+    fn reduce_motion(&self) -> bool {
+        apertrust_display::reduce_motion()
     }
 }

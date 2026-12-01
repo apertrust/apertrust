@@ -437,7 +437,7 @@ impl App {
         {
             let overflows = zoom::overflows(placement);
             // The system's reduce-motion preference, read only while the marks can show.
-            let still = overflows && apertrust_display::reduce_motion();
+            let still = overflows && self.platform.reduce_motion();
             let zoom = self.shell.zoom.zoomed;
             let opacity =
                 marks_opacity(ui.ctx(), &mut self.shell.zoom.marks, zoom, overflows, still);
