@@ -136,7 +136,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
-use apertrust_base::cache::Policy;
 pub use apertrust_base::cache::{CacheCommand, CacheEvent};
 use apertrust_base::jobs::Control;
 pub use apertrust_export::{ExportSettings, Places};
@@ -199,7 +198,6 @@ pub use protocol::*;
 pub use seams::TestCommand;
 use selection::Active;
 pub use selection::{Selection, SelectionCommand};
-use thumbnail::Tally;
 use writer::Writer;
 pub(crate) use writer::{Over, Reads};
 
@@ -3479,168 +3477,6 @@ impl Engine {
             })
         });
         self.subfolders.push(job);
-    }
-
-    /// [`Command::Cache`], the command numbered [`Self::applied`] (decision 76): the limit
-    /// applied; the sizes told at once where the handle counts them, then walked again; a
-    /// limited kind cleared by a cancellable `UserBackground` job, as darktable's Rebuild
-    /// Cache runs. With no cache, a limit is nothing, the sizes say so in `events` and a
-    /// Clear is refused.
-    fn cache(
-        &mut self,
-        command: CacheCommand,
-        events: &mut Vec<Event>,
-    ) -> Result<(), SessionError> {
-        let Some(upkeep) = &self.cache else {
-            return match command {
-                CacheCommand::Limit(_) => Ok(()),
-                CacheCommand::Sizes => {
-                    events.push(Event::Cache(CacheEvent::NoCache));
-                    Ok(())
-                }
-                CacheCommand::Clear { .. } => Err(SessionError::NoCache),
-            };
-        };
-        let outbox = self.jobs.outbox.clone();
-        let tell: cache::Tell = Arc::new(move |event| outbox.send(event));
-        match command {
-            CacheCommand::Limit(limit) => upkeep.set_limit(limit, &self.jobs.control),
-            CacheCommand::Sizes => {
-                // Sent before the walk is added, so its answer never comes first.
-                upkeep.tell_counted(&tell);
-                upkeep.walk_for_sizes(self.applied, &self.jobs.control, tell);
-            }
-            CacheCommand::Clear { kind } => {
-                if kind.policy() == Policy::Kept {
-                    return Err(SessionError::CacheKept { kind });
-                }
-                if upkeep.clearing(kind, &self.jobs.control) {
-                    return Err(SessionError::CacheClearing { kind });
-                }
-                let job = upkeep.clear_job(
-                    kind,
-                    tell,
-                    #[cfg(test)]
-                    self.seams.clear.take(),
-                );
-                let job = self.jobs.add(self.applied, Queue::UserBackground, |_| job);
-                upkeep.clears(kind, job);
-            }
-        }
-        Ok(())
-    }
-
-    /// [`LibraryCommand::Thumbnails`]: each of the folder's `photos` a job on darktable's
-    /// `SystemForeground` queue, as darktable's thumbnail loads (decision 57), with no
-    /// progress, deduplicated by the open, the photo and the size; added from the last, so
-    /// the first, on the stack's top, is read first. Its picture goes out as
-    /// [`Event::Library`], from the disk cache where it holds it, and one read is kept
-    /// there ([`thumbnail`], decision 76). Nothing with no folder open.
-    fn thumbnails(&mut self, photos: Vec<String>, size: u32) {
-        let Some((open, folder)) = self.shown.clone() else {
-            return;
-        };
-        let wanted = photos.into_iter().map(|photo| thumbnail::Wanted {
-            folder: folder.clone(),
-            photo,
-            named: thumbnail::Named::Folder,
-        });
-        let jobs = self.thumbnail_jobs(open, wanted.collect(), size);
-        let control = &self.jobs.control;
-        self.thumbnails.retain(|&job| control.state(job).is_some());
-        self.thumbnails.extend(jobs);
-    }
-
-    /// [`LibraryCommand::PhotoThumbnails`]: each of the photos opened alone at `paths` read
-    /// as a folder's photo is ([`Self::thumbnails`]), from its own file, its folder never
-    /// listed, whatever is open. Each goes out as [`LibraryEvent::PhotoThumbnail`], naming
-    /// its path and the latest open or close; the next open or close cancels those not yet
-    /// sent.
-    fn photo_thumbnails(&mut self, paths: Vec<PathBuf>, size: u32) {
-        let wanted = paths.into_iter().map(|path| thumbnail::Wanted {
-            folder: path.parent().unwrap_or(Path::new("")).to_owned(),
-            photo: (path.file_name().unwrap_or_default().to_string_lossy()).into_owned(),
-            named: thumbnail::Named::Alone(path),
-        });
-        let jobs = self.thumbnail_jobs(self.latest_library, wanted.collect(), size);
-        let control = &self.jobs.control;
-        self.thumbnails.retain(|&job| control.state(job).is_some());
-        self.thumbnails.extend(jobs);
-    }
-
-    /// The jobs of [`Self::thumbnails`], [`Self::photo_thumbnails`] and
-    /// [`Self::source_thumbnails`], each thumbnail `wanted` at `size` named by the command
-    /// numbered `open`, the first read first.
-    fn thumbnail_jobs(
-        &mut self,
-        open: u64,
-        wanted: Vec<thumbnail::Wanted>,
-        size: u32,
-    ) -> Vec<JobId> {
-        let mut jobs = Vec::new();
-        #[cfg(test)]
-        let hold = self.seams.thumbnails.take();
-        // The command's jobs share one tally, logged once the last has ended.
-        let cached = (self.cache.clone()).map(|upkeep| (upkeep, Arc::new(Tally::new(size))));
-        let raw = self.raw_thumbnails;
-        let fingerprints = &self.fingerprints;
-        for thumbnail::Wanted {
-            folder,
-            photo,
-            named,
-        } in wanted.into_iter().rev()
-        {
-            // A folder's photo is told apart by its name, a photo alone and a source's by
-            // their paths; a source's photo has no render, nor an edit the session follows.
-            let key = match &named {
-                thumbnail::Named::Alone(path) => {
-                    self.rendered_thumbnails.asked_alone(open, path, size);
-                    let path = path.as_os_str().as_encoded_bytes();
-                    [format!("alone/{open}/{size}/").as_bytes(), path].concat()
-                }
-                thumbnail::Named::Source(path) => {
-                    let path = path.as_os_str().as_encoded_bytes();
-                    [format!("source/{open}/{size}/").as_bytes(), path].concat()
-                }
-                thumbnail::Named::Folder => {
-                    self.rendered_thumbnails.asked(open, &folder, &photo, size);
-                    format!("{open}/{size}/{photo}").into_bytes()
-                }
-            };
-            let description = format!("thumbnail of {photo} at {size}");
-            let outbox = self.jobs.outbox.clone();
-            let cached = cached.clone();
-            let fingerprints = Arc::clone(fingerprints);
-            #[cfg(test)]
-            let hold = hold.clone();
-            let job = self.jobs.add(self.applied, Queue::SystemForeground, |_| {
-                jobs::Job::new("thumbnail", description, move |context| {
-                    #[cfg(test)]
-                    if let Some(hold) = &hold {
-                        hold.wait();
-                    }
-                    let tell = |event| outbox.send(Event::Library(thumbnail::named(event, &named)));
-                    let asked = thumbnail::Asked {
-                        open,
-                        folder: &folder,
-                        photo: &photo,
-                        size,
-                        raw,
-                        // A card's file is no edited photo's, whatever its fingerprint.
-                        embedded_only: matches!(named, thumbnail::Named::Source(_)),
-                    };
-                    let cached =
-                        (cached.as_ref()).map(|(upkeep, tally)| (upkeep, &**tally, &*fingerprints));
-                    let cancel = || context.cancelled();
-                    let (read, facts) = (library::thumbnail, thumbnail::raw_facts);
-                    thumbnail::serve(cached, &asked, &tell, &cancel, read, facts);
-                    Ok(())
-                })
-                .dedup(key)
-            });
-            jobs.push(job);
-        }
-        jobs
     }
 
     /// Renders the photo at the viewport's size and publishes it, once both are known. A
