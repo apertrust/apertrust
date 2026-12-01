@@ -20,5 +20,6 @@
 
 mod tasks;
 mod toolbar;
+mod window;
 mod workspace;
 mod zoom;

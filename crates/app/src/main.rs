@@ -158,11 +158,11 @@ use settings::{Keeper, Settings};
 use tool_panel::utility::UtilityTool;
 use tool_panel::{Change, Panels};
 use window::{
-    APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, RESIZE_BAND,
-    System, TitleBar, WindowMin, button_room, frame_shadow, linux_desktop, place,
-    placed_on_monitor, present_mode, raises_under_modal, reaches_under_modal, release_after_drag,
-    reshape, resizable, resize_hover, resize_press, run_title_bar, start_placement, under_modal,
-    window, window_min, window_shadow, window_title,
+    APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, System, TitleBar,
+    WindowMin, button_room, frame_shadow, linux_desktop, place, placed_on_monitor, present_mode,
+    raises_under_modal, reaches_under_modal, release_after_drag, reshape, resize_hover,
+    resize_press, run_title_bar, start_placement, under_modal, window, window_min, window_shadow,
+    window_title,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -1286,56 +1286,6 @@ impl Shell {
         }
     }
 
-    /// Follows the window's placement as the next start will place it: its inner size in
-    /// logical pixels, its outer position in physical ones with the display's scale factor,
-    /// and whether it is maximised. While it is maximised, full screen or minimised, its
-    /// last normal size and position stay; on macOS, where egui does not follow the zoom,
-    /// whether it is maximised stays as read.
-    fn track_window(&mut self, ctx: &egui::Context) {
-        let zoom = ctx.zoom_factor();
-        let maximise = self.maximise;
-        let window = &mut self.window;
-        ctx.input(|input| {
-            let viewport = input.viewport();
-            let full_screen = viewport.fullscreen.unwrap_or(false);
-            if full_screen || viewport.minimized.unwrap_or(false) {
-                return;
-            }
-            let maximized = MAXIMISES && viewport.maximized.unwrap_or(false);
-            // Until it shows, a window to be maximised may not be yet.
-            if MAXIMISES && !maximise {
-                window.maximized = maximized;
-            }
-            if maximized {
-                return;
-            }
-            let size = input.viewport_rect().size() * zoom;
-            window.size = Some([size.x.round(), size.y.round()]);
-            if let (Some(outer), Some(native)) =
-                (viewport.outer_rect, viewport.native_pixels_per_point)
-            {
-                let pixels = outer.min * (zoom * native);
-                window.position = Some(settings::Position {
-                    pixels: [pixels.x.round(), pixels.y.round()],
-                    scale_factor: native,
-                });
-            }
-        });
-    }
-
-    /// Maximises the window once it shows, if settings say it was: X11 window managers
-    /// ignore maximising a window before it shows, and eframe shows it after its first
-    /// frame.
-    fn maximise(&mut self, ctx: &egui::Context) {
-        if !self.maximise || ctx.cumulative_frame_nr() < 1 {
-            return;
-        }
-        self.maximise = false;
-        if ctx.input(|i| i.viewport().maximized) == Some(false) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
-        }
-    }
-
     /// A folder opened as a way in: first among the recents, once, at most ten, and no
     /// longer missing, since it opened, and what was open last, with no folder chosen or
     /// photo active yet, unless it is that already, whose folder and photo stay, so a reopen
@@ -1858,49 +1808,6 @@ impl Shell {
             let request = menus::request(ctx, &self.keymap, &state, lists, steps, anchor);
             popup::open(ctx, id, request);
         }
-    }
-
-    /// Whether the app draws the window's frame now: on Windows and Linux
-    /// (`caption_buttons`) while Use the system's title bar is off
-    /// (`window.system_title_bar`; decision 39). The Toolbar is then the title bar, the
-    /// caption buttons at its end, and the bands inside the window's edges resize it.
-    fn draws_frame(&self) -> bool {
-        self.caption_buttons && !self.system_title_bar
-    }
-
-    /// Whether the system draws the window's frame where the app would draw its own: on
-    /// Windows and Linux with Use the system's title bar on.
-    fn system_frame(&self) -> bool {
-        self.caption_buttons && self.system_title_bar
-    }
-
-    /// The room the Toolbar keeps at its start for the window's buttons where the app draws
-    /// the frame ([`Shell::draws_frame`]): none, the caption buttons being at its end, the
-    /// Toolbar the title bar. Not the title bar (`None`) in full screen, where the frame
-    /// is gone, nor where the system draws it.
-    fn title_bar(&self, full_screen: bool) -> Option<f32> {
-        (self.draws_frame() && !full_screen).then_some(0.0)
-    }
-
-    /// Whether the Toolbar draws the caption buttons, as the window is `maximised` or not,
-    /// where it is the title bar (`title_bar`) of the frame the app draws: none on the Mac,
-    /// in full screen or with the system's title bar.
-    fn caption(&self, title_bar: Option<f32>, maximised: bool) -> Option<bool> {
-        (self.draws_frame() && title_bar.is_some()).then_some(maximised)
-    }
-
-    /// The width of the bands inside the window's edges that resize it, where the app draws
-    /// the frame ([`RESIZE_BAND`]); none where the system's frame resizes it.
-    fn resize_band(&self) -> Option<f32> {
-        self.draws_frame().then_some(RESIZE_BAND)
-    }
-
-    /// Whether the window, as `viewport` describes it, is to have the dialogs' shadow round
-    /// it and their hairline inside its edge, which `apertrust-display` draws on Wayland
-    /// alone (decision 39): where the app draws the frame ([`Shell::draws_frame`]), neither
-    /// maximised nor in full screen. It stays while tiled, which winit 0.30 does not report.
-    fn shadowed(&self, viewport: &egui::ViewportInfo) -> bool {
-        self.draws_frame() && resizable(viewport)
     }
 
     /// Chooses `cursor`, as its face, its line in its group's list or its key asks; a
