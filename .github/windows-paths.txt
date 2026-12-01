@@ -63,6 +63,7 @@ crates/app/src/restart.rs
 crates/app/src/reveal.rs
 crates/app/src/recovery.rs
 crates/app/src/instance.rs
+crates/app/src/instance/tests.rs
 crates/engine/src/gpu.rs
 crates/engine/src/gpu/tests.rs
 crates/ui/src/components/alert.rs
