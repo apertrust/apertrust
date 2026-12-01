@@ -566,6 +566,8 @@ flowchart LR
     panels -- commands --> session
 ```
 
+`App` and `Shell`, the interface's own state, are in `src/main.rs` with the frame; `Shell`'s methods are in `src/shell/` by concept (decision 119): the workspace shown, its tabs, Find Tool… and the sections in `workspace.rs`, the Toolbar and its customise mode in `toolbar.rs`, Import and the task windows in `tasks.rs`, the zoom's moves in `zoom.rs`, the window's placement and frame in `window.rs`, the recent folders in `recents.rs`, the menu button's menu and the popups in `menus.rs`, the Tools panel's and the Browser's edges in `panels.rs`, the cursors in `cursors.rs`, and the History and Scopes sections' own in `history.rs` and `scopes.rs`; `main.rs` keeps the frame's own: `new`, `to_settings`, `state`, `run`, `apply`, `look` and `follow`.
+
 ### Window and event loop
 
 - eframe runs on the app's own winit event loop, with the engine's submit gate held round its callbacks (`Gated` in `src/launch.rs`, with the command line and the hand-off; decision 18).
