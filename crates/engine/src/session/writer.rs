@@ -607,6 +607,16 @@ fn write_edits(
                 .unwrap_or_else(PoisonError::into_inner)
                 .failed
                 .contains(&path);
+        // A held acknowledgement preserves the original packet, including its build
+        // and formatting. Its thumbnail identity must describe those actual bytes, or
+        // `UNALTERED` where there is no file, as a cancelled gesture on a photo never
+        // edited leaves it. They are read before the stamp is compared, so a file another
+        // program puts in their place after it is never taken for them.
+        let held_hash = (!write).then(|| match std::fs::read(&path) {
+            Ok(bytes) => Some(library::edit_hash(&bytes)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Some(library::UNALTERED),
+            Err(_) => None,
+        });
         // The live photo's sidecar changed since the session read it or this wrote it:
         // another program's write, which the engine takes in. Nothing is written or told.
         let take_newer = || {
@@ -646,20 +656,12 @@ fn write_edits(
             Ok(None)
         };
         let failed = result.is_err();
-        // A held acknowledgement preserves the original packet, including its build
-        // and formatting. Its thumbnail identity must describe those actual bytes, or
-        // `UNALTERED` where there is no file, as a cancelled gesture on a photo never
-        // edited leaves it.
         let saved_hash = if failed {
             None
         } else if write {
             Some(library::edit_hash(xml.as_bytes()))
         } else {
-            match std::fs::read(&path) {
-                Ok(bytes) => Some(library::edit_hash(&bytes)),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Some(library::UNALTERED),
-                Err(_) => None,
-            }
+            held_hash.flatten()
         };
         let (event, stamp) = match result {
             Ok(stamp) => {
