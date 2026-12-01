@@ -101,13 +101,13 @@ impl Engine {
             // The sheet closing: its listing, the volumes' and every place's subfolders it
             // asked for.
             LibraryCommand::CancelListing { listing } => {
-                if (self.source.as_ref()).is_some_and(|source| source.listing == listing) {
+                if (self.import.source.as_ref()).is_some_and(|source| source.listing == listing) {
                     self.drop_listing();
                 }
-                if let Some(volumes) = self.volumes.take() {
+                if let Some(volumes) = self.import.volumes.take() {
                     self.jobs.control.cancel(volumes);
                 }
-                for (_, job) in self.source_subfolders.drain(..) {
+                for (_, job) in self.import.source_subfolders.drain(..) {
                     self.jobs.control.cancel(job);
                 }
                 return;

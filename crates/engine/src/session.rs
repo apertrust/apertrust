@@ -391,21 +391,9 @@ struct Engine {
     /// (decision 53), shared by the thumbnail jobs, the open's job and the live photo's
     /// renders.
     fingerprints: Arc<library::Fingerprints>,
-    /// The latest listing of Import's source, its jobs and its checks, which the next
-    /// `ListSource` or a `CancelListing` naming it cancels; opens and closes leave it.
-    source: Option<import::SourceListing>,
-    /// The job listing the volumes mounted, which the next `ListVolumes` cancels.
-    volumes: Option<JobId>,
-    /// The watch of the cards coming in, which the next `WatchCards` or a
-    /// `StopWatchingCards` ends.
-    cards: Option<cards::Watch>,
-    /// How a watch reads the volumes: the system's, or a test's.
-    card_reader: cards::Reader,
-    /// The job previewing an import, which the next `PreviewImport` cancels.
-    import_preview: Option<JobId>,
-    /// The jobs listing a place's subfolders for the Import tool's Folders tree, each with
-    /// its folder, which a second ask for the folder or a `CancelListing` cancels.
-    source_subfolders: Vec<(PathBuf, JobId)>,
+    /// Import's source, its listing, the volumes and cards, and the import's preview
+    /// (decision 85).
+    import: import::Sources,
     /// The selection, of the folder open's photos, and the active photo (decision 37).
     selection: selection::State,
     /// When a frame is published, for a test of the history's merging; else when it is.
@@ -1057,12 +1045,7 @@ impl Engine {
             folders: folders::State::default(),
             thumbnails: thumbnail::State::default(),
             fingerprints: Arc::default(),
-            source: None,
-            volumes: None,
-            cards: None,
-            card_reader: cards::Reader::default(),
-            import_preview: None,
-            source_subfolders: Vec::new(),
+            import: import::Sources::default(),
             selection: selection::State::default(),
             #[cfg(test)]
             published_at: None,
