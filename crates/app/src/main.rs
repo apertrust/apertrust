@@ -3680,9 +3680,6 @@ impl App {
         matches!(&self.mirror.photo, PhotoState::Open(photo) if photo.view_only.is_some())
     }
 
-    /// Runs `ids`, from the keys, the clicks or the menus, in order, each only if it can
-    /// run where it is then (`Shell::run`), sending the session the commands they make;
-    /// `regions` are the frame's, for F6.
     /// Sends the zoom where the person moved it since the view was last sent
     /// ([`ViewSync::flush`]), before a command that may turn the photo or leave it.
     fn flush_view(&mut self) {
@@ -3738,6 +3735,9 @@ impl App {
         }
     }
 
+    /// Runs `ids`, from the keys, the clicks or the menus, in order, each only if it can
+    /// run where it is then (`Shell::run`), sending the session the commands they make;
+    /// `regions` are the frame's, for F6.
     fn run_actions(
         &mut self,
         ids: impl IntoIterator<Item = ActionId>,
