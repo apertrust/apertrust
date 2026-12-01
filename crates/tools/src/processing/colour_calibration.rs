@@ -59,7 +59,7 @@ use apertrust_color::{
 };
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Group, GroupKind,
     LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef, Reset, Row, SettingRow,
@@ -660,9 +660,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/channelmixerrgb.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveOrCreative,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::LinearRgbOrXyz,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::LinearRgbOrXyz,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/channelmixerrgb.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

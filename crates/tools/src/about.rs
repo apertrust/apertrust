@@ -21,7 +21,7 @@
 //! tooltip's rows say those facts in plain words through one mapping, so every tool says
 //! them alike: its [`Kind`], from darktable's purpose, and what it [`WorksOn`], from
 //! darktable's input and output. The other three are darktable's input, process and output
-//! word for word, each a [`Fact`] whose message is darktable's string and its own
+//! word for word, each a [`Line`] whose message is darktable's string and its own
 //! translations.
 //!
 //! A utility, a section that edits nothing (Scopes, History), has no definition: its
@@ -35,9 +35,9 @@ use crate::messages;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Facts {
     pub purpose: Purpose,
-    pub input: Fact,
-    pub process: Fact,
-    pub output: Fact,
+    pub input: Line,
+    pub process: Line,
+    pub output: Line,
 }
 
 impl Facts {
@@ -54,8 +54,8 @@ impl Facts {
         if self.input.says("raw") {
             return Some(WorksOn::Raw);
         }
-        let scene = |fact: Fact| fact.says("scene-referred");
-        let display = |fact: Fact| fact.says("display-referred");
+        let scene = |fact: Line| fact.says("scene-referred");
+        let display = |fact: Line| fact.says("display-referred");
         match (self.input, self.output) {
             (input, output) if scene(input) && scene(output) => Some(WorksOn::Scene),
             (input, output) if scene(input) && display(output) => Some(WorksOn::SceneToDisplay),
@@ -171,10 +171,10 @@ impl WorksOn {
 }
 
 /// One of darktable's input, process or output lines, each a string darktable translates
-/// whole, so each is a message of its own, `tool-fact-<words>` ([`Fact::message`]), its
+/// whole, so each is a message of its own, `tool-fact-<words>` ([`Line::message`]), its
 /// English darktable's and its Ukrainian and Polish darktable's own translations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fact {
+pub enum Line {
     LinearRawSceneReferred,
     LinearRaw,
     ReconstructionRaw,
@@ -197,55 +197,55 @@ pub enum Fact {
     DefinedByProfile,
 }
 
-impl Fact {
-    pub const ALL: [Fact; 20] = [
-        Fact::LinearRawSceneReferred,
-        Fact::LinearRaw,
-        Fact::ReconstructionRaw,
-        Fact::LinearRgbSceneReferred,
-        Fact::LinearRgbDisplayReferred,
-        Fact::LinearRgb,
-        Fact::LinearRgbOrXyz,
-        Fact::QuasiLinearRgb,
-        Fact::QuasiLinearRgbSceneReferred,
-        Fact::NonLinearRgb,
-        Fact::NonLinearRgbSceneReferred,
-        Fact::NonLinearRgbDisplayReferred,
-        Fact::NonLinearLab,
-        Fact::NonLinearLabDisplayReferred,
-        Fact::LinearOrNonLinearLabDisplayReferred,
-        Fact::LinearOrNonLinearRgbSceneReferred,
-        Fact::NonLinearRgbOrLabDisplayReferred,
-        Fact::GeometricRgb,
-        Fact::FrequentialRgb,
-        Fact::DefinedByProfile,
+impl Line {
+    pub const ALL: [Line; 20] = [
+        Line::LinearRawSceneReferred,
+        Line::LinearRaw,
+        Line::ReconstructionRaw,
+        Line::LinearRgbSceneReferred,
+        Line::LinearRgbDisplayReferred,
+        Line::LinearRgb,
+        Line::LinearRgbOrXyz,
+        Line::QuasiLinearRgb,
+        Line::QuasiLinearRgbSceneReferred,
+        Line::NonLinearRgb,
+        Line::NonLinearRgbSceneReferred,
+        Line::NonLinearRgbDisplayReferred,
+        Line::NonLinearLab,
+        Line::NonLinearLabDisplayReferred,
+        Line::LinearOrNonLinearLabDisplayReferred,
+        Line::LinearOrNonLinearRgbSceneReferred,
+        Line::NonLinearRgbOrLabDisplayReferred,
+        Line::GeometricRgb,
+        Line::FrequentialRgb,
+        Line::DefinedByProfile,
     ];
 
     /// As darktable writes it, its `msgid`.
     pub fn darktable(self) -> &'static str {
         match self {
-            Fact::LinearRawSceneReferred => "linear, raw, scene-referred",
-            Fact::LinearRaw => "linear, raw",
-            Fact::ReconstructionRaw => "reconstruction, raw",
-            Fact::LinearRgbSceneReferred => "linear, RGB, scene-referred",
-            Fact::LinearRgbDisplayReferred => "linear, RGB, display-referred",
-            Fact::LinearRgb => "linear, RGB",
-            Fact::LinearRgbOrXyz => "linear, RGB or XYZ",
-            Fact::QuasiLinearRgb => "quasi-linear, RGB",
-            Fact::QuasiLinearRgbSceneReferred => "quasi-linear, RGB, scene-referred",
-            Fact::NonLinearRgb => "non-linear, RGB",
-            Fact::NonLinearRgbSceneReferred => "non-linear, RGB, scene-referred",
-            Fact::NonLinearRgbDisplayReferred => "non-linear, RGB, display-referred",
-            Fact::NonLinearLab => "non-linear, Lab",
-            Fact::NonLinearLabDisplayReferred => "non-linear, Lab, display-referred",
-            Fact::LinearOrNonLinearLabDisplayReferred => {
+            Line::LinearRawSceneReferred => "linear, raw, scene-referred",
+            Line::LinearRaw => "linear, raw",
+            Line::ReconstructionRaw => "reconstruction, raw",
+            Line::LinearRgbSceneReferred => "linear, RGB, scene-referred",
+            Line::LinearRgbDisplayReferred => "linear, RGB, display-referred",
+            Line::LinearRgb => "linear, RGB",
+            Line::LinearRgbOrXyz => "linear, RGB or XYZ",
+            Line::QuasiLinearRgb => "quasi-linear, RGB",
+            Line::QuasiLinearRgbSceneReferred => "quasi-linear, RGB, scene-referred",
+            Line::NonLinearRgb => "non-linear, RGB",
+            Line::NonLinearRgbSceneReferred => "non-linear, RGB, scene-referred",
+            Line::NonLinearRgbDisplayReferred => "non-linear, RGB, display-referred",
+            Line::NonLinearLab => "non-linear, Lab",
+            Line::NonLinearLabDisplayReferred => "non-linear, Lab, display-referred",
+            Line::LinearOrNonLinearLabDisplayReferred => {
                 "linear or non-linear, Lab, display-referred"
             }
-            Fact::LinearOrNonLinearRgbSceneReferred => "linear or non-linear, RGB, scene-referred",
-            Fact::NonLinearRgbOrLabDisplayReferred => "non-linear, RGB or Lab, display-referred",
-            Fact::GeometricRgb => "geometric, RGB",
-            Fact::FrequentialRgb => "frequential, RGB",
-            Fact::DefinedByProfile => "defined by profile",
+            Line::LinearOrNonLinearRgbSceneReferred => "linear or non-linear, RGB, scene-referred",
+            Line::NonLinearRgbOrLabDisplayReferred => "non-linear, RGB or Lab, display-referred",
+            Line::GeometricRgb => "geometric, RGB",
+            Line::FrequentialRgb => "frequential, RGB",
+            Line::DefinedByProfile => "defined by profile",
         }
     }
 
@@ -265,11 +265,11 @@ impl Fact {
 mod tests {
     use super::*;
 
-    fn facts(purpose: Purpose, input: Fact, output: Fact) -> Facts {
+    fn facts(purpose: Purpose, input: Line, output: Line) -> Facts {
         Facts {
             purpose,
             input,
-            process: Fact::LinearRgb,
+            process: Line::LinearRgb,
             output,
         }
     }
@@ -290,33 +290,33 @@ mod tests {
         }
         let places = [
             (
-                Fact::LinearRawSceneReferred,
-                Fact::LinearRgbSceneReferred,
+                Line::LinearRawSceneReferred,
+                Line::LinearRgbSceneReferred,
                 WorksOn::Raw,
             ),
             (
-                Fact::LinearRawSceneReferred,
-                Fact::LinearRawSceneReferred,
+                Line::LinearRawSceneReferred,
+                Line::LinearRawSceneReferred,
                 WorksOn::Raw,
             ),
             (
-                Fact::LinearRgbSceneReferred,
-                Fact::LinearRgbSceneReferred,
+                Line::LinearRgbSceneReferred,
+                Line::LinearRgbSceneReferred,
                 WorksOn::Scene,
             ),
             (
-                Fact::LinearRgbSceneReferred,
-                Fact::LinearRgbDisplayReferred,
+                Line::LinearRgbSceneReferred,
+                Line::LinearRgbDisplayReferred,
                 WorksOn::SceneToDisplay,
             ),
             (
-                Fact::NonLinearLabDisplayReferred,
-                Fact::NonLinearLabDisplayReferred,
+                Line::NonLinearLabDisplayReferred,
+                Line::NonLinearLabDisplayReferred,
                 WorksOn::Display,
             ),
             (
-                Fact::LinearOrNonLinearLabDisplayReferred,
-                Fact::NonLinearRgbOrLabDisplayReferred,
+                Line::LinearOrNonLinearLabDisplayReferred,
+                Line::NonLinearRgbOrLabDisplayReferred,
                 WorksOn::Display,
             ),
         ];
@@ -327,8 +327,8 @@ mod tests {
         // Display in, scene out: no plain words for it, as no darktable module does it.
         let back = facts(
             Purpose::Creative,
-            Fact::LinearRgbDisplayReferred,
-            Fact::LinearRgbSceneReferred,
+            Line::LinearRgbDisplayReferred,
+            Line::LinearRgbSceneReferred,
         );
         assert_eq!(back.works_on(), None);
     }
@@ -336,16 +336,16 @@ mod tests {
     #[test]
     fn each_fact_s_message_follows_from_darktable_s_words() {
         assert_eq!(
-            Fact::LinearOrNonLinearLabDisplayReferred.message(),
+            Line::LinearOrNonLinearLabDisplayReferred.message(),
             "tool-fact-linear-or-non-linear-lab-display-referred"
         );
         assert_eq!(
-            Fact::DefinedByProfile.message(),
+            Line::DefinedByProfile.message(),
             "tool-fact-defined-by-profile"
         );
-        let mut ids: Vec<String> = Fact::ALL.iter().map(|f| f.message()).collect();
+        let mut ids: Vec<String> = Line::ALL.iter().map(|f| f.message()).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), Fact::ALL.len(), "two facts share a message");
+        assert_eq!(ids.len(), Line::ALL.len(), "two facts share a message");
     }
 }

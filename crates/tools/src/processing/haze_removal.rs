@@ -33,7 +33,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
@@ -94,9 +94,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/hazeremoval.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Corrective,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::FrequentialRgb,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::FrequentialRgb,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/hazeremoval.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

@@ -43,7 +43,7 @@
 use apertrust_color::PROFILE_TYPES;
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, Tab, ToolDefinition,
 };
@@ -226,9 +226,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/colorin.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Mandatory,
-        input: Fact::LinearOrNonLinearRgbSceneReferred,
-        process: Fact::DefinedByProfile,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearOrNonLinearRgbSceneReferred,
+        process: Line::DefinedByProfile,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/colorin.c's flags: neither `IOP_FLAGS_UNSAFE_COPY` nor `_INCLUDE_IN_STYLES`.
     copy_safe: true,

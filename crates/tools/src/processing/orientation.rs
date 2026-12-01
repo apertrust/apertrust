@@ -31,7 +31,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ButtonIcon, Control, ControlKind, End, Face, LineStart, ProcessingDefinition, Reset,
     Row, Tab, ToolDefinition,
@@ -158,9 +158,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/flip.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Corrective,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::GeometricRgb,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::GeometricRgb,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/flip.c's flags: `IOP_FLAGS_UNSAFE_COPY`, not `_INCLUDE_IN_STYLES`.
     copy_safe: false,

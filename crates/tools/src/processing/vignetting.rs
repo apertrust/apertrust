@@ -39,7 +39,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Reset, Row, Slider,
     Tab, ToolDefinition, Unit,
@@ -149,9 +149,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/vignette.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Creative,
-        input: Fact::NonLinearRgbDisplayReferred,
-        process: Fact::NonLinearRgb,
-        output: Fact::NonLinearRgbDisplayReferred,
+        input: Line::NonLinearRgbDisplayReferred,
+        process: Line::NonLinearRgb,
+        output: Line::NonLinearRgbDisplayReferred,
     }),
     // src/iop/vignette.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

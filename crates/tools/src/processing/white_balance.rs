@@ -55,7 +55,7 @@
 use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE, TINT_RANGE};
 use apertrust_plugin::{Camera, ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, Group, GroupKind,
     Picker, PickerKind, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
@@ -205,9 +205,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/temperature.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Corrective,
-        input: Fact::LinearRawSceneReferred,
-        process: Fact::LinearRaw,
-        output: Fact::LinearRawSceneReferred,
+        input: Line::LinearRawSceneReferred,
+        process: Line::LinearRaw,
+        output: Line::LinearRawSceneReferred,
     }),
     // src/iop/temperature.c's flags: `IOP_FLAGS_UNSAFE_COPY`, not `_INCLUDE_IN_STYLES`.
     copy_safe: false,

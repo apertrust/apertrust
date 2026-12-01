@@ -20,7 +20,7 @@
 //! darktable's lines read as darktable writes them, in its own Ukrainian and Polish.
 
 use apertrust_tools::TOOLS;
-use apertrust_tools::about::{Fact, Kind, WorksOn};
+use apertrust_tools::about::{Kind, Line, WorksOn};
 use apertrust_tools::messages;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_ui::{Locale, Translator};
@@ -387,7 +387,7 @@ fn every_tool_and_utility_says_what_it_is_for_in_every_language() {
     let mut wanted: Vec<String> = ids.map(messages::description).collect();
     wanted.extend(Kind::ALL.map(|kind| kind.message().to_owned()));
     wanted.extend(WorksOn::ALL.map(|place| place.message().to_owned()));
-    wanted.extend(Fact::ALL.map(Fact::message));
+    wanted.extend(Line::ALL.map(Line::message));
     for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
         let words = Translator::new(locale);
         let missing: Vec<&String> = wanted.iter().filter(|id| !words.has(id)).collect();
@@ -397,12 +397,12 @@ fn every_tool_and_utility_says_what_it_is_for_in_every_language() {
 
 #[test]
 fn darktable_s_lines_read_as_darktable_writes_and_translates_them() {
-    assert_eq!(TRANSLATED.len(), Fact::ALL.len());
+    assert_eq!(TRANSLATED.len(), Line::ALL.len());
     let english = Translator::new(Locale::EnGb);
     let american = Translator::new(Locale::EnUs);
     let ukrainian = Translator::new(Locale::Uk);
     let polish = Translator::new(Locale::Pl);
-    for fact in Fact::ALL {
+    for fact in Line::ALL {
         let id = fact.message();
         let (_, uk, pl) = TRANSLATED
             .iter()

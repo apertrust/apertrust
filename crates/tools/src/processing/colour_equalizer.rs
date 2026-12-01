@@ -47,7 +47,7 @@ use apertrust_color::colour_equalizer::{
 };
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     Control, ControlKind, End, Group, GroupKind, Picker, PickerKind, ProcessingDefinition, Reset,
     Row, Slider, Space, Tab, ToolDefinition, Unit, Widget,
@@ -360,9 +360,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/colorequal.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::QuasiLinearRgb,
-        output: Fact::QuasiLinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::QuasiLinearRgb,
+        output: Line::QuasiLinearRgbSceneReferred,
     }),
     // src/iop/colorequal.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

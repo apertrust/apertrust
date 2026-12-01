@@ -42,7 +42,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Row, Slider, Tab,
     ToolDefinition, Unit,
@@ -338,9 +338,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/demosaic.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Mandatory,
-        input: Fact::LinearRawSceneReferred,
-        process: Fact::LinearRaw,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearRawSceneReferred,
+        process: Line::LinearRaw,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/demosaic.c's flags: neither `IOP_FLAGS_UNSAFE_COPY` nor `_INCLUDE_IN_STYLES`.
     copy_safe: true,

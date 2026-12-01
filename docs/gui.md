@@ -4657,7 +4657,7 @@ Over a section's header, its title, its empty space and a slot that is no button
   | Input, Process, Output | darktable's lines, word for word, quieter: 11 points, `text_secondary`, 5 points more above them | `tool-fact-<darktable's words>` |
 
   A utility shows Kind "Edits nothing of its own" and, where it measures something, Measures in place of Works on (Scopes: the finished picture; History: none), and never darktable's lines. A tool that is not darktable's, with no facts, shows its description alone.
-- **One mapping.** Each built tool's definition holds darktable's facts as data (`ProcessingDefinition::facts`, `apertrust_tools::about::Facts`): its purpose, and its input, process and output, each a `Fact`. Kind and Works on follow from them through one mapping in `apertrust_tools::about`, so every tool says them alike:
+- **One mapping.** Each built tool's definition holds darktable's facts as data (`ProcessingDefinition::facts`, `apertrust_tools::about::Facts`): its purpose, and its input, process and output, each a `Line`. Kind and Works on follow from them through one mapping in `apertrust_tools::about`, so every tool says them alike:
 
   | darktable's fact | The row it becomes |
   | --- | --- |

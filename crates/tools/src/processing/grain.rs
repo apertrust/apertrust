@@ -36,7 +36,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
@@ -107,9 +107,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/grain.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Creative,
-        input: Fact::NonLinearLabDisplayReferred,
-        process: Fact::NonLinearLab,
-        output: Fact::NonLinearLabDisplayReferred,
+        input: Line::NonLinearLabDisplayReferred,
+        process: Line::NonLinearLab,
+        output: Line::NonLinearLabDisplayReferred,
     }),
     // src/iop/grain.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

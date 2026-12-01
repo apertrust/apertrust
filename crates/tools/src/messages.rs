@@ -41,7 +41,7 @@ pub fn description(tool: &str) -> String {
     format!("tool-{tool}-description")
 }
 
-/// One of darktable's input, process and output lines ([`crate::about::Fact`]):
+/// One of darktable's input, process and output lines ([`crate::about::Line`]):
 /// `tool-fact-` and darktable's words, lower case, each run of anything but letters and
 /// digits a hyphen, so "linear, RGB, scene-referred" is
 /// `tool-fact-linear-rgb-scene-referred`.
