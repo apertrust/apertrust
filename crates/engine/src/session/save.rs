@@ -109,7 +109,7 @@ impl Engine {
                 .write(open.sidecar.clone(), xml, through, held, base);
             #[cfg(test)]
             {
-                self.handed += 1;
+                self.seams.handed += 1;
             }
             // The file holds the log, whose fold is the edit but for a change not yet a
             // step, as a gesture a batch began after completing a change: that is still to
@@ -203,7 +203,7 @@ impl Engine {
             return events;
         };
         #[cfg(test)]
-        if let Some(taking) = &mut self.taking {
+        if let Some(taking) = &mut self.seams.taking {
             taking();
         }
         let name = sidecar::file_name(&open.sidecar).into_owned();

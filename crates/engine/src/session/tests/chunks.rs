@@ -235,7 +235,7 @@ fn zoomed_the_detail_s_chunks_come_first_and_the_fitted_frame_s_after_them() {
     let path = scratch("chunks-zoomed");
     let mut driven = Driven::new(&[&Sample]);
     driven.open(&path);
-    driven.engine.chunking = Some(Chunking::Bounded(0.0));
+    driven.engine.seams.chunking = Some(Chunking::Bounded(0.0));
     driven.run([Command::View(View {
         scale: ViewScale::Factor(1.0),
         centre: [0.5, 0.5],
@@ -307,7 +307,7 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
         value: ControlValue::Number(10.0),
         done: true,
     }]);
-    driven.engine.chunking = Some(Chunking::Bounded(0.0));
+    driven.engine.seams.chunking = Some(Chunking::Bounded(0.0));
     driven.run([Command::View(View {
         scale: ViewScale::Factor(1.0),
         centre: [0.5, 0.5],
@@ -317,7 +317,7 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
     let brightness = |value| set("brightness", ControlValue::Number(value), true);
     let long_ago = Instant::now() - OVERVIEW_LAG;
     driven.run_at(long_ago, [brightness(0.3)]);
-    driven.engine.in_flight_at_rounds.clear();
+    driven.engine.seams.in_flight_at_rounds.clear();
     let events = driven.run([brightness(0.6)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let joined = (events.iter()).any(|e| matches!(e, Event::Frame(f) if f.overview.is_some()));
@@ -326,7 +326,7 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
     let fitted = open.pipeline.as_ref().expect("its pipeline").chunks();
     assert!(fitted > 2, "{fitted} fitted chunks");
     assert_eq!(
-        driven.engine.in_flight_at_rounds,
+        driven.engine.seams.in_flight_at_rounds,
         [0],
         "chunks tracked at the round"
     );
@@ -353,7 +353,7 @@ fn zoomed_a_rounds_tiles_go_out_in_chunks() {
         value: ControlValue::Number(10.0),
         done: true,
     }]);
-    driven.engine.chunking = Some(Chunking::Bounded(0.0));
+    driven.engine.seams.chunking = Some(Chunking::Bounded(0.0));
     driven.run([Command::View(View {
         scale: ViewScale::Factor(1.0),
         centre: [0.5, 0.5],

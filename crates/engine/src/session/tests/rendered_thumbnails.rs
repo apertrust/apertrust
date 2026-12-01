@@ -508,7 +508,7 @@ fn leaving_in_automatic_mode_counts_the_histogram_and_renders_the_thumbnail() {
 fn a_frame_before_the_tick_counts_is_rendered_again_in_the_same_turn() {
     use apertrust_tools::processing::exposure::Exposure;
     let (mut driven, _cache, path) = cached_with("rendered-stale", &[&Exposure]);
-    driven.engine.fail_histogram = true;
+    driven.engine.seams.fail_histogram = true;
     let events = driven.run([Command::SetControl {
         tool: "exposure".to_owned(),
         control: "mode".to_owned(),
@@ -528,7 +528,7 @@ fn a_frame_before_the_tick_counts_is_rendered_again_in_the_same_turn() {
     );
     driven.engine.writer.flush(None);
     settled(&mut driven, &path);
-    driven.engine.fail_histogram = false;
+    driven.engine.seams.fail_histogram = false;
     // A resize renders a frame and reports no values, so nothing counts before the
     // tick, which counts for the thumbnail.
     let resize = (
@@ -572,7 +572,7 @@ fn leaving_saves_the_last_gesture_and_renders_without_a_second_decode() {
     assert!(driven.engine.open.is_none());
     let hash = library_hash(&sidecar::path_for(&path));
     written(&mut driven, &cache, &path, &hash);
-    assert_eq!(driven.engine.uploaded.len(), 1);
+    assert_eq!(driven.engine.seams.uploaded.len(), 1);
     // The writer keeps no saved hash of a photo no longer open.
     finish(&mut driven);
     assert!(driven.engine.writer.lock().saved.is_empty());
@@ -1633,7 +1633,7 @@ fn a_photo_is_shown_from_its_first_frame_published() {
     let cache = with_cache(&mut driven, path.parent().unwrap());
     driven.run([Command::Open(path.clone())]);
     driven.settle();
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let size = |width| Command::Resize { width, height: 40 };
     let events = driven.run([size(40)]);
     assert!(
@@ -1643,7 +1643,7 @@ fn a_photo_is_shown_from_its_first_frame_published() {
     assert!(!events.iter().any(|e| matches!(e, Event::Frame(_))));
     assert_eq!(driven.engine.open.as_ref().unwrap().shown_at, None);
     assert_eq!(driven.engine.thumbnail_wait(), None);
-    driven.engine.poison = None;
+    driven.engine.seams.poison = None;
     let events = driven.run([size(41)]);
     assert!(
         events.iter().any(|e| matches!(e, Event::Frame(_))),
@@ -1810,7 +1810,7 @@ fn a_photo_left_before_its_first_live_frame_gets_nothing() {
     ]);
     let first = driven.engine.applied + 1;
     driven.run([Command::Open(path.clone())]);
-    driven.pump(|engine, _| engine.decoding == [first]);
+    driven.pump(|engine, _| engine.seams.decoding == [first]);
     begun
         .recv_timeout(TEST_WAIT)
         .expect("the first's decode begins");

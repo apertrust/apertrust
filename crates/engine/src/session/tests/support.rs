@@ -250,7 +250,7 @@ impl Driven {
     }
 
     pub(super) fn run(&mut self, commands: impl IntoIterator<Item = Command>) -> Vec<Event> {
-        self.engine.published_at = None;
+        self.engine.seams.published_at = None;
         let batch = commands.into_iter().map(|c| (Instant::now(), c)).collect();
         self.engine.apply(batch)
     }
@@ -261,7 +261,7 @@ impl Driven {
         at: Instant,
         commands: impl IntoIterator<Item = Command>,
     ) -> Vec<Event> {
-        self.engine.published_at = Some(at);
+        self.engine.seams.published_at = Some(at);
         let batch = commands.into_iter().map(|c| (at, c)).collect();
         self.engine.apply(batch)
     }

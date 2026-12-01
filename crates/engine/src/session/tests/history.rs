@@ -2915,7 +2915,7 @@ fn a_file_another_program_keeps_changing_as_the_photo_closes_is_told() {
     driven.run([set("grain", ControlValue::Number(30.0), false)]);
     let turns = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let (taken, rewrites) = (Arc::clone(&turns), sidecar.clone());
-    driven.engine.taking = Some(Box::new(move || {
+    driven.engine.seams.taking = Some(Box::new(move || {
         let turn = taken.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let xml = if turn % 2 == 0 { &one } else { &two };
         apertrust_base::fs::write(&rewrites, xml.as_bytes()).unwrap();
@@ -2928,7 +2928,7 @@ fn a_file_another_program_keeps_changing_as_the_photo_closes_is_told() {
     );
     // Taken three times: the close's take, then twice more.
     assert_eq!(turns.load(std::sync::atomic::Ordering::Relaxed), 3);
-    driven.engine.taking = None;
+    driven.engine.seams.taking = None;
     driven.settle();
     remove(&path);
     remove(&other);

@@ -124,7 +124,7 @@ fn close_while_decoding_cancels_the_open_s_job() {
     ]);
     let one = driven.engine.applied + 1;
     driven.run([Command::Open(path.clone())]);
-    let mut events = driven.pump(|engine, _| engine.decoding == [one]);
+    let mut events = driven.pump(|engine, _| engine.seams.decoding == [one]);
     begun.recv_timeout(TEST_WAIT).expect("the decode begins");
     let job = driven.engine.opening.as_ref().expect("opening").job;
     events.extend(driven.run([Command::Close]));
@@ -135,7 +135,7 @@ fn close_while_decoding_cancels_the_open_s_job() {
     permit.send(()).unwrap();
     let gone = |engine: &Engine, _: &[Event]| engine.jobs.control.state(job).is_none();
     events.extend(driven.pump_until(gone, || Duration::from_millis(50)));
-    assert!(driven.engine.uploaded.is_empty());
+    assert!(driven.engine.seams.uploaded.is_empty());
     assert!(!events.iter().any(live), "{events:?}");
     assert!(
         !events.iter().any(|e| matches!(e, Event::Frame(_))),
@@ -353,7 +353,7 @@ fn a_newer_open_cancels_the_older_whose_decode_runs_alone_and_is_never_uploaded(
     let one = driven.engine.applied + 1;
     driven.run([Command::Open(first.clone())]);
     // The first's decode under way and held, the slot its.
-    let mut events = driven.pump(|engine, _| engine.decoding == [one]);
+    let mut events = driven.pump(|engine, _| engine.seams.decoding == [one]);
     begun
         .recv_timeout(TEST_WAIT)
         .expect("the first's decode begins");
@@ -363,11 +363,11 @@ fn a_newer_open_cancels_the_older_whose_decode_runs_alone_and_is_never_uploaded(
     events.extend(driven.pump(|_, events| events.iter().any(opened(two))));
     // The second's decode waits for the first's.
     events.extend(driven.pump_for(Duration::from_millis(200)));
-    assert_eq!(driven.engine.decoding, [one]);
+    assert_eq!(driven.engine.seams.decoding, [one]);
     permit.send(()).unwrap();
     events.extend(driven.settle());
-    assert_eq!(driven.engine.decoding, [one, two]);
-    assert_eq!(driven.engine.uploaded, [two]);
+    assert_eq!(driven.engine.seams.decoding, [one, two]);
+    assert_eq!(driven.engine.seams.uploaded, [two]);
     assert_eq!(
         stages(&events),
         ["opened", "values", "opened", "values", "live", "frame"]
@@ -396,7 +396,7 @@ fn a_cancelled_open_waiting_for_the_decode_slot_decodes_nothing() {
     ]);
     let a = driven.engine.applied + 1;
     driven.run([Command::Open(paths[0].clone())]);
-    driven.pump(|engine, _| engine.decoding == [a]);
+    driven.pump(|engine, _| engine.seams.decoding == [a]);
     begun.recv_timeout(TEST_WAIT).expect("A's decode begins");
     let b = driven.engine.applied + 1;
     driven.run([Command::Open(paths[1].clone())]);
@@ -408,8 +408,8 @@ fn a_cancelled_open_waiting_for_the_decode_slot_decodes_nothing() {
     driven.run([Command::Open(paths[2].clone())]);
     permit.send(()).unwrap();
     driven.settle();
-    assert_eq!(driven.engine.decoding, [a, c]);
-    assert_eq!(driven.engine.uploaded, [c]);
+    assert_eq!(driven.engine.seams.decoding, [a, c]);
+    assert_eq!(driven.engine.seams.uploaded, [c]);
     for path in &paths {
         remove(path);
     }
@@ -431,7 +431,7 @@ fn reopening_a_photo_while_it_opens_opens_it_again() {
     ]);
     let first = driven.engine.applied + 1;
     driven.run([Command::Open(path.clone())]);
-    driven.pump(|engine, _| engine.decoding == [first]);
+    driven.pump(|engine, _| engine.seams.decoding == [first]);
     begun
         .recv_timeout(TEST_WAIT)
         .expect("the first decode begins");
@@ -439,8 +439,8 @@ fn reopening_a_photo_while_it_opens_opens_it_again() {
     driven.run([Command::Open(path.clone())]);
     permit.send(()).unwrap();
     let events = driven.settle();
-    assert_eq!(driven.engine.decoding, [first, second]);
-    assert_eq!(driven.engine.uploaded, [second]);
+    assert_eq!(driven.engine.seams.decoding, [first, second]);
+    assert_eq!(driven.engine.seams.uploaded, [second]);
     assert!(
         events
             .iter()
@@ -460,7 +460,7 @@ fn an_open_job_that_ends_early_fails_its_open() {
     driven.run([Command::Test(TestCommand::HoldDecode(hold))]);
     let open = driven.engine.applied + 1;
     driven.run([Command::Open(path.clone())]);
-    driven.pump(|engine, _| engine.decoding == [open]);
+    driven.pump(|engine, _| engine.seams.decoding == [open]);
     begun.recv_timeout(TEST_WAIT).expect("the decode begins");
     let events = driven.engine.stage(Stage::Gone { open, began: true });
     assert!(
@@ -472,7 +472,7 @@ fn an_open_job_that_ends_early_fails_its_open() {
     // The job's decode, ending after, changes nothing.
     permit.send(()).unwrap();
     assert!(driven.pump_for(Duration::from_millis(200)).is_empty());
-    assert!(driven.engine.uploaded.is_empty());
+    assert!(driven.engine.seams.uploaded.is_empty());
     remove(&path);
 }
 
@@ -558,13 +558,13 @@ fn kernels_are_kept_across_photos() {
         if name.ends_with("xtrans") {
             path.set_file_name("xtrans.ARW");
         }
-        let before = driven.engine.compiled;
+        let before = driven.engine.seams.compiled;
         let events = driven.open(&path);
         assert!(
             events.iter().any(|e| matches!(e, Event::Frame(_))),
             "{events:?}"
         );
-        counts.push(driven.engine.compiled - before);
+        counts.push(driven.engine.seams.compiled - before);
         remove(&path);
     }
     assert!(counts[0] > 0 && counts[1] > 0, "{counts:?}");
@@ -601,14 +601,14 @@ fn a_failed_build_leaves_the_kernels_to_the_next_photo() {
         stages(&events)
     );
     driven.engine.limits = honest;
-    let before = driven.engine.compiled;
+    let before = driven.engine.seams.compiled;
     let next = scratch("failed-build-next");
     let events = driven.open(&next);
     assert!(
         events.iter().any(|e| matches!(e, Event::Frame(_))),
         "{events:?}"
     );
-    assert_eq!(driven.engine.compiled, before);
+    assert_eq!(driven.engine.seams.compiled, before);
     for path in [first, wide, next] {
         remove(&path);
     }

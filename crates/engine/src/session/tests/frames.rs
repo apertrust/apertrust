@@ -303,7 +303,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     assert!(!events.iter().any(|e| matches!(e, Event::Frame(_))));
     // A GPU error rendering it: reported, the photo open, the frame still stale; the
     // next turn, healthy, publishes it.
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     driven.engine.open.as_mut().unwrap().stale_frame = true;
     let events = driven.engine.turn(Vec::new(), None);
     assert!(
@@ -312,7 +312,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     );
     assert!(driven.engine.open.is_some());
     assert!(driven.engine.stale());
-    driven.engine.poison = None;
+    driven.engine.seams.poison = None;
     let events = driven.engine.turn(Vec::new(), None);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
@@ -322,7 +322,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     // the frame stays stale, and the thread wakes to try again.
     driven.engine.open.as_mut().unwrap().stale_frame = true;
     assert_eq!(driven.engine.stale_wait(), Some(STALE_FRAME_RETRY));
-    driven.engine.poison_refresh = true;
+    driven.engine.seams.poison_refresh = true;
     let batch = vec![(
         Instant::now(),
         Command::SetControl {
@@ -343,13 +343,13 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
         "{events:?}"
     );
     assert!(driven.engine.stale());
-    driven.engine.poison_refresh = false;
+    driven.engine.seams.poison_refresh = false;
     let events = driven.engine.turn(Vec::new(), None);
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     assert!(!driven.engine.stale());
     assert_eq!(driven.engine.stale_wait(), None);
     // Failing every time: tried STALE_FRAME_TRIES turns, then left.
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     driven.engine.open.as_mut().unwrap().stale_frame = true;
     for turn in 1..=STALE_FRAME_TRIES {
         let events = driven.engine.turn(Vec::new(), None);
@@ -365,7 +365,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     }
     let events = driven.engine.turn(Vec::new(), None);
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.engine.poison = None;
+    driven.engine.seams.poison = None;
     driven.writes();
     remove(&path);
 }

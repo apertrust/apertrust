@@ -1825,7 +1825,7 @@ fn a_gpu_error_retries_without_the_reduction_only_where_one_was_in_the_render() 
     driven.picked();
     // A render with no reduction at exposure, grain after it changing: the error is the
     // frame's, and the picker stays on.
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let events = driven.run([set("grain", ControlValue::Number(20.0), true)]);
     assert!(
         matches!(failures(&events)[..], [SessionError::Gpu(_)]),
@@ -1834,7 +1834,7 @@ fn a_gpu_error_retries_without_the_reduction_only_where_one_was_in_the_render() 
     assert!(driven.engine.pickers.on());
     // A render with one, failing only with it: again without it, the frame shown and the
     // pickers off.
-    driven.engine.poison = Some(Poison::WithReduction);
+    driven.engine.seams.poison = Some(Poison::WithReduction);
     let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     assert!(
         matches!(failures(&events)[..], [SessionError::Pickers(_)]),
@@ -1851,7 +1851,7 @@ fn a_gpu_error_retries_without_the_reduction_only_where_one_was_in_the_render() 
     driven.open(&path);
     driven.run([on_tool("show", true)]);
     driven.picked();
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     assert!(
         matches!(failures(&events)[..], [SessionError::Gpu(_)]),
@@ -1931,7 +1931,7 @@ fn a_gpu_error_keeps_a_release_that_missed() {
     // A second step on its way, then the release off the photo with a render that fails:
     // the readings dropped, the next render measures again and completes the drag.
     driven.run([moved([0.1, 0.1], [0.5, 0.6], false)]);
-    driven.engine.poison = Some(Poison::Always);
+    driven.engine.seams.poison = Some(Poison::Always);
     let events = driven.run([
         moved([1.0, 0.1], [1.0, 0.5], true),
         Command::Resize {
@@ -1940,7 +1940,7 @@ fn a_gpu_error_keeps_a_release_that_missed() {
         },
     ]);
     assert!(!failures(&events).is_empty(), "{events:?}");
-    driven.engine.poison = None;
+    driven.engine.seams.poison = None;
     driven.picked();
     driven.run([Command::Resize {
         width: 48,
@@ -1966,10 +1966,10 @@ fn settings_save_a_drag_under_way_before_their_pick() {
     assert!(driven.writes().is_empty());
     // Counted as handed to the writer, which writes the two as one where the second comes
     // before it has taken the first.
-    let handed = driven.engine.handed;
+    let handed = driven.engine.seams.handed;
     let events = driven.run([gain(2.0)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(driven.engine.handed - handed, 2);
+    assert_eq!(driven.engine.seams.handed - handed, 2);
     let writes = driven.writes();
     assert!(
         matches!(written(&writes)[..], [(_, true)] | [(_, true), (_, true)]),

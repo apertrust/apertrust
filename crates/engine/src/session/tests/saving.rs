@@ -286,10 +286,10 @@ fn a_reset_writes_and_a_change_that_changes_nothing_does_not() {
     assert_eq!(read.log.steps().len(), 2);
     // Counted as handed to the writer, which writes the two as one where the second comes
     // before it has taken the first.
-    let handed = driven.engine.handed;
+    let handed = driven.engine.seams.handed;
     driven.run([set("brightness", ControlValue::Number(1.0), true)]);
     driven.run([reset("brightness")]);
-    assert_eq!(driven.engine.handed - handed, 2);
+    assert_eq!(driven.engine.seams.handed - handed, 2);
     let writes = driven.writes();
     assert!(
         matches!(written(&writes)[..], [(_, true)] | [(_, true), (_, true)]),

@@ -853,7 +853,7 @@ impl Engine {
                     photo.fingerprint = fingerprint;
                 }
                 #[cfg(test)]
-                self.decoding.push(open);
+                self.seams.decoding.push(open);
                 self.compile(&name);
                 None
             }
@@ -862,7 +862,7 @@ impl Engine {
                 ..
             } => {
                 #[cfg(test)]
-                self.uploaded.push(open);
+                self.seams.uploaded.push(open);
                 (self.go_live(*decoded, started, &name, &mut events)).err()
             }
             // Dropped from the stack before it ran: added again.
@@ -1034,7 +1034,7 @@ impl Engine {
             Ok(count) => {
                 #[cfg(test)]
                 {
-                    self.compiled += count;
+                    self.seams.compiled += count;
                 }
                 tracing::debug!(target: "perf", "open {name}: compiled {count} kernels as it decodes, {ms:.0} ms");
             }

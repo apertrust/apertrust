@@ -51,11 +51,6 @@ reason = "One concept: darktable's dt_variables_params_t and the image's fields 
 
 [[struct]]
 path = "crates/engine/src/session.rs"
-name = "Engine"
-reason = "To split into owned parts by concept (the view, the library's listings, Import's source, thumbnails) by #899"
-
-[[struct]]
-path = "crates/engine/src/session.rs"
 name = "Open"
 reason = "To split into owned parts by concept (the file and its sidecar, the decoded image, the edit, the failures, the view and pipeline) by #899"
 
