@@ -190,6 +190,7 @@ pub use apertrust_library::fields::FieldValue;
 /// The raw's EXIF a `Photo` carries, as `apertrust-raw` reads it, for a client that reads no
 /// raw (decision 110).
 pub use apertrust_raw::Exif;
+use batch::PhotoRoute;
 pub use batch::{BatchAction, BatchEvent, Batched, Skip};
 use cache::Upkeep;
 pub use cache::{CACHE_READ, CACHE_REMOVE, CacheOptions, size_in_unit};
@@ -1610,16 +1611,16 @@ impl Engine {
                     let caught = self.catch_up(None, &mut events);
                     render |= caught.render;
                     save |= caught.save;
-                    let active = |photo: &PathBuf| {
-                        (self.open.as_ref())
-                            .is_some_and(|open| sidecar::path_for(photo) == open.sidecar)
-                    };
-                    let rated_now = match photos.iter().all(active) {
-                        true => self.rate(change, at).map(|_| Effect {
-                            save: true,
-                            ..Effect::default()
-                        }),
-                        false => self.batch_to(batch::Change::Rate(change), photos, &mut events),
+                    let rated_now = match self.route_photos(&photos) {
+                        PhotoRoute::Unnamed | PhotoRoute::Active => {
+                            self.rate(change, at).map(|_| Effect {
+                                save: true,
+                                ..Effect::default()
+                            })
+                        }
+                        PhotoRoute::Batch { .. } => {
+                            self.batch_to(batch::Change::Rate(change), photos, &mut events)
+                        }
                     };
                     rated_now.map(|effect| {
                         rated = true;
@@ -1637,20 +1638,17 @@ impl Engine {
                     // rating's.
                     let caught = self.catch_up(None, &mut events);
                     (render, save) = (render | caught.render, save | caught.save);
-                    let active = |photo: &PathBuf| {
-                        (self.open.as_ref())
-                            .is_some_and(|open| sidecar::path_for(photo) == open.sidecar)
-                    };
-                    if photos.iter().all(active) {
+                    match self.route_photos(&photos) {
                         // One that changes nothing is answered as written, so a client
                         // waiting for its write stops waiting.
-                        self.set_metadata(&set, at).map(|changed| match changed {
-                            true => save = true,
-                            false => answer = true,
-                        })
-                    } else {
+                        PhotoRoute::Unnamed | PhotoRoute::Active => {
+                            self.set_metadata(&set, at).map(|changed| match changed {
+                                true => save = true,
+                                false => answer = true,
+                            })
+                        }
                         // Refused whole before any photo is changed.
-                        fields::wanted(None, &set).and_then(|_| {
+                        PhotoRoute::Batch { .. } => fields::wanted(None, &set).and_then(|_| {
                             let change = batch::Change::Metadata(set);
                             self.batch_to(change, photos, &mut events).map(|effect| {
                                 render |= effect.render;
@@ -1659,7 +1657,7 @@ impl Engine {
                                 // as above: the client waits for its write.
                                 answer |= !effect.save;
                             })
-                        })
+                        }),
                     }
                 }
                 Command::RenameCopy { name } => {
@@ -1935,13 +1933,10 @@ impl Engine {
             // The rating, the Metadata fields and the copy's name are no command on the
             // edit: set as a turn sets them, for the end to save, the open photo's alone,
             // which no job started now outlives. A batch naming others is refused whole
-            // while the photo opens, as `batch_to` refuses it in a turn.
-            let sets_open = |engine: &Self, photos: &[PathBuf]| {
-                let open = engine.open.as_ref().map(|open| &open.sidecar);
-                let alone = photos
-                    .iter()
-                    .all(|photo| Some(&sidecar::path_for(photo)) == open);
-                engine.reaches_open(photos) && (alone || engine.opening.is_none())
+            // while the photo opens, as a turn refuses it (`may_batch`).
+            let sets_open = |engine: &Self, photos: &[PathBuf]| match engine.route_photos(photos) {
+                PhotoRoute::Unnamed | PhotoRoute::Active => true,
+                PhotoRoute::Batch { active } => active && engine.may_batch().is_ok(),
             };
             let _ = match command {
                 Command::Rate { photos, change } if sets_open(self, &photos) => {
@@ -2190,7 +2185,7 @@ impl Engine {
             // Naming photos but not this one, as the session ending applies its last
             // commands: nothing here (decision 109).
             Command::ApplyStyle { photos, .. } | Command::ApplyEdit { photos, .. }
-                if !self.reaches_open(&photos) =>
+                if self.route_photos(&photos) == PhotoRoute::Batch { active: false } =>
             {
                 return Ok(Effect::default());
             }
