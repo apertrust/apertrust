@@ -187,7 +187,7 @@ fn the_keys_kept_for_later_features_are_free() {
     ];
     for os in PLATFORMS {
         let keymap = Keymap::defaults(os);
-        for action in &ACTIONS {
+        for action in ACTIONS {
             for key in keymap.keys(action.id) {
                 let plain = key.modifiers == Modifiers::NONE || key.modifiers == Modifiers::SHIFT;
                 assert!(
@@ -266,7 +266,7 @@ fn overrides_round_trip_through_the_text_form_on_every_platform() {
         let (loaded, warnings) = Keymap::load(os, keymap.overrides());
         assert!(warnings.is_empty(), "{os:?}: {warnings:?}");
         assert_eq!(loaded.overrides(), keymap.overrides(), "{os:?}");
-        for action in &ACTIONS {
+        for action in ACTIONS {
             assert_eq!(
                 loaded.keys(action.id),
                 keymap.keys(action.id),
@@ -374,7 +374,7 @@ fn a_clipboard_key_is_refused_since_no_action_ever_sees_it() {
     ));
     for os in PLATFORMS {
         let keymap = Keymap::defaults(os);
-        for action in &ACTIONS {
+        for action in ACTIONS {
             for &k in keymap.keys(action.id) {
                 assert!(!clipboard(k, os), "{}: {}", action.id.0, k.text(os));
             }
@@ -442,7 +442,7 @@ fn alt_with_a_letter_is_kept_from_actions() {
     assert!(!opens_menu(alt(Key::F), OperatingSystem::Mac));
     // No default key takes one.
     let keymap = Keymap::defaults(nix);
-    for a in &ACTIONS {
+    for a in ACTIONS {
         assert!(
             !keymap.keys(a.id).iter().any(|k| opens_menu(*k, nix)),
             "{}",
