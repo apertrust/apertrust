@@ -18,4 +18,5 @@
 //! `main.rs`, private to the crate root, which these child modules see; each holds one
 //! concept's `impl Shell`, its methods `pub(crate)` where another module calls them.
 
+mod tasks;
 mod zoom;
