@@ -40,13 +40,11 @@ use crate::{
 };
 
 impl App {
-    /// The viewer bar, the photo and its caption. Returns the viewer bar's rectangle, a
-    /// region for F6, and the action a choice in its right-click menu runs.
+    /// The viewer bar, the photo and its caption, in egui's order: the bar
+    /// ([`App::viewer_bar`]), the photo with its zoom and pan ([`App::viewer_photo`]), then
+    /// what is drawn over and round it ([`App::viewer_overlays`]). Returns the viewer bar's
+    /// rectangle, a region for F6, and the action a choice in its right-click menu runs.
     /// `panel_resized`: the Tools panel's width or the Browser's rows changed this frame.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the Viewer's bar, photo and caption in egui's order; to split into the bar, the photo and its overlays by #900"
-    )]
     pub fn viewer(
         &mut self,
         ui: &mut egui::Ui,
@@ -90,7 +88,6 @@ impl App {
             PhotoState::Open(photo) => Some(photo),
             _ => None,
         };
-        let layer = tr(ui.ctx(), "layer-image");
         // Until the photo is live, nothing acts on it: no proof margin or zoom
         // (decision 77).
         let live = self.mirror.live();
@@ -107,6 +104,59 @@ impl App {
         if let Some(room) = self.shell.room {
             self.extent_before = Some(room.extent);
         }
+        let viewer_bar = self.viewer_bar(ui, top, open, now);
+        let at = PhotoSlot {
+            slot,
+            block,
+            bounds,
+            ppp,
+            room,
+            live,
+            open,
+        };
+        let drawn = self.viewer_photo(ui, &at);
+        let asked = self.viewer_overlays(ui, &at, &drawn);
+        let Drawn {
+            stop_area,
+            background,
+            placed,
+            placement,
+            ..
+        } = drawn;
+
+        // An opening photo's picture is the whole photo, at the zoom it opens at.
+        let photo_rect = placed.as_ref().map(|placed| {
+            let whole = (placement.as_ref()).map_or(placed.photo, |placement| {
+                whole_photo(placed.photo, placement, ppp)
+            });
+            (placed.photo, whole)
+        });
+        // The view as the zoom is now, once the person's moves are in, while the photo is
+        // live.
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
+        let extent = room.map(|room| room.extent);
+        let view = self.shell.zoom.view();
+        self.view_sync.end(view, extent, open, now, send);
+        self.carry_out(asked, ui.ctx());
+        (
+            viewer_bar,
+            stop_area,
+            self.background_menu(ui.ctx(), &background, photo_rect),
+        )
+    }
+
+    /// The viewer bar over the photo's slot, from `top`: its zoom, its toggles, the picker
+    /// on, and Rendering… while the photo or its view is slow at `now`; the zoom and the
+    /// proof margin only on a photo `open` and live. Returns its rectangle.
+    fn viewer_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        top: egui::Pos2,
+        open: bool,
+        now: Instant,
+    ) -> egui::Rect {
+        let layer = tr(ui.ctx(), "layer-image");
         // Rendering…, quietly, only once the photo is still not live a second after it was
         // asked for, or its view still on its way a second after it was sent, from a
         // repaint asked for then.
@@ -181,9 +231,22 @@ impl App {
             }
             Some(_) | None => {}
         }
-        let viewer_bar =
-            egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().top()));
+        egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().top()))
+    }
 
+    /// The photo in its slot `at`: an opening photo's picture or its name, then the live
+    /// frame, placed at the zoom, with the photo's focus stop and what the pointer zooms and
+    /// pans it by. Returns where it was placed and what its overlays need of it.
+    fn viewer_photo(&mut self, ui: &mut egui::Ui, at: &PhotoSlot) -> Drawn {
+        let PhotoSlot {
+            slot,
+            block,
+            bounds,
+            ppp,
+            room,
+            live,
+            open,
+        } = *at;
         // Until its first frame, the photo's picture where one is in hand, else its name.
         let picture = self
             .mirror
@@ -225,8 +288,8 @@ impl App {
         let stop_area = (placed.as_ref())
             .filter(|_| open && viewed.as_ref().is_some_and(zoom::overflows))
             .map(|placed| placed.photo);
-        let (name, value) = match (photo, &viewed) {
-            (Some(photo), Some(viewed)) => {
+        let (name, value) = match (&self.mirror.photo, &viewed) {
+            (PhotoState::Open(photo), Some(viewed)) => {
                 let words = translator(ui.ctx());
                 let scale = components::zoom_label(ui.ctx(), zoomed.label_in(room.as_ref()));
                 photo_view_words(&words, &file_name(&photo.path), &scale, viewed)
@@ -323,9 +386,41 @@ impl App {
                 &mut self.picture,
             );
         }
+        Drawn {
+            stop,
+            stop_area,
+            background,
+            placed,
+            placement,
+            message: message.or_else(|| failure.cloned()),
+            picking,
+        }
+    }
+
+    /// What the Viewer draws over and round the photo `drawn` in its slot `at`, once the
+    /// photo is drawn: the photo stop's ring and the position marks, the notices and the
+    /// Viewer's words, the folder's empty state, the caption, the active picker and the
+    /// zoom's live region. Returns what the empty state asks to do.
+    fn viewer_overlays(
+        &mut self,
+        ui: &mut egui::Ui,
+        at: &PhotoSlot,
+        drawn: &Drawn,
+    ) -> Vec<library::Action> {
+        let PhotoSlot {
+            slot, block, open, ..
+        } = *at;
+        let Drawn {
+            stop,
+            placed,
+            placement,
+            message,
+            picking,
+            ..
+        } = drawn;
         // Where the view is: the photo stop's ring after a key, and the position marks in
         // the margin while the view zooms or moves and a second after.
-        if let Some(stop) = stop.filter(egui::Response::has_focus) {
+        if let Some(stop) = stop.as_ref().filter(|stop| stop.has_focus()) {
             let t = theme(ui.ctx());
             let ring = stop.rect.shrink(t.shape.focus_width / 2.0);
             components::focus_ring_centred(&ui.painter_at(slot), ring, &t);
@@ -381,7 +476,7 @@ impl App {
         let said: Vec<&str> = [
             left.as_deref(),
             self.mirror.notice.as_deref(),
-            message.as_ref().or(failure).map(String::as_str),
+            message.as_deref(),
             self.status.as_ref().map(|(said, _)| said.as_str()),
         ]
         .into_iter()
@@ -398,15 +493,7 @@ impl App {
             let what = library::Empty::of(&self.mirror.folder.folder);
             asked = library::empty_state(ui, slot, what, &keys);
         }
-
-        // An opening photo's picture is the whole photo, at the zoom it opens at.
-        let photo_rect = placed.as_ref().map(|placed| {
-            let whole = (placement.as_ref()).map_or(placed.photo, |placement| {
-                whole_photo(placed.photo, placement, ppp)
-            });
-            (placed.photo, whole)
-        });
-        if let (Some(photo), Some(placed)) = (photo, placed) {
+        if let (PhotoState::Open(photo), Some(placed)) = (&self.mirror.photo, placed) {
             let words = translator(ui.ctx());
             // The shooting data the session read from the raw as it decoded it.
             let values = exposure::Exposure::of(photo).parts(&words);
@@ -449,26 +536,14 @@ impl App {
         // The picker on takes the photo, whichever door turned it on; Select's and Pan's
         // drags are the pan's ([`pan_photo`]).
         if self.mirror.pickers.active().is_some()
-            && let Some((area, photo, pixels, fitted)) = picking
+            && let Some((area, photo, pixels, fitted)) = *picking
         {
             self.picker_on_photo(ui, area, photo, pixels, fitted);
         }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom_said);
         }
-        // The view as the zoom is now, once the person's moves are in, while the photo is
-        // live.
-        let session = &self.session;
-        let send = &mut |command| session.send(command);
-        let extent = room.map(|room| room.extent);
-        let view = self.shell.zoom.view();
-        self.view_sync.end(view, extent, open, now, send);
-        self.carry_out(asked, ui.ctx());
-        (
-            viewer_bar,
-            stop_area,
-            self.background_menu(ui.ctx(), &background, photo_rect),
-        )
+        asked
     }
 
     /// The active colour picker over the photo area `area`, the whole photo's rectangle on
@@ -604,6 +679,38 @@ impl App {
             apertrust_ui::guides::draw(&painter, whole, guide.kind, guide.flip);
         }
     }
+}
+
+/// The photo's slot under the viewer bar this frame, and what the Viewer's parts share of
+/// it: the `block` the photo and its caption take in it, the room the engine renders for,
+/// `bounds` physical pixels at `ppp`, the photo's `room` for the zoom, and whether the
+/// photo is `live`, and `open` and live.
+#[derive(Clone, Copy)]
+struct PhotoSlot {
+    slot: egui::Rect,
+    block: PhotoFrame,
+    bounds: (u32, u32),
+    ppp: f32,
+    room: Option<zoom::Room>,
+    live: bool,
+    open: bool,
+}
+
+/// What [`App::viewer_photo`] leaves its overlays and the right-click menus.
+struct Drawn {
+    /// The photo's focus stop while it overflows its area, and that area.
+    stop: Option<egui::Response>,
+    stop_area: Option<egui::Rect>,
+    /// The slot's own response, which the surround's right-click menu opens from.
+    background: egui::Response,
+    /// Where the photo and its caption were placed, and where the view places the photo.
+    placed: Option<Placed>,
+    placement: Option<Placement>,
+    /// What the Viewer says of the photo over it: why it is not shown, or what failed.
+    message: Option<String>,
+    /// The photo area, the whole photo's rectangle, the frame's pixels and the photo's
+    /// size at Fit, for the active picker, while the photo is live.
+    picking: Option<(egui::Rect, egui::Rect, [u32; 2], egui::Vec2)>,
 }
 
 /// What the Viewer draws of a frame at `place`, with an overview of `overview` pixels
