@@ -138,24 +138,8 @@ path = "crates/app/src/zoom.rs"
 reason = "Its tests to move into zoom/tests.rs; by #897"
 
 [[inline-tests]]
-path = "crates/base/src/folders.rs"
-reason = "Its tests to move into folders/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/base/src/fs/write.rs"
-reason = "Its tests to move into fs/write/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/base/src/jobs/schedule.rs"
-reason = "Its tests to move into jobs/schedule/tests.rs; by #897"
-
-[[inline-tests]]
 path = "crates/base/src/log.rs"
 reason = "Its tests to move into log/tests.rs; by #897"
-
-[[inline-tests]]
-path = "crates/base/src/settings/codegen.rs"
-reason = "Its tests to move into settings/codegen/tests.rs; by #897"
 
 [[inline-tests]]
 path = "crates/base/src/settings/store.rs"
