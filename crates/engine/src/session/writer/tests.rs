@@ -21,6 +21,42 @@ use super::*;
 use crate::session::{TEST_WAIT, outbox};
 use crate::testing::{remove, scratch};
 
+/// Another program's write between the live save's start and its rename is taken in as a
+/// newer file, not replaced: the stamp is compared again just before the rename.
+#[test]
+fn a_file_changed_before_the_live_save_s_rename_is_taken_in() {
+    let photo = scratch("changed-before-rename");
+    let path = sidecar::path_for(&photo);
+    std::fs::write(&path, XML).unwrap();
+    let (sent, saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    let base = crate::session::history::Base::default;
+    writer.watch(Some((&path, Stamp::of(&path), base())));
+    let (looking, writer_looks) = mpsc::channel();
+    let (go, writer_goes) = mpsc::channel();
+    let slow = (path.clone(), looking, writer_goes);
+    SLOW_STAMPS.lock().unwrap().push(slow);
+    writer.write(
+        path.clone(),
+        "<x:xmpmeta>ours</x:xmpmeta>".to_owned(),
+        1,
+        false,
+        base(),
+    );
+    writer_looks
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the writer looks at the file before the rename");
+    std::fs::write(&path, b"<x:xmpmeta>theirs, longer</x:xmpmeta>").unwrap();
+    drop(go);
+    writer.flush(Some(&path));
+    let theirs = std::fs::read(&path).unwrap();
+    assert_eq!(theirs, b"<x:xmpmeta>theirs, longer</x:xmpmeta>");
+    assert!(writer.has_newer(&path), "taken in as a newer file");
+    let events = saved.events();
+    assert!(events.is_empty(), "{events:?}");
+    remove(&photo);
+}
+
 /// A write whose file's metadata could not be read after its rename records the file's
 /// stamp as it is now, so the next save compares with this write's file and is never
 /// taken for another program's change and skipped.
