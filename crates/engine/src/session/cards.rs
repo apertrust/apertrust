@@ -39,7 +39,7 @@ use std::time::Duration;
 use apertrust_library::ops::{self as library, CardChanges, Counted, Fingerprints, Trees, Volume};
 use apertrust_library::volumes::{self, System};
 
-use super::{Event, Inbox, Jobs, LibraryEvent, Outbox};
+use super::{Engine, Event, Inbox, Jobs, LibraryEvent, Outbox, cards};
 use crate::jobs::{self, JobId, Queue};
 
 /// How often the volumes are read while a client watches: a card shows within a few
@@ -284,6 +284,39 @@ fn read(
             Err(RecvTimeoutError::Timeout)
         ) {
             return;
+        }
+    }
+}
+
+impl Engine {
+    /// [`LibraryCommand::WatchCards`], the command numbered [`Self::applied`] (decision 85,
+    /// A card coming in): the watch before it ended, the volumes read every few seconds on
+    /// a thread of the watch's own and each card in counted against `trees`
+    /// ([`cards::Watch`]), whatever folder is open, or none; a card the watch before knew
+    /// that is gone by the new one's first read told out.
+    ///
+    /// [`LibraryCommand::WatchCards`]: super::LibraryCommand::WatchCards
+    pub(super) fn watch_cards(&mut self, trees: library::Trees) {
+        let was_in = (self.cards.as_ref()).map_or_else(Vec::new, cards::Watch::cards_in);
+        self.stop_watching_cards();
+        let (inbox, reader) = (self.jobs.inbox.clone(), &self.card_reader);
+        self.cards = cards::Watch::start(self.applied, trees, reader, inbox, was_in);
+    }
+
+    /// [`LibraryCommand::StopWatchingCards`]: the watch ended, its counts cancelled.
+    ///
+    /// [`LibraryCommand::StopWatchingCards`]: super::LibraryCommand::StopWatchingCards
+    pub(super) fn stop_watching_cards(&mut self) {
+        if let Some(watch) = self.cards.take() {
+            watch.end(&self.jobs);
+        }
+    }
+
+    /// [`Inbox::Cards`]: the cards the watch numbered `watch` found come in or gone, for
+    /// the watch now alone ([`cards::Watch::changed`]).
+    pub(super) fn cards_changed(&mut self, watch: u64, changes: library::CardChanges) {
+        if let Some(cards) = self.cards.as_mut() {
+            cards.changed(watch, changes, &mut self.jobs, &self.fingerprints);
         }
     }
 }
