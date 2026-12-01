@@ -14,12 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The actions' state in which everything built can run.
+//! The actions' state in which everything built can run, and what the tests of the
+//! actions' modules share: the platforms, a key, and keys as settings keep them.
+
+use std::collections::BTreeMap;
 
 use apertrust_ui::Background;
 use apertrust_ui::components::ToolsPanelPosition;
 
-use crate::actions::{Selectable, State, View, first_tabs, workspace};
+use eframe::egui::os::OperatingSystem;
+use eframe::egui::{Key, Modifiers};
+
+use crate::actions::{Selectable, Shortcut, State, View, first_tabs, workspace};
 
 /// A state in which everything built can run.
 pub(crate) fn everything() -> State {
@@ -92,4 +98,21 @@ pub(crate) fn everything() -> State {
         guide_flip: apertrust_ui::guides::GuideFlip::None,
         escape_kept: false,
     }
+}
+
+pub(crate) const PLATFORMS: [OperatingSystem; 3] = [
+    OperatingSystem::Mac,
+    OperatingSystem::Windows,
+    OperatingSystem::Nix,
+];
+
+pub(crate) fn key(modifiers: Modifiers, key: Key) -> Shortcut {
+    Shortcut { modifiers, key }
+}
+
+pub(crate) fn overrides(entries: &[(&str, &[&str])]) -> BTreeMap<String, Vec<String>> {
+    entries
+        .iter()
+        .map(|(id, keys)| (id.to_string(), keys.iter().map(|k| k.to_string()).collect()))
+        .collect()
 }

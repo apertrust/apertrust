@@ -1,0 +1,2017 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The actions: each one declared, the generated ones made, and their lookup by id.
+
+use apertrust_engine::session::{Command, SelectionCommand};
+use apertrust_tools::ProcessingDefinition;
+use apertrust_ui::components::{
+    BrowserBarAction, BrowserPosition, SortKey, ThumbnailSize, ToolsPanelPosition,
+};
+use apertrust_ui::guides::{Guide, GuideFlip};
+use apertrust_ui::{Background, Icon};
+use eframe::egui::{Key, Modifiers};
+
+use crate::rating::Rate;
+use crate::zoom::{Direction, Scale, ZoomStep};
+
+use super::shortcut::{bind, command, command_shift, plain};
+use super::{
+    ActionId, Binding, Emit, Intent, JobItem, Placing, Platforms, Scope, SectionMove, Shortcut,
+    State, StepItem, Trigger, View, scopes,
+};
+
+/// An action, as the registry declares it.
+pub struct Action {
+    pub id: ActionId,
+    /// Its name, a message id (`crates/ui/locales`), which the menus show.
+    pub message: &'static str,
+    /// Its default keys, the first one shown in tooltips.
+    pub keys: &'static [Binding],
+    pub scope: Scope,
+    pub trigger: Trigger,
+    /// Whether it can run in this state; one that can't is drawn disabled.
+    pub available: fn(&State) -> bool,
+    pub emits: Emit,
+}
+
+impl Action {
+    /// Whether it can run now. An action not built yet never can, nor a tool's own action
+    /// its tool's rule does not allow now ([`State::tool_actions`]).
+    pub fn can_run(&self, state: &State) -> bool {
+        let allowed = match self.emits {
+            Emit::Intent(Intent::ToolAction { .. }) => tool_action_allowed(self.id, state),
+            _ => true,
+        };
+        !matches!(self.emits, Emit::Later) && allowed && (self.available)(state)
+    }
+
+    /// Whether it can run where it is: it can run now, and its scope is active, so a view's
+    /// action rests while a dialog is open, as its keys do. A menu item is enabled exactly
+    /// then, and a choice runs only then.
+    pub fn enabled(&self, state: &State) -> bool {
+        self.can_run(state) && scopes(state).any(|scope| scope == self.scope)
+    }
+
+    /// For an action that turns something on or chooses one of a set, whether it is on or
+    /// the one chosen in `state`, which its menu item shows by a check mark: Full Screen,
+    /// and the Tools panel's tabs. None for a command.
+    pub fn checked(&self, state: &State) -> Option<bool> {
+        if self.id == ActionId::ZOOM_FIT {
+            return Some(state.fitted);
+        }
+        if self.id == ActionId::ZOOM_100 {
+            return Some(state.at_100);
+        }
+        match self.emits {
+            Emit::Intent(Intent::FullScreen) => Some(state.full_screen),
+            Emit::Intent(Intent::ToolbarLabels) => Some(state.toolbar_labels),
+            Emit::Intent(Intent::PanelTab(tab)) => {
+                Some(state.panel_tab == tab && state.hidden_tab != Some(true))
+            }
+            Emit::Intent(Intent::HiddenTab) => Some(state.hidden_tab == Some(true)),
+            Emit::Intent(Intent::ShowHiddenTools) => Some(state.show_hidden),
+            Emit::Intent(Intent::Workspace(_)) => Some(state.workspace == self.id),
+            Emit::Intent(Intent::BrowserBar(chosen)) => Some(state.browser.holds(chosen)),
+            Emit::Intent(Intent::ToolsPanelPosition(p)) => Some(state.panel_position == p),
+            Emit::Intent(Intent::Background(b)) => Some(state.background == Some(b)),
+            Emit::Intent(Intent::Guides) => Some(state.guides),
+            Emit::Intent(Intent::GuideType(guide)) => Some(state.guide == guide),
+            Emit::Intent(Intent::GuideFlip(flip)) => Some(state.guide_flip == flip),
+            Emit::Intent(Intent::Rate(rate)) => state.rating.and_then(|r| rate.checked(r)),
+            _ => None,
+        }
+    }
+}
+
+/// The interface's scale, egui's zoom factor: from half to three times the system's, in
+/// tenths, as the settings schema has it.
+pub const SCALES: std::ops::RangeInclusive<f32> = crate::settings::registry::SCALE.range();
+
+/// The next scale up, or down when `up` is false.
+pub fn step_scale(scale: f32, up: bool) -> f32 {
+    let tenths = (scale * 10.0).round() + if up { 1.0 } else { -1.0 };
+    (tenths / 10.0).clamp(*SCALES.start(), *SCALES.end())
+}
+
+/// Whether the photo's zoom can move: a photo open and live (decision 77).
+fn zooms(state: &State) -> bool {
+    state.photo && !state.waiting
+}
+
+/// One of the photo's zoom actions, in Photo.
+const fn zoom(
+    id: ActionId,
+    message: &'static str,
+    keys: &'static [Binding],
+    trigger: Trigger,
+    available: fn(&State) -> bool,
+    emits: Emit,
+) -> Action {
+    Action {
+        id,
+        message,
+        keys,
+        scope: Scope::View(View::Edit),
+        trigger,
+        available,
+        emits,
+    }
+}
+
+/// Whether a zoomed photo's view can move: a photo live and zoomed past Fit.
+fn pans(state: &State) -> bool {
+    zooms(state) && state.zoomed
+}
+
+/// Alt with Shift: a pan action's whole view.
+pub(super) const PAN_PAGE: Modifiers = Modifiers::ALT.plus(Modifiers::SHIFT);
+
+/// One of the pan actions, in Photo, repeating while held.
+const fn pan(
+    id: ActionId,
+    message: &'static str,
+    keys: &'static [Binding],
+    direction: Direction,
+    page: bool,
+) -> Action {
+    zoom(
+        id,
+        message,
+        keys,
+        Trigger::Repeat,
+        pans,
+        Emit::Intent(Intent::Pan { direction, page }),
+    )
+}
+
+fn always(_: &State) -> bool {
+    true
+}
+
+fn never(_: &State) -> bool {
+    false
+}
+
+/// Whether no modal dialog is open, for an action that opens a dialog.
+/// Why the action `id` cannot run in `state`, as its menu item's tooltip says, where the
+/// reason is one the person can act on: Import… under a dialog or a sheet; Discard
+/// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
+/// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
+/// flips. The message's id, or none.
+pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
+    if id == ActionId::IMPORT && state.modal {
+        return Some("action-import-modal");
+    }
+    if state.panel_position_given && ActionId::TOOLS_PANEL_POSITION.contains(&id) {
+        return Some(SET_BY_CONF);
+    }
+    if state.workspace_given && id == ActionId::RESET_TOOLBAR {
+        return Some(SET_BY_CONF);
+    }
+    if ActionId::GUIDE_FLIPS.contains(&id) && !state.guide.flips() {
+        return Some("guides-flip-unavailable");
+    }
+    state
+        .discard_why
+        .filter(|_| id == ActionId::DISCARD_HISTORY)
+}
+
+/// The message that says `--conf` sets a setting for this run, as a Settings row says it,
+/// which names the flag (`utility::overridden`).
+pub const SET_BY_CONF: &str = "settings-overridden";
+
+/// What the action `id`'s item says in its tip in a tool's ⋯ (decision 93) and a History
+/// step's menu (decision 91), as the pull-down's items do: why it cannot run where
+/// something says ([`why_unavailable`]), else what it does, for History's items, or that
+/// it comes later, for Copy Settings and Paste Settings. The message's id, or none.
+pub fn options_tip(id: ActionId, state: &State) -> Option<&'static str> {
+    why_unavailable(id, state).or(match id {
+        ActionId::COMPRESS_HISTORY => Some("history-compress-tip"),
+        ActionId::TRUNCATE_HISTORY => Some("history-truncate-tip"),
+        ActionId::CREATE_STYLE => Some("history-options-style-tip"),
+        ActionId::SECTION_COPY_SETTINGS | ActionId::SECTION_PASTE_SETTINGS => {
+            Some("section-options-later")
+        }
+        ActionId::STEP_GO_TO => Some("history-step-go-to-tip"),
+        ActionId::STEP_SHOW_TOOL => Some("history-step-show-tool-tip"),
+        ActionId::STEP_COMPRESS => Some("history-step-compress-tip"),
+        ActionId::STEP_TRUNCATE => Some("history-step-truncate-tip"),
+        ActionId::DISCARD_HISTORY if state.unreadable => Some("history-discard-tip-unreadable"),
+        ActionId::DISCARD_HISTORY => Some("history-discard-tip"),
+        _ => None,
+    })
+}
+
+/// Whether `id` is one of the layout's actions, which move a section (decisions 83 and
+/// 96): run on the section whose ⋯ chose it, never through the edit.
+pub fn moves_section(id: ActionId) -> bool {
+    action(id).is_some_and(|a| matches!(a.emits, Emit::Intent(Intent::Section(_))))
+}
+
+/// The words of the layout's action `id` for a section where `placing` says it is: Pin
+/// Tool's are Unpin Tool's while it is pinned; the others' are their own.
+pub fn section_words(id: ActionId, placing: Placing) -> &'static str {
+    match action(id) {
+        Some(_) if id == ActionId::SECTION_PIN && placing.pinned => "action-section-unpin",
+        Some(action) => action.message,
+        None => "",
+    }
+}
+
+fn no_modal_dialog(state: &State) -> bool {
+    !state.modal
+}
+
+/// Whether the main window is the one the keys and the menus act on, for an action that
+/// acts on it or its photo: not while a dialog's own window has the focus.
+fn on_main_window(state: &State) -> bool {
+    !state.dialog_window
+}
+
+/// Whether the rating's actions can run: a photo is open that takes a rating, not for
+/// viewing only unless several are selected (`Mirror::rateable`), on the main window, with
+/// no modal dialog over it (decision 110).
+fn rateable(state: &State) -> bool {
+    state.rating.is_some() && on_main_window(state) && !state.modal
+}
+
+/// A rating's action, `rate`, of scope App, on its default `keys` (decision 110).
+const fn rate(id: ActionId, message: &'static str, keys: &'static [Binding], rate: Rate) -> Action {
+    Action {
+        id,
+        message,
+        keys,
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: rateable,
+        emits: Emit::Intent(Intent::Rate(rate)),
+    }
+}
+
+/// Whether the browser bar's menus can be used: the Browser shows photos, on the main
+/// window, with no modal dialog over it.
+fn browser_shown(state: &State) -> bool {
+    state.shown && on_main_window(state) && !state.modal
+}
+
+/// Whether the Browser can be moved: on the main window, with no modal dialog over it,
+/// whether it shows photos or not, as its options menu opens in every state.
+fn browser_anywhere(state: &State) -> bool {
+    on_main_window(state) && !state.modal
+}
+
+/// The browser bar's choice `chosen` as an action, which can run where `available` says: no
+/// keys by default, its words the action's own message, `action-<id>`.
+const fn browser_bar(
+    id: ActionId,
+    message: &'static str,
+    chosen: BrowserBarAction,
+    available: fn(&State) -> bool,
+) -> Action {
+    Action {
+        id,
+        message,
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available,
+        emits: Emit::Intent(Intent::BrowserBar(chosen)),
+    }
+}
+
+/// Whether the Tools panel can be moved: as the Browser can, unless `--conf` sets where it
+/// is for this run.
+fn tools_panel_movable(state: &State) -> bool {
+    !state.panel_position_given && browser_anywhere(state)
+}
+
+/// The Tools panel's place `chosen` as an action, no keys by default, its words
+/// `action-<id>`.
+const fn tools_panel_position(
+    id: ActionId,
+    message: &'static str,
+    chosen: ToolsPanelPosition,
+) -> Action {
+    Action {
+        id,
+        message,
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tools_panel_movable,
+        emits: Emit::Intent(Intent::ToolsPanelPosition(chosen)),
+    }
+}
+
+/// The background `chosen` as an action: no keys by default, on the main window with no
+/// modal dialog over it, in every state, as the Viewer's menu opens with no photo.
+const fn background(id: ActionId, message: &'static str, chosen: Background) -> Action {
+    Action {
+        id,
+        message,
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: browser_anywhere,
+        emits: Emit::Intent(Intent::Background(chosen)),
+    }
+}
+
+/// Whether the guides can be turned on, or their type changed: a photo open and live, as
+/// the photo's zoom (decision 77).
+fn guided(state: &State) -> bool {
+    zooms(state)
+}
+
+/// Whether the guides' flip can change: as [`guided`], and the type in use takes a flip.
+fn flipped(state: &State) -> bool {
+    guided(state) && state.guide.flips()
+}
+
+/// The guide type `chosen` as an action of the view: no keys by default, its words
+/// `action-guides-<id>`.
+const fn guide_type(id: ActionId, message: &'static str, chosen: Guide) -> Action {
+    Action {
+        id,
+        message,
+        keys: &[],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: guided,
+        emits: Emit::Intent(Intent::GuideType(chosen)),
+    }
+}
+
+/// The guides' flip `chosen` as an action of the view: no keys by default, its words
+/// `action-guides-flip-<id>`.
+const fn guide_flip(id: ActionId, message: &'static str, chosen: GuideFlip) -> Action {
+    Action {
+        id,
+        message,
+        keys: &[],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: flipped,
+        emits: Emit::Intent(Intent::GuideFlip(chosen)),
+    }
+}
+
+/// Whether Open Recent's `I`th entry, newest first, can be opened: it is there and not
+/// found missing, and no modal dialog is open, as for Open Folder….
+fn recent_enabled<const I: usize>(state: &State) -> bool {
+    no_modal_dialog(state) && state.recents.get(I).copied().flatten() == Some(true)
+}
+
+/// Open Recent's entry at place `I`, newest first: no keys by default, its words for the
+/// keyboard map its own message, the menu showing the folder's name.
+const fn open_recent<const I: usize>(message: &'static str) -> Action {
+    Action {
+        id: ActionId::OPEN_RECENT[I],
+        message,
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: recent_enabled::<I>,
+        emits: Emit::Intent(Intent::OpenRecent(I)),
+    }
+}
+
+/// Whether the Tools panel has an `I`th tab, by position, that can be chosen, the main
+/// window the one acted on.
+fn tab_enabled<const I: usize>(state: &State) -> bool {
+    panel_available(state) && state.tabs.get(I).copied().unwrap_or(false)
+}
+
+/// Whether what acts on the Tools panel can run: on the main window, but not while the
+/// Toolbar's customise mode dims it (decision 92).
+fn panel_available(state: &State) -> bool {
+    on_main_window(state) && !state.customising
+}
+
+/// Whether a layout action can run on the section it acts on, `can` saying what it needs
+/// of where that is: on the main window, with no modal dialog over it.
+fn section_can(state: &State, can: impl Fn(&Placing) -> bool) -> bool {
+    on_main_window(state) && no_modal_dialog(state) && state.section.as_ref().is_some_and(can)
+}
+
+/// Whether the section can move to the tab shown at position `I`.
+fn to_tab_enabled<const I: usize>(state: &State) -> bool {
+    section_can(state, |s| s.tabs[I])
+}
+
+/// A layout action moving its section to the tab shown at position `I`, Move Tool to Tab
+/// `I + 1` in the keymap: no keys by default.
+const fn to_tab<const I: usize>(message: &'static str) -> Action {
+    Action {
+        id: ActionId::SECTION_MOVE_TO_TAB[I],
+        message,
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: to_tab_enabled::<I>,
+        emits: Emit::Intent(Intent::Section(SectionMove::ToTab(I))),
+    }
+}
+
+/// Every action, in the order a keyboard map lists them (`docs/gui.md`, The default
+/// keyboard map). Slider keys are not here: they are the slider's own (`SliderRow`).
+pub static ACTIONS: [Action; 176] = [
+    // About Apertrust, in the app menu on the Mac and in Help on Windows and Linux.
+    Action {
+        id: ActionId::ABOUT,
+        message: "action-about",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::About),
+    },
+    // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
+    // disabled, as the log window opens beside any dialog.
+    Action {
+        id: ActionId::SHOW_LOG,
+        message: "action-show-log",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: always,
+        emits: Emit::Intent(Intent::ShowLog),
+    },
+    // View › Jobs, finished rows too: never disabled, as the jobs window opens beside any
+    // dialog.
+    Action {
+        id: ActionId::SHOW_JOBS,
+        message: "action-show-jobs",
+        keys: &[command_shift(Key::J)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: always,
+        emits: Emit::Intent(Intent::ShowJobs),
+    },
+    // A job's row's menu (decision 91), with no key: each acts on the job whose menu chose
+    // it, and none can run elsewhere. The jobs window is modeless beside any dialog, so they
+    // ask nothing of the main window.
+    Action {
+        id: ActionId::JOB_CANCEL,
+        message: "jobs-cancel",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.job.is_some_and(|job| job.cancel),
+        emits: Emit::Intent(Intent::Job(JobItem::Cancel)),
+    },
+    // Named as the platform's file manager is, as the row's own button: Show in Finder on
+    // the Mac.
+    Action {
+        id: ActionId::JOB_SHOW_IN_FOLDER,
+        message: crate::reveal::FILE_MANAGER.show_message(),
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.job.is_some_and(|job| job.show),
+        emits: Emit::Intent(Intent::Job(JobItem::ShowInFolder)),
+    },
+    Action {
+        id: ActionId::JOB_COPY_ERROR,
+        message: "jobs-copy-error",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.job.is_some_and(|job| job.copy),
+        emits: Emit::Intent(Intent::Job(JobItem::CopyError)),
+    },
+    Action {
+        id: ActionId::SETTINGS,
+        message: "action-settings",
+        keys: &[command(Key::Comma)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::Settings),
+    },
+    // Raws, opening their folder with the first active (`docs/gui.md`, The menu bar, File).
+    Action {
+        id: ActionId::OPEN,
+        message: "action-open",
+        keys: &[command(Key::O)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::Open),
+    },
+    // Folder mode: the folder's photos fill the Browser.
+    Action {
+        id: ActionId::OPEN_FOLDER,
+        message: "action-open-folder",
+        keys: &[command_shift(Key::O)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::OpenFolder),
+    },
+    // File › Open Recent, the recents newest first, then Clear Menu, with nothing to
+    // clear disabled (`docs/gui.md`, File).
+    open_recent::<0>("action-open-recent-1"),
+    open_recent::<1>("action-open-recent-2"),
+    open_recent::<2>("action-open-recent-3"),
+    open_recent::<3>("action-open-recent-4"),
+    open_recent::<4>("action-open-recent-5"),
+    open_recent::<5>("action-open-recent-6"),
+    open_recent::<6>("action-open-recent-7"),
+    open_recent::<7>("action-open-recent-8"),
+    open_recent::<8>("action-open-recent-9"),
+    open_recent::<9>("action-open-recent-10"),
+    Action {
+        id: ActionId::CLEAR_RECENT,
+        message: "action-clear-recent",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| no_modal_dialog(s) && s.recents[0].is_some(),
+        emits: Emit::Intent(Intent::ClearRecent),
+    },
+    Action {
+        id: ActionId::IMPORT,
+        message: "action-import",
+        keys: &[command(Key::I)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        // Never over a dialog, Import's own window included (decisions 86 and 113).
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::Import),
+    },
+    Action {
+        id: ActionId::EXPORT,
+        message: "action-export",
+        keys: &[command(Key::E)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| (s.photo || s.exportable) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::Export),
+    },
+    // darktable's Ctrl+E, on Ctrl+Shift+E (Cmd+Shift+E), Ctrl+E revealing the tool (decision 90).
+    Action {
+        id: ActionId::EXPORT_AGAIN,
+        message: "action-export-again",
+        keys: &[command_shift(Key::E)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.exportable && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::ExportAgain),
+    },
+    // No key by default, as darktable's discard history has none: its button is registered
+    // with no key (`src/libs/copy_history.c:328-330`), and the history module's reset asks
+    // first, by default (`ask_before_discard`, `src/libs/history.c:1335-1354`), since it
+    // throws the whole edit away at once. Undo takes it back, and a person may give it a
+    // key.
+    Action {
+        id: ActionId::RESET,
+        message: "action-reset",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.photo && s.edited && !s.view_only && on_main_window(s),
+        emits: Emit::Command(Command::Reset),
+    },
+    // No key by default either, as darktable's discard history has none. It asks first
+    // (`ask_before_discard`), an alert, so it rests under a modal dialog as the actions that
+    // open one do.
+    Action {
+        id: ActionId::DISCARD_HISTORY,
+        message: "action-discard-history",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.photo && s.discard && on_main_window(s) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::DiscardHistory),
+    },
+    // darktable's compress history stack and its Ctrl-click, which truncates
+    // (`src/libs/history.c:1239-1250`): History's ⋯ items, with no key, as darktable's
+    // button has none. They rewrite the log, so they rest as Undo does.
+    Action {
+        id: ActionId::COMPRESS_HISTORY,
+        message: "history-options-compress",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.compress && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Compress { up_to: None }),
+    },
+    Action {
+        id: ActionId::TRUNCATE_HISTORY,
+        message: "history-options-truncate",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.truncate && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Truncate { after: None }),
+    },
+    // A History step's menu (decision 91), with no key: each acts on the step whose menu
+    // chose it, and none can run elsewhere. Go to Step and the rewrites take edits, as a
+    // click on a step and History's ⋯ items do; Show Tool opens a tool whatever the photo,
+    // as Shift-click on the step does.
+    Action {
+        id: ActionId::STEP_GO_TO,
+        message: "history-step-go-to",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| {
+            s.editable && s.step.is_some_and(|step| !step.end) && on_main_window(s) && !s.modal
+        },
+        emits: Emit::Intent(Intent::HistoryStep(StepItem::GoTo)),
+    },
+    Action {
+        id: ActionId::STEP_SHOW_TOOL,
+        message: "history-step-show-tool",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.step.is_some_and(|step| step.tool) && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::HistoryStep(StepItem::ShowTool)),
+    },
+    Action {
+        id: ActionId::STEP_COMPRESS,
+        message: "history-step-compress",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.compress && s.step.is_some() && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::HistoryStep(StepItem::Compress)),
+    },
+    Action {
+        id: ActionId::STEP_TRUNCATE,
+        message: "history-step-truncate",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| {
+            s.editable && s.step.is_some_and(|step| step.truncate) && on_main_window(s) && !s.modal
+        },
+        emits: Emit::Intent(Intent::HistoryStep(StepItem::Truncate)),
+    },
+    // History's ⋯ item and Edit › Save Edit as Style… (decision 106), with no key, as
+    // darktable's create style has none: the one dialog, which rests under another.
+    Action {
+        id: ActionId::CREATE_STYLE,
+        message: "history-options-style",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::CreateStyle),
+    },
+    Action {
+        id: ActionId::SAVE_STYLE,
+        message: "action-save-style",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::CreateStyle),
+    },
+    // darktable's Ctrl+Z and Ctrl+Y (`src/views/darkroom.c:3425-3428`), with the
+    // platforms' Shift for Redo: Redo shows Ctrl+Y first on Windows, Ctrl+Shift+Z first on
+    // Linux and Shift+Cmd+Z alone on the Mac (`docs/gui.md`, The menu bar). A text field
+    // with the focus keeps these keys for its own undo ([`Focus::keeps`]); run from a menu
+    // there, the Mac's by its key equivalent too, they are handed to it ([`field_keys`]).
+    Action {
+        id: ActionId::UNDO,
+        message: "action-undo",
+        keys: &[command(Key::Z)],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| (s.undo || s.text) && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Undo),
+    },
+    Action {
+        id: ActionId::REDO,
+        message: "action-redo",
+        keys: &[
+            command(Key::Y).only(Platforms::Windows),
+            command_shift(Key::Z),
+            command(Key::Y).only(Platforms::Linux),
+        ],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| (s.redo || s.text) && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Redo),
+    },
+    // darktable's Ctrl+A and Ctrl+Shift+A (`src/libs/select.c:142-147`). Select All is an editing
+    // item, as Undo is: a text field with the focus keeps Ctrl+A, and run from a menu there
+    // it hands the field its own ([`field_keys`]). Select None leaves no active photo, so
+    // with the active photo alone selected it would only close it, and rests.
+    Action {
+        id: ActionId::SELECT_ALL,
+        message: "action-select-all",
+        keys: &[command(Key::A)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| (s.select.all || s.text) && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Selection(SelectionCommand::All)),
+    },
+    Action {
+        id: ActionId::SELECT_NONE,
+        message: "action-select-none",
+        keys: &[command_shift(Key::A)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.select.none && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Selection(SelectionCommand::Clear)),
+    },
+    // Ctrl+Shift+I, since darktable's Ctrl+I (`src/libs/select.c:150-151`) is Import's here
+    // (`docs/gui.md`, File), as is its copy & import's Ctrl+Shift+I.
+    Action {
+        id: ActionId::INVERT_SELECTION,
+        message: "action-invert-selection",
+        keys: &[command_shift(Key::I)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.select.invert && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Selection(SelectionCommand::Invert)),
+    },
+    // No key, as darktable's select untouched has none (`src/libs/select.c:158-159`).
+    Action {
+        id: ActionId::SELECT_UNEDITED,
+        message: "action-select-unedited",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.select.unedited && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Selection(SelectionCommand::Unedited)),
+    },
+    // Ctrl+Shift+D (decision 90), darktable's duplicate virgin's key there: the selection
+    // as it was before its last change, while the session keeps one.
+    Action {
+        id: ActionId::PREVIOUS_SELECTION,
+        message: "action-previous-selection",
+        keys: &[command_shift(Key::D)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.select.previous && on_main_window(s) && !s.modal,
+        emits: Emit::Command(Command::Selection(SelectionCommand::Previous)),
+    },
+    // Copy Edit and Apply Edit (decisions 106 and 109): darktable's copy and paste on
+    // Ctrl+C and Ctrl+V, with Shift here, so Ctrl+C never has two meanings
+    // (`docs/gui.md`, The menu bar). They open no dialog, and rest under one as Undo does.
+    Action {
+        id: ActionId::COPY_EDIT,
+        message: "action-copy-edit",
+        keys: &[command_shift(Key::C)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.copy && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::CopyEdit),
+    },
+    Action {
+        id: ActionId::APPLY_EDIT,
+        message: "action-apply-edit",
+        keys: &[command_shift(Key::V)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.apply && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::ApplyEdit),
+    },
+    Action {
+        id: ActionId::COPY_APPLY_PARTS,
+        message: "action-copy-apply-parts",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: never,
+        emits: Emit::Later,
+    },
+    Action {
+        id: ActionId::EDIT_VIEW,
+        message: "action-view-edit",
+        keys: &[plain(Key::E)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.view != View::Edit,
+        emits: Emit::Intent(Intent::View(View::Edit)),
+    },
+    Action {
+        id: ActionId::SHOW_COLLECTIONS,
+        message: "action-show-collections",
+        keys: &[plain(Key::L)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: panel_available,
+        emits: Emit::Intent(Intent::ShowCollections),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[0],
+        message: "action-panel-tab-1",
+        keys: &[command(Key::Num1)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<0>,
+        emits: Emit::Intent(Intent::PanelTab(0)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[1],
+        message: "action-panel-tab-2",
+        keys: &[command(Key::Num2)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<1>,
+        emits: Emit::Intent(Intent::PanelTab(1)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[2],
+        message: "action-panel-tab-3",
+        keys: &[command(Key::Num3)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<2>,
+        emits: Emit::Intent(Intent::PanelTab(2)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[3],
+        message: "action-panel-tab-4",
+        keys: &[command(Key::Num4)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<3>,
+        emits: Emit::Intent(Intent::PanelTab(3)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[4],
+        message: "action-panel-tab-5",
+        keys: &[command(Key::Num5)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<4>,
+        emits: Emit::Intent(Intent::PanelTab(4)),
+    },
+    // No default key for the sixth and seventh: Ctrl+6 is Ctrl+− on French AZERTY
+    // keyboards, which would zoom out (`docs/gui.md`, The Tools panel). The settings file's
+    // `keys` table can give each one.
+    Action {
+        id: ActionId::PANEL_TABS[5],
+        message: "action-panel-tab-6",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<5>,
+        emits: Emit::Intent(Intent::PanelTab(5)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[6],
+        message: "action-panel-tab-7",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<6>,
+        emits: Emit::Intent(Intent::PanelTab(6)),
+    },
+    // The eighth to the twelfth, for a workspace of more tabs than the Default's seven,
+    // none with a default key.
+    Action {
+        id: ActionId::PANEL_TABS[7],
+        message: "action-panel-tab-8",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<7>,
+        emits: Emit::Intent(Intent::PanelTab(7)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[8],
+        message: "action-panel-tab-9",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<8>,
+        emits: Emit::Intent(Intent::PanelTab(8)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[9],
+        message: "action-panel-tab-10",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<9>,
+        emits: Emit::Intent(Intent::PanelTab(9)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[10],
+        message: "action-panel-tab-11",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<10>,
+        emits: Emit::Intent(Intent::PanelTab(10)),
+    },
+    Action {
+        id: ActionId::PANEL_TABS[11],
+        message: "action-panel-tab-12",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tab_enabled::<11>,
+        emits: Emit::Intent(Intent::PanelTab(11)),
+    },
+    // The Hidden tab, after the twelve, while it shows (decision 96).
+    Action {
+        id: ActionId::PANEL_TAB_HIDDEN,
+        message: "action-panel-tab-hidden",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| panel_available(s) && s.hidden_tab.is_some(),
+        emits: Emit::Intent(Intent::HiddenTab),
+    },
+    // The Tools panel's ⋮ (decision 96); the tab bar's menu joins it. Ctrl+Shift+F is Find
+    // Tool…'s, from a text field too, Ctrl+F being kept for Search Photos….
+    Action {
+        id: ActionId::FIND_TOOL,
+        message: "action-find-tool",
+        keys: &[command_shift(Key::F)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: panel_available,
+        emits: Emit::Intent(Intent::FindTool),
+    },
+    Action {
+        id: ActionId::SHOW_HIDDEN_TOOLS,
+        message: "action-tools-panel-show-hidden",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| panel_available(s) && !s.show_hidden_given,
+        emits: Emit::Intent(Intent::ShowHiddenTools),
+    },
+    // A section's layout (decisions 83 and 96), on the section whose header has the focus,
+    // none with a default key: Alt+↑ and Alt+↓ are the header's own.
+    Action {
+        id: ActionId::SECTION_PIN,
+        message: "action-section-pin",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| section_can(s, |s| !s.hidden),
+        emits: Emit::Intent(Intent::Section(SectionMove::Pin)),
+    },
+    Action {
+        id: ActionId::SECTION_MOVE_UP,
+        message: "action-section-move-up",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| section_can(s, |s| !s.hidden && s.up),
+        emits: Emit::Intent(Intent::Section(SectionMove::Up)),
+    },
+    Action {
+        id: ActionId::SECTION_MOVE_DOWN,
+        message: "action-section-move-down",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| section_can(s, |s| !s.hidden && s.down),
+        emits: Emit::Intent(Intent::Section(SectionMove::Down)),
+    },
+    to_tab::<0>("action-section-move-to-tab-1"),
+    to_tab::<1>("action-section-move-to-tab-2"),
+    to_tab::<2>("action-section-move-to-tab-3"),
+    to_tab::<3>("action-section-move-to-tab-4"),
+    to_tab::<4>("action-section-move-to-tab-5"),
+    to_tab::<5>("action-section-move-to-tab-6"),
+    to_tab::<6>("action-section-move-to-tab-7"),
+    to_tab::<7>("action-section-move-to-tab-8"),
+    to_tab::<8>("action-section-move-to-tab-9"),
+    to_tab::<9>("action-section-move-to-tab-10"),
+    to_tab::<10>("action-section-move-to-tab-11"),
+    to_tab::<11>("action-section-move-to-tab-12"),
+    Action {
+        id: ActionId::SECTION_HIDE,
+        message: "action-section-hide",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| section_can(s, |s| !s.hidden && s.removable),
+        emits: Emit::Intent(Intent::Section(SectionMove::Hide)),
+    },
+    Action {
+        id: ActionId::SECTION_SHOW,
+        message: "action-section-show",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| section_can(s, |s| s.hidden && s.show),
+        emits: Emit::Intent(Intent::Section(SectionMove::Show)),
+    },
+    // A tool's ⋯'s editing items (decision 91): Reset runs in ⋯ alone, as its header's ↺
+    // ([`ActionId::SECTION_RESET`]); Copy Settings and Paste Settings wait to be built.
+    Action {
+        id: ActionId::SECTION_RESET,
+        message: "action-section-reset",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: never,
+        emits: Emit::Later,
+    },
+    Action {
+        id: ActionId::SECTION_COPY_SETTINGS,
+        message: "action-section-copy-settings",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: never,
+        emits: Emit::Later,
+    },
+    Action {
+        id: ActionId::SECTION_PASTE_SETTINGS,
+        message: "action-section-paste-settings",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: never,
+        emits: Emit::Later,
+    },
+    // No keys: the photo's zoom has them (`docs/gui.md`, The default keyboard map), and the
+    // interface's size, set once, keeps View › Interface Size and Settings.
+    Action {
+        id: ActionId::SCALE_UP,
+        message: "action-scale-up",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| s.scale < *SCALES.end(),
+        emits: Emit::Intent(Intent::ScaleUp),
+    },
+    Action {
+        id: ActionId::SCALE_DOWN,
+        message: "action-scale-down",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| s.scale > *SCALES.start(),
+        emits: Emit::Intent(Intent::ScaleDown),
+    },
+    Action {
+        id: ActionId::SCALE_RESET,
+        message: "action-scale-reset",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.scale != 1.0,
+        emits: Emit::Intent(Intent::ScaleReset),
+    },
+    Action {
+        id: ActionId::NEXT_REGION,
+        message: "action-next-region",
+        keys: &[plain(Key::F6)],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| !s.dialog,
+        emits: Emit::Intent(Intent::NextRegion),
+    },
+    Action {
+        id: ActionId::PREVIOUS_REGION,
+        message: "action-previous-region",
+        keys: &[bind(Modifiers::SHIFT, Key::F6)],
+        scope: Scope::App,
+        trigger: Trigger::Repeat,
+        available: |s| !s.dialog,
+        emits: Emit::Intent(Intent::PreviousRegion),
+    },
+    // F10 opens the menu button's menu on Windows and Linux, as GNOME's apps open theirs
+    // (decision 39). Its name is the menu button's, and the menu it opens never holds it.
+    Action {
+        id: ActionId::MENU,
+        message: "toolbar-menu",
+        keys: &[plain(Key::F10).only(Platforms::NotMac)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| !s.dialog,
+        emits: Emit::Intent(Intent::Menu),
+    },
+    // The Toolbar's own (decision 92), on the main window with no modal dialog over it.
+    Action {
+        id: ActionId::TOOLBAR_LABELS,
+        message: "action-toolbar-labels",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| on_main_window(s) && (!s.modal || s.customising),
+        emits: Emit::Intent(Intent::ToolbarLabels),
+    },
+    Action {
+        id: ActionId::CUSTOMISE_TOOLBAR,
+        message: "action-customise-toolbar",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::CustomiseToolbar),
+    },
+    // The customise menu's own, only while customising (decision 92).
+    Action {
+        id: ActionId::TOOLBAR_MOVE_LEFT,
+        message: "action-toolbar-move-left",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.customising && s.toolbar_place.is_some_and(|(at, _)| at > 0),
+        emits: Emit::Intent(Intent::ToolbarMoveLeft),
+    },
+    Action {
+        id: ActionId::TOOLBAR_MOVE_RIGHT,
+        message: "action-toolbar-move-right",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.customising && s.toolbar_place.is_some_and(|(at, of)| at + 1 < of),
+        emits: Emit::Intent(Intent::ToolbarMoveRight),
+    },
+    Action {
+        id: ActionId::TOOLBAR_REMOVE,
+        message: "action-toolbar-remove",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.customising && s.toolbar_place.is_some(),
+        emits: Emit::Intent(Intent::ToolbarRemove),
+    },
+    Action {
+        id: ActionId::TOOLBAR_DONE,
+        message: "action-toolbar-done",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.customising,
+        emits: Emit::Intent(Intent::ToolbarDone),
+    },
+    // The customise mode's alone (decision 92), while the draft differs from the default or
+    // the file holds a list, unless `--conf` sets the workspace, as a workspace then cannot
+    // be chosen.
+    Action {
+        id: ActionId::RESET_TOOLBAR,
+        message: "action-reset-toolbar",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.customising && s.toolbar_kept && !s.workspace_given && on_main_window(s),
+        emits: Emit::Intent(Intent::ResetToolbar),
+    },
+    // macOS keeps F11 for showing the desktop; its own full-screen keys come first there.
+    Action {
+        id: ActionId::FULL_SCREEN,
+        message: "action-full-screen",
+        keys: &[
+            bind(Modifiers::CTRL.plus(Modifiers::MAC_CMD), Key::F).only(Platforms::Mac),
+            plain(Key::F11),
+        ],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: on_main_window,
+        emits: Emit::Intent(Intent::FullScreen),
+    },
+    // What is open, the folder or the photo, on the main window with no modal dialog over
+    // it. Ctrl+W on Windows and Linux; on the Mac Cmd+W is Close Window's, so Close has
+    // none of its own (`docs/gui.md`, File).
+    Action {
+        id: ActionId::CLOSE,
+        message: "action-close",
+        keys: &[command(Key::W).only(Platforms::NotMac)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.opened && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::Close),
+    },
+    // The key window: a dialog's own, as Settings' on the Mac or a task window, or the main
+    // window, which ends the app as Quit does while it is the one window, and rests under a
+    // modal dialog there, as AppKit's does under a sheet. The Mac's: Windows and Linux
+    // close a window with its caption's close button (`docs/gui.md`, The menu bar).
+    Action {
+        id: ActionId::CLOSE_WINDOW,
+        message: "action-close-window",
+        keys: &[command(Key::W).only(Platforms::Mac)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.dialog_window || !s.modal,
+        emits: Emit::Intent(Intent::CloseWindow),
+    },
+    Action {
+        id: ActionId::QUIT,
+        message: "action-quit",
+        keys: &[command(Key::Q)],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: always,
+        emits: Emit::Intent(Intent::Quit),
+    },
+    // Settings' Restart now, and Try again after a start that did not finish (decision 82):
+    // Quit, then the app again with what is open. No key, and no menu yet.
+    Action {
+        id: ActionId::RESTART,
+        message: "action-restart",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: always,
+        emits: Emit::Intent(Intent::Restart),
+    },
+    Action {
+        id: ActionId::PEEK,
+        message: "action-peek",
+        keys: &[plain(Key::H)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Hold,
+        available: |s| s.photo,
+        emits: Emit::Intent(Intent::Peek),
+    },
+    // The cursors (decision 104; `docs/cursors.md`, Keys): Select on Esc, which a widget
+    // that had the keys keeps ([`State::escape_kept`]); and Pan while A is held, as H's
+    // peek is. Each while a photo is shown.
+    Action {
+        id: ActionId::CURSOR_SELECT,
+        message: "cursor-select",
+        keys: &[plain(Key::Escape)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: cursor_available,
+        emits: Emit::Intent(Intent::Cursor(crate::cursors::Cursor::SELECT)),
+    },
+    Action {
+        id: ActionId::CURSOR_PAN,
+        message: "cursor-pan",
+        keys: &[plain(Key::A)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Hold,
+        available: cursor_available,
+        emits: Emit::Intent(Intent::Cursor(crate::cursors::Cursor::PAN)),
+    },
+    Action {
+        id: ActionId::NEXT_PHOTO,
+        message: "action-next-photo",
+        keys: &[plain(Key::Space), plain(Key::ArrowRight)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Repeat,
+        available: |s| s.next && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::Step { next: true }),
+    },
+    rate(
+        ActionId::RATING[0],
+        "action-rating-0",
+        &[plain(Key::Num0)],
+        Rate::Stars(0),
+    ),
+    rate(
+        ActionId::RATING[1],
+        "action-rating-1",
+        &[plain(Key::Num1)],
+        Rate::Stars(1),
+    ),
+    rate(
+        ActionId::RATING[2],
+        "action-rating-2",
+        &[plain(Key::Num2)],
+        Rate::Stars(2),
+    ),
+    rate(
+        ActionId::RATING[3],
+        "action-rating-3",
+        &[plain(Key::Num3)],
+        Rate::Stars(3),
+    ),
+    rate(
+        ActionId::RATING[4],
+        "action-rating-4",
+        &[plain(Key::Num4)],
+        Rate::Stars(4),
+    ),
+    rate(
+        ActionId::RATING[5],
+        "action-rating-5",
+        &[plain(Key::Num5)],
+        Rate::Stars(5),
+    ),
+    rate(
+        ActionId::REJECT,
+        "action-reject",
+        &[plain(Key::R)],
+        Rate::Reject,
+    ),
+    rate(
+        ActionId::LABEL[0],
+        "action-label-red",
+        &[plain(Key::F1)],
+        Rate::Label(0),
+    ),
+    rate(
+        ActionId::LABEL[1],
+        "action-label-yellow",
+        &[plain(Key::F2)],
+        Rate::Label(1),
+    ),
+    rate(
+        ActionId::LABEL[2],
+        "action-label-green",
+        &[plain(Key::F3)],
+        Rate::Label(2),
+    ),
+    rate(
+        ActionId::LABEL[3],
+        "action-label-blue",
+        &[plain(Key::F4)],
+        Rate::Label(3),
+    ),
+    rate(
+        ActionId::LABEL[4],
+        "action-label-purple",
+        &[plain(Key::F5)],
+        Rate::Label(4),
+    ),
+    Action {
+        id: ActionId::LABEL_CLEAR,
+        message: "action-label-clear",
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: rateable,
+        emits: Emit::Intent(Intent::Rate(Rate::ClearLabels)),
+    },
+    Action {
+        id: ActionId::PREVIOUS_PHOTO,
+        message: "action-previous-photo",
+        keys: &[plain(Key::Backspace), plain(Key::ArrowLeft)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Repeat,
+        available: |s| s.previous && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::Step { next: false }),
+    },
+    // The photo's zoom (`docs/gui.md`, The zoom), on a live photo: every scale of the zoom
+    // menu, and the steps in order of scale. Ctrl+= first: on most keyboards + needs
+    // Shift, and Ctrl++ matches with it held, unless Ctrl+Shift+= names it exactly.
+    zoom(
+        ActionId::ZOOM_IN,
+        "action-zoom-in",
+        &[command(Key::Equals), command(Key::Plus)],
+        Trigger::Repeat,
+        |s| zooms(s) && s.zoom_in,
+        Emit::Intent(Intent::Zoom(ZoomStep::In)),
+    ),
+    zoom(
+        ActionId::ZOOM_OUT,
+        "action-zoom-out",
+        &[command(Key::Minus)],
+        Trigger::Repeat,
+        |s| zooms(s) && s.zoom_out,
+        Emit::Intent(Intent::Zoom(ZoomStep::Out)),
+    ),
+    zoom(
+        ActionId::ZOOM_FIT,
+        "action-zoom-fit",
+        &[command(Key::Num0)],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::Fit)),
+    ),
+    zoom(
+        ActionId::ZOOM_100,
+        "action-zoom-100",
+        &[plain(Key::Z)],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::Hundred)),
+    ),
+    zoom(
+        ActionId::ZOOM_SMALL,
+        "action-zoom-small",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Small))),
+    ),
+    zoom(
+        ActionId::ZOOM_FILL,
+        "action-zoom-fill",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Fill))),
+    ),
+    zoom(
+        ActionId::ZOOM_50,
+        "action-zoom-50",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Factor(0.5)))),
+    ),
+    zoom(
+        ActionId::ZOOM_200,
+        "action-zoom-200",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Factor(2.0)))),
+    ),
+    zoom(
+        ActionId::ZOOM_400,
+        "action-zoom-400",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Factor(4.0)))),
+    ),
+    zoom(
+        ActionId::ZOOM_800,
+        "action-zoom-800",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Factor(8.0)))),
+    ),
+    zoom(
+        ActionId::ZOOM_1600,
+        "action-zoom-1600",
+        &[],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::To(Scale::Factor(16.0)))),
+    ),
+    // With Shift, every photo shown together; with one, as the plain ones.
+    zoom(
+        ActionId::ZOOM_IN_ALL,
+        "action-zoom-in-all",
+        &[command_shift(Key::Equals)],
+        Trigger::Repeat,
+        |s| zooms(s) && s.zoom_in,
+        Emit::Intent(Intent::Zoom(ZoomStep::In)),
+    ),
+    zoom(
+        ActionId::ZOOM_OUT_ALL,
+        "action-zoom-out-all",
+        &[command_shift(Key::Minus)],
+        Trigger::Repeat,
+        |s| zooms(s) && s.zoom_out,
+        Emit::Intent(Intent::Zoom(ZoomStep::Out)),
+    ),
+    zoom(
+        ActionId::ZOOM_FIT_ALL,
+        "action-zoom-fit-all",
+        &[command_shift(Key::Num0)],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::Fit)),
+    ),
+    zoom(
+        ActionId::ZOOM_100_ALL,
+        "action-zoom-100-all",
+        &[bind(Modifiers::SHIFT, Key::Z)],
+        Trigger::Press,
+        zooms,
+        Emit::Intent(Intent::Zoom(ZoomStep::Hundred)),
+    ),
+    // Alt with the arrows move a zoomed photo's view, Shift a whole view at a time
+    // (`docs/gui.md`, Panning); the arrows alone stay Next and Previous Photo.
+    pan(
+        ActionId::PAN_LEFT,
+        "action-pan-left",
+        &[bind(Modifiers::ALT, Key::ArrowLeft)],
+        Direction::Left,
+        false,
+    ),
+    pan(
+        ActionId::PAN_RIGHT,
+        "action-pan-right",
+        &[bind(Modifiers::ALT, Key::ArrowRight)],
+        Direction::Right,
+        false,
+    ),
+    pan(
+        ActionId::PAN_UP,
+        "action-pan-up",
+        &[bind(Modifiers::ALT, Key::ArrowUp)],
+        Direction::Up,
+        false,
+    ),
+    pan(
+        ActionId::PAN_DOWN,
+        "action-pan-down",
+        &[bind(Modifiers::ALT, Key::ArrowDown)],
+        Direction::Down,
+        false,
+    ),
+    pan(
+        ActionId::PAN_PAGE_LEFT,
+        "action-pan-page-left",
+        &[bind(PAN_PAGE, Key::ArrowLeft)],
+        Direction::Left,
+        true,
+    ),
+    pan(
+        ActionId::PAN_PAGE_RIGHT,
+        "action-pan-page-right",
+        &[bind(PAN_PAGE, Key::ArrowRight)],
+        Direction::Right,
+        true,
+    ),
+    pan(
+        ActionId::PAN_PAGE_UP,
+        "action-pan-page-up",
+        &[bind(PAN_PAGE, Key::ArrowUp)],
+        Direction::Up,
+        true,
+    ),
+    pan(
+        ActionId::PAN_PAGE_DOWN,
+        "action-pan-page-down",
+        &[bind(PAN_PAGE, Key::ArrowDown)],
+        Direction::Down,
+        true,
+    ),
+    // The browser bar's menus and View's Sort By and Thumbnail Size (`docs/gui.md`, The
+    // browser bar); no keys by default, so + and − stay free. Rating comes with the
+    // ratings.
+    browser_bar(
+        ActionId::SORT[0],
+        "action-sort-capture-time",
+        BrowserBarAction::Sort(SortKey::CaptureTime),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::SORT[1],
+        "action-sort-file-name",
+        BrowserBarAction::Sort(SortKey::FileName),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::SORT[2],
+        "action-sort-edited",
+        BrowserBarAction::Sort(SortKey::Edited),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::SORT[3],
+        "action-sort-rating",
+        BrowserBarAction::Sort(SortKey::Rating),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::SORT_ASCENDING,
+        "action-sort-ascending",
+        BrowserBarAction::Descending(false),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::SORT_DESCENDING,
+        "action-sort-descending",
+        BrowserBarAction::Descending(true),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::THUMBNAILS[0],
+        "action-thumbnails-small",
+        BrowserBarAction::Size(ThumbnailSize::Small),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::THUMBNAILS[1],
+        "action-thumbnails-medium",
+        BrowserBarAction::Size(ThumbnailSize::Medium),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::THUMBNAILS[2],
+        "action-thumbnails-large",
+        BrowserBarAction::Size(ThumbnailSize::Large),
+        browser_shown,
+    ),
+    browser_bar(
+        ActionId::THUMBNAILS[3],
+        "action-thumbnails-extra-large",
+        BrowserBarAction::Size(ThumbnailSize::ExtraLarge),
+        browser_shown,
+    ),
+    // The browser bar's Labels, a toggle shown checked while the captions show.
+    browser_bar(
+        ActionId::SHOW_LABELS,
+        "action-show-labels",
+        BrowserBarAction::Labels,
+        browser_shown,
+    ),
+    // Where the Browser goes, in every state: the browser bar's options menu opens with
+    // nothing shown too.
+    browser_bar(
+        ActionId::BROWSER_POSITION[0],
+        "action-browser-position-left",
+        BrowserBarAction::Position(BrowserPosition::Left),
+        browser_anywhere,
+    ),
+    browser_bar(
+        ActionId::BROWSER_POSITION[1],
+        "action-browser-position-right",
+        BrowserBarAction::Position(BrowserPosition::Right),
+        browser_anywhere,
+    ),
+    browser_bar(
+        ActionId::BROWSER_POSITION[2],
+        "action-browser-position-bottom",
+        BrowserBarAction::Position(BrowserPosition::Bottom),
+        browser_anywhere,
+    ),
+    // Where the Tools panel goes, in every state, as the Browser.
+    tools_panel_position(
+        ActionId::TOOLS_PANEL_POSITION[0],
+        "action-tools-panel-position-left",
+        ToolsPanelPosition::Left,
+    ),
+    tools_panel_position(
+        ActionId::TOOLS_PANEL_POSITION[1],
+        "action-tools-panel-position-right",
+        ToolsPanelPosition::Right,
+    ),
+    background(
+        ActionId::BACKGROUND[0],
+        "action-background-black",
+        Background::Black,
+    ),
+    background(
+        ActionId::BACKGROUND[1],
+        "action-background-very-dark",
+        Background::VeryDark,
+    ),
+    background(
+        ActionId::BACKGROUND[2],
+        "action-background-dark",
+        Background::Dark,
+    ),
+    background(
+        ActionId::BACKGROUND[3],
+        "action-background-medium",
+        Background::Medium,
+    ),
+    background(
+        ActionId::BACKGROUND[4],
+        "action-background-light",
+        Background::Light,
+    ),
+    background(
+        ActionId::BACKGROUND[5],
+        "action-background-white",
+        Background::White,
+    ),
+    // View › Guides: Guides on G, darktable's key, then the types and the flips.
+    Action {
+        id: ActionId::GUIDES,
+        message: "action-guides",
+        keys: &[plain(Key::G)],
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: guided,
+        emits: Emit::Intent(Intent::Guides),
+    },
+    guide_type(ActionId::GUIDE_TYPES[0], "action-guides-grid", Guide::Grid),
+    guide_type(
+        ActionId::GUIDE_TYPES[1],
+        "action-guides-rules-of-thirds",
+        Guide::RulesOfThirds,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[2],
+        "action-guides-metering",
+        Guide::Metering,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[3],
+        "action-guides-perspective",
+        Guide::Perspective,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[4],
+        "action-guides-diagonal-method",
+        Guide::DiagonalMethod,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[5],
+        "action-guides-harmonious-triangles",
+        Guide::HarmoniousTriangles,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[6],
+        "action-guides-golden-sections",
+        Guide::GoldenSections,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[7],
+        "action-guides-golden-spiral",
+        Guide::GoldenSpiral,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[8],
+        "action-guides-golden-spiral-sections",
+        Guide::GoldenSpiralSections,
+    ),
+    guide_type(
+        ActionId::GUIDE_TYPES[9],
+        "action-guides-golden-mean",
+        Guide::GoldenMean,
+    ),
+    guide_flip(
+        ActionId::GUIDE_FLIPS[0],
+        "action-guides-flip-none",
+        GuideFlip::None,
+    ),
+    guide_flip(
+        ActionId::GUIDE_FLIPS[1],
+        "action-guides-flip-horizontally",
+        GuideFlip::Horizontally,
+    ),
+    guide_flip(
+        ActionId::GUIDE_FLIPS[2],
+        "action-guides-flip-vertically",
+        GuideFlip::Vertically,
+    ),
+    guide_flip(
+        ActionId::GUIDE_FLIPS[3],
+        "action-guides-flip-both",
+        GuideFlip::Both,
+    ),
+];
+
+/// The icons the registry gives the app's own actions, those that belong to no tool, each
+/// of which it makes a candidate for the Toolbar (decision 92; `toolbar::placeable`), in
+/// the order the Toolbar's set lists them. An action that belongs to a tool takes the icon
+/// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
+/// tool offers it. The rating's and the colour labels' actions are not: the caption, the
+/// Browser's cells, the keys and the menus reach them (decision 110).
+pub const ICONS: [(ActionId, Icon); 11] = [
+    (ActionId::IMPORT, Icon::Import),
+    (ActionId::GUIDES, Icon::Guides),
+    (ActionId::OPEN, Icon::Photo),
+    (ActionId::OPEN_FOLDER, Icon::ChooseFolder),
+    (ActionId::SETTINGS, Icon::Settings),
+    (ActionId::FULL_SCREEN, Icon::Maximise),
+    (ActionId::ZOOM_100, Icon::ZoomIn),
+    (ActionId::ZOOM_FIT, Icon::ZoomOut),
+    (ActionId::SHOW_JOBS, Icon::Process),
+    (ActionId::NEXT_PHOTO, Icon::Chevron),
+    (ActionId::PREVIOUS_PHOTO, Icon::Back),
+];
+
+/// The action `id`, if the registry has it: one of [`ACTIONS`], a tool's
+/// ([`tool_actions`]) or a workspace's ([`workspace_actions`]).
+pub fn action(id: ActionId) -> Option<&'static Action> {
+    all().find(|a| a.id == id)
+}
+
+/// The action whose id reads `id`, if the registry has it, as settings and menus name one.
+pub fn named(id: &str) -> Option<&'static Action> {
+    all().find(|a| a.id.0 == id)
+}
+
+/// Every action: [`ACTIONS`], then the tools' own ([`tool_actions`]), then those turning
+/// each tool not always on on or off ([`enable_actions`]), then the tools' cursors'
+/// ([`cursor_actions`]), then the workspaces' ([`workspace_actions`]).
+pub fn all() -> impl Iterator<Item = &'static Action> {
+    ACTIONS
+        .iter()
+        .chain(tool_actions())
+        .chain(enable_actions())
+        .chain(cursor_actions())
+        .chain(workspace_actions())
+}
+
+/// The built-in tools' own actions as registry actions (decision 91), made once as the
+/// app starts from their definitions: one for each [`apertrust_tools::End::Action`] at a row's end,
+/// `tool-<tool>-<action>`, its words the action's full name
+/// (`tool-<tool>-action-<action>-full`), no default keys, in the view's scope. One that
+/// runs, as a button, runs as pressing it does ([`Intent::ToolAction`]), while the photo
+/// takes edits and no modal dialog is open; an unported one, which the panel draws
+/// disabled until what it runs is built, is listed and never runs.
+pub fn tool_actions() -> &'static [Action] {
+    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| {
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let mut made = Vec::new();
+        for tool in apertrust_tools::TOOLS {
+            let definition = tool.definition();
+            for (action, button) in own_actions(definition) {
+                let [_, full, _] = apertrust_tools::messages::action(definition.tool.id, action);
+                let emits = match button {
+                    true => Emit::Intent(Intent::ToolAction {
+                        tool: definition.tool.id,
+                        action,
+                    }),
+                    false => Emit::Later,
+                };
+                made.push(Action {
+                    id: ActionId(leak(format!("tool-{}-{action}", definition.tool.id))),
+                    message: leak(full),
+                    keys: &[],
+                    scope: Scope::View(View::Edit),
+                    trigger: Trigger::Press,
+                    available: tool_action_available,
+                    emits,
+                });
+            }
+        }
+        made
+    })
+}
+
+/// A tool's own actions, in its panel's order, each with whether it runs, not unported: a
+/// menu's items in their button's place, the button running nothing (decision 107).
+fn own_actions(definition: &'static ProcessingDefinition) -> Vec<(&'static str, bool)> {
+    (definition.own_actions().into_iter())
+        .map(|(id, unported)| (id, !unported))
+        .collect()
+}
+
+/// Whether a tool's button can run: the photo takes edits, live and not open for viewing
+/// only, on the main window, with no modal dialog over it, as its button is enabled.
+fn tool_action_available(state: &State) -> bool {
+    state.editable && on_main_window(state) && no_modal_dialog(state)
+}
+
+/// Whether the tool's own action `id` is one its tool's rule allows now
+/// ([`State::tool_actions`]).
+fn tool_action_allowed(id: ActionId, state: &State) -> bool {
+    let at = tool_actions().iter().position(|action| action.id == id);
+    at.is_some_and(|at| state.tool_actions & (1 << at) != 0)
+}
+
+/// [`State::tool_actions`] for the tools' states `tools`: each tool's own action whose
+/// tool reports it available, with its pending changes shown (decision 107).
+pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
+    let mut bits = 0;
+    for (at, action) in tool_actions().iter().enumerate() {
+        let Emit::Intent(Intent::ToolAction { tool, action }) = action.emits else {
+            continue;
+        };
+        let state = tools.iter().find(|state| state.tool == tool);
+        let reported = state.and_then(|state| state.actions.iter().find(|a| a.id == action));
+        if reported.is_some_and(|reported| reported.available) {
+            bits |= 1 << at;
+        }
+    }
+    bits
+}
+
+/// The actions turning each tool that is not always on, switched or on by default, on or
+/// off (decision 115), made once as the app starts from their definitions: `tool-<tool>-enable`, its words its id's message
+/// ("Turn Vignetting on or off"), no default keys, in the view's scope. Each turns its tool
+/// on with the values it kept, or off keeping them, as the header's rocker does
+/// ([`Intent::Enable`]), while the photo takes edits and no modal dialog is open. An
+/// always-on tool, whose rocker is fixed, has none.
+pub fn enable_actions() -> &'static [Action] {
+    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| {
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        (apertrust_tools::TOOLS.iter())
+            .map(|tool| tool.definition())
+            .filter(|definition| !definition.always_on)
+            .map(|definition| {
+                let id = leak(apertrust_tools::messages::enable(definition.tool.id));
+                Action {
+                    id: ActionId(id),
+                    message: id,
+                    keys: &[],
+                    scope: Scope::View(View::Edit),
+                    trigger: Trigger::Press,
+                    available: tool_action_available,
+                    emits: Emit::Intent(Intent::Enable(definition.tool.id)),
+                }
+            })
+            .collect()
+    })
+}
+
+/// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
+/// made once as the app starts from their declarations: `tool-<tool>-cursor-<cursor>`, its
+/// words the cursor's name, its key the cursor's own where it declares one, as White
+/// balance's K, in the view's scope. Each chooses its cursor while a photo is shown, as
+/// its face in the well does.
+pub fn cursor_actions() -> &'static [Action] {
+    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
+    MADE.get_or_init(|| {
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let mut made = Vec::new();
+        for entry in crate::cursors::registry().entries() {
+            let crate::cursors::Owner::Tool(tool) = entry.cursor.owner else {
+                continue;
+            };
+            let id = apertrust_tools::messages::cursor(tool, entry.cursor.id);
+            let keys: Vec<Binding> = (entry.def.key.and_then(Shortcut::parse))
+                .map(|shortcut| Binding {
+                    shortcut,
+                    on: Platforms::All,
+                })
+                .into_iter()
+                .collect();
+            let id = leak(id);
+            made.push(Action {
+                id: ActionId(id),
+                message: id,
+                keys: Box::leak(keys.into_boxed_slice()),
+                scope: Scope::View(View::Edit),
+                trigger: Trigger::Press,
+                available: cursor_available,
+                emits: Emit::Intent(Intent::Cursor(entry.cursor)),
+            });
+        }
+        made
+    })
+}
+
+/// A tool's picker cursor's action: `tool-<tool>-cursor-<cursor>`, as made by
+/// [`cursor_actions`].
+pub fn cursor_action(cursor: crate::cursors::Cursor) -> ActionId {
+    let crate::cursors::Owner::Tool(tool) = cursor.owner else {
+        return ActionId::CURSOR_SELECT;
+    };
+    let id = apertrust_tools::messages::cursor(tool, cursor.id);
+    (cursor_actions().iter())
+        .find(|action| action.id.0 == id)
+        .map_or(ActionId::CURSOR_SELECT, |action| action.id)
+}
+
+/// Whether a cursor can be chosen: a photo shown, on the main window, with no modal dialog
+/// over it, as the well is enabled (`docs/cursors.md`, The well). One that cannot act yet
+/// is chosen all the same, and says why.
+fn cursor_available(state: &State) -> bool {
+    state.photo && on_main_window(state) && no_modal_dialog(state)
+}
+
+/// The workspaces' actions made so far ([`workspace`]), the built-in ones first.
+static WORKSPACES: std::sync::Mutex<Vec<&'static Action>> = std::sync::Mutex::new(Vec::new());
+
+/// [`WORKSPACES`], the built-in workspaces' actions made where none are yet.
+fn workspaces_made() -> std::sync::MutexGuard<'static, Vec<&'static Action>> {
+    let mut made = WORKSPACES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if made.is_empty() {
+        made.extend(crate::layout::builtin_ids().map(made_for));
+    }
+    made
+}
+
+/// The workspaces' actions (decision 96), one for each workspace, `workspace-<id>`: the
+/// built-in ones, Default then Essentials, always, and a person's own once [`workspace`]
+/// has made theirs, as the app does as it starts from the workspaces it reads, before
+/// the keys settings keep are loaded.
+pub fn workspace_actions() -> Vec<&'static Action> {
+    workspaces_made().clone()
+}
+
+/// The action of the workspace `id`, made the first time it is asked for, as the app asks
+/// for each workspace's as it starts, as tools' actions are made (decision 96): the
+/// registry's `workspace-<id>`, no default keys, its words a built-in's message,
+/// `workspace-<id>`, and for a person's own, which View › Workspace names by its file, the
+/// submenu's, `menu-workspace`. It runs on the main window with no modal dialog over it,
+/// unless `--conf` sets the workspace for this run.
+pub fn workspace(id: &str) -> ActionId {
+    let wanted = format!("workspace-{id}");
+    let mut made = workspaces_made();
+    if let Some(action) = made.iter().find(|a| a.id.0 == wanted) {
+        return action.id;
+    }
+    let action = made_for(id);
+    made.push(action);
+    action.id
+}
+
+/// Whether a workspace can be chosen: on the main window, with no modal dialog over it,
+/// unless `--conf` sets the workspace for this run.
+fn workspace_available(state: &State) -> bool {
+    !state.workspace_given && on_main_window(state) && no_modal_dialog(state)
+}
+
+/// The workspace `id`'s action, made for the run.
+fn made_for(id: &str) -> &'static Action {
+    let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    let action_id = leak(format!("workspace-{id}"));
+    let builtin = crate::layout::builtin_ids().any(|built| built == id);
+    Box::leak(Box::new(Action {
+        id: ActionId(action_id),
+        message: if builtin { action_id } else { "menu-workspace" },
+        keys: &[],
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: workspace_available,
+        emits: Emit::Intent(Intent::Workspace(leak(id.to_owned()))),
+    }))
+}
+
+#[cfg(test)]
+mod tests;
