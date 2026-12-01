@@ -2069,7 +2069,7 @@ impl Engine {
                 }
             }
             if open.edit.unapplied.len() != was {
-                open.unsaved = true;
+                open.sidecar.unsaved = true;
                 effect.render = true;
                 if is_step {
                     effect.wrote.extend(resets.iter().cloned());
@@ -2083,7 +2083,7 @@ impl Engine {
         {
             open.history.reset_styles();
             // Emptying the list is a change to save, though the edit is as it was.
-            open.unsaved |= !open.history.styles().is_empty();
+            open.sidecar.unsaved |= !open.history.styles().is_empty();
         }
         if let Some(open) = &mut self.open {
             match (&applied, writes) {
@@ -2201,7 +2201,7 @@ impl Engine {
         let kept = (
             open.edit.clone(),
             open.held.clone(),
-            open.unsaved,
+            open.sidecar.unsaved,
             open.memories.clone(),
         );
         let mut render = false;
@@ -2223,7 +2223,7 @@ impl Engine {
                 }
                 Err(error) => {
                     if let Some(open) = &mut self.open {
-                        (open.edit, open.held, open.unsaved, open.memories) = kept;
+                        (open.edit, open.held, open.sidecar.unsaved, open.memories) = kept;
                     }
                     let error = Box::new(error);
                     return Err(SessionError::InStep { index, error });
@@ -2245,15 +2245,15 @@ impl Engine {
             return Ok(Effect::default());
         };
         let edit = pending(open);
-        let before = fields::beside(open.file.copies.first());
-        let copy = fields::copy_mut(&mut open.file);
+        let before = fields::beside(open.sidecar.file.copies.first());
+        let copy = fields::copy_mut(&mut open.sidecar.file);
         let moved = if redo {
             open.history.redo_in(&edit, copy)
         } else {
             open.history.undo_in(&edit, copy)
         };
         // A field put back is written as a change of its own, though the log stays as it is.
-        open.fields_unsaved |= fields::beside(open.file.copies.first()) != before;
+        open.sidecar.fields_unsaved |= fields::beside(open.sidecar.file.copies.first()) != before;
         Ok(moved_to(open, moved, &self.tools))
     }
 
@@ -2392,7 +2392,7 @@ fn moved_to(open: &mut Open, moved: Option<Edit>, tools: &[&dyn ProcessingTool])
     open.remember(tools, Moment::Redrawn, None);
     open.held.prune(&open.edit);
     // The end is saved; a log of default steps never written is not ([`PhotoHistory::unwritten`]).
-    open.unsaved = true;
+    open.sidecar.unsaved = true;
     Effect {
         render: changed,
         save: true,

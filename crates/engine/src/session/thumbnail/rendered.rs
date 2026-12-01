@@ -286,18 +286,24 @@ impl Engine {
     /// edited, at the defaults.
     fn thumbnail_saved(&self, leaving: bool) -> Option<(PathBuf, [u8; 32], Option<Instant>)> {
         let open = self.open.as_ref()?;
-        if self.cache.is_none() || open.input.is_none() || open.view_only.is_some() || open.unsaved
+        if self.cache.is_none()
+            || open.input.is_none()
+            || open.view_only.is_some()
+            || open.sidecar.unsaved
         {
             return None;
         }
-        let path = open.sidecar.with_extension("");
+        let path = open.sidecar.path.with_extension("");
         // Never edited, at the defaults: rendered once shown a dwell from its first frame
         // drawn, never before, and none as it leaves.
         let unedited = |path, hash| {
             let due = open.shown_at.map(|at| at + UNEDITED_SETTLE);
             (!leaving).then_some((path, hash, due))
         };
-        if let Some((hash, at)) = self.writer.saved_for(&open.sidecar, open.thumbnail_through) {
+        if let Some((hash, at)) = self
+            .writer
+            .saved_for(&open.sidecar.path, open.thumbnail_through)
+        {
             // A held save, as a cancelled gesture leaves a photo never edited, of the bytes
             // it opened with or of no sidecar: still never edited.
             if open.unedited {
@@ -321,7 +327,7 @@ impl Engine {
         let hash = open.thumbnail_hash?;
         // Handed over and not yet acknowledged: the writer's read barrier checks the bytes
         // before the GPU starts.
-        (leaving && !self.writer.failed(&open.sidecar)).then_some((path, hash, None))
+        (leaving && !self.writer.failed(&open.sidecar.path)).then_some((path, hash, None))
     }
 
     /// How long the engine thread may wait for commands before the live photo's thumbnail
@@ -361,7 +367,7 @@ impl Engine {
             // A photo never edited leaves with nothing started, and nothing to try again; a
             // still of it under way is hurried as it departs.
             if leaving && let Some(open) = &self.open {
-                let path = open.sidecar.with_extension("");
+                let path = open.sidecar.path.with_extension("");
                 self.thumbnails.rendered.not_before.remove(&path);
             }
             return;
@@ -621,7 +627,7 @@ impl Engine {
             fingerprints: Arc::clone(&self.fingerprints),
             hash,
             canonical,
-            snapshots: self.writer.read(vec![open.sidecar.clone()]),
+            snapshots: self.writer.read(vec![open.sidecar.path.clone()]),
             upkeep,
             asked: Arc::clone(&state.asked),
             done: Arc::clone(&state.done),
@@ -843,8 +849,8 @@ impl Render {
 /// file read with none; none for a photo never edited, nor for a file read with none and
 /// only held since, which nothing has written.
 fn saved_copy(open: &Open) -> Option<String> {
-    let first = open.file.copies.first().map(|copy| copy.id.clone());
-    match open.written {
+    let first = open.sidecar.file.copies.first().map(|copy| copy.id.clone());
+    match open.sidecar.written {
         true => Some(first.unwrap_or_else(|| FIRST_COPY.to_owned())),
         false => first,
     }

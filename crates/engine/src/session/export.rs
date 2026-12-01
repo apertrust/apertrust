@@ -91,16 +91,18 @@ impl Engine {
     pub(super) fn live_among(&self, photos: &[PathBuf]) -> Option<Live> {
         let open = self.open.as_ref()?;
         let input = open.input.clone()?;
-        let exported = photos.iter().any(|p| sidecar::path_for(p) == open.sidecar);
+        let exported = photos
+            .iter()
+            .any(|p| sidecar::path_for(p) == open.sidecar.path);
         exported.then(|| Live {
-            sidecar: open.sidecar.clone(),
+            sidecar: open.sidecar.path.clone(),
             edit: open.saved_edit(),
             newer: open.view_only.is_some(),
             image: open.image.clone(),
             input,
             shot: open.shot.clone(),
-            copy: crate::names::CopyFields::of(&open.file),
-            unsaved: open.unsaved,
+            copy: crate::names::CopyFields::of(&open.sidecar.file),
+            unsaved: open.sidecar.unsaved,
         })
     }
 

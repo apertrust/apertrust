@@ -18,14 +18,70 @@
 //! Behaviour): each completed change handed to the writer, a change never completed saved
 //! as the photo closes, and a sidecar another program wrote meanwhile taken in.
 
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use apertrust_library::fields::FieldEntry;
 use apertrust_library::ops as library;
 use apertrust_tools::Moment;
 
 use super::{Engine, Event, SessionError, fields, history, remember};
 use crate::edit::Edit;
-use crate::sidecar;
+use crate::sidecar::{self, Stamp};
+
+/// The open photo's edit file beside it (decisions 17, 47 and 110): where it is, the file
+/// as read, which a write lays the log on, and what is still to write of it.
+pub(super) struct Sidecar {
+    /// The edit's file, beside the photo.
+    pub(super) path: PathBuf,
+    /// The file as text, which a write lays the log on: the photo's name and fingerprint,
+    /// and its copies, the first the log's (version 2, decision 47).
+    pub(super) file: sidecar::Edits,
+    /// Whether the session has handed the writer a write of the file since it was read,
+    /// which [`sidecar::log_xml`] gives a first copy where the file as read had none; a
+    /// held save writes nothing.
+    pub(super) written: bool,
+    /// Whether the edit has changed since it was last handed to the writer.
+    pub(super) unsaved: bool,
+    /// Whether its fields changed since they were last handed to the writer, which writes
+    /// the file though its log of default steps alone is not yet written (decision 110).
+    pub(super) fields_unsaved: bool,
+    /// The stamp of a newer sidecar that could not be read, logged once; each write it
+    /// drops is told.
+    pub(super) unreadable: Option<Option<Stamp>>,
+    /// The sidecar's stamp, its size, modified time and hash, as its open read it, and the
+    /// first copy's fields then: a rating's move whose write landed as the photo opened
+    /// handed over the bytes read, and no field has changed since where they are the same
+    /// ([`Engine::landed_as_opened`]).
+    pub(super) opened: Option<(sidecar::FileStamp, Vec<FieldEntry>)>,
+}
+
+impl Sidecar {
+    /// The sidecar of the photo at `photo` as its open read it, `file`, with its stamp and
+    /// first copy's fields then, `opened`: nothing written of it yet, nor left to write.
+    pub(super) fn read(
+        photo: &Path,
+        file: sidecar::Edits,
+        opened: Option<(sidecar::FileStamp, Vec<FieldEntry>)>,
+    ) -> Sidecar {
+        Sidecar {
+            path: sidecar::path_for(photo),
+            file,
+            written: false,
+            unsaved: false,
+            fields_unsaved: false,
+            unreadable: None,
+            opened,
+        }
+    }
+
+    /// The open copy's fields changed: the file is still to write, its fields with it
+    /// (decision 110).
+    pub(super) fn fields_changed(&mut self) {
+        self.fields_unsaved = true;
+        self.unsaved = true;
+    }
+}
 
 impl Engine {
     /// Whether the open photo's edit differs from what was last written: changed since,
@@ -34,15 +90,15 @@ impl Engine {
     /// Apertrust wrote, whose file stays as it was.
     pub(super) fn needs_save(&self) -> bool {
         self.open.as_ref().is_some_and(|open| {
-            let again = open.unreadable.is_some() || self.writer.failed(&open.sidecar);
-            open.view_only.is_none() && (open.unsaved || again)
+            let again = open.sidecar.unreadable.is_some() || self.writer.failed(&open.sidecar.path);
+            open.view_only.is_none() && (open.sidecar.unsaved || again)
         })
     }
 
     /// Whether the open photo's edit holds a change not yet handed to the writer, as a
     /// gesture's under way: unlike [`Self::needs_save`], not an edit whose last write failed.
     pub(super) fn unsaved(&self) -> bool {
-        (self.open.as_ref()).is_some_and(|open| open.view_only.is_none() && open.unsaved)
+        (self.open.as_ref()).is_some_and(|open| open.view_only.is_none() && open.sidecar.unsaved)
     }
 
     /// Hands the open photo's edit to the writer, unless a newer Apertrust wrote it.
@@ -71,7 +127,7 @@ impl Engine {
             // A change of its fields alone writes the file with no step all the same
             // (decision 110), and leaves the photo unedited.
             let log_held = open.history.unwritten() && !open.history.cleared();
-            let fields = std::mem::take(&mut open.fields_unsaved);
+            let fields = std::mem::take(&mut open.sidecar.fields_unsaved);
             let held = if log_held && !fields {
                 true
             } else {
@@ -85,28 +141,28 @@ impl Engine {
             }
             // darktable's fields go into the first write, each with its clock.
             if !held {
-                fields::stamp_darktable(&mut open.file, || open.history.stamp());
+                fields::stamp_darktable(&mut open.sidecar.file, || open.history.stamp());
             }
             let xml = open.xml(self.operations, &self.tools, &self.build);
-            if !held || self.writer.failed(&open.sidecar) {
+            if !held || self.writer.failed(&open.sidecar.path) {
                 // The edit's hash, the fields left out: a rating renders nothing anew.
                 if !log_held {
                     let hash = library::edit_hash(xml.as_bytes());
                     if open.thumbnail_hash != Some(hash) {
                         self.thumbnails
                             .rendered
-                            .invalidate(&open.sidecar.with_extension(""));
+                            .invalidate(&open.sidecar.path.with_extension(""));
                     }
                     open.thumbnail_hash = Some(hash);
                     open.thumbnail_saved_at = None;
                 }
-                open.written = true;
+                open.sidecar.written = true;
             }
             // The thumbnail waits for the write by the number the writer reports.
             open.thumbnail_through = Some(through);
             let base = open.history.base();
             self.writer
-                .write(open.sidecar.clone(), xml, through, held, base);
+                .write(open.sidecar.path.clone(), xml, through, held, base);
             #[cfg(test)]
             {
                 self.seams.handed += 1;
@@ -115,7 +171,7 @@ impl Engine {
             // step, as a gesture a batch began after completing a change: that is still to
             // write, and so is the edit before a gesture where it is not the log's fold. A
             // clamp or a redraw of the fold alone is never a step, and nothing to write.
-            open.unsaved = !history::as_read_only(open);
+            open.sidecar.unsaved = !history::as_read_only(open);
             if let Some(gesture) = &mut open.gesture {
                 gesture.unsaved = !open.history.holds(&gesture.edit);
             }
@@ -130,7 +186,7 @@ impl Engine {
         let Some(open) = &self.open else {
             return Vec::new();
         };
-        let sidecar = open.sidecar.clone();
+        let sidecar = open.sidecar.path.clone();
         self.writer.flush(Some(&sidecar));
         if self.needs_save() {
             self.save();
@@ -199,14 +255,14 @@ impl Engine {
         let Some(open) = &mut self.open else {
             return events;
         };
-        let Some(snapshot) = self.writer.take_newer(&open.sidecar) else {
+        let Some(snapshot) = self.writer.take_newer(&open.sidecar.path) else {
             return events;
         };
         #[cfg(test)]
         if let Some(taking) = &mut self.seams.taking {
             taking();
         }
-        let name = sidecar::file_name(&open.sidecar).into_owned();
+        let name = sidecar::file_name(&open.sidecar.path).into_owned();
         let (modified, stamp) = (snapshot.changed(), snapshot.stamp());
         let existed = stamp.is_some();
         let loaded = match snapshot.xml() {
@@ -239,24 +295,24 @@ impl Engine {
                 // The writer keeps the stamp it had, so it never writes over this file. Each
                 // write it dropped is answered, so a client waiting for one stops waiting;
                 // the log says it once a file.
-                if open.unreadable != Some(stamp) {
+                if open.sidecar.unreadable != Some(stamp) {
                     tracing::warn!(target: "pipe", "{name} changed and cannot be read, so it is not written over: {error}");
-                    open.unreadable = Some(stamp);
+                    open.sidecar.unreadable = Some(stamp);
                 }
                 // Through what a write handed over now answers: a command whose pick is
                 // still to come is answered by a later one (decision 79).
                 let through = self.pickers.owed_through(self.applied);
                 events.push(Event::Failed(SessionError::NotSaved {
-                    path: open.sidecar.clone(),
+                    path: open.sidecar.path.clone(),
                     through,
                     error: Box::new(error),
                 }));
                 return events;
             }
         };
-        open.unreadable = None;
+        open.sidecar.unreadable = None;
         let base = self.writer.base();
-        let path = open.sidecar.clone();
+        let path = open.sidecar.path.clone();
         if base.covers(loaded.clocks()) && loaded.view_only().is_none() {
             tracing::debug!(target: "pipe", "{name} changed, holding nothing newer: written over");
             self.writer.adopt(&path, stamp, (*base).clone());
@@ -265,7 +321,7 @@ impl Engine {
             if existed {
                 open.take_file(loaded.file);
             }
-            open.unsaved = true;
+            open.sidecar.unsaved = true;
             self.save();
             return events;
         }
@@ -300,7 +356,7 @@ impl Engine {
             open.remember(&self.tools, Moment::Redrawn, None);
             open.view_only = Some(view_only.clone());
             open.gesture = None;
-            open.unsaved = false;
+            open.sidecar.unsaved = false;
             open.photo.view_only = Some(view_only);
             *open.photo.image = open.image.clone();
             let photo = open.photo.clone();
@@ -348,7 +404,7 @@ impl Engine {
             history::as_read(&mut open.edit, &self.tools, &open.image);
             open.remember(&self.tools, Moment::Redrawn, None);
             open.held.prune(&open.edit);
-            open.unsaved = true;
+            open.sidecar.unsaved = true;
         }
         let changed = self.open.as_ref().is_some_and(|open| open.edit != before);
         self.edited_events(&mut events, changed, closing);

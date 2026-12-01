@@ -953,7 +953,7 @@ impl Engine {
         let edited = (open.values(self.operations, &self.tools, self.applied)).edited;
         // Open for viewing only, a newer Apertrust's or a problem's, or with a newer
         // sidecar that cannot be read, it counts as edited.
-        let edited = edited || open.view_only.is_some() || open.unreadable.is_some();
+        let edited = edited || open.view_only.is_some() || open.sidecar.unreadable.is_some();
         self.selection.edited(&open.photo.path, edited);
     }
 
@@ -1050,7 +1050,7 @@ impl Engine {
         }
         // Its fields as it leaves them, for the next summary of several photos.
         if let Some(open) = &self.open {
-            let fields = Arc::new(Fields::of(&open.file.copies));
+            let fields = Arc::new(Fields::of(&open.sidecar.file.copies));
             self.selection.set_fields(&open.photo.path, fields);
         }
         self.selection.closed();
@@ -1083,7 +1083,8 @@ impl Engine {
         });
         match (values, &self.open) {
             (Some(values), Some(open)) => {
-                let edited = values.edited || open.view_only.is_some() || open.unreadable.is_some();
+                let edited =
+                    values.edited || open.view_only.is_some() || open.sidecar.unreadable.is_some();
                 self.selection.edited(&open.photo.path, edited);
             }
             (_, None) => self.selection.closed(),

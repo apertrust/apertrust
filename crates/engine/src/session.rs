@@ -186,7 +186,7 @@ pub use crate::picker::{
 use crate::pipeline;
 use crate::pipeline::{Kernels, Limits, Pipeline};
 pub use crate::scopes::{Graphs, Reading};
-use crate::sidecar::{self, Stamp};
+use crate::sidecar;
 pub use crate::sidecar::{Entry, Parked, ViewOnly, tool_entry, tool_values};
 pub use crate::view::{FramePlace, Placement, View, ViewScale};
 pub use apertrust_library::Rating;
@@ -598,15 +598,8 @@ struct Opening {
 }
 
 struct Open {
-    /// The edit's file, beside the photo.
-    sidecar: PathBuf,
-    /// The file as text, which a write lays the log on: the photo's name and fingerprint,
-    /// and its copies, the first the log's (version 2, decision 47).
-    file: sidecar::Edits,
-    /// Whether the session has handed the writer a write of the file since it was read,
-    /// which [`sidecar::log_xml`] gives a first copy where the file as read had none; a
-    /// held save writes nothing.
-    written: bool,
+    /// The edit's file beside the photo, and what is still to write of it.
+    sidecar: save::Sidecar,
     thumbnail_hash: Option<[u8; 32]>,
     thumbnail_saved_at: Option<Instant>,
     thumbnail_through: Option<u64>,
@@ -648,22 +641,6 @@ struct Open {
     view_only: Option<ViewOnly>,
     /// What `Opened` said of it, sent again should it turn view-only.
     photo: Photo,
-    /// The stamp of a newer sidecar that could not be read, logged once; each write it
-    /// drops is told.
-    unreadable: Option<Option<Stamp>>,
-    /// The sidecar's stamp, its size, modified time and hash, as its open read it, and the
-    /// first copy's fields then: a rating's move whose write landed as the photo opened
-    /// handed over the bytes read, and no field has changed since where they are the same
-    /// ([`Engine::landed_as_opened`]).
-    opened: Option<(
-        sidecar::FileStamp,
-        Vec<apertrust_library::fields::FieldEntry>,
-    )>,
-    /// Whether the edit has changed since it was last handed to the writer.
-    unsaved: bool,
-    /// Whether its fields changed since they were last handed to the writer, which writes
-    /// the file though its log of default steps alone is not yet written (decision 110).
-    fields_unsaved: bool,
     /// The tools whose binding failed at the last render, each reported once.
     failing: BTreeSet<&'static str>,
     /// The tools whose preset rows panicked as the values were reported, each warned
@@ -1156,7 +1133,8 @@ impl Engine {
         self.writer.watch(None);
         // A still of it asleep, yielding to the editing now over, wakes to hurry.
         if let Some(open) = &self.open
-            && let Some(job) = (self.thumbnails.rendered).depart(&open.sidecar.with_extension(""))
+            && let Some(job) =
+                (self.thumbnails.rendered).depart(&open.sidecar.path.with_extension(""))
         {
             self.jobs.background.wake_job(job);
         }
@@ -1989,7 +1967,7 @@ impl Engine {
             Command::RetrySave => {
                 // Only an edit whose last write failed is written again.
                 let failed =
-                    (self.open.as_ref()).is_some_and(|open| self.writer.failed(&open.sidecar));
+                    (self.open.as_ref()).is_some_and(|open| self.writer.failed(&open.sidecar.path));
                 return Ok(Effect {
                     render: false,
                     save: failed,
@@ -2136,7 +2114,7 @@ impl Engine {
         open.held.prune(&open.edit);
         changed?;
         let changed = open.edit != before;
-        open.unsaved |= changed;
+        open.sidecar.unsaved |= changed;
         Ok(changed)
     }
 
@@ -2233,7 +2211,7 @@ impl Open {
         build: &str,
     ) -> String {
         let (log, clocks) = (self.history.written(), self.history.clocks());
-        sidecar::log_xml(&self.file, &log, clocks, (operations, tools), build)
+        sidecar::log_xml(&self.sidecar.file, &log, clocks, (operations, tools), build)
     }
 
     /// Follows the gesture under way through `command`, a change to the edit about to
@@ -2252,7 +2230,7 @@ impl Open {
                     note: note.cloned(),
                     edit: self.edit.clone(),
                     held: self.held.clone(),
-                    unsaved: self.unsaved,
+                    unsaved: self.sidecar.unsaved,
                     memories: self.memories.clone(),
                 });
             }
@@ -2268,7 +2246,8 @@ impl Open {
     fn cancel(&mut self, tool: &str) -> Option<bool> {
         let gesture = self.gesture.take_if(|gesture| gesture.tool == tool)?;
         let changed = self.edit != gesture.edit;
-        (self.edit, self.held, self.unsaved) = (gesture.edit, gesture.held, gesture.unsaved);
+        (self.edit, self.held, self.sidecar.unsaved) =
+            (gesture.edit, gesture.held, gesture.unsaved);
         self.memories = gesture.memories;
         Some(changed)
     }

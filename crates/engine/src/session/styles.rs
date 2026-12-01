@@ -259,7 +259,7 @@ impl Engine {
         )?;
         open.held.prune(&open.edit);
         let changed = open.edit != edit;
-        open.unsaved |= changed
+        open.sidecar.unsaved |= changed
             || style.applied.mode() == StyleMode::Replace
             || open.history.styles() != styles.as_slice();
         // darktable's preset and reset run `gui_update` once their parameters are written.
@@ -335,7 +335,7 @@ impl Engine {
             self.remember_redrawn(Some(tool), changed);
         }
         if let Some(open) = &mut self.open {
-            open.unsaved = true;
+            open.sidecar.unsaved = true;
             open.history.leave_styles(styles);
         }
         Ok(Effect {

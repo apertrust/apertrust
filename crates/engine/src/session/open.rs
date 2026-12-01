@@ -59,7 +59,7 @@ use super::values::{listed_options, photo_rows};
 use super::view::viewport_limits;
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
-    SessionError, history, open,
+    SessionError, history, open, save,
 };
 use crate::compute::GpuImage;
 use crate::edit::{self, Edit, Held};
@@ -954,9 +954,7 @@ impl Engine {
         self.writer
             .watch(Some((&sidecar::path_for(&path), stamp, base)));
         self.open = Some(Open {
-            sidecar: sidecar::path_for(&path),
-            file,
-            written: false,
+            sidecar: save::Sidecar::read(&path, file, opened),
             thumbnail_hash: hash,
             thumbnail_saved_at: Some(Instant::now()),
             thumbnail_through: None,
@@ -975,10 +973,6 @@ impl Engine {
             edit,
             view_only,
             photo: photo.clone(),
-            unreadable: None,
-            opened,
-            unsaved: false,
-            fields_unsaved: false,
             failing: BTreeSet::new(),
             presets_failed: BTreeSet::new(),
             readouts_failed: BTreeSet::new(),

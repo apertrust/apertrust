@@ -189,9 +189,11 @@ impl Engine {
         // The open photo's fields as the session holds them, a change not yet written among
         // them.
         if let Some(live) = &self.open {
-            let fields = Arc::new(apertrust_library::fields::Fields::of(&live.file.copies));
+            let fields = Arc::new(apertrust_library::fields::Fields::of(
+                &live.sidecar.file.copies,
+            ));
             for photo in known.iter_mut() {
-                if sidecar::path_for(&photo.path) == live.sidecar {
+                if sidecar::path_for(&photo.path) == live.sidecar.path {
                     photo.fields = Arc::clone(&fields);
                 }
             }

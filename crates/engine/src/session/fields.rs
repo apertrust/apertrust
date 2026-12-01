@@ -235,7 +235,11 @@ pub(super) fn beside(copy: Option<&VirtualCopy>) -> (Vec<FieldEntry>, String) {
 impl Open {
     /// The fields of the copy open.
     pub(super) fn fields(&self) -> &[FieldEntry] {
-        self.file.copies.first().map_or(&[], |copy| &copy.fields)
+        self.sidecar
+            .file
+            .copies
+            .first()
+            .map_or(&[], |copy| &copy.fields)
     }
 
     /// Its rating, as its fields hold it.
@@ -247,20 +251,29 @@ impl Open {
     /// session holds them, and the fields and the copy's name joined with the session's, the
     /// later clock winning each, so a change not yet written is kept.
     pub(super) fn take_file(&mut self, file: Edits) {
-        let ours = self.file.copies.first().cloned();
-        let (photo, fingerprint) = (self.file.photo.take(), self.file.fingerprint.take());
-        self.file = file;
-        self.written = false;
-        self.file.photo = photo;
-        self.file.fingerprint = fingerprint.or(self.file.fingerprint.take());
+        let ours = self.sidecar.file.copies.first().cloned();
+        let (photo, fingerprint) = (
+            self.sidecar.file.photo.take(),
+            self.sidecar.file.fingerprint.take(),
+        );
+        self.sidecar.file = file;
+        self.sidecar.written = false;
+        self.sidecar.file.photo = photo;
+        self.sidecar.file.fingerprint = fingerprint.or(self.sidecar.file.fingerprint.take());
         let Some(ours) = ours else {
             return;
         };
         let joined = library_fields::join(&ours.fields, self.fields());
-        let theirs = self.file.copies.first().cloned().unwrap_or_else(new_copy);
+        let theirs = self
+            .sidecar
+            .file
+            .copies
+            .first()
+            .cloned()
+            .unwrap_or_else(new_copy);
         let (name, name_clock) = library_fields::join_name(&ours, &theirs);
         if joined != theirs.fields || (&name, name_clock) != (&theirs.name, theirs.name_clock) {
-            let copy = copy_mut(&mut self.file);
+            let copy = copy_mut(&mut self.sidecar.file);
             copy.fields = joined;
             (copy.name, copy.name_clock) = (name, name_clock);
         }
@@ -269,12 +282,12 @@ impl Open {
     /// The open copy's fields, its name and place, and the photo's preserved file name, as
     /// [`Event::Metadata`] tells them, through the commands `through`.
     pub(super) fn metadata(&self, through: u64) -> MetadataState {
-        let copy = self.file.copies.first();
+        let copy = self.sidecar.file.copies.first();
         let fields = (self.fields().iter())
             .filter(|entry| !library_fields::is_rating(&entry.field))
             .map(|entry| (entry.field.clone(), entry.value.clone()))
             .collect();
-        let preserved = self.file.preserved_file_name();
+        let preserved = self.sidecar.file.preserved_file_name();
         // Values with no clock are darktable's, not yet written.
         let darktable = copy.is_some_and(|copy| {
             let name = !copy.name.is_empty() && copy.name_clock.is_none();
@@ -287,7 +300,7 @@ impl Open {
             copy: CopyState {
                 name: copy.map(|copy| copy.name.clone()).unwrap_or_default(),
                 number: 1,
-                count: self.file.copies.len().max(1),
+                count: self.sidecar.file.copies.len().max(1),
             },
             preserved_file_name: preserved,
             darktable,
@@ -423,7 +436,7 @@ impl Engine {
         let batch = self.batches.batching;
         let open = self.fields_open()?;
         let clock = open.history.next_clock(batch.map(|batch| batch.wall));
-        let changes = change.apply(first_mut(&mut open.file), clock);
+        let changes = change.apply(first_mut(&mut open.sidecar.file), clock);
         if changes.is_empty() {
             return Ok(false);
         }
@@ -437,8 +450,7 @@ impl Engine {
         let batch = batch.map(|batch| batch.id);
         let record = FieldRecord::new(Changed::Rating(change), changes, clock, batch);
         open.history.rated(record, at);
-        open.fields_unsaved = true;
-        open.unsaved = true;
+        open.sidecar.fields_changed();
         Ok(true)
     }
 
@@ -457,7 +469,7 @@ impl Engine {
     ) -> Result<bool, SessionError> {
         let batch = self.batches.batching;
         let open = self.fields_open()?;
-        let wanted = wanted(open.file.copies.first(), set)?;
+        let wanted = wanted(open.sidecar.file.copies.first(), set)?;
         let change = Changed::Metadata(properties(&wanted));
         Ok(change_fields(open, change, wanted, at, batch))
     }
@@ -467,8 +479,8 @@ impl Engine {
     /// a field.
     pub(super) fn rename_copy(&mut self, name: &str, at: Instant) -> Result<bool, SessionError> {
         let open = self.fields_open()?;
-        let now =
-            (open.file.copies.first()).and_then(|copy| library_fields::value_in(copy, COPY_NAME));
+        let now = (open.sidecar.file.copies.first())
+            .and_then(|copy| library_fields::value_in(copy, COPY_NAME));
         // On one line, a pasted line break a space, as a field that takes none.
         let name = name.lines().collect::<Vec<_>>().join(" ");
         let name = name.trim();
@@ -572,7 +584,7 @@ fn change_fields(
 ) -> bool {
     let clock = open.history.next_clock(batch.map(|batch| batch.wall));
     let batch = batch.map(|batch| batch.id);
-    let changes = set_wanted(copy_mut(&mut open.file), wanted, clock);
+    let changes = set_wanted(copy_mut(&mut open.sidecar.file), wanted, clock);
     if changes.is_empty() {
         return false;
     }
@@ -581,7 +593,6 @@ fn change_fields(
     tracing::debug!(target: "pipe", "set {} of {name}", set.join(", "));
     open.history
         .rated(FieldRecord::new(change, changes, clock, batch), at);
-    open.fields_unsaved = true;
-    open.unsaved = true;
+    open.sidecar.fields_changed();
     true
 }
