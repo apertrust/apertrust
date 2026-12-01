@@ -18,7 +18,7 @@
 
 use super::*;
 use crate::mirror::{reported, show};
-use crate::opening::{choose_folder, fit_view, open_folder, open_listed};
+use crate::opening::{choose_folder, fit_view, open_folder, open_listed, told_apart};
 use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
