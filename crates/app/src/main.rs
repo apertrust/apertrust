@@ -1158,6 +1158,7 @@ impl Shell {
             // holds it as a dialog's own window would: what acts on the window or its photo
             // rests, and Close Window closes the task (decision 114).
             dialog_window: self.inside.is_some(),
+            inside: self.inside.is_some(),
             customising: self.customising.draft.is_some(),
             toolbar_place: (self.customising.draft.as_ref())
                 .and_then(|draft| Some((draft.selected()?, draft.list().len()))),

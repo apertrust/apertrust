@@ -182,11 +182,12 @@ fn press_action<'a>(
                 mac,
             )
         })?;
-    // While a dialog's own window holds the main window, Close's keys close it as Close
-    // Window does: Ctrl+W on Windows and Linux, where Close Window has none of its own,
-    // closes a task inside the main window (decision 114). Close rests there anyway.
+    // While a task inside the main window holds it, Close's keys close the task as Close
+    // Window does: Ctrl+W on Windows and Linux, where Close Window has none of its own
+    // (decision 114). Close rests there anyway. Elsewhere they stay Close's: with nothing
+    // open, on the start window, they rest.
     match found.id {
-        ActionId::CLOSE if state.dialog_window => keys.registry.action(ActionId::CLOSE_WINDOW),
+        ActionId::CLOSE if state.inside => keys.registry.action(ActionId::CLOSE_WINDOW),
         _ => Some(found),
     }
 }
