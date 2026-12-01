@@ -98,73 +98,35 @@ static CONTROLS: [Control; 7] = [
         unit: None,
         unported: false,
     },
-    Control {
-        id: "camera_bias",
-        // A raw's; an image that is not one has no bias to undo (`defaults`).
-        kind: ControlKind::Bool { default: true },
-        unit: None,
-        unported: false,
-    },
-    Control {
-        id: "compensate_hilite_pres",
-        // On, as darktable turns it on for a module's first instance and the operation's
-        // default is; it acts only on a photo whose camera held exposure back.
-        kind: ControlKind::Bool { default: true },
-        unit: None,
-        unported: false,
-    },
-    Control {
-        id: "exposure",
-        // darktable's slider (decision 30): the parameter itself, over its range, ±18 EV,
-        // the step darktable's over its soft range, −3 to +4 EV, which the track spans.
-        // The default is the photo's ([`default_exposure`]); 0 is an image's that is not
-        // a raw.
-        kind: ControlKind::Number {
-            min: -18.0,
-            max: 18.0,
-            step: 0.05,
-            default: 0.0,
-        },
-        unit: Some(Unit::Ev),
-        unported: false,
-    },
+    // A raw's; an image that is not one has no bias to undo (`defaults`).
+    Control::flag("camera_bias", true),
+    // On, as darktable turns it on for a module's first instance and the operation's
+    // default is; it acts only on a photo whose camera held exposure back.
+    Control::flag("compensate_hilite_pres", true),
+    // darktable's slider (decision 30): the parameter itself, over its range, ±18 EV,
+    // the step darktable's over its soft range, −3 to +4 EV, which the track spans.
+    // The default is the photo's ([`default_exposure`]); 0 is an image's that is not
+    // a raw.
+    Control::number("exposure", (-18.0, 18.0), 0.05, 0.0, Some(Unit::Ev)),
     // darktable's ranges and defaults, and the steps its sliders take.
-    Control {
-        id: "deflicker_percentile",
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 100.0,
-            step: 1.0,
-            default: 50.0,
-        },
-        unit: Some(Unit::Percent),
-        unported: false,
-    },
-    Control {
-        id: "deflicker_target_level",
-        kind: ControlKind::Number {
-            min: -18.0,
-            max: 18.0,
-            step: 0.1,
-            default: -4.0,
-        },
-        unit: Some(Unit::Ev),
-        unported: false,
-    },
+    Control::number(
+        "deflicker_percentile",
+        (0.0, 100.0),
+        1.0,
+        50.0,
+        Some(Unit::Percent),
+    ),
+    Control::number(
+        "deflicker_target_level",
+        (-18.0, 18.0),
+        0.1,
+        -4.0,
+        Some(Unit::Ev),
+    ),
     // An offset over the photo's own black (decision 22), over darktable's range, ±1, the
     // track over its soft range, ±0.1 (decision 30). [`BlackLevel`] keeps the black
     // inside darktable's ±1 and below the white the photo renders.
-    Control {
-        id: "black_level",
-        kind: ControlKind::Number {
-            min: -1.0,
-            max: 1.0,
-            step: 0.001,
-            default: 0.0,
-        },
-        unit: None,
-        unported: false,
-    },
+    Control::number("black_level", (-1.0, 1.0), 0.001, 0.0, None),
 ];
 
 /// Picker target, under Exposure in manual mode, in place of darktable's area exposure

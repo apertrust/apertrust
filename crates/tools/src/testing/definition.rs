@@ -52,17 +52,7 @@ pub(crate) const fn button(id: &'static str) -> End {
 }
 
 pub(crate) static CONTROLS: &[Control] = &[
-    Control {
-        id: "exposure",
-        kind: ControlKind::Number {
-            min: -3.0,
-            max: 4.0,
-            step: 0.01,
-            default: 0.0,
-        },
-        unit: Some(Unit::Ev),
-        unported: false,
-    },
+    Control::number("exposure", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
     Control {
         id: "mode",
         kind: ControlKind::Choice {
@@ -73,12 +63,7 @@ pub(crate) static CONTROLS: &[Control] = &[
         unit: None,
         unported: false,
     },
-    Control {
-        id: "preserve",
-        kind: ControlKind::Bool { default: true },
-        unit: None,
-        unported: false,
-    },
+    Control::flag("preserve", true),
     Control {
         id: "curve",
         kind: ControlKind::Points { default: &[] },
@@ -165,19 +150,9 @@ pub(crate) static PAGE_CONTROLS: &[Control] = &[
     },
     number("detail"),
     number("contrast"),
-    Control {
-        id: "smooth",
-        kind: ControlKind::Bool { default: false },
-        unit: None,
-        unported: false,
-    },
+    Control::flag("smooth", false),
     number("radius"),
-    Control {
-        id: "mask",
-        kind: ControlKind::Bool { default: false },
-        unit: None,
-        unported: false,
-    },
+    Control::flag("mask", false),
 ];
 
 pub(crate) const MODE: Row = Row::Choice {

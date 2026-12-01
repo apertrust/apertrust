@@ -88,17 +88,7 @@ pub const TEMPERATURE_TINT: &str = "temperature_tint";
 /// One channel's coefficient: darktable's 0 to 8, stepping by what
 /// `dt_bauhaus_slider_get_step` gives over it, and 1 before the photo is known.
 const fn coefficient(id: &'static str) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 8.0,
-            step: 0.1,
-            default: 1.0,
-        },
-        unit: None,
-        unported: false,
-    }
+    Control::number(id, (0.0, 8.0), 0.1, 1.0, None)
 }
 
 /// The coefficients and their setting, darktable's parameters. A photo's defaults are

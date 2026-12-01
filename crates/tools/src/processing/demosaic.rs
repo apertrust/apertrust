@@ -236,12 +236,7 @@ static CONTROLS: [Control; 12] = [
         unit: None,
         unported: false,
     },
-    Control {
-        id: "cs_enabled",
-        kind: ControlKind::Bool { default: false },
-        unit: None,
-        unported: true,
-    },
+    Control::flag("cs_enabled", false).unported(),
     Control::number("cs_iter", (1.0, 25.0), 1.0, 8.0, None).unported(),
     Control::number("cs_radius", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
     Control::number("cs_thrs", (0.0, 1.0), 0.01, 0.4, None).unported(),

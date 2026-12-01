@@ -77,17 +77,7 @@ const SOFT_MAX: f32 = 16384.0;
 /// an image that is not a raw, the operation's schema's; a raw's comes from the photo
 /// ([`RawBlackWhitePoint::defaults`]).
 const fn level(id: &'static str, default: f32) -> Control {
-    Control {
-        id,
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: MAX_LEVEL,
-            step: 1.0,
-            default,
-        },
-        unit: None,
-        unported: false,
-    }
+    Control::number(id, (0.0, MAX_LEVEL), 1.0, default, None)
 }
 
 /// The controls, in the page's order. Without a camera the levels default to darktable's

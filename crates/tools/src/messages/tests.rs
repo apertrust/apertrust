@@ -101,17 +101,7 @@ fn a_row_with_words_of_its_own_implies_them_once() {
             unit: None,
             unported: false,
         },
-        Control {
-            id: "sigma_r",
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 1.0,
-                step: 0.01,
-                default: 0.5,
-            },
-            unit: None,
-            unported: false,
-        },
+        Control::number("sigma_r", (0.0, 1.0), 0.01, 0.5, None),
     ];
     static ROWS: &[Row] = &[
         Row::Choice {
@@ -185,17 +175,7 @@ fn a_row_with_words_of_its_own_implies_them_once() {
 
 #[test]
 fn a_tool_s_setting_implies_its_words_and_options() {
-    static CONTROLS: &[Control] = &[Control {
-        id: "amount",
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            default: 0.0,
-        },
-        unit: None,
-        unported: false,
-    }];
+    static CONTROLS: &[Control] = &[Control::number("amount", (0.0, 1.0), 0.01, 0.0, None)];
     static CHECKER: ProcessingDefinition = ProcessingDefinition {
         tool: ToolDefinition {
             id: "mixer",
@@ -312,17 +292,7 @@ fn a_tool_s_setting_implies_its_words_and_options() {
 
 #[test]
 fn an_action_implies_its_words() {
-    static CONTROLS: &[Control] = &[Control {
-        id: "white",
-        kind: ControlKind::Number {
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            default: 0.5,
-        },
-        unit: None,
-        unported: false,
-    }];
+    static CONTROLS: &[Control] = &[Control::number("white", (0.0, 1.0), 0.01, 0.5, None)];
     static LEVELS: ProcessingDefinition = ProcessingDefinition {
         tool: ToolDefinition {
             id: "levels",
