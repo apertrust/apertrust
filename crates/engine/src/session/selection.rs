@@ -1012,7 +1012,7 @@ impl Engine {
                 Ok(())
             })
         });
-        self.alone = Some(job);
+        self.folders.alone = Some(job);
     }
 
     /// [`Command::CancelJob`](super::Command::CancelJob): the job cancelled where it can
@@ -1027,9 +1027,9 @@ impl Engine {
             self.batch_cancelled(job);
         }
         if accepted
-            && let Some((reading, ended)) = &self.folder
+            && let Some((reading, ended)) = &self.folders.reading
             && *reading == job
-            && let Some((open, _)) = &self.shown
+            && let Some((open, _)) = &self.folders.shown
             && !ended.swap(true, std::sync::atomic::Ordering::AcqRel)
         {
             self.selection.cancelled(*open);

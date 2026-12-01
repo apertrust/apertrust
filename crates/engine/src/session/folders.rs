@@ -26,7 +26,35 @@ use std::sync::{Arc, mpsc};
 use apertrust_library::ops::{self as library, LibraryCommand, LibraryEvent};
 
 use super::{Engine, Event, Inbox};
-use crate::jobs::{self, Queue};
+use crate::jobs::{self, JobId, Queue};
+
+/// The folder open, or the photos opened alone, and the jobs listing them: what an open or
+/// a close of the library cancels and starts.
+#[derive(Default)]
+pub(super) struct State {
+    /// The job reading the folder last opened, which the next open or a close cancels, and
+    /// whether its last chunk or its failure, or a cancel, came first: whichever does
+    /// stands ([`Engine::cancel_job`]).
+    pub(super) reading: Option<(JobId, Arc<AtomicBool>)>,
+    /// The folder last opened, with its open's number, whose thumbnails are asked for.
+    pub(super) shown: Option<(u64, PathBuf)>,
+    /// The number of the latest open or close, which the thumbnails of photos opened alone
+    /// name; 0 before any.
+    pub(super) latest_library: u64,
+    /// The jobs listing subfolders inside that folder's tree, which the next open or a close
+    /// cancels.
+    pub(super) subfolders: Vec<JobId>,
+    /// The root of the tree whose subfolders are listed: the first folder opened, kept
+    /// while each later open lies inside it, as Collections shows a folder inside its tree,
+    /// so the siblings of the folder last opened can be listed; a close forgets it.
+    pub(super) tree: Option<PathBuf>,
+    /// The job walking that tree for each folder's raw count ([`library::walk`]), which a
+    /// new root or a close cancels, and an open inside the tree leaves running.
+    pub(super) walk: Option<JobId>,
+    /// The job reading the edit states of the photos opened alone, which the next open or
+    /// close cancels.
+    pub(super) alone: Option<JobId>,
+}
 
 impl Engine {
     /// [`Command::Library`], the command numbered [`Self::applied`]. An open cancels the
@@ -35,7 +63,7 @@ impl Engine {
     /// cancellable, its events going out as [`Event::Library`]. A close cancels the reading
     /// and answers at once; photos opened alone close it too, answered by nothing, and are
     /// the selection's collection ([`Self::photos_alone`]). Each cancels the thumbnails and
-    /// subfolders asked for before it. An open outside [`Self::tree`] becomes the tree's
+    /// subfolders asked for before it. An open outside [`State::tree`] becomes the tree's
     /// root, whose whole tree is walked ([`Self::walk_tree`]); the root opened again is
     /// walked again; a folder inside it keeps the tree and its walk.
     ///
@@ -149,23 +177,27 @@ impl Engine {
             LibraryCommand::Close => None,
         };
         self.rendered_thumbnails.clear_asked();
-        if let Some((older, _)) = self.folder.take() {
+        if let Some((older, _)) = self.folders.reading.take() {
             self.jobs.control.cancel(older);
         }
-        if let Some(older) = self.alone.take() {
+        if let Some(older) = self.folders.alone.take() {
             self.jobs.control.cancel(older);
         }
-        for job in self.thumbnails.drain(..).chain(self.subfolders.drain(..)) {
+        for job in self
+            .thumbnails
+            .drain(..)
+            .chain(self.folders.subfolders.drain(..))
+        {
             self.jobs.control.cancel(job);
         }
         let open = self.applied;
-        self.latest_library = open;
+        self.folders.latest_library = open;
         let folder = match source {
             Some(library::Source::Folder(folder)) => folder,
             closing => {
-                self.shown = None;
-                self.tree = None;
-                if let Some(walk) = self.walk.take() {
+                self.folders.shown = None;
+                self.folders.tree = None;
+                if let Some(walk) = self.folders.walk.take() {
                     self.jobs.control.cancel(walk);
                 }
                 if let Some(library::Source::Photos(paths)) = closing {
@@ -178,17 +210,18 @@ impl Engine {
             }
         };
         let path = &folder;
-        self.shown = Some((open, path.clone()));
+        self.folders.shown = Some((open, path.clone()));
         self.selection.folder_opened(open, path);
         // A new root's walk starts once its own photos are listed, or its reading ends
         // otherwise, when the sender goes.
         let (listed, walk) = mpsc::channel::<()>();
-        let new_root = !(self.tree.as_deref()).is_some_and(|root| library::inside(root, path));
+        let new_root =
+            !(self.folders.tree.as_deref()).is_some_and(|root| library::inside(root, path));
         // The root opened again, as a recent or Open Folder… opens it, is walked again,
         // so its counts are fresh; a folder inside it keeps the walk.
-        let again = self.tree.as_deref() == Some(path.as_path());
+        let again = self.folders.tree.as_deref() == Some(path.as_path());
         if new_root || again {
-            self.tree = Some(path.clone());
+            self.folders.tree = Some(path.clone());
             self.walk_tree(open, path.clone(), walk);
         }
         let message = jobs::Message::new("job-folder").with("folder", path.as_path());
@@ -245,7 +278,7 @@ impl Engine {
             })
             .progress(message, true)
         });
-        self.folder = Some((job, ended));
+        self.folders.reading = Some((job, ended));
     }
 
     /// The whole tree under `root`, made the tree's root by the open numbered `open`, walked
@@ -255,7 +288,7 @@ impl Engine {
     /// [`Event::Library`] in that open's number; the walk before it cancelled. It starts once
     /// `listed` says the root's own photos are listed, or its reading has ended.
     fn walk_tree(&mut self, open: u64, root: PathBuf, listed: mpsc::Receiver<()>) {
-        if let Some(older) = self.walk.take() {
+        if let Some(older) = self.folders.walk.take() {
             self.jobs.control.cancel(older);
         }
         let outbox = self.jobs.outbox.clone();
@@ -281,20 +314,22 @@ impl Engine {
                 Ok(())
             })
         });
-        self.walk = Some(job);
+        self.folders.walk = Some(job);
     }
 
     /// [`LibraryCommand::Subfolders`]: `folder`'s subfolders listed by a job on darktable's
     /// `UserBackground` queue, as the open folder's reading is, cancellable, answered as
     /// [`Event::Library`] in the open folder's number; the library refuses a folder outside
-    /// [`Self::tree`], the tree of the folder first opened. Nothing with no folder open.
+    /// [`State::tree`], the tree of the folder first opened. Nothing with no folder open.
     fn subfolders(&mut self, folder: PathBuf) {
-        let (Some((open, _)), Some(root)) = (&self.shown, self.tree.clone()) else {
+        let (Some((open, _)), Some(root)) = (&self.folders.shown, self.folders.tree.clone()) else {
             return;
         };
         let open = *open;
         let control = &self.jobs.control;
-        self.subfolders.retain(|&job| control.state(job).is_some());
+        self.folders
+            .subfolders
+            .retain(|&job| control.state(job).is_some());
         let outbox = self.jobs.outbox.clone();
         let description = format!("listing the subfolders of {}", folder.display());
         // A test holds it with the folder's hold, which no reading has taken.
@@ -311,6 +346,6 @@ impl Engine {
                 Ok(())
             })
         });
-        self.subfolders.push(job);
+        self.folders.subfolders.push(job);
     }
 }

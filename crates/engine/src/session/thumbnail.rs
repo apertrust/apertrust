@@ -639,7 +639,7 @@ impl Engine {
     ///
     /// [`LibraryCommand::Thumbnails`]: super::LibraryCommand::Thumbnails
     pub(super) fn thumbnails(&mut self, photos: Vec<String>, size: u32) {
-        let Some((open, folder)) = self.shown.clone() else {
+        let Some((open, folder)) = self.folders.shown.clone() else {
             return;
         };
         let wanted = photos.into_iter().map(|photo| thumbnail::Wanted {
@@ -666,7 +666,7 @@ impl Engine {
             photo: (path.file_name().unwrap_or_default().to_string_lossy()).into_owned(),
             named: thumbnail::Named::Alone(path),
         });
-        let jobs = self.thumbnail_jobs(self.latest_library, wanted.collect(), size);
+        let jobs = self.thumbnail_jobs(self.folders.latest_library, wanted.collect(), size);
         let control = &self.jobs.control;
         self.thumbnails.retain(|&job| control.state(job).is_some());
         self.thumbnails.extend(jobs);
