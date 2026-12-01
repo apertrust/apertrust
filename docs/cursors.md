@@ -287,7 +287,7 @@ Nothing new: a cursor is interface state, and its gestures send the commands the
 | A picker cursor's `On`, sent as its button's is | `App::follow_chosen_cursor`, through `Change::Picker` |
 | The gestures and the pointer over the photo | Pan's the Viewer's (`pan_photo`); a picker's, its crosshair and badge included, in `pickers.rs` |
 | The pointer's badge and the area's label | `apertrust-ui`'s `overlay` (`Overlay::mark_label`, `icon` and `badge`), drawn by `pickers.rs` |
-| The cursor actions | The app's actions, generated as tools' actions are (`actions::cursor_actions`) |
+| The cursor actions | The app's actions, generated as tools' actions are (`actions::registry::cursor_actions`) |
 | `[cursors.<group>]` | `data/settings.schema.toml` |
 
 No new crate.
