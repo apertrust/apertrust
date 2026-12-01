@@ -26,6 +26,7 @@ use toml::{Table, Value};
 use super::*;
 use crate::PANEL_WIDTHS;
 use crate::actions::{ActionId, Keymap, Shortcut};
+use crate::testing::actions::registry;
 use crate::testing::settings::Folder;
 
 /// Settings with every field off its default.
@@ -800,7 +801,7 @@ fn a_file_with_no_version_is_migrated_as_version_1() {
     assert_eq!(warnings, ["version"]);
     assert_eq!(read.panel_width, Some(480.0));
     let wanted = Shortcut::parse("Ctrl+Alt+Shift+F8").expect("a key");
-    let (keymap, refused) = Keymap::load(OperatingSystem::Mac, &read.keys);
+    let (keymap, refused) = Keymap::load(registry(), OperatingSystem::Mac, &read.keys);
     assert!(refused.is_empty(), "{refused:?}");
     assert_eq!(keymap.keys(ActionId::BROWSER_POSITION[1]), [wanted]);
 

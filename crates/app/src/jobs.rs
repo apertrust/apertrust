@@ -573,18 +573,21 @@ fn cause_words(words: &Translator, code: &str, reason: &str) -> String {
 }
 
 /// The menu of the row `asked` for, holding what `items` allow, as the app builds every
-/// menu (decision 91): `menus::context` at `Place::Job`, from `keymap` and `state`, hung
-/// where it was asked, the focus going back to the row as it closes.
+/// menu (decision 91): `menus::context` at `Place::Job`, from `registry`'s actions,
+/// `keymap` and `state`, hung where it was asked, the focus going back to the row as it
+/// closes.
 pub fn row_menu(
     ctx: &egui::Context,
     asked: RowMenu,
     items: JobItems,
+    registry: &actions::Registry,
     keymap: &Keymap,
     state: &actions::State,
 ) -> popup::Request {
     let anchor = egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO);
     let target = menus::Target::Job(items);
-    let request = menus::context(ctx, menus::Place::Job, &target, keymap, state, anchor);
+    let place = menus::Place::Job;
+    let request = menus::context(ctx, place, &target, registry, keymap, state, anchor);
     request.opened_by(asked.row)
 }
 
@@ -763,7 +766,7 @@ impl Window {
             return None;
         };
         let row = self.jobs.iter().find(|row| row.id == job)?;
-        let action = menus::chosen(&chosen).and_then(actions::action);
+        let action = actions::declared(&chosen);
         let Some(Emit::Intent(Intent::Job(item))) = action.map(|a| &a.emits) else {
             return None;
         };

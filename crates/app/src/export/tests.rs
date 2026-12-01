@@ -28,6 +28,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The Tools panel's width by default, in points, and the widest it can be dragged to.
 const PANEL: f32 = 320.0;
@@ -162,7 +163,7 @@ fn tool_on(
                 if let Some(shell) = &mut bench.shell {
                     let ctx = ui.ctx().clone();
                     let state = shell.state(&ctx, true, false);
-                    let keys = crate::actions::read(&ctx, &shell.keymap, &state);
+                    let keys = crate::actions::read(&ctx, &shell.registry, &shell.keymap, &state);
                     for id in keys.pressed {
                         shell.run(id, &state, &ctx, &[]);
                     }
@@ -177,14 +178,15 @@ fn tool_on(
                 let (words, mut commands) = (apertrust_ui::translator(ui.ctx()), Vec::new());
                 let mut cx = crate::tool_panel::utility::Context {
                     mirror: Some(&mirror),
+                    registry: Some(registry()),
                     settings: &bench.settings,
                     words: &words,
                     commands: &mut commands,
                 };
                 let options = bench.options.then(|| {
-                    let keymap = crate::actions::Keymap::defaults(ui.ctx().os());
+                    let keymap = crate::actions::Keymap::defaults(registry(), ui.ctx().os());
                     let state = crate::testing::actions::everything();
-                    crate::menus::options(ui.ctx(), ID, &keymap, &state)
+                    crate::menus::options(ui.ctx(), ID, registry(), &keymap, &state)
                 });
                 let head = crate::tool_panel::header::Head {
                     open: bench.open,

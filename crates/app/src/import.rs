@@ -1259,6 +1259,7 @@ impl task::Content for ImportSheet {
             let mut commands = Vec::new();
             let mut cx = utility::Context {
                 mirror: None,
+                registry: None,
                 settings: given.settings,
                 words: &words,
                 commands: &mut commands,

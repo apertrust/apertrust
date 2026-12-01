@@ -960,11 +960,13 @@ impl UtilityTool for HistoryTool {
 /// Draws the History tab: History's header, every tool's from its declaration, as `head`
 /// has it, staying at the top of the tab while `page`, the page drawer's rows of its page,
 /// its list, scrolls under it, drawn while the section is open. ↺ runs Reset Edit, drawn
-/// disabled unless `resettable`, and ⋯ holds its declared items, opening while `head`
-/// says, while there is a history. `below` takes the room left under the page, open or
-/// closed. Returns what the header and the page asked for, the page nothing while closed.
+/// disabled unless `resettable`, and ⋯ holds its declared items, `registry`'s actions,
+/// opening while `head` says, while there is a history. `below` takes the room left under
+/// the page, open or closed. Returns what the header and the page asked for, the page
+/// nothing while closed.
 pub fn tab<R: Default>(
     ui: &mut egui::Ui,
+    registry: &crate::actions::Registry,
     head: Head,
     resettable: bool,
     page: impl FnOnce(&mut egui::Ui) -> R,
@@ -973,7 +975,9 @@ pub fn tab<R: Default>(
     let open = head.open;
     let (mut pressed, mut asked) = (Vec::new(), R::default());
     PanelBody::new()
-        .header(|ui| pressed = crate::tool_panel::utility::header(ui, declared(), head, resettable))
+        .header(|ui| {
+            pressed = crate::tool_panel::utility::header(ui, registry, declared(), head, resettable)
+        })
         .show(ui, |ui| {
             if open {
                 asked = section_body(ui, page);

@@ -25,7 +25,7 @@ use super::ADDED;
 use super::bar::{
     Entry, GUIDE_TYPES, GUIDES, GUIDES_FLIP, Lists, Menu, Role, Steps, action_item, drawn,
 };
-use crate::actions::{ActionId, Keymap, Platforms, State};
+use crate::actions::{ActionId, Keymap, Platforms, Registry, State};
 
 /// Guides' own menu on the Toolbar (decision 92): darktable's types, then Flip, View ›
 /// Guides' items but Guides itself, which the button's click is.
@@ -81,12 +81,13 @@ pub fn held(menu: &'static Menu) -> Vec<ActionId> {
 pub fn folded(
     menu: &ActionMenu,
     os: OperatingSystem,
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     tr: &Translator,
 ) -> Vec<popup::Entry> {
     let (lists, steps) = (Lists::default(), Steps::default());
-    drawn(menu.folded, os, keymap, state, lists, &steps, tr).entries
+    drawn(menu.folded, os, registry, keymap, state, lists, &steps, tr).entries
 }
 
 /// The customise menu's Add ▸, its id, and what its items' ids start with before the item
@@ -99,6 +100,7 @@ pub const TOOLBAR_ADD: &str = "toolbar-add";
 /// Every item is its registry action's, but Add ▸'s, each the mode's own id ([`add_entry`]);
 /// none shows its keys, as context menus show none.
 pub fn customise(
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     os: OperatingSystem,
@@ -108,7 +110,7 @@ pub fn customise(
 ) -> popup::Request {
     let steps = Steps::default();
     let item = |id: ActionId| -> Option<popup::Entry> {
-        let item = action_item(id, keymap, state, &steps, os, tr)?;
+        let item = action_item(id, registry, keymap, state, &steps, os, tr)?;
         let item = popup::Item {
             shortcut: None,
             ..item
@@ -204,6 +206,7 @@ pub fn toolbar_added(id: &str) -> Option<&'static str> {
 /// Reset Toolbar included, is the customise mode's alone. Each item is its registry
 /// action's; none shows its keys, as context menus show none.
 pub(super) fn toolbar_items(
+    registry: &Registry,
     keymap: &Keymap,
     state: &State,
     os: OperatingSystem,
@@ -211,7 +214,7 @@ pub(super) fn toolbar_items(
 ) -> Vec<popup::Entry> {
     let steps = Steps::default();
     let item = |id: ActionId| {
-        let item = action_item(id, keymap, state, &steps, os, tr)?;
+        let item = action_item(id, registry, keymap, state, &steps, os, tr)?;
         Some(popup::Item {
             shortcut: None,
             ..item

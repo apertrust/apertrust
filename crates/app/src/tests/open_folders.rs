@@ -17,6 +17,7 @@
 //! Folders opened: the Browser's cells, the tree, the recents and the photo shown.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The Browser's cells as the app builds them (`cell_thumb`), at 256 pixels, of the
 /// folder its state holds, the textures brought in line with it each frame.
@@ -315,6 +316,7 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                 let mut cx = tool_panel::utility::Context {
                     mirror: Some(&mirror),
+                    registry: Some(registry()),
                     settings: &settings,
                     words: &words,
                     commands: &mut commands,

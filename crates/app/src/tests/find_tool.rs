@@ -17,6 +17,7 @@
 //! Find Tool: its field, the tools found and the keys between them.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The Tools panel as the app draws it each frame with Find Tool… (decision 96): the
 /// registry's keys read first, as the Mac's, Escape for the search, the tab bar or the
@@ -60,7 +61,9 @@ fn find_panel_beside(
                 let mut panel_ui = ui.new_child(egui::UiBuilder::new().max_rect(inside));
                 let panel_ui = &mut panel_ui;
                 let state = editing.shell.state(&ctx, false, false);
-                let mut run = actions::read(&ctx, &editing.shell.keymap, &state).pressed;
+                let mut run =
+                    actions::read(&ctx, &editing.shell.registry, &editing.shell.keymap, &state)
+                        .pressed;
                 editing.shell.find_escape(&ctx, &state);
                 run.extend(editing.shell.tab_bar(panel_ui, &state, &[]));
                 panel_ui.spacing_mut().item_spacing.y = 0.0;
@@ -143,7 +146,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
     let state = harness.state().shell.state(&ctx, false, false);
     assert_eq!(state.tabs, [false; layout::MOST_TABS]);
     assert_eq!(state.hidden_tab, None);
-    let tab_1 = actions::action(ActionId::PANEL_TABS[0]).unwrap();
+    let tab_1 = registry().action(ActionId::PANEL_TABS[0]).unwrap();
     assert!(!tab_1.enabled(&state));
     // Nothing listed until something is typed.
     harness.get_by_label("Type a tool’s name.");

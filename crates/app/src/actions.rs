@@ -63,11 +63,12 @@ mod shortcut;
 pub use dispatch::{Focus, field_keys, next_region, read, read_from_dialog};
 pub use intern::intern;
 pub use keymap::Keymap;
+pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, SET_BY_CONF, action, all, cursor_action, moves_section, named, options_tip,
-    section_words, step_scale, tool_action_bits, why_unavailable, workspace,
+    Action, ICONS, Registry, SET_BY_CONF, options_tip, step_scale, tool_action_bits,
+    why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -84,7 +85,7 @@ use crate::zoom::{Direction, ZoomStep};
 pub struct ActionId(pub &'static str);
 
 /// An id hashes and compares as its text, so the registry finds an action by the text that
-/// names it ([`registry::Registry::named`]).
+/// names it ([`Registry::named`]).
 impl std::borrow::Borrow<str> for ActionId {
     fn borrow(&self) -> &str {
         self.0
@@ -256,9 +257,7 @@ impl ActionId {
     pub const PEEK: ActionId = ActionId("peek");
     /// The cursors (decision 104): Select, chosen by Esc where nothing focused keeps it,
     /// and Pan, borrowed while A is held; a tool's are made as the app starts
-    /// ([`cursor_actions`]).
-    ///
-    /// [`cursor_actions`]: registry::cursor_actions
+    /// ([`Registry::new`]).
     pub const CURSOR_SELECT: ActionId = ActionId("cursor-select");
     pub const CURSOR_PAN: ActionId = ActionId("cursor-pan");
     pub const NEXT_PHOTO: ActionId = ActionId("next-photo");
@@ -540,10 +539,7 @@ pub enum Intent {
         action: &'static str,
     },
     /// A tool that is not always on turned on or off, its values kept, as its header's
-    /// rocker turns it
-    /// ([`enable_actions`]; decision 115).
-    ///
-    /// [`enable_actions`]: registry::enable_actions
+    /// rocker turns it, its action made as the app starts ([`Registry::new`]; decision 115).
     Enable(&'static str),
     /// View › Workspace's item for the workspace of this id: it shown in the Tools panel,
     /// on the tab last shown in it, and kept in settings ([`workspace`]; decision 96).

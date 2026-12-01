@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// Collections drawn as the Photos tab draws it (`photos_tool`): its header every
 /// tool's, with its own ⋯ items, its page through its `UtilityTool`. Returns what it
@@ -24,6 +25,7 @@ fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
     let mut cx = Context {
         mirror: Some(&mirror),
+        registry: Some(registry()),
         settings: &settings,
         words: &words,
         commands: &mut commands,

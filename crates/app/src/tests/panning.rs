@@ -18,6 +18,7 @@
 //! renders.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// The fitted frame of [`ZOOM_ROOM`], the whole photo at 40%.
 const FITTED: FramePlace = FramePlace {
@@ -802,7 +803,7 @@ fn pan_keys_are_disabled_at_fit() {
         let (mut shell, ctx) = zoomed_shell(at);
         let state = shell.state(&ctx, true, false);
         for id in PANS {
-            let action = actions::action(id).expect("declared");
+            let action = registry().action(id).expect("declared");
             assert!(!action.enabled(&state), "{scale:?}: {}", id.0);
             run_live(&mut shell, &ctx, id);
         }
@@ -850,7 +851,8 @@ fn stops(zoomed: bool) -> Harness<'static, Stops> {
             move |ui, stops: &mut Stops| {
                 let ctx = ui.ctx().clone();
                 let state = stops.shell.state(&ctx, true, false);
-                let keys = actions::read(&ctx, &stops.shell.keymap, &state).pressed;
+                let keys =
+                    actions::read(&ctx, &stops.shell.registry, &stops.shell.keymap, &state).pressed;
                 ui.put(toolbar.shrink(8.0), egui::Button::new("Open"));
                 ui.put(bar.shrink(8.0), egui::Button::new("Zoom"));
                 let words = translator(&ctx);

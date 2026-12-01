@@ -55,11 +55,13 @@ use crate::tool_panel::page::{Note, Rows};
 use crate::tool_panel::{self, Change};
 
 /// What every utility is given each frame (decision 93): what the session reported, the
-/// settings, the words, and the commands the frame sends the session once the Tools panel
-/// is drawn. A task window's tool is drawn with no mirror (decision 113): it reads nothing
-/// of the open photo.
+/// registry's actions, the settings, the words, and the commands the frame sends the
+/// session once the Tools panel is drawn. A task window's tool is drawn with no mirror
+/// (decision 113), as it reads nothing of the open photo, and no registry, as its ⋯ holds
+/// none of its actions.
 pub struct Context<'a> {
     pub mirror: Option<&'a Mirror>,
+    pub registry: Option<&'a actions::Registry>,
     pub settings: &'a Settings,
     pub words: &'a Translator,
     pub commands: &'a mut Vec<Command>,
@@ -292,7 +294,7 @@ pub fn section<T: UtilityTool>(
     if let Some(id) = &out.rows {
         tool.row_chosen(id);
     }
-    let mut pressed = tool_panel::header::pressed(ui, definition, &out, photo, layout);
+    let mut pressed = tool_panel::header::pressed(ui, cx.registry, definition, &out, photo, layout);
     if pressed.contains(&Pressed::Reset) {
         tool.reset(cx);
     }
@@ -524,10 +526,12 @@ impl<T: UtilityTool> Rows for Page<'_, '_, T> {
 
 /// Draws the header of the utility `utility` alone, as `head` has it, for a section
 /// whose header stays at its tab's top while its page scrolls under it, as History's
-/// does: the caller draws the page apart while it is open, with [`rows`]. Returns what it
-/// asked for, its own ↺ among it, for the caller to carry out.
+/// does: the caller draws the page apart while it is open, with [`rows`], its ⋯'s items
+/// `registry`'s actions. Returns what it asked for, its own ↺ among it, for the caller to
+/// carry out.
 pub fn header(
     ui: &mut egui::Ui,
+    registry: &actions::Registry,
     utility: &UtilityDefinition,
     head: Head,
     resettable: bool,
@@ -543,7 +547,7 @@ pub fn header(
         section = section.slot(slot);
     }
     let out = section.show_header(ui);
-    tool_panel::header::pressed(ui, definition, &out, photo, layout)
+    tool_panel::header::pressed(ui, Some(registry), definition, &out, photo, layout)
 }
 
 /// What starts `utility`'s header in place of the chevron (decision 115): its own icon,
@@ -553,11 +557,17 @@ fn slot(utility: &UtilityDefinition) -> Option<parts::Slot<'static>> {
     crate::toolbar::named(utility.icon).map(parts::Slot::Icon)
 }
 
-/// Whether the utility `definition`'s ↺ can run in `state`: as its registry action can,
-/// History's Reset Edit; a utility's own always; none where it has none.
-pub fn resettable(definition: &ToolDefinition, state: &State) -> bool {
+/// Whether the utility `definition`'s ↺ can run in `state`: as its action in `registry`
+/// can, History's Reset Edit; a utility's own always; none where it has none.
+pub fn resettable(
+    registry: &actions::Registry,
+    definition: &ToolDefinition,
+    state: &State,
+) -> bool {
     match definition.reset {
-        Reset::Action(id) => actions::named(id).is_some_and(|action| action.enabled(state)),
+        Reset::Action(id) => registry
+            .named(id)
+            .is_some_and(|action| action.enabled(state)),
         Reset::Own => true,
         Reset::Tool | Reset::None => false,
     }
@@ -592,6 +602,7 @@ mod tests {
     use egui_kittest::kittest::Queryable;
 
     use super::*;
+    use crate::testing::actions::registry;
 
     /// Every utility's page holds no row that edits, which leaves the page drawer nothing
     /// of a processing tool's to draw for it; every header follows its declaration: a
@@ -604,7 +615,7 @@ mod tests {
             assert_eq!(utility.check(), Ok(()), "{}", tool.id);
             assert_ne!(tool.reset, Reset::Tool, "{}", tool.id);
             if let Reset::Action(id) = tool.reset {
-                assert!(crate::actions::named(id).is_some(), "{}: {id}", tool.id);
+                assert!(registry().named(id).is_some(), "{}: {id}", tool.id);
             }
         }
         for tool in TOOLS {
@@ -670,6 +681,7 @@ mod tests {
                 let settings = Settings::default();
                 let mut cx = Context {
                     mirror: Some(&mirror),
+                    registry: Some(registry()),
                     settings: &settings,
                     words: &words,
                     commands: &mut commands,
@@ -782,6 +794,7 @@ mod tests {
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
                         mirror: Some(&mirror),
+                        registry: Some(registry()),
                         settings: &scene.settings,
                         words: &words,
                         commands: &mut commands,
@@ -988,6 +1001,7 @@ mod tests {
                     let (words, mut commands) = (translator(ui.ctx()), Vec::new());
                     let mut cx = Context {
                         mirror: Some(&mirror),
+                        registry: Some(registry()),
                         settings: &scene.settings,
                         words: &words,
                         commands: &mut commands,
@@ -1218,6 +1232,7 @@ mod tests {
                         let settings = Settings::default();
                         let mut cx = Context {
                             mirror: Some(&mirror),
+                            registry: Some(registry()),
                             settings: &settings,
                             words: &words,
                             commands: &mut commands,

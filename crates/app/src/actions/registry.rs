@@ -220,22 +220,6 @@ pub fn options_tip(id: ActionId, state: &State) -> Option<&'static str> {
     })
 }
 
-/// Whether `id` is one of the layout's actions, which move a section (decisions 83 and
-/// 96): run on the section whose ⋯ chose it, never through the edit.
-pub fn moves_section(id: ActionId) -> bool {
-    action(id).is_some_and(|a| matches!(a.emits, Emit::Intent(Intent::Section(_))))
-}
-
-/// The words of the layout's action `id` for a section where `placing` says it is: Pin
-/// Tool's are Unpin Tool's while it is pinned; the others' are their own.
-pub fn section_words(id: ActionId, placing: Placing) -> &'static str {
-    match action(id) {
-        Some(_) if id == ActionId::SECTION_PIN && placing.pinned => "action-section-unpin",
-        Some(action) => action.message,
-        None => "",
-    }
-}
-
 fn no_modal_dialog(state: &State) -> bool {
     !state.modal
 }
@@ -1777,21 +1761,15 @@ pub const ICONS: [(ActionId, Icon); 11] = [
 /// ([`enable_actions`]), the tools' cursors' ([`cursor_actions`]) and the workspaces', and
 /// any added while it runs, each found by its id through one index. The shell owns it and
 /// lends it to what reads it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the shell owns it from the next commit")
-)]
 pub struct Registry {
     /// The actions made at run time, after [`ACTIONS`], in the order they were made.
     made: Vec<Action>,
     /// Each action's place: one of [`ACTIONS`] below its length, one of `made` after.
     index: HashMap<ActionId, usize>,
+    /// Each cursor's action, the app's and the tools', found as the well draws its keys.
+    cursors: HashMap<crate::cursors::Cursor, ActionId>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the shell owns it from the next commit")
-)]
 impl Registry {
     /// The registry as the app starts: [`ACTIONS`], the tools' own actions, those turning
     /// each tool on or off, the tools' cursors' and the built-in workspaces', Default then
@@ -1800,13 +1778,15 @@ impl Registry {
         let mut registry = Registry {
             made: Vec::new(),
             index: HashMap::new(),
+            cursors: HashMap::new(),
         };
         for (at, action) in ACTIONS.iter().enumerate() {
             registry.index.entry(action.id).or_insert(at);
+            registry.keep_cursor(action);
         }
-        let made = (made_tool_actions().into_iter())
-            .chain(made_enable_actions())
-            .chain(made_cursor_actions())
+        let made = (tool_actions().into_iter())
+            .chain(enable_actions())
+            .chain(cursor_actions())
             .chain(crate::layout::builtin_ids().map(made_for));
         for action in made {
             registry.add(action);
@@ -1845,12 +1825,43 @@ impl Registry {
         id
     }
 
+    /// Whether `id` is one of the layout's actions, which move a section (decisions 83 and
+    /// 96): run on the section whose ⋯ chose it, never through the edit.
+    pub fn moves_section(&self, id: ActionId) -> bool {
+        (self.action(id)).is_some_and(|a| matches!(a.emits, Emit::Intent(Intent::Section(_))))
+    }
+
+    /// The words of the layout's action `id` for a section where `placing` says it is: Pin
+    /// Tool's are Unpin Tool's while it is pinned; the others' are their own.
+    pub fn section_words(&self, id: ActionId, placing: Placing) -> &'static str {
+        match self.action(id) {
+            Some(_) if id == ActionId::SECTION_PIN && placing.pinned => "action-section-unpin",
+            Some(action) => action.message,
+            None => "",
+        }
+    }
+
     /// Adds `action` after the others; one whose id the registry has already is listed and
     /// never found.
     fn add(&mut self, action: Action) {
         let at = ACTIONS.len() + self.made.len();
         self.index.entry(action.id).or_insert(at);
+        self.keep_cursor(&action);
         self.made.push(action);
+    }
+
+    /// Where `action` chooses a cursor, keeps it as that cursor's action.
+    fn keep_cursor(&mut self, action: &Action) {
+        if let Emit::Intent(Intent::Cursor(cursor)) = action.emits {
+            self.cursors.entry(cursor).or_insert(action.id);
+        }
+    }
+
+    /// `cursor`'s action (decision 98): the app's `cursor-<id>`, a tool's
+    /// `tool-<tool>-cursor-<id>`, which its key, its face and its line in its group's list
+    /// run; Select's for a cursor with none.
+    pub fn cursor(&self, cursor: crate::cursors::Cursor) -> ActionId {
+        (self.cursors.get(&cursor).copied()).unwrap_or(ActionId::CURSOR_SELECT)
     }
 
     /// The action at `at`, the index's place.
@@ -1868,29 +1879,6 @@ impl Default for Registry {
     }
 }
 
-/// The action `id`, if the registry has it: one of [`ACTIONS`], a tool's
-/// ([`tool_actions`]) or a workspace's ([`workspace_actions`]).
-pub fn action(id: ActionId) -> Option<&'static Action> {
-    all().find(|a| a.id == id)
-}
-
-/// The action whose id reads `id`, if the registry has it, as settings and menus name one.
-pub fn named(id: &str) -> Option<&'static Action> {
-    all().find(|a| a.id.0 == id)
-}
-
-/// Every action: [`ACTIONS`], then the tools' own ([`tool_actions`]), then those turning
-/// each tool not always on on or off ([`enable_actions`]), then the tools' cursors'
-/// ([`cursor_actions`]), then the workspaces' ([`workspace_actions`]).
-pub fn all() -> impl Iterator<Item = &'static Action> {
-    ACTIONS
-        .iter()
-        .chain(tool_actions())
-        .chain(enable_actions())
-        .chain(cursor_actions())
-        .chain(workspace_actions())
-}
-
 /// The built-in tools' own actions as registry actions (decision 91), made once as the
 /// app starts from their definitions: one for each [`apertrust_tools::End::Action`] at a row's end,
 /// `tool-<tool>-<action>`, its words the action's full name
@@ -1898,13 +1886,7 @@ pub fn all() -> impl Iterator<Item = &'static Action> {
 /// runs, as a button, runs as pressing it does ([`Intent::ToolAction`]), while the photo
 /// takes edits and no modal dialog is open; an unported one, which the panel draws
 /// disabled until what it runs is built, is listed and never runs.
-pub fn tool_actions() -> &'static [Action] {
-    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(made_tool_actions)
-}
-
-/// The tools' own actions, made ([`tool_actions`]).
-fn made_tool_actions() -> Vec<Action> {
+pub fn tool_actions() -> Vec<Action> {
     (own_actions())
         .map(|(tool, action, button)| {
             let [_, full, _] = apertrust_tools::messages::action(tool, action);
@@ -1973,13 +1955,7 @@ pub fn tool_action_bits(tools: &[apertrust_engine::session::ToolState]) -> u64 {
 /// on with the values it kept, or off keeping them, as the header's rocker does
 /// ([`Intent::Enable`]), while the photo takes edits and no modal dialog is open. An
 /// always-on tool, whose rocker is fixed, has none.
-pub fn enable_actions() -> &'static [Action] {
-    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(made_enable_actions)
-}
-
-/// The actions turning each tool on or off, made ([`enable_actions`]).
-fn made_enable_actions() -> Vec<Action> {
+fn enable_actions() -> Vec<Action> {
     (apertrust_tools::TOOLS.iter())
         .map(|tool| tool.definition())
         .filter(|definition| !definition.always_on)
@@ -2001,22 +1977,18 @@ fn made_enable_actions() -> Vec<Action> {
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
 /// made once as the app starts from their declarations: `tool-<tool>-cursor-<cursor>`, its
 /// words the cursor's name, its key the cursor's own where it declares one, as White
-/// balance's K, in the view's scope. Each chooses its cursor while a photo is shown, as
-/// its face in the well does.
-pub fn cursor_actions() -> &'static [Action] {
-    static MADE: std::sync::OnceLock<Vec<Action>> = std::sync::OnceLock::new();
-    MADE.get_or_init(made_cursor_actions)
-}
-
-/// The tools' picker cursors' actions, made ([`cursor_actions`]): a cursor's key, parsed
-/// from its declaration as the app starts, is the action's own.
-fn made_cursor_actions() -> Vec<Action> {
+/// balance's K, parsed from its text and owned by the action, in the view's scope. Each
+/// chooses its cursor while a photo is shown, as its face in the well does.
+fn cursor_actions() -> Vec<Action> {
     let mut made = Vec::new();
     for entry in crate::cursors::registry().entries() {
         let crate::cursors::Owner::Tool(tool) = entry.cursor.owner else {
             continue;
         };
-        let id = apertrust_tools::messages::cursor(tool, entry.cursor.id);
+        let id = ActionId(intern(&apertrust_tools::messages::cursor(
+            tool,
+            entry.cursor.id,
+        )));
         let keys: Vec<Binding> = (entry.def.key.and_then(Shortcut::parse))
             .map(|shortcut| Binding {
                 shortcut,
@@ -2024,10 +1996,9 @@ fn made_cursor_actions() -> Vec<Action> {
             })
             .into_iter()
             .collect();
-        let id = intern(&id);
         made.push(Action {
-            id: ActionId(id),
-            message: id,
+            id,
+            message: id.0,
             keys: Cow::Owned(keys),
             scope: Scope::View(View::Edit),
             trigger: Trigger::Press,
@@ -2038,18 +2009,6 @@ fn made_cursor_actions() -> Vec<Action> {
     made
 }
 
-/// A tool's picker cursor's action: `tool-<tool>-cursor-<cursor>`, as made by
-/// [`cursor_actions`].
-pub fn cursor_action(cursor: crate::cursors::Cursor) -> ActionId {
-    let crate::cursors::Owner::Tool(tool) = cursor.owner else {
-        return ActionId::CURSOR_SELECT;
-    };
-    let id = apertrust_tools::messages::cursor(tool, cursor.id);
-    (cursor_actions().iter())
-        .find(|action| action.id.0 == id)
-        .map_or(ActionId::CURSOR_SELECT, |action| action.id)
-}
-
 /// Whether a cursor can be chosen: a photo shown, on the main window, with no modal dialog
 /// over it, as the well is enabled (`docs/cursors.md`, The well). One that cannot act yet
 /// is chosen all the same, and says why.
@@ -2057,48 +2016,17 @@ fn cursor_available(state: &State) -> bool {
     state.photo && on_main_window(state) && no_modal_dialog(state)
 }
 
-/// The workspaces' actions made so far ([`workspace`]), the built-in ones first.
-static WORKSPACES: std::sync::Mutex<Vec<&'static Action>> = std::sync::Mutex::new(Vec::new());
-
-/// [`WORKSPACES`], the built-in workspaces' actions made where none are yet.
-fn workspaces_made() -> std::sync::MutexGuard<'static, Vec<&'static Action>> {
-    let mut made = WORKSPACES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if made.is_empty() {
-        made.extend(crate::layout::builtin_ids().map(|id| leaked(made_for(id))));
-    }
-    made
+/// The declared action whose id reads `id`, one of [`ACTIONS`], for the jobs window, its
+/// one caller, which the dialog host draws apart from the shell and its registry, its
+/// rows' menus holding declared actions alone.
+pub(crate) fn declared(id: &str) -> Option<&'static Action> {
+    ACTIONS.iter().find(|action| action.id.0 == id)
 }
 
-/// The workspaces' actions (decision 96), one for each workspace, `workspace-<id>`: the
-/// built-in ones, Default then Essentials, always, and a person's own once [`workspace`]
-/// has made theirs, as the app does as it starts from the workspaces it reads, before
-/// the keys settings keep are loaded.
-pub fn workspace_actions() -> Vec<&'static Action> {
-    workspaces_made().clone()
-}
-
-/// The action of the workspace `id`, made the first time it is asked for, as the app asks
-/// for each workspace's as it starts, as tools' actions are made (decision 96): the
-/// registry's `workspace-<id>`, no default keys, its words a built-in's message,
-/// `workspace-<id>`, and for a person's own, which View › Workspace names by its file, the
-/// submenu's, `menu-workspace`. It runs on the main window with no modal dialog over it,
-/// unless `--conf` sets the workspace for this run.
+/// The id of the workspace `id`'s action, `workspace-<id>` (decision 96), which
+/// [`Registry::add_workspace`] adds.
 pub fn workspace(id: &str) -> ActionId {
-    let wanted = format!("workspace-{id}");
-    let mut made = workspaces_made();
-    if let Some(action) = made.iter().find(|a| a.id.0 == wanted) {
-        return action.id;
-    }
-    let action = leaked(made_for(id));
-    made.push(action);
-    action.id
-}
-
-/// `action`, kept for the run.
-fn leaked(action: Action) -> &'static Action {
-    Box::leak(Box::new(action))
+    ActionId(intern(&format!("workspace-{id}")))
 }
 
 /// Whether a workspace can be chosen: on the main window, with no modal dialog over it,
@@ -2109,11 +2037,15 @@ fn workspace_available(state: &State) -> bool {
 
 /// The workspace `id`'s action, made for the run.
 fn made_for(id: &str) -> Action {
-    let action_id = intern(&format!("workspace-{id}"));
+    let action_id = workspace(id);
     let builtin = crate::layout::builtin_ids().any(|built| built == id);
     Action {
-        id: ActionId(action_id),
-        message: if builtin { action_id } else { "menu-workspace" },
+        id: action_id,
+        message: if builtin {
+            action_id.0
+        } else {
+            "menu-workspace"
+        },
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,

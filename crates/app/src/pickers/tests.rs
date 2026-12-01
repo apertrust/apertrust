@@ -30,6 +30,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
+use crate::testing::actions::registry;
 use crate::tool_panel::{self, Change, Panels};
 
 static TOOLS: &[&dyn ProcessingTool] = &[&Sample];
@@ -163,6 +164,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                     .scope_builder(UiBuilder::new().max_rect(PANEL), |ui| {
                         tool_panel::processing::section(
                             ui,
+                            registry(),
                             &Sample,
                             state,
                             tool_panel::header::Head {

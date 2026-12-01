@@ -312,15 +312,16 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
     std::fs::write(files.join("portraits.toml"), own).expect("written");
     let (workspaces, warnings) = layout::Workspaces::read(Some(&files));
     assert!(warnings.is_empty(), "{warnings:?}");
-    for listed in workspaces.listed() {
-        actions::workspace(&listed.id);
-    }
     let (recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
     let mut shell = Shell {
         recents,
-        ..Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix)
+        ..Shell::listing(
+            &Settings::default(),
+            Locale::EnGb,
+            OperatingSystem::Nix,
+            workspaces,
+        )
     };
-    shell.workspace.workspaces = workspaces;
     shell.open_workspace(layout::Workspace::builtin_default());
     let choose = |shell: &mut Shell, id: &str| {
         let state = shell.state(&ctx, false, false);
@@ -373,7 +374,15 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
         workspaces: &items,
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(&ctx, &shell.keymap, &state, lists, &shell.steps, anchor);
+    let menu = menus::request(
+        &ctx,
+        &shell.registry,
+        &shell.keymap,
+        &state,
+        lists,
+        &shell.steps,
+        anchor,
+    );
     let workspace = menu
         .entries
         .iter()
@@ -432,7 +441,15 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
         workspaces: &workspaces,
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(&ctx, &shell.keymap, &state, lists, &shell.steps, anchor);
+    let menu = menus::request(
+        &ctx,
+        &shell.registry,
+        &shell.keymap,
+        &state,
+        lists,
+        &shell.steps,
+        anchor,
+    );
     fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
         let each = entries.iter().flat_map(|entry| match entry {
             popup::Entry::Item(item) => vec![item],

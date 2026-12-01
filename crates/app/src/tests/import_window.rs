@@ -19,6 +19,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// A stub task (decisions 86, 113 and 114): three photos of a card and, in its column, a
 /// text field row, drawn by the design system's frame in either form; how often its
@@ -344,7 +345,15 @@ fn file_import(shell: &Shell, ctx: &egui::Context, state: &State) -> popup::Item
         workspaces: &[],
     };
     let anchor = egui::Rect::NOTHING;
-    let menu = menus::request(ctx, &shell.keymap, state, lists, &shell.steps, anchor);
+    let menu = menus::request(
+        ctx,
+        &shell.registry,
+        &shell.keymap,
+        state,
+        lists,
+        &shell.steps,
+        anchor,
+    );
     (menu.entries.iter())
         .filter_map(|entry| match entry {
             popup::Entry::Submenu(menu) => Some(menu),
@@ -393,7 +402,7 @@ fn ctrl_i_file_import_and_the_toolbar_open_the_import_window() {
             assert_eq!(form, Some(dialog_host::Form::Modal), "{way}");
         }
         let state = harness.state().state(&harness.ctx);
-        let action = actions::action(ActionId::IMPORT).expect("declared");
+        let action = registry().action(ActionId::IMPORT).expect("declared");
         assert!(!action.enabled(&state), "{way}");
         assert_eq!(
             actions::why_unavailable(ActionId::IMPORT, &state),
@@ -439,16 +448,23 @@ fn the_import_window_s_keys_reach_its_sheet_and_esc_closes_it() {
 fn import_opens_by_itself_only_where_nothing_is_up() {
     use dialog_host::Form;
     let state = crate::testing::actions::everything();
-    assert!(import_free(&state, None));
-    assert!(import_free(&in_start(state), None));
+    assert!(import_free(registry(), &state, None));
+    assert!(import_free(registry(), &in_start(state), None));
     for form in [Form::Modal, Form::Sheet, Form::Modeless] {
         for focused in [true, false] {
             let shown = Some(dialog_host::Shown { form, focused });
             let state = with_dialogs(state, false, shown);
-            assert!(!import_free(&state, shown), "{form:?} {focused}");
+            assert!(
+                !import_free(registry(), &state, shown),
+                "{form:?} {focused}"
+            );
         }
     }
-    assert!(!import_free(&with_dialogs(state, true, None), None));
+    assert!(!import_free(
+        registry(),
+        &with_dialogs(state, true, None),
+        None
+    ));
 }
 
 /// Decision 113: with a task window focused, as the host reports it, exactly these
@@ -462,7 +478,7 @@ fn under_a_focused_task_window_exactly_the_allowed_actions_stay_available() {
     };
     let state = with_dialogs(crate::testing::actions::everything(), false, Some(shown));
     assert!(state.dialog && state.modal && state.dialog_window);
-    let available: BTreeSet<&str> = (actions::all())
+    let available: BTreeSet<&str> = (registry().all())
         .filter(|action| action.enabled(&state))
         .map(|action| action.id.0)
         .collect();
@@ -924,7 +940,7 @@ fn inside_the_main_window_exactly_a_task_window_s_actions_stay_available() {
     };
     let window = with_dialogs(crate::testing::actions::everything(), false, Some(shown));
     let available = |state: &State| -> BTreeSet<&str> {
-        (actions::all())
+        (registry().all())
             .filter(|action| action.enabled(state))
             .map(|action| action.id.0)
             .collect()

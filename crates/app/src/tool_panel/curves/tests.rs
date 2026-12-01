@@ -16,6 +16,7 @@
 
 use super::equalizer_curve;
 use crate::mirror::pending::control;
+use crate::testing::actions::registry;
 use crate::testing::tool_panel::{GRAPH, Panel, panel, set, untouched};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
@@ -526,6 +527,7 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
                 ui.push_id(i, |ui| {
                     section(
                         ui,
+                        registry(),
                         &ToneCurve,
                         state,
                         Head {

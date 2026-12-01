@@ -343,9 +343,12 @@ impl Shell {
             section: self.placing(tool),
             ..*state
         };
-        let action = actions::action(id).filter(|action| action.enabled(&state));
-        if let Some(Emit::Intent(Intent::Section(change))) = action.map(|a| &a.emits) {
-            self.move_section(tool, *change, ctx);
+        let action = self
+            .registry
+            .action(id)
+            .filter(|action| action.enabled(&state));
+        if let Some(&Emit::Intent(Intent::Section(change))) = action.map(|a| &a.emits) {
+            self.move_section(tool, change, ctx);
         }
     }
 
@@ -796,7 +799,7 @@ impl Shell {
         let head = tool_panel::header::Head {
             open: self.section_open(definition),
             peek,
-            options: menus::options(ctx, definition.id, &self.keymap, state),
+            options: menus::options(ctx, definition.id, &self.registry, &self.keymap, state),
             enabled: true,
             photo: None,
             layout: None,
@@ -819,7 +822,7 @@ impl Shell {
         state: &State,
     ) -> tool_panel::header::Head {
         let definition = &styles::tool::declared().tool;
-        let mut options = menus::options(ctx, definition.id, &self.keymap, state);
+        let mut options = menus::options(ctx, definition.id, &self.registry, &self.keymap, state);
         let (mode, given) = (self.style_mode, self.style_mode_given);
         options.extend(styles::tool::options(&translator(ctx), mode, given));
         let head = tool_panel::header::Head {
@@ -857,7 +860,7 @@ impl Shell {
             })
             .collect();
         tool_panel::header::Head {
-            options: menus::layout_items(ctx, tool, &self.keymap, &state, &tabs),
+            options: menus::layout_items(ctx, tool, &self.registry, &self.keymap, &state, &tabs),
             layout: state.section,
             ..tool_panel::header::Head::default()
         }
@@ -1007,7 +1010,15 @@ impl Shell {
         let tip = given.as_deref().or(says.as_deref());
         let workspaces = self.workspace_items(&ctx);
         let add = (self.adding_to(None)).and_then(|tab| self.add_tool_entry(&ctx, tab));
-        let items = menus::tools_panel(&ctx, &self.keymap, state, tip, &workspaces, add);
+        let items = menus::tools_panel(
+            &ctx,
+            &self.registry,
+            &self.keymap,
+            state,
+            tip,
+            &workspaces,
+            add,
+        );
         match TabBar::new(&tabs, chosen, self.workspace.tab_names)
             .customise(false)
             .items(items)
@@ -1025,7 +1036,7 @@ impl Shell {
                     self.add_tool(tab, tool, state, &ctx);
                     None
                 }
-                None => menus::chosen(&id),
+                None => menus::chosen(&self.registry, &id),
             },
             Some(TabBarAction::Menu(asked)) => {
                 self.open_tab_menu(&ctx, asked.tab, asked.at, asked.opener);

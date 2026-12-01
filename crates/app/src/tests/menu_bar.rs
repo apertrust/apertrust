@@ -17,6 +17,7 @@
 //! The menu button's menus, F10 and access keys.
 
 use super::*;
+use crate::testing::actions::registry;
 
 #[test]
 fn the_menu_button_comes_first_and_opens_the_menus() {
@@ -208,7 +209,7 @@ fn alt_with_a_menu_s_access_key_opens_the_menu_at_that_menu() {
 fn the_zoom_menu_shows_the_keys_of_its_entries_actions() {
     let tr = Translator::new(Locale::EnGb);
     for os in [OperatingSystem::Mac, OperatingSystem::Nix] {
-        let keymap = Keymap::defaults(os);
+        let keymap = Keymap::defaults(registry(), os);
         let keys: Vec<_> = ZOOM_MENU
             .iter()
             .map(|(_, id)| keymap.tip(*id, os, &tr))

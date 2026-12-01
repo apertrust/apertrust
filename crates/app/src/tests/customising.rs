@@ -17,6 +17,7 @@
 //! Customise Toolbar's mode and the Toolbar's own menu.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// A right-click at `at` on the bench, its press and its release in one frame.
 fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
@@ -84,11 +85,11 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
     assert_eq!(undo.accesskit_node().is_selected(), Some(true));
     let state = harness.state().shell.state(&harness.ctx, true, true);
     for id in [ActionId::UNDO, ActionId::OPEN, ActionId::CUSTOMISE_TOOLBAR] {
-        let action = actions::action(id).unwrap();
+        let action = registry().action(id).unwrap();
         assert!(!action.enabled(&state), "{} runs in the mode", id.0);
     }
     let workspace = actions::workspace(layout::DEFAULT);
-    assert!(!actions::action(workspace).unwrap().enabled(&state));
+    assert!(!registry().action(workspace).unwrap().enabled(&state));
     assert!(
         harness
             .state()

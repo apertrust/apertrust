@@ -73,10 +73,14 @@ impl Shell {
             anchor: egui::Rect::from_min_size(asked.at, egui::Vec2::ZERO),
             opener: asked.opener,
         });
-        let chosen = context_popup(ctx, id, opened, &self.keymap, state, None)?;
+        let chosen = context_popup(ctx, id, opened, &self.registry, &self.keymap, state, None)?;
         // Customise Toolbar… opened on an item starts with that item selected.
         if chosen == ActionId::CUSTOMISE_TOOLBAR {
-            if actions::action(chosen).is_some_and(|a| a.enabled(state)) {
+            if self
+                .registry
+                .action(chosen)
+                .is_some_and(|a| a.enabled(state))
+            {
                 self.start_customising(item, ctx);
             }
             return None;
@@ -155,7 +159,7 @@ impl Shell {
                 (toolbar::Kind::Spacing, _) => ToolbarEntry::FlexibleSpace,
                 (toolbar::Kind::Part, _) => return None,
                 (toolbar::Kind::App | toolbar::Kind::Tool(_), id) => {
-                    let action = actions::named(id)?;
+                    let action = self.registry.named(id)?;
                     let (mut name, word) = placed.words.map_or_default(|message| {
                         (words.text(message), toolbar::word(&words, message))
                     });
@@ -185,7 +189,14 @@ impl Shell {
                     // A menu of its own (decision 92): a submenu under », named in its
                     // tooltip.
                     if let Some(menu) = menus::action_menu(action.id.0) {
-                        let entries = menus::folded(menu, ctx.os(), &self.keymap, state, &words);
+                        let entries = menus::folded(
+                            menu,
+                            ctx.os(),
+                            &self.registry,
+                            &self.keymap,
+                            state,
+                            &words,
+                        );
                         let ids = menus::held(menu.folded).into_iter().map(|id| id.0);
                         button = button.menu(entries, ids.collect(), words.text(menu.tip));
                     }
@@ -266,9 +277,10 @@ impl Shell {
             ToolbarAction::Menu => Some(FromToolbar::Action(ActionId::MENU)),
             // The edit state's, drawn only while customising ([`Shell::customising_toolbar`]).
             ToolbarAction::Edit(_) => None,
-            ToolbarAction::Button(id) => {
-                actions::named(id).map(|action| FromToolbar::Action(action.id))
-            }
+            ToolbarAction::Button(id) => self
+                .registry
+                .named(id)
+                .map(|action| FromToolbar::Action(action.id)),
         }
     }
 
@@ -321,7 +333,7 @@ impl Shell {
                     None,
                 ),
                 (toolbar::Kind::App | toolbar::Kind::Tool(_), id) => {
-                    let (Some(action), Some(icon)) = (actions::named(id), placed.icon) else {
+                    let (Some(action), Some(icon)) = (self.registry.named(id), placed.icon) else {
                         continue;
                     };
                     let (name, word) = placed.words.map_or_default(|message| {
@@ -492,7 +504,7 @@ impl Shell {
         if let Some(popup::Answer::Chosen(chosen)) = popup::answer(ctx, id) {
             if let Some(item) = menus::toolbar_added(&chosen) {
                 self.add_item(item, ctx);
-            } else if let Some(action) = menus::chosen(&chosen) {
+            } else if let Some(action) = menus::chosen(&self.registry, &chosen) {
                 run.push(action);
             }
         }
@@ -530,8 +542,15 @@ impl Shell {
         };
         let words = translator(ctx);
         let anchor = egui::Rect::from_min_size(menu.pos, egui::Vec2::ZERO);
-        let request =
-            menus::customise(&self.keymap, &state, ctx.os(), &words, draft.list(), anchor);
+        let request = menus::customise(
+            &self.registry,
+            &self.keymap,
+            &state,
+            ctx.os(),
+            &words,
+            draft.list(),
+            anchor,
+        );
         let request = match menu.opener {
             Some(opener) => request.opened_by(opener),
             None => request,

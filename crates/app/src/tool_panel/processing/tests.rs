@@ -16,6 +16,7 @@
 
 use super::{Page, label_value, section, slider_row};
 use crate::mirror::pending::{Pending, control, control_mut};
+use crate::testing::actions::registry;
 use crate::testing::tool_panel::{
     GRAPH, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along, camera_photo, on_photo, panel,
     report_availability, set, shape, toned, twin_views, untouched, vignetting,
@@ -2189,6 +2190,7 @@ fn input_colour_profile_in_the_dark_theme() {
             let groups = |_: &str| GROUP_OPEN;
             section(
                 ui,
+                registry(),
                 &InputColourProfile,
                 &state,
                 Head {
@@ -2725,6 +2727,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                 ui.push_id(i, |ui| {
                     section(
                         ui,
+                        registry(),
                         &Exposure,
                         state,
                         Head {
@@ -2797,6 +2800,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                 ui.push_id(i, |ui| {
                     section(
                         ui,
+                        registry(),
                         &Exposure,
                         state,
                         Head {

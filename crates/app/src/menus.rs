@@ -46,7 +46,7 @@
     )
 )]
 
-use crate::actions::{self, ActionId};
+use crate::actions::{ActionId, Registry};
 #[cfg(not(target_os = "macos"))]
 use crate::actions::{Keymap, State};
 
@@ -67,9 +67,10 @@ pub use toolbar::{action_menu, add_words, customise, folded, held, toolbar_added
 /// [`tool_added`]).
 const ADDED: char = '/';
 
-/// The action of the item chosen in the menu button's menu, by its id.
-pub fn chosen(id: &str) -> Option<ActionId> {
-    actions::named(id).map(|a| a.id)
+/// The action of the item chosen in the menu button's menu, by its id, if `registry` has
+/// it.
+pub fn chosen(registry: &Registry, id: &str) -> Option<ActionId> {
+    registry.named(id).map(|a| a.id)
 }
 
 #[cfg(target_os = "macos")]
@@ -82,17 +83,18 @@ pub enum NativeMenus {}
 
 #[cfg(not(target_os = "macos"))]
 impl NativeMenus {
-    pub fn install(_: &eframe::egui::Context) -> Option<NativeMenus> {
+    pub fn install(_: &eframe::egui::Context, _: &Registry) -> Option<NativeMenus> {
         None
     }
 
-    pub fn chosen(&self) -> Vec<ActionId> {
+    pub fn chosen(&self, _: &Registry) -> Vec<ActionId> {
         match *self {}
     }
 
     pub fn update(
         &mut self,
         _: &eframe::egui::Context,
+        _: &Registry,
         _: &Keymap,
         _: &State,
         _: Lists<'_>,

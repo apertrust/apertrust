@@ -17,6 +17,7 @@
 use super::{PICKING, Pickers};
 use crate::pickers::Picked;
 use crate::settings::ToolSettings;
+use crate::testing::actions::registry;
 use crate::testing::tool_panel::{
     Panel, THEMES, Toned, along, camera_photo, on_photo, panel, report_readouts, set, toned,
     untouched,
@@ -251,6 +252,7 @@ fn targeted_with(
                 }
                 let changes = section(
                     ui,
+                    registry(),
                     &Exposure,
                     &state,
                     Head {
@@ -733,6 +735,7 @@ fn calibrated(
                 let groups = |_: &str| true;
                 let changes = section(
                     ui,
+                    registry(),
                     &ColourCalibration,
                     &state,
                     Head {
@@ -995,6 +998,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                 });
                 let changes = section(
                     ui,
+                    registry(),
                     &ColourBalanceRgb,
                     &untouched(&ColourBalanceRgb),
                     Head {

@@ -19,6 +19,7 @@
 //! state as the session reports it on the sample photo.
 
 use crate::mirror::pending::{Pending, values};
+use crate::testing::actions::registry;
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::{PICKING, Pickers};
 use crate::tool_panel::processing::section;
@@ -278,6 +279,7 @@ pub(crate) fn panel(
                 };
                 let changes = section(
                     ui,
+                    registry(),
                     panel.tool,
                     &panel.state,
                     Head {
@@ -436,6 +438,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                 };
                 let changes = section(
                     ui,
+                    registry(),
                     &Agx,
                     &toned.state,
                     Head {

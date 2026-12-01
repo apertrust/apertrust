@@ -32,6 +32,7 @@ use super::*;
 use crate::folder::{Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
 use crate::settings::Settings;
+use crate::testing::actions::registry;
 use crate::testing::metadata::{FOLDER, photo, twelve_paths};
 use crate::tool_panel::header::Head;
 
@@ -410,6 +411,7 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
         };
         let mut cx = Context {
             mirror: Some(&scene.mirror),
+            registry: Some(registry()),
             settings: &settings,
             words: &words,
             commands: &mut commands,
@@ -1617,7 +1619,7 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
     crate::testing::drawn(Builtin::Dark, size, (state, shell), |ui, (scene, shell)| {
         let ctx = ui.ctx().clone();
         let state = shell.state(&ctx, true, false);
-        let keys = crate::actions::read(&ctx, &shell.keymap, &state);
+        let keys = crate::actions::read(&ctx, &shell.registry, &shell.keymap, &state);
         let settings = Settings::default();
         let (words, mut commands) = (translator(&ctx), Vec::new());
         let head = Head {
@@ -1627,6 +1629,7 @@ fn in_its_tab(state: Scene) -> Harness<'static, (Scene, crate::Shell)> {
         };
         let mut cx = Context {
             mirror: Some(&scene.mirror),
+            registry: Some(registry()),
             settings: &settings,
             words: &words,
             commands: &mut commands,

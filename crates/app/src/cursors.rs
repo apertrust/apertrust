@@ -47,7 +47,7 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Translator};
 use eframe::egui::{self, Pos2};
 
-use crate::actions::{ActionId, Keymap};
+use crate::actions::Keymap;
 use crate::pickers;
 use crate::settings::ToolSettings;
 
@@ -77,17 +77,6 @@ impl Cursor {
         owner: Owner::App,
         id: "pan",
     };
-
-    /// Its action in the registry (decision 98): the app's `cursor-<id>`, a tool's
-    /// `tool-<tool>-cursor-<id>`, which its key, its face and its line in its group's list
-    /// run.
-    pub fn action(self) -> ActionId {
-        match (self.owner, self.id) {
-            (Owner::App, "select") => ActionId::CURSOR_SELECT,
-            (Owner::App, "pan") => ActionId::CURSOR_PAN,
-            _ => crate::actions::cursor_action(self),
-        }
-    }
 }
 
 /// What a cursor's readiness reads of the app this frame.
@@ -833,11 +822,13 @@ pub struct Well {
 }
 
 impl Well {
-    /// The well of the registry's groups, as `mode` has them, the keys `keymap`'s on `os`,
-    /// each cursor's readiness from `cx`; disabled while no photo is shown.
+    /// The well of the registry's groups, as `mode` has them, each cursor's key the one
+    /// `keymap` binds on `os` to its action in `actions`, its readiness from `cx`; disabled
+    /// while no photo is shown.
     pub fn new(
         mode: &Mode,
         cx: &Context,
+        actions: &crate::actions::Registry,
         keymap: &Keymap,
         os: egui::os::OperatingSystem,
         shown: bool,
@@ -854,7 +845,7 @@ impl Well {
                         cursor: entry.cursor,
                         icon: icon(entry.def.icon),
                         name,
-                        key: keymap.tip(entry.cursor.action(), os, words),
+                        key: keymap.tip(actions.cursor(entry.cursor), os, words),
                         how,
                         why: ready(entry, cx).err(),
                     }

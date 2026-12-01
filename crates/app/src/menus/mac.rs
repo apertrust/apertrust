@@ -30,7 +30,7 @@ use super::bar::{
     Entry, Listed, Lists, Role, Shown, Steps, System, groups, listed, lists, menus, names_a_step,
     runs, shown, words,
 };
-use crate::actions::{self, ActionId, Focus, Keymap, Shortcut, State};
+use crate::actions::{ActionId, Focus, Keymap, Registry, Shortcut, State};
 
 /// The Mac's menu bar, built from [`super::bar::MENUS`] once the window exists, on the main
 /// thread, and handed to AppKit in place of winit's default menu.
@@ -166,17 +166,18 @@ impl Listing {
 
 impl NativeMenus {
     /// Builds the menu bar in the interface's language and hands it to AppKit, the
-    /// Window and Help menus as such; None, with a warning, if muda fails. Its items
-    /// rest, disabled and without keys, until the first [`NativeMenus::update`].
-    pub fn install(ctx: &egui::Context) -> Option<NativeMenus> {
-        let built = NativeMenus::build(ctx);
+    /// Window and Help menus as such, each item named by `registry`'s action; None,
+    /// with a warning, if muda fails. Its items rest, disabled and without keys, until
+    /// the first [`NativeMenus::update`].
+    pub fn install(ctx: &egui::Context, registry: &Registry) -> Option<NativeMenus> {
+        let built = NativeMenus::build(ctx, registry);
         if let Err(e) = &built {
             tracing::warn!(target: "gpu", "menu bar not built: {e}");
         }
         built.ok()
     }
 
-    fn build(ctx: &egui::Context) -> muda::Result<NativeMenus> {
+    fn build(ctx: &egui::Context, registry: &Registry) -> muda::Result<NativeMenus> {
         let tr = translator(ctx);
         let (sender, chosen) = mpsc::channel();
         let mut built = NativeMenus {
@@ -190,7 +191,7 @@ impl NativeMenus {
         };
         let mut roles = Vec::new();
         for menu in menus(OperatingSystem::Mac) {
-            let submenu = built.submenu(menu, &tr)?;
+            let submenu = built.submenu(menu, registry, &tr)?;
             built.bar.append(&submenu)?;
             roles.push((menu.role, submenu));
         }
@@ -214,10 +215,12 @@ impl NativeMenus {
         Ok(built)
     }
 
-    /// `menu` as a muda submenu, its entries in place, recorded for updates.
+    /// `menu` as a muda submenu, its entries in place, each named by `registry`'s action,
+    /// recorded for updates.
     fn submenu(
         &mut self,
         menu: &'static super::bar::Menu,
+        registry: &Registry,
         tr: &Translator,
     ) -> muda::Result<Submenu> {
         // muda leaves out the `&` of a top-level menu's access key on the Mac.
@@ -241,8 +244,9 @@ impl NativeMenus {
             for entry in group {
                 match entry {
                     Entry::Action(id, _) => {
-                        let words =
-                            actions::action(*id).map_or(String::new(), |a| tr.text(a.message));
+                        let words = registry
+                            .action(*id)
+                            .map_or(String::new(), |a| tr.text(a.message));
                         let item = MenuItem::with_id(id.0, &words, false, None);
                         let position = submenu.items().len();
                         submenu.append(&item)?;
@@ -259,7 +263,7 @@ impl NativeMenus {
                         });
                     }
                     Entry::Submenu(inner) => {
-                        let inner = self.submenu(inner, tr)?;
+                        let inner = self.submenu(inner, registry, tr)?;
                         submenu.append(&inner)?;
                     }
                     Entry::System(system) => {
@@ -278,14 +282,14 @@ impl NativeMenus {
     }
 
     /// The actions chosen from the menus since the last call, in order, but for a
-    /// press action chosen by a key's repeat ([`runs`]). `App::logic` runs them, each
-    /// only if it can still run where it is (`Shell::run`).
-    pub fn chosen(&self) -> Vec<ActionId> {
+    /// press action chosen by a key's repeat ([`runs`]), each one of `registry`'s.
+    /// `App::logic` runs them, each only if it can still run where it is (`Shell::run`).
+    pub fn chosen(&self, registry: &Registry) -> Vec<ActionId> {
         self.chosen
             .try_iter()
             .filter_map(|(id, repeat)| {
-                let action = actions::named(&id.0)?;
-                runs(action.id, repeat).then_some(action.id)
+                let action = registry.named(&id.0)?;
+                runs(registry, action.id, repeat).then_some(action.id)
             })
             .collect()
     }
@@ -298,6 +302,7 @@ impl NativeMenus {
     pub fn update(
         &mut self,
         ctx: &egui::Context,
+        registry: &Registry,
         keymap: &Keymap,
         state: &State,
         lists: Lists<'_>,
@@ -309,7 +314,7 @@ impl NativeMenus {
             if !(renamed || names_a_step(placed.id)) {
                 continue;
             }
-            let Some(action) = actions::action(placed.id) else {
+            let Some(action) = registry.action(placed.id) else {
                 continue;
             };
             let now = words(action, steps, state, &tr);
@@ -329,9 +334,10 @@ impl NativeMenus {
         }
         let focus = Focus::of(ctx);
         for placed in &mut self.items {
-            let now = shown(placed.id, keymap, state, focus);
-            if let Some(checked) =
-                actions::action(placed.id).and_then(|action| action.checked(state))
+            let now = shown(placed.id, registry, keymap, state, focus);
+            if let Some(checked) = registry
+                .action(placed.id)
+                .and_then(|action| action.checked(state))
                 && let Err(error) = placed.set_checked(checked)
             {
                 tracing::warn!(target: "gpu", "menu check for {} not set: {error}", placed.id.0);
@@ -350,7 +356,16 @@ impl NativeMenus {
         }
         let mac = OperatingSystem::Mac;
         for listing in &mut self.listing {
-            let now = listed(listing.menu, mac, keymap, state, lists, &tr, focus);
+            let now = listed(
+                listing.menu,
+                mac,
+                registry,
+                keymap,
+                state,
+                lists,
+                &tr,
+                focus,
+            );
             if listing.shown.as_ref() == Some(&now) {
                 listing.recheck();
                 continue;

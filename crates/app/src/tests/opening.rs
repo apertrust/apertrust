@@ -17,6 +17,7 @@
 //! Ways in: what was open last, Open Recent and an edit that cannot be read.
 
 use super::*;
+use crate::testing::actions::registry;
 
 #[test]
 fn a_newer_apertrust_s_edit_says_which_version_wrote_it() {
@@ -194,7 +195,7 @@ fn collections_s_clear_menu_clears_the_recents_open_recent_shows() {
     apertrust_ui::install(&ctx, Theme::default());
     assert_eq!(shell.recent_folders().len(), 2);
     assert_eq!(shell.show_recents(&ctx).len(), 2);
-    let clear = actions::action(ActionId::CLEAR_RECENT).expect("declared");
+    let clear = registry().action(ActionId::CLEAR_RECENT).expect("declared");
     assert!(clear.enabled(&shell.state(&ctx, false, false)));
     // `library::Action::ClearRecents`, carried out.
     shell.show_recents(&ctx);

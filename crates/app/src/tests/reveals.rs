@@ -17,6 +17,7 @@
 //! Reveals: View › Collections, Export… and the sections they close.
 
 use super::*;
+use crate::testing::actions::registry;
 
 /// A workspace with Collections in no tab shown keeps View › Collections and L: they
 /// reveal it in the Hidden tab, shown for the moment while Show Hidden Tools is off, and
@@ -41,7 +42,7 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
     shell.open_workspace(workspace);
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, None);
-    let collections = actions::action(ActionId::SHOW_COLLECTIONS).unwrap();
+    let collections = registry().action(ActionId::SHOW_COLLECTIONS).unwrap();
     assert!(collections.enabled(&state));
     // Closed, it is opened, and scrolled to as the Hidden tab shows, as any reveal.
     shell.set_section_open(library::ID, false);

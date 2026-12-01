@@ -236,6 +236,7 @@ pub fn tips(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::actions::registry;
 
     fn rated(stars: u8, rejected: bool, labels: u8) -> Rating {
         Rating {
@@ -390,7 +391,7 @@ mod tests {
     #[test]
     fn the_caption_s_tips_name_the_key_and_the_photos() {
         let tr = Translator::new(apertrust_ui::Locale::EnGb);
-        let keymap = Keymap::defaults(OperatingSystem::Mac);
+        let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
         let none = RatingNotes::default();
         let one = tips(&keymap, OperatingSystem::Mac, &tr, 1, &none);
         assert_eq!(one.stars[2], "Rate 3 stars (3)");
@@ -405,7 +406,7 @@ mod tests {
     #[test]
     fn the_caption_s_tips_end_in_the_person_s_notes() {
         let tr = Translator::new(apertrust_ui::Locale::EnGb);
-        let keymap = Keymap::defaults(OperatingSystem::Mac);
+        let keymap = Keymap::defaults(registry(), OperatingSystem::Mac);
         let mut notes = RatingNotes::default();
         notes.stars[2] = "Print candidates".to_owned();
         notes.labels[4] = " Sent to client ".to_owned();
