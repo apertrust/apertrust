@@ -416,7 +416,7 @@ fn drawn(which: Builtin, width: f32, state: Scene) -> Harness<'static, Scene> {
             words: &words,
             commands: &mut commands,
         };
-        // The app's own routing; then its preset applied, as `App::metadata_preset`.
+        // The app's own routing; then its preset applied, as `App::utility_preset`.
         let mut out = crate::tool_panel::utility::Asked::default();
         parts::PanelBody::new().show(ui, |ui| {
             UtilityTool::panel(&mut scene.tool, ui, &mut cx, head, &mut out);

@@ -42,6 +42,7 @@ mod panel;
 pub use panel::{Asked, PanelTool, own_first, panel, pressed, route_settings};
 
 use std::cell::RefCell;
+use std::path::Path;
 
 use apertrust_engine::session::{Command, ControlValue};
 use apertrust_tools::utility::UtilityDefinition;
@@ -55,7 +56,7 @@ use eframe::egui;
 
 use crate::actions::{self, State};
 use crate::mirror::Mirror;
-use crate::presets::Menu;
+use crate::presets::{self, Menu};
 use crate::settings::{Settings, ToolSettings};
 use crate::tool_panel::header::{Head, Pressed};
 use crate::tool_panel::page::{Note, Rows};
@@ -111,6 +112,25 @@ pub trait UtilityTool {
     fn presets(&self, _menu: &Menu) -> Option<Presets> {
         None
     }
+
+    /// The settings a preset of it saved now holds, where its presets are of its settings
+    /// (decision 106), as Export's and the Metadata tool's are, but those `--conf` gives;
+    /// none for a utility with no such presets.
+    fn preset_settings(&self) -> Option<presets::Settings> {
+        None
+    }
+
+    /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
+    /// its settings with no history step: a utility edits no photo (decision 106). Returns
+    /// the name of the person's preset applied, which Update, Rename… and Delete… then act
+    /// on; one that cannot be applied changes nothing.
+    fn apply_preset(&mut self, _folder: &Path, _item: &presets::Item) -> Option<String> {
+        None
+    }
+
+    /// Its presets in `folder` written, renamed or deleted: read again where it shows them,
+    /// as Export's Summary names the one in use.
+    fn presets_written(&mut self, _folder: &Path) {}
 
     /// The value its setting row `row` shows, one naming its key in full, where it keeps
     /// it: its settings are the settings store's, never the tools' (decision 93). None

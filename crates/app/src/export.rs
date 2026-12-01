@@ -805,6 +805,49 @@ impl UtilityTool for Export {
         self.given.contains(key)
     }
 
+    /// Its settings but those `--conf` gives ([`Export::preset_settings`]).
+    fn preset_settings(&self) -> Option<Settings> {
+        Some(Export::preset_settings(self))
+    }
+
+    /// Default settings, a built-in preset or the person's in `folder` applied to its
+    /// settings ([`Export::apply`]), the person's presets read again, so the Summary names
+    /// the one in use.
+    fn apply_preset(&mut self, folder: &Path, item: &Item) -> Option<String> {
+        let listed = presets::read_settings(folder, ID);
+        let mut applied = None;
+        match item {
+            Item::Default => self.apply(&Vec::new()),
+            Item::Builtin(id) => {
+                let builtins = presets::builtins(ID).into_iter();
+                match builtins.into_iter().find(|(own, _)| own == id) {
+                    Some((_, settings)) => self.apply(&settings),
+                    None => {
+                        tracing::warn!(target: "settings", "export: no preset built in as {id}")
+                    }
+                }
+            }
+            Item::Apply(name) => match listed.iter().find(|preset| preset.name == *name) {
+                Some(Listed {
+                    values: Ok(settings),
+                    ..
+                }) => {
+                    self.apply(settings);
+                    applied = Some(name.clone());
+                }
+                _ => tracing::warn!(target: "settings", "export's preset {name} cannot be applied"),
+            },
+            Item::Save | Item::Update(_) | Item::Rename(_) | Item::Delete(_) => {}
+        }
+        self.set_presets(listed);
+        applied
+    }
+
+    /// The person's presets read again, so the Summary names the one in use.
+    fn presets_written(&mut self, folder: &Path) {
+        self.set_presets(presets::read_settings(folder, ID));
+    }
+
     /// Its presets' pull-down ([`presets::pull_down`]): Default settings, then For sharing
     /// and Full size JPEG, then the person's presets, the folder read as it opens, ✓ on each
     /// whose settings these are.

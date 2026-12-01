@@ -1264,6 +1264,16 @@ impl UtilityTool for Metadata {
         }
     }
 
+    /// Its view's settings, but what `--conf` gives ([`Metadata::preset_settings`]).
+    fn preset_settings(&self) -> Option<Settings> {
+        Some(Metadata::preset_settings(self))
+    }
+
+    /// Applied to its view ([`Metadata::apply_item`]).
+    fn apply_preset(&mut self, folder: &Path, item: &PresetItem) -> Option<String> {
+        self.apply_item(folder, item)
+    }
+
     /// Show in Folder's, as Collections' are carried out.
     fn rows_asked(&mut self, actions: Vec<library::Action>, out: &mut Asked) {
         out.collections.extend(actions);

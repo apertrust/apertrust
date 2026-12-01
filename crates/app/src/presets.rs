@@ -627,6 +627,16 @@ pub fn free_name(title: &str, first: usize, taken: &[String], words: &Translator
         .expect("a free name")
 }
 
+/// What an Update or Delete alert asks about, until it is answered: a tool's preset, or a
+/// style, Delete Style…'s, the styles being the presets of edits (decision 106).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Confirming {
+    /// `tool`'s preset `name`.
+    Preset { tool: &'static str, name: String },
+    /// The person's style in `file`.
+    Style { file: String },
+}
+
 /// What the name dialog asked of the app as it closed with its button.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asked {
