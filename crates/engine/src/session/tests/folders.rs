@@ -205,10 +205,12 @@ fn the_walk_waits_for_the_root_s_reading() {
     let library = library_of(&events, open);
     let listed = library
         .iter()
-        .position(|e| matches!(e, LibraryEvent::Listed { done: true, .. }));
+        .position(|e| matches!(e, LibraryEvent::Listed { done: true, .. }))
+        .expect("the folder is listed");
     let walked = library
         .iter()
-        .position(|e| matches!(e, LibraryEvent::Walked { .. }));
+        .position(|e| matches!(e, LibraryEvent::Walked { .. }))
+        .expect("the folder is walked");
     assert!(listed < walked, "{library:?}");
     drop(session);
     remove(&path);

@@ -124,6 +124,10 @@ fn every_edit() -> Vec<Command> {
             param: "black".to_owned(),
             value: Value::Float(0.01),
         },
+        Command::Enable {
+            tool: "sample".to_owned(),
+            on: false,
+        },
         Command::Reset,
         cancel(),
     ]

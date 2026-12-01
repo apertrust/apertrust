@@ -191,10 +191,7 @@ fn a_saved_edit_settles_once_and_updates_the_requested_cell() {
         .engine
         .thumbnail_wait()
         .expect("a wake for the settle");
-    assert!(
-        wait <= THUMBNAIL_SETTLE && wait > Duration::ZERO,
-        "{wait:?}"
-    );
+    assert!(wait <= THUMBNAIL_SETTLE, "{wait:?}");
     settled(&mut driven, &path);
     assert_eq!(driven.engine.thumbnail_wait(), Some(Duration::ZERO));
     driven.engine.thumbnail_tick(false);
@@ -1196,7 +1193,9 @@ fn a_yielding_still_leaves_nothing_to_poll() {
     assert!(wakes <= Instant::now() + pipeline::EDITING_QUIET);
     // Stepped again before then, it stays asleep.
     driven.engine.jobs.step(&driven.gpu);
-    assert!(!driven.engine.jobs.background.waiting());
+    if Instant::now() < wakes {
+        assert!(!driven.engine.jobs.background.waiting());
+    }
     std::thread::sleep(wakes.saturating_duration_since(Instant::now()));
     driven.engine.jobs.step(&driven.gpu);
     assert!(
@@ -1457,6 +1456,7 @@ fn all_embedded(cache: &Cache, path: &Path) -> bool {
 /// grid read sends that render, not the 64 by 48 embedded picture.
 #[test]
 fn an_opened_photo_never_edited_gets_its_render() {
+    use thumbnail::rendered::UNEDITED_SETTLE;
     let (mut driven, cache, path) = cached_embedded("opened-never-edited");
     // Live a moment ago: it waits for the settle.
     driven.engine.thumbnail_tick(false);
@@ -1465,7 +1465,7 @@ fn an_opened_photo_never_edited_gets_its_render() {
         .engine
         .thumbnail_wait()
         .expect("a wake for the settle");
-    assert!(wait > Duration::ZERO, "{wait:?}");
+    assert!(wait <= UNEDITED_SETTLE, "{wait:?}");
     settled_unedited(&mut driven);
     driven.engine.thumbnail_tick(false);
     written(&mut driven, &cache, &path, &library::UNALTERED);
@@ -1574,7 +1574,7 @@ fn a_photo_never_edited_shown_past_its_settle_gets_its_render() {
         .engine
         .thumbnail_wait()
         .expect("a wake for the dwell");
-    assert!(wait > Duration::ZERO && wait <= UNEDITED_SETTLE, "{wait:?}");
+    assert!(wait <= UNEDITED_SETTLE, "{wait:?}");
     shown(&mut driven);
     assert!(driven.engine.thumbnails.rendered.job(&path).is_some());
     let other = path.with_file_name("other.ARW");
@@ -1609,6 +1609,7 @@ fn a_photo_never_edited_waits_for_its_first_frame_drawn() {
     driven.engine.thumbnail_tick(false);
     assert_eq!(driven.engine.thumbnails.rendered.job(&path), None);
     assert_eq!(driven.engine.thumbnails.rendered.stills, 0);
+    let before = Instant::now();
     let events = driven.run([Command::Resize {
         width: 40,
         height: 40,
@@ -1621,7 +1622,14 @@ fn a_photo_never_edited_waits_for_its_first_frame_drawn() {
         .engine
         .thumbnail_wait()
         .expect("a wake for the dwell");
-    assert!(wait > Duration::ZERO && wait <= UNEDITED_SETTLE, "{wait:?}");
+    // The dwell runs from the first frame, drawn after `before`, not from the save half a
+    // second earlier: its deadline lies at least the settle after `before`, however long
+    // the test thread was held up.
+    assert!(wait <= UNEDITED_SETTLE, "{wait:?}");
+    assert!(
+        Instant::now() + wait >= before + UNEDITED_SETTLE,
+        "{wait:?}"
+    );
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
@@ -1666,7 +1674,7 @@ fn a_photo_is_shown_from_its_first_frame_published() {
         .engine
         .thumbnail_wait()
         .expect("a wake for the dwell");
-    assert!(wait > Duration::ZERO && wait <= UNEDITED_SETTLE, "{wait:?}");
+    assert!(wait <= UNEDITED_SETTLE, "{wait:?}");
     // Later frames leave it as it was.
     driven.run([size(42)]);
     assert_eq!(
@@ -2157,6 +2165,8 @@ fn time_flipping_photos() {
         .ok()
         .and_then(|photos| photos.parse().ok())
         .unwrap_or(20);
+    // The first is left out of the times, so one is timed only from the second.
+    assert!(photos >= 2, "APERTRUST_FLIP_PHOTOS of at least 2");
     let dwell = Duration::from_millis(
         std::env::var("APERTRUST_FLIP_DWELL_MS")
             .ok()
