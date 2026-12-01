@@ -19,7 +19,7 @@
 //! its methods `pub(crate)` where another module calls them. A concept with many fields
 //! keeps them in a part of its own, a field of `Shell`, beside its methods: the
 //! workspace's in [`workspace::WorkspaceView`], Import's in [`tasks::ImportState`], the
-//! zoom's in [`zoom::ZoomView`].
+//! zoom's in [`zoom::ZoomView`], the Toolbar's customise mode in [`toolbar::CustomiseMode`].
 
 mod asks;
 mod cursors;
@@ -29,7 +29,7 @@ mod panels;
 mod recents;
 mod scopes;
 pub(crate) mod tasks;
-mod toolbar;
+pub(crate) mod toolbar;
 mod window;
 pub(crate) mod workspace;
 pub(crate) mod zoom;

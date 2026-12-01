@@ -34,6 +34,16 @@ use crate::{
     menus, reveal, tool_panel, toolbar,
 };
 
+/// The Toolbar's customise mode as the shell keeps it (decision 92): its draft while the
+/// mode is on, and where its menu adds an item.
+#[derive(Default)]
+pub(crate) struct CustomiseMode {
+    /// The mode's draft, while the mode is on.
+    pub(crate) draft: Option<customise::CustomiseToolbar>,
+    /// Where the customise menu open adds an item, by its place in the draft.
+    pub(crate) adding_at: usize,
+}
+
 /// The Toolbar's actions that go under » last as it narrows, after the status words; a
 /// tool's items go first, the app's own after them (decision 92).
 const TOOLBAR_LAST: [ActionId; 2] = [ActionId::UNDO, ActionId::REDO];
@@ -107,7 +117,7 @@ impl Shell {
     ) -> Option<FromToolbar> {
         let ctx = ui.ctx().clone();
         let words = translator(&ctx);
-        if let Some(draft) = &self.customising {
+        if let Some(draft) = &self.customising.draft {
             return self.customising_toolbar(ui, draft, saved, title_bar, caption, jobs);
         }
         // Under a task inside the main window the actions rest, drawn as they are without it,
@@ -395,13 +405,13 @@ impl Shell {
 
     /// The labels the Toolbar shows: the draft's while customising, else `toolbar.labels`.
     pub(crate) fn labels_shown(&self) -> bool {
-        (self.customising.as_ref()).map_or(self.toolbar_labels, |draft| draft.labels())
+        (self.customising.draft.as_ref()).map_or(self.toolbar_labels, |draft| draft.labels())
     }
 
     /// Puts the main window into the Toolbar's customise mode (decision 92), `item` the one
     /// the toolbar menu opened on selected, and says so.
     pub(crate) fn start_customising(&mut self, item: Option<&str>, ctx: &egui::Context) {
-        if self.customising.is_some() {
+        if self.customising.draft.is_some() {
             return;
         }
         let draft = customise::CustomiseToolbar::new(
@@ -418,7 +428,7 @@ impl Shell {
         args.set("workspace", self.workspace_name(ctx));
         args.set("count", draft.list().len());
         self.say(words.text_with("toolbar-customise-entered", Some(&args)));
-        self.customising = Some(draft);
+        self.customising.draft = Some(draft);
         ctx.request_repaint();
     }
 
@@ -426,7 +436,7 @@ impl Shell {
     /// workspace's file and the labels through the setting, only what changed; a cancel,
     /// from Esc, closing the window or Quit, writes nothing.
     pub(crate) fn finish_customising(&mut self, done: bool, ctx: &egui::Context) {
-        let Some(draft) = self.customising.take() else {
+        let Some(draft) = self.customising.draft.take() else {
             return;
         };
         popup::dismiss(ctx, Self::customise_menu_id());
@@ -464,7 +474,7 @@ impl Shell {
         let mut run = Vec::new();
         match edit {
             Some(ToolbarEdit::Select(at)) => {
-                if let Some(draft) = &mut self.customising {
+                if let Some(draft) = &mut self.customising.draft {
                     draft.select(Some(at));
                 }
             }
@@ -497,7 +507,7 @@ impl Shell {
         menu: apertrust_ui::components::EditMenu,
         state: &State,
     ) {
-        let Some(draft) = &mut self.customising else {
+        let Some(draft) = &mut self.customising.draft else {
             return;
         };
         let at = match menu.at {
@@ -511,7 +521,7 @@ impl Shell {
                 at
             }
         };
-        self.adding_at = at;
+        self.customising.adding_at = at;
         let state = State {
             toolbar_place: (draft.selected()).map(|at| (at, draft.list().len())),
             toolbar_kept: draft.resettable(),
@@ -532,7 +542,7 @@ impl Shell {
     /// Moves the draft's item at `from` to `to`, and says so: "Undo moved after Redo, 5 of
     /// 15".
     pub(crate) fn move_item(&mut self, from: usize, to: usize, ctx: &egui::Context) {
-        let Some(draft) = &mut self.customising else {
+        let Some(draft) = &mut self.customising.draft else {
             return;
         };
         if !draft.move_item(from, to) {
@@ -544,7 +554,7 @@ impl Shell {
 
     /// Takes the draft's item at `at` out, and says so: "Undo removed".
     pub(crate) fn remove_item(&mut self, at: usize, ctx: &egui::Context) {
-        let Some(draft) = &mut self.customising else {
+        let Some(draft) = &mut self.customising.draft else {
             return;
         };
         let Some(id) = draft.remove(at) else {
@@ -559,10 +569,10 @@ impl Shell {
     /// Adds `item` where the customise menu opened, and says so: "Open… added after Redo, 7
     /// of 16".
     fn add_item(&mut self, item: &'static str, ctx: &egui::Context) {
-        let Some(draft) = &mut self.customising else {
+        let Some(draft) = &mut self.customising.draft else {
             return;
         };
-        let Some(at) = draft.add(item, self.adding_at) else {
+        let Some(at) = draft.add(item, self.customising.adding_at) else {
             return;
         };
         let list = draft.list().to_vec();
@@ -574,7 +584,7 @@ impl Shell {
     /// taking every press and drop there so the dimmed window takes no input, fading in over
     /// `open_ms`, at once with reduced motion.
     pub(crate) fn scrim(&self, ctx: &egui::Context, toolbar: egui::Rect) {
-        let Some(draft) = &self.customising else {
+        let Some(draft) = &self.customising.draft else {
             return;
         };
         let t = theme(ctx);

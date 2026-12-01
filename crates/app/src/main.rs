@@ -771,8 +771,9 @@ struct Shell {
     /// The workspace as the Tools panel shows it, its tabs, Find Tool… and its sections
     /// (decision 96).
     workspace: shell::workspace::WorkspaceView,
-    /// The Toolbar's customise mode's draft, while the mode is on (decision 92).
-    customising: Option<customise::CustomiseToolbar>,
+    /// The Toolbar's customise mode: its draft while it is on, and where its menu adds
+    /// (decision 92).
+    customising: shell::toolbar::CustomiseMode,
     /// The task open inside the main window, one at a time (decision 114;
     /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
     /// modal dialog would.
@@ -782,8 +783,6 @@ struct Shell {
     import: shell::tasks::ImportState,
     /// The order of a task's footer buttons on this desktop, read once at start.
     sheet_order: ButtonOrder,
-    /// Where the customise menu open adds an item, by its place in the draft.
-    adding_at: usize,
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
     /// positions are disabled, saying why, as the settings store refuses the change.
     panel_position_given: bool,
@@ -944,11 +943,10 @@ impl Shell {
             view: View::Edit,
             presets: presets::Presets::default(),
             workspace: shell::workspace::WorkspaceView::new(settings),
-            customising: None,
+            customising: shell::toolbar::CustomiseMode::default(),
             inside: None,
             import: shell::tasks::ImportState::new(settings),
             sheet_order: task::order(linux_desktop().as_deref()),
-            adding_at: 0,
             panel_position_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
@@ -1110,23 +1108,27 @@ impl Shell {
             at_100: self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
             zoomed: (self.zoom.room)
                 .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
-            dialog: self.about.is_open() || self.customising.is_some() || self.inside.is_some(),
+            dialog: self.about.is_open()
+                || self.customising.draft.is_some()
+                || self.inside.is_some(),
             // About is modal over the window, and so are the Toolbar's customise mode and a
             // task inside the main window; the open dialog and the host's dialogs are the
             // app's ([`with_dialogs`]).
-            modal: self.about.is_open() || self.customising.is_some() || self.inside.is_some(),
+            modal: self.about.is_open()
+                || self.customising.draft.is_some()
+                || self.inside.is_some(),
             // The host's, with the focus ([`with_dialogs`]); a task inside the main window
             // holds it as a dialog's own window would: what acts on the window or its photo
             // rests, and Close Window closes the task (decision 114).
             dialog_window: self.inside.is_some(),
             full_screen: ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
             toolbar_labels: self.labels_shown(),
-            toolbar_kept: match &self.customising {
+            toolbar_kept: match &self.customising.draft {
                 Some(draft) => draft.resettable(),
                 None => self.workspace.shown.keeps_toolbar(),
             },
-            customising: self.customising.is_some(),
-            toolbar_place: (self.customising.as_ref())
+            customising: self.customising.draft.is_some(),
+            toolbar_place: (self.customising.draft.as_ref())
                 .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
             panel_tab: self.workspace.panel_tab,
             workspace: actions::workspace(&self.workspace.shown.id),
@@ -1233,7 +1235,7 @@ impl Shell {
             Intent::Enable(tool) => self.ask(Ask::Enable(tool)),
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
-            Intent::ToolbarLabels => match &mut self.customising {
+            Intent::ToolbarLabels => match &mut self.customising.draft {
                 Some(draft) => {
                     draft.flip_labels();
                     let on = if draft.labels() {
@@ -1247,7 +1249,11 @@ impl Shell {
             },
             Intent::CustomiseToolbar => self.start_customising(None, ctx),
             Intent::ToolbarMoveLeft | Intent::ToolbarMoveRight => {
-                let at = self.customising.as_ref().and_then(|draft| draft.selected());
+                let at = self
+                    .customising
+                    .draft
+                    .as_ref()
+                    .and_then(|draft| draft.selected());
                 if let Some(at) = at {
                     let to = if intent == Intent::ToolbarMoveLeft {
                         at.checked_sub(1)
@@ -1260,7 +1266,11 @@ impl Shell {
                 }
             }
             Intent::ToolbarRemove => {
-                let at = self.customising.as_ref().and_then(|draft| draft.selected());
+                let at = self
+                    .customising
+                    .draft
+                    .as_ref()
+                    .and_then(|draft| draft.selected());
                 if let Some(at) = at {
                     self.remove_item(at, ctx);
                 }
@@ -1270,7 +1280,7 @@ impl Shell {
             // item it never runs from here.
             // The customise mode's alone: the draft made the default.
             Intent::ResetToolbar => {
-                if let Some(draft) = &mut self.customising {
+                if let Some(draft) = &mut self.customising.draft {
                     draft.reset();
                     self.say(tr(ctx, "toolbar-customise-reset"));
                 }
@@ -4811,7 +4821,7 @@ impl App {
         let Some(notice) = self
             .notice
             .clone()
-            .filter(|_| self.shell.customising.is_none() && self.shell.inside.is_none())
+            .filter(|_| self.shell.customising.draft.is_none() && self.shell.inside.is_none())
         else {
             return;
         };
@@ -5088,7 +5098,7 @@ fn customise_dialog<R>(
     shell: &Shell,
     draw: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
-    if shell.customising.is_none() {
+    if shell.customising.draft.is_none() {
         return draw(ui);
     }
     let ctx = ui.ctx().clone();
@@ -5588,7 +5598,7 @@ impl eframe::App for App {
             release_after_drag(ctx, raw_input);
         }
         // A drag under way ends as the open photo changes, before the frame begins.
-        let customising = self.shell.customising.is_some();
+        let customising = self.shell.customising.draft.is_some();
         let_go_on_switch(
             ctx,
             self.mirror.photo.open(),

@@ -74,7 +74,7 @@ fn written(
 fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
     let folder = crate::testing::settings::Folder::new("customise-enter");
     let mut harness = customising_bench(&folder);
-    assert!(harness.state().shell.customising.is_some());
+    assert!(harness.state().shell.customising.draft.is_some());
     let dialog = harness.get_by_role(Role::Dialog);
     assert_eq!(
         dialog.accesskit_node().label().as_deref(),
@@ -99,7 +99,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
     );
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     harness.get_by_role(Role::Toolbar);
     assert!(harness.query_by_role(Role::ListBox).is_none());
     assert_eq!(written(&mut harness, &folder), None);
@@ -114,7 +114,7 @@ fn done_writes_the_draft_once_and_esc_writes_nothing() {
     let before = harness.state().shell.workspace.shown.toolbar().to_vec();
     harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
     harness.run();
-    let draft = harness.state().shell.customising.clone().unwrap();
+    let draft = harness.state().shell.customising.draft.clone().unwrap();
     let at = before.iter().position(|id| id == "undo").unwrap();
     assert_eq!(draft.list()[at + 1], "undo");
     assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
@@ -138,7 +138,7 @@ fn done_writes_the_draft_once_and_esc_writes_nothing() {
         .get_by_role_and_label(Role::DefaultButton, "Done")
         .click();
     harness.run();
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     let mut after = before.clone();
     after.swap(at, at + 1);
     assert_eq!(
@@ -206,7 +206,7 @@ fn the_dimmed_window_takes_no_input() {
     });
     harness.run();
     assert_eq!(harness.state().shell.workspace.panel_tab, tab);
-    assert!(harness.state().shell.customising.is_some());
+    assert!(harness.state().shell.customising.draft.is_some());
 }
 
 /// Decision 92: Add ▸ adds after the item its menu opened on and selects it; Remove from
@@ -228,7 +228,7 @@ fn add_and_remove_change_the_draft_and_quit_cancels() {
         .click();
     harness.run();
     let ctx = harness.ctx.clone();
-    let draft = harness.state().shell.customising.clone().unwrap();
+    let draft = harness.state().shell.customising.draft.clone().unwrap();
     let at = draft.list().iter().position(|id| *id == "undo").unwrap();
     assert_eq!(draft.list()[at + 1], "open");
     assert_eq!(draft.selected(), Some(at + 1));
@@ -244,12 +244,12 @@ fn add_and_remove_change_the_draft_and_quit_cancels() {
     );
     harness.key_press(Key::Delete);
     harness.run();
-    let draft = harness.state().shell.customising.clone().unwrap();
+    let draft = harness.state().shell.customising.draft.clone().unwrap();
     assert!(!draft.list().contains(&"open"));
     assert_eq!(draft.selected(), Some(at + 1));
     let shell = &mut harness.state_mut().shell;
     shell.apply(Intent::Quit, &ctx, &[]);
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     assert_eq!(written(&mut harness, &folder), None);
 }
 
@@ -334,7 +334,7 @@ fn the_tools_panel_s_keys_rest_while_customising() {
             harness.state().shell.workspace.find.is_none(),
             "{modifiers:?} {key:?}"
         );
-        assert!(harness.state().shell.customising.is_some());
+        assert!(harness.state().shell.customising.draft.is_some());
     }
     harness.key_press(Key::Escape);
     harness.run();
@@ -422,7 +422,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     // Undo removed, and Done.
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     customise(&mut harness);
     let undo = harness
         .get_by_role_and_label(Role::ListBoxOption, "Undo")
@@ -435,7 +435,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     harness.run();
     harness.key_press(Key::Enter);
     harness.run();
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     assert!(harness.query_by_label("Undo").is_none());
     // Reset in the mode, then Done.
     customise(&mut harness);
@@ -446,7 +446,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     harness.run();
     harness.key_press(Key::Enter);
     harness.run();
-    assert!(harness.state().shell.customising.is_none());
+    assert!(harness.state().shell.customising.draft.is_none());
     assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
     harness.get_by_role_and_label(Role::Button, "Undo");
     harness.state_mut().shell.workspace.files.flush();

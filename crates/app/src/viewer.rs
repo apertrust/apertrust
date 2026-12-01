@@ -329,7 +329,7 @@ impl App {
         // screen's pinch included, which their hit tests never see.
         if let (Some(room), Some(area)) = (&room, placed.as_ref().map(|p| p.photo))
             && open
-            && self.shell.customising.is_none()
+            && self.shell.customising.draft.is_none()
             && self.shell.inside.is_none()
         {
             let before = self.shell.zoom.zoomed;
