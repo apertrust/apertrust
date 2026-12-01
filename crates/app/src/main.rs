@@ -1069,6 +1069,12 @@ impl Shell {
     /// from the session mirror.
     fn state(&self, ctx: &egui::Context, photo: bool, edited: bool) -> State {
         let recents = self.recent_states();
+        let zoom_in = self.zoom_to_step(zoom::ZoomStep::In).is_some();
+        let zoom_out = self.zoom_to_step(zoom::ZoomStep::Out).is_some();
+        let toolbar_kept = match &self.customising.draft {
+            Some(draft) => draft.resettable(),
+            None => self.workspace.shown.keeps_toolbar(),
+        };
         State {
             view: self.view,
             photo,
@@ -1076,18 +1082,21 @@ impl Shell {
             waiting: false,
             editable: false,
             tool_actions: 0,
+            // The shell's own; the app adds the mirror's ([`App::shell_state`]).
+            can: actions::ActionSet::of([
+                (ActionId::RESET, edited),
+                (ActionId::ZOOM_IN, zoom_in),
+                (ActionId::ZOOM_IN_ALL, zoom_in),
+                (ActionId::ZOOM_OUT, zoom_out),
+                (ActionId::ZOOM_OUT_ALL, zoom_out),
+                (ActionId::RESET_TOOLBAR, toolbar_kept),
+                (
+                    ActionId::SHOW_HIDDEN_TOOLS,
+                    !self.workspace.show_hidden_given,
+                ),
+            ]),
             view_only: false,
-            edited,
-            // The app's, from the photo's edit and the edit copied ([`App::shell_state`]).
-            styles: false,
-            copy: false,
-            apply: false,
             // The app's, from the photo's history ([`App::shell_state`]).
-            undo: false,
-            redo: false,
-            compress: false,
-            truncate: false,
-            discard: false,
             unreadable: false,
             discard_why: None,
             // The app's, from the photo ([`App::shell_state`]).
@@ -1097,14 +1106,10 @@ impl Shell {
             select: actions::Selectable::default(),
             // The app's, from the mirror ([`App::shell_state`]).
             rating: None,
-            next: false,
-            previous: false,
             // One photo until the catalogue.
             photos: usize::from(photo),
             // The app's, from the selection ([`App::shell_state`]).
             exported: usize::from(photo),
-            // The app's, from the folder and the photo it holds ([`App::shell_state`]).
-            opened: false,
             recents,
             // While Find Tool… is open, the tabs give way to its field: their keys and Tools
             // Panel Tab's items do nothing.
@@ -1116,8 +1121,6 @@ impl Shell {
                 .then_some(self.workspace.hidden_chosen),
             show_hidden: self.workspace.show_hidden,
             scale: ctx.zoom_factor(),
-            zoom_in: self.zoom_to_step(zoom::ZoomStep::In).is_some(),
-            zoom_out: self.zoom_to_step(zoom::ZoomStep::Out).is_some(),
             fitted: self.zoom.zoomed.scale == zoom::Scale::Fit,
             at_100: self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
             zoomed: (self.zoom.room)
@@ -1137,17 +1140,12 @@ impl Shell {
             dialog_window: self.inside.is_some(),
             full_screen: ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
             toolbar_labels: self.labels_shown(),
-            toolbar_kept: match &self.customising.draft {
-                Some(draft) => draft.resettable(),
-                None => self.workspace.shown.keeps_toolbar(),
-            },
             customising: self.customising.draft.is_some(),
             toolbar_place: (self.customising.draft.as_ref())
                 .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
             panel_tab: self.workspace.panel_tab,
             workspace: actions::workspace(&self.workspace.shown.id),
             workspace_given: self.workspace.given,
-            show_hidden_given: self.workspace.show_hidden_given,
             panel_position: self.panel_position,
             panel_position_given: self.panel_position_given,
             section: self
@@ -3478,24 +3476,16 @@ impl App {
         // could, which the session refuses there.
         let takes = self.mirror.takes_edits();
         let resettable = self.mirror.resettable() && takes;
-        let state = self.shell.state(ctx, open, resettable);
+        let shell = self.shell.state(ctx, open, resettable);
         let history = self.mirror.history.as_ref().filter(|_| takes);
         let options = history_options(&self.mirror, self.shell.discard, ctx.os());
-        State {
+        let styles = styles::can_create(&self.mirror) && self.shell.presets.styles().is_some();
+        let mut state = State {
             shown: !self.mirror.folder.order().is_empty(),
             waiting: self.mirror.photo.asked().is_some() && !self.mirror.live(),
             editable: takes && self.mirror.live(),
             tool_actions: actions::tool_action_bits(&self.mirror.values.tools),
             view_only: self.view_only(),
-            styles: styles::can_create(&self.mirror) && self.shell.presets.styles().is_some(),
-            copy: styles::can_copy(&self.mirror, self.session.values_due()),
-            apply: styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
-            opened: opened(&self.mirror),
-            undo: history.is_some_and(|h| h.undo.is_some()),
-            redo: history.is_some_and(|h| h.redo.is_some()),
-            compress: options.compress,
-            truncate: options.truncate,
-            discard: options.discard,
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),
             exportable: selection::exportable(&self.mirror),
@@ -3504,11 +3494,34 @@ impl App {
                 .max(usize::from(self.mirror.photo.asked().is_some())),
             exported: selection::exported_count(&self.mirror),
             select: selection::selectable(&self.mirror),
-            next: selection::stepped(true, &self.mirror).is_some(),
-            previous: selection::stepped(false, &self.mirror).is_some(),
             rating: self.mirror.rateable(),
-            ..state
-        }
+            ..shell
+        };
+        state.can.extend([
+            (ActionId::UNDO, history.is_some_and(|h| h.undo.is_some())),
+            (ActionId::REDO, history.is_some_and(|h| h.redo.is_some())),
+            (ActionId::CREATE_STYLE, styles),
+            (ActionId::SAVE_STYLE, styles),
+            (
+                ActionId::COPY_EDIT,
+                styles::can_copy(&self.mirror, self.session.values_due()),
+            ),
+            (
+                ActionId::APPLY_EDIT,
+                styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
+            ),
+            (ActionId::CLOSE, opened(&self.mirror)),
+            (
+                ActionId::NEXT_PHOTO,
+                selection::stepped(true, &self.mirror).is_some(),
+            ),
+            (
+                ActionId::PREVIOUS_PHOTO,
+                selection::stepped(false, &self.mirror).is_some(),
+            ),
+        ]);
+        state.can.extend(options.can());
+        state
     }
 
     /// Runs `tool`'s own action `action` as pressing its button does (decision 91): on the

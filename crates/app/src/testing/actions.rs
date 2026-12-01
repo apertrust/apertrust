@@ -28,7 +28,8 @@ use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 
 use crate::actions::{
-    Bound, Keymap, Registry, Selectable, Shortcut, State, View, first_tabs, workspace,
+    ACTIONS, ActionId, Bound, Keymap, Registry, Selectable, Shortcut, State, View, first_tabs,
+    workspace,
 };
 
 /// The registry as the app starts, with the built-in workspaces, built once for the tests
@@ -55,16 +56,12 @@ pub(crate) fn everything() -> State {
         waiting: false,
         editable: true,
         tool_actions: u64::MAX,
+        // Every declared action's own fact holding, but Reset Toolbar's: no list kept to
+        // take out.
+        can: (ACTIONS.iter().map(|action| action.id))
+            .filter(|id| *id != ActionId::RESET_TOOLBAR)
+            .collect(),
         view_only: false,
-        edited: true,
-        styles: true,
-        copy: true,
-        apply: true,
-        undo: true,
-        redo: true,
-        compress: true,
-        truncate: true,
-        discard: true,
         unreadable: false,
         discard_why: None,
         exportable: true,
@@ -76,18 +73,13 @@ pub(crate) fn everything() -> State {
             unedited: true,
             previous: true,
         },
-        next: true,
-        previous: true,
         photos: 2,
         exported: 2,
-        opened: true,
         recents: [Some(true); crate::recents::MOST],
         tabs: first_tabs(7),
         hidden_tab: Some(false),
         show_hidden: false,
         scale: 1.5,
-        zoom_in: true,
-        zoom_out: true,
         fitted: true,
         at_100: false,
         zoomed: true,
@@ -96,13 +88,11 @@ pub(crate) fn everything() -> State {
         dialog_window: false,
         full_screen: false,
         toolbar_labels: true,
-        toolbar_kept: false,
         customising: false,
         toolbar_place: None,
         panel_tab: 0,
         workspace: workspace(crate::layout::DEFAULT),
         workspace_given: false,
-        show_hidden_given: false,
         panel_position: ToolsPanelPosition::Right,
         panel_position_given: false,
         section: None,
@@ -117,6 +107,12 @@ pub(crate) fn everything() -> State {
         guide_flip: apertrust_ui::guides::GuideFlip::None,
         escape_kept: false,
     }
+}
+
+/// `state`, but with the own facts of `ids` no longer letting them run ([`State::can`]).
+pub(crate) fn without(mut state: State, ids: &[ActionId]) -> State {
+    state.can.extend(ids.iter().map(|id| (*id, false)));
+    state
 }
 
 pub(crate) const PLATFORMS: [OperatingSystem; 3] = [

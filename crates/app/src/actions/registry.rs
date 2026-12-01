@@ -572,7 +572,9 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.photo && s.edited && !s.view_only && on_main_window(s),
+        available: |s| {
+            s.photo && s.can.contains(ActionId::RESET) && !s.view_only && on_main_window(s)
+        },
         emits: Emit::Command(Command::Reset),
     },
     // No key by default either, as darktable's discard history has none. It asks first
@@ -584,7 +586,12 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.photo && s.discard && on_main_window(s) && no_modal_dialog(s),
+        available: |s| {
+            s.photo
+                && s.can.contains(ActionId::DISCARD_HISTORY)
+                && on_main_window(s)
+                && no_modal_dialog(s)
+        },
         emits: Emit::Intent(Intent::DiscardHistory),
     },
     // darktable's compress history stack and its Ctrl-click, which truncates
@@ -596,7 +603,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.compress && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::COMPRESS_HISTORY) && on_main_window(s) && !s.modal,
         emits: Emit::Command(Command::Compress { up_to: None }),
     },
     Action {
@@ -605,7 +612,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.truncate && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::TRUNCATE_HISTORY) && on_main_window(s) && !s.modal,
         emits: Emit::Command(Command::Truncate { after: None }),
     },
     // A History step's menu (decision 91), with no key: each acts on the step whose menu
@@ -638,7 +645,12 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.compress && s.step.is_some() && on_main_window(s) && !s.modal,
+        available: |s| {
+            s.can.contains(ActionId::STEP_COMPRESS)
+                && s.step.is_some()
+                && on_main_window(s)
+                && !s.modal
+        },
         emits: Emit::Intent(Intent::HistoryStep(StepItem::Compress)),
     },
     Action {
@@ -660,7 +672,9 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
+        available: |s| {
+            s.can.contains(ActionId::CREATE_STYLE) && on_main_window(s) && no_modal_dialog(s)
+        },
         emits: Emit::Intent(Intent::CreateStyle),
     },
     Action {
@@ -669,7 +683,9 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.styles && on_main_window(s) && no_modal_dialog(s),
+        available: |s| {
+            s.can.contains(ActionId::SAVE_STYLE) && on_main_window(s) && no_modal_dialog(s)
+        },
         emits: Emit::Intent(Intent::CreateStyle),
     },
     // darktable's Ctrl+Z and Ctrl+Y (`src/views/darkroom.c:3425-3428`), with the
@@ -683,7 +699,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command(Key::Z)]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
-        available: |s| (s.undo || s.text) && on_main_window(s) && !s.modal,
+        available: |s| (s.can.contains(ActionId::UNDO) || s.text) && on_main_window(s) && !s.modal,
         emits: Emit::Command(Command::Undo),
     },
     Action {
@@ -696,7 +712,7 @@ pub static ACTIONS: &[Action] = &[
         ]),
         scope: Scope::App,
         trigger: Trigger::Repeat,
-        available: |s| (s.redo || s.text) && on_main_window(s) && !s.modal,
+        available: |s| (s.can.contains(ActionId::REDO) || s.text) && on_main_window(s) && !s.modal,
         emits: Emit::Command(Command::Redo),
     },
     // darktable's Ctrl+A and Ctrl+Shift+A (`src/libs/select.c:142-147`). Select All is an editing
@@ -762,7 +778,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command_shift(Key::C)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.copy && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::COPY_EDIT) && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::CopyEdit),
     },
     Action {
@@ -771,7 +787,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command_shift(Key::V)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.apply && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::APPLY_EDIT) && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::ApplyEdit),
     },
     Action {
@@ -941,7 +957,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| panel_available(s) && !s.show_hidden_given,
+        available: |s| panel_available(s) && s.can.contains(ActionId::SHOW_HIDDEN_TOOLS),
         emits: Emit::Intent(Intent::ShowHiddenTools),
     },
     // A section's layout (decisions 83 and 96), on the section whose header has the focus,
@@ -1155,7 +1171,12 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.customising && s.toolbar_kept && !s.workspace_given && on_main_window(s),
+        available: |s| {
+            s.customising
+                && s.can.contains(ActionId::RESET_TOOLBAR)
+                && !s.workspace_given
+                && on_main_window(s)
+        },
         emits: Emit::Intent(Intent::ResetToolbar),
     },
     // macOS keeps F11 for showing the desktop; its own full-screen keys come first there.
@@ -1180,7 +1201,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command(Key::W).only(Platforms::NotMac)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.opened && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::CLOSE) && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::Close),
     },
     // The key window: a dialog's own, as Settings' on the Mac or a task window, or the main
@@ -1252,7 +1273,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[plain(Key::Space), plain(Key::ArrowRight)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Repeat,
-        available: |s| s.next && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::NEXT_PHOTO) && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::Step { next: true }),
     },
     rate(
@@ -1342,7 +1363,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[plain(Key::Backspace), plain(Key::ArrowLeft)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Repeat,
-        available: |s| s.previous && on_main_window(s) && !s.modal,
+        available: |s| s.can.contains(ActionId::PREVIOUS_PHOTO) && on_main_window(s) && !s.modal,
         emits: Emit::Intent(Intent::Step { next: false }),
     },
     // The photo's zoom (`docs/gui.md`, The zoom), on a live photo: every scale of the zoom
@@ -1353,7 +1374,7 @@ pub static ACTIONS: &[Action] = &[
         "action-zoom-in",
         &[command(Key::Equals), command(Key::Plus)],
         Trigger::Repeat,
-        |s| zooms(s) && s.zoom_in,
+        |s| zooms(s) && s.can.contains(ActionId::ZOOM_IN),
         Emit::Intent(Intent::Zoom(ZoomStep::In)),
     ),
     zoom(
@@ -1361,7 +1382,7 @@ pub static ACTIONS: &[Action] = &[
         "action-zoom-out",
         &[command(Key::Minus)],
         Trigger::Repeat,
-        |s| zooms(s) && s.zoom_out,
+        |s| zooms(s) && s.can.contains(ActionId::ZOOM_OUT),
         Emit::Intent(Intent::Zoom(ZoomStep::Out)),
     ),
     zoom(
@@ -1442,7 +1463,7 @@ pub static ACTIONS: &[Action] = &[
         "action-zoom-in-all",
         &[command_shift(Key::Equals)],
         Trigger::Repeat,
-        |s| zooms(s) && s.zoom_in,
+        |s| zooms(s) && s.can.contains(ActionId::ZOOM_IN_ALL),
         Emit::Intent(Intent::Zoom(ZoomStep::In)),
     ),
     zoom(
@@ -1450,7 +1471,7 @@ pub static ACTIONS: &[Action] = &[
         "action-zoom-out-all",
         &[command_shift(Key::Minus)],
         Trigger::Repeat,
-        |s| zooms(s) && s.zoom_out,
+        |s| zooms(s) && s.can.contains(ActionId::ZOOM_OUT_ALL),
         Emit::Intent(Intent::Zoom(ZoomStep::Out)),
     ),
     zoom(

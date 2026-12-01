@@ -138,8 +138,9 @@ impl Shell {
         // The photo's history alone for Undo and Redo: a click takes the focus from a text
         // field first.
         let can = |action: &actions::Action| match action.id {
-            ActionId::UNDO => state.undo && action.enabled(state),
-            ActionId::REDO => state.redo && action.enabled(state),
+            ActionId::UNDO | ActionId::REDO => {
+                state.can.contains(action.id) && action.enabled(state)
+            }
             _ => action.enabled(state),
         };
         // The workspace's list (decision 92), what this build lacks skipped.
@@ -527,12 +528,12 @@ impl Shell {
             }
         };
         self.customising.adding_at = at;
-        let state = State {
+        let mut state = State {
             toolbar_place: (draft.selected()).map(|at| (at, draft.list().len())),
-            toolbar_kept: draft.resettable(),
             toolbar_labels: draft.labels(),
             ..*state
         };
+        state.can.set(ActionId::RESET_TOOLBAR, draft.resettable());
         let words = translator(ctx);
         let anchor = egui::Rect::from_min_size(menu.pos, egui::Vec2::ZERO);
         let bound = actions::Bound {

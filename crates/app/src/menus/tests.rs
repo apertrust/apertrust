@@ -26,8 +26,8 @@ use super::bar::*;
 use super::context::*;
 use super::toolbar::*;
 use super::*;
-use crate::actions::{self, ACTIONS, Bound, Focus, Keymap, Shortcut, State, Trigger, View};
-use crate::testing::actions::{bound, registry};
+use crate::actions::{self, ACTIONS, Bound, Focus, Keymap, Shortcut, State, Trigger};
+use crate::testing::actions::{bound, registry, without};
 
 const PLATFORMS: [OperatingSystem; 3] = [
     OperatingSystem::Mac,
@@ -176,77 +176,16 @@ fn every_menu() -> Vec<&'static Menu> {
     found
 }
 
-/// A state in which everything built can run.
+/// A state in which everything built can run, its first five tabs, with Reset Toolbar's
+/// list to take out and the photo not zoomed past Fit.
 fn everything() -> State {
-    State {
-        view: View::Edit,
-        photo: true,
-        rating: Some(Default::default()),
-        waiting: false,
-        editable: true,
-        tool_actions: u64::MAX,
-        view_only: false,
-        edited: true,
-        styles: true,
-        copy: true,
-        apply: true,
-        undo: true,
-        redo: true,
-        compress: true,
-        truncate: true,
-        discard: true,
-        unreadable: false,
-        discard_why: None,
-        exportable: true,
-        text: false,
-        select: actions::Selectable {
-            all: true,
-            none: true,
-            invert: true,
-            unedited: true,
-            previous: true,
-        },
-        next: true,
-        previous: true,
-        photos: 2,
-        exported: 2,
-        opened: true,
-        recents: [Some(true); crate::recents::MOST],
+    let mut state = State {
         tabs: actions::first_tabs(5),
-        hidden_tab: Some(false),
-        show_hidden: false,
-        scale: 1.5,
-        zoom_in: true,
-        zoom_out: true,
-        fitted: true,
-        at_100: false,
         zoomed: false,
-        dialog: false,
-        modal: false,
-        dialog_window: false,
-        full_screen: false,
-        toolbar_labels: true,
-        toolbar_kept: true,
-        customising: false,
-        toolbar_place: None,
-        panel_tab: 0,
-        workspace: actions::workspace(crate::layout::DEFAULT),
-        workspace_given: false,
-        show_hidden_given: false,
-        panel_position: apertrust_ui::components::ToolsPanelPosition::Right,
-        panel_position_given: false,
-        section: None,
-        step: None,
-        job: None,
-        browser: crate::settings::BrowserSettings::default(),
-        shown: true,
-        background: Some(apertrust_ui::Background::Dark),
-        // A type that takes a flip, so every flip can run.
-        guides: true,
-        guide: apertrust_ui::guides::Guide::GoldenMean,
-        guide_flip: apertrust_ui::guides::GuideFlip::None,
-        escape_kept: false,
-    }
+        ..crate::testing::actions::everything()
+    };
+    state.can.set(ActionId::RESET_TOOLBAR, true);
+    state
 }
 
 #[test]
@@ -987,11 +926,7 @@ fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
     // Copy Edit and Apply Edit, while the edit can be copied and the copy applied
     // (`styles::can_copy`, `styles::can_apply`).
     assert!(enabled(ActionId::COPY_EDIT, &state) && enabled(ActionId::APPLY_EDIT, &state));
-    let nothing = State {
-        copy: false,
-        apply: false,
-        ..state
-    };
+    let nothing = without(state, &[ActionId::COPY_EDIT, ActionId::APPLY_EDIT]);
     assert!(!enabled(ActionId::COPY_EDIT, &nothing));
     assert!(!enabled(ActionId::APPLY_EDIT, &nothing));
     // Save Edit as Style… and History's Create a Style…, while the edit makes one
@@ -999,10 +934,7 @@ fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
     for id in [ActionId::SAVE_STYLE, ActionId::CREATE_STYLE] {
         let action = registry().action(id).expect("declared");
         assert!(action.enabled(&state), "{}", id.0);
-        let no_style = State {
-            styles: false,
-            ..state
-        };
+        let no_style = without(state, &[id]);
         let modal = State {
             modal: true,
             ..state
@@ -1015,20 +947,20 @@ fn an_item_is_enabled_exactly_when_its_action_can_run_where_it_is() {
     }
     // Next Photo, with a photo to go to.
     assert!(enabled(ActionId::NEXT_PHOTO, &state));
-    state.next = false;
+    state.can.set(ActionId::NEXT_PHOTO, false);
     assert!(!enabled(ActionId::NEXT_PHOTO, &state));
-    state.edited = false;
+    state.can.set(ActionId::RESET, false);
     assert!(!enabled(ActionId::RESET, &state));
     // Undo and Redo, from the photo's history.
     assert!(enabled(ActionId::UNDO, &state) && enabled(ActionId::REDO, &state));
-    state.undo = false;
+    state.can.set(ActionId::UNDO, false);
     assert!(!enabled(ActionId::UNDO, &state) && enabled(ActionId::REDO, &state));
     // Discard History…, from the photo's history, resting under a modal dialog.
     assert!(enabled(ActionId::DISCARD_HISTORY, &state));
     state.modal = true;
     assert!(!enabled(ActionId::DISCARD_HISTORY, &state));
     state.modal = false;
-    state.discard = false;
+    state.can.set(ActionId::DISCARD_HISTORY, false);
     assert!(!enabled(ActionId::DISCARD_HISTORY, &state));
     // Where it would ask and the platform shows no alert, the drawn item says why.
     state.discard_why = Some("history-discard-no-alert");
@@ -1160,7 +1092,7 @@ fn undo_and_redo_name_the_step_unless_a_text_field_has_the_focus() {
         "Ponów: Go to Step"
     );
     // Nothing to name: Undo alone, and disabled with nothing to undo.
-    state.undo = false;
+    state.can.set(ActionId::UNDO, false);
     let nothing = Steps::default();
     let undo = item(Locale::EnGb, &state, &nothing, ActionId::UNDO);
     assert_eq!(undo, ("Undo".to_owned(), false));
@@ -1309,7 +1241,7 @@ fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
 #[test]
 fn the_menu_on_linux_holds_the_menus_with_items_as_the_registry_has_them() {
     let mut state = everything();
-    state.edited = false;
+    state.can.set(ActionId::RESET, false);
     state.full_screen = true;
     state.panel_tab = 2;
     let menu = drawn_menu(Locale::EnGb, &state);
@@ -2029,12 +1961,16 @@ fn the_photo_s_menu_hides_what_cannot_run_shows_what_waits_disabled_and_no_keys(
         ..everything()
     };
     let cannot = State {
-        edited: false,
-        undo: false,
-        redo: false,
-        discard: false,
         discard_why: Some("history-discard-no-alert"),
-        ..one
+        ..without(
+            one,
+            &[
+                ActionId::RESET,
+                ActionId::UNDO,
+                ActionId::REDO,
+                ActionId::DISCARD_HISTORY,
+            ],
+        )
     };
     // While the photo just made active opens, which no export takes yet.
     let waiting = State {
@@ -2128,10 +2064,8 @@ fn the_photo_s_menu_hides_what_cannot_run_shows_what_waits_disabled_and_no_keys(
     }
     let groups: &[&[&str]] = &[&["undo", "redo"], &["reset"], &["discard-history"]];
     let options = State {
-        redo: false,
-        discard: false,
         discard_why: Some("history-discard-no-alert"),
-        ..everything()
+        ..without(everything(), &[ActionId::REDO, ActionId::DISCARD_HISTORY])
     };
     let menu = context_menu(Open::Options, Target::Tool("history"), groups, &options);
     let keyed = |id: &str, enabled, key| (id.to_string(), enabled, key);
@@ -2353,10 +2287,7 @@ fn the_photo_s_and_a_thumbnail_s_menus_hold_reset_export_and_background_in_order
     let menu = open(Open::Photo, photo, &several);
     assert_eq!(words(&menu)[0], "Reset");
     // Nothing to reset: hidden.
-    let unedited = State {
-        edited: false,
-        ..one
-    };
+    let unedited = without(one, &[ActionId::RESET]);
     let menu = open(Open::Photo, photo, &unedited);
     let rating = ["Rating ▸", "Colour Label ▸", "-"];
     let rest = ["Export…", "-", "Background ▸", "Orientation ▸"];
@@ -2619,9 +2550,14 @@ fn a_step_s_menu_holds_its_four_items_enabled_from_the_step() {
     let viewing = State {
         editable: false,
         view_only: true,
-        compress: false,
-        truncate: false,
-        ..on
+        ..without(
+            on,
+            &[
+                ActionId::COMPRESS_HISTORY,
+                ActionId::STEP_COMPRESS,
+                ActionId::TRUNCATE_HISTORY,
+            ],
+        )
     };
     assert_eq!(enabled(&viewing), [false, true, false, false]);
     let modal = State { modal: true, ..on };
@@ -3133,10 +3069,7 @@ fn reset_toolbar_runs_only_while_customising_with_something_to_reset() {
         ..everything()
     };
     assert_eq!(reset(&customising), (true, None));
-    let none = State {
-        toolbar_kept: false,
-        ..customising
-    };
+    let none = without(customising, &[ActionId::RESET_TOOLBAR]);
     assert_eq!(reset(&none), (false, None));
     let at_rest = registry().action(ActionId::RESET_TOOLBAR).unwrap();
     assert!(
@@ -3144,11 +3077,11 @@ fn reset_toolbar_runs_only_while_customising_with_something_to_reset() {
         "Reset Toolbar runs at rest"
     );
     for kept in [true, false] {
-        let given = State {
-            toolbar_kept: kept,
+        let mut given = State {
             workspace_given: true,
             ..customising
         };
+        given.can.set(ActionId::RESET_TOOLBAR, kept);
         let (enabled, tip) = reset(&given);
         assert!(!enabled, "kept {kept}");
         let tip = tip.expect("why");

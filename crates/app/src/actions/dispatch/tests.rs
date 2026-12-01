@@ -20,7 +20,7 @@ use super::*;
 use crate::actions::keymap::opens_menu;
 use crate::actions::registry::PAN_PAGE;
 use crate::actions::{Emit, Intent, Keymap};
-use crate::testing::actions::{PLATFORMS, bound, everything, overrides, registry};
+use crate::testing::actions::{PLATFORMS, bound, everything, overrides, registry, without};
 
 /// Copy Edit and Apply Edit keep Ctrl+Shift+C and Ctrl+Shift+V, Cmd on the Mac, each
 /// running its intent while it can run (`styles::can_copy`, `styles::can_apply`) and
@@ -50,11 +50,7 @@ fn copy_and_apply_edit_keep_their_keys() {
             };
             assert_eq!(press(&everything()), [id], "{os:?}");
             for rest in [
-                State {
-                    copy: false,
-                    apply: false,
-                    ..everything()
-                },
+                without(everything(), &[ActionId::COPY_EDIT, ActionId::APPLY_EDIT]),
                 State {
                     modal: true,
                     ..everything()

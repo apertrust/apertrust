@@ -187,9 +187,9 @@ fn undo_and_redo_run_with_a_step_to_take_or_a_text_field_and_on_the_main_window(
     assert_eq!(redo.emits, Emit::Command(Command::Redo));
     assert!(undo.enabled(&state) && redo.enabled(&state));
     // Each from its own side of the history.
-    state.undo = false;
+    state.can.set(ActionId::UNDO, false);
     assert!(!undo.enabled(&state) && redo.enabled(&state));
-    state.redo = false;
+    state.can.set(ActionId::REDO, false);
     assert!(!redo.enabled(&state));
     // A focused text field's own, whatever the history holds.
     state.text = true;
@@ -295,9 +295,9 @@ fn next_and_previous_photo_run_with_a_photo_to_go_to() {
     assert_eq!(previous.emits, Emit::Intent(Intent::Step { next: false }));
     let mut state = everything();
     assert!(next.enabled(&state) && previous.enabled(&state));
-    state.next = false;
+    state.can.set(ActionId::NEXT_PHOTO, false);
     assert!(!next.enabled(&state) && previous.enabled(&state));
-    state.previous = false;
+    state.can.set(ActionId::PREVIOUS_PHOTO, false);
     assert!(!previous.enabled(&state));
     for rest in [
         State {
@@ -444,9 +444,9 @@ fn close_takes_ctrl_w_off_the_mac_and_needs_something_open() {
     assert_eq!(close.emits, Emit::Intent(Intent::Close));
     let mut state = everything();
     assert!(close.enabled(&state));
-    state.opened = false;
+    state.can.set(ActionId::CLOSE, false);
     assert!(!close.enabled(&state), "nothing open");
-    state.opened = true;
+    state.can.set(ActionId::CLOSE, true);
     state.modal = true;
     assert!(!close.enabled(&state), "under a modal dialog");
     (state.modal, state.dialog, state.dialog_window) = (false, true, true);
@@ -501,7 +501,8 @@ fn open_takes_the_command_key_with_o_and_runs_with_no_photo_open() {
     assert_eq!(en.text(open.message), "Open…");
     assert_eq!(open.emits, Emit::Intent(Intent::Open));
     let mut state = everything();
-    (state.photo, state.edited, state.photos) = (false, false, 0);
+    (state.photo, state.photos) = (false, 0);
+    state.can.set(ActionId::RESET, false);
     assert!(open.enabled(&state));
     // Over the Settings dialog too.
     state.dialog = true;
@@ -546,13 +547,13 @@ fn export_again_is_ctrl_shift_e_and_needs_a_photo_to_export() {
 
 #[test]
 fn the_zoom_steps_only_where_it_has_somewhere_to_go() {
-    let state = State {
-        zoom_in: false,
-        zoom_out: true,
+    let mut state = State {
         fitted: true,
         at_100: false,
         ..everything()
     };
+    state.can.set(ActionId::ZOOM_IN, false);
+    state.can.set(ActionId::ZOOM_IN_ALL, false);
     let runs = |id, state: &State| registry().action(id).expect("declared").can_run(state);
     assert!(!runs(ActionId::ZOOM_IN, &state) && !runs(ActionId::ZOOM_IN_ALL, &state));
     assert!(runs(ActionId::ZOOM_OUT, &state) && runs(ActionId::ZOOM_OUT_ALL, &state));

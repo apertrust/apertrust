@@ -357,7 +357,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     harness.run();
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
-    assert!(state.show_hidden && state.show_hidden_given);
+    assert!(state.show_hidden && !state.can.contains(ActionId::SHOW_HIDDEN_TOOLS));
     let show = registry().action(ActionId::SHOW_HIDDEN_TOOLS).unwrap();
     assert!(!show.enabled(&state));
     harness

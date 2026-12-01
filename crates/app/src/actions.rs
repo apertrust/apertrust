@@ -650,32 +650,16 @@ pub struct State {
     ///
     /// [`tool_actions`]: registry::tool_actions
     pub tool_actions: u64,
+    /// The actions whose own fact, one the frame alone knows, lets them run: Undo where the
+    /// history has a step to undo, Close where anything is open. An action whose
+    /// availability reads such a fact asks for its own id, with the facts every action
+    /// shares; the shell puts in its own (`Shell::state`), the app the mirror's
+    /// (`App::shell_state`, `history::Options::can`).
+    pub can: ActionSet,
     /// Whether the photo open is open for viewing only (decision 43): a newer Apertrust
     /// wrote its edit, or part of its history cannot be read. Reset rests, as every change
     /// of its edit does.
     pub view_only: bool,
-    pub edited: bool,
-    /// Whether Create a Style… can run: the photo open takes edits, its edit touches a
-    /// tool, and the app has a user data folder to keep styles in (`styles::can_create`).
-    pub styles: bool,
-    /// Whether Copy Edit can run: the photo open is live, takes edits, and its edit touches
-    /// a tool safe to copy (`styles::can_copy`).
-    pub copy: bool,
-    /// Whether Apply Edit can run: something copied, and the photo, or the photos selected,
-    /// can take it (`styles::can_apply`).
-    pub apply: bool,
-    /// Whether the open photo's history has something for Undo, and for Redo, to do, and
-    /// takes them: live and not open for viewing only (decision 78).
-    pub undo: bool,
-    pub redo: bool,
-    /// Whether Compress History, and Truncate History, have something to do and are taken:
-    /// the photo live and not open for viewing only (decision 78; `history::options`).
-    pub compress: bool,
-    pub truncate: bool,
-    /// Whether Discard History has something to do and is taken: the photo live and not
-    /// open for viewing only, or open for viewing only because part of its history cannot
-    /// be read, which it starts afresh (decision 78; `history::options`).
-    pub discard: bool,
     /// Whether the photo open is open for viewing only because part of its history cannot
     /// be read, which Discard History's tip says it starts afresh.
     pub unreadable: bool,
@@ -694,18 +678,12 @@ pub struct State {
     /// The active photo's rating where it can be rated (decision 110): open, not for
     /// viewing only; none else, and the rating's actions rest.
     pub rating: Option<apertrust_engine::session::Rating>,
-    /// Whether Next Photo, and Previous Photo, have a photo to go to (`selection::stepped`).
-    pub next: bool,
-    pub previous: bool,
     /// The photos selected: the active one alone until several can be (decision 91 hides
     /// what acts on one photo alone from a thumbnail's menu while several are).
     pub photos: usize,
     /// How many photos an export takes, which Export… and Export Again name while more
     /// than one (`selection::exported_count`).
     pub exported: usize,
-    /// Whether anything is open, a folder or a photo, opening, open or failed: File ›
-    /// Close's to close.
-    pub opened: bool,
     /// The recents Open Recent lists, newest first, by place: whether each can be opened,
     /// none where the list holds no entry there. One found missing cannot.
     pub recents: [Option<bool>; crate::recents::MOST],
@@ -720,11 +698,8 @@ pub struct State {
     pub show_hidden: bool,
     /// The interface's scale: egui's zoom factor.
     pub scale: f32,
-    /// Whether the photo's zoom has a scale to go to up, and down, in order of scale
-    /// ([`Zoomed::step`](crate::zoom::Zoomed::step)), and whether it is at Fit and at
-    /// 100%, which Zoom to Fit's and Zoom to 100%'s items show checked.
-    pub zoom_in: bool,
-    pub zoom_out: bool,
+    /// Whether the photo's zoom is at Fit and at 100%, which Zoom to Fit's and Zoom to
+    /// 100%'s items show checked.
     pub fitted: bool,
     pub at_100: bool,
     /// Whether the photo is zoomed past Fit, so it overflows the room and its view can move:
@@ -748,10 +723,6 @@ pub struct State {
     /// Whether the Toolbar shows its words under its icons, which Toolbar Labels' item shows
     /// checked (decision 92).
     pub toolbar_labels: bool,
-    /// Whether the workspace's file holds a `toolbar` list, which Reset Toolbar takes out
-    /// (decision 92); while customising, whether the draft differs from the default or the
-    /// file held a list.
-    pub toolbar_kept: bool,
     /// Whether the Toolbar's customise mode is on (decision 92): a modal state whose own
     /// actions run while every other that opens a dialog rests.
     pub customising: bool,
@@ -765,9 +736,6 @@ pub struct State {
     /// Whether `--conf` sets `workspace` for this run: no workspace can be chosen then, as
     /// the settings store refuses the setting's change (decision 43).
     pub workspace_given: bool,
-    /// Whether `--conf` sets `tools_panel.show_hidden` for this run: Show Hidden Tools
-    /// cannot be turned on or off then, as the settings store refuses the change.
-    pub show_hidden_given: bool,
     /// Where the Tools panel is, whose item is shown checked.
     pub panel_position: ToolsPanelPosition,
     /// Whether `--conf` sets `tools_panel.position` for this run: the Tools panel cannot
@@ -798,6 +766,88 @@ pub struct State {
     /// an open list or Find Tool…'s search: Escape is then theirs, left in the input for
     /// them, egui having taken the focus from them as the frame began (decision 104).
     pub escape_kept: bool,
+}
+
+/// Every action a fact is told of ([`State::can`]), each at its bit of an [`ActionSet`].
+const FACTS: [ActionId; 20] = [
+    ActionId::RESET,
+    ActionId::ZOOM_IN,
+    ActionId::ZOOM_IN_ALL,
+    ActionId::ZOOM_OUT,
+    ActionId::ZOOM_OUT_ALL,
+    ActionId::RESET_TOOLBAR,
+    ActionId::SHOW_HIDDEN_TOOLS,
+    ActionId::UNDO,
+    ActionId::REDO,
+    ActionId::CREATE_STYLE,
+    ActionId::SAVE_STYLE,
+    ActionId::COPY_EDIT,
+    ActionId::APPLY_EDIT,
+    ActionId::CLOSE,
+    ActionId::NEXT_PHOTO,
+    ActionId::PREVIOUS_PHOTO,
+    ActionId::COMPRESS_HISTORY,
+    ActionId::STEP_COMPRESS,
+    ActionId::TRUNCATE_HISTORY,
+    ActionId::DISCARD_HISTORY,
+];
+
+const _: () = assert!(FACTS.len() <= u32::BITS as usize);
+
+/// The actions for which one fact holds ([`State::can`]): a bit for each of [`FACTS`], so
+/// the state the app builds each frame holds it with no allocation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ActionSet(u32);
+
+impl ActionSet {
+    /// The actions of `facts`, each with whether its fact holds, holding those for which it
+    /// does.
+    pub fn of(facts: impl IntoIterator<Item = (ActionId, bool)>) -> Self {
+        let mut set = Self::default();
+        set.extend(facts);
+        set
+    }
+
+    /// Whether the fact holds for `id`; never for an action no fact is told of.
+    pub fn contains(&self, id: ActionId) -> bool {
+        bit(id).is_some_and(|bit| self.0 & bit != 0)
+    }
+
+    /// Says whether the fact holds for `id`, one of [`FACTS`].
+    pub fn set(&mut self, id: ActionId, holds: bool) {
+        let bit = bit(id);
+        debug_assert!(bit.is_some(), "no fact is told of {id:?}");
+        let bit = bit.unwrap_or(0);
+        if holds {
+            self.0 |= bit;
+        } else {
+            self.0 &= !bit;
+        }
+    }
+}
+
+/// `id`'s bit of an [`ActionSet`], where it is one of [`FACTS`].
+fn bit(id: ActionId) -> Option<u32> {
+    (FACTS.iter().position(|&fact| fact == id)).map(|at| 1 << at)
+}
+
+/// Each action with whether its fact holds, which replaces what the set said of it.
+impl Extend<(ActionId, bool)> for ActionSet {
+    fn extend<T: IntoIterator<Item = (ActionId, bool)>>(&mut self, facts: T) {
+        for (id, holds) in facts {
+            self.set(id, holds);
+        }
+    }
+}
+
+/// The actions, the fact holding for each; one no fact is told of, as a test's every
+/// action, left out.
+#[cfg(test)]
+impl FromIterator<ActionId> for ActionSet {
+    fn from_iter<T: IntoIterator<Item = ActionId>>(ids: T) -> Self {
+        let facts = ids.into_iter().filter(|&id| bit(id).is_some());
+        Self::of(facts.map(|id| (id, true)))
+    }
 }
 
 /// Whether each of the Select menu's items would change the selection

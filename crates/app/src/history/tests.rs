@@ -780,14 +780,12 @@ fn scene_on(
                 ui.painter().rect_filled(side, 0.0, t.colors.panel);
                 let history = scene.history.as_ref();
                 let o = scene.options;
-                let state = crate::actions::State {
-                    compress: o.compress,
-                    truncate: o.truncate,
-                    discard: o.discard,
+                let mut state = crate::actions::State {
                     unreadable: o.unreadable,
                     discard_why: discard_why(o),
                     ..crate::testing::actions::everything()
                 };
+                state.can.extend(o.can());
                 let keymap = crate::actions::Keymap::defaults(registry(), ui.ctx().os());
                 let head = Head {
                     open: true,
