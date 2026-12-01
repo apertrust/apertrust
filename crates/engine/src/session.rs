@@ -605,12 +605,8 @@ struct Open {
     image: ImageContext,
     /// The raw as its open read and decoded it.
     raw: open::Raw,
-    /// The output image at full resolution as the live frame shows it, as the last values
-    /// reported it ([`Values::extent`]), which the view is placed on.
-    extent: [u32; 2],
-    /// The orientation the view was last placed on the photo in, which a turn of it maps
-    /// the view from ([`Engine::view_event`]).
-    oriented: crate::view::Orientation,
+    /// Where the view is placed on it.
+    placed: view::Placed,
     /// The live frame's pipelines.
     viewport: render::Viewport,
     edit: Edit,

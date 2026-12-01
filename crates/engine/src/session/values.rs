@@ -334,7 +334,7 @@ impl Open {
         let instances = edit::instances(&self.shown(), operations, tools, &self.image).instances;
         let extent = pipeline::extent(&instances, &self.image)
             .unwrap_or([self.image.width, self.image.height]);
-        self.extent = extent;
+        self.placed.extent = extent;
         for (at, row, shown) in shown_computed {
             let value = computed(&instances, &self.image, self.raw.sensor, &shown);
             tools_state[at].computed[row].value = value;

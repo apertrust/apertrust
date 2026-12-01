@@ -101,6 +101,27 @@ impl State {
     }
 }
 
+/// Where the view is placed on the open photo (decision 99): the output image it is
+/// placed on, and the orientation it was last placed in.
+pub(super) struct Placed {
+    /// The output image at full resolution as the live frame shows it, as the last values
+    /// reported it ([`Values::extent`](super::Values::extent)), which the view is placed on.
+    pub(super) extent: [u32; 2],
+    /// The orientation the view was last placed on the photo in, which a turn of it maps
+    /// the view from ([`Engine::view_event`]).
+    pub(super) oriented: crate::view::Orientation,
+}
+
+impl Placed {
+    /// A photo's of `extent`, the view not yet placed on it: not turned.
+    pub(super) fn new(extent: [u32; 2]) -> Placed {
+        Placed {
+            extent,
+            oriented: crate::view::Orientation::default(),
+        }
+    }
+}
+
 /// What the live viewport of `viewport` bounds, over a raw uploaded as `sensor`, is
 /// planned within: `limits`, its budget less the colour pickers' buffers, which the plan's
 /// memory counts (decision 79).
@@ -189,7 +210,7 @@ impl Engine {
     /// it, or why none binds; `None` where it asks for Fit.
     pub(super) fn zoom_wanted(&self) -> Option<Result<([u32; 4], f64), String>> {
         let (open, bounds) = self.open.as_ref().zip(self.size)?;
-        let placed = crate::view::zoomed(open.extent, bounds, &self.view.zoom)?;
+        let placed = crate::view::zoomed(open.placed.extent, bounds, &self.view.zoom)?;
         let kept = open.viewport.detail.as_ref();
         let region = detail_region(kept, &placed, self.view.anticipate_move, &self.limits);
         Some(region.map(|region| (region, placed.render)))
@@ -224,7 +245,8 @@ impl Engine {
         self.follow_turn();
         let (view, placement) = match self.open.as_ref().zip(self.size) {
             Some((open, bounds)) => {
-                let clamped = crate::view::place(open.extent, bounds, &self.view.zoom);
+                let extent = open.placed.extent;
+                let clamped = crate::view::place(extent, bounds, &self.view.zoom);
                 // Placed again from the centre as held, an `f32`, so the placement told is
                 // `place` of the view told and the next batch's, from the same centre, is
                 // the same, though the clamp's own centre rounds as it is held.
@@ -232,7 +254,7 @@ impl Engine {
                     centre: clamped.centre,
                     ..self.view.zoom
                 };
-                (view, Some(crate::view::place(open.extent, bounds, &view)))
+                (view, Some(crate::view::place(extent, bounds, &view)))
             }
             None => (self.view.zoom, None),
         };
@@ -268,14 +290,14 @@ impl Engine {
         let now = open.orientation();
         // An opening photo's orientation, `Hide` hiding Orientation as it opens, is the one
         // it goes live in: no turn of the view, which a failed open leaves as asked.
-        if now != open.oriented && open.raw.input.is_some() {
-            let centre = crate::view::reoriented(self.view.zoom.centre, open.oriented, now);
+        if now != open.placed.oriented && open.raw.input.is_some() {
+            let centre = crate::view::reoriented(self.view.zoom.centre, open.placed.oriented, now);
             self.view.zoom = View {
                 centre,
                 ..self.view.zoom
             }
             .normalized();
         }
-        open.oriented = now;
+        open.placed.oriented = now;
     }
 }

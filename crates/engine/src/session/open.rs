@@ -56,7 +56,7 @@ use apertrust_tools::{Moment, ProcessingTool};
 
 use super::cache::Upkeep;
 use super::values::{self, listed_options, photo_rows};
-use super::view::viewport_limits;
+use super::view::{self, viewport_limits};
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
     SessionError, history, open, render, save, thumbnail,
@@ -989,8 +989,7 @@ impl Engine {
                 stamp: None,
                 fingerprint: None,
             },
-            extent: [photo.width, photo.height],
-            oriented: crate::view::Orientation::default(),
+            placed: view::Placed::new([photo.width, photo.height]),
             viewport: render::Viewport::default(),
             edit,
             view_only,
@@ -1013,7 +1012,7 @@ impl Engine {
             open.remember(&self.tools, Moment::Redrawn, None);
             // The view carried in is placed as it is: a photo shown in another orientation
             // than the one before is no turn.
-            open.oriented = open.orientation();
+            open.placed.oriented = open.orientation();
         }
         photo
     }
@@ -1111,7 +1110,7 @@ impl Engine {
         photo.raw.sensor = input.desc();
         photo.raw.shot = metadata.shot;
         // The orientation it goes live in, the decode's own where it differs: no turn.
-        photo.oriented = photo.orientation();
+        photo.placed.oriented = photo.orientation();
         photo.raw.input = Some(input);
         self.opening = None;
         self.count_raw_histogram(events);
