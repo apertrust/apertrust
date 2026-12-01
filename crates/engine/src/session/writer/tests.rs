@@ -1,0 +1,335 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The edit writer on its own, with no engine: what it writes, when it drops a write, and
+//! the file another program wrote that it finds.
+
+use super::*;
+use crate::session::{TEST_WAIT, outbox};
+use crate::testing::{remove, scratch};
+
+/// A write whose file's metadata could not be read after its rename records the file's
+/// stamp as it is now, so the next save compares with this write's file and is never
+/// taken for another program's change and skipped.
+#[test]
+fn a_write_with_no_metadata_records_the_file_as_it_is() {
+    let raw = scratch("no-metadata");
+    let edit = raw.with_file_name("synthetic.ARW.apxmp");
+    std::fs::write(&edit, b"<x:xmpmeta>one</x:xmpmeta>").unwrap();
+    let before = Stamp::of(&edit);
+    std::fs::write(&edit, b"<x:xmpmeta>one, longer</x:xmpmeta>").unwrap();
+    let now = Stamp::of(&edit);
+    assert!(now.is_some() && now != before);
+    assert_eq!(written_stamp(&edit, None), now);
+    assert_eq!(written_stamp(&edit, before), before);
+    remove(&raw);
+}
+
+/// The writer looks at a file it wrote for its stamp before it takes the lock the
+/// engine takes too, so a slow mount never holds the engine up; what it finds is still
+/// what the next write compares.
+#[test]
+fn a_written_file_s_stamp_is_read_outside_the_lock() {
+    let photo = scratch("stamp-unlocked");
+    let path = sidecar::path_for(&photo);
+    // Holding the bytes already, the write reads no metadata, and looks at the file.
+    std::fs::write(&path, XML).unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    let base = crate::session::history::Base::default;
+    writer.watch(Some((&path, Stamp::of(&path), base())));
+    let (looking, writer_looks) = mpsc::channel();
+    let (go, writer_goes) = mpsc::channel();
+    let slow = (path.clone(), looking, writer_goes);
+    SLOW_STAMPS.lock().unwrap().push(slow);
+    writer.write(path.clone(), XML.to_owned(), 1, false, base());
+    writer_looks
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the writer looks at the file");
+    assert!(writer.files.try_lock().is_ok(), "looked at under the lock");
+    drop(go);
+    writer.flush(Some(&path));
+    let known = writer.files().known.clone();
+    assert_eq!(known, Some((path.clone(), Stamp::of(&path))));
+    remove(&photo);
+}
+
+/// What the writer tests write: the writer writes whatever it is given.
+const XML: &str = "<x:xmpmeta/>";
+
+fn job(path: &Path, through: u64, held: bool) -> Job {
+    Job {
+        path: path.to_owned(),
+        xml: XML.to_owned(),
+        through,
+        held,
+        generation: 0,
+        base: Arc::default(),
+    }
+}
+
+/// How a write over a sidecar as read ended, once the writer answers.
+fn answered(over: mpsc::Receiver<Over>) -> Over {
+    over.recv_timeout(TEST_WAIT).expect("the writer answers")
+}
+
+/// A write handed over before the live photo's newer sidecar was taken in, or another
+/// photo watched, is dropped unwritten: here held up by the writer's knowledge of the
+/// file, which the test holds while the file is taken.
+#[test]
+fn a_write_handed_over_before_a_newer_file_was_taken_is_dropped() {
+    let photo = scratch("stale-generation");
+    let path = sidecar::path_for(&photo);
+    std::fs::write(&path, b"another program's").unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    writer.watch(Some((
+        &path,
+        Stamp::of(&path),
+        crate::session::history::Base::default(),
+    )));
+    let jobs = writer.jobs.as_ref().expect("the writer runs");
+    {
+        let mut files = writer.files();
+        writer.lock().pending.insert(path.clone(), 1);
+        let stale = Job {
+            generation: files.generation(&path),
+            ..job(&path, 1, false)
+        };
+        jobs.send(Order::Write(stale)).unwrap();
+        // Taken in before the writer reaches the write.
+        files.raise(&path);
+    }
+    writer.flush(Some(&path));
+    assert_eq!(std::fs::read(&path).unwrap(), b"another program's");
+    assert!(!writer.failed(&path));
+    remove(&photo);
+}
+
+/// A photo that is not live is written over its sidecar as read, by its size, modified
+/// time and hash, as `apertrust-cli edit` writes (decision 109): never over a file
+/// another program wrote since, one that kept the size and set the time back among
+/// them, nor over one that cannot be read.
+#[test]
+fn a_write_over_the_file_as_read_is_made_only_over_that_file() {
+    let photo = scratch("write-over");
+    let path = sidecar::path_for(&photo);
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    // As the job reads it, through the writer after the writes handed over before.
+    let read = |writer: &Writer| {
+        let mut read = writer.read(vec![path.clone()]).recv_timeout(TEST_WAIT);
+        read.as_mut().unwrap().remove(0).file_stamp()
+    };
+    // No file as read and none since: written.
+    let stamp = read(&writer);
+    assert_eq!(stamp, None);
+    let over = writer.write_over(path.clone(), "<ours/>".to_owned(), stamp);
+    assert!(matches!(answered(over), Over::Written));
+    assert_eq!(std::fs::read(&path).unwrap(), b"<ours/>");
+    // As read: written.
+    let stamp = read(&writer);
+    let over = writer.write_over(path.clone(), XML.to_owned(), stamp);
+    assert!(matches!(answered(over), Over::Written));
+    assert_eq!(std::fs::read(&path).unwrap(), XML.as_bytes());
+    // Another program's bytes of the same size, the modified time set back as it was.
+    std::fs::write(&path, b"<ours/>").unwrap();
+    let stamp = read(&writer);
+    let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    std::fs::write(&path, b"<them/>").unwrap();
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(modified).unwrap();
+    drop(file);
+    let over = writer.write_over(path.clone(), XML.to_owned(), stamp);
+    assert!(matches!(answered(over), Over::Changed));
+    assert_eq!(std::fs::read(&path).unwrap(), b"<them/>");
+    // No file as read, one written since.
+    std::fs::remove_file(&path).unwrap();
+    let stamp = read(&writer);
+    std::fs::write(&path, b"<them/>").unwrap();
+    let over = writer.write_over(path.clone(), XML.to_owned(), stamp);
+    assert!(matches!(answered(over), Over::Changed));
+    assert_eq!(std::fs::read(&path).unwrap(), b"<them/>");
+    // A folder in its place, which cannot be read: nothing written over it.
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    let over = writer.write_over(path.clone(), XML.to_owned(), None);
+    assert!(matches!(answered(over), Over::Failed(_)));
+    assert!(path.is_dir());
+    remove(&photo);
+}
+
+/// The writer's generation is kept by file (decision 109): while a write over the
+/// sidecar of a photo that is not live waits, the live photo's newer file taken in and
+/// another photo opened drop none of it, and only its own photo's open drops its write.
+#[test]
+fn another_file_s_generation_drops_no_write_over_a_file_as_read() {
+    let photo = scratch("write-over-generations");
+    let live = sidecar::path_for(&photo);
+    let other = photo.with_file_name("other.ARW.apxmp");
+    let opened = photo.with_file_name("opened.ARW.apxmp");
+    let base = crate::session::history::Base::default;
+    std::fs::write(&live, XML).unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    writer.watch(Some((&live, Stamp::of(&live), base())));
+    // Another program writes the live photo's sidecar, which a write finds.
+    std::fs::write(&live, b"another program's, longer").unwrap();
+    writer.write(live.clone(), XML.to_owned(), 1, false, base());
+    writer.flush(None);
+    let permit = writer.hold();
+    let to_other = writer.write_over(other.clone(), XML.to_owned(), None);
+    let to_opened = writer.write_over(opened.clone(), XML.to_owned(), None);
+    // While they wait: the newer file taken in, then another photo opened.
+    assert!(writer.take_newer(&live).is_some());
+    writer.watch(Some((&opened, None, base())));
+    drop(permit);
+    assert!(matches!(answered(to_other), Over::Written));
+    assert_eq!(std::fs::read(&other).unwrap(), XML.as_bytes());
+    assert!(matches!(answered(to_opened), Over::Dropped));
+    assert!(!opened.exists());
+    writer.flush(None);
+    assert!(writer.lock().pending.is_empty());
+    remove(&photo);
+}
+
+/// A held write, as a cancel's (decision 42), is compared with the file too: one another
+/// program changed is left for the engine, never taken as the file the writer knows.
+#[test]
+fn a_held_write_finds_another_program_s_file() {
+    let photo = scratch("held-newer");
+    let path = sidecar::path_for(&photo);
+    std::fs::write(&path, XML).unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    writer.watch(Some((
+        &path,
+        Stamp::of(&path),
+        crate::session::history::Base::default(),
+    )));
+    std::fs::write(&path, b"another program's, longer").unwrap();
+    writer.write(
+        path.clone(),
+        XML.to_owned(),
+        1,
+        true,
+        crate::session::history::Base::default(),
+    );
+    writer.flush(None);
+    assert!(writer.take_newer(&path).is_some());
+    // Still compared with what the session read, so the next write finds it again.
+    writer.write(
+        path.clone(),
+        XML.to_owned(),
+        2,
+        false,
+        crate::session::history::Base::default(),
+    );
+    writer.flush(None);
+    assert_eq!(std::fs::read(&path).unwrap(), b"another program's, longer");
+    assert!(writer.take_newer(&path).is_some());
+    remove(&photo);
+}
+
+/// An edit the file is to hold already, as a cancel hands over (decision 42), is
+/// written after the file's last write failed.
+#[test]
+fn a_held_edit_is_written_after_a_failed_write() {
+    let folder = scratch("held-failed").with_file_name("not yet");
+    let path = folder.join("synthetic.ARW.apxmp");
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    writer.write(
+        path.clone(),
+        XML.to_owned(),
+        1,
+        false,
+        crate::session::history::Base::default(),
+    );
+    writer.flush(None);
+    assert!(writer.failed(&path));
+    std::fs::create_dir_all(&folder).unwrap();
+    writer.write(
+        path.clone(),
+        XML.to_owned(),
+        2,
+        true,
+        crate::session::history::Base::default(),
+    );
+    writer.flush(None);
+    assert!(path.exists());
+    assert!(!writer.failed(&path));
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_held_save_hashes_the_preserved_packet_instead_of_new_serialisation() {
+    let photo = scratch("held-thumbnail-hash");
+    let path = sidecar::path_for(&photo);
+    let original = b"<x:xmpmeta>packet from an older build</x:xmpmeta>";
+    std::fs::write(&path, original).unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    writer.watch(Some((
+        &path,
+        Stamp::of(&path),
+        crate::session::history::Base::default(),
+    )));
+    writer.write(
+        path.clone(),
+        XML.to_owned(),
+        1,
+        true,
+        crate::session::history::Base::default(),
+    );
+    writer.flush(None);
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    assert_eq!(
+        writer.lock().saved.get(&path).map(|(hash, _, _)| *hash),
+        Some(library::edit_hash(original))
+    );
+    remove(&photo);
+}
+
+/// The writer writes only the latest of a file's edits waiting, and a held one in place
+/// of one still to write is written (decision 42). Held up in another file's write by
+/// its state, which the test holds, the writer finds both of `p`'s waiting together.
+#[test]
+fn a_held_edit_in_place_of_one_still_to_write_is_written() {
+    let photo = scratch("held-merged");
+    let (q, p) = (
+        photo.with_file_name("q.apxmp"),
+        photo.with_file_name("p.apxmp"),
+    );
+    let (woken, wakes) = mpsc::channel();
+    let (sent, _saved) = outbox::channel(Arc::new(move || {
+        let _ = woken.send(());
+    }));
+    let writer = Writer::start(sent);
+    let jobs = writer.jobs.as_ref().expect("the writer runs");
+    {
+        let mut state = writer.lock();
+        state.pending.insert(p.clone(), 2);
+        jobs.send(Order::Write(job(&q, 1, false))).unwrap();
+        // Told of q's write, the writer waits for its state.
+        wakes.recv_timeout(TEST_WAIT).expect("q is written");
+        jobs.send(Order::Write(job(&p, 2, false))).unwrap();
+        jobs.send(Order::Write(job(&p, 3, true))).unwrap();
+    }
+    writer.flush(Some(&p));
+    assert!(p.exists());
+    remove(&photo);
+}
