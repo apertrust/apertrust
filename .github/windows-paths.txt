@@ -71,6 +71,7 @@ crates/app/src/recovery.rs
 crates/app/src/recovery/tests.rs
 crates/app/src/instance.rs
 crates/app/src/instance/tests.rs
+crates/app/src/app/hand_offs.rs
 crates/engine/src/gpu.rs
 crates/engine/src/gpu/tests.rs
 crates/ui/src/components/alert.rs
