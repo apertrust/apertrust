@@ -74,29 +74,72 @@ impl Action {
     /// the one chosen in `state`, which its menu item shows by a check mark: Full Screen,
     /// and the Tools panel's tabs. None for a command.
     pub fn checked(&self, state: &State) -> Option<bool> {
-        if self.id == ActionId::ZOOM_FIT {
-            return Some(state.fitted);
-        }
-        if self.id == ActionId::ZOOM_100 {
-            return Some(state.at_100);
-        }
-        match self.emits {
-            Emit::Intent(Intent::FullScreen) => Some(state.full_screen),
-            Emit::Intent(Intent::ToolbarLabels) => Some(state.toolbar_labels),
-            Emit::Intent(Intent::PanelTab(tab)) => {
-                Some(state.panel_tab == tab && state.hidden_tab != Some(true))
+        let intent = match self.emits {
+            Emit::Intent(intent) => intent,
+            Emit::Command(_) | Emit::Later => return None,
+        };
+        match intent {
+            Intent::FullScreen
+            | Intent::ToolbarLabels
+            | Intent::ShowHiddenTools
+            | Intent::Guides => Some(state.checked.contains(self.id)),
+            // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
+            Intent::Zoom(_) if matches!(self.id, ActionId::ZOOM_FIT | ActionId::ZOOM_100) => {
+                Some(state.checked.contains(self.id))
             }
-            Emit::Intent(Intent::HiddenTab) => Some(state.hidden_tab == Some(true)),
-            Emit::Intent(Intent::ShowHiddenTools) => Some(state.show_hidden),
-            Emit::Intent(Intent::Workspace(_)) => Some(state.workspace == self.id),
-            Emit::Intent(Intent::BrowserBar(chosen)) => Some(state.browser.holds(chosen)),
-            Emit::Intent(Intent::ToolsPanelPosition(p)) => Some(state.panel_position == p),
-            Emit::Intent(Intent::Background(b)) => Some(state.background == Some(b)),
-            Emit::Intent(Intent::Guides) => Some(state.guides),
-            Emit::Intent(Intent::GuideType(guide)) => Some(state.guide == guide),
-            Emit::Intent(Intent::GuideFlip(flip)) => Some(state.guide_flip == flip),
-            Emit::Intent(Intent::Rate(rate)) => state.rating.and_then(|r| rate.checked(r)),
-            _ => None,
+            Intent::PanelTab(tab) => Some(state.panel_tab == tab && state.hidden_tab != Some(true)),
+            Intent::HiddenTab => Some(state.hidden_tab == Some(true)),
+            Intent::Workspace(_) => Some(state.workspace == self.id),
+            Intent::BrowserBar(chosen) => Some(state.browser.holds(chosen)),
+            Intent::ToolsPanelPosition(p) => Some(state.panel_position == p),
+            Intent::Background(b) => Some(state.background == Some(b)),
+            Intent::GuideType(guide) => Some(state.guide == guide),
+            Intent::GuideFlip(flip) => Some(state.guide_flip == flip),
+            Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
+            Intent::About
+            | Intent::ShowLog
+            | Intent::ShowJobs
+            | Intent::Settings
+            | Intent::Open
+            | Intent::OpenFolder
+            | Intent::OpenRecent(_)
+            | Intent::ClearRecent
+            | Intent::Close
+            | Intent::Import
+            | Intent::Export
+            | Intent::ExportAgain
+            | Intent::Step { .. }
+            | Intent::DiscardHistory
+            | Intent::CreateStyle
+            | Intent::CopyEdit
+            | Intent::ApplyEdit
+            | Intent::View(_)
+            | Intent::FindTool
+            | Intent::ShowCollections
+            | Intent::ScaleUp
+            | Intent::ScaleDown
+            | Intent::ScaleReset
+            | Intent::NextRegion
+            | Intent::PreviousRegion
+            | Intent::Menu
+            | Intent::ResetToolbar
+            | Intent::CustomiseToolbar
+            | Intent::ToolbarMoveLeft
+            | Intent::ToolbarMoveRight
+            | Intent::ToolbarRemove
+            | Intent::ToolbarDone
+            | Intent::CloseWindow
+            | Intent::Quit
+            | Intent::Restart
+            | Intent::Peek
+            | Intent::Cursor(_)
+            | Intent::Zoom(_)
+            | Intent::Pan { .. }
+            | Intent::ToolAction { .. }
+            | Intent::Enable(_)
+            | Intent::Section(_)
+            | Intent::HistoryStep(_)
+            | Intent::Job(_) => None,
         }
     }
 }

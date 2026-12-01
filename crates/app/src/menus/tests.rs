@@ -1242,7 +1242,7 @@ fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
 fn the_menu_on_linux_holds_the_menus_with_items_as_the_registry_has_them() {
     let mut state = everything();
     state.can.set(ActionId::RESET, false);
-    state.full_screen = true;
+    state.checked.set(ActionId::FULL_SCREEN, true);
     state.panel_tab = 2;
     let menu = drawn_menu(Locale::EnGb, &state);
     assert_eq!(menu.name, "Menu");
@@ -2330,7 +2330,7 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
         assert!(matches!(groups[1][..], [Entry::Submenu(menu)] if menu.title == "menu-guides"));
         let keymap = Keymap::defaults(registry(), os);
         let mut state = everything();
-        state.guides = false;
+        state.checked.set(ActionId::GUIDES, false);
         state.guide = Guide::GoldenSpiral;
         state.guide_flip = GuideFlip::Vertically;
         let lists = Lists::default();
@@ -3007,10 +3007,8 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
         ]
     };
     for labels in [true, false] {
-        let state = State {
-            toolbar_labels: labels,
-            ..everything()
-        };
+        let mut state = everything();
+        state.checked.set(ActionId::TOOLBAR_LABELS, labels);
         // On Undo, on Linux, and on the empty areas, as on the menu button: the two.
         let menu = toolbar_menu(Some("undo"), &state, OperatingSystem::Nix);
         assert_eq!(menu.name, "Toolbar");
@@ -3022,7 +3020,8 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
     let state = everything();
     for item in ["tool-flip-rotate_cw", "save-state"] {
         let mac = toolbar_menu(Some(item), &state, OperatingSystem::Mac);
-        assert_eq!(toolbar_lines(&mac), rest(state.toolbar_labels), "{item}");
+        let labels = state.checked.contains(ActionId::TOOLBAR_LABELS);
+        assert_eq!(toolbar_lines(&mac), rest(labels), "{item}");
     }
     // Under a modal dialog nothing runs: Toolbar Labels rests.
     let modal = State {
@@ -3107,10 +3106,8 @@ fn view_panels_holds_the_toolbar_menu_s_items() {
             "{os:?}"
         );
         let keymap = Keymap::defaults(registry(), os);
-        let state = State {
-            toolbar_labels: false,
-            ..everything()
-        };
+        let mut state = everything();
+        state.checked.set(ActionId::TOOLBAR_LABELS, false);
         let steps = Steps::default();
         let panels = drawn(
             &PANELS,

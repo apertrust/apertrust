@@ -530,10 +530,10 @@ impl Shell {
         self.customising.adding_at = at;
         let mut state = State {
             toolbar_place: (draft.selected()).map(|at| (at, draft.list().len())),
-            toolbar_labels: draft.labels(),
             ..*state
         };
         state.can.set(ActionId::RESET_TOOLBAR, draft.resettable());
+        state.checked.set(ActionId::TOOLBAR_LABELS, draft.labels());
         let words = translator(ctx);
         let anchor = egui::Rect::from_min_size(menu.pos, egui::Vec2::ZERO);
         let bound = actions::Bound {
