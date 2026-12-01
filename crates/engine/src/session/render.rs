@@ -247,15 +247,17 @@ impl Engine {
             return Err(SessionError::Gpu(error));
         }
         // Without the reduction: only where that one renders was the reduction to blame,
-        // and the pickers go off; where it fails too, the error is the frame's.
+        // and the pickers go off; where it fails too, or errs of its own, the error is the
+        // frame's.
         let (again, retry_error) =
             self.caught(|engine| engine.render_frame(since, dragging, events, false, &mut reduced));
         if let Some(retry_error) = retry_error {
             start_over(self);
             return Err(SessionError::Gpu(retry_error));
         }
+        let frame = again?;
         self.pickers_fail(error, events);
-        again
+        Ok(frame)
     }
 
     /// Counts the raw's histogram of the live photo where its edit reads it, as the frame
