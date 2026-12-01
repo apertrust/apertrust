@@ -93,6 +93,7 @@ mod restart;
 mod reveal;
 mod scopes;
 mod selection;
+mod session_link;
 mod settings;
 mod settings_dialog;
 mod shell;
@@ -155,6 +156,7 @@ use opening::{
 };
 use parts::Parts;
 use recents::Recents;
+use session_link::SessionLink;
 use settings::{Keeper, Settings};
 use shell::Ask;
 use tool_panel::utility::UtilityTool;
@@ -547,7 +549,7 @@ fn offered(locale: Locale, debug: bool) -> bool {
 }
 
 struct App {
-    session: Session,
+    session: Box<dyn SessionLink>,
     /// What the session's events have reported (`mirror.rs`, `docs/gui.md`, A frame).
     mirror: Mirror,
     /// What the session has been told of the photo area's size and the view, which the
@@ -1769,7 +1771,7 @@ impl App {
                 storage_folders,
                 kept,
                 launch,
-                session,
+                session: Box::new(session),
                 dialogs,
                 hardware,
                 notice,
@@ -3707,8 +3709,7 @@ impl App {
         presentation: task::Presentation,
         ctx: &egui::Context,
     ) {
-        let sender = self.session.sender();
-        let send: task::Sender = Box::new(move |command| sender.send(command));
+        let send = self.session.sender();
         match presentation {
             task::Presentation::Window => {
                 let window = self.shell.task_window(content, send, ctx);
