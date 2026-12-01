@@ -556,7 +556,7 @@ struct App {
     /// The window's size at the last frame, in points, to tell when it is resizing.
     window_size: egui::Vec2,
     /// The Tools panel's width at the last frame, in points, to tell when its edge moves.
-    panel_width: f32,
+    panel_width_seen: f32,
     /// The Browser's place and lines at the last frame, to tell when it moves.
     browser_lines: (BrowserPosition, usize),
     shell: Shell,
@@ -640,7 +640,7 @@ struct App {
     /// `picture` (decision 77).
     fade: Option<fade::Fade>,
     /// What the colour picker's live region reads out (decision 79).
-    said: pickers::Said,
+    picker_said: pickers::Said,
     /// The Browser's thumbnails as textures, made of what the mirror holds.
     thumbnails: thumbnails::Textures,
     /// The thumbnails asked for of the photos in the Browser's sight.
@@ -690,7 +690,7 @@ struct App {
     /// [`STATUS_FOR`] seconds.
     batch_notice: Option<(String, Option<BatchId>, f64)>,
     /// This run's start marker, removed once a frame has been drawn into the window.
-    marker: recovery::Pending,
+    start_marker: recovery::Pending,
     /// What was open last, while it reopens at the start ([`reopened`]).
     reopening: Option<Reopening>,
     /// The photo last active in each folder this run, and the one the folder changed to
@@ -823,10 +823,12 @@ struct Shell {
     collections: shell::recents::CollectionsView,
     /// Whether the photos references were measured on are still there (decision 88).
     references: pickers::ReferencePhotos,
-    /// The Export tool's settings, as it left them (`export.*`).
-    export: export::Values,
-    /// The Metadata tool's view, as it left it (`metadata.*`).
-    metadata: metadata::View,
+    /// The Export tool's settings, as it left them (`export.*`): what settings keep, the
+    /// tool's own values in `App.export`.
+    kept_export: export::Values,
+    /// The Metadata tool's view, as it left it (`metadata.*`): what settings keep, the
+    /// tool's own in `App.metadata`.
+    kept_metadata: metadata::View,
     /// The tools' settings, as their rows and picks left them (`tools.*`).
     tool_settings: settings::ToolSettings,
     /// Whether Export and Export Again ask before replacing files
@@ -949,8 +951,8 @@ impl Shell {
             recents: Recents::nowhere(),
             collections: shell::recents::CollectionsView::default(),
             references: pickers::ReferencePhotos::new(),
-            export: settings.export.clone(),
-            metadata: settings.metadata.clone(),
+            kept_export: settings.export.clone(),
+            kept_metadata: settings.metadata.clone(),
             tool_settings: settings.tool_settings.clone(),
             overwrite: alerts::Question::overwrite(settings.ask_before_overwrite, false),
             discard: alerts::Question::discard(settings.ask_before_discard, false),
@@ -1017,8 +1019,8 @@ impl Shell {
             scopes: self.scopes,
             browser: self.browser,
             keys: self.keymap.overrides().clone(),
-            export: self.export.clone(),
-            metadata: self.metadata.clone(),
+            export: self.kept_export.clone(),
+            metadata: self.kept_metadata.clone(),
             tool_settings: self.tool_settings.clone(),
             ask_before_overwrite: self.overwrite.asks(),
             ask_before_discard: self.discard.asks(),
@@ -1683,7 +1685,7 @@ impl App {
             .iter()
             .filter(|declared| keeper.overridden(**declared))
             .map(|declared| declared.id().to_owned());
-        let mut export = export::Export::new(shell.export.clone())
+        let mut export = export::Export::new(shell.kept_export.clone())
             .alerts(dialog_host::platform::shows_alerts(cc.egui_ctx.os()))
             .given(given);
         // The person's Export presets, so the Summary names the one in use (decision 106).
@@ -1696,7 +1698,7 @@ impl App {
             .filter(|declared| declared.id().starts_with("metadata."))
             .filter(|declared| keeper.overridden(**declared))
             .map(|declared| declared.id().to_owned());
-        let metadata = metadata::Metadata::new(shell.metadata.clone()).given(given);
+        let metadata = metadata::Metadata::new(shell.kept_metadata.clone()).given(given);
         prepare(&cc.egui_ctx, &shell, settings.scale);
         let (placement, built_start) = built;
         if let Some(window) = cc.winit_window() {
@@ -1799,7 +1801,7 @@ impl App {
             mirror: Mirror::new(tools, jobs::Mirror::new(places.home.clone())),
             view_sync: ViewSync::default(),
             window_size: egui::Vec2::ZERO,
-            panel_width: 0.0,
+            panel_width_seen: 0.0,
             browser_lines: (BrowserPosition::Bottom, 0),
             shell,
             panels: Panels::default(),
@@ -1836,7 +1838,7 @@ impl App {
             quit_again: false,
             picture: None,
             fade: None,
-            said: pickers::Said::default(),
+            picker_said: pickers::Said::default(),
             thumbnails: thumbnails::Textures::default(),
             thumbnails_asked: thumbnails::Asking::default(),
             kept,
@@ -1856,7 +1858,7 @@ impl App {
             notice_held: false,
             status: None,
             batch_notice: None,
-            marker,
+            start_marker: marker,
             reopening: None,
             remembered: Remembered::default(),
             opening_first: None,
@@ -2002,7 +2004,7 @@ impl App {
         // The tool's settings as they stand, its setting rows' changes routed to it
         // included.
         if asked.changed {
-            self.shell.export = self.export.tool.values().clone();
+            self.shell.kept_export = self.export.tool.values().clone();
         }
         // The folder dialog opens a later frame, once the disk has said where
         // ([`App::finish_frame`]).
@@ -2024,7 +2026,7 @@ impl App {
         }
         // Decided from the settings the export takes, the frame's changes in, so a change
         // to Overwrite in the frame Export was pressed in asks too.
-        match export::press(&self.shell.export) {
+        match export::press(&self.shell.kept_export) {
             export::Press::Start => {
                 self.send_export();
                 self.export.tool.note_started(ctx.input(|i| i.time));
@@ -2044,7 +2046,7 @@ impl App {
         if let Some(folder) = chosen.paths.first()
             && self.export.tool.choose_folder(folder, file)
         {
-            self.shell.export = self.export.tool.values().clone();
+            self.shell.kept_export = self.export.tool.values().clone();
         }
         None
     }
@@ -2108,8 +2110,8 @@ impl App {
             tracing::warn!(target: "gpu", "export again dropped: the app is quitting");
             return;
         }
-        let command = export_again::export(photos, &self.shell.export, &self.export_places());
-        if !export::asks_before(self.shell.export.on_conflict) {
+        let command = export_again::export(photos, &self.shell.kept_export, &self.export_places());
+        if !export::asks_before(self.shell.kept_export.on_conflict) {
             self.send_job(command);
             return;
         }
@@ -2138,7 +2140,7 @@ impl App {
         if photos.is_empty() {
             return;
         }
-        let command = export_again::export(photos, &self.shell.export, &self.export_places());
+        let command = export_again::export(photos, &self.shell.kept_export, &self.export_places());
         self.send_job(command);
     }
 
@@ -2160,7 +2162,7 @@ impl App {
         let ask = self
             .export
             .previews
-            .next(photo, shown, &self.shell.export, generation);
+            .next(photo, shown, &self.shell.kept_export, generation);
         let (export::Ask::Changed(path, values) | export::Ask::Fresh(path, values)) = &ask else {
             return;
         };
@@ -2788,7 +2790,7 @@ impl App {
                     let mut declared = declared.filter(|declared| declared.id() == key);
                     declared.any(|declared| keeper.overridden(*declared))
                 };
-                let (export, shell) = (&mut self.export.tool, &mut self.shell.export);
+                let (export, shell) = (&mut self.export.tool, &mut self.shell.kept_export);
                 utility_setting(tool, setting, &value, export, shell, overridden);
                 ctx.request_repaint();
             }
@@ -2854,7 +2856,7 @@ impl App {
         showing.sent(
             number,
             &mut mirror.pickers,
-            &mut self.said,
+            &mut self.picker_said,
             &mirror.values,
             ctx,
         );
@@ -2993,7 +2995,7 @@ impl App {
             _ => {}
         }
         self.export.tool.set_presets(listed);
-        self.shell.export = self.export.tool.values().clone();
+        self.shell.kept_export = self.export.tool.values().clone();
     }
 
     /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
@@ -3002,7 +3004,7 @@ impl App {
         if let Some(name) = self.metadata.apply_item(folder, &item) {
             self.shell.presets.choose(metadata::ID, &name);
         }
-        self.shell.metadata = self.metadata.view().clone();
+        self.shell.kept_metadata = self.metadata.view().clone();
     }
 
     /// What Save as Preset… or Rename… asked as its button was pressed: the tool's values now,
@@ -4014,7 +4016,7 @@ impl App {
             self.preset(metadata::ID, item, ui.ctx());
         }
         // ＋, a group opened or closed, or a preset applied, as the settings keep them.
-        self.shell.metadata = self.metadata.view().clone();
+        self.shell.kept_metadata = self.metadata.view().clone();
         // Several photos' summary, asked as the selection changes while the tool is shown
         // and open, its rows showing "…" if it has not come in 150 ms.
         let open = self.shell.section_open(&metadata::definition().tool);
@@ -5218,7 +5220,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.time_frame(frame);
         // What says when this frame reaches the window, while the start marker waits.
-        self.marker.mark(&ctx);
+        self.start_marker.mark(&ctx);
         // With nothing open the main window is the start window, and draws nothing else.
         self.follow_start(&ctx, frame);
         if self.start.shown {
@@ -5320,7 +5322,8 @@ impl eframe::App for App {
             .shell
             .panel_edge(&ctx, ui.available_width(), &edge_name);
         let panel_width = edge.width(&ctx);
-        let panel_resized = std::mem::replace(&mut self.panel_width, panel_width) != panel_width;
+        let panel_resized =
+            std::mem::replace(&mut self.panel_width_seen, panel_width) != panel_width;
         // At the window's right or left, outside the Browser on its side. A move lays the
         // window out again on this frame: the photo keeps its size, the panel its width.
         // Under a task inside the main window, what the scrim covers is hidden from screen
@@ -5415,7 +5418,7 @@ impl eframe::App for App {
     /// such as Quit never waits for the window to show.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // The start marker goes once a frame has been drawn into the window (decision 82).
-        self.marker.frame(ctx);
+        self.start_marker.frame(ctx);
         // Finder's files, taken here since `logic` runs while the window is minimised too,
         // which then comes back and to the front to show them. macOS has no hand-off, so
         // they never wait behind one: a look under way gives way to them, as a drop's does.
@@ -5669,7 +5672,7 @@ impl eframe::App for App {
             .into_iter()
             .any(|setting| started.differs(setting.id(), self.keeper.value(setting).as_ref()));
         self.restart.ended(open, changed);
-        self.marker.finish();
+        self.start_marker.finish();
     }
 }
 

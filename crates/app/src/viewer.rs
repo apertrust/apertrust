@@ -183,7 +183,7 @@ impl App {
             .collect();
         // While a picker is on, which it is and how to use it; what the live region said
         // goes with the picker it was about.
-        self.said.follow(self.mirror.pickers.active());
+        self.picker_said.follow(self.mirror.pickers.active());
         let mac = ui.ctx().os() == OperatingSystem::Mac;
         let picker_words = (self.mirror.pickers.active())
             .zip(self.mirror.pickers.area())
@@ -629,7 +629,7 @@ impl App {
                 ui.ctx().request_repaint();
             }
         }
-        let wait = self.said.update(
+        let wait = self.picker_said.update(
             Instant::now(),
             self.mirror.pickers.reading(),
             &self.mirror.values,
@@ -639,7 +639,7 @@ impl App {
         if let Some(wait) = wait {
             ui.ctx().request_repaint_after(wait);
         }
-        pickers::live_region(ui, area.left_bottom(), self.said.text());
+        pickers::live_region(ui, area.left_bottom(), self.picker_said.text());
     }
 
     /// The Viewer's right-click menus, hung from the pointer where `slot` was
