@@ -1,0 +1,1124 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The Viewer (`docs/gui.md`, The Viewer's layouts): the viewer bar, the photo with its
+//! zoom and pan, and what is drawn over it, the picker's marks, the guides, the position
+//! marks and the Viewer's words, in egui's order, with the right-click menus of the photo
+//! and its surround.
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use apertrust_engine::session::{Command, Frame, PickerRef};
+use apertrust_engine::view::{FramePlace, Placement};
+use apertrust_tools::PickerKind;
+use apertrust_ui::components::{
+    Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
+};
+use apertrust_ui::{Translator, components, popup, theme, tr, translator};
+use eframe::egui::{self, os::OperatingSystem};
+
+use crate::actions::{ActionId, Keymap, State};
+use crate::mirror::{self, PhotoState, Picture};
+use crate::{
+    App, Opened, STATUS_FOR, ZOOM_MENU, context_popup, cursors, exposure, fade, file_name,
+    fit_scaled, library, menus, photo_stop, pickers, picture_rect, rating, same_place, selection,
+    styles, view_only_notice, viewport, zoom,
+};
+
+impl App {
+    /// The viewer bar, the photo and its caption. Returns the viewer bar's rectangle, a
+    /// region for F6, and the action a choice in its right-click menu runs.
+    /// `panel_resized`: the Tools panel's width or the Browser's rows changed this frame.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the Viewer's bar, photo and caption in egui's order; to split into the bar, the photo and its overlays by #900"
+    )]
+    pub fn viewer(
+        &mut self,
+        ui: &mut egui::Ui,
+        panel_resized: bool,
+    ) -> (egui::Rect, Option<egui::Rect>, Option<ActionId>) {
+        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+        // The photo's slot, everything under the viewer bar, first. The photo and its
+        // caption are one block in it, inside the margin (`PhotoFrame`, `docs/gui.md`, The
+        // photo frame).
+        let top = ui.cursor().min;
+        let rest = ui.available_rect_before_wrap();
+        let slot = egui::Rect::from_min_max(
+            egui::pos2(rest.min.x, rest.min.y + ViewerBar::height(ui.ctx())),
+            rest.max,
+        );
+        let margins = self.shell.viewer;
+        let margin = if self.shell.proof_margin {
+            Margin::Proof(margins.proof_margin)
+        } else {
+            Margin::Points(margins.margin)
+        };
+        let block = PhotoFrame::new(slot, margin);
+        // The engine renders the photo to fit the room the block leaves it, in physical
+        // pixels, whatever the photo's shape.
+        let ppp = ui.pixels_per_point();
+        let room = block.bounds();
+        let bounds = ((room.x * ppp).floor() as u32, (room.y * ppp).floor() as u32);
+        // A drag of the Tools panel's edge resizes the photo as a window resize does, a
+        // frame at a time, so it is held the same way.
+        let window = ui.ctx().input(|i| i.viewport_rect().size());
+        let resized = std::mem::replace(&mut self.window_size, window) != window || panel_resized;
+        let now = Instant::now();
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
+        (self.view_sync).start(&mut self.shell, &self.mirror, bounds, resized, now, send);
+        if let Some(wait) = self.view_sync.bounds.wait(now) {
+            ui.ctx().request_repaint_after(wait);
+        }
+
+        let photo = match &self.mirror.photo {
+            PhotoState::Open(photo) => Some(photo),
+            _ => None,
+        };
+        let layer = tr(ui.ctx(), "layer-image");
+        // Until the photo is live, nothing acts on it: no proof margin or zoom
+        // (decision 77).
+        let live = self.mirror.live();
+        let open = photo.is_some() && live;
+        // The photo and its room, which the zoom places it in; the live photo's, which the
+        // zoom's steps and edges follow (`docs/gui.md`, The zoom).
+        let room = photo
+            .filter(|_| bounds.0 > 0 && bounds.1 > 0)
+            .map(|_| zoom::Room {
+                extent: self.mirror.values.extent,
+                bounds,
+            });
+        self.shell.room = room.filter(|_| open);
+        if let Some(room) = self.shell.room {
+            self.extent_before = Some(room.extent);
+        }
+        // Rendering…, quietly, only once the photo is still not live a second after it was
+        // asked for, or its view still on its way a second after it was sent, from a
+        // repaint asked for then.
+        if let Some(from) = self.mirror.rendering_from()
+            && from > now
+        {
+            ui.ctx().request_repaint_after(from - now);
+        }
+        let told = (self.mirror.view.as_ref()).map(|told| (told.through, told.placement));
+        let shown = self.shell.room.as_ref();
+        let (view_slow, view_wait) = view_rendering(&mut self.view_sync.pending, told, shown, now);
+        if let Some(wait) = view_wait {
+            ui.ctx().request_repaint_after(wait);
+        }
+        let rendering = (self.mirror.rendering(now) || (open && view_slow))
+            .then(|| tr(ui.ctx(), "photo-rendering"));
+        // The zoom menu's entries with the keys of the actions that do the same.
+        let words = translator(ui.ctx());
+        let keys: Vec<(ViewerBarAction, String)> = ZOOM_MENU
+            .iter()
+            .filter_map(|(entry, id)| {
+                Some((*entry, self.shell.keymap.tip(*id, ui.ctx().os(), &words)?))
+            })
+            .collect();
+        // While a picker is on, which it is and how to use it; what the live region said
+        // goes with the picker it was about.
+        self.said.follow(self.mirror.pickers.active());
+        let mac = ui.ctx().os() == OperatingSystem::Mac;
+        let picker_words = (self.mirror.pickers.active())
+            .zip(self.mirror.pickers.area())
+            .filter(|_| open)
+            .and_then(|(picker, area)| {
+                pickers::bar_words(
+                    &words,
+                    self.mirror.tools(),
+                    &self.shell.tool_settings,
+                    self.mirror.photo.asked(),
+                    picker,
+                    area,
+                    mac,
+                )
+            });
+        // Every scale of the menu, the steps in order of scale for this photo and room.
+        let steps = [zoom::ZoomStep::In, zoom::ZoomStep::Out]
+            .map(|step| self.shell.zoom_to_step(step).is_some());
+        let mut bar = ViewerBar::new(&layer, self.shell.zoom.label_in(self.shell.room.as_ref()))
+            .toggles(
+                Toggle::new(false, false),
+                Toggle::new(self.shell.proof_margin, open),
+                Toggle::new(false, false),
+            )
+            .zoom_enabled(open)
+            .steps(steps[0], steps[1])
+            .status(rendering.as_deref());
+        if let Some((name, how)) = &picker_words {
+            bar = bar.picker(name, how);
+        }
+        for (entry, keys) in &keys {
+            bar = bar.shortcut(*entry, keys);
+        }
+        match bar.show(ui) {
+            // The area was laid out before the bar, so the margin shows from the next frame,
+            // and so does a zoom.
+            Some(ViewerBarAction::ProofMargin) => {
+                self.shell.proof_margin = !self.shell.proof_margin;
+                ui.ctx().request_repaint();
+            }
+            // A menu's entry zooms about the view's centre.
+            Some(chosen) if zoom::chosen(chosen).is_some() => {
+                self.shell.choose_zoom(ui.ctx(), chosen);
+                ui.ctx().request_repaint();
+            }
+            Some(_) | None => {}
+        }
+        let viewer_bar =
+            egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().top()));
+
+        // Until its first frame, the photo's picture where one is in hand, else its name.
+        let picture = self
+            .mirror
+            .picture()
+            .filter(|_| self.mirror.frame.is_none());
+        if self.mirror.picture().is_none() {
+            self.picture = None;
+        }
+        let opening = |path: &Path| {
+            let mut args = apertrust_ui::i18n::Args::new();
+            args.set("name", file_name(path));
+            translator(ui.ctx()).text_with("photo-opening", Some(&args))
+        };
+        // A photo not yet live shows its picture at the zoom it opens at, Fit or the one
+        // carried from the photo before, placed as its live frame will be (decision 77).
+        let zoomed = self.shell.zoom;
+        let shown = picture.map(|(p, _)| p);
+        let shown_room = photo_room(room, shown, self.extent_before, &zoomed, bounds);
+        let extent = shown_room.map(|room| room.extent);
+        let placed = place_photo(&block, bounds, ppp, &zoomed, extent, shown);
+        // A picture the area shows none of, letterboxed off it at a zoom carried, as a square
+        // crop's 3:2 picture at the crop's top edge: the photo's name instead.
+        let picture = picture.filter(|(shown, _)| {
+            placed.as_ref().is_none_or(|placed| {
+                let placement = shown_room.map(|room| room.place(&zoomed));
+                picture_shows(placed, placement.as_ref(), shown, ppp)
+            })
+        });
+        let message = match &self.mirror.photo {
+            // The folder's own words, under the photo's: the empty state below.
+            PhotoState::None => None,
+            PhotoState::Opening { path, .. } => picture.is_none().then(|| opening(path)),
+            PhotoState::Failed { message, .. } => Some(message.clone()),
+            PhotoState::Open(photo) => (!live && picture.is_none()).then(|| opening(&photo.path)),
+        };
+        // Zoomed past Fit, the photo is a focus stop, the next after the viewer bar's last
+        // control; its ring is drawn over the photo below.
+        let viewed = room.map(|room| room.place(&zoomed));
+        let stop_area = (placed.as_ref())
+            .filter(|_| open && viewed.as_ref().is_some_and(zoom::overflows))
+            .map(|placed| placed.photo);
+        let (name, value) = match (photo, &viewed) {
+            (Some(photo), Some(viewed)) => {
+                let words = translator(ui.ctx());
+                let scale = components::zoom_label(ui.ctx(), zoomed.label_in(room.as_ref()));
+                photo_view_words(&words, &file_name(&photo.path), &scale, viewed)
+            }
+            _ => Default::default(),
+        };
+        let stop = photo_stop(ui, stop_area, &name, &value);
+        // A scroll or a drag moves a zoomed photo, drawn at once where it moves to; a picker
+        // on takes the drag, never the scroll, and so does a picker cursor, but while A is
+        // held (`docs/gui.md`, Panning; `docs/cursors.md`, On the photo).
+        if let (Some(room), Some(placed)) = (&room, &placed)
+            && open
+        {
+            let picker = self.mirror.pickers.active().is_some();
+            let drags = matches!(self.shell.cursors.press(picker), cursors::Press::Pan);
+            self.shell.zoom = pan_photo(ui, placed.photo, self.shell.zoom, room, drags);
+        }
+        // A right-click round the photo chooses the background behind it; the photo itself
+        // keeps its right-click for a menu of its own, and what is drawn over the slot later
+        // keeps its own clicks. Over the photo's drag, which senses no click, so the slot
+        // still takes the clicks there.
+        let id = ui.scope_id().with("background");
+        let background = ui.interact(slot, id, egui::Sense::click());
+        // Ctrl+scroll, a pinch and middle-click zoom about the pointer, and the keys zoom
+        // there while it is over the photo (`docs/gui.md`, Zooming). A zoom shows on the
+        // frame of its input, in the photo area it gives.
+        self.shell.pointed = None;
+        let mut placed = placed;
+        // Nothing under the customise mode's scrim or a task inside the main window, a touch
+        // screen's pinch included, which their hit tests never see.
+        if let (Some(room), Some(area)) = (&room, placed.as_ref().map(|p| p.photo))
+            && open
+            && self.shell.customising.is_none()
+            && self.shell.inside.is_none()
+        {
+            let before = self.shell.zoom;
+            let gesture = &mut self.shell.gesture;
+            let now = Instant::now();
+            self.shell.zoom = zoom_photo(ui, slot, area, before, room, gesture, now);
+            if self.shell.zoom != before {
+                let extent = Some(room.extent);
+                placed = place_photo(&block, bounds, ppp, &self.shell.zoom, extent, None);
+                self.shell.say_zoom(ui.ctx());
+            }
+            let area = placed.as_ref().map_or(area, |p| p.photo);
+            self.shell.pointed = ui.rect_contains_pointer(area).then_some(area);
+        }
+        let zoomed = self.shell.zoom;
+        let placement = shown_room.map(|room| room.place(&zoomed));
+        // A failed save says so until a write succeeds; a failed render until the next
+        // frame. The edit of a photo left, which could not be written, is said over
+        // whatever follows, until another photo is asked for.
+        let failure = self
+            .mirror
+            .failure
+            .as_ref()
+            .or(self.mirror.saving.failure.as_ref());
+        // A failed render keeps the last frame, if any, and says what failed over it.
+        let mut picking = None;
+        if message.is_none()
+            && let (Some(frame), Some(placed), Some(placement)) =
+                (&self.mirror.frame, &placed, &placement)
+        {
+            let whole = whole_photo(placed.photo, placement, ppp);
+            self.photo_at(ui, slot, placed.photo, whole, frame, placement);
+            // The first picture fading out over the first live frame, until it ends, where
+            // it was drawn: over the whole photo where the zoom overflows the area.
+            let open = self.mirror.photo.open().unwrap_or_default();
+            let zoomed = zoom::overflows(placement).then_some(whole);
+            fade::Fade::paint(&mut self.fade, &ui.painter_at(slot), placed, zoomed, open);
+            // The active picker over the live photo, once the rest is drawn.
+            if live {
+                // The frame's own pixels, which may be another scale's than the view's,
+                // and the whole photo's size at Fit, which a click's area keeps on screen.
+                let fit = shown_room.map(|room| room.place(&zoom::Zoomed::FIT));
+                let fitted = fit.map_or(whole.size(), |fit| {
+                    whole_photo(placed.photo, &fit, ppp).size()
+                });
+                let pixels = viewport::frame_image(&frame.place);
+                picking = Some((placed.photo, whole, pixels, fitted));
+            }
+        } else if message.is_none()
+            && failure.is_none()
+            && let (Some((shown, generation)), Some(placed)) = (picture, &placed)
+        {
+            let painter = ui.painter_at(slot);
+            let whole = zoomed_whole(placed, placement.as_ref(), ppp);
+            paint_picture(
+                &painter,
+                placed,
+                whole,
+                shown,
+                generation,
+                &mut self.picture,
+            );
+        }
+        // Where the view is: the photo stop's ring after a key, and the position marks in
+        // the margin while the view zooms or moves and a second after.
+        if let Some(stop) = stop.filter(egui::Response::has_focus) {
+            let t = theme(ui.ctx());
+            let ring = stop.rect.shrink(t.shape.focus_width / 2.0);
+            components::focus_ring_centred(&ui.painter_at(slot), ring, &t);
+        }
+        if let (Some(placed), Some(placement)) = (&placed, &placement)
+            && open
+        {
+            let overflows = zoom::overflows(placement);
+            // The system's reduce-motion preference, read only while the marks can show.
+            let still = overflows && apertrust_display::reduce_motion();
+            let zoom = self.shell.zoom;
+            let opacity = marks_opacity(ui.ctx(), &mut self.shell.marks, zoom, overflows, still);
+            let [across, down] = zoom::spans(placement);
+            // No language is right to left yet (`crates/ui/locales/README.md`).
+            ViewMarks::new(placed.photo, block.margin())
+                .caption(components::CAPTION_GAP + components::CAPTION_HEIGHT)
+                .across(across)
+                .down(down)
+                .opacity(opacity)
+                .paint(&ui.painter_at(slot), &theme(ui.ctx()), false);
+        }
+        let left = self.mirror.saving.left.as_ref().map(|(edit, why)| {
+            let mut args = apertrust_ui::i18n::Args::new();
+            // The edit's file is the photo's name with `.apxmp` after it.
+            args.set("name", file_name(&edit.with_extension("")));
+            args.set("error", why.clone());
+            translator(ui.ctx()).text_with("edit-not-saved", Some(&args))
+        });
+        // A status message, for its time.
+        let time = ui.input(|i| i.time);
+        self.status = self.status.take().filter(|(_, at)| time - at < STATUS_FOR);
+        if let Some((_, at)) = &self.status {
+            ui.ctx()
+                .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
+        }
+        // A batch's notice, with its Undo, for its time (decision 109); none drawn under a
+        // task inside the main window, its Undo out of reach there.
+        self.batch_notice = (self.batch_notice.take()).filter(|(.., at)| time - at < STATUS_FOR);
+        if let Some((said, undo, at)) = self.batch_notice.clone()
+            && self.shell.inside.is_none()
+        {
+            ui.ctx()
+                .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
+            let words = translator(ui.ctx());
+            let shown = (said.as_str(), undo.is_some());
+            if styles::tool::show_batch_notice(ui, slot, shown, &words)
+                && let Some(batch) = undo
+            {
+                self.session.send(Command::UndoBatch { batch });
+                self.batch_notice = None;
+            }
+        }
+        let said: Vec<&str> = [
+            left.as_deref(),
+            self.mirror.notice.as_deref(),
+            message.as_ref().or(failure).map(String::as_str),
+            self.status.as_ref().map(|(said, _)| said.as_str()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        central_words(ui, slot, &said);
+        ui.allocate_rect(slot, egui::Sense::hover());
+
+        // With no photo open the folder says what to do: where to start, what is being
+        // read, why it could not be, or to choose a photo.
+        let mut asked = Vec::new();
+        if matches!(self.mirror.photo, PhotoState::None) {
+            let keys = self.shell.open_keys(ui.ctx());
+            let what = library::Empty::of(&self.mirror.folder.folder);
+            asked = library::empty_state(ui, slot, what, &keys);
+        }
+
+        // An opening photo's picture is the whole photo, at the zoom it opens at.
+        let photo_rect = placed.as_ref().map(|placed| {
+            let whole = (placement.as_ref()).map_or(placed.photo, |placement| {
+                whole_photo(placed.photo, placement, ppp)
+            });
+            (placed.photo, whole)
+        });
+        if let (Some(photo), Some(placed)) = (photo, placed) {
+            let words = translator(ui.ctx());
+            // The shooting data the session read from the raw as it decoded it.
+            let values = exposure::Exposure::of(photo).parts(&words);
+            // What the tooltip and screen readers say besides the caption's line.
+            let mut details = format!(
+                "{} · {} × {}",
+                photo.camera,
+                words.format_number(f64::from(self.mirror.values.extent[0]), 0, false),
+                words.format_number(f64::from(self.mirror.values.extent[1]), 0, false),
+            );
+            if let Some(view_only) = &photo.view_only {
+                details.push('\n');
+                details.push_str(&view_only_notice(&words, view_only));
+            }
+            // The active photo's, with a single photo shown: no ring, its name SemiBold; its
+            // centre the photo's rating, which a photo open for viewing only shows unset.
+            let rating = self.mirror.rateable();
+            // With several selected, on all of them (decision 37).
+            let batched = selection::batched(&self.mirror);
+            let notes = &self.shell.rating_notes;
+            let tips = rating::tips(
+                &self.shell.keymap,
+                ui.ctx().os(),
+                &words,
+                batched.len(),
+                notes,
+            );
+            let shown = PhotoCaption::new(&file_name(&photo.path))
+                .view_only(photo.view_only.is_some())
+                .exposure(&values)
+                .details(&details)
+                .rating(rating.map(rating::cell))
+                .tips(&tips)
+                .show(ui, placed.caption);
+            if let (Some(action), Some(rating)) = (shown.action, rating) {
+                let change = rating::Rate::of_cell(action, rating).change(rating);
+                self.send_rating(rating::command(change, batched));
+            }
+        }
+        // The picker on takes the photo, whichever door turned it on; Select's and Pan's
+        // drags are the pan's ([`pan_photo`]).
+        if self.mirror.pickers.active().is_some()
+            && let Some((area, photo, pixels, fitted)) = picking
+        {
+            self.picker_on_photo(ui, area, photo, pixels, fitted);
+        }
+        if open {
+            zoom_live_region(ui, slot.left_top(), &self.shell.zoom_said);
+        }
+        // The view as the zoom is now, once the person's moves are in, while the photo is
+        // live.
+        let session = &self.session;
+        let send = &mut |command| session.send(command);
+        let extent = room.map(|room| room.extent);
+        let view = self.shell.zoom.view();
+        self.view_sync.end(view, extent, open, now, send);
+        self.carry_out(asked, ui.ctx());
+        (
+            viewer_bar,
+            stop_area,
+            self.background_menu(ui.ctx(), &background, photo_rect),
+        )
+    }
+
+    /// The active colour picker over the photo area `area`, the whole photo's rectangle on
+    /// the screen `photo`, `pixels` of the frame's scale, `fitted` its size in points at Fit
+    /// (`docs/pickers.md`, On the photo):
+    /// its marks, what the pointer and the keys send, the view moved by a drag past the
+    /// area's edge, and the live region reading a pick out once it has rested.
+    fn picker_on_photo(
+        &mut self,
+        ui: &mut egui::Ui,
+        area: egui::Rect,
+        photo: egui::Rect,
+        pixels: [u32; 2],
+        fitted: egui::Vec2,
+    ) {
+        let mirror = &self.mirror.pickers;
+        let (Some(picker), Some(region)) = (mirror.active(), mirror.region()) else {
+            return;
+        };
+        let words = translator(ui.ctx());
+        let declared = match picker {
+            PickerRef::Tool { tool, picker } => (self.mirror.tools().iter())
+                .find(|m| m.definition().tool.id == tool)
+                .map(|m| (m.definition(), picker)),
+            PickerRef::ColourPicker => None,
+        };
+        let name = (declared.map(|(definition, picker)| pickers::name(&words, definition, picker)))
+            .unwrap_or_default();
+        // The Colour picker's label comes with its tool.
+        let label = (declared
+            .map(|(definition, picker)| pickers::label(&words, definition, picker)))
+        .unwrap_or_default();
+        let badge = declared.map_or(apertrust_ui::Icon::Pick, |(definition, picker)| {
+            pickers::badge(definition, picker)
+        });
+        // The Colour picker's takes both kinds.
+        let kind = (declared.and_then(|(definition, picker)| definition.picker(picker)))
+            .map_or(PickerKind::PointArea, |declared| declared.kind);
+        let on = pickers::OnPhoto {
+            picker,
+            kind,
+            area,
+            photo,
+            fitted,
+            pixels,
+            region,
+            switched: mirror.switched(region),
+            colour: pickers::sampled(mirror.reading()),
+            name: &name,
+            label: &label,
+            badge,
+            // A held pans over the picker, which has the photo again on release.
+            panning: matches!(self.shell.cursors.press(true), cursors::Press::Pan),
+        };
+        let picked = pickers::on_photo(ui, &on);
+        for command in picked.commands {
+            self.send_picker(command, ui.ctx());
+        }
+        // Past the area's edge, the view follows the pointer each frame, as darktable's.
+        // It stops at the photo's edge, and so do the frames it asks for.
+        if let (Some(overshoot), Some(room)) = (picked.pan, self.shell.room) {
+            let moved = -overshoot * ui.pixels_per_point();
+            let panned = self.shell.zoom.panned(moved, &room);
+            if panned != self.shell.zoom {
+                self.shell.zoom = panned;
+                ui.ctx().request_repaint();
+            }
+        }
+        // A key that moved the focused mark out of the part shown moves the view just
+        // enough to show it again, as a focused control is scrolled into view.
+        if let (Some(mark), Some(room)) = (picked.reveal, self.shell.room) {
+            let revealed = self.shell.zoom.revealing(mark, &room);
+            if revealed != self.shell.zoom {
+                self.shell.zoom = revealed;
+                ui.ctx().request_repaint();
+            }
+        }
+        let wait = self.said.update(
+            Instant::now(),
+            self.mirror.pickers.reading(),
+            &self.mirror.values,
+            self.mirror.tools(),
+            &words,
+        );
+        if let Some(wait) = wait {
+            ui.ctx().request_repaint_after(wait);
+        }
+        pickers::live_region(ui, area.left_bottom(), self.said.text());
+    }
+
+    /// The Viewer's right-click menus, hung from the pointer where `slot` was
+    /// right-clicked ([`central_menu`]): the photo's on `photo`, the photo's rectangle while
+    /// one is shown, unless a picker is on, and the surround's, View › Background's items,
+    /// round it (`docs/gui.md`, The background, Context menus). Returns the action of the
+    /// item chosen.
+    fn background_menu(
+        &self,
+        ctx: &egui::Context,
+        slot: &egui::Response,
+        photo: Option<(egui::Rect, egui::Rect)>,
+    ) -> Option<ActionId> {
+        let picking = self.mirror.pickers.active().is_some();
+        let state = self.state(ctx);
+        let asked = self.mirror.photo.asked();
+        central_menu(ctx, slot, photo, picking, &self.shell.keymap, &state, asked)
+    }
+
+    /// Draws `frame` in the photo area `area` as the view `placement` shows it, the
+    /// overview under it where it has one, with the guides over the whole photo's
+    /// rectangle `whole`, all cut to the area (`docs/gui.md`, While the view renders).
+    fn photo_at(
+        &self,
+        ui: &egui::Ui,
+        slot: egui::Rect,
+        area: egui::Rect,
+        whole: egui::Rect,
+        frame: &Frame,
+        placement: &Placement,
+    ) {
+        // Cut to the area, and to the slot should a frame still be larger than it.
+        let painter = ui.painter_at(area.intersect(slot));
+        let overview = (frame.overview.as_ref()).map(|o| [o.width, o.height]);
+        let (under, shown) = photo_layers(&frame.place, overview, placement);
+        if let (Some(overview), Some(under)) = (&frame.overview, under) {
+            let size = [overview.width, overview.height];
+            viewport::paint(&painter, area, &overview.buffer, size, under);
+        }
+        let size = [frame.width, frame.height];
+        viewport::paint(&painter, area, &frame.buffer, size, shown);
+        if self.shell.guides {
+            // darktable's guides over the whole photo, in the overlay's line.
+            let guide = self.shell.guide;
+            apertrust_ui::guides::draw(&painter, whole, guide.kind, guide.flip);
+        }
+    }
+}
+
+/// What the Viewer draws of a frame at `place`, with an overview of `overview` pixels
+/// where it has one, in the view `placement` shows: the overview under the whole area,
+/// enlarged smoothly, then the frame, each where it falls in the view, so the last frame
+/// and the overview stand in for the next while it renders (decision 99).
+pub fn photo_layers(
+    place: &FramePlace,
+    overview: Option<[u32; 2]>,
+    placement: &Placement,
+) -> (Option<viewport::Shown>, viewport::Shown) {
+    let under = overview.map(|size| viewport::overview_shown(size, placement));
+    (under, viewport::frame_shown(place, placement))
+}
+
+/// The photo area's size, in physical pixels, where `placement` puts the photo in `bounds`:
+/// on each axis the photo at the scale shown, or the room where the photo overflows it; at
+/// Small half the fitted frame, an odd side rounded up.
+pub fn area_size(placement: &Placement, bounds: (u32, u32)) -> egui::Vec2 {
+    let enlarged = placement.shown / placement.render;
+    let side = |axis: usize, bound: u32| {
+        (placement.visible[axis + 2] * enlarged)
+            .round()
+            .min(f64::from(bound)) as f32
+    };
+    egui::vec2(side(0, bounds.0), side(1, bounds.1))
+}
+
+/// The whole photo's rectangle on the screen where `placement` shows it through the photo
+/// area `area` at `ppp`, larger than the area where the photo overflows it: what marks and
+/// guides are placed on. Its corner is the visible rectangle's rounded, as the frame is
+/// drawn ([`viewport::frame_shown`]).
+pub fn whole_photo(area: egui::Rect, placement: &Placement, ppp: f32) -> egui::Rect {
+    let enlarged = placement.shown / placement.render;
+    let points = |pixels: f64| (pixels * enlarged) as f32 / ppp;
+    let corner = egui::vec2(
+        points(viewport::corner(placement, 0)),
+        points(viewport::corner(placement, 1)),
+    );
+    let size = egui::vec2(
+        points(f64::from(placement.size[0])),
+        points(f64::from(placement.size[1])),
+    );
+    egui::Rect::from_min_size(area.min - corner, size)
+}
+
+/// The pointer's moves of the photo over the photo area `area` (`docs/gui.md`, Panning):
+/// a scroll up and down and, with Shift or a trackpad, sideways, egui turning Shift's wheel
+/// into its horizontal scroll; and where `drags`, no picker taking the drag, a drag with
+/// the primary button moves it with the pointer, the open hand over a photo that can move
+/// and the closed one while dragging. Returns the zoom after them in `room`; at Fit nothing
+/// moves.
+pub fn pan_photo(
+    ui: &mut egui::Ui,
+    area: egui::Rect,
+    zoomed: zoom::Zoomed,
+    room: &zoom::Room,
+    drags: bool,
+) -> zoom::Zoomed {
+    if !zoom::overflows(&room.place(&zoomed)) {
+        return zoomed;
+    }
+    let mut moved = egui::Vec2::ZERO;
+    // A touch screen's pinch moves the pointer with its first finger: the pinch zooms, and
+    // the finger's drag moves nothing.
+    if drags && ui.input(|i| i.multi_touch().is_none()) {
+        // No focus stop: the photo's own is ([`photo_stop`]).
+        let response = ui.interact(area, ui.scope_id().with("photo"), egui::Sense::DRAG);
+        if response.dragged_by(egui::PointerButton::Primary) {
+            moved += response.drag_delta();
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if response.contains_pointer() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+    }
+    if ui.rect_contains_pointer(area) {
+        moved += ui.input(|i| i.smooth_scroll_delta);
+    }
+    if moved == egui::Vec2::ZERO {
+        return zoomed;
+    }
+    zoomed.panned(moved * ui.pixels_per_point(), room)
+}
+
+/// The pointer's zooms of the photo, shown in the photo area `area` of the slot `slot`
+/// (`docs/gui.md`, Zooming), each keeping the photo's point under the pointer still:
+/// Ctrl+scroll (Cmd+scroll on the Mac) anywhere in the slot, a mouse wheel's notch by
+/// [`zoom::notch`] and a smooth scroll or a pinch through `gesture` at `now`, a touch
+/// screen's pinch where its centre is in the slot; and middle-click on the photo,
+/// darktable's cycle ([`zoom::middle_click`]), a colour picker on or not, since it takes
+/// the primary button alone. A click or a double-click zooms nothing, and while a popup is
+/// open the wheel is the popup's, the slider popup's among them. Returns the zoom after
+/// them in `room`.
+pub fn zoom_photo(
+    ui: &mut egui::Ui,
+    slot: egui::Rect,
+    area: egui::Rect,
+    zoomed: zoom::Zoomed,
+    room: &zoom::Room,
+    gesture: &mut zoom::Gesture,
+    now: Instant,
+) -> zoom::Zoomed {
+    let (fit, _) = room.modes();
+    let shown = room.place(&zoomed).shown as f32;
+    let about = |at: egui::Pos2| (at - area.center()) * ui.pixels_per_point();
+    let middle = ui.input(|i| {
+        (i.pointer.button_clicked(egui::PointerButton::Middle))
+            .then(|| i.pointer.interact_pos())
+            .flatten()
+    });
+    if let Some(at) = middle.filter(|at| area.contains(*at))
+        && ui.rect_contains_pointer(area)
+    {
+        gesture.end();
+        return zoomed.about(zoom::middle_click(shown), about(at), room);
+    }
+    // A touch screen's pinch by its centre, which its first finger, the pointer, may leave.
+    let pinch = ui.input(|i| i.multi_touch().map(|touch| touch.center_pos));
+    let inside = pinch.map_or_else(|| ui.rect_contains_pointer(slot), |at| slot.contains(at));
+    if popup::any_open(ui.ctx()) || !inside {
+        return zoomed;
+    }
+    let wheel = PointerZoom::take(ui);
+    let Some(at) = pinch.or_else(|| ui.input(|i| i.pointer.hover_pos())) else {
+        return zoomed;
+    };
+    let mut value = shown;
+    for up in wheel.notches {
+        value = zoom::notch(value, up, fit);
+        gesture.end();
+    }
+    if wheel.factor != 1.0 {
+        value = gesture.zoom(value, wheel.factor, fit, now);
+    }
+    if wheel.ended {
+        gesture.end();
+    }
+    if (value - shown).abs() <= shown * 1e-6 {
+        return zoomed;
+    }
+    zoomed.about(zoom::scale_at(value, fit), about(at), room)
+}
+
+/// What the pointer zooms the photo by in a frame: Ctrl+scroll's, Cmd+scroll's on the Mac,
+/// and a pinch's (`docs/gui.md`, Zooming).
+struct PointerZoom {
+    /// A mouse wheel's notches in the order they came, true up: lines of the wheel, each one
+    /// notch.
+    notches: Vec<bool>,
+    /// A smooth scroll's and a pinch's factor, as egui's `zoom_delta` folds them but
+    /// unsmoothed, since it would fold the notches in too: a trackpad's scroll in points, a
+    /// part of a line, as Windows' precision touchpad sends its pinch, and a pinch's own.
+    factor: f32,
+    /// Whether a trackpad's gesture ended.
+    ended: bool,
+}
+
+impl PointerZoom {
+    /// The frame's zoom, its events taken from the input so nothing behind the photo sees
+    /// them.
+    fn take(ui: &egui::Ui) -> PointerZoom {
+        let (speed, line) = ui.ctx().options(|o| {
+            let input = &o.input_options;
+            (input.scroll_zoom_speed, input.line_scroll_speed)
+        });
+        let page = ui.ctx().content_rect().height();
+        let mut zoom = PointerZoom {
+            notches: Vec::new(),
+            factor: 1.0,
+            ended: false,
+        };
+        ui.ctx().input_mut(|i| {
+            if let Some(touch) = i.multi_touch() {
+                zoom.factor *= touch.zoom_delta;
+            }
+            i.events.retain(|event| match *event {
+                egui::Event::Zoom(factor) => {
+                    zoom.factor *= factor;
+                    false
+                }
+                egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    phase,
+                    modifiers,
+                    ..
+                } if modifiers.command => {
+                    let along = delta.x + delta.y;
+                    match unit {
+                        egui::MouseWheelUnit::Line if along.fract() == 0.0 => {
+                            let notches = std::iter::repeat_n(along > 0.0, along.abs() as usize);
+                            zoom.notches.extend(notches);
+                        }
+                        egui::MouseWheelUnit::Line => zoom.factor *= (speed * along * line).exp(),
+                        egui::MouseWheelUnit::Page => zoom.factor *= (speed * along * page).exp(),
+                        egui::MouseWheelUnit::Point => zoom.factor *= (speed * along).exp(),
+                    }
+                    zoom.ended |= matches!(phase, egui::TouchPhase::End | egui::TouchPhase::Cancel);
+                    false
+                }
+                _ => true,
+            });
+        });
+        zoom
+    }
+}
+
+/// Whether the view sent as the command `pending` names, at the time it holds, is still on
+/// its way at `now` a second after it was sent, and how long until a second has passed
+/// (`docs/gui.md`, While the view renders). `pending` is let go once the session tells a
+/// view through it, its frame with it, or tells a placement that is already the view's in
+/// `room`, which a batch that ends where it began, or a view the session clamps to the one
+/// it shows, answers with no event: `told`, the last view fact, its `through` and its
+/// placement.
+pub fn view_rendering(
+    pending: &mut Option<(u64, Instant, apertrust_engine::view::View)>,
+    told: Option<(u64, Option<Placement>)>,
+    room: Option<&zoom::Room>,
+    now: Instant,
+) -> (bool, Option<Duration>) {
+    if let (Some((number, _, view)), Some((through, shown))) = (*pending, told) {
+        let wanted =
+            room.map(|room| apertrust_engine::view::place(room.extent, room.bounds, &view));
+        let placed = shown
+            .zip(wanted)
+            .is_some_and(|(shown, wanted)| same_place(&shown, &wanted));
+        if through >= number || placed {
+            *pending = None;
+        }
+    }
+    let Some((_, sent, _)) = *pending else {
+        return (false, None);
+    };
+    let due = sent + mirror::RENDERING_AFTER;
+    (now >= due, (now < due).then(|| due - now))
+}
+
+/// Where the photo goes in `block`, for a room of `bounds` physical pixels at `ppp` (the
+/// photo frame's layout, which its caption follows): where its `extent` is known, from its
+/// values or [`photo_room`], the photo area at `zoomed` ([`area_size`]): at Fit the size
+/// the engine renders the edit at, so a frame rendered for it is shown pixel for pixel and
+/// one rendered for another size, as while the window resizes, scaled to the size its
+/// successor will have; at Small half of it, the block centred as at Fit; zoomed past Fit
+/// the photo at its scale, or the room where it overflows it. Else an opening photo's
+/// `picture` in its own shape, scaled to fit `bounds` as the live frame will be (decision
+/// 77). `None` with neither.
+pub fn place_photo(
+    block: &PhotoFrame,
+    bounds: (u32, u32),
+    ppp: f32,
+    zoomed: &zoom::Zoomed,
+    extent: Option<[u32; 2]>,
+    picture: Option<&Picture>,
+) -> Option<Placed> {
+    let size = match (extent, picture) {
+        _ if bounds.0 == 0 || bounds.1 == 0 => egui::Vec2::ZERO,
+        (Some(extent), _) => area_size(&zoom::Room { extent, bounds }.place(zoomed), bounds),
+        (None, Some(picture)) => {
+            let (width, height) = fit_scaled((picture.image.width, picture.image.height), bounds);
+            egui::vec2(width as f32, height as f32)
+        }
+        (None, None) => return None,
+    };
+    Some(block.place(size / ppp, ppp))
+}
+
+/// The room the photo shown is placed in: its own, `room`, once its values have come.
+/// Before them, at a zoom `zoomed` carried past Fit (`docs/gui.md`, The Viewer's states),
+/// an opening photo's `picture`'s shape at the size of the photo `before`, whose longer
+/// side it takes, as a burst's photos share it, so the picture shows at the carried scale
+/// and centre from the click on; it steps by up to a pixel of the picture as the values
+/// come. None at Fit, where the picture is fitted in its own shape ([`place_photo`]), and
+/// with no photo before.
+pub fn photo_room(
+    room: Option<zoom::Room>,
+    picture: Option<&Picture>,
+    before: Option<[u32; 2]>,
+    zoomed: &zoom::Zoomed,
+    bounds: (u32, u32),
+) -> Option<zoom::Room> {
+    if room.is_some() {
+        return room;
+    }
+    let (picture, before) = (picture?, before?);
+    if zoomed.scale == zoom::Scale::Fit {
+        return None;
+    }
+    let (width, height) = (picture.image.width.max(1), picture.image.height.max(1));
+    let long = before[0].max(before[1]);
+    let side = |short: u32, of: u32| {
+        let side = f64::from(long) * f64::from(short) / f64::from(of);
+        (side.round() as u32).max(1)
+    };
+    let extent = if width >= height {
+        [long, side(height, width)]
+    } else {
+        [side(width, height), long]
+    };
+    Some(zoom::Room { extent, bounds })
+}
+
+/// The whole photo's rectangle where `placement` shows it through the place `placed` takes
+/// at `ppp`, where it overflows the photo area ([`whole_photo`]): what an opening photo's
+/// picture covers, cut to the area, as the live frame will be. None where the photo shows
+/// whole, or its placement is not known.
+pub fn zoomed_whole(
+    placed: &Placed,
+    placement: Option<&Placement>,
+    ppp: f32,
+) -> Option<egui::Rect> {
+    placement
+        .filter(|placement| zoom::overflows(placement))
+        .map(|placement| whole_photo(placed.photo, placement, ppp))
+}
+
+/// Draws an opening photo's `picture` of `generation` unmarked, scaled to the place the
+/// photo takes, `placed`: from the photo's extent on, the place its live frame covers, so
+/// the live frame swaps in with nothing moving (decision 77): where the zoom overflows the
+/// photo area, the whole photo's rectangle `zoomed`, cut to the area, else the area; all
+/// of it where it has the picture's shape, letterboxed in it where not ([`picture_rect`]).
+/// Its texture, made once for each picture and kept in `kept`, filters linearly. Returns
+/// where it was drawn, before the cut.
+pub fn paint_picture(
+    painter: &egui::Painter,
+    placed: &Placed,
+    zoomed: Option<egui::Rect>,
+    picture: &Picture,
+    generation: u64,
+    kept: &mut Option<(u64, egui::TextureHandle)>,
+) -> egui::Rect {
+    let image = (picture.image.width, picture.image.height);
+    let rect = picture_rect(placed, zoomed, image, painter.pixels_per_point());
+    let texture = picture_texture(painter.ctx(), kept, picture, generation);
+    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    let cut = painter.with_clip_rect(painter.clip_rect().intersect(placed.photo));
+    cut.image(texture.id(), rect, uv, egui::Color32::WHITE);
+    rect
+}
+
+/// Whether the photo area of `placed` at `ppp` shows any of an opening photo's `picture`,
+/// drawn where [`paint_picture`] draws it at `placement`: none where it is letterboxed off
+/// the area at a zoom carried past it.
+pub fn picture_shows(
+    placed: &Placed,
+    placement: Option<&Placement>,
+    picture: &Picture,
+    ppp: f32,
+) -> bool {
+    let whole = zoomed_whole(placed, placement, ppp);
+    let image = (picture.image.width, picture.image.height);
+    let drawn = picture_rect(placed, whole, image, ppp);
+    drawn.intersect(placed.photo).is_positive()
+}
+
+/// The texture of the mirror's picture of a photo opening, `picture` of `generation`, made
+/// once for each and kept in `kept` (decision 77).
+fn picture_texture(
+    ctx: &egui::Context,
+    kept: &mut Option<(u64, egui::TextureHandle)>,
+    picture: &Picture,
+    generation: u64,
+) -> egui::TextureHandle {
+    if let Some((made, texture)) = kept
+        && *made == generation
+    {
+        return texture.clone();
+    }
+    let image = &picture.image;
+    let size = [image.width as usize, image.height as usize];
+    let pixels = egui::ColorImage::from_rgba_unmultiplied(size, &image.pixels);
+    let texture = ctx.load_texture("opening picture", pixels, egui::TextureOptions::LINEAR);
+    *kept = Some((generation, texture.clone()));
+    texture
+}
+
+/// The point `at` in the coordinates of the photo drawn at `photo`, as pickers take them: 0
+/// to 1 across it, (0, 0) its top left (`apertrust_tools::pick::Region`).
+pub fn photo_point(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
+    let point = (at - photo.min) / photo.size();
+    [point.x, point.y]
+}
+
+/// Opens the context menu at the pointer when `slot` is right-clicked, or Control-clicked
+/// on the Mac, built from `keymap` and `state` for the photo `asked` for
+/// ([`context_popup`]), and returns the action of the item chosen in it: the photo's on
+/// `photo`'s photo area while one is shown, the point in the coordinates of the whole
+/// photo's rectangle beside it as pickers take them, unless `picking`, a picker on, takes
+/// the right-click there (decision 91); the surround's outside it. Asked for otherwise, by AccessKit's
+/// ShowContextMenu or the keys, the photo's opens at its centre with no point, or the
+/// surround's at the slot's with no photo.
+pub fn central_menu(
+    ctx: &egui::Context,
+    slot: &egui::Response,
+    photo: Option<(egui::Rect, egui::Rect)>,
+    picking: bool,
+    keymap: &Keymap,
+    state: &State,
+    asked: Option<&Path>,
+) -> Option<ActionId> {
+    let id = slot.id.with("menu");
+    let keys = components::menu_asked(ctx, slot);
+    let clicked = components::context_click(ctx, slot);
+    let at = slot.interact_pointer_pos().filter(|_| clicked);
+    let centre = photo.map_or(slot.rect.center(), |(area, _)| area.center());
+    let at = at.or_else(|| keys.then_some(centre));
+    let opened = at.and_then(|at| {
+        let (place, target) = match photo.filter(|(area, _)| area.contains(at)) {
+            Some(_) if picking => return None,
+            Some((_, photo)) => {
+                let target = menus::Target::Photo {
+                    point: (!keys).then(|| photo_point(photo, at)),
+                };
+                (menus::Place::Open(apertrust_tools::Place::Photo), target)
+            }
+            None => (menus::Place::Surround, menus::Target::App),
+        };
+        let anchor = egui::Rect::from_min_size(at, egui::Vec2::ZERO);
+        Some(Opened {
+            place,
+            target,
+            anchor,
+            opener: None,
+        })
+    });
+    context_popup(ctx, id, opened, keymap, state, asked)
+}
+
+/// The zoomed photo's name and value to screen readers, the photo `file` shown at the scale
+/// `scale` where `placement` places it: "Photo, IMG_2041.ARW", and "100%, 31 to 58%
+/// across, 20 to 45% down", the part shown in whole percentages in the language's numbers.
+pub fn photo_view_words(
+    words: &Translator,
+    file: &str,
+    scale: &str,
+    placement: &Placement,
+) -> (String, String) {
+    let mut args = apertrust_ui::i18n::Args::new();
+    args.set("name", file);
+    let name = words.text_with("photo-view", Some(&args));
+    let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
+    let [across, down] = zoom::visible(placement);
+    let mut args = apertrust_ui::i18n::Args::new();
+    args.set("scale", scale);
+    args.set("left", percent(across.min));
+    args.set("right", percent(across.max));
+    args.set("top", percent(down.min));
+    args.set("bottom", percent(down.max));
+    (name, words.text_with("photo-view-value", Some(&args)))
+}
+
+/// The zoom's polite live region at `at`, taking no room (`docs/gui.md`, The zoom by
+/// keyboard and to screen readers): screen readers hear `said`, the new scale, as it
+/// changes.
+pub fn zoom_live_region(ui: &egui::Ui, at: egui::Pos2, said: &str) {
+    let at = egui::Rect::from_min_size(at, egui::Vec2::ZERO);
+    let response = ui.interact(at, ui.scope_id().with("zoom said"), egui::Sense::hover());
+    let role = egui::accesskit::Role::Status;
+    response.widget_info(|| egui::WidgetInfo::labeled(role, true, said));
+    (ui.ctx()).accesskit_node_builder(response.id, |node| {
+        node.set_live(egui::accesskit::Live::Polite);
+    });
+}
+
+/// How strongly the position marks show this frame (`docs/gui.md`, Where the view is), the
+/// zoom `zoom` taken into `marks`: from a zoom or a move, while the photo `overflows` the
+/// room, until a second after the last, a repaint asked for then; fading in and out over
+/// the theme's `motion.open_ms`, or at once where `still`, the system asking for reduced
+/// motion.
+pub fn marks_opacity(
+    ctx: &egui::Context,
+    marks: &mut zoom::Marks,
+    zoom: zoom::Zoomed,
+    overflows: bool,
+    still: bool,
+) -> f32 {
+    let now = ctx.input(|i| i.time);
+    let left = marks.update(zoom, now);
+    if let Some(left) = left {
+        ctx.request_repaint_after(Duration::from_secs_f64(left));
+    }
+    let fade = if still {
+        0.0
+    } else {
+        theme(ctx).motion.open_ms / 1000.0
+    };
+    let id = egui::Id::unique("view marks");
+    ctx.animate_bool_with_time(id, overflows && left.is_some(), fade)
+}
+
+/// What the Viewer says over the photo, `said`, each apart: on a raised plate at its
+/// centre, and to screen readers as a polite status, which they hear as it changes, as a
+/// failed save's words or another program's change to the history.
+pub fn central_words(ui: &mut egui::Ui, slot: egui::Rect, said: &[&str]) {
+    if said.is_empty() {
+        return;
+    }
+    let t = theme(ui.ctx());
+    let words = said.join("\n\n");
+    let painter = ui.painter_at(slot);
+    let galley = painter.layout(
+        words.clone(),
+        egui::FontId::proportional(t.text.body),
+        t.colors.text,
+        (slot.width() - 2.0 * t.spacing.xl).max(t.spacing.xl),
+    );
+    let text = egui::Rect::from_center_size(slot.center(), galley.size());
+    painter.rect_filled(text.expand(t.spacing.m), t.shape.radius, t.colors.raised);
+    painter.galley(text.min, galley, t.colors.text);
+    let status = ui.interact(
+        text,
+        ui.scope_id().with("central words"),
+        egui::Sense::hover(),
+    );
+    status.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, &words));
+    (ui.ctx()).accesskit_node_builder(status.id, |node| {
+        node.set_live(egui::accesskit::Live::Polite);
+    });
+}

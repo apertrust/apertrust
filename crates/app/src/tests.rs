@@ -19,10 +19,16 @@
 use super::*;
 use crate::mirror::{Shown, reported, show};
 use crate::testing::dialog_host::FakeHost;
+use crate::viewer::{
+    area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
+    photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
+    whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
+};
 use apertrust_engine::session::{Event, LibraryEvent, Mark, Photo};
+use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
-use apertrust_tools::ProcessingTool;
-use apertrust_ui::components::{Section, SliderRow};
+use apertrust_tools::{PickerKind, ProcessingTool};
+use apertrust_ui::components::{Margin, PhotoFrame, Section, SliderRow, Toggle, ViewerBar};
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,
     SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert,
