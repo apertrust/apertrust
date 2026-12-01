@@ -32,7 +32,7 @@ The scheduling rules are pure functions (`jobs::schedule`'s `add` and `pick`), h
 
 ## Options considered
 
-- A crate of its own for jobs: a small module of what every program sets up.
+- A crate of its own for jobs: a small module of the foundations below every crate.
 - The API in the engine: the library may not depend on the engine.
 - GPU jobs as state machines on the engine thread: unlike darktable's, and a second mechanism for the library.
 - Workers submitting to the GPU themselves: the live frame would wait behind them.
