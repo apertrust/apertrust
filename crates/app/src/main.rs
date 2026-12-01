@@ -2568,9 +2568,9 @@ impl App {
     }
 
     /// Takes in what the engine has reported since the last frame through the mirror
-    /// (`mirror.rs`), the one place events enter, and does what it asks in reply. Run first
-    /// in `logic`, which eframe calls before each frame and alone while the window is
-    /// minimised.
+    /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
+    /// `logic`'s steps, which eframe calls before each frame and alone while the window is
+    /// minimised, after the picker's first follow and the task windows' jobs noted.
     fn drain(&mut self, ctx: &egui::Context) {
         let mut show = jobs::Show::Nothing;
         for event in self.session.events() {
@@ -5462,161 +5462,57 @@ impl eframe::App for App {
     /// What was chosen in the menus runs here, at once: eframe calls this before each frame,
     /// and alone while the window is minimised or hidden, when it runs no frame, so a choice
     /// such as Quit never waits for the window to show.
+    ///
+    /// The frame's steps, in order (`docs/gui.md`, The frame's steps; decision 120). Its
+    /// order rules; steps no rule orders may move:
+    ///
+    /// 1. The picker on is followed before the drain and again after it, so one the engine
+    ///    refuses before its first reading is seen to turn on and off (decision 104).
+    /// 2. The jobs a task window started are noted before the drain, so a job's `Added`
+    ///    never comes before its note (decision 113).
+    /// 3. The drain comes before every step that reads the mirror, but the picker's first
+    ///    follow (rule 1), and before `ui`.
+    /// 4. An alert answered comes before the close is held, the dialogs' outputs and the
+    ///    menus' choices: its answer may release what it held.
+    /// 5. A close asked of the window sends the Metadata tool's drafts before the close is
+    ///    held, so their write holds it (decision 110); both in
+    ///    [`App::hold_close_asked`].
+    /// 6. Settings' changes are applied before the menus' choices run and before a card's
+    ///    Import opens.
+    /// 7. Quit runs again only after every other action of the frame.
+    /// 8. The Undo and Redo words come last, in the language Settings may just have
+    ///    changed.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // The start marker goes once a frame has been drawn into the window (decision 82).
         self.start_marker.frame(ctx);
-        // Finder's files, taken here since `logic` runs while the window is minimised too,
-        // which then comes back and to the front to show them. macOS has no hand-off, so
-        // they never wait behind one: a look under way gives way to them, as a drop's does.
-        if let Some(files) = self.platform.opened_files() {
-            self.opened.look(files, ctx);
-            self.reveal(ctx);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        }
-        // What second starts handed over, and the command line's paths once the window has
-        // shown, taken here since `logic` runs while the window is minimised too.
-        self.take_hand_offs(ctx, frame.winit_window().map(|window| &**window));
-        // A picker turned on since the last look, seen before what the engine reported, so
-        // one it refuses before its first reading is seen to turn on and off, and its
+        self.take_opened(ctx, frame);
+        // Rule 1: the picker on followed before the drain, and again after it, so one the
+        // engine refuses before its first reading is seen to turn on and off, and its
         // turn-off, the text the frame then draws, is said (decision 104).
         self.shell.follow_picker(&self.mirror, &translator(ctx));
-        // The jobs a task window started, before what the engine reported, so a job's
-        // `Added` never comes first and the jobs window and Quit's wait follow it.
-        for number in self.dialogs.started() {
-            self.shell.note_started(number, &mut self.mirror.jobs);
-        }
-        // What the engine reported first, so the actions and the frame see it.
+        // Rule 2: the jobs a task window started noted before the drain.
+        self.note_started_jobs();
+        // Rule 3: what the engine reported first, so the actions and the frame see it.
         self.drain(ctx);
-        // The photo left's values, held while the next opens, drawn disabled once the open
-        // takes `HELD_PLAIN`, and given way to no photo once it is slow.
-        if let Some(wait) = self.mirror.let_go(Instant::now()) {
-            ctx.request_repaint_after(wait);
-        }
+        self.let_go_left(ctx);
         // The picker on as the cursors' well follows it, observed before any frame, the
         // start window's after File › Close included (decision 104).
         self.shell.follow_picker(&self.mirror, &translator(ctx));
-        // The recents checked again as the window gains the focus, a folder that came back
-        // no longer shown missing; what their checks have found, without waiting.
-        // The start window closed on the Mac comes back with a click on the Dock icon.
-        if self.platform.reopened() {
-            self.reveal(ctx);
-        }
-        let focused = ctx.input(|i| i.focused);
-        if focused && !self.focused {
-            self.shell.recents.check();
-        }
-        self.focused = focused;
-        if self.shell.recents.take() {
-            ctx.request_repaint();
-        }
-        // A reference's photo asked after again as each photo opens; the answers drawn as they
-        // come (decision 88).
-        if self.shell.references.photo_opened(self.mirror.photo.open()) {
-            for path in self.shell.tool_settings.texts() {
-                self.shell.references.check(path.to_owned(), ctx);
-            }
-        }
-        if self.shell.references.take() {
-            ctx.request_repaint();
-        }
-        // An alert answered, before anything else it may have held.
-        if let Some((purpose, answer)) = self.alerts.answered(&mut self.dialogs) {
-            self.alert_answered(purpose, answer, ctx);
-        }
-        // A close asked of the window sends the Metadata tool's drafts first, as Quit does
-        // (decision 110), so their write holds it below.
-        if ctx.input(|i| i.viewport().close_requested()) {
-            self.send_drafts(ctx);
-        }
-        // The main window's close button, held while a job the user started runs or the edit
-        // is not on disk, for Quit to wait or ask.
-        let edit = quit_edit(&self.mirror.saving);
-        let holds = self.quit.holds_close(self.mirror.jobs.running(), edit);
-        let jobs_hold = hold_close_for_jobs(ctx, holds);
-        // Before the frame, so it shows what Settings' window changed.
-        let state = self.state(ctx);
-        let taken = take_dialogs(&mut self.shell, &mut self.dialogs, &state, ctx);
-        apply_settings(&taken.settings, &mut self.shell, &mut self.keeper, ctx);
-        if !taken.settings.is_empty() {
-            keep_log(&self.kept, &self.shell.log);
-            self.follow_cache_limit();
-            self.follow_raw_thumbnails();
-        }
-        for asked in taken.storage {
-            self.storage_asked(asked);
-        }
-        for (task, asked) in taken.tasks {
-            self.shell.task_asked(task, asked, &mut self.mirror.jobs);
-        }
-        // The menus' choices after what Settings' window changed is applied, so File ›
-        // Import opens Import as Open Import now says.
-        let registry = &self.shell.registry;
-        let chosen = (self.menus.as_ref()).map(|menus| menus.chosen(registry));
-        let chosen = chosen.unwrap_or_default();
-        // A choice in the menus with the start window closed shows it again for what it
-        // opens there, but for those that open no dialog over it.
-        if reveals_for(&chosen) {
-            self.reveal(ctx);
-        }
-        // No F6 among them: the menus hold no action that moves the focus.
-        self.run_actions(chosen, ctx, &[]);
-        // A card newly in with new photos opens Import by itself where When a card is
-        // connected says so: after what a dialog closing changed is applied, so Import opens
-        // with the settings last chosen and never after Do nothing.
-        let came = self.mirror.cards.take_came();
-        if came.is_some() {
-            self.open_import_for(came, ctx);
-        }
-        self.show_storage();
-        for action in taken.jobs {
-            self.jobs_action(action, ctx);
-        }
-        for asked in taken.log {
-            self.log_asked(asked, ctx);
-        }
-        for asked in taken.presets {
-            self.preset_named(asked);
-        }
-        for (from, file, to, copy) in taken.renamed {
-            if copy {
-                self.copy_style((&from, &file), &to, ctx);
-                continue;
-            }
-            self.rename_style((&from, &file), &to, ctx);
-        }
-        for asked in taken.styles {
-            self.create_style(asked, ctx);
-        }
-        self.log_saved(ctx);
-        // The app's keys pressed in a dialog's own window, Quit among them.
-        self.run_actions(taken.actions, ctx, &[]);
-        // The start window's close, asked by its button, Escape, Close Window or, on the
-        // Mac, its red button; the main window's red button, which closes what is open.
-        self.close_start(ctx);
-        if std::mem::take(&mut self.start.close_main) {
-            self.run_actions([ActionId::CLOSE], ctx, &[]);
-        }
-        let size = ctx.input(|i| i.viewport_rect().size()) * ctx.zoom_factor();
-        let placed = self.start.keeps_placement(size);
-        settle(taken.quit, placed, &mut self.shell, &mut self.keeper, ctx);
-        // Quit again: a dialog it closed has gone, the person said yes to the quit alert, the
-        // jobs that were left to finish have, or the write it waited for is confirmed or
-        // has failed.
-        let finished = self.quit.confirmed() && self.mirror.jobs.running().none();
-        let written = self.quit.waits_for_write() && !self.mirror.saving.writing();
-        if taken.quit || jobs_hold || std::mem::take(&mut self.quit_again) || finished || written {
-            self.run_actions([ActionId::QUIT], ctx, &[]);
-        }
-        // What Undo and Redo would do, in the language Settings may just have changed, for
-        // the menus this frame builds or brings up to date.
-        // Named only while the photo takes edits, as Undo and Redo run only then.
-        let history = (self.mirror.history.as_ref()).filter(|_| self.mirror.takes_edits());
-        let tools = self.mirror.tools();
-        let mut steps = history::steps(history, tools, &translator(ctx));
-        // And the person's notes, which the rating's and the labels' items carry.
-        steps.notes = apertrust_ui::components::rating_notes(ctx);
-        self.shell.steps = steps;
+        self.look_again(ctx);
+        // Rule 4: an alert answered before anything else it may have held.
+        self.answer_alert(ctx);
+        // Rule 5, inside: the drafts sent before the close is held.
+        let jobs_hold = self.hold_close_asked(ctx);
+        // Rule 6: Settings' changes applied before the menus' choices and a card's Import.
+        let mut taken = self.take_dialog_outputs(ctx);
+        self.run_menu_choices(ctx);
+        self.import_from_card(ctx);
+        self.other_outputs(&mut taken, ctx);
+        self.close_windows(ctx);
+        // Rule 7: Quit again only after every other action of the frame.
+        self.settle_and_quit(taken.quit, jobs_hold, ctx);
+        // Rule 8: the Undo and Redo words last.
+        self.name_undo_redo(ctx);
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -5721,6 +5617,197 @@ impl eframe::App for App {
             .any(|setting| started.differs(setting.id(), self.keeper.value(setting).as_ref()));
         self.restart.ended(open, changed);
         self.start_marker.finish();
+    }
+}
+
+/// The frame's steps, as `App::logic` runs them, in its order.
+impl App {
+    /// Finder's files, taken here since `logic` runs while the window is minimised too,
+    /// which then comes back and to the front to show them. macOS has no hand-off, so
+    /// they never wait behind one: a look under way gives way to them, as a drop's does.
+    /// Then what second starts handed over, and the command line's paths once the window
+    /// has shown, taken here since `logic` runs while the window is minimised too.
+    fn take_opened(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        if let Some(files) = self.platform.opened_files() {
+            self.opened.look(files, ctx);
+            self.reveal(ctx);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+        self.take_hand_offs(ctx, frame.winit_window().map(|window| &**window));
+    }
+
+    /// The jobs a task window started, before what the engine reported, so a job's
+    /// `Added` never comes first and the jobs window and Quit's wait follow it.
+    fn note_started_jobs(&mut self) {
+        for number in self.dialogs.started() {
+            self.shell.note_started(number, &mut self.mirror.jobs);
+        }
+    }
+
+    /// The photo left's values, held while the next opens, drawn disabled once the open
+    /// takes `HELD_PLAIN`, and given way to no photo once it is slow.
+    fn let_go_left(&mut self, ctx: &egui::Context) {
+        if let Some(wait) = self.mirror.let_go(Instant::now()) {
+            ctx.request_repaint_after(wait);
+        }
+    }
+
+    /// The recents checked again as the window gains the focus, a folder that came back
+    /// no longer shown missing; what their checks have found, without waiting.
+    /// The start window closed on the Mac comes back with a click on the Dock icon.
+    /// A reference's photo asked after again as each photo opens; the answers drawn as they
+    /// come (decision 88).
+    fn look_again(&mut self, ctx: &egui::Context) {
+        if self.platform.reopened() {
+            self.reveal(ctx);
+        }
+        let focused = ctx.input(|i| i.focused);
+        if focused && !self.focused {
+            self.shell.recents.check();
+        }
+        self.focused = focused;
+        if self.shell.recents.take() {
+            ctx.request_repaint();
+        }
+        if self.shell.references.photo_opened(self.mirror.photo.open()) {
+            for path in self.shell.tool_settings.texts() {
+                self.shell.references.check(path.to_owned(), ctx);
+            }
+        }
+        if self.shell.references.take() {
+            ctx.request_repaint();
+        }
+    }
+
+    /// An alert answered, before anything else it may have held.
+    fn answer_alert(&mut self, ctx: &egui::Context) {
+        if let Some((purpose, answer)) = self.alerts.answered(&mut self.dialogs) {
+            self.alert_answered(purpose, answer, ctx);
+        }
+    }
+
+    /// A close asked of the window sends the Metadata tool's drafts first, as Quit does
+    /// (decision 110), so their write holds it below. Then the main window's close button,
+    /// held while a job the user started runs or the edit is not on disk, for Quit to wait
+    /// or ask: returns whether it was.
+    fn hold_close_asked(&mut self, ctx: &egui::Context) -> bool {
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.send_drafts(ctx);
+        }
+        let edit = quit_edit(&self.mirror.saving);
+        let holds = self.quit.holds_close(self.mirror.jobs.running(), edit);
+        hold_close_for_jobs(ctx, holds)
+    }
+
+    /// What the dialogs brought ([`take_dialogs`]), before the frame, so it shows what
+    /// Settings' window changed: Settings' changes applied, then what Settings › Storage
+    /// and the task windows asked. Returns the rest, for [`App::other_outputs`].
+    fn take_dialog_outputs(&mut self, ctx: &egui::Context) -> Taken {
+        let state = self.state(ctx);
+        let mut taken = take_dialogs(&mut self.shell, &mut self.dialogs, &state, ctx);
+        apply_settings(&taken.settings, &mut self.shell, &mut self.keeper, ctx);
+        if !taken.settings.is_empty() {
+            keep_log(&self.kept, &self.shell.log);
+            self.follow_cache_limit();
+            self.follow_raw_thumbnails();
+        }
+        for asked in std::mem::take(&mut taken.storage) {
+            self.storage_asked(asked);
+        }
+        for (task, asked) in std::mem::take(&mut taken.tasks) {
+            self.shell.task_asked(task, asked, &mut self.mirror.jobs);
+        }
+        taken
+    }
+
+    /// The menus' choices after what Settings' window changed is applied, so File ›
+    /// Import opens Import as Open Import now says.
+    fn run_menu_choices(&mut self, ctx: &egui::Context) {
+        let registry = &self.shell.registry;
+        let chosen = (self.menus.as_ref()).map(|menus| menus.chosen(registry));
+        let chosen = chosen.unwrap_or_default();
+        // A choice in the menus with the start window closed shows it again for what it
+        // opens there, but for those that open no dialog over it.
+        if reveals_for(&chosen) {
+            self.reveal(ctx);
+        }
+        // No F6 among them: the menus hold no action that moves the focus.
+        self.run_actions(chosen, ctx, &[]);
+    }
+
+    /// A card newly in with new photos opens Import by itself where When a card is
+    /// connected says so: after what a dialog closing changed is applied, so Import opens
+    /// with the settings last chosen and never after Do nothing.
+    fn import_from_card(&mut self, ctx: &egui::Context) {
+        let came = self.mirror.cards.take_came();
+        if came.is_some() {
+            self.open_import_for(came, ctx);
+        }
+    }
+
+    /// The dialogs' other outputs: Settings › Storage shown, what the jobs window, the
+    /// log window and the presets' and styles' dialogs asked, and the app's keys pressed
+    /// in a dialog's own window, Quit among them.
+    fn other_outputs(&mut self, taken: &mut Taken, ctx: &egui::Context) {
+        self.show_storage();
+        for action in std::mem::take(&mut taken.jobs) {
+            self.jobs_action(action, ctx);
+        }
+        for asked in std::mem::take(&mut taken.log) {
+            self.log_asked(asked, ctx);
+        }
+        for asked in std::mem::take(&mut taken.presets) {
+            self.preset_named(asked);
+        }
+        for (from, file, to, copy) in std::mem::take(&mut taken.renamed) {
+            if copy {
+                self.copy_style((&from, &file), &to, ctx);
+                continue;
+            }
+            self.rename_style((&from, &file), &to, ctx);
+        }
+        for asked in std::mem::take(&mut taken.styles) {
+            self.create_style(asked, ctx);
+        }
+        self.log_saved(ctx);
+        self.run_actions(std::mem::take(&mut taken.actions), ctx, &[]);
+    }
+
+    /// The start window's close, asked by its button, Escape, Close Window or, on the
+    /// Mac, its red button; the main window's red button, which closes what is open.
+    fn close_windows(&mut self, ctx: &egui::Context) {
+        self.close_start(ctx);
+        if std::mem::take(&mut self.start.close_main) {
+            self.run_actions([ActionId::CLOSE], ctx, &[]);
+        }
+    }
+
+    /// The window's placement settled for Quit ([`settle`]), then Quit again: a dialog it
+    /// closed has gone (`quit`), the person said yes to the quit alert, the jobs that were
+    /// left to finish have, the close held for them (`jobs_hold`), or the write it waited
+    /// for is confirmed or has failed.
+    fn settle_and_quit(&mut self, quit: bool, jobs_hold: bool, ctx: &egui::Context) {
+        let size = ctx.input(|i| i.viewport_rect().size()) * ctx.zoom_factor();
+        let placed = self.start.keeps_placement(size);
+        settle(quit, placed, &mut self.shell, &mut self.keeper, ctx);
+        let finished = self.quit.confirmed() && self.mirror.jobs.running().none();
+        let written = self.quit.waits_for_write() && !self.mirror.saving.writing();
+        if quit || jobs_hold || std::mem::take(&mut self.quit_again) || finished || written {
+            self.run_actions([ActionId::QUIT], ctx, &[]);
+        }
+    }
+
+    /// What Undo and Redo would do, in the language Settings may just have changed, for
+    /// the menus this frame builds or brings up to date.
+    fn name_undo_redo(&mut self, ctx: &egui::Context) {
+        // Named only while the photo takes edits, as Undo and Redo run only then.
+        let history = (self.mirror.history.as_ref()).filter(|_| self.mirror.takes_edits());
+        let tools = self.mirror.tools();
+        let mut steps = history::steps(history, tools, &translator(ctx));
+        // And the person's notes, which the rating's and the labels' items carry.
+        steps.notes = apertrust_ui::components::rating_notes(ctx);
+        self.shell.steps = steps;
     }
 }
 
