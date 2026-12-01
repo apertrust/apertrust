@@ -20,6 +20,7 @@
 //! can be opened, asking nothing of the disk. The list and its file are
 //! [`crate::recents`]'s.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use apertrust_ui::translator;
@@ -29,6 +30,21 @@ use crate::actions::ActionId;
 use crate::opening::{recent_states, told_apart};
 use crate::{Shell, library, menus, recents};
 
+/// Collections' state as the shell keeps it for the run (decision 46): whether it was
+/// shown, the folders opened or closed in its tree, and the recent folders it and Open
+/// Recent list that could not be opened. None of it is kept in settings.
+#[derive(Default)]
+pub(crate) struct CollectionsView {
+    /// Whether Collections was shown at the last frame, so the recents are checked again as
+    /// it comes into sight.
+    pub(crate) shown: bool,
+    /// The folders the user opened (true) or closed (false) in Collections' tree, for this
+    /// run: neither a folder chosen in the tree nor a way in changes them.
+    pub(crate) tree: BTreeMap<PathBuf, bool>,
+    /// The recent folders that could not be opened when tried this run, and why.
+    pub(crate) missing: BTreeMap<PathBuf, String>,
+}
+
 impl Shell {
     /// A folder opened as a way in: first among the recents, once, at most ten, and no
     /// longer missing, since it opened, and what was open last, with no folder chosen or
@@ -36,7 +52,7 @@ impl Shell {
     /// under way keeps them; written on the recents' own thread. A photo opened alone is
     /// never a folder opened.
     pub(crate) fn remember_folder(&mut self, path: PathBuf) {
-        self.missing.remove(&path);
+        self.collections.missing.remove(&path);
         if self.recents.last().is_none_or(|last| last.path != path) {
             self.recents.set_last(Some(recents::Last {
                 kind: recents::OpenKind::Folder,
@@ -52,15 +68,15 @@ impl Shell {
     /// Opens or closes `folder` in Collections' tree, for the run; `root` says it is the
     /// tree's root, which starts open, the others closed. Returns whether it is open now.
     pub(crate) fn toggle_tree(&mut self, folder: &Path, root: bool) -> bool {
-        let now = !self.tree.get(folder).copied().unwrap_or(root);
-        self.tree.insert(folder.to_owned(), now);
+        let now = !self.collections.tree.get(folder).copied().unwrap_or(root);
+        self.collections.tree.insert(folder.to_owned(), now);
         now
     }
 
     /// Remove from the List: `path` taken out of the recents, and its failure this run
     /// forgotten.
     pub(crate) fn forget_recent(&mut self, path: &Path) {
-        self.missing.remove(path);
+        self.collections.missing.remove(path);
         self.recents.remove(recents::OpenKind::Folder, path);
         self.recents.save();
     }
@@ -68,7 +84,7 @@ impl Shell {
     /// Locate…'s answer: the missing recent `from` points to `to`, keeping its place, and
     /// is asked about again. Returns `to`, the folder to open.
     pub(crate) fn located(&mut self, from: &Path, to: PathBuf) -> PathBuf {
-        self.missing.remove(from);
+        self.collections.missing.remove(from);
         self.recents
             .repoint(recents::OpenKind::Folder, from, to.clone());
         self.recents.save();
@@ -86,6 +102,7 @@ impl Shell {
             .map(|entry| {
                 let path = entry.path.as_path();
                 let failed = self
+                    .collections
                     .missing
                     .get(path)
                     .map(|why| library::Missing::Failed(why));

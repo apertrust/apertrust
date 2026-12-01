@@ -224,7 +224,7 @@ fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
     });
     for reaction in m.apply(failed) {
         if let Reaction::FolderFailed { path, reason } = reaction {
-            shell.missing.insert(path, reason);
+            shell.collections.missing.insert(path, reason);
         }
     }
     reopened(&mut reopening, &mut m, &mut sender(&mut sent));
