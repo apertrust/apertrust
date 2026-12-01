@@ -25,12 +25,12 @@ use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
 };
+use crate::testing::platform::{Person, Stub};
 use crate::viewer::{
     area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
     whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
 };
-use crate::window::WindowControl;
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{Event, Graphs, LibraryEvent, Mark, Photo};
