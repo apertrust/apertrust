@@ -19,6 +19,7 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::app::browser::{browser_count, browser_menu, cell_thumb, made_active};
 use crate::app::cards::import_free;
 use crate::app::edit::{completes, enable_change, sent, tool_action_change};
 use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_section};
@@ -49,8 +50,8 @@ use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components;
 use apertrust_ui::components::{
-    BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction, SaveState, Section, SliderRow,
-    Toggle, ViewerBar,
+    Browser, BrowserAction, BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction,
+    SaveState, Section, SliderRow, Thumb, Toggle, ViewerBar,
 };
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
