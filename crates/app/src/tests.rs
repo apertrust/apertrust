@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use super::*;
 use crate::app::cards::import_free;
 use crate::app::edit::{completes, enable_change, sent, tool_action_change};
+use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_section};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
 use crate::mirror::pending::Pending;
 use crate::mirror::{Reaction, reported, show};
@@ -31,6 +32,7 @@ use crate::testing::opening::{
 };
 use crate::testing::platform::Standing;
 use crate::testing::session::Recorded;
+use crate::tool_panel::Change;
 use crate::viewer::{
     area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
@@ -45,9 +47,10 @@ use apertrust_engine::session::{
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
+use apertrust_ui::components;
 use apertrust_ui::components::{
-    BrowserEdgeAction, Margin, PhotoFrame, PickerAction, SaveState, Section, SliderRow, Toggle,
-    ViewerBar,
+    BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction, SaveState, Section, SliderRow,
+    Toggle, ViewerBar,
 };
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,

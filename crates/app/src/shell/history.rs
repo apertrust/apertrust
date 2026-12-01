@@ -31,7 +31,7 @@ impl Shell {
     /// session's commands: its header's toggle, and a tool's section opened ([`Shell::reveal`]),
     /// as Shift-click on a step asks; returns the registry action its ↺ or ⋯ ran, Reset Edit
     /// or one of its items, run as its button runs it. The rocker's toggle is sent as its
-    /// tool's rocker's change ([`edit_tab`](crate::edit_tab)).
+    /// tool's rocker's change ([`edit_tab`](crate::app::tools_panel::edit_tab)).
     pub(crate) fn history_asked(
         &mut self,
         pressed: Vec<tool_panel::header::Pressed>,

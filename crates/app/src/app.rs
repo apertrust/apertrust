@@ -24,4 +24,5 @@ pub(crate) mod edit;
 mod export;
 mod presets;
 mod styles;
+pub(crate) mod tools_panel;
 pub(crate) mod turn;
