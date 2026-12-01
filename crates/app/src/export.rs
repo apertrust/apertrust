@@ -596,9 +596,9 @@ impl Previews {
 /// What a frame of the tool asked of the app.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Asked {
-    /// Whether its custom rows, its ↺ or a fix changed the settings this frame: the app
-    /// keeps the tool's settings as they stand once the frame's setting rows' changes are
-    /// routed to it ([`Export::values`]), and asks the session for a new preview.
+    /// Whether its rows, its ↺ or a fix changed the settings this frame, its setting rows'
+    /// changes routed to it as it is drawn ([`utility::route_settings`]): the app keeps the tool's
+    /// settings as they stand ([`Export::values`]), and asks the session for a new preview.
     pub changed: bool,
     /// Export was pressed, past the guard against a second press: the app decides what
     /// that does from the settings the export takes, once the frame's changes are in
@@ -651,8 +651,9 @@ pub struct Drawn {
     /// Show jobs was pressed.
     pub show_jobs: bool,
     pub asked: Asked,
-    /// What the page drawer's rows asked for, for the app to carry out: a setting changed,
-    /// by its key in full, routed back to the tool, and Global options opened or closed.
+    /// What the page drawer's rows asked for: a setting changed, by its key in full, routed
+    /// to the tool as it is drawn ([`utility::route_settings`]), and Global options opened
+    /// or closed, for the app to carry out.
     pub changes: Vec<Change>,
     /// The item chosen in its presets, for the app to carry out (`App::preset`).
     pub preset: Option<Item>,
@@ -767,16 +768,19 @@ impl UtilityTool for Export {
     }
 
     /// Drawn by [`Export::show`], in an id of its own, what it asked for taken as every
-    /// utility's is, but for the Summary's row and what Export itself asked.
+    /// utility's is, its setting rows' changes routed to it ([`utility::route_settings`]), but for
+    /// the Summary's row and what Export itself asked.
     fn panel(&mut self, ui: &mut Ui, cx: &mut Context<'_>, head: Head, out: &mut utility::Asked) {
-        let drawn = ui.push_id(ID, |ui| self.show(ui, head, cx)).inner;
+        let mut drawn = ui.push_id(ID, |ui| self.show(ui, head, cx)).inner;
         if drawn.toggle {
             out.toggled.push(&definition().tool);
         }
         if drawn.show_jobs {
             out.run.push(ActionId::SHOW_JOBS);
         }
-        out.changes.extend(drawn.changes);
+        let (changes, set) = utility::route_settings(self, drawn.changes, ui.ctx());
+        drawn.asked.changed |= set;
+        out.changes.extend(changes);
         out.presets.extend(drawn.preset.map(|item| (ID, item)));
         out.export_summary |= drawn.toggle_summary;
         out.export = Some(drawn.asked);
@@ -1185,8 +1189,8 @@ impl Export {
     /// its `UtilityTool` with every tool's header and the one page drawer (decision 93):
     /// Global options open as `cx`'s settings keep it, the Summary, the photo it acts on and
     /// the jobs. Returns what it asked of the app: the header pressed, the Summary's, the
-    /// settings changed, those of its setting rows as changes for the app to route back to
-    /// it, Global options', Export and Show jobs.
+    /// settings changed, those of its setting rows as changes its [`UtilityTool::panel`]
+    /// routes to it ([`utility::route_settings`]), Global options', Export and Show jobs.
     pub fn show(&mut self, ui: &mut Ui, head: Head, cx: &mut Context<'_>) -> Drawn {
         let ctx = ui.ctx().clone();
         let before = self.values.clone();

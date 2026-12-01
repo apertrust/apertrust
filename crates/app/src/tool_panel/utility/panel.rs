@@ -44,8 +44,8 @@ pub struct Asked {
     /// The registry actions their headers ran, and those a utility's rows ran, as the
     /// Metadata tool's stars and labels run the rating's.
     pub run: Vec<ActionId>,
-    /// What the page drawer's rows asked for: a setting changed, by its key in full, for
-    /// the app to route back to its utility, and a collapsible group opened or closed.
+    /// What the page drawer's rows asked for, a collapsible group opened or closed; a
+    /// setting changed is routed to its utility as it is drawn ([`route_settings`]).
     pub changes: Vec<Change>,
     /// The sections whose header was pressed: open each, or close it.
     pub toggled: Vec<&'static ToolDefinition>,
@@ -135,8 +135,38 @@ pub fn panel<T: UtilityTool>(
     for pressed in drawn.pressed {
         tool.pressed(pressed, cx, out);
     }
-    out.changes.extend(drawn.changes);
+    let (changes, _) = route_settings(tool, drawn.changes, ui.ctx());
+    out.changes.extend(changes);
     tool.rows_asked(drawn.actions, out);
+}
+
+/// Routes the changes of `tool`'s setting rows among `changes`, each by its key in full, to
+/// the utility, which keeps them (decision 93): through [`UtilityTool::set`], from it to the
+/// shell's settings, which the store keeps, never to the tools' settings or the session,
+/// which takes them with the command that uses them, as Export's with an export. A key
+/// `--conf` gives for this run ([`UtilityTool::given`]) is refused, so the tool and its
+/// export keep the store's value. Returns the other changes, and whether a setting was set.
+pub fn route_settings<T: UtilityTool>(
+    tool: &mut T,
+    changes: Vec<Change>,
+    ctx: &egui::Context,
+) -> (Vec<Change>, bool) {
+    let mut set = false;
+    let mut others = Vec::new();
+    for change in changes {
+        let Change::Setting { setting, value, .. } = &change else {
+            others.push(change);
+            continue;
+        };
+        if tool.given(setting) {
+            tracing::debug!(target: "settings", "{setting}: given by --conf for this run, kept as it is");
+        } else {
+            tool.set(setting, value);
+            set = true;
+        }
+        ctx.request_repaint();
+    }
+    (others, set)
 }
 
 /// A press of `definition`'s header as the app takes it into `out`: a registry action

@@ -191,10 +191,23 @@ fn a_utility_s_setting_reaches_it_and_the_shell_and_an_overwrite_then_asks_first
     use apertrust_export::settings::OnConflict;
     let mut tool = export::Export::new(export::Values::default());
     let mut shell = export::Values::default();
-    let none = |_: &str| false;
+    // Routed as Export's section is drawn, then kept by the shell as `App::export` keeps
+    // the settings it changed.
+    let ctx = egui::Context::default();
+    let route = |tool: &mut export::Export, shell: &mut export::Values, key, value| {
+        let change = Change::Setting {
+            tool: export::ID,
+            setting: key,
+            value,
+            done: true,
+        };
+        if tool_panel::utility::route_settings(tool, vec![change], &ctx).1 {
+            *shell = tool.values().clone();
+        }
+    };
     let overwrite = ControlValue::Choice(1);
     let key = "export.disk.on_conflict";
-    utility_setting(export::ID, key, &overwrite, &mut tool, &mut shell, none);
+    route(&mut tool, &mut shell, key, overwrite);
     assert_eq!(tool.values().on_conflict, OnConflict::Overwrite);
     assert_eq!(shell, *tool.values());
     // The press of that frame, decided after its changes: the question first.
@@ -205,11 +218,12 @@ fn a_utility_s_setting_reaches_it_and_the_shell_and_an_overwrite_then_asks_first
     );
     // A key `--conf` gives is kept as the store has it.
     let quality = ControlValue::Number(65.0);
-    let given = |key: &str| key == "export.jpeg.quality";
     let key = "export.jpeg.quality";
-    utility_setting(export::ID, key, &quality, &mut tool, &mut shell, given);
+    let mut tool = tool.given([key.to_owned()]);
+    route(&mut tool, &mut shell, key, quality.clone());
     assert_eq!((tool.values().jpeg_quality, shell.jpeg_quality), (95, 95));
-    utility_setting(export::ID, key, &quality, &mut tool, &mut shell, none);
+    let mut tool = tool.given([]);
+    route(&mut tool, &mut shell, key, quality);
     assert_eq!((tool.values().jpeg_quality, shell.jpeg_quality), (65, 65));
 }
 
