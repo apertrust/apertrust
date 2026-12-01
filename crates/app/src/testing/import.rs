@@ -184,6 +184,11 @@ pub(crate) trait Told {
     fn frame(&mut self);
     /// What the sheet sent, in order, each numbered by its place from 1.
     fn sent(&self) -> Vec<Command>;
+    /// The number of the sheet's listing, which the session's answers name: the first
+    /// command where the sheet alone sends, else as numbered among the app's.
+    fn listing(&self) -> u64 {
+        LISTING
+    }
     /// Hands the sheet `event`, then a frame.
     fn tell(&mut self, event: LibraryEvent) {
         self.receive(event);
@@ -197,14 +202,15 @@ pub(crate) fn on_card() -> ImportSheet {
 }
 
 /// Forty photos of the card, DSCF1001 to DSCF1040 by capture time, the first ten imported
-/// before, told to the bench whose listing is numbered 1.
+/// before, told to the sheet's listing.
 pub(crate) fn forty(harness: &mut impl Told) {
     let files: Vec<SourceFile> = (0..40)
         .map(|i| file(&format!("DSCF{}.RAF", 1001 + i), 30_000_000))
         .collect();
-    harness.tell(listed(LISTING, files, true));
+    let listing = harness.listing();
+    harness.tell(listed(listing, files, true));
     let times: Vec<Option<DateTime>> = (0..40).map(|i| Some(at(10, i as u8))).collect();
-    harness.tell(taken(LISTING, &times));
+    harness.tell(taken(listing, &times));
     let states = (0..40)
         .map(|i| {
             if i < 10 {
@@ -214,7 +220,7 @@ pub(crate) fn forty(harness: &mut impl Told) {
             }
         })
         .collect();
-    harness.tell(checked(LISTING, 1, states, 40, 40));
+    harness.tell(checked(listing, 1, states, 40, 40));
     harness.frame();
 }
 
@@ -279,7 +285,7 @@ pub(crate) fn ready_in(harness: &mut impl Told) {
         };
         let photo = format!("100CANON/DSCF{}.RAF", 1001 + u32::from(i));
         let thumbnail = LibraryEvent::Thumbnail {
-            open: LISTING,
+            open: harness.listing(),
             photo,
             size: 256,
             image: Some(image),

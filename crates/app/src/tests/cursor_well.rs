@@ -73,7 +73,6 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
         // A held borrows Pan, the cursor chosen coming back on release.
         harness.key_down(Key::A);
         harness.run();
-        assert_eq!(harness.state().held, vec![ActionId::CURSOR_PAN]);
         assert_eq!(
             harness.state().shell.cursors.mode.acting(),
             cursors::Cursor::PAN
@@ -158,7 +157,7 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
     );
 
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().photo = false;
+    harness.state_mut().no_photo();
     harness.run();
     harness.key_press(Key::K);
     harness.run();
@@ -317,7 +316,7 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
         face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
     };
     let on = |harness: &mut Harness<'_, Bench>, picker: Option<&'static str>| {
-        let number = harness.state().commands.len() as u64 + 100;
+        let number = harness.state().commands().len() as u64 + 100;
         let picker = picker.map(|picker| {
             let on = PickerRef::Tool {
                 tool: "colorbalancergb",
@@ -360,17 +359,19 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
 fn esc_ends_a_picker_from_any_focus_but_a_field_being_typed_in() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let mut harness = bench(OperatingSystem::Mac);
+    // Exposure's section open, its slider another tool's than the picker's.
+    harness.state_mut().shell.set_section_open("exposure", true);
     harness.run();
     spot_on(&mut harness);
     offs(&mut harness);
-    (harness.get_by_role_and_label(Role::Slider, "Brightness")).focus();
+    (harness.get_by_role_and_label(Role::Slider, "Exposure")).focus();
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(offs(&mut harness), 1);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     spot_on(&mut harness);
-    (harness.get_by_role_and_label(Role::Slider, "Brightness")).focus();
+    (harness.get_by_role_and_label(Role::Slider, "Exposure")).focus();
     harness.run();
     harness.key_press(Key::Enter);
     harness.run();
@@ -410,9 +411,16 @@ fn a_held_pans_over_a_picker_and_gives_it_back() {
 /// no picker on: its face is disabled, saying why (`docs/cursors.md`, A cursor).
 #[test]
 fn a_picker_cursor_that_cannot_act_is_never_chosen() {
+    // The photo still opening: its values come, not yet live.
     let mut harness = bench(OperatingSystem::Mac);
-    harness.state_mut().shell.cursors.pick_why = Some("Opening IMG_2041…".to_owned());
+    let through = harness.state().record.count();
+    let opening = Values {
+        live: false,
+        ..photo_values(0.0, through)
+    };
+    harness.state().queue(Event::Values(opening));
     harness.run();
+    assert!(harness.state().shell.cursors.pick_why.is_some());
     harness.key_press(Key::K);
     harness.run();
     assert_eq!(
@@ -420,18 +428,18 @@ fn a_picker_cursor_that_cannot_act_is_never_chosen() {
         cursors::Cursor::SELECT
     );
     assert_eq!(harness.state().mirror.pickers.active(), None);
-    assert!(harness.state().commands.is_empty());
+    assert!(harness.state().commands().is_empty());
     let face = harness.get_by_role_and_label(Role::RadioButton, "White balance picker, K");
     assert!(face.accesskit_node().is_disabled());
     assert_eq!(
         face.accesskit_node().description().as_deref(),
-        Some("Opening IMG_2041…")
+        Some("Opening a…")
     );
 }
 
 /// The picker commands sent since the last look.
 fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
-    let commands = std::mem::take(&mut harness.state_mut().commands);
+    let commands = harness.state_mut().take_commands();
     (commands.into_iter())
         .filter_map(|command| match command {
             Command::Picker(command) => Some(command),

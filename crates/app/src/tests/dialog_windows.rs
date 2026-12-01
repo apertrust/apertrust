@@ -145,7 +145,7 @@ fn view_jobs_opens_the_jobs_window_or_brings_it_forward_and_it_never_closes_itse
     let ctx = harness.ctx.clone();
     let ids = crate::testing::jobs::ids(2);
     // An export that has finished: its row waits in the window, which is closed.
-    let mirror = &mut harness.state_mut().jobs;
+    let mirror = &mut harness.state_mut().mirror.jobs;
     mirror.apply(&crate::testing::jobs::added(
         ids[0],
         Queue::UserExport,
@@ -178,7 +178,7 @@ fn view_jobs_opens_the_jobs_window_or_brings_it_forward_and_it_never_closes_itse
 
     // Closed again, a new export opens it by itself, to close once that export ends...
     host.0.borrow_mut().jobs = None;
-    let mirror = &mut harness.state_mut().jobs;
+    let mirror = &mut harness.state_mut().mirror.jobs;
     let show = mirror.apply(&crate::testing::jobs::added(
         ids[1],
         Queue::UserExport,
@@ -189,7 +189,7 @@ fn view_jobs_opens_the_jobs_window_or_brings_it_forward_and_it_never_closes_itse
     let opened = mirror.opened();
     let dialogs = &mut harness.state_mut().dialogs;
     jobs::refresh(&view, opened, dialogs, show, None, &ctx);
-    let mirror = &mut harness.state_mut().jobs;
+    let mirror = &mut harness.state_mut().mirror.jobs;
     mirror.apply(&crate::testing::jobs::ended(ids[1], State::Finished, None));
     let view = mirror.view(&Translator::new(Locale::EnGb));
     let dialogs = &mut harness.state_mut().dialogs;
@@ -225,7 +225,7 @@ fn closing_the_jobs_window_stops_no_job_and_a_later_user_job_opens_it_again() {
 
     // The user closes the window: the host reports it gone.
     host.0.borrow_mut().jobs = None;
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let app = state.shell.state(&ctx, true, true);
     let taken = take_dialogs(&mut state.shell, &mut state.dialogs, &app, &ctx);
     // Nothing was asked of any job, and the job and its row are as they were.
@@ -694,7 +694,7 @@ fn settings_opens_in_a_window_of_its_own_and_comes_to_the_front_when_asked_again
     let mut harness = dialogged(host.clone());
     harness.run();
     let ctx = harness.ctx.clone();
-    let d = harness.state_mut();
+    let d = &mut harness.state_mut().app;
     set_in_settings(&mut d.shell, &mut d.keeper, "theme", "light", &ctx);
     press_action(&mut harness, ActionId::SETTINGS);
     // The host opened it with the values kept, no Close button, as the Mac's Settings
@@ -894,20 +894,21 @@ fn close_window_closes_the_focused_dialog_s_window_or_else_the_main_window() {
     harness.step();
     harness.step();
     assert!(!closing(&harness));
-    // Open again, the main window focused: Settings closes first, then the main window.
+    // Open again, the main window focused: on the Mac's main window with a photo open,
+    // Close Window does what File › Close does, Settings staying open and the app on.
     press_action(&mut harness, ActionId::SETTINGS);
     host.focus(false);
+    harness.state_mut().forget_sent();
     press_action(&mut harness, ActionId::CLOSE_WINDOW);
-    assert!(host.0.borrow().closing);
-    assert!(!closing(&harness), "not while Settings is open");
-    host.gone(None);
-    harness.step();
-    assert!(closing(&harness));
-    // With no dialog, at once.
+    assert!(!host.0.borrow().closing);
+    assert!(!closing(&harness));
+    assert_eq!(harness.state().commands(), [Command::Close]);
+    // With no dialog, the same.
     let mut harness = dialogged(FakeHost::default());
     harness.run();
     press_action(&mut harness, ActionId::CLOSE_WINDOW);
-    assert!(closing(&harness));
+    assert!(!closing(&harness));
+    assert_eq!(harness.state().commands(), [Command::Close]);
 }
 
 #[test]

@@ -20,25 +20,14 @@ use super::*;
 use crate::testing::actions::registry;
 
 /// The export held for the overwrite question, as the app holds it as it asks.
-fn hold_export(d: &mut Dialogged) {
+fn hold_export(d: &mut App) {
     let command = export_command(d);
     d.again.hold(command);
 }
 
-/// As `App::export`, for what the Export tool asked: nothing while quitting, else the
-/// export sent, or held while the overwrite question is asked, as Export Again's, as
-/// the settings the shell holds say.
-fn export_tool(d: &mut Dialogged, ctx: &egui::Context, asked: export::Asked) {
-    if !asked.pressed || d.quit.quitting() || d.quit_held {
-        return;
-    }
-    match export::press(&d.shell.kept_export) {
-        export::Press::Start => {
-            let command = export_command(d);
-            send_job(d, command);
-        }
-        export::Press::Confirm => ask_export(d, ctx, true),
-    }
+/// When the last frame ran, which the Export tool notes its start at.
+fn now(harness: &Harness<'_, Dialogged>) -> f64 {
+    harness.ctx.input(|i| i.time)
 }
 
 #[test]
@@ -46,7 +35,7 @@ fn the_overwrite_question_sends_the_export_on_a_yes_and_leaves_the_tool_on_a_no(
     let ask = |harness: &mut Harness<'_, Dialogged>| {
         let ctx = harness.ctx.clone();
         let request = alerts::overwrite_request(&ctx, false);
-        let state = harness.state_mut();
+        let state = &mut harness.state_mut().app;
         hold_export(state);
         let asked = state.alerts.ask(
             &mut state.dialogs,
@@ -66,11 +55,11 @@ fn the_overwrite_question_sends_the_export_on_a_yes_and_leaves_the_tool_on_a_no(
     assert_eq!(request.buttons[0].label, "Overwrite");
     // Until it is answered nothing is sent.
     harness.step();
-    assert_eq!(harness.state().exported, 0);
+    assert_eq!(exported(harness.state()), 0);
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert_eq!(harness.state().exported, 1);
-    let sent = harness.state().sent.clone();
+    assert_eq!(exported(harness.state()), 1);
+    let sent = harness.state().commands();
     assert_eq!(sent, [export_command(harness.state())], "the held export");
     // Nothing closes with the export: the tool is no dialog.
     assert!(!host.0.borrow().closing);
@@ -86,8 +75,8 @@ fn the_overwrite_question_sends_the_export_on_a_yes_and_leaves_the_tool_on_a_no(
         ask(&mut harness);
         answer_alert(&host, answer);
         harness.step();
-        assert_eq!(harness.state().exported, 0, "{answer:?}");
-        assert!(harness.state().sent.is_empty(), "{answer:?}");
+        assert_eq!(exported(harness.state()), 0, "{answer:?}");
+        assert!(harness.state().commands().is_empty(), "{answer:?}");
         assert!(!host.0.borrow().closing, "{answer:?}");
         assert!(harness.state().alerts.pending().is_none());
     }
@@ -99,7 +88,7 @@ fn the_overwrite_question_sends_the_export_on_a_yes_and_leaves_the_tool_on_a_no(
 #[test]
 fn discard_history_asks_first_and_don_t_ask_again_sends_it_from_then_on() {
     let discards = |harness: &Harness<'_, Dialogged>| {
-        (harness.state().sent.iter())
+        (harness.state().commands().iter())
             .filter(|command| **command == Command::DiscardHistory)
             .count()
     };
@@ -142,38 +131,51 @@ fn discard_history_asks_first_and_don_t_ask_again_sends_it_from_then_on() {
 #[test]
 fn a_yes_to_discard_history_reaches_only_the_photo_it_was_asked_for() {
     let discards = |harness: &Harness<'_, Dialogged>| {
-        (harness.state().sent.iter())
+        (harness.state().commands().iter())
             .filter(|command| **command == Command::DiscardHistory)
             .count()
     };
-    let replaced = alerts::Discarding {
-        open: 2,
-        unreadable: false,
-    };
-    for now in [Some(replaced), None] {
+    // Another photo opens, or the photo closes, before the answer.
+    for another in [true, false] {
         let host = with_alerts();
         let mut harness = dialogged(host.clone());
         harness.run();
         press_action(&mut harness, ActionId::DISCARD_HISTORY);
-        harness.state_mut().photo = now;
+        if another {
+            let path = crate::testing::export_again::PHOTO;
+            harness.state().open(Photo {
+                open: 2,
+                ..photo_at(path)
+            });
+        } else {
+            harness.state_mut().close();
+        }
         answer_alert(&host, dialog_host::Answer::Pressed(0));
         harness.step();
-        assert_eq!(discards(&harness), 0, "{now:?}");
-        assert_eq!(host.0.borrow().alerts.len(), 1, "{now:?}");
+        assert_eq!(discards(&harness), 0, "another {another}");
+        assert_eq!(host.0.borrow().alerts.len(), 1, "another {another}");
     }
     let host = with_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
     press_action(&mut harness, ActionId::DISCARD_HISTORY);
-    harness.state_mut().photo = Some(alerts::Discarding {
-        open: 1,
-        unreadable: true,
+    // Its history turns unreadable: the session reports it open for viewing only.
+    let unreadable = ViewOnly {
+        build: None,
+        reason: Reason::Unreadable(apertrust_engine::sidecar::Problem::End {
+            copy: "00000000".to_owned(),
+            end: "00000000000000ff".to_owned(),
+        }),
+    };
+    harness.state().open(Photo {
+        view_only: Some(unreadable),
+        ..photo_at(crate::testing::export_again::PHOTO)
     });
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     assert_eq!(discards(&harness), 0);
     let again = host.0.borrow().alerts[1].clone();
-    assert!(again.message.contains("a.apxmp"), "{}", again.message);
+    assert!(again.message.contains("IMG_2041"), "{}", again.message);
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     assert_eq!(discards(&harness), 1);
@@ -227,7 +229,7 @@ fn export_again_exports_the_settings_as_last_kept_at_once_where_it_asks_nothing(
         harness.run();
         let values = kept(&mut harness, conflict);
         press_action(&mut harness, ActionId::EXPORT_AGAIN);
-        let sent = harness.state().sent.clone();
+        let sent = harness.state().commands();
         let [
             Command::Export {
                 photos, settings, ..
@@ -247,7 +249,7 @@ fn export_again_exports_the_settings_as_last_kept_at_once_where_it_asks_nothing(
 fn export_replacing(harness: &mut Harness<'_, Dialogged>) {
     let ctx = harness.ctx.clone();
     hold_export(harness.state_mut());
-    ask_overwrite(harness.state_mut(), &ctx);
+    harness.state_mut().ask_overwrite(&ctx);
     harness.step();
 }
 
@@ -264,17 +266,21 @@ fn a_yes_with_dont_ask_again_ticked_turns_the_question_off_and_nothing_is_asked_
     answer_alert(&host, dialog_host::Answer::Ticked(0));
     harness.step();
     // The export went, and the setting is off where the shell hands it to settings.
-    assert_eq!(harness.state().exported, 1);
-    assert_eq!(harness.state().sent.len(), 1, "the held export was sent");
+    assert_eq!(exported(harness.state()), 1);
+    assert_eq!(
+        harness.state().commands().len(),
+        1,
+        "the held export was sent"
+    );
     assert!(!harness.state().shell.overwrite.asks());
     let ctx = harness.ctx.clone();
     assert!(!harness.state().shell.to_settings(&ctx).ask_before_overwrite);
     // The next Export with a file to replace goes ahead without a question.
     export_replacing(&mut harness);
     assert_eq!(asked_alerts(&host), 1, "no second question");
-    assert_eq!(harness.state().exported, 2);
+    assert_eq!(exported(harness.state()), 2);
     assert_eq!(
-        harness.state().sent.len(),
+        harness.state().commands().len(),
         2,
         "sent at once, with no question"
     );
@@ -300,9 +306,9 @@ fn a_yes_without_the_box_ticked_asks_again_next_time_and_so_does_a_ticked_no() {
         assert!(harness.state().shell.to_settings(&ctx).ask_before_overwrite);
         export_replacing(&mut harness);
         // Only the yes exported; the second time asks too, and exports nothing yet.
-        let exported = usize::from(answer == dialog_host::Answer::Pressed(0));
-        assert_eq!(harness.state().exported, exported, "{answer:?}");
-        assert_eq!(harness.state().sent.len(), exported, "{answer:?}");
+        let yes = usize::from(answer == dialog_host::Answer::Pressed(0));
+        assert_eq!(exported(harness.state()), yes, "{answer:?}");
+        assert_eq!(harness.state().commands().len(), yes, "{answer:?}");
         assert_eq!(asked_alerts(&host), 2, "{answer:?}");
     }
 }
@@ -319,8 +325,8 @@ fn a_setting_conf_holds_stays_as_it_is_whatever_the_alert_is_answered() {
     answer_alert(&host, dialog_host::Answer::Ticked(0));
     harness.step();
     // The export went, and the question stays on: the store would refuse the write.
-    assert_eq!(harness.state().exported, 1);
-    assert_eq!(harness.state().sent.len(), 1);
+    assert_eq!(exported(harness.state()), 1);
+    assert_eq!(harness.state().commands().len(), 1);
     assert!(harness.state().shell.overwrite.asks());
     export_replacing(&mut harness);
     assert_eq!(asked_alerts(&host), 2);
@@ -348,10 +354,10 @@ fn export_again_in_overwrite_mode_asks_whether_or_not_a_file_is_there_and_export
             [alerts::overwrite_request(&ctx, false)],
             "{answer:?}"
         );
-        assert!(harness.state().sent.is_empty(), "{answer:?}");
+        assert!(harness.state().commands().is_empty(), "{answer:?}");
         answer_alert(&host, answer);
         harness.step();
-        assert_eq!(harness.state().sent.len(), exports, "{answer:?}");
+        assert_eq!(harness.state().commands().len(), exports, "{answer:?}");
         // No dialog was open, so none is closed.
         assert!(!host.0.borrow().closing, "{answer:?}");
         assert!(harness.state().alerts.pending().is_none());
@@ -372,7 +378,7 @@ fn export_again_follows_the_setting_and_a_ticked_yes_turns_it_off_there_too() {
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
     assert_eq!(asked_alerts(&host), 0);
     assert!(harness.state().alerts.pending().is_none());
-    assert_eq!(harness.state().sent.len(), 1);
+    assert_eq!(harness.state().commands().len(), 1);
     // On: it asks, and a yes with the box ticked exports and turns the question off for
     // the Export Again after.
     let host = with_alerts();
@@ -381,14 +387,14 @@ fn export_again_follows_the_setting_and_a_ticked_yes_turns_it_off_there_too() {
     kept(&mut harness, OnConflict::Overwrite);
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
     assert_eq!(asked_alerts(&host), 1);
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
     answer_alert(&host, dialog_host::Answer::Ticked(0));
     harness.step();
-    assert_eq!(harness.state().sent.len(), 1);
+    assert_eq!(harness.state().commands().len(), 1);
     assert!(!harness.state().shell.overwrite.asks());
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
     assert_eq!(asked_alerts(&host), 1, "no second question");
-    assert_eq!(harness.state().sent.len(), 2);
+    assert_eq!(harness.state().commands().len(), 2);
 }
 
 #[test]
@@ -407,12 +413,13 @@ fn export_again_sends_nothing_while_the_quit_alert_is_up_or_said_yes() {
     );
     // The alert is up: the action rests.
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
-    assert!(harness.state().sent.is_empty());
-    // After a yes the app waits for the jobs it counted, and starts none.
+    assert_eq!(exported(harness.state()), 0);
+    // After a yes the app stops the export and waits for the jobs it counted, and starts
+    // none.
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
-    assert!(harness.state().sent.is_empty());
+    assert_eq!(exported(harness.state()), 0);
 }
 
 #[test]
@@ -432,7 +439,7 @@ fn export_again_rests_with_no_photo_and_under_a_sheet_or_an_alert() {
     press_action(&mut harness, ActionId::SETTINGS);
     assert!(host.0.borrow().shown.is_some());
     press_action(&mut harness, ActionId::EXPORT_AGAIN);
-    assert!(harness.state().sent.is_empty());
+    assert!(harness.state().commands().is_empty());
 }
 
 #[test]
@@ -449,18 +456,20 @@ fn a_held_export_of_a_photo_that_turned_view_only_during_the_question_is_dropped
         } else {
             harness.state_mut().again.hold(command);
         }
-        ask_overwrite(harness.state_mut(), &ctx);
+        harness.state_mut().ask_overwrite(&ctx);
         harness.step();
         assert_eq!(asked_alerts(&host), 1, "tool {tool}");
         // The photo turns view-only while the question is open; a yes sends nothing,
         // notes nothing and leaves nothing held.
-        harness.state_mut().view_only = turns;
+        if turns {
+            let photo = photo_at(crate::testing::export_again::PHOTO);
+            harness.state().open(viewed_only(photo));
+        }
         answer_alert(&host, dialog_host::Answer::Pressed(0));
         harness.step();
-        let state = harness.state_mut();
         let sent = usize::from(!turns);
-        assert_eq!(state.sent.len(), sent, "tool {tool} {turns}");
-        assert_eq!(state.exported, sent, "tool {tool} {turns}");
+        assert_eq!(exported(harness.state()), sent, "tool {tool} {turns}");
+        let state = harness.state_mut();
         assert!(
             state.again.confirmed_by().is_none(),
             "tool {tool}: still held"
@@ -483,9 +492,11 @@ fn export_again_sends_nothing_for_a_photo_open_for_viewing_only_and_its_item_res
         ..state
     }));
     // And a press that gets through anyway sends nothing.
-    harness.state_mut().view_only = true;
-    export_again(harness.state_mut(), &ctx);
-    assert!(harness.state().sent.is_empty());
+    let photo = photo_at(crate::testing::export_again::PHOTO);
+    harness.state().open(viewed_only(photo));
+    harness.run();
+    harness.state_mut().export_again(&ctx);
+    assert!(harness.state().commands().is_empty());
     assert!(harness.state_mut().again.confirmed_by().is_none());
 }
 
@@ -496,7 +507,7 @@ fn an_alert_is_not_asked_where_the_platform_shows_none() {
     harness.run();
     let ctx = harness.ctx.clone();
     let request = alerts::overwrite_request(&ctx, false);
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let asked = state.alerts.ask(
         &mut state.dialogs,
         alerts::Purpose::Overwrite,
@@ -514,7 +525,7 @@ fn a_second_alert_is_refused_as_busy_and_asks_nothing() {
     harness.run();
     let ctx = harness.ctx.clone();
     let request = alerts::overwrite_request(&ctx, false);
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let purpose = alerts::Purpose::Overwrite;
     assert_eq!(
         state
@@ -539,7 +550,7 @@ fn an_export_sent_and_not_yet_added_is_asked_about_when_quitting() {
     let host = with_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
-    harness.state_mut().jobs.starting(7);
+    harness.state_mut().mirror.jobs.starting(7);
     press_action(&mut harness, ActionId::QUIT);
     assert!(!closing(&harness));
     assert_eq!(asked_alerts(&host), 1);
@@ -550,13 +561,22 @@ fn an_export_sent_and_not_yet_added_is_asked_about_when_quitting() {
     // and once it has ended the app leaves.
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert!(harness.state().stopped.is_empty());
+    assert!(stopped(harness.state()).is_empty());
     assert!(!closing(&harness));
     let job = crate::testing::jobs::ids(1)[0];
     let queue = apertrust_engine::jobs::Queue::UserExport;
     let added = crate::testing::jobs::added(job, queue, Some(7));
-    harness.state_mut().jobs.apply(&added);
+    harness.state().queue(added);
     end_export(&mut harness, job);
+    harness.step();
+    // The jobs window, shown while the app waited, closes first; once it has gone the
+    // app leaves.
+    assert!(!closing(&harness));
+    assert!(
+        host.0.borrow().jobs_closing,
+        "the jobs window asked to close"
+    );
+    host.0.borrow_mut().jobs = None;
     harness.step();
     assert!(closing(&harness));
 }
@@ -583,18 +603,19 @@ fn the_export_tool_s_yes_exports_the_photo_that_was_open_when_it_asked() {
             apertrust_export::settings::OnConflict::Overwrite,
         );
         let first = PathBuf::from("/Users/anna/Pictures/IMG_2041.ARW");
-        harness.state_mut().open = first.clone();
-        export_tool(harness.state_mut(), &ctx, confirm.clone());
+        harness.state_mut().export(confirm.clone(), &ctx);
         assert_eq!(asked_alerts(&host), 1);
         // A click in the Browser opens another photo while the question waits.
-        harness.state_mut().open = PathBuf::from("/Users/anna/Pictures/IMG_9999.ARW");
+        harness
+            .state()
+            .open_photo_at("/Users/anna/Pictures/IMG_9999.ARW");
         answer_alert(&host, answer);
         harness.step();
-        let state = harness.state();
-        assert_eq!(state.sent.len(), sent, "{answer:?}");
+        let sent_now = harness.state().commands();
+        assert_eq!(sent_now.len(), sent, "{answer:?}");
         if let Some(Command::Export {
             photos, settings, ..
-        }) = state.sent.first()
+        }) = sent_now.first()
         {
             assert_eq!(photos, &[first]);
             assert_eq!(settings, &values.settings());
@@ -618,15 +639,17 @@ fn the_export_tool_notes_its_start_when_a_yes_sends_its_export() {
         &mut harness,
         apertrust_export::settings::OnConflict::Overwrite,
     );
-    export_tool(harness.state_mut(), &ctx, confirm.clone());
+    harness.state_mut().export(confirm.clone(), &ctx);
     assert_eq!(asked_alerts(&host), 1);
     // Asked, not yet answered: nothing started, so nothing is guarded.
-    assert!(!harness.state().export.too_soon(NOW + 0.1));
+    let asked = now(&harness);
+    assert!(!harness.state().export.tool.too_soon(asked + 0.1));
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert_eq!(harness.state().sent.len(), 1);
-    assert!(harness.state().export.too_soon(NOW + 0.1));
-    assert!(!harness.state().export.too_soon(NOW + 0.6));
+    assert_eq!(harness.state().commands().len(), 1);
+    let yes = now(&harness);
+    assert!(harness.state().export.tool.too_soon(yes + 0.1));
+    assert!(!harness.state().export.tool.too_soon(yes + 0.6));
 
     // A no sends nothing and notes nothing.
     let host = with_alerts();
@@ -637,11 +660,11 @@ fn the_export_tool_notes_its_start_when_a_yes_sends_its_export() {
         &mut harness,
         apertrust_export::settings::OnConflict::Overwrite,
     );
-    export_tool(harness.state_mut(), &ctx, confirm);
+    harness.state_mut().export(confirm, &ctx);
     answer_alert(&host, dialog_host::Answer::Pressed(1));
     harness.step();
-    assert!(harness.state().sent.is_empty());
-    assert!(!harness.state().export.too_soon(NOW + 0.1));
+    assert!(harness.state().commands().is_empty());
+    assert!(!harness.state().export.tool.too_soon(now(&harness) + 0.1));
 
     // Export Again's yes is no press of the tool's button.
     let host = with_alerts();
@@ -652,11 +675,11 @@ fn the_export_tool_notes_its_start_when_a_yes_sends_its_export() {
         &mut harness,
         apertrust_export::settings::OnConflict::Overwrite,
     );
-    export_again(harness.state_mut(), &ctx);
+    harness.state_mut().export_again(&ctx);
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert_eq!(harness.state().sent.len(), 1);
-    assert!(!harness.state().export.too_soon(NOW + 0.1));
+    assert_eq!(harness.state().commands().len(), 1);
+    assert!(!harness.state().export.tool.too_soon(now(&harness) + 0.1));
 }
 
 /// The Export tool's Export, like Export Again, sends nothing and asks nothing while the
@@ -673,25 +696,25 @@ fn the_export_tool_exports_nothing_and_asks_nothing_while_the_app_is_quitting() 
     let confirm = |d: &mut Dialogged, ctx: &egui::Context| {
         d.shell.kept_export.on_conflict = apertrust_export::settings::OnConflict::Overwrite;
         assert_eq!(export::press(&d.shell.kept_export), export::Press::Confirm);
-        export_tool(d, ctx, pressed.clone());
+        d.export(pressed.clone(), ctx);
     };
     let host = with_alerts();
     let mut harness = dialogged(host.clone());
     harness.run();
     let ctx = harness.ctx.clone();
-    export_tool(harness.state_mut(), &ctx, pressed.clone());
-    assert_eq!(harness.state().exported, 1, "an export runs as usual");
-    assert_eq!(harness.state().sent.len(), 1);
+    harness.state_mut().export(pressed.clone(), &ctx);
+    assert_eq!(exported(harness.state()), 1, "an export runs as usual");
+    assert_eq!(harness.state().commands().len(), 1);
     // The quit alert's yes: the app waits for the jobs, and starts none.
     press_action(&mut harness, ActionId::QUIT);
     assert_eq!(asked_alerts(&host), 1);
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     assert!(harness.state().quit.quitting());
-    export_tool(harness.state_mut(), &ctx, pressed.clone());
+    harness.state_mut().export(pressed.clone(), &ctx);
     confirm(harness.state_mut(), &ctx);
-    assert_eq!(harness.state().exported, 1);
-    assert_eq!(harness.state().sent.len(), 1);
+    assert_eq!(exported(harness.state()), 1);
+    assert_eq!(harness.state().commands().len(), 1);
     assert_eq!(asked_alerts(&host), 1, "no overwrite question either");
 
     // Quit waiting for the overwrite question's answer.
@@ -699,7 +722,7 @@ fn the_export_tool_exports_nothing_and_asks_nothing_while_the_app_is_quitting() 
     let mut harness = dialogged(host.clone());
     harness.run();
     let request = alerts::overwrite_request(&ctx, false);
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let purpose = alerts::Purpose::Overwrite;
     hold_export(state);
     state
@@ -707,10 +730,10 @@ fn the_export_tool_exports_nothing_and_asks_nothing_while_the_app_is_quitting() 
         .ask(&mut state.dialogs, purpose, &request, &ctx);
     press_action(&mut harness, ActionId::QUIT);
     assert!(harness.state().quit_held);
-    export_tool(harness.state_mut(), &ctx, pressed.clone());
+    harness.state_mut().export(pressed.clone(), &ctx);
     confirm(harness.state_mut(), &ctx);
-    assert_eq!(harness.state().exported, 0);
-    assert!(harness.state().sent.is_empty());
+    assert_eq!(exported(harness.state()), 0);
+    assert!(harness.state().commands().is_empty());
     assert_eq!(asked_alerts(&host), 1);
 }
 
@@ -721,7 +744,7 @@ fn quit_pressed_under_the_overwrite_alert_asks_the_quit_question_once_the_export
     harness.run();
     let ctx = harness.ctx.clone();
     let request = alerts::overwrite_request(&ctx, false);
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     let purpose = alerts::Purpose::Overwrite;
     hold_export(state);
     state
@@ -734,8 +757,12 @@ fn quit_pressed_under_the_overwrite_alert_asks_the_quit_question_once_the_export
     // A yes sends the export, which has no job yet, and the held Quit asks about it.
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
-    assert_eq!(harness.state().exported, 1);
-    assert_eq!(harness.state().sent.len(), 1, "the held export was sent");
+    assert_eq!(exported(harness.state()), 1);
+    assert_eq!(
+        harness.state().commands().len(),
+        1,
+        "the held export was sent"
+    );
     assert_eq!(asked_alerts(&host), 2);
     assert_eq!(
         host.0.borrow().alerts[1].title,
@@ -747,7 +774,7 @@ fn quit_pressed_under_the_overwrite_alert_asks_the_quit_question_once_the_export
     let mut harness = dialogged(host.clone());
     harness.run();
     let ctx = harness.ctx.clone();
-    let state = harness.state_mut();
+    let state = &mut harness.state_mut().app;
     hold_export(state);
     state
         .alerts
@@ -756,6 +783,6 @@ fn quit_pressed_under_the_overwrite_alert_asks_the_quit_question_once_the_export
     answer_alert(&host, dialog_host::Answer::Pressed(1));
     harness.step();
     assert_eq!(asked_alerts(&host), 1);
-    assert!(harness.state().sent.is_empty(), "a no sends nothing");
+    assert!(harness.state().commands().is_empty(), "a no sends nothing");
     assert!(closing(&harness));
 }

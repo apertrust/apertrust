@@ -785,72 +785,277 @@ pub(super) fn kept_tab(shell: &Shell) -> Option<&str> {
     shell.recents.tab(&shell.workspace.shown.id)
 }
 
-/// The shell as the app's frame runs it, without the engine, which `App` needs a GPU
-/// for: the keys read first, then the Toolbar, the Tools panel's tabs and a section,
-/// the settings dialog, then what the keys and clicks asked for, Open…'s dialog, which a
-/// stand-in for the person answers, and last what was dropped onto the window.
+/// The app as its frame runs it (decision 120; `docs/gui.md`, Testing): made by
+/// [`App::with`] of [`parts`], its `logic` and `ui` run by egui_kittest's eframe harness,
+/// beside the handles the test keeps on it: the recorded session, the platform's
+/// stand-ins and the dialog host. It reads as the app, whose fields and methods it
+/// lends. It starts with a photo open and live, untouched ([`Bench::open_photo`]).
 pub(super) struct Bench {
-    pub(super) shell: Shell,
-    pub(super) photo: bool,
-    pub(super) edited: bool,
-    /// Whether a folder or a photo is open, as the app's mirror says: File › Close's.
-    pub(super) anything_open: bool,
-    /// The photo's history, as the app's mirror holds it: what Undo and Redo would do.
-    pub(super) history: Option<apertrust_engine::session::History>,
-    /// The active photo's rating where it takes one, as the app's mirror gives it.
-    pub(super) rating: Option<apertrust_engine::session::Rating>,
-    /// Every action the keys asked for that could run.
-    pub(super) pressed: Vec<ActionId>,
-    /// The hold actions held in the last frame.
-    pub(super) held: Vec<ActionId>,
-    /// Every action chosen in the menu button's menu.
-    pub(super) chosen: Vec<ActionId>,
-    /// The commands sent to the session.
-    pub(super) commands: Vec<Command>,
-    pub(super) peeking: bool,
-    /// The Toolbar's and the Tools panel's rectangles, the regions F6 goes through.
-    pub(super) regions: Vec<egui::Rect>,
-    /// The room the window's buttons take where the Toolbar is the title bar.
-    pub(super) title_bar: Option<f32>,
-    /// Whether the Toolbar draws the caption buttons, and the window is maximised.
-    pub(super) caption: Option<bool>,
-    /// The window's platform, as the Toolbar's gestures see it.
-    pub(super) system: Stub,
-    /// The open dialog, as Open… sees it.
-    pub(super) dialog: Person,
-    /// The dialog host, which shows Settings in its platform's form.
-    pub(super) dialogs: dialog_host::AppDialogs,
+    pub(super) app: App,
+    /// The session's record: what the app sent, and the events the test queues.
+    pub(super) record: Recorded,
+    /// The open dialog's person, the window and the system's opens.
+    pub(super) stand: Standing,
     pub(super) host: FakeHost,
-    /// What was dropped, while it is looked at.
-    pub(super) drops: dropped::Drops,
-    /// The files the system asked the app to open, and the command line's paths, while
-    /// they are looked at.
-    pub(super) opened: dropped::Drops,
-    /// Each drop or Open… that opened nothing: the path it names, and why.
-    pub(super) refused: Vec<(PathBuf, dropped::Refusal)>,
-    /// What the app's mirror makes of what opens, through `open_alone` and
-    /// `open_folder`, as `carry_out_opening` opens it.
-    pub(super) mirror: Mirror,
-    /// The alert up, and what each refusal's asking of it came to.
-    pub(super) alerts: alerts::Alerts,
-    pub(super) asked: Vec<dialog_host::Ask>,
-    /// The Export tool, which the Photos tab draws after Collections, as the app's
-    /// does.
-    pub(super) export: export::Export,
-    /// The commands a task window sent the session, through its own sender.
-    pub(super) task_sent: std::rc::Rc<std::cell::RefCell<Vec<Command>>>,
-    /// Whether the window is the start window, as `App::start` says it is shown.
-    pub(super) start_shown: bool,
+    /// Restart now's slot: the relaunch `main` would start, never started here.
+    pub(super) relaunch: restart::Slot,
+    /// How many of the commands sent the test has looked at ([`Bench::forget_sent`]).
+    seen: usize,
 }
 
-/// A task window's sender that records what it sends in `sent`, numbering from 1.
-pub(super) fn recording(sent: &std::rc::Rc<std::cell::RefCell<Vec<Command>>>) -> task::Sender {
-    let sent = std::rc::Rc::clone(sent);
-    Box::new(move |command| {
-        let mut sent = sent.borrow_mut();
-        sent.push(command);
-        sent.len() as u64
-    })
+impl std::ops::Deref for Bench {
+    type Target = App;
+
+    fn deref(&self) -> &App {
+        &self.app
+    }
+}
+
+impl std::ops::DerefMut for Bench {
+    fn deref_mut(&mut self) -> &mut App {
+        &mut self.app
+    }
+}
+
+/// The app's own frame, nothing added.
+impl eframe::App for Bench {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.app.logic(ctx, frame);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.app.ui(ui, frame);
+    }
+}
+
+/// The parts of a test's app: `settings` kept nowhere, British English the system's, the
+/// built-in workspaces, nothing to open and nothing reopened, with the session `record`,
+/// the platform `stand` and the dialog host `host`.
+pub(super) fn parts(
+    settings: &Settings,
+    record: &Recorded,
+    stand: &Standing,
+    host: &FakeHost,
+    restart: restart::Restart,
+) -> Parts {
+    let (keeper, _) = Keeper::nowhere();
+    let workspaces = layout::Workspaces::builtin();
+    let (workspace, _) = workspaces.open(&settings.workspace);
+    let (kept, _) = apertrust_base::log::Kept::scoped::<&str>(&[]).expect("a log");
+    Parts {
+        paths: Vec::new(),
+        keeper,
+        settings: settings.clone(),
+        system: Locale::EnGb,
+        recents: Recents::nowhere(),
+        workspaces,
+        workspace,
+        workspaces_folder: None,
+        presets: presets::Presets::default(),
+        storage_folders: storage::Folders::default(),
+        kept,
+        launch: Launch {
+            reopen_last: false,
+            restart,
+            run: recovery::Run::Settings,
+            marker: recovery::Pending::new(None),
+            hand_offs: None,
+            began: Instant::now(),
+        },
+        session: record.link(),
+        platform: Box::new(stand.clone()),
+        dialogs: dialog_host::AppDialogs::new(host.clone()),
+        hardware: hardware::Running::default(),
+        notice: None,
+        present_mode: None,
+    }
+}
+
+/// The photo the bench opens.
+pub(super) const OPEN_PHOTO: &str = "/photos/a.ARW";
+
+/// The photo at `path` as the session reports it opened.
+pub(super) fn photo_at(path: &str) -> Photo {
+    Photo {
+        path: PathBuf::from(path),
+        ..crate::testing::mirror::photo(1)
+    }
+}
+
+/// `photo` with a newer Apertrust's edit, which it opens for viewing only.
+pub(super) fn viewed_only(photo: Photo) -> Photo {
+    use apertrust_engine::sidecar::Newer;
+    Photo {
+        view_only: Some(ViewOnly {
+            build: Some("9.9.9".to_owned()),
+            reason: Reason::Newer(Newer::Tool("lens".to_owned())),
+        }),
+        ..photo
+    }
+}
+
+/// The export of `photo` with the settings the shell keeps, as the app sends it.
+pub(super) fn export_of(app: &App, photo: &str) -> Command {
+    let photos = vec![PathBuf::from(photo)];
+    export_again::export(photos, &app.shell.kept_export, &app.export_places())
+}
+
+/// The export of the photo [`dialogged`] opens, as the app sends it.
+pub(super) fn export_command(app: &App) -> Command {
+    export_of(app, crate::testing::export_again::PHOTO)
+}
+
+/// How many exports the app sent since the test last looked.
+pub(super) fn exported(bench: &Bench) -> usize {
+    let commands = bench.commands();
+    commands
+        .iter()
+        .filter(|command| matches!(command, Command::Export { .. }))
+        .count()
+}
+
+/// The jobs the app asked the session to stop since the test last looked.
+pub(super) fn stopped(bench: &Bench) -> Vec<apertrust_engine::jobs::JobId> {
+    let commands = bench.commands().into_iter();
+    commands
+        .filter_map(|command| match command {
+            Command::CancelJob { job } => Some(job),
+            _ => None,
+        })
+        .collect()
+}
+
+impl Bench {
+    /// The session reports `photo` open and live, every tool untouched, as the next
+    /// frame's drain takes it.
+    pub(super) fn open(&self, photo: Photo) {
+        self.record.queue(Event::Opened(photo));
+        let through = self.record.count();
+        self.record.queue(Event::Values(photo_values(0.0, through)));
+    }
+
+    /// [`Bench::open`] the photo at `path`.
+    pub(super) fn open_photo_at(&self, path: &str) {
+        self.open(photo_at(path));
+    }
+
+    /// The session reports a photo `extent` pixels wide and high open and live, every tool
+    /// untouched: the Viewer then places it in its own room.
+    pub(super) fn open_sized(&self, extent: [u32; 2]) {
+        let photo = Photo {
+            width: extent[0],
+            height: extent[1],
+            ..photo_at(OPEN_PHOTO)
+        };
+        self.record.queue(Event::Opened(photo));
+        let through = self.record.count();
+        let values = Values {
+            extent,
+            ..photo_values(0.0, through)
+        };
+        self.record.queue(Event::Values(values));
+    }
+
+    /// The folder at `path` opens, as Collections opens it ([`App::open_folder`]), the
+    /// photo open closing, with `names` listed and none active, as the session answers
+    /// it to the next frame's drain.
+    pub(super) fn open_folder_at(&mut self, path: &str, names: &[&str]) {
+        use crate::testing::opening::{folder_opened, listed};
+        let path = PathBuf::from(path);
+        self.app.open_folder(path.clone());
+        let sent = self.record.sent();
+        let open = sent
+            .iter()
+            .rposition(|command| matches!(command, Command::Library(LibraryCommand::Open(_))));
+        let open = open.expect("the folder asked for") as u64 + 1;
+        self.queue(folder_opened(open, &path));
+        self.queue(listed(open, names, true));
+    }
+
+    /// A change of the photo's edit sent, as Reset sends it ([`App::send_edit`]), its
+    /// write not yet confirmed: returns its number.
+    pub(super) fn change_edit(&mut self) -> u64 {
+        self.app.send_edit(Command::Reset)
+    }
+
+    /// The session reports the photo's edit written through the command `through`.
+    pub(super) fn saved(&self, through: u64) {
+        let path = self.edit_file();
+        self.queue(Event::Saved { path, through });
+    }
+
+    /// The session reports the write of the photo's edit through `through` failed, as
+    /// `why` says.
+    pub(super) fn save_failed(&self, through: u64, why: &str) {
+        let path = self.edit_file();
+        let source = std::io::Error::other(why.to_owned());
+        let error = SessionError::Save {
+            path,
+            through,
+            source,
+        };
+        self.queue(Event::Failed(error));
+    }
+
+    /// The edit file of the photo open.
+    fn edit_file(&self) -> PathBuf {
+        let photo = self.mirror.photo.path().expect("a photo open");
+        apertrust_engine::sidecar::path_for(photo)
+    }
+
+    /// No photo open: an empty folder open in its place ([`Bench::open_folder_at`]).
+    pub(super) fn no_photo(&mut self) {
+        self.open_folder_at("/photos/Empty", &[]);
+    }
+
+    /// [`Bench::open_photo_at`] [`OPEN_PHOTO`].
+    pub(super) fn open_photo(&self) {
+        self.open_photo_at(OPEN_PHOTO);
+    }
+
+    /// Queues `event`, as the session would send it, for the next frame's drain.
+    pub(super) fn queue(&self, event: Event) {
+        self.record.queue(event);
+    }
+
+    /// The commands the app sent since the test last looked ([`Bench::forget_sent`]),
+    /// but the frame's own: the photo area's size, what the scopes count, the Browser's
+    /// thumbnails and the cards watched as the folder open changes.
+    pub(super) fn commands(&self) -> Vec<Command> {
+        let sent = self.record.sent();
+        let own = |command: &Command| {
+            matches!(
+                command,
+                Command::Resize { .. }
+                    | Command::Scopes(_)
+                    | Command::Library(
+                        LibraryCommand::PhotoThumbnails { .. } | LibraryCommand::WatchCards { .. }
+                    )
+            )
+        };
+        sent.into_iter()
+            .skip(self.seen)
+            .filter(|command| !own(command))
+            .collect()
+    }
+
+    /// Looks at the commands sent so far, which [`Bench::commands`] then leaves out.
+    pub(super) fn forget_sent(&mut self) {
+        self.seen = self.record.sent().len();
+    }
+
+    /// [`Bench::commands`], then [`Bench::forget_sent`].
+    pub(super) fn take_commands(&mut self) -> Vec<Command> {
+        let commands = self.commands();
+        self.forget_sent();
+        commands
+    }
+
+    /// Whether Settings is open in the host.
+    pub(super) fn settings_open(&self) -> bool {
+        let hosted = self.host.0.borrow();
+        hosted.shown.is_some() && !hosted.settings.is_empty()
+    }
 }
 
 pub(super) fn bench(os: OperatingSystem) -> Harness<'static, Bench> {
@@ -860,392 +1065,74 @@ pub(super) fn bench(os: OperatingSystem) -> Harness<'static, Bench> {
 /// The bench with the shell as `settings` leave it.
 pub(super) fn bench_with(os: OperatingSystem, settings: &Settings) -> Harness<'static, Bench> {
     let size = egui::vec2(1200.0, 600.0);
-    bench_in(os, settings, size, Theme::default(), 1.0)
+    bench_in(os, settings, size, 1.0)
 }
 
-/// The bench `size` points large, in `theme`, at `scale` pixels a point.
-#[expect(
-    clippy::too_many_lines,
-    reason = "the bench's Shell, made field by field as App::new makes it; #896 drives the real frame instead"
-)]
+/// The bench `size` points large, at `scale` pixels a point.
 pub(super) fn bench_in(
     os: OperatingSystem,
     settings: &Settings,
     size: egui::Vec2,
-    theme: Theme,
     scale: f32,
 ) -> Harness<'static, Bench> {
-    let host = FakeHost::on(os);
-    Harness::builder()
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    bench_on(os, settings, size, scale, FakeHost::on(os), restart)
+}
+
+/// The bench with the dialog host `host` and Restart now made by `restart` on its slot.
+pub(super) fn bench_on(
+    os: OperatingSystem,
+    settings: &Settings,
+    size: egui::Vec2,
+    scale: f32,
+    host: FakeHost,
+    restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
+) -> Harness<'static, Bench> {
+    let settings = settings.clone();
+    let mut harness = Harness::builder()
         .with_size(size)
         .with_pixels_per_point(scale)
         .with_os(os)
-        .with_context_setup(move |ctx| {
-            apertrust_ui::install(ctx, theme.clone());
-            registry_keys_only(ctx);
-            ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
-        })
-        .build_ui_state(
-            |ui, bench: &mut Bench| {
-                let ctx = ui.ctx().clone();
-                // As `App::logic` words them before each frame.
-                let tools = apertrust_tools::TOOLS;
-                let words = translator(&ctx);
-                bench.shell.steps = history::steps(bench.history.as_ref(), tools, &words);
-                let state = bench.state(&ctx);
-                bench.shell.access_key(&ctx, &state);
-                let keys = actions::read(&ctx, bench.shell.bound(), &state);
-                bench.shell.close_menu(&keys.pressed);
-                bench.pressed.extend(&keys.pressed);
-                bench.held.clone_from(&keys.held);
-                // A held borrows Pan, as `App::ui` reads it.
-                (bench.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
-                // The well follows the picker on, as `App::logic` has it.
-                bench.shell.follow_picker(&bench.mirror, &words);
-                let keyed = keys.pressed.len();
-                let mut run = keys.pressed;
-                let top = ui.scope(|ui| {
-                    let (title_bar, caption) = (bench.title_bar, bench.caption);
-                    let shell = &bench.shell;
-                    customise_dialog(ui, shell, |ui| {
-                        shell.toolbar(ui, &state, SaveState::None, title_bar, caption, &[])
-                    })
-                });
-                let mut window = None;
-                let mut asked = None;
-                let mut edited = None;
-                match top.inner {
-                    Some(FromToolbar::Action(id)) => run.push(id),
-                    Some(FromToolbar::Edit(edit)) => edited = Some(edit),
-                    Some(FromToolbar::Window(gesture)) => window = Some(gesture),
-                    Some(FromToolbar::Menu(menu)) => asked = Some(menu),
-                    Some(FromToolbar::Cursor(cursor)) => bench.shell.choose_cursor(cursor, &ctx),
-                    Some(FromToolbar::CursorAgain(cursor)) => {
-                        let active = bench.mirror.pickers.active();
-                        if bench.shell.cursors.mode.again(cursor, active) {
-                            bench.picker_off();
-                        }
-                    }
-                    Some(FromToolbar::Jobs | FromToolbar::NotSaved) | None => {}
-                }
-                run.extend(bench.shell.toolbar_menu(&ctx, asked, &state));
-                run.extend(bench.shell.customise(&ctx, edited, &state));
-                bench.shell.scrim(&ctx, top.response.rect);
-                // The card's live region, as `App::ui` draws it after the Toolbar.
-                let card = (bench.shell.import.card.as_ref()).map(|card| card.words(&words));
-                let said = card.as_deref().unwrap_or_default();
-                import::cards::said_region(ui, top.response.rect.left_bottom(), said);
-                let name = tr(&ctx, "tools-panel-width");
-                let edge = bench.shell.panel_edge(&ctx, ui.available_width(), &name);
-                let width = edge.width(&ctx);
-                let covered = bench.shell.inside.is_some();
-                let side = ui.scope(|ui| {
-                    hide_from_readers(ui, covered);
-                    ui.set_width(width);
-                    let state = bench.shell.state(&ctx, false, false);
-                    let tab = bench.shell.tab_bar(ui, &state, &[]);
-                    if bench.shell.workspace.panel_tab == PHOTOS {
-                        // As `App::tools_panel` draws it: Collections, then the Export
-                        // tool.
-                        let revealed = bench.shell.revealing();
-                        let reveal = bench.shell.revealed(export::ID);
-                        let export_head = tool_panel::header::Head {
-                            open: bench.shell.section_open(&export::definition().tool),
-                            ..tool_panel::header::Head::default()
-                        };
-                        bench.export.set_shown(&export::Shown {
-                            summary: export::SUMMARY_OPEN,
-                            photo: if bench.photo {
-                                export::Photo::Ready {
-                                    name: "IMG_2041.ARW".to_owned(),
-                                }
-                            } else {
-                                export::Photo::None
-                            },
-                            others: export::Others::default(),
-                            jobs: export::Jobs::default(),
-                        });
-                        let collections_keys = library::Keys::default();
-                        let card = (bench.shell.import.card.as_ref())
-                            .map(|card| card.words(&translator(&ctx)));
-                        let mut collections = library::Collections {
-                            folder: &folder::Folder::None,
-                            root: None,
-                            counts: &HashMap::new(),
-                            recent: &[],
-                            open: bench.shell.collections_open(),
-                            tree: &BTreeMap::new(),
-                            inside: &HashMap::new(),
-                            keys: &collections_keys,
-                            home: None,
-                            import: true,
-                            card: card.as_deref(),
-                        };
-                        let collections_head = tool_panel::header::Head {
-                            open: collections.open.collections,
-                            enabled: true,
-                            ..tool_panel::header::Head::default()
-                        };
-                        let (mirror, settings) =
-                            (crate::testing::mirror::mirror(), Settings::default());
-                        let (words, mut commands) = (translator(&ctx), Vec::new());
-                        let mut cx = tool_panel::utility::Context {
-                            mirror: Some(&mirror),
-                            registry: Some(registry()),
-                            settings: &settings,
-                            words: &words,
-                            commands: &mut commands,
-                        };
-                        let mut drawn = tool_panel::utility::Asked::default();
-                        PanelBody::new().show(ui, |ui| {
-                            let (head, layout) =
-                                (collections_head, tool_panel::header::Head::default());
-                            let tool: &mut dyn tool_panel::utility::PanelTool = &mut collections;
-                            tool.draw(ui, &mut cx, head, layout, false, &mut drawn);
-                            let (top, layout) =
-                                (ui.cursor().top(), tool_panel::header::Head::default());
-                            let tool: &mut dyn tool_panel::utility::PanelTool = &mut bench.export;
-                            tool.draw(ui, &mut cx, export_head, layout, reveal, &mut drawn);
-                            // As the Tools panel scrolls to the section revealed.
-                            if reveal {
-                                scroll_to_section(ui, top);
-                            }
-                        });
-                        if revealed {
-                            bench.shell.workspace.reveal = None;
-                        }
-                        if drawn.toggled.iter().any(|tool| tool.id == export::ID) {
-                            bench
-                                .shell
-                                .toggle_section(&export::definition().tool, false);
-                        }
-                        return tab;
-                    }
-                    let out = Section::new("Exposure", true)
-                        .edits()
-                        .peek(keys.held.contains(&ActionId::PEEK))
-                        .show(ui, |ui| {
-                            SliderRow::new("Brightness", 0.0, -100.0..=100.0).show(ui);
-                        });
-                    bench.peeking = out.peeking;
-                    tab
-                });
-                run.extend(side.inner);
-                // A task inside the main window, as `App::ui` draws it.
-                let jobs = &mut bench.mirror.jobs;
-                bench.shell.show_inside(&ctx, top.response.rect, jobs);
-                bench.shell.about.show(&ctx);
-                let chosen = bench.shell.popups(&ctx);
-                bench.chosen.extend(chosen);
-                run.extend(chosen);
-                bench.regions = vec![top.response.rect, side.response.rect];
-                // The keys first, about the pointer, as `App::ui` runs them.
-                let pointed = bench.shell.zoom.pointed;
-                for (at, id) in run.into_iter().enumerate() {
-                    bench.shell.zoom.pointed = pointed.filter(|_| at < keyed);
-                    let state = bench.state(&ctx);
-                    let regions = bench.regions.clone();
-                    let command = bench.shell.run(id, &state, &ctx, &regions);
-                    bench.commands.extend(command);
-                }
-                bench.shell.zoom.pointed = pointed;
-                // Another cursor chosen ends a tool's picker, and a picker cursor turns
-                // its picker on, as `App::follow_chosen_cursor` has it.
-                let active = bench.mirror.pickers.active();
-                if bench.shell.cursors.mode.ends(active) {
-                    bench.picker_off();
-                }
-                if let Some(picker) = bench.shell.cursors.mode.asked_picker(active) {
-                    bench.picker_on(picker);
-                }
-                // Settings asked for goes to the host, as `App::answer` hands it on.
-                if (bench.shell.take_ask(|ask| matches!(ask, Ask::Settings))).is_some() {
-                    let (keeper, _) = Keeper::nowhere();
-                    let close = ctx.os() != OperatingSystem::Mac;
-                    let settings = settings_dialog::Settings::new(&keeper, close);
-                    bench.dialogs.open(settings, None, &ctx);
-                }
-                // A task asked for opens in its window or inside the main window, as
-                // `App::open_task` opens it, its commands recorded; still, as with
-                // reduced motion.
-                if let Some(Ask::Task(content)) =
-                    bench.shell.take_ask(|ask| matches!(ask, Ask::Task(_)))
-                {
-                    let send = recording(&bench.task_sent);
-                    let chosen = bench.shell.import.opens;
-                    match task::presentation(chosen, false, bench.start_shown) {
-                        task::Presentation::Window => {
-                            let window = bench.shell.task_window(content, send, &ctx);
-                            bench.dialogs.open(window, None, &ctx);
-                        }
-                        task::Presentation::Inside => {
-                            bench.dialogs.close_modeless();
-                            bench.shell.open_inside(content, send, true, &ctx);
-                        }
-                    }
-                }
-                let state = bench.state(&ctx);
-                bench.shell.open_menu(&ctx, &state);
-                // The dialog asked for, one a frame, as `App::finish_frame` opens it.
-                let shell = &mut bench.shell;
-                let asked = if (shell.take_ask(|ask| matches!(ask, Ask::Open))).is_some() {
-                    Some(dialogs::Pick::Files)
-                } else if (shell.take_ask(|ask| matches!(ask, Ask::OpenFolder))).is_some() {
-                    Some(dialogs::Pick::Folder)
-                } else if let Some(Ask::Locate(path)) =
-                    shell.take_ask(|ask| matches!(ask, Ask::Locate(_)))
-                {
-                    Some(dialogs::Pick::Locate(path))
-                } else {
-                    None
-                };
-                let pictures = || Some(PathBuf::from("Pictures"));
-                // The app's own start and answer, `App` needing a session and a GPU.
-                let start = dialogs::locate_start(asked.as_ref());
-                let folder = || start.unwrap_or_else(pictures);
-                // What Open… or a drop opens, or the alert asked, as `carry_out_opening`.
-                let carry_out = |bench: &mut Bench, opening: crate::Opening| match opening {
-                    Ok(chosen) => {
-                        let commands = &mut bench.commands;
-                        let send = &mut |command| {
-                            commands.push(command);
-                            commands.len() as u64
-                        };
-                        let (zoom, mirror) = (&mut bench.shell.zoom.zoomed, &mut bench.mirror);
-                        // A folder as `App::open_folder` opens it, a way in.
-                        let (way_in, remembered) =
-                            (FolderChange::WayIn, &mut Remembered::default());
-                        match chosen {
-                            Opens::Photos(paths) => open_alone(paths, zoom, mirror, send),
-                            Opens::Folder(path) => {
-                                change_folder(path, way_in, None, remembered, zoom, mirror, send)
-                            }
-                        }
-                    }
-                    Err((path, why)) => {
-                        let request = alerts::refused_request(&ctx, &file_name(&path), why);
-                        let purpose = alerts::Purpose::Refused;
-                        bench.asked.push(bench.alerts.ask(
-                            &mut bench.dialogs,
-                            purpose,
-                            &request,
-                            &ctx,
-                        ));
-                        bench.refused.push((path, why));
-                    }
-                };
-                let chosen = dialogs::open(&mut bench.dialog, asked, folder);
-                if let Some(opening) = chosen.and_then(|c| answered(&mut bench.shell, c)) {
-                    carry_out(bench, opening);
-                }
-                let modal = bench.state(&ctx).modal;
-                if let Some(dropped) = bench.drops.looked().filter(|_| !modal) {
-                    carry_out(bench, dropped_opens(dropped));
-                }
-                bench.drops.take(&ctx, modal);
-                if !modal && let Some(opened) = bench.opened.looked() {
-                    carry_out(bench, dropped_opens(opened));
-                }
-                if let Some(gesture) = window {
-                    run_title_bar(gesture, &ctx, &mut bench.system);
-                }
-                // Who has the keys for the next frame's Escape, last, as `App::ui`.
-                let panel = bench.regions[1];
-                bench.shell.find_keys(&ctx, panel);
-            },
-            Bench {
-                shell: Shell::new(settings, Locale::EnGb, os),
-                photo: true,
-                edited: false,
-                anything_open: false,
-                history: None,
-                rating: None,
-                pressed: Vec::new(),
-                held: Vec::new(),
-                chosen: Vec::new(),
-                commands: Vec::new(),
-                peeking: false,
-                regions: Vec::new(),
-                title_bar: None,
-                caption: None,
-                system: Stub {
-                    double_click: DoubleClick::Zoom,
-                    native: false,
-                    drags: 0,
-                    zooms: 0,
-                    menus: Vec::new(),
-                },
-                dialog: Person::default(),
-                dialogs: dialog_host::AppDialogs::new(host.clone()),
+        // Before the app is made, whose shell draws its menus where the platform has none.
+        .with_context_setup(move |ctx| ctx.set_os(os))
+        .build_eframe(move |cc| {
+            let (record, stand) = (Recorded::default(), Standing::default());
+            // The view each `View` asks for, told at once, so nothing waits on the clock
+            // for a frame that never comes (decision 120).
+            record.answer(|command, through| match command {
+                Command::View(view) => vec![Event::View(apertrust_engine::session::ViewState {
+                    through,
+                    view: view.normalized(),
+                    placement: None,
+                })],
+                _ => Vec::new(),
+            });
+            let relaunch = restart::Slot::default();
+            let restart = restart(relaunch.clone());
+            let parts = parts(&settings, &record, &stand, &host, restart);
+            let app = App::with(&cc.egui_ctx, parts);
+            // Tooltips at once, as the tests hover and read them.
+            (cc.egui_ctx).global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+            let mut bench = Bench {
+                app,
+                record,
+                stand,
                 host,
-                drops: dropped::Drops::default(),
-                opened: dropped::Drops::default(),
-                refused: Vec::new(),
-                mirror: crate::testing::mirror::mirror(),
-                alerts: alerts::Alerts::default(),
-                asked: Vec::new(),
-                export: export::Export::new(export::Values::default()),
-                task_sent: std::rc::Rc::default(),
-                start_shown: false,
-            },
-        )
-}
-
-impl Bench {
-    /// Sends `On` for `picker` as its button sends it, from the area it holds, shown at
-    /// once as `App::send_picker` shows it.
-    fn picker_on(&mut self, picker: PickerRef) {
-        let PickerRef::Tool { tool, .. } = picker else {
-            return;
-        };
-        let on = PickerAction::On { area: true };
-        let settings = self.shell.tool_settings.of(tool);
-        let command = pickers::pressed(picker, on, PickKeys::default(), settings);
-        self.commands.push(Command::Picker(command));
-        let number = self.commands.len() as u64;
-        self.mirror.pickers.asked(number, Some((picker, true)));
-    }
-
-    /// Sends `Off` for the picker on, shown at once as `App::send_picker` shows it.
-    fn picker_off(&mut self) {
-        self.commands.push(Command::Picker(PickerCommand::Off));
-        let number = self.commands.len() as u64;
-        self.mirror.pickers.asked(number, None);
-        self.shell
-            .cursors
-            .mode
-            .ending(number, cursors::Ended::Asked);
-    }
-
-    /// The actions' availability, the shell's with the host's dialog, as the app has it.
-    pub(super) fn state(&self, ctx: &egui::Context) -> State {
-        let history = self.history.as_ref();
-        let mut shell = State {
-            rating: self.rating,
-            photos: (self.mirror.selected_count()).max(usize::from(self.photo)),
-            ..self.shell.state(ctx, self.photo, self.edited)
-        };
-        // As `App::shell_state` has them, from the mirror and the edit copied.
-        shell.can.extend([
-            (ActionId::CLOSE, self.anything_open),
-            (ActionId::UNDO, history.is_some_and(|h| h.undo.is_some())),
-            (ActionId::REDO, history.is_some_and(|h| h.redo.is_some())),
-            (ActionId::COPY_EDIT, styles::can_copy(&self.mirror, 0)),
-            (
-                ActionId::APPLY_EDIT,
-                styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
-            ),
-        ]);
-        // The open dialog asking and an alert up, as `App::asking_modal`.
-        let asking = self.dialog.asking || self.alerts.pending().is_some();
-        with_dialogs(shell, asking, self.dialogs.shown())
-    }
-
-    /// Whether Settings is open in the host.
-    pub(super) fn settings_open(&self) -> bool {
-        let hosted = self.host.0.borrow();
-        hosted.shown.is_some() && !hosted.settings.is_empty()
-    }
+                relaunch,
+                seen: 0,
+            };
+            // The person's Pictures folder, where the open dialog starts with nothing open.
+            bench.pictures = Some(PathBuf::from("Pictures"));
+            // No caption buttons of the app's own, whatever machine runs the test: a test of
+            // Windows' or Linux's frame turns them on.
+            bench.shell.caption_buttons = false;
+            bench.open_photo();
+            bench
+        });
+    // The photo opened, and what the app sends as it starts looked at.
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
 }
 
 /// Runs one frame with `events` as its input, all of them, as egui-winit hands over
@@ -1267,323 +1154,87 @@ pub(super) fn pointer(pos: egui::Pos2, pressed: bool) -> egui::Event {
     }
 }
 
+/// The Toolbar's rectangle: the topmost toolbar, above the viewer bar and the Browser's.
+pub(super) fn toolbar<S>(harness: &Harness<'_, S>) -> egui::Rect {
+    let bars = harness
+        .query_all_by_role(Role::Toolbar)
+        .map(|bar| bar.rect());
+    let top = bars.min_by(|a, b| a.top().total_cmp(&b.top()));
+    top.expect("the Toolbar")
+}
+
+/// The cursors' well's rectangle, on the Toolbar.
+pub(super) fn well<S>(harness: &Harness<'_, S>) -> egui::Rect {
+    let bar = toolbar(harness);
+    let mut groups = harness.query_all_by_role(Role::RadioGroup);
+    let well = groups.find(|group| bar.contains(group.rect().center()));
+    well.expect("the cursors' well").rect()
+}
+
 /// An empty point of the Toolbar: between Redo, the last action at its start, and the
 /// cursors' well.
 pub(super) fn empty_point(harness: &Harness<'_, Bench>) -> egui::Pos2 {
     let redo = harness.get_by_label("Redo").rect();
-    let well = harness.get_by_role(Role::RadioGroup).rect();
+    let well = well(harness);
     egui::pos2((redo.right() + well.left()) / 2.0, redo.center().y)
 }
 
-/// The main window's frame with its dialogs as the app runs them, Settings in a window
-/// of its own as on the Mac: what the dialogs bring before it, as `App::logic` takes it,
-/// with Quit then; a button to hold the focus; and the actions the test presses, each run as `App::run_actions` runs it, and the alerts
-/// as `App::logic` answers them, over the jobs the test reports.
-pub(super) struct Dialogged {
-    pub(super) shell: Shell,
-    /// The settings' keeper, which keeps what Settings changes.
-    pub(super) keeper: Keeper,
-    pub(super) dialogs: dialog_host::AppDialogs,
-    pub(super) button: Option<egui::Id>,
-    pub(super) pressed: Vec<ActionId>,
-    /// The jobs the user started, as the mirror folds them.
-    pub(super) jobs: jobs::Mirror,
-    pub(super) alerts: alerts::Alerts,
-    pub(super) quit: alerts::Guard,
-    /// Quit is to run again, and the jobs the app stopped.
-    quit_again: bool,
-    pub(super) stopped: Vec<apertrust_engine::jobs::JobId>,
-    /// Whether Export would have been sent: the overwrite question answered yes.
-    pub(super) exported: usize,
-    /// Export Again, and the commands the app would have sent the session for it.
-    pub(super) again: export_again::Again,
-    pub(super) sent: Vec<Command>,
-    /// Quit waits for the overwrite question's answer, as `App::quit_held` does.
-    pub(super) quit_held: bool,
-    /// The photo open, as the exports find it.
-    pub(super) open: PathBuf,
-    /// The photo open is open for viewing only, which no export takes.
-    pub(super) view_only: bool,
-    /// The Export tool, which notes when an export starts.
-    pub(super) export: export::Export,
-    /// The open photo's edit as Quit finds it.
-    pub(super) edit: TestEdit,
-    /// Restart now, as `App::restart` notes it; its slot is the relaunch `main` would
-    /// start, never started here.
-    pub(super) restart: restart::Restart,
-    pub(super) relaunch: restart::Slot,
-    /// The photo open, as Discard History… finds it, and the one it was asked for.
-    pub(super) photo: Option<alerts::Discarding>,
-    discarding: Option<alerts::Discarding>,
-}
-
-/// The open photo's edit, as `quit_edit` reads the mirror.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum TestEdit {
-    Saved,
-    Writing,
-    Failed(String),
-}
-
-impl TestEdit {
-    pub(super) fn edit(&self) -> alerts::Edit<'_> {
-        match self {
-            TestEdit::Saved => alerts::Edit::Saved,
-            TestEdit::Writing => alerts::Edit::Writing,
-            TestEdit::Failed(why) => alerts::Edit::Failed(why),
-        }
+/// Presses `key` with `modifiers` and lets it go, in one frame, as egui-winit hands over
+/// a quick press, so that frame's output says what it asked of the window.
+pub(super) fn press_in_frame<S>(harness: &mut Harness<'_, S>, modifiers: Modifiers, key: Key) {
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers,
+        });
     }
+    harness.step();
 }
 
-/// As `App::send_job`: the export command is sent, and has no job yet.
-pub(super) fn send_job(d: &mut Dialogged, command: Command) {
-    d.exported += 1;
-    d.jobs.starting(d.exported as u64);
-    d.sent.push(command);
-}
-
-/// The export of the photo open with the settings as the shell keeps them, as the app
-/// makes it.
-pub(super) fn export_command(d: &Dialogged) -> Command {
-    export_again::export(
-        vec![d.open.clone()],
-        &d.shell.kept_export,
-        &export::places(),
-    )
-}
-
-/// When the bench's frames say the export started, for the tool's guard.
-pub(super) const NOW: f64 = 100.0;
-
-/// As `App::overwrite_confirmed`: the export held when the question was asked is sent,
-/// the tool staying as it is and noting the start where it asked. With none held,
-/// nothing is sent.
-pub(super) fn overwrite_confirmed(d: &mut Dialogged) {
-    if let Some((command, tool)) = d.again.confirmed_by() {
-        let view_only = d.view_only.then_some(d.open.as_path());
-        let Some(command) = export_again::without(command, view_only) else {
-            return;
-        };
-        send_job(d, command);
-        if tool {
-            d.export.note_started(NOW);
-        }
-    }
-}
-
-/// As `App::ask_overwrite`: the question is asked unless the setting says not to, when
-/// the export goes ahead as a yes would send it. Returns whether it was settled.
-pub(super) fn ask_overwrite(d: &mut Dialogged, ctx: &egui::Context) -> bool {
-    if !d.shell.overwrite.asks() {
-        overwrite_confirmed(d);
-        return true;
-    }
-    let request = alerts::overwrite_request(ctx, d.shell.overwrite.held());
-    let purpose = alerts::Purpose::Overwrite;
-    let asked = d.alerts.ask(&mut d.dialogs, purpose, &request, ctx);
-    assert_eq!(asked, dialog_host::Ask::Shown);
-    true
-}
-
-/// As `App::export_again`: the export of the settings as last kept for the photo open,
-/// sent at once unless On conflict is Overwrite, which asks first.
-pub(super) fn export_again(d: &mut Dialogged, ctx: &egui::Context) {
-    ask_export(d, ctx, false);
-}
-
-/// As `App::ask_export`.
-pub(super) fn ask_export(d: &mut Dialogged, ctx: &egui::Context, tool: bool) {
-    if d.view_only || d.quit.quitting() || d.quit_held {
-        return;
-    }
-    let command = export_command(d);
-    if !export::asks_before(d.shell.kept_export.on_conflict) {
-        send_job(d, command);
-        return;
-    }
-    if tool {
-        d.again.hold_for_tool(command);
-    } else {
-        d.again.hold(command);
-    }
-    if !ask_overwrite(d, ctx) {
-        d.again.declined();
-    }
-}
-
-/// As `App::discard_history`, on a photo that takes edits: asked first unless the
-/// setting says not to, when it is sent at once.
-pub(super) fn discard_history(d: &mut Dialogged, ctx: &egui::Context) {
-    let step = alerts::discard(d.photo, d.shell.discard, true);
-    discard_step(d, step, ctx);
-}
-
-/// As `App::discard_step`, the photo's file named `a.apxmp`.
-pub(super) fn discard_step(d: &mut Dialogged, step: alerts::Discard, ctx: &egui::Context) {
-    d.discarding = None;
-    match step {
-        alerts::Discard::Nothing => {}
-        alerts::Discard::Send(_) => d.sent.push(Command::DiscardHistory),
-        alerts::Discard::Ask(asked) => {
-            let held = d.shell.discard.held();
-            let request = alerts::discard_request(ctx, held, asked.unreadable, "a.apxmp");
-            let purpose = alerts::Purpose::Discard;
-            let shown = d.alerts.ask(&mut d.dialogs, purpose, &request, ctx);
-            assert_eq!(shown, dialog_host::Ask::Shown);
-            d.discarding = Some(asked);
-        }
-    }
-}
+/// The app on the Mac with its dialogs in `host`, Settings in a window of its own, the
+/// photo [`crate::testing::export_again::PHOTO`] open with a history Discard History can
+/// clear, and Restart now finding the app to start (`testing::restart::launcher`), from
+/// a run with `-d gpu` and `--safe-mode`.
+pub(super) type Dialogged = Bench;
 
 pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
-    let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    let relaunch = restart::Slot::default();
-    Harness::builder()
-        .with_os(OperatingSystem::Mac)
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
-        .build_ui_state(
-            |ui, d: &mut Dialogged| {
-                let ctx = ui.ctx().clone();
-                let run = |d: &mut Dialogged, id| {
-                    let id = quit_to_restart(id, &mut d.restart).ok()?;
-                    let overwrite = d.alerts.pending() == Some(alerts::Purpose::Overwrite);
-                    if !hold_for_panel(id, overwrite, &mut d.quit_held) {
-                        return None;
-                    }
-                    // A photo whose history Discard History can clear.
-                    let mut state = d.shell.state(&ctx, true, true);
-                    state.can.set(ActionId::DISCARD_HISTORY, true);
-                    let asking = d.alerts.pending().is_some();
-                    let state = with_dialogs(state, asking, d.dialogs.shown());
-                    let running = d.jobs.running();
-                    let edit = d.edit.edit();
-                    let mut leave = alerts::Leave::new(&mut d.quit, running, edit);
-                    // The rows as the app's `jobs_view` holds them after its drain.
-                    let view = d.jobs.view(&translator(&ctx));
-                    let (shell, dialogs) = (&mut d.shell, &mut d.dialogs);
-                    let command =
-                        run_action(shell, dialogs, id, &state, &ctx, &[], &mut || leave.may());
-                    if leave.ask {
-                        let (alerts, quit) = (&mut d.alerts, &mut d.quit);
-                        let dialogs = &mut d.dialogs;
-                        d.quit_again |=
-                            alerts::ask_quit(alerts, dialogs, quit, running, edit, &ctx);
-                    }
-                    // Settings and the jobs window asked for, as `App::answer` opens them.
-                    if (d.shell.take_ask(|ask| matches!(ask, Ask::Settings))).is_some() {
-                        let shown = (&storage::View::default(), &hardware::Running::default());
-                        let at = d.shell.settings_window.position;
-                        open_settings(&mut d.dialogs, &d.keeper, shown, at, &ctx);
-                    }
-                    if (d.shell.take_ask(|ask| matches!(ask, Ask::ShowJobs))).is_some() {
-                        let (show, at) = (jobs::Show::Front, d.shell.jobs_window.position);
-                        jobs::refresh(&view, Vec::new(), &mut d.dialogs, show, at, &ctx);
-                    }
-                    if (d.shell.take_ask(|ask| matches!(ask, Ask::ExportAgain))).is_some() {
-                        export_again(d, &ctx);
-                    }
-                    if (d.shell.take_ask(|ask| matches!(ask, Ask::DiscardHistory))).is_some() {
-                        discard_history(d, &ctx);
-                    }
-                    command
-                };
-                // As `App::logic` takes what happened before a frame.
-                if let Some((purpose, answer)) = d.alerts.answered(&mut d.dialogs) {
-                    d.shell.overwrite.answered(purpose, answer);
-                    d.shell.discard.answered(purpose, answer);
-                    match alerts::then(purpose, answer, &mut d.quit, &d.jobs) {
-                        alerts::Then::Nothing => {
-                            d.again.declined();
-                            if purpose == alerts::Purpose::Quit {
-                                d.restart.cancel();
-                            }
-                        }
-                        alerts::Then::Export => overwrite_confirmed(d),
-                        alerts::Then::Stop(jobs) => {
-                            d.stopped.extend(jobs);
-                            d.quit_again = true;
-                        }
-                        alerts::Then::RetrySave => d.sent.push(Command::RetrySave),
-                        alerts::Then::Discard => {
-                            let step = alerts::discard_confirmed(d.discarding.take(), d.photo);
-                            discard_step(d, step, &ctx);
-                        }
-                        alerts::Then::Leave => d.quit_again = true,
-                        alerts::Then::UpdatePreset
-                        | alerts::Then::DeletePreset
-                        | alerts::Then::ClearMetadata
-                        | alerts::Then::Told => {}
-                    }
-                }
-                if d.quit_held && d.alerts.pending() != Some(alerts::Purpose::Overwrite) {
-                    d.quit_held = false;
-                    run(d, ActionId::QUIT);
-                }
-                let holds = d.quit.holds_close(d.jobs.running(), d.edit.edit());
-                let jobs_hold = hold_close_for_jobs(&ctx, holds);
-                let asking = d.alerts.pending().is_some();
-                let state =
-                    with_dialogs(d.shell.state(&ctx, true, true), asking, d.dialogs.shown());
-                let taken = take_dialogs(&mut d.shell, &mut d.dialogs, &state, &ctx);
-                apply_settings(&taken.settings, &mut d.shell, &mut d.keeper, &ctx);
-                for (task, asked) in taken.tasks {
-                    d.shell.task_asked(task, asked, &mut d.jobs);
-                }
-                for id in taken.actions {
-                    run(d, id);
-                }
-                let finished = d.quit.confirmed() && d.jobs.running().none();
-                let written = d.quit.waits_for_write() && d.edit != TestEdit::Writing;
-                let again = std::mem::take(&mut d.quit_again);
-                if taken.quit || jobs_hold || again || finished || written {
-                    run(d, ActionId::QUIT);
-                }
-                d.button = Some(ui.button("Opener").id);
-                // A task inside the main window, below no Toolbar, as `App::ui` draws it.
-                let top = egui::Rect::from_min_size(ctx.content_rect().min, egui::Vec2::ZERO);
-                d.shell.show_inside(&ctx, top, &mut d.jobs);
-                for id in std::mem::take(&mut d.pressed) {
-                    run(d, id);
-                }
-            },
-            Dialogged {
-                shell,
-                keeper: Keeper::nowhere().0,
-                dialogs: dialog_host::AppDialogs::new(host),
-                button: None,
-                pressed: Vec::new(),
-                jobs: jobs::Mirror::new(None),
-                alerts: alerts::Alerts::default(),
-                quit: alerts::Guard::default(),
-                quit_again: false,
-                stopped: Vec::new(),
-                exported: 0,
-                again: export_again::Again::default(),
-                sent: Vec::new(),
-                quit_held: false,
-                open: PathBuf::from(crate::testing::export_again::PHOTO),
-                view_only: false,
-                export: export::Export::new(export::Values::default()),
-                edit: TestEdit::Saved,
-                restart: restart::Restart::new(
-                    vec!["-d".into(), "gpu".into()],
-                    true,
-                    relaunch.clone(),
-                )
-                .finding(crate::testing::restart::launcher),
-                relaunch,
-                photo: Some(alerts::Discarding {
-                    open: 1,
-                    unreadable: false,
-                }),
-                discarding: None,
-            },
-        )
+    let restart = |slot| {
+        let flags = vec!["-d".into(), "gpu".into()];
+        restart::Restart::new(flags, true, slot).finding(crate::testing::restart::launcher)
+    };
+    let size = egui::vec2(1200.0, 600.0);
+    let os = OperatingSystem::Mac;
+    let mut harness = bench_on(os, &Settings::default(), size, 1.0, host, restart);
+    let bench = harness.state_mut();
+    bench.open_photo_at(crate::testing::export_again::PHOTO);
+    let step = crate::testing::history::step(1, &["exposure"], None);
+    let through = bench.record.count();
+    let history = crate::testing::history::history(through, vec![step], None, None);
+    bench.queue(Event::History(history));
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
 }
 
+/// Runs `id` as its keys would, giving it a key of the test's where it has none, then a
+/// frame.
 pub(super) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
-    harness.state_mut().pressed.push(id);
-    harness.step();
+    let shell = &mut harness.state_mut().shell;
+    let shortcut = match shell.keymap.keys(id).first() {
+        Some(shortcut) => *shortcut,
+        None => {
+            let shortcut = actions::Shortcut {
+                modifiers: Modifiers::COMMAND | Modifiers::SHIFT | Modifiers::ALT,
+                key: Key::F13,
+            };
+            shell.keymap.set(&shell.registry, id, vec![shortcut]);
+            shortcut
+        }
+    };
+    press_in_frame(harness, shortcut.modifiers, shortcut.key);
 }
 
 /// Whether the last frame asked the main window to close, or cancelled its close.
@@ -1624,18 +1275,18 @@ pub(super) fn answer_alert(host: &FakeHost, answer: dialog_host::Answer) {
     hosted.alert = None;
 }
 
-/// An export of the user's starts running in the harness's jobs.
+/// An export of the user's starts running, as the session reports it to the next frame.
 pub(super) fn start_export(harness: &mut Harness<'_, Dialogged>) -> apertrust_engine::jobs::JobId {
     let job = crate::testing::jobs::ids(1)[0];
     let event = crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::UserExport, None);
-    harness.state_mut().jobs.apply(&event);
+    harness.state().queue(event);
     job
 }
 
-/// The export ends, cancelled as the engine reports it.
+/// The export ends, cancelled as the engine reports it to the next frame.
 pub(super) fn end_export(harness: &mut Harness<'_, Dialogged>, job: apertrust_engine::jobs::JobId) {
     let event = crate::testing::jobs::ended(job, apertrust_engine::jobs::State::Cancelled, None);
-    harness.state_mut().jobs.apply(&event);
+    harness.state().queue(event);
 }
 
 pub(super) fn asked_alerts(host: &FakeHost) -> usize {
@@ -1678,7 +1329,7 @@ pub(super) fn on_toolbar<'h>(
     harness: &'h Harness<'static, Bench>,
     label: &'h str,
 ) -> Option<egui_kittest::Node<'h>> {
-    let bar = harness.get_by_role(Role::Toolbar).rect();
+    let bar = toolbar(harness);
     (harness.query_all_by_label(label)).find(|node| bar.contains(node.rect().center()))
 }
 
@@ -1709,21 +1360,21 @@ pub(super) const SPOT_PICKER: PickerRef = PickerRef::Tool {
     picker: "spot",
 };
 
-/// The picker turned on as its button or Settings' from image area turns it on, shown
-/// at once, then a frame drawn.
+/// The picker turned on as its button or Settings' from image area turns it on
+/// ([`App::send_picker`]), shown at once, then a frame drawn.
 pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
-    let number = harness.state().commands.len() as u64 + 100;
-    harness
-        .state_mut()
-        .mirror
-        .pickers
-        .asked(number, Some((SPOT_PICKER, true)));
+    let ctx = harness.ctx.clone();
+    let bench = harness.state_mut();
+    let settings = bench.shell.tool_settings.of("temperature");
+    let on = PickerAction::On { area: true };
+    let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings);
+    bench.send_picker(command, &ctx);
     harness.run();
 }
 
 /// The `Off`s sent since the last look.
 pub(super) fn offs(harness: &mut Harness<'_, Bench>) -> usize {
-    let commands = std::mem::take(&mut harness.state_mut().commands);
+    let commands = harness.state_mut().take_commands();
     let off = Command::Picker(PickerCommand::Off);
     commands.iter().filter(|c| **c == off).count()
 }

@@ -47,6 +47,11 @@ struct Record {
 }
 
 impl Recorded {
+    /// The session for the app, a handle on this record.
+    pub(crate) fn link(&self) -> Box<dyn SessionLink> {
+        Box::new(self.clone())
+    }
+
     /// Answers each command sent from now on with `responder`.
     pub(crate) fn answer(&self, responder: impl FnMut(&Command, u64) -> Vec<Event> + 'static) {
         *self.0.responder.borrow_mut() = Some(Box::new(responder));

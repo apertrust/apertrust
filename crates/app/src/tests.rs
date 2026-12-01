@@ -25,13 +25,13 @@ use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
 };
-use crate::testing::platform::{Person, Stub};
+use crate::testing::platform::Standing;
+use crate::testing::session::Recorded;
 use crate::viewer::{
     area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
     photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
     whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
 };
-use crate::window::run_title_bar;
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{Event, Graphs, LibraryEvent, Mark, Photo};
@@ -42,17 +42,17 @@ use apertrust_ui::components::{
     BrowserEdgeAction, Margin, PhotoFrame, SaveState, Section, SliderRow, Toggle, ViewerBar,
 };
 use benches::{
-    ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, NOW, PHOTOS, SPOT,
-    SPOT_PICKER, Side, TestEdit, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
-    ask_export, ask_overwrite, asked_alerts, bench, bench_in, bench_with, closing, commanded,
-    covered, default_enabled, default_tools, dialogged, draws_no_photo, editing, editing_state,
-    effects_tab, empty_point, end_export, essentials, export_again, export_command,
-    exposure_slider, focused, focused_name, frame, graph_says_in, kept, kept_tab, menu_line,
-    menu_open, offs, on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_values, pointer,
-    press, press_action, processing, recording, right_click_at, run_frame, send_job,
-    set_in_settings, show_toolbar, shown_id, side, spot_on, start_export, thumbnail, titles,
-    tools_opened, tools_panel, tools_panel_in, turned, window, window_in, with_alerts,
-    with_drawn_alerts, zoomed_shell, zoomed_to,
+    ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
+    SPOT_PICKER, Side, Thumbnail, Window, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
+    asked_alerts, bench, bench_in, bench_with, closing, commanded, covered, default_enabled,
+    default_tools, dialogged, draws_no_photo, editing, editing_state, effects_tab, empty_point,
+    end_export, essentials, export_command, exported, exposure_slider, focused, focused_name,
+    frame, graph_says_in, kept, kept_tab, menu_line, menu_open, offs, on_toolbar,
+    one_tool_at_a_time, opened_on, oriented, photo_at, photo_values, pointer, press, press_action,
+    press_in_frame, processing, right_click_at, run_frame, set_in_settings, show_toolbar, shown_id,
+    side, spot_on, start_export, stopped, thumbnail, titles, toolbar, tools_opened, tools_panel,
+    tools_panel_in, turned, viewed_only, well, window, window_in, with_alerts, with_drawn_alerts,
+    zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
