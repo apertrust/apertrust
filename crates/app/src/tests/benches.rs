@@ -53,73 +53,6 @@ pub(super) fn set_in_settings(
     apply_settings(&[change], shell, keeper, ctx);
 }
 
-/// The library command that tells the session the photos at `paths` opened alone.
-pub(super) fn told_alone(paths: &[PathBuf]) -> Command {
-    Command::Library(LibraryCommand::Open(Source::Photos(paths.to_vec())))
-}
-
-/// The view a way in tells the session: Fit ([`fit_view`]).
-pub(super) fn fitted() -> Command {
-    Command::View(zoom::Zoomed::FIT.view())
-}
-
-/// A list of the commands sent, numbered from 1, and what sends to it.
-pub(super) fn sender(sent: &mut Vec<Command>) -> impl FnMut(Command) -> u64 + '_ {
-    |command| {
-        sent.push(command);
-        sent.len() as u64
-    }
-}
-
-/// The zoom of a route that fits it or keeps it, where the test looks at the rest:
-/// 100% off the middle.
-pub(super) fn any_zoom() -> zoom::Zoomed {
-    zoom::Zoomed {
-        scale: zoom::Scale::Factor(1.0),
-        centre: [0.3, 0.7],
-    }
-}
-
-pub(super) fn listed(open: u64, names: &[&str], done: bool) -> Event {
-    let cell = |name: &&str| apertrust_engine::session::library::Photo {
-        name: (*name).to_owned(),
-        size: 1,
-        modified: None,
-        edit: EditState::None,
-        rating: Default::default(),
-        fields: Default::default(),
-    };
-    let photos = names.iter().map(cell).collect();
-    Event::Library(LibraryEvent::Listed { open, photos, done })
-}
-
-pub(super) fn folder_opened(open: u64, folder: &Path) -> Event {
-    Event::Library(LibraryEvent::Opened {
-        open,
-        name: folder.file_name().unwrap().to_string_lossy().into_owned(),
-        folder: folder.to_owned(),
-    })
-}
-
-/// The folder `AT` open with `R0001176.DNG` active, opening as a click in the
-/// Browser opens it, its subfolders `New 1`, empty, and `Day 2`.
-pub(super) fn at_with_its_photo() -> (Mirror, Vec<Command>, Remembered, PathBuf) {
-    let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
-    let at = PathBuf::from("/photos/AT");
-    open_folder(at.clone(), &mut m, &mut sender(&mut sent));
-    m.apply(folder_opened(1, &at));
-    m.apply(listed(1, &["R0001175.DNG", "R0001176.DNG"], true));
-    open_listed(at.join("R0001176.DNG"), &mut m, &mut sender(&mut sent));
-    let mut remembered = Remembered::default();
-    remembered.remember(&m);
-    (m, sent, remembered, at)
-}
-
-/// The photo the Viewer shows, open or opening.
-pub(super) fn photo_shown(m: &Mirror) -> Option<&Path> {
-    m.photo.asked()
-}
-
 /// The zooms the tests of the zoom across photos carry or fit: each mode, and the
 /// menu's 50%, 100% and 200%, about the middle and off it.
 pub(super) const CARRIED: [zoom::Zoomed; 6] = [
@@ -199,22 +132,6 @@ pub(super) fn turned(
         (0, apertrust_engine::view::View::default()),
         (2400, 1600),
     );
-}
-
-/// What was open last: the root `/photos/Wedding`, with the folder of its tree and the
-/// photo given.
-pub(super) fn kept_last(folder: Option<&str>, photo: Option<&str>) -> recents::Last {
-    let root = PathBuf::from("/photos/Wedding");
-    recents::Last {
-        kind: recents::OpenKind::Folder,
-        folder: folder.map(|folder| root.join(folder)),
-        path: root,
-        photo: photo.map(str::to_owned),
-    }
-}
-
-pub(super) fn last(photo: Option<&str>) -> recents::Last {
-    kept_last(None, photo)
 }
 
 /// The Tools panel as the app draws it with a photo open, Exposure untouched in the
