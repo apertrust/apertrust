@@ -31,8 +31,8 @@ use crate::settings::Settings;
 use crate::tool_panel::utility::UtilityTool;
 use crate::tool_panel::{Change, Panels};
 use crate::{
-    App, Shell, alerts, controls_opening, dialog_host, export, find, history, info, layout,
-    library, metadata, scopes, selection, styles, tool_panel, view_only_words,
+    App, Shell, alerts, collections, controls_opening, dialog_host, export, find, history, info,
+    layout, metadata, scopes, selection, styles, tool_panel, view_only_words,
 };
 
 impl App {
@@ -70,7 +70,7 @@ impl App {
         ui.spacing_mut().item_spacing.y = 0.0;
         self.shell.announce(ui);
         let holds = |tool: &str| self.shell.shown_tab().is_some_and(|tab| tab.holds(tool));
-        let (collections, exporting) = (holds(library::ID), holds(export::ID));
+        let (collections, exporting) = (holds(collections::ID), holds(export::ID));
         let styling = holds(styles::tool::ID);
         // The styles are read as the tool first shows, and again after one is created,
         // copied, renamed or deleted, or the language changes: the built-ins whatever the
@@ -109,7 +109,7 @@ impl App {
         };
         let keys = self.shell.open_keys(ui.ctx());
         let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(ui.ctx())));
-        let mut library = library::Collections {
+        let mut library = collections::Collections {
             folder: &self.mirror.folder.folder,
             root: self.mirror.folder.root(),
             counts: self.mirror.folder.counts(),

@@ -55,6 +55,7 @@ mod actions;
 mod alerts;
 mod app;
 mod batch_notice;
+mod collections;
 mod cursors;
 mod customise;
 mod dialog_host;
@@ -76,7 +77,6 @@ mod instance;
 mod jobs;
 mod launch;
 mod layout;
-mod library;
 mod log_window;
 mod menus;
 mod metadata;
@@ -1348,7 +1348,7 @@ impl Shell {
             // Revealed as any tool is, in the first tab holding it, else in the Hidden tab
             // (decision 96): opened, scrolled to and the only section open there, Find
             // Tool…'s search, which would hide it, closed first.
-            Intent::ShowCollections => self.reveal(library::ID),
+            Intent::ShowCollections => self.reveal(collections::ID),
             Intent::ScaleUp | Intent::ScaleDown => {
                 let up = intent == Intent::ScaleUp;
                 ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));

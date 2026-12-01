@@ -35,8 +35,8 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
         format!("seen = [{seen}]\n[[tabs]]\nid = \"skin\"\n[order]\nskin = [\"exposure\"]\n");
     std::fs::write(folder.0.join("own.toml"), text).unwrap();
     let (workspace, _) = layout::Workspace::open(Some(&folder.0), "own");
-    assert_eq!(workspace.holding(library::ID), None);
-    assert!(workspace.hides(library::ID));
+    assert_eq!(workspace.holding(collections::ID), None);
+    assert!(workspace.hides(collections::ID));
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
     shell.open_workspace(workspace);
@@ -45,12 +45,12 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
     let collections = registry().action(ActionId::SHOW_COLLECTIONS).unwrap();
     assert!(collections.enabled(&state));
     // Closed, it is opened, and scrolled to as the Hidden tab shows, as any reveal.
-    shell.set_section_open(library::ID, false);
+    shell.set_section_open(collections::ID, false);
     shell.run(ActionId::SHOW_COLLECTIONS, &state, &ctx, &[]);
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("hidden"));
-    assert!(shell.shown_tab().unwrap().holds(library::ID));
+    assert!(shell.shown_tab().unwrap().holds(collections::ID));
     assert!(shell.collections_open().collections);
-    assert_eq!(shell.workspace.reveal, Some(library::ID));
+    assert_eq!(shell.workspace.reveal, Some(collections::ID));
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, Some(true));
@@ -353,8 +353,8 @@ fn photos_panel(height: f32) -> Harness<'static, Photos> {
                     others: export::Others::default(),
                     jobs: export::Jobs::default(),
                 });
-                let keys = library::Keys::default();
-                let mut collections = library::Collections {
+                let keys = collections::Keys::default();
+                let mut collections = collections::Collections {
                     folder: &folder::Folder::None,
                     root: None,
                     counts: &HashMap::new(),
@@ -434,7 +434,7 @@ fn photos_drawn(harness: &Harness<'_, Photos>) -> (egui::Rect, egui::Rect) {
 #[test]
 fn revealing_export_collapses_every_other_section_of_its_tab() {
     let mut harness = photos_panel(560.0);
-    let others = [library::ID, metadata::ID, styles::tool::ID];
+    let others = [collections::ID, metadata::ID, styles::tool::ID];
     for id in others {
         harness.state_mut().shell.set_section_open(id, true);
     }
@@ -449,7 +449,7 @@ fn revealing_export_collapses_every_other_section_of_its_tab() {
         assert_eq!(kept.sections.get(id), Some(&false), "{id}");
     }
     let pinned = shell.shown_tab().map(|tab| tab.pinned.clone());
-    assert_eq!(pinned, Some(vec![library::ID]));
+    assert_eq!(pinned, Some(vec![collections::ID]));
     let (collections, export) = photos_drawn(&harness);
     let band = 4.0;
     assert!(
@@ -469,7 +469,7 @@ fn revealing_collections_collapses_every_other_section_of_its_tab() {
     let others = [metadata::ID, styles::tool::ID, export::ID];
     {
         let shell = &mut harness.state_mut().shell;
-        shell.set_section_open(library::ID, false);
+        shell.set_section_open(collections::ID, false);
         for id in others {
             shell.set_section_open(id, true);
         }
@@ -485,9 +485,9 @@ fn revealing_collections_collapses_every_other_section_of_its_tab() {
     let shell = &harness.state().shell;
     assert_eq!(shell.workspace.reveal, None);
     assert_eq!(shell.workspace.panel_tab, PHOTOS);
-    assert!(shell.section_open(&library::declared().tool));
+    assert!(shell.section_open(&collections::declared().tool));
     let kept = shell.to_settings(&harness.ctx).edit;
-    assert_eq!(kept.sections.get(library::ID), Some(&true));
+    assert_eq!(kept.sections.get(collections::ID), Some(&true));
     for id in others {
         assert_eq!(kept.sections.get(id), Some(&false), "{id}");
     }
@@ -538,7 +538,7 @@ fn a_click_on_a_header_never_collapses_another_section() {
     harness.run_steps(4);
     let shell = &harness.state().shell;
     assert!(shell.section_open(&export::definition().tool));
-    assert!(shell.section_open(&library::declared().tool));
+    assert!(shell.section_open(&collections::declared().tool));
     assert!(shell.section_open(&metadata::definition().tool));
 }
 

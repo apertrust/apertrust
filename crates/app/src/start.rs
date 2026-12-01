@@ -46,8 +46,8 @@ use eframe::egui::{
     self, Align, Key, Layout, Modifiers, Rect, Sense, UiBuilder, accesskit::Role, pos2, vec2,
 };
 
+use crate::collections::{Missing, Recent};
 use crate::format::{home_relative, last_part};
-use crate::library::{Missing, Recent};
 
 /// The start window's size, in points: the wireframe's.
 pub const SIZE: egui::Vec2 = vec2(820.0, 520.0);
@@ -104,8 +104,8 @@ impl Asked {
     /// What it asks as Collections would ask it, which the app carries out as Collections':
     /// a recent opened as a way in, Open Folder…'s dialog, Locate… and Remove from the
     /// List; None for what is the window's own.
-    pub fn library(&self) -> Option<crate::library::Action> {
-        use crate::library::Action;
+    pub fn library(&self) -> Option<crate::collections::Action> {
+        use crate::collections::Action;
         match self {
             Asked::Open(path) => Some(Action::Open(path.clone())),
             Asked::OpenFolder => Some(Action::OpenFolder),
@@ -659,7 +659,7 @@ fn row(
     args.set("path", path);
     let about = match recent.missing {
         Some(missing) => {
-            args.set("why", crate::library::missing_words(&words, missing));
+            args.set("why", crate::collections::missing_words(&words, missing));
             words.text_with("start-recent-about-missing", Some(&args))
         }
         None => words.text_with("start-recent-about", Some(&args)),

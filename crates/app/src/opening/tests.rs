@@ -22,7 +22,7 @@ use crate::mirror::{Reaction, Shown};
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
 };
-use crate::{library, opened, shows_start};
+use crate::{collections, opened, shows_start};
 
 /// A photo opened by File › Open…, a drop or Open With from the folder already open, or
 /// from inside its tree, or elsewhere, opens alone all the same (decision 46): the
@@ -405,7 +405,10 @@ fn close_closes_the_photo_and_the_folder_and_shows_the_start_window() {
     assert_eq!(m.folder.folder, folder::Folder::None);
     // Collections' tree has no root after it.
     assert_eq!(m.folder.root(), None);
-    assert_eq!(library::Empty::of(&m.folder.folder), library::Empty::Start);
+    assert_eq!(
+        collections::Empty::of(&m.folder.folder),
+        collections::Empty::Start
+    );
     m.apply(Event::Values(crate::testing::mirror::report(1.0, 3)));
     assert_eq!(m.shown(), Shown::Nothing);
     assert!(matches!(m.photo, PhotoState::None));
@@ -451,8 +454,8 @@ fn a_folder_chosen_in_the_tree_shows_no_photo_of_the_folder_left() {
     remembered.restore(&mut m, &mut sender(&mut sent));
     assert_eq!(sent.len(), 5);
     assert_eq!(
-        library::Empty::of(&m.folder.folder),
-        library::Empty::NoRaws { subfolders: false }
+        collections::Empty::of(&m.folder.folder),
+        collections::Empty::NoRaws { subfolders: false }
     );
     assert_eq!(m.folder.root(), Some(at.as_path()));
     let kept = recents::Last {
@@ -482,8 +485,8 @@ fn a_folder_chosen_in_the_tree_shows_no_photo_of_the_folder_left() {
     assert_eq!(sent.len(), 7);
     assert_eq!(photo_shown(&m), None);
     assert_eq!(
-        library::Empty::of(&m.folder.folder),
-        library::Empty::NoneChosen
+        collections::Empty::of(&m.folder.folder),
+        collections::Empty::NoneChosen
     );
 }
 

@@ -826,7 +826,7 @@ fn a_tool_moved_away_is_no_longer_the_focused_one() {
     shell.run(ActionId::SECTION_PIN, &state, &ctx, &[]);
     assert_eq!(
         shell.workspace.shown.tab(photos).unwrap().pinned,
-        [library::ID]
+        [collections::ID]
     );
 }
 

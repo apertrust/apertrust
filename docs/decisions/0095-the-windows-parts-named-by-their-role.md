@@ -121,7 +121,7 @@ Every identifier that names a part's old name follows its new name; "panel" alon
 | `apertrust` (app) | `FromTopPanel`, `TOP_PANEL`, `fn top_panel` | `FromToolbar`, `TOOLBAR`, `fn toolbar` |
 | `apertrust` | `fn side_panel`, `fn central_panel`, `fn grid_panel`, `fn grid_edge` | `fn tools_panel`, `fn viewer`, `fn browser`, `fn browser_edge` |
 | `apertrust` | `settings::CentralPanel` | `settings::Viewer` |
-| `apertrust` | `library::Browse`, `fn toggle_browse`, `fn browse_open` | `library::Collections`, `fn toggle_collections`, `fn collections_open` |
+| `apertrust` | `library::Browse`, `fn toggle_browse`, `fn browse_open` | `collections::Collections`, `fn toggle_collections`, `fn collections_open` |
 | `apertrust` | `actions::SHOW_BROWSE`, `actions::GRID_POSITION` | `actions::SHOW_COLLECTIONS`, `actions::BROWSER_POSITION` |
 
 - **Tests and snapshots** that name a part follow it: `the_grid_panel_draws_only_what_is_visible` becomes `the_browser_draws_only_what_is_visible`, the snapshot `grid-panel-left` `browser-left`.

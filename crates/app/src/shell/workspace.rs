@@ -33,7 +33,7 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, declaration, dialog_host, export, find, layout, library, menus,
+    Shell, actions, collections, cursors, declaration, dialog_host, export, find, layout, menus,
     pickers, tool_panel, zoom,
 };
 
@@ -909,21 +909,25 @@ impl Shell {
     }
 
     /// Whether Collections and its Folders are open, as the user left them.
-    pub(crate) fn collections_open(&self) -> library::Open {
-        library::Open {
-            collections: self.section_open(&library::declared().tool),
-            folders: self.group_open_or(library::ID, library::FOLDERS, library::FOLDERS_OPEN),
+    pub(crate) fn collections_open(&self) -> collections::Open {
+        collections::Open {
+            collections: self.section_open(&collections::declared().tool),
+            folders: self.group_open_or(
+                collections::ID,
+                collections::FOLDERS,
+                collections::FOLDERS_OPEN,
+            ),
         }
     }
 
     /// Opens or closes Collections, or its Folders, as Collections' header or the Folders'
-    /// row asked (`library::Action::Toggle`, `ToggleFolders`), for this run and the next.
+    /// row asked (`collections::Action::Toggle`, `ToggleFolders`), for this run and the next.
     pub(crate) fn toggle_collections(&mut self, folders: bool) {
         let open = self.collections_open();
         if folders {
-            self.set_group_open(library::ID, library::FOLDERS, !open.folders);
+            self.set_group_open(collections::ID, collections::FOLDERS, !open.folders);
         } else {
-            self.set_section_open(library::ID, !open.collections);
+            self.set_section_open(collections::ID, !open.collections);
         }
     }
 

@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::library::Action;
+use crate::collections::Action;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;

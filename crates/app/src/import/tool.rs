@@ -64,8 +64,8 @@ use eframe::egui;
 
 use super::source::Places;
 use super::{Source, common, problem_words};
+use crate::collections::{Missing, missing_words};
 use crate::format::{file_name, home_relative, last_part};
-use crate::library::{Missing, missing_words};
 use crate::tool_panel::utility::{self, Context, UtilityTool};
 
 /// What the tool asks the sheet for, beyond its settings.

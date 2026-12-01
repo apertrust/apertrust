@@ -30,7 +30,7 @@ use eframe::egui;
 
 use super::Ask;
 use crate::settings::{self, Settings};
-use crate::{Shell, dialog_host, export, import, jobs, library, task};
+use crate::{Shell, collections, dialog_host, export, import, jobs, task};
 
 /// Import's state as the shell keeps it (decisions 85, 113 and 114): where its window
 /// opens and how it was left, its settings, the card in and what the app does as one
@@ -112,10 +112,10 @@ impl Shell {
             .map(|recent| import::tool::Recent {
                 path: recent.path.to_owned(),
                 failed: match recent.missing {
-                    Some(library::Missing::Failed(why)) => Some(why.to_owned()),
+                    Some(collections::Missing::Failed(why)) => Some(why.to_owned()),
                     _ => None,
                 },
-                gone: recent.missing == Some(library::Missing::Gone),
+                gone: recent.missing == Some(collections::Missing::Gone),
             })
             .collect();
         let marked = self

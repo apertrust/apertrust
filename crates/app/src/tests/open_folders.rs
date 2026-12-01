@@ -188,8 +188,8 @@ fn a_folder_opened_joins_the_recents_and_a_missing_one_says_why() {
         .missing
         .insert(a.clone(), "refused".to_owned());
     shell.recents.mark(recents::OpenKind::Folder, &a, false);
-    let failed = Some(format!("{:?}", library::Missing::Failed("refused")));
-    let gone = Some(format!("{:?}", library::Missing::Gone));
+    let failed = Some(format!("{:?}", collections::Missing::Failed("refused")));
+    let gone = Some(format!("{:?}", collections::Missing::Gone));
     assert_eq!(shown(&shell), [(a.clone(), failed), (b, gone)]);
     // Opened again, it is neither.
     shell.remember_folder(a.clone());
@@ -299,8 +299,8 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
             |ui, shell: &mut Shell| {
-                let keys = library::Keys::default();
-                let mut collections = library::Collections {
+                let keys = collections::Keys::default();
+                let mut collections = collections::Collections {
                     folder: &folder::Folder::None,
                     root: None,
                     counts: &HashMap::new(),
@@ -340,8 +340,8 @@ fn a_click_on_folders_closes_it_and_keeps_it_closed() {
                 });
                 for action in actions {
                     match action {
-                        library::Action::Toggle => shell.toggle_collections(false),
-                        library::Action::ToggleFolders => shell.toggle_collections(true),
+                        collections::Action::Toggle => shell.toggle_collections(false),
+                        collections::Action::ToggleFolders => shell.toggle_collections(true),
                         other => panic!("{other:?}"),
                     }
                 }

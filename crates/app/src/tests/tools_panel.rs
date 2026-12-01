@@ -34,7 +34,7 @@ fn the_default_workspace_s_tabs_are_where_the_tests_choose_them() {
     assert_eq!(workspace.position("photos"), Some(PHOTOS));
     assert_eq!(workspace.position("adjust"), Some(ADJUST));
     assert_eq!(workspace.position("history"), Some(HISTORY));
-    assert_eq!(workspace.holding(library::ID), Some(COLLECTIONS));
+    assert_eq!(workspace.holding(collections::ID), Some(COLLECTIONS));
     assert_eq!(workspace.opening(), ADJUST);
     assert_eq!(workspace.tabs().len(), HISTORY + 1);
 }
@@ -83,7 +83,7 @@ fn a_section_starts_as_declared_and_a_kept_state_wins_both_ways() {
     let exposure = &apertrust_tools::processing::exposure::Exposure
         .definition()
         .tool;
-    let (collections, scopes) = (&library::declared().tool, &scopes::declared().tool);
+    let (collections, scopes) = (&collections::declared().tool, &scopes::declared().tool);
     let (history, export) = (&history::declared().tool, &export::definition().tool);
     let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     let at_first = |shell: &Shell| {

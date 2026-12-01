@@ -34,9 +34,9 @@ use eframe::egui::{self, os::OperatingSystem};
 use crate::actions::{ActionId, Bound, State};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::{
-    App, Opened, STATUS_FOR, ZOOM_MENU, batch_notice, context_popup, cursors, exposure, fade,
-    file_name, fit_scaled, library, menus, photo_stop, pickers, picture_rect, rating, same_place,
-    selection, view_only_notice, viewport, zoom,
+    App, Opened, STATUS_FOR, ZOOM_MENU, batch_notice, collections, context_popup, cursors,
+    exposure, fade, file_name, fit_scaled, menus, photo_stop, pickers, picture_rect, rating,
+    same_place, selection, view_only_notice, viewport, zoom,
 };
 
 impl App {
@@ -413,7 +413,7 @@ impl App {
         ui: &mut egui::Ui,
         at: &PhotoSlot,
         drawn: &Drawn,
-    ) -> Vec<library::Action> {
+    ) -> Vec<collections::Action> {
         let PhotoSlot {
             slot, block, open, ..
         } = *at;
@@ -498,8 +498,8 @@ impl App {
         let mut asked = Vec::new();
         if matches!(self.mirror.photo, PhotoState::None) {
             let keys = self.shell.open_keys(ui.ctx());
-            let what = library::Empty::of(&self.mirror.folder.folder);
-            asked = library::empty_state(ui, slot, what, &keys);
+            let what = collections::Empty::of(&self.mirror.folder.folder);
+            asked = collections::empty_state(ui, slot, what, &keys);
         }
         if let (PhotoState::Open(photo), Some(placed)) = (&self.mirror.photo, placed) {
             let words = translator(ui.ctx());

@@ -30,7 +30,7 @@ use crate::actions::{ActionId, State};
 use crate::mirror::Mirror;
 use crate::opening::stay_closed;
 use crate::{
-    App, Opened, actions, context_popup, folder, library, menus, rating, selection, thumbnails,
+    App, Opened, actions, collections, context_popup, folder, menus, rating, selection, thumbnails,
 };
 
 impl App {
@@ -61,7 +61,7 @@ impl App {
                 _ => None,
             };
             let active = mirror.folder.active_shown();
-            let empty = library::Empty::of(&mirror.folder.folder);
+            let empty = collections::Empty::of(&mirror.folder.folder);
             let (says, hint) = (empty.browser_says(ui.ctx()), empty.browser_hint(ui.ctx()));
             let photos = mirror.folder.photos();
             let order = mirror.folder.order();

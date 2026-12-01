@@ -28,7 +28,7 @@ use eframe::egui;
 
 use crate::actions::ActionId;
 use crate::opening::{recent_states, told_apart};
-use crate::{Shell, library, menus, recents};
+use crate::{Shell, collections, menus, recents};
 
 /// Collections' state as the shell keeps it for the run (decision 46): whether it was
 /// shown, the folders opened or closed in its tree, and the recent folders it and Open
@@ -95,7 +95,7 @@ impl Shell {
     /// The recent folders, each with why it cannot be opened, if it cannot: its opening
     /// failed this run, or the recents' check found it gone. Nothing is asked of the disk as
     /// the list is drawn: a share can be slow, and the interface never waits for one.
-    pub(crate) fn recent_folders(&self) -> Vec<library::Recent<'_>> {
+    pub(crate) fn recent_folders(&self) -> Vec<collections::Recent<'_>> {
         let folders = self.recents.entries();
         folders
             .filter(|entry| entry.kind == recents::OpenKind::Folder)
@@ -105,12 +105,12 @@ impl Shell {
                     .collections
                     .missing
                     .get(path)
-                    .map(|why| library::Missing::Failed(why));
+                    .map(|why| collections::Missing::Failed(why));
                 let gone = self.recents.missing(entry.kind, path);
-                library::Recent {
+                collections::Recent {
                     kind: entry.kind,
                     path,
-                    missing: failed.or(gone.then_some(library::Missing::Gone)),
+                    missing: failed.or(gone.then_some(collections::Missing::Gone)),
                 }
             })
             .collect()
@@ -140,7 +140,9 @@ impl Shell {
                 let words = recent.kind.label(&tr, &name);
                 let path = recent.path.display().to_string();
                 let tip = match recent.missing {
-                    Some(missing) => format!("{}\n{path}", library::missing_words(&tr, missing)),
+                    Some(missing) => {
+                        format!("{}\n{path}", collections::missing_words(&tr, missing))
+                    }
                     None => path,
                 };
                 let path = recent.path.to_owned();
@@ -164,10 +166,10 @@ impl Shell {
     }
 
     /// The keys that open a folder and a raw, as the platform writes them.
-    pub(crate) fn open_keys(&self, ctx: &egui::Context) -> library::Keys {
+    pub(crate) fn open_keys(&self, ctx: &egui::Context) -> collections::Keys {
         let words = translator(ctx);
         let os = ctx.os();
-        library::Keys {
+        collections::Keys {
             folder: self.keymap.tip(ActionId::OPEN_FOLDER, os, &words),
             files: self.keymap.tip(ActionId::OPEN, os, &words),
             import: self.keymap.tip(ActionId::IMPORT, os, &words),

@@ -31,7 +31,7 @@ use crate::opening::{
     open_alone, open_destination,
 };
 use crate::shell::Ask;
-use crate::{App, alerts, library, reveal};
+use crate::{App, alerts, collections, reveal};
 
 impl App {
     /// Opens the photos at `paths` alone, together, the first active ([`open_alone`]).
@@ -137,44 +137,46 @@ impl App {
     /// Collections' header, its Folders' row and the tree's folders open or close them, the
     /// file manager is started, and a missing recent is taken out of the recents or
     /// located.
-    pub(crate) fn carry_out(&mut self, actions: Vec<library::Action>, ctx: &egui::Context) {
+    pub(crate) fn carry_out(&mut self, actions: Vec<collections::Action>, ctx: &egui::Context) {
         let mut repaint = false;
         for action in actions {
             // An ask comes each frame a folder waits for its listing, and needs no frame.
-            repaint |= !matches!(action, library::Action::Ask(_));
+            repaint |= !matches!(action, collections::Action::Ask(_));
             match action {
-                library::Action::OpenFolder => self.shell.ask(Ask::OpenFolder),
-                library::Action::Import => self.run_actions([ActionId::IMPORT], ctx, &[]),
-                library::Action::OpenFiles => self.shell.ask(Ask::Open),
+                collections::Action::OpenFolder => self.shell.ask(Ask::OpenFolder),
+                collections::Action::Import => self.run_actions([ActionId::IMPORT], ctx, &[]),
+                collections::Action::OpenFiles => self.shell.ask(Ask::Open),
                 // A field's draft goes to its photos before another folder leaves them.
-                library::Action::Open(path) => {
+                collections::Action::Open(path) => {
                     self.send_drafts(ctx);
                     self.open_folder(path);
                 }
-                library::Action::Choose(path) => {
+                collections::Action::Choose(path) => {
                     self.send_drafts(ctx);
                     self.choose_folder(path);
                 }
-                library::Action::Toggle => self.shell.toggle_collections(false),
-                library::Action::ToggleFolders => self.shell.toggle_collections(true),
-                library::Action::ToggleTree(path) => {
+                collections::Action::Toggle => self.shell.toggle_collections(false),
+                collections::Action::ToggleFolders => self.shell.toggle_collections(true),
+                collections::Action::ToggleTree(path) => {
                     let root = self.mirror.folder.root() == Some(path.as_path());
                     self.shell.toggle_tree(&path, root);
                 }
                 // Asked while the tree is drawn, sent once an open.
-                library::Action::Ask(folder) => {
+                collections::Action::Ask(folder) => {
                     if self.mirror.folder.ask_inside(&folder) {
                         let command = LibraryCommand::Subfolders { folder };
                         self.session.send(Command::Library(command));
                     }
                 }
-                library::Action::Retry(folder) => self.mirror.folder.forget_inside(&folder),
-                library::Action::Reveal(path) => reveal::reveal(&reveal::Reveal::Folder(path)),
-                library::Action::ShowInFolder(path) => reveal::reveal(&reveal::Reveal::File(path)),
-                library::Action::Remove(path) => self.shell.forget_recent(&path),
-                library::Action::Locate(path) => self.shell.ask(Ask::Locate(path)),
+                collections::Action::Retry(folder) => self.mirror.folder.forget_inside(&folder),
+                collections::Action::Reveal(path) => reveal::reveal(&reveal::Reveal::Folder(path)),
+                collections::Action::ShowInFolder(path) => {
+                    reveal::reveal(&reveal::Reveal::File(path))
+                }
+                collections::Action::Remove(path) => self.shell.forget_recent(&path),
+                collections::Action::Locate(path) => self.shell.ask(Ask::Locate(path)),
                 // Open Recent's Clear Menu, run as its item runs, on the list as it stands.
-                library::Action::ClearRecents => {
+                collections::Action::ClearRecents => {
                     self.shell.show_recents(ctx);
                     let state = self.state(ctx);
                     self.shell.run(ActionId::CLEAR_RECENT, &state, ctx, &[]);

@@ -38,7 +38,7 @@ use crate::actions::ActionId;
 use crate::presets;
 use crate::tool_panel::Change;
 use crate::tool_panel::header::{Head, Pressed};
-use crate::{export, library, styles};
+use crate::{collections, export, styles};
 
 /// What the utilities of the tab shown asked the app for this frame (decision 93): each
 /// utility's header and rows into one value, which the app carries out once the Tools
@@ -73,7 +73,7 @@ pub struct Asked {
 pub enum Request {
     /// Collections' action, its header's own items among them, and the Metadata tool's Show
     /// in Folder, carried out as Collections' are.
-    Collections(library::Action),
+    Collections(collections::Action),
     /// The Styles tool's, its header's own items among them.
     Styles(styles::tool::Action),
     /// The Metadata tool's Clear Metadata Fields…: its alert first.
