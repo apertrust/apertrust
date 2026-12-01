@@ -15,7 +15,7 @@
 
 [[file]]
 path = "crates/app/src/main.rs"
-reason = "impl App, about 3,200 lines, to spread over modules by concept by #966, as #889 did impl Shell"
+reason = "The frame and the start, App's other methods being in app/ and Shell's in shell/: main, App and Shell with their frame methods (App's new, with, state, run_actions, start_frame and finish_frame, eframe's ui and logic with logic's steps; Shell's new, listing, to_settings, state, run, apply, look and follow), the view's sync and the helpers the frame and the Viewer share"
 
 # Structs.
 

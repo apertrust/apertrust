@@ -60,7 +60,7 @@ impl App {
     /// they are drawn. Returns the action of the tab clicked.
     #[expect(
         clippy::too_many_lines,
-        reason = "the tab bar and its sections, drawn then applied in egui's order; #889 moves it into shell/workspace.rs"
+        reason = "the tab bar and its sections, drawn then applied in egui's order"
     )]
     pub(crate) fn tools_panel(&mut self, ui: &mut egui::Ui, peek: bool) -> Option<ActionId> {
         let state = self.state_in_window(ui.ctx());
