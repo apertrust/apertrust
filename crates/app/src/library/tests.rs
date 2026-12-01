@@ -40,7 +40,7 @@ fn drawn(ui: &mut egui::Ui, collections: &mut Collections<'_>) -> Vec<Action> {
     let mut asked = Asked::default();
     let layout = Head::default();
     PanelTool::draw(collections, ui, &mut cx, head, layout, false, &mut asked);
-    asked.collections
+    crate::testing::collections(asked.requests)
 }
 use crate::folder::Listing;
 

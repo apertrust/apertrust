@@ -3187,80 +3187,79 @@ impl App {
         self.shell.styles.listed = None;
     }
 
-    /// What the Styles tool asked for (decision 106; `styles::tool`): a style applied to the
-    /// active photo as `styles.mode` says, the Viewer saying what of it was left out; a
-    /// style applied cleared; Rename Style…'s and Copy to Custom Styles…'s dialogs, each
-    /// refusing a name a style holds, built in or the person's; Delete Style…'s alert; a
-    /// folder of the tree opened or closed; Find style's text; and the mode.
-    fn styles_asked(&mut self, actions: Vec<styles::tool::Action>, ctx: &egui::Context) {
+    /// What the Styles tool asked for, `action` (decision 106; `styles::tool`): a style
+    /// applied to the active photo as `styles.mode` says, the Viewer saying what of it was
+    /// left out; a style applied cleared; Rename Style…'s and Copy to Custom Styles…'s
+    /// dialogs, each refusing a name a style holds, built in or the person's; Delete
+    /// Style…'s alert; a folder of the tree opened or closed; Find style's text; and the
+    /// mode.
+    fn styles_asked(&mut self, action: styles::tool::Action, ctx: &egui::Context) {
         use styles::tool::Action;
-        for action in actions {
-            match action {
-                // Not while the photo takes no edit yet, opening, or none at all; with
-                // several selected, a view-only active photo is skipped by the batch.
-                Action::Apply(_)
-                    if self.mirror.selection_pending()
-                        || !self.mirror.takes_edits()
-                            && !(self.mirror.takes_batches()
-                                && selection::batched(&self.mirror).len() > 1) => {}
-                Action::Clear { .. } if !self.mirror.takes_edits() => {}
-                Action::Apply(file) => {
-                    let Some(style) = self.listed_style(&file).cloned() else {
-                        continue;
-                    };
-                    let (mode, applied) = (self.shell.style_mode, &self.mirror.values.styles);
-                    if let Some(mut command) = styles::tool::apply(&style, mode, applied) {
-                        // Every selected photo, as one batch (decision 109).
-                        if let Command::ApplyStyle { photos, .. } = &mut command {
-                            *photos = selection::batched(&self.mirror);
-                        }
-                        self.send_edit(command);
-                        if let Some(said) = styles::tool::left_out(&style, &translator(ctx)) {
-                            self.status = Some((said, ctx.input(|i| i.time)));
-                        }
+        match action {
+            // Not while the photo takes no edit yet, opening, or none at all; with
+            // several selected, a view-only active photo is skipped by the batch.
+            Action::Apply(_)
+                if self.mirror.selection_pending()
+                    || !self.mirror.takes_edits()
+                        && !(self.mirror.takes_batches()
+                            && selection::batched(&self.mirror).len() > 1) => {}
+            Action::Clear { .. } if !self.mirror.takes_edits() => {}
+            Action::Apply(file) => {
+                let Some(style) = self.listed_style(&file).cloned() else {
+                    return;
+                };
+                let (mode, applied) = (self.shell.style_mode, &self.mirror.values.styles);
+                if let Some(mut command) = styles::tool::apply(&style, mode, applied) {
+                    // Every selected photo, as one batch (decision 109).
+                    if let Command::ApplyStyle { photos, .. } = &mut command {
+                        *photos = selection::batched(&self.mirror);
+                    }
+                    self.send_edit(command);
+                    if let Some(said) = styles::tool::left_out(&style, &translator(ctx)) {
+                        self.status = Some((said, ctx.input(|i| i.time)));
                     }
                 }
-                Action::Clear { name, file } => {
-                    self.send_edit(styles::tool::clear(&name, &file));
-                }
-                Action::Rename(ref file) | Action::Copy(ref file) => {
-                    let Some(folder) = self.shell.presets.styles() else {
-                        continue;
-                    };
-                    let Some(name) = self.listed_style(file).map(|style| style.name.clone()) else {
-                        continue;
-                    };
-                    let words = translator(ctx);
-                    let refused = styles::refused(&folder, &words);
-                    let file = file.clone();
-                    let dialog = match action {
-                        Action::Copy(_) => styles::RenameDialog::copy(name, file, refused, &words),
-                        _ => styles::RenameDialog::new(name, file, refused),
-                    };
-                    self.dialogs.open(presets::Sheet(dialog), None, ctx);
-                }
-                Action::Delete(file) => {
-                    let Some(style) = self.listed_style(&file) else {
-                        continue;
-                    };
-                    let request = alerts::delete_request(ctx, &style.name, "style");
-                    let purpose = alerts::Purpose::DeletePreset;
-                    let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
-                    if asked == dialog_host::Ask::Shown {
-                        self.preset_asked = Some(presets::Confirming::Style { file });
-                    }
-                }
-                Action::Toggle(path) => {
-                    let open = &mut self.shell.styles.open;
-                    if !open.remove(&path) {
-                        open.insert(path);
-                    }
-                }
-                Action::Find(text) => self.shell.styles.find = text,
-                Action::Mode(mode) => self.shell.style_mode = mode,
             }
-            ctx.request_repaint();
+            Action::Clear { name, file } => {
+                self.send_edit(styles::tool::clear(&name, &file));
+            }
+            Action::Rename(ref file) | Action::Copy(ref file) => {
+                let Some(folder) = self.shell.presets.styles() else {
+                    return;
+                };
+                let Some(name) = self.listed_style(file).map(|style| style.name.clone()) else {
+                    return;
+                };
+                let words = translator(ctx);
+                let refused = styles::refused(&folder, &words);
+                let file = file.clone();
+                let dialog = match action {
+                    Action::Copy(_) => styles::RenameDialog::copy(name, file, refused, &words),
+                    _ => styles::RenameDialog::new(name, file, refused),
+                };
+                self.dialogs.open(presets::Sheet(dialog), None, ctx);
+            }
+            Action::Delete(file) => {
+                let Some(style) = self.listed_style(&file) else {
+                    return;
+                };
+                let request = alerts::delete_request(ctx, &style.name, "style");
+                let purpose = alerts::Purpose::DeletePreset;
+                let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+                if asked == dialog_host::Ask::Shown {
+                    self.preset_asked = Some(presets::Confirming::Style { file });
+                }
+            }
+            Action::Toggle(path) => {
+                let open = &mut self.shell.styles.open;
+                if !open.remove(&path) {
+                    open.insert(path);
+                }
+            }
+            Action::Find(text) => self.shell.styles.find = text,
+            Action::Mode(mode) => self.shell.style_mode = mode,
         }
+        ctx.request_repaint();
     }
 
     /// The style the Styles tool lists in `file` ([`styles::tool::Listed::file`]).
@@ -4035,25 +4034,14 @@ impl App {
         for tool in asked.toggled {
             self.shell.toggle_section(tool, false);
         }
-        if asked.export_summary {
-            let open = self
-                .shell
-                .group_open_or(export::ID, export::SUMMARY, export::SUMMARY_OPEN);
-            self.shell
-                .set_group_open(export::ID, export::SUMMARY, !open);
+        for (tool, group, open) in asked.groups {
+            self.shell.set_group_open(tool, group, open);
         }
-        self.carry_out(asked.collections, ui.ctx());
+        for request in asked.requests {
+            self.utility_asked(request, ui.ctx());
+        }
         if let Some(text) = asked.copied {
             ui.ctx().copy_text(text);
-        }
-        // Clear Metadata Fields…: its alert first, with the count (decision 110).
-        if asked.clear_metadata
-            && let Some(count) = self.metadata.ask_clear(&self.mirror)
-        {
-            let request = alerts::clear_metadata_request(ui.ctx(), count);
-            let purpose = alerts::Purpose::ClearMetadata;
-            self.alerts
-                .ask(&mut self.dialogs, purpose, &request, ui.ctx());
         }
         // Show in Metadata: the Metadata tool opened in its tab, as Add Tool ▸ shows a tool.
         if let Some(tool) = asked.reveal {
@@ -4065,23 +4053,19 @@ impl App {
         // Several photos' summary, asked as the selection changes while the tool is shown
         // and open, its rows showing "…" if it has not come in 150 ms.
         let open = self.shell.section_open(&metadata::definition().tool);
-        if let Some(command) = self
-            .metadata
-            .ask(asked.metadata_drawn && open, &self.mirror)
-        {
+        let drawn = self.metadata.take_drawn();
+        if let Some(command) = self.metadata.ask(drawn && open, &self.mirror) {
             let number = self.session.send(command);
             self.metadata.sent(number);
         }
         if let Some(wait) = self.metadata.until_dotted() {
             ui.ctx().request_repaint_after(wait);
         }
-        self.styles_asked(asked.styles, ui.ctx());
-        let exported = asked.export.is_some();
-        self.export(asked.export.unwrap_or_default(), ui.ctx());
         self.run_actions(asked.run, ui.ctx(), &[]);
         // The preview is the tool's feedback: asked while it is open and shown.
         let open = self.shell.section_open(&export::definition().tool);
-        self.preview_export(exported && open);
+        let drawn = self.export.tool.take_drawn();
+        self.preview_export(drawn && open);
         let asked = self
             .shell
             .history_asked(tab.pressed, &tab.history, ui.ctx());
@@ -4094,6 +4078,32 @@ impl App {
         }
         self.shell.layout_asked(&state, ui.ctx());
         asked.or(tab_clicked)
+    }
+
+    /// Carries out what a utility of the Tools panel asked that only the app can, `request`
+    /// (decision 93): Collections' actions and the Metadata tool's Show in Folder, the
+    /// Styles tool's, Clear Metadata Fields…' alert, and Export's.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each utility's request carried out here by name (decision 119)"
+    )]
+    fn utility_asked(&mut self, request: tool_panel::utility::Request, ctx: &egui::Context) {
+        match request {
+            tool_panel::utility::Request::Collections(action) => self.carry_out(vec![action], ctx),
+            tool_panel::utility::Request::Styles(action) => self.styles_asked(action, ctx),
+            tool_panel::utility::Request::ClearMetadata => self.ask_clear_metadata(ctx),
+            tool_panel::utility::Request::Export(asked) => self.export(asked, ctx),
+        }
+    }
+
+    /// Clear Metadata Fields…: its alert first, with the count (decision 110), where it
+    /// clears something.
+    fn ask_clear_metadata(&mut self, ctx: &egui::Context) {
+        if let Some(count) = self.metadata.ask_clear(&self.mirror) {
+            let request = alerts::clear_metadata_request(ctx, count);
+            let purpose = alerts::Purpose::ClearMetadata;
+            self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+        }
     }
 
     /// What the Export tool is told each frame: its groups as the shell keeps them, the

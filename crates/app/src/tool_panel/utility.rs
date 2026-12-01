@@ -39,7 +39,7 @@
 
 mod panel;
 
-pub use panel::{Asked, PanelTool, own_first, panel, pressed, route_settings};
+pub use panel::{Asked, PanelTool, Request, own_first, panel, pressed, route_settings};
 
 use std::cell::RefCell;
 use std::path::Path;

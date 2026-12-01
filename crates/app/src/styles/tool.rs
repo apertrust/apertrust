@@ -56,7 +56,7 @@ use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
 use crate::tool_panel::header::Pressed;
-use crate::tool_panel::utility::{self, Asked, Context, UtilityTool};
+use crate::tool_panel::utility::{self, Asked, Context, Request, UtilityTool};
 use crate::tree_row::{LEVEL_INDENT, TreeRow};
 
 /// The tool's id, and its declaration's.
@@ -375,13 +375,16 @@ impl UtilityTool for StylesTool<'_> {
     /// Mode ▸'s options choose the mode.
     fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
         match pressed {
-            Pressed::Own(_) => out.styles.extend(self::pressed(&pressed)),
+            Pressed::Own(_) => out
+                .requests
+                .extend(self::pressed(&pressed).map(Request::Styles)),
             pressed => utility::pressed(&declared().tool, pressed, out),
         }
     }
 
     fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
-        out.styles.extend(actions);
+        out.requests
+            .extend(actions.into_iter().map(Request::Styles));
     }
 
     fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Action> {

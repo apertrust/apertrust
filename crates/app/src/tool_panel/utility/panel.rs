@@ -22,7 +22,8 @@
 //!   `UtilityTool` being one: the frame holds the tab's utilities as a list of them, and
 //!   the app reaches the presets of those it holds through it.
 //! - **[`Asked`]** is what the utilities drawn asked the app for this frame, one value for
-//!   them all, which the app carries out once the Tools panel is drawn.
+//!   them all, which the app carries out once the Tools panel is drawn: what every utility
+//!   may ask, and each [`Request`] only the app can carry out.
 //! - **[`panel`]** draws a utility's section and takes what it asked for into `Asked`, as
 //!   [`UtilityTool::panel`] does unless the utility draws its own, as Export does.
 
@@ -58,20 +59,28 @@ pub struct Asked {
     pub copied: Option<String>,
     /// The tool an item of ⋯ shows in its tab, as the Info tool's Show in Metadata.
     pub reveal: Option<&'static str>,
-    /// What Collections and the Metadata tool asked for, Collections' header's own items
-    /// among it.
-    pub collections: Vec<library::Action>,
-    /// What the Styles tool asked for, its header's own items among it.
-    pub styles: Vec<styles::tool::Action>,
-    /// Whether the Metadata tool's Clear Metadata Fields… was chosen.
-    pub clear_metadata: bool,
-    /// Whether the Metadata tool was drawn, which asks for several photos' summary.
-    pub metadata_drawn: bool,
-    /// Export's, where it was drawn: the settings changed, Export pressed and the folder
-    /// button's.
-    pub export: Option<export::Asked>,
-    /// Whether Export's Summary row was pressed: open it, or close it.
-    pub export_summary: bool,
+    /// A group a utility draws itself, not one of its page's, opened or closed: kept by the
+    /// shell as `(tool, group, open)` says, as Export's Summary, open at first.
+    pub groups: Vec<(&'static str, &'static str, bool)>,
+    /// What each utility asked that only the app can carry out, in the order asked.
+    pub requests: Vec<Request>,
+}
+
+/// What a utility asked of the app that only the app can carry out, with its session, its
+/// dialogs, its mirror or the shell's state (decision 93): one kind for each utility that
+/// asks, which `App::utility_asked` carries out.
+#[derive(Debug)]
+pub enum Request {
+    /// Collections' action, its header's own items among them, and the Metadata tool's Show
+    /// in Folder, carried out as Collections' are.
+    Collections(library::Action),
+    /// The Styles tool's, its header's own items among them.
+    Styles(styles::tool::Action),
+    /// The Metadata tool's Clear Metadata Fields…: its alert first.
+    ClearMetadata,
+    /// Export's, each frame it is drawn: the settings changed, Export pressed and the
+    /// folder button's.
+    Export(export::Asked),
 }
 
 /// A utility as the Tools panel draws it, whatever its custom rows ask for, and as the app
