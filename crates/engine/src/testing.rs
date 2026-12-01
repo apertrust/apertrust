@@ -15,10 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What the engine's tests share across its modules (decision 119): [`Hold`], which holds a
-//! job's step until the test lets it go.
+//! job's step until the test lets it go, and a photo's folder of a test's own, [`scratch`]
+//! and [`remove`].
 
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// Holds the first step of an export's render, on the engine thread, as a long step
 /// would: it tells the test it has begun, then waits for the test's permit, or for the
@@ -119,6 +123,32 @@ impl Hold {
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => return true,
             }
+        }
+    }
+}
+
+/// A photo's path in a folder of the test's own, emptied first.
+pub fn scratch(name: &str) -> PathBuf {
+    let directory =
+        std::env::temp_dir().join(format!("apertrust-session-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    directory.join("synthetic.ARW")
+}
+
+/// Removes `path`'s folder, trying again for a while should a write still under way,
+/// the edit writer's temporary file beside the edit, land in it meanwhile.
+pub fn remove(path: &Path) {
+    let folder = path.parent().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match std::fs::remove_dir_all(folder) {
+            Ok(()) => return,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+            Err(_) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => panic!("removing {}: {error}", folder.display()),
         }
     }
 }
