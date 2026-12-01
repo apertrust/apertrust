@@ -600,16 +600,8 @@ struct Opening {
 struct Open {
     /// The edit's file beside the photo, and what is still to write of it.
     sidecar: save::Sidecar,
-    thumbnail_hash: Option<[u8; 32]>,
-    thumbnail_saved_at: Option<Instant>,
-    thumbnail_through: Option<u64>,
-    /// Whether the edit it opened with renders as a photo with no edit does, told as it
-    /// goes live, until a change is handed over to be written: while it is, its thumbnail
-    /// is due [`thumbnail::rendered::UNEDITED_SETTLE`] after its first live frame
-    /// published (`shown_at`), none before, and none is made as it leaves.
-    unedited: bool,
-    /// When its first live frame was published, once the viewport's size is known.
-    shown_at: Option<Instant>,
+    /// Its rendered thumbnail: the saved edit it is made of, and when it is due.
+    thumbnail: thumbnail::rendered::Live,
     image: ImageContext,
     /// The raw as its open read and decoded it.
     raw: open::Raw,
@@ -1076,9 +1068,9 @@ impl Engine {
         // The photo is shown from its first frame published.
         if events.iter().any(|event| matches!(event, Event::Frame(_)))
             && let Some(open) = &mut self.open
-            && open.shown_at.is_none()
+            && open.thumbnail.shown_at.is_none()
         {
-            open.shown_at = Some(Instant::now());
+            open.thumbnail.shown_at = Some(Instant::now());
         }
         events
     }

@@ -137,7 +137,7 @@ impl Engine {
             // A change handed over to be written edits the photo: it leaves the path of one
             // never edited for good, whatever it holds.
             if !held && !log_held {
-                open.unedited = false;
+                open.thumbnail.unedited = false;
             }
             // darktable's fields go into the first write, each with its clock.
             if !held {
@@ -148,18 +148,18 @@ impl Engine {
                 // The edit's hash, the fields left out: a rating renders nothing anew.
                 if !log_held {
                     let hash = library::edit_hash(xml.as_bytes());
-                    if open.thumbnail_hash != Some(hash) {
+                    if open.thumbnail.hash != Some(hash) {
                         self.thumbnails
                             .rendered
                             .invalidate(&open.sidecar.path.with_extension(""));
                     }
-                    open.thumbnail_hash = Some(hash);
-                    open.thumbnail_saved_at = None;
+                    open.thumbnail.hash = Some(hash);
+                    open.thumbnail.saved_at = None;
                 }
                 open.sidecar.written = true;
             }
             // The thumbnail waits for the write by the number the writer reports.
-            open.thumbnail_through = Some(through);
+            open.thumbnail.through = Some(through);
             let base = open.history.base();
             self.writer
                 .write(open.sidecar.path.clone(), xml, through, held, base);

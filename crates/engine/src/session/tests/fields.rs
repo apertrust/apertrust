@@ -78,7 +78,7 @@ fn stars_are_written_beside_the_log_and_no_step() {
     let bytes = std::fs::read(sidecar::path_for(&path)).unwrap();
     assert_eq!(library::edit_hash(&bytes), library::UNALTERED);
     let open = driven.engine.open.as_ref().unwrap();
-    assert_eq!(open.thumbnail_hash, None);
+    assert_eq!(open.thumbnail.hash, None);
     // The same stars again change nothing and write nothing.
     let again = driven.run([rate(RatingChange::Stars(3))]);
     assert_eq!(told(&again), None);
@@ -217,7 +217,7 @@ fn undo_takes_the_edit_and_the_rating_back_in_order_and_reset_keeps_it() {
     driven.open(&path);
     driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     driven.writes();
-    let thumbnail = |driven: &Driven| driven.engine.open.as_ref().unwrap().thumbnail_hash;
+    let thumbnail = |driven: &Driven| driven.engine.open.as_ref().unwrap().thumbnail.hash;
     let edited = thumbnail(&driven);
     driven.run([rate(RatingChange::Label { label: 2, on: true })]);
     driven.writes();

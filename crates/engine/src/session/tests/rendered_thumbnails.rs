@@ -1406,9 +1406,9 @@ fn an_opening_photo_with_no_edit_shows_its_render_as_the_setting_says() {
 /// opened, and its first live frame where it opened with no edit.
 fn settled_unedited(driven: &mut Driven) {
     let open = driven.engine.open.as_mut().expect("an open photo");
-    let at = open.thumbnail_saved_at.expect("opened");
-    open.thumbnail_saved_at = Some(at - Duration::from_secs(2));
-    open.shown_at = (open.shown_at).map(|at| at - Duration::from_secs(2));
+    let at = open.thumbnail.saved_at.expect("opened");
+    open.thumbnail.saved_at = Some(at - Duration::from_secs(2));
+    open.thumbnail.shown_at = (open.thumbnail.shown_at).map(|at| at - Duration::from_secs(2));
 }
 
 /// The open photo, never edited, shown past its settle, then its thumbnail's tick.
@@ -1644,7 +1644,10 @@ fn a_photo_is_shown_from_its_first_frame_published() {
         "{events:?}"
     );
     assert!(!events.iter().any(|e| matches!(e, Event::Frame(_))));
-    assert_eq!(driven.engine.open.as_ref().unwrap().shown_at, None);
+    assert_eq!(
+        driven.engine.open.as_ref().unwrap().thumbnail.shown_at,
+        None
+    );
     assert_eq!(driven.engine.thumbnail_wait(), None);
     driven.engine.seams.poison = None;
     let events = driven.run([size(41)]);
@@ -1652,7 +1655,7 @@ fn a_photo_is_shown_from_its_first_frame_published() {
         events.iter().any(|e| matches!(e, Event::Frame(_))),
         "{events:?}"
     );
-    let first = driven.engine.open.as_ref().unwrap().shown_at;
+    let first = driven.engine.open.as_ref().unwrap().thumbnail.shown_at;
     assert!(first.is_some());
     let wait = driven
         .engine
@@ -1661,7 +1664,10 @@ fn a_photo_is_shown_from_its_first_frame_published() {
     assert!(wait > Duration::ZERO && wait <= UNEDITED_SETTLE, "{wait:?}");
     // Later frames leave it as it was.
     driven.run([size(42)]);
-    assert_eq!(driven.engine.open.as_ref().unwrap().shown_at, first);
+    assert_eq!(
+        driven.engine.open.as_ref().unwrap().thumbnail.shown_at,
+        first
+    );
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
@@ -1687,7 +1693,8 @@ fn a_gesture_cancelled_on_a_photo_never_edited_keeps_its_render_due() {
             .open
             .as_ref()
             .unwrap()
-            .thumbnail_through
+            .thumbnail
+            .through
             .is_some()
     );
     shown(&mut driven);
@@ -1719,7 +1726,7 @@ fn a_gesture_cancelled_on_a_photo_opened_at_the_defaults_keeps_its_render_due() 
     let mut driven = Driven::new(&[&Sample]);
     let cache = with_cache(&mut driven, path.parent().unwrap());
     driven.open(&path);
-    assert!(driven.engine.open.as_ref().unwrap().unedited);
+    assert!(driven.engine.open.as_ref().unwrap().thumbnail.unedited);
     driven.run([set("brightness", ControlValue::Number(1.2), false)]);
     driven.run([Command::CancelGesture {
         tool: "sample".into(),
@@ -1732,7 +1739,8 @@ fn a_gesture_cancelled_on_a_photo_opened_at_the_defaults_keeps_its_render_due() 
             .open
             .as_ref()
             .unwrap()
-            .thumbnail_through
+            .thumbnail
+            .through
             .is_some()
     );
     let wait = driven
