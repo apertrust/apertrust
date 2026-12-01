@@ -30,9 +30,13 @@ use eframe::egui;
 use crate::actions::{ActionId, State};
 use crate::window::TitleBar;
 use crate::{
-    FromToolbar, Opened, Shell, TOOLBAR_LAST, ToolbarAsked, actions, context_popup, cursors,
-    customise, layout, menus, placed_words, reveal, tool_panel, toolbar,
+    FromToolbar, Opened, Shell, ToolbarAsked, actions, context_popup, cursors, customise, layout,
+    menus, reveal, tool_panel, toolbar,
 };
+
+/// The Toolbar's actions that go under » last as it narrows, after the status words; a
+/// tool's items go first, the app's own after them (decision 92).
+const TOOLBAR_LAST: [ActionId; 2] = [ActionId::UNDO, ActionId::REDO];
 
 impl Shell {
     /// The toolbar menu (decision 92; `menus::Place::Toolbar`), opened where the Toolbar
@@ -594,5 +598,22 @@ impl Shell {
                 ui.painter()
                     .rect_filled(rect, 0.0, t.colors.scrim.gamma_multiply(shown));
             });
+    }
+}
+
+/// What screen readers hear of an item of `list` added or moved to `at` (decision 92), the
+/// message `message`: "Undo moved after Redo, 5 of 15", or to the start.
+fn placed_words(ctx: &egui::Context, message: &str, list: &[&'static str], at: usize) -> String {
+    let words = translator(ctx);
+    let mut args = apertrust_ui::i18n::Args::new();
+    args.set("item", menus::add_words(&words, list[at]));
+    args.set("at", at + 1);
+    args.set("of", list.len());
+    match at.checked_sub(1).map(|before| list[before]) {
+        Some(before) => {
+            args.set("after", menus::add_words(&words, before));
+            words.text_with(message, Some(&args))
+        }
+        None => words.text_with(&format!("{message}-start"), Some(&args)),
     }
 }

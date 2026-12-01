@@ -27,5 +27,5 @@ mod scopes;
 mod tasks;
 mod toolbar;
 mod window;
-mod workspace;
+pub(crate) mod workspace;
 mod zoom;

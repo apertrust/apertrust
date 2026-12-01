@@ -32,8 +32,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, declaration, dialog_host, export, find, hidden_change, inner_keys,
-    layout, library, menus, pickers, styles, tab_name, tool_panel, zoom,
+    Shell, actions, cursors, declaration, dialog_host, export, find, layout, library, menus,
+    pickers, styles, tool_panel, zoom,
 };
 
 impl Shell {
@@ -1080,4 +1080,43 @@ impl Shell {
         self.focus_section = None;
         self.reveal_header = None;
     }
+}
+
+/// The name `tab` shows, in the interface's language: a tab a build knows by its message,
+/// one of a person's own as its file writes it.
+fn tab_name(ctx: &egui::Context, tab: &layout::Tab) -> String {
+    match &tab.title {
+        layout::Title::Message(message) => tr(ctx, message),
+        layout::Title::Own(title) => title.clone(),
+    }
+}
+
+/// What the dot on the Tools panel's ⋮ says while the hidden processing tools `changing`
+/// change the photo, in the interface's language: "Hidden tools change this photo:
+/// Exposure, Vignetting" (decision 96).
+pub(crate) fn hidden_change(ctx: &egui::Context, changing: &[&'static str]) -> String {
+    let words = translator(ctx);
+    let names: Vec<String> = changing
+        .iter()
+        .map(|tool| words.text(&apertrust_tools::messages::title(tool)))
+        .collect();
+    let mut args = apertrust_ui::i18n::Args::new();
+    // A comma between the names, as each of the four languages writes a list.
+    args.set("tools", names.join(", "));
+    words.text_with("tools-panel-hidden-change", Some(&args))
+}
+
+/// Whether something other than Find Tool…'s field has the keys this frame, so Escape is
+/// its own (decision 96): an open list or menu, a text field below the field, a value
+/// field in a tool found, or a widget outside the Tools panel, `panel`, as a tool found's
+/// picker on the photo, so the search stays open while that tool is used.
+fn inner_keys(ctx: &egui::Context, panel: egui::Rect) -> bool {
+    let field = components::FindBar::field_id();
+    let focused = ctx.memory(|m| m.focused());
+    let outside = focused
+        .filter(|id| *id != field)
+        .and_then(|id| ctx.read_response(id))
+        .is_some_and(|widget| !panel.contains_rect(widget.rect));
+    let text = ctx.text_edit_focused() && focused != Some(field);
+    popup::any_open(ctx) || text || outside
 }
