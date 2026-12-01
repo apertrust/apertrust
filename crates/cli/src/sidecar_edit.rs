@@ -111,7 +111,7 @@ pub(crate) fn stamp(path: &Path) -> Result<Stamp> {
 /// ([`apertrust_base::fs::write_if`]): whether it wrote, `false` where another program
 /// changed the file meanwhile, and an error, writing nothing, where a file is there that
 /// cannot be read.
-pub(crate) fn write_if_unchanged(path: &Path, read: Stamp, bytes: &[u8]) -> Result<bool> {
+fn write_if_unchanged(path: &Path, read: Stamp, bytes: &[u8]) -> Result<bool> {
     if stamp(path)? != read {
         return Ok(false);
     }

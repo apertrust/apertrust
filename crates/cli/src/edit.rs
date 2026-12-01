@@ -67,7 +67,7 @@ pub struct Args {
 
 /// `--reset TOOL.CONTROL`, on the photo `image`, bringing back inside its range a
 /// number the reset's move of a range leaves outside (decision 30).
-pub(crate) fn reset_control(
+fn reset_control(
     edit: &mut Edit,
     tools: &[&dyn ProcessingTool],
     reset: &str,
@@ -81,7 +81,7 @@ pub(crate) fn reset_control(
 }
 
 /// `--reset-param OPERATION.PARAMETER`.
-pub(crate) fn reset_param(
+fn reset_param(
     edit: &mut Edit,
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
@@ -98,7 +98,7 @@ pub(crate) fn reset_param(
 /// parameter of. A switched tool on with no control to show reads `<tool>: on`
 /// (decision 32); a tool turned off reads `<tool>: off`, the values it keeps after it, and
 /// one on by default turned off at its defaults `<tool>: off` alone (decision 115).
-pub(crate) fn describe(
+fn describe(
     edit: &Edit,
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
@@ -176,7 +176,7 @@ pub(crate) struct EditArgs<'a> {
 impl EditArgs<'_> {
     /// Each tool `--enable` or `--disable` names, with whether it turns it on, in the order
     /// they came on the command line, else `--enable`'s first.
-    pub fn toggles(&self) -> Vec<(&str, bool)> {
+    fn toggles(&self) -> Vec<(&str, bool)> {
         let mut placed: Vec<(usize, &str, bool)> = Vec::new();
         for (at, named, on) in [
             (&self.order.enables, self.enables, true),
@@ -424,12 +424,7 @@ fn written_at(wrote: &[Wrote], change: &Change) -> usize {
 /// `--enable TOOL` or `--disable TOOL`: the tool on or off, its values kept, as the
 /// session's `Enable` (decision 115); a tool already so is left as it is, and an unknown
 /// or an always-on one refused.
-pub(crate) fn enable(
-    edit: &mut Edit,
-    tools: &[&dyn ProcessingTool],
-    id: &str,
-    on: bool,
-) -> Result<()> {
+fn enable(edit: &mut Edit, tools: &[&dyn ProcessingTool], id: &str, on: bool) -> Result<()> {
     edit.enable(edit::tool(tools, id)?, on)?;
     Ok(())
 }
@@ -437,7 +432,7 @@ pub(crate) fn enable(
 /// What `edit`'s flags write, which orders its steps: `--clear`, every tool and operation,
 /// first, as the change starts from no settings, then each reset, `--set`, `--param`,
 /// `--enable` and `--disable` in the order it came on the command line ([`FlagOrder`]).
-pub(crate) fn wrote(args: &EditArgs, sets: &[ControlSet]) -> Vec<Wrote> {
+fn wrote(args: &EditArgs, sets: &[ControlSet]) -> Vec<Wrote> {
     let id = |flag: &str| flag.split('.').next().unwrap_or_default().to_owned();
     // Each flag at its place on the command line, else after every flag of the kinds
     // before its own.

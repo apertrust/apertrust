@@ -606,11 +606,11 @@ fn stored_line(
 
 /// The size flags of `export`, `--width`, `--height`, `--hq` and `--upscale`, each
 /// where given, to make the size it asks for with or without a preset.
-pub(crate) struct Sizes {
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub hq: Option<bool>,
-    pub upscale: Option<bool>,
+struct Sizes {
+    width: Option<u32>,
+    height: Option<u32>,
+    hq: Option<bool>,
+    upscale: Option<bool>,
 }
 
 impl Sizes {
@@ -619,7 +619,7 @@ impl Sizes {
     /// store, the size its settings ask for, as the Export tool asks it, each flag given
     /// winning over it, a width or height given ending a scale and the export module's
     /// rule, so a single limit given never upscales, as without a preset (decision 106).
-    pub fn request(&self, preset: Option<&Store>) -> Request {
+    fn request(&self, preset: Option<&Store>) -> Request {
         let Some(store) = preset else {
             return Request {
                 width: self.width.unwrap_or(0),
@@ -648,7 +648,7 @@ impl Sizes {
 /// id, else the person's in `folder`, the user data folder's `presets/export`, whose name
 /// is exactly `name`, else a built-in by its British English name. None is an error
 /// listing the presets there are; one a newer Apertrust wrote is refused.
-pub(crate) fn export_preset(name: &str, folder: Option<&Path>) -> Result<Vec<(String, String)>> {
+fn export_preset(name: &str, folder: Option<&Path>) -> Result<Vec<(String, String)>> {
     let builtins = presets::builtins("export");
     if let Some((_, stored)) = builtins.iter().find(|(id, _)| *id == name) {
         return Ok(stored.settings.clone());
@@ -687,7 +687,7 @@ pub(crate) fn export_preset(name: &str, folder: Option<&Path>) -> Result<Vec<(St
 /// says; with the options the export settings in `store` give it, as darktable-cli's
 /// format takes them from darktablerc (decision 56). Each is logged under `-d settings`
 /// with where it came from.
-pub(crate) fn format_of(output: &Path, store: &Store) -> Result<Format> {
+fn format_of(output: &Path, store: &Store) -> Result<Format> {
     let extension = output.extension().map(|e| e.to_string_lossy());
     let chosen = match extension.as_deref() {
         None | Some("") => bail!("no output file extension given: {}", output.display()),
@@ -732,7 +732,7 @@ pub(crate) fn format_with_options(store: &Store, chosen: FileFormat) -> Format {
 ///   darktable-cli's is JPEG;
 /// - a name with an extension: the name without it, and the format the extension chooses
 ///   ([`format_of`]), whatever export.format says.
-pub(crate) fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)> {
+fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)> {
     let from_settings = || {
         log_setting(store, &EXPORT_FORMAT, "");
         format_with_options(store, store.get(&EXPORT_FORMAT))
@@ -794,7 +794,7 @@ fn shown<T: Stored>(setting: &Setting<T>, value: &T::Owned) -> String {
 /// Whether `error` is the destination's, not the photo's: a folder that cannot be made or
 /// written, or a disk full, over quota or read-only, found by the rename or by the encoder
 /// as it writes. A run of several photos stops at one.
-pub(crate) fn destination_failed(error: &anyhow::Error) -> bool {
+fn destination_failed(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<DiskError>()
         .is_some_and(DiskError::destination)
