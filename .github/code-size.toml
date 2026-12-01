@@ -22,12 +22,12 @@ reason = "impl App, about 3,200 lines, to spread over modules by concept by #966
 [[struct]]
 path = "crates/app/src/main.rs"
 name = "App"
-reason = "#893 gives Import's, Export's and Metadata's state one owner each, out of App; to look at again then"
+reason = "The frame's own state, a field per concern: the window, the start, the dialogs and alerts, the log, the session's settings; Export's state is one part, ExportState. To gather the window's and the start's into parts of their own"
 
 [[struct]]
 path = "crates/app/src/main.rs"
 name = "Shell"
-reason = "#893 gathers its concepts into WorkspaceView, ImportState, ExportState and MetadataState, under 60 fields; to look at again then"
+reason = "The workspace's, Import's, the zoom's, the customise mode's, Collections' and the cursors' state are parts of their own; what is left is a field per setting kept and the window's and the menus' own, the menus' the next to gather"
 
 [[struct]]
 path = "crates/app/src/actions.rs"
