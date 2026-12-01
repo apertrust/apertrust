@@ -287,7 +287,7 @@ impl Engine {
     fn thumbnail_saved(&self, leaving: bool) -> Option<(PathBuf, [u8; 32], Option<Instant>)> {
         let open = self.open.as_ref()?;
         if self.cache.is_none()
-            || open.input.is_none()
+            || open.raw.input.is_none()
             || open.view_only.is_some()
             || open.sidecar.unsaved
         {
@@ -337,7 +337,7 @@ impl Engine {
     pub(in crate::session) fn thumbnail_wait(&self) -> Option<Duration> {
         let (path, hash, due) = self.thumbnail_saved(false)?;
         let state = &self.thumbnails.rendered;
-        if state.done(&path, &hash, self.open.as_ref()?.stamp) {
+        if state.done(&path, &hash, self.open.as_ref()?.raw.stamp) {
             return None;
         }
         let retry = (state.not_before.get(&path))
@@ -373,7 +373,8 @@ impl Engine {
             return;
         };
         let state = &self.thumbnails.rendered;
-        if state.done(&path, &hash, self.open.as_ref().and_then(|open| open.stamp)) {
+        let stamp = self.open.as_ref().and_then(|open| open.raw.stamp);
+        if state.done(&path, &hash, stamp) {
             return;
         }
         if let Some(running) = state.running.get(&path) {
@@ -463,7 +464,7 @@ impl Engine {
             width: 1024,
             height: 1024,
         };
-        pipeline::plan(&instances, &open.image, open.sensor, pipe, &self.limits)
+        pipeline::plan(&instances, &open.image, open.raw.sensor, pipe, &self.limits)
             .map(|plan| ThumbnailPlan {
                 plan: Box::new(plan),
                 unaltered: unchanged,
@@ -497,9 +498,9 @@ impl Engine {
             return;
         };
         // Its slots: the fingerprint its open read and the copy its saved edit is of.
-        let Some(fingerprint) = open.fingerprint.clone() else {
+        let Some(fingerprint) = open.raw.fingerprint.clone() else {
             tracing::debug!(target: "pipe", "no thumbnail of {photo}: no fingerprint");
-            self.thumbnails.rendered.finish(&path, hash, open.stamp);
+            self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
             return;
         };
         let copy = saved_copy(open);
@@ -531,7 +532,7 @@ impl Engine {
         // size, of the raw the open read. A render the rule made, or the embedded picture,
         // is replaced.
         let opened = |version: &[u8]| {
-            (open.stamp.as_ref()).is_some_and(|stamp| {
+            (open.raw.stamp.as_ref()).is_some_and(|stamp| {
                 matches!(
                     library::unaltered_facts(version, stamp),
                     Some((_, Origin::Opened))
@@ -550,14 +551,14 @@ impl Engine {
         };
         if made {
             tracing::debug!(target: "perf", "thumbnail of {photo}: cached already");
-            self.thumbnails.rendered.finish(&path, hash, open.stamp);
+            self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
             return;
         }
         let (plan, unaltered) = match plan {
             Ok(ThumbnailPlan { plan, unaltered }) => (*plan, unaltered),
             Err(error) => {
                 tracing::warn!(target: "pipe", "no thumbnail of {photo}: {error}");
-                self.thumbnails.rendered.finish(&path, hash, open.stamp);
+                self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
                 return;
             }
         };
@@ -565,14 +566,14 @@ impl Engine {
         // render of the photo with no edit: the embedded picture's size only where the open
         // read it.
         let facts = library::RawFacts {
-            embedded: match open.embedded {
+            embedded: match open.raw.embedded {
                 EmbeddedRead::Sized(size) => size,
                 EmbeddedRead::Present | EmbeddedRead::Unread => None,
             },
-            raw: (open.sensor.width, open.sensor.height),
-            phase_one: open.phase_one,
+            raw: (open.raw.sensor.width, open.raw.sensor.height),
+            phase_one: open.raw.phase_one,
         };
-        let stamp = open.stamp;
+        let stamp = open.raw.stamp;
         let state = &mut self.thumbnails.rendered;
         let retry = Instant::now() + RETRY_AFTER;
         // None after a failed render: tried again later, never every turn.

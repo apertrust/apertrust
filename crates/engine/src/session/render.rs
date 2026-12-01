@@ -221,7 +221,9 @@ impl Engine {
         let Some(open) = &self.open else {
             return;
         };
-        if open.input.is_none() || open.image.raw_histogram.is_some() || open.image.camera.is_none()
+        if open.raw.input.is_none()
+            || open.image.raw_histogram.is_some()
+            || open.image.camera.is_none()
         {
             return;
         }
@@ -251,7 +253,7 @@ impl Engine {
             let Some(open) = &engine.open else {
                 return Ok(None);
             };
-            let Some(input) = &open.input else {
+            let Some(input) = &open.raw.input else {
                 return Ok(None);
             };
             let counted = raw_histogram::for_instances(&engine.gpu, &either, &open.image, input);
@@ -362,7 +364,7 @@ impl Engine {
             return Ok(None);
         };
         // A photo still opening has nothing to render yet.
-        let Some(input) = open.input.clone() else {
+        let Some(input) = open.raw.input.clone() else {
             return Ok(None);
         };
         let pipe = Pipe::Viewport { width, height };
@@ -376,8 +378,14 @@ impl Engine {
             }
         }
         open.failing = failing;
-        let limits = viewport_limits(&self.limits, [width, height], &open.sensor);
-        let mut plan = pipeline::plan(&bound.instances, &open.image, open.sensor, pipe, &limits)?;
+        let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
+        let mut plan = pipeline::plan(
+            &bound.instances,
+            &open.image,
+            open.raw.sensor,
+            pipe,
+            &limits,
+        )?;
         let extent = plan.extent();
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
@@ -421,7 +429,7 @@ impl Engine {
             let own = pipeline::detail_bytes(planned);
             let beside = pipeline::fitted_beside(&plan, own, &limits);
             let tiled = beside.and_then(|within| {
-                pipeline::plan(instances, image, open.sensor, pipe, &within).ok()
+                pipeline::plan(instances, image, open.raw.sensor, pipe, &within).ok()
             });
             if let Some(tiled) = tiled.filter(|tiled| tiled.tiled.is_some()) {
                 tracing::debug!(

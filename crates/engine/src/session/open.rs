@@ -110,6 +110,29 @@ impl Mosaic {
     }
 }
 
+/// The open photo's raw as its open read and decoded it (decision 77): its mosaic on the
+/// GPU once live, and what its metadata and file gave the export and the rendered
+/// thumbnail.
+pub(super) struct Raw {
+    /// The raw's mosaic, once decoded and uploaded: the photo is live from then on.
+    pub(super) input: Option<GpuImage>,
+    /// The mosaic, from the raw's metadata until it is uploaded.
+    pub(super) sensor: ImageDesc,
+    /// What an export's variables read of the raw, so that its export needs no decode.
+    pub(super) shot: Shot,
+    /// Whether Phase One made the raw, whose embedded picture darktable never takes.
+    pub(super) phase_one: bool,
+    /// What its open read of the raw's embedded picture, for darktable's raw-thumbnail
+    /// rule.
+    pub(super) embedded: EmbeddedRead,
+    /// The raw's size and modified time as its open read them, which a render of it with
+    /// no edit records.
+    pub(super) stamp: Option<RawStamp>,
+    /// The raw's fingerprint as its open read it, which its rendered thumbnails' slots are
+    /// keyed by (decision 53); none where it could not be read, and nothing is rendered.
+    pub(super) fingerprint: Option<String>,
+}
+
 /// A raw file a job reads, mapped once for all its readings (decision 77): its metadata,
 /// its embedded picture and its decode. A test's synthetic photo stands in for one.
 pub(crate) trait RawFile {
@@ -848,9 +871,9 @@ impl Engine {
                 ..
             } => {
                 if let Some(photo) = &mut self.open {
-                    photo.embedded = embedded;
-                    photo.stamp = stamp;
-                    photo.fingerprint = fingerprint;
+                    photo.raw.embedded = embedded;
+                    photo.raw.stamp = stamp;
+                    photo.raw.fingerprint = fingerprint;
                 }
                 #[cfg(test)]
                 self.seams.decoding.push(open);
@@ -960,16 +983,18 @@ impl Engine {
             thumbnail_through: None,
             unedited: false,
             shown_at: None,
-            phase_one,
-            embedded: open::EmbeddedRead::Unread,
-            stamp: None,
-            fingerprint: None,
             image,
-            input: None,
-            sensor: metadata.sensor,
+            raw: Raw {
+                input: None,
+                sensor: metadata.sensor,
+                shot: metadata.shot,
+                phase_one,
+                embedded: EmbeddedRead::Unread,
+                stamp: None,
+                fingerprint: None,
+            },
             extent: [photo.width, photo.height],
             oriented: crate::view::Orientation::default(),
-            shot: metadata.shot,
             edit,
             view_only,
             photo: photo.clone(),
@@ -1017,8 +1042,14 @@ impl Engine {
         let start = Instant::now();
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
         let pipe = Pipe::Viewport { width, height };
-        let limits = viewport_limits(&self.limits, [width, height], &open.sensor);
-        let planned = pipeline::plan(&bound.instances, &open.image, open.sensor, pipe, &limits);
+        let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
+        let planned = pipeline::plan(
+            &bound.instances,
+            &open.image,
+            open.raw.sensor,
+            pipe,
+            &limits,
+        );
         let Ok(plan) = planned else {
             return;
         };
@@ -1090,11 +1121,11 @@ impl Engine {
             photo.history.describe_anew();
             events.push(Event::Opened(photo.photo.clone()));
         }
-        photo.sensor = input.desc();
-        photo.shot = metadata.shot;
+        photo.raw.sensor = input.desc();
+        photo.raw.shot = metadata.shot;
         // The orientation it goes live in, the decode's own where it differs: no turn.
         photo.oriented = photo.orientation();
-        photo.input = Some(input);
+        photo.raw.input = Some(input);
         self.opening = None;
         self.count_raw_histogram(events);
         let Some(photo) = &mut self.open else {

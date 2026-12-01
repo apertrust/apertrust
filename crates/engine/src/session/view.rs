@@ -236,7 +236,7 @@ impl Engine {
             }
             None => (self.view.zoom, None),
         };
-        let live = (self.open.as_ref()).is_some_and(|open| open.input.is_some());
+        let live = (self.open.as_ref()).is_some_and(|open| open.raw.input.is_some());
         if live {
             self.view.zoom = view;
             self.view.told_opening = false;
@@ -268,7 +268,7 @@ impl Engine {
         let now = open.orientation();
         // An opening photo's orientation, `Hide` hiding Orientation as it opens, is the one
         // it goes live in: no turn of the view, which a failed open leaves as asked.
-        if now != open.oriented && open.input.is_some() {
+        if now != open.oriented && open.raw.input.is_some() {
             let centre = crate::view::reoriented(self.view.zoom.centre, open.oriented, now);
             self.view.zoom = View {
                 centre,

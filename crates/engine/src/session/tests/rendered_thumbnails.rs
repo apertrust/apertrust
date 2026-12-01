@@ -1594,7 +1594,10 @@ fn a_photo_never_edited_waits_for_its_first_frame_drawn() {
     let cache = with_cache(&mut driven, path.parent().unwrap());
     driven.run([Command::Open(path.clone())]);
     driven.settle();
-    assert!(driven.engine.open.as_ref().unwrap().input.is_some(), "live");
+    assert!(
+        driven.engine.open.as_ref().unwrap().raw.input.is_some(),
+        "live"
+    );
     assert_eq!(driven.engine.thumbnail_wait(), None);
     std::thread::sleep(Duration::from_millis(500));
     settled_unedited(&mut driven);
