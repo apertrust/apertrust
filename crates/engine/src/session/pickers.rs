@@ -1712,7 +1712,7 @@ impl Engine {
 
     /// Whether the photo is live (decision 77): open, its raw uploaded, no open under way.
     fn live(&self) -> bool {
-        self.opening.is_none() && self.open.as_ref().is_some_and(|open| open.input.is_some())
+        self.opening.is_none() && (self.open.as_ref()).is_some_and(|open| open.raw.input.is_some())
     }
 
     /// The maps between the open photo's coordinates and its original image's, as its

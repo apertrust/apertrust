@@ -90,7 +90,7 @@ impl Engine {
     /// lacks, so its export reads the file.
     pub(super) fn live_among(&self, photos: &[PathBuf]) -> Option<Live> {
         let open = self.open.as_ref()?;
-        let input = open.input.clone()?;
+        let input = open.raw.input.clone()?;
         let exported = photos
             .iter()
             .any(|p| sidecar::path_for(p) == open.sidecar.path);
@@ -100,7 +100,7 @@ impl Engine {
             newer: open.view_only.is_some(),
             image: open.image.clone(),
             input,
-            shot: open.shot.clone(),
+            shot: open.raw.shot.clone(),
             copy: crate::names::CopyFields::of(&open.sidecar.file),
             unsaved: open.sidecar.unsaved,
         })

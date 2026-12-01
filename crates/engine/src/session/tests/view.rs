@@ -1332,7 +1332,7 @@ fn taken(driven: &Driven) -> (u64, Option<u64>, u64) {
     let fitted = open.pipeline.as_ref().expect("the fitted pipeline").plan();
     let detail = (open.detail.as_ref()).map(|d| pipeline::detail_bytes(d.pipeline.plan()));
     let size = driven.engine.size.expect("bounds");
-    let viewport = viewport_limits(&driven.engine.limits, [size.0, size.1], &open.sensor);
+    let viewport = viewport_limits(&driven.engine.limits, [size.0, size.1], &open.raw.sensor);
     let reserved = driven.engine.limits.budget - viewport.budget;
     (fitted.bytes(), detail, reserved)
 }
@@ -1880,7 +1880,7 @@ fn exported_region(driven: &Driven, frame: &Frame) -> Vec<u8> {
     let engine = &driven.engine;
     let open = engine.open.as_ref().expect("a photo open");
     let bound = edit::instances(&open.shown(), engine.operations, &engine.tools, &open.image);
-    let input = open.input.clone().expect("a live photo");
+    let input = open.raw.input.clone().expect("a live photo");
     let exported = crate::export::export(
         &driven.gpu,
         &bound.instances,

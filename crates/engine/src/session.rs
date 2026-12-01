@@ -155,7 +155,7 @@ pub use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 /// [`Event::Summary`] carries it.
 pub use apertrust_library::summary as facts;
 pub use apertrust_plugin::Value;
-use apertrust_plugin::{ImageContext, ImageDesc, Operation};
+use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::check;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat,
@@ -610,31 +610,15 @@ struct Open {
     unedited: bool,
     /// When its first live frame was published, once the viewport's size is known.
     shown_at: Option<Instant>,
-    /// Whether Phase One made the raw, whose embedded picture darktable never takes.
-    phase_one: bool,
-    /// What its open read of the raw's embedded picture, for darktable's raw-thumbnail
-    /// rule.
-    embedded: open::EmbeddedRead,
-    /// The raw's size and modified time as its open read them, which a render of it with
-    /// no edit records.
-    stamp: Option<library::RawStamp>,
-    /// The raw's fingerprint as its open read it, which its rendered thumbnails' slots are
-    /// keyed by (decision 53); none where it could not be read, and nothing is rendered.
-    fingerprint: Option<String>,
     image: ImageContext,
-    /// The raw's mosaic, once decoded and uploaded: the photo is live from then on
-    /// (decision 77).
-    input: Option<GpuImage>,
-    /// The mosaic, from the raw's metadata until it is uploaded.
-    sensor: ImageDesc,
+    /// The raw as its open read and decoded it.
+    raw: open::Raw,
     /// The output image at full resolution as the live frame shows it, as the last values
     /// reported it ([`Values::extent`]), which the view is placed on.
     extent: [u32; 2],
     /// The orientation the view was last placed on the photo in, which a turn of it maps
     /// the view from ([`Engine::view_event`]).
     oriented: crate::view::Orientation,
-    /// What an export's variables read of the raw, so that its export needs no decode.
-    shot: Shot,
     edit: Edit,
     /// Set when a newer Apertrust wrote the edit, or part of its history cannot be read: no
     /// change applies, and nothing is ever written.
@@ -1609,7 +1593,7 @@ impl Engine {
         // left for a later render to refuse it for.
         if turn.viewed.is_some()
             && !turn.render
-            && (self.open.as_ref()).is_some_and(|o| o.input.is_some())
+            && (self.open.as_ref()).is_some_and(|o| o.raw.input.is_some())
         {
             self.view.asked = None;
         }

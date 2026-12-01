@@ -316,7 +316,7 @@ impl Open {
             .unwrap_or([self.image.width, self.image.height]);
         self.extent = extent;
         for (at, row, shown) in shown_computed {
-            let value = computed(&instances, &self.image, self.sensor, &shown);
+            let value = computed(&instances, &self.image, self.raw.sensor, &shown);
             tools_state[at].computed[row].value = value;
         }
         Values {
@@ -325,7 +325,7 @@ impl Open {
             edited,
             through,
             extent,
-            live: self.input.is_some(),
+            live: self.raw.input.is_some(),
             styles: (self.history.styles().iter())
                 .map(|style| StyleState {
                     name: style.name.clone(),

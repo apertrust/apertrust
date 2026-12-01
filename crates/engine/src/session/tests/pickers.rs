@@ -1526,7 +1526,8 @@ fn a_picker_on_an_operation_in_the_viewport_s_tiles_reads_nothing_and_applies_no
         width: 40,
         height: 40,
     };
-    let plan = pipeline::plan(&instances, &open.image, open.sensor, pipe, &limits).expect("a plan");
+    let plan =
+        pipeline::plan(&instances, &open.image, open.raw.sensor, pipe, &limits).expect("a plan");
     let temperature = (plan.operations.iter())
         .position(|op| op.id == "temperature")
         .expect("temperature");
