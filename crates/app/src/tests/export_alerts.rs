@@ -31,7 +31,7 @@ fn export_tool(d: &mut Dialogged, ctx: &egui::Context, asked: export::Asked) {
     if !asked.pressed || d.quit.quitting() || d.quit_held {
         return;
     }
-    match export::press(&d.shell.export) {
+    match export::press(&d.shell.kept_export) {
         export::Press::Start => {
             let command = export_command(d);
             send_job(d, command);
@@ -670,8 +670,8 @@ fn the_export_tool_exports_nothing_and_asks_nothing_while_the_app_is_quitting() 
     };
     // The same press with the settings an export asks about first.
     let confirm = |d: &mut Dialogged, ctx: &egui::Context| {
-        d.shell.export.on_conflict = apertrust_export::settings::OnConflict::Overwrite;
-        assert_eq!(export::press(&d.shell.export), export::Press::Confirm);
+        d.shell.kept_export.on_conflict = apertrust_export::settings::OnConflict::Overwrite;
+        assert_eq!(export::press(&d.shell.kept_export), export::Press::Confirm);
         export_tool(d, ctx, pressed.clone());
     };
     let host = with_alerts();

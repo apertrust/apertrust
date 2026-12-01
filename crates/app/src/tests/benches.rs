@@ -1426,7 +1426,11 @@ pub(super) fn send_job(d: &mut Dialogged, command: Command) {
 /// The export of the photo open with the settings as the shell keeps them, as the app
 /// makes it.
 pub(super) fn export_command(d: &Dialogged) -> Command {
-    export_again::export(vec![d.open.clone()], &d.shell.export, &export::places())
+    export_again::export(
+        vec![d.open.clone()],
+        &d.shell.kept_export,
+        &export::places(),
+    )
 }
 
 /// When the bench's frames say the export started, for the tool's guard.
@@ -1474,7 +1478,7 @@ pub(super) fn ask_export(d: &mut Dialogged, ctx: &egui::Context, tool: bool) {
         return;
     }
     let command = export_command(d);
-    if !export::asks_before(d.shell.export.on_conflict) {
+    if !export::asks_before(d.shell.kept_export.on_conflict) {
         send_job(d, command);
         return;
     }
@@ -1731,7 +1735,7 @@ pub(super) fn kept(
         jpeg_quality: 64,
         ..export::Values::default()
     };
-    harness.state_mut().shell.export = values.clone();
+    harness.state_mut().shell.kept_export = values.clone();
     values
 }
 
