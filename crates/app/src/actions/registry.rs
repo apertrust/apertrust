@@ -1959,7 +1959,7 @@ pub fn tool_actions() -> Vec<Action> {
                 false => Emit::Later,
             };
             Action {
-                id: ActionId(intern(&format!("tool-{tool}-{action}"))),
+                id: tool_action(tool, action),
                 message: intern(&full),
                 keys: Cow::Borrowed(&[]),
                 scope: Scope::View(View::Edit),
@@ -2085,6 +2085,12 @@ fn cursor_available(state: &State) -> bool {
 /// rows' menus holding declared actions alone.
 pub(crate) fn declared(id: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|action| action.id.0 == id)
+}
+
+/// The id of the tool `tool`'s own action `action`, `tool-<tool>-<action>` (decision 91),
+/// which [`tool_actions`] makes and the menus and the Toolbar name.
+pub fn tool_action(tool: &str, action: &str) -> ActionId {
+    ActionId(intern(&format!("tool-{tool}-{action}")))
 }
 
 /// The id of the workspace `id`'s action, `workspace-<id>` (decision 96), which

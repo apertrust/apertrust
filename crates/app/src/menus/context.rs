@@ -372,7 +372,7 @@ pub(super) fn added(
         .filter(|tool| joins(tool.tool.id))
         .flat_map(|tool| {
             at(tool.tool.menus, &|action| {
-                format!("tool-{}-{action}", tool.tool.id)
+                actions::tool_action(tool.tool.id, action).0.to_owned()
             })
         });
     let utilities = (utilities.iter())

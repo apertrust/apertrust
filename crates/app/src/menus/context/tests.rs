@@ -147,9 +147,9 @@ fn every_utility_s_item_is_within_the_limits_and_in_the_menu_bar() {
     assert_eq!(history.tool.menus.len(), 6);
     for tool in definitions() {
         for action in tool.tool.menus.iter().flat_map(|item| item.entry.actions()) {
-            let id = format!("tool-{}-{action}", tool.tool.id);
+            let id = actions::tool_action(tool.tool.id, action).0;
             assert!(
-                chosen(registry(), &id).is_some(),
+                chosen(registry(), id).is_some(),
                 "{id} is no registry action"
             );
         }
