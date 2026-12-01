@@ -601,7 +601,7 @@ impl Engine {
             false => None,
         };
         self.batches.remembered.push_back(Arc::clone(&pending));
-        let active = self.open.as_ref().map(|open| open.sidecar.clone());
+        let active = self.open.as_ref().map(|open| open.sidecar.path.clone());
         let mut effect = Effect::default();
         match active.as_deref().and_then(|active| pending.to_come(active)) {
             Some(photo) => effect = self.reach(&pending, &photo, events),
@@ -639,7 +639,7 @@ impl Engine {
     /// active photo alone, or a batch, the open photo among its photos or not. A photo is
     /// the open one where its sidecar is the open photo's.
     pub(super) fn route_photos(&self, photos: &[PathBuf]) -> PhotoRoute {
-        let open = self.open.as_ref().map(|open| &open.sidecar);
+        let open = self.open.as_ref().map(|open| &open.sidecar.path);
         let active = |photo: &PathBuf| Some(&sidecar::path_for(photo)) == open;
         if photos.is_empty() {
             PhotoRoute::Unnamed
@@ -671,7 +671,7 @@ impl Engine {
         if self.opening.is_some() {
             return effect;
         }
-        let Some(active) = self.open.as_ref().map(|open| open.sidecar.clone()) else {
+        let Some(active) = self.open.as_ref().map(|open| open.sidecar.path.clone()) else {
             return effect;
         };
         for pending in self.batches.pending.clone() {
@@ -981,7 +981,7 @@ impl Engine {
         else {
             return;
         };
-        let active = self.open.as_ref().map(|open| open.sidecar.clone());
+        let active = self.open.as_ref().map(|open| open.sidecar.path.clone());
         let active = active.as_deref().map(|active| (active, true));
         self.move_others(&pending, redo, active, events);
     }
@@ -1007,7 +1007,7 @@ impl Engine {
         let caught = self.catch_up(Some(batch), events);
         // Still opening, it is the job's: no command on the edit is taken before it is live.
         let live = self.open.as_ref().filter(|_| self.opening.is_none());
-        let active = live.map(|open| open.sidecar.clone());
+        let active = live.map(|open| open.sidecar.path.clone());
         let on_active = (active.as_deref()).is_some_and(|active| {
             let state = pending.state();
             (state.changed.iter()).any(|photo| sidecar::path_for(photo) == active)
@@ -1186,7 +1186,7 @@ impl Engine {
     /// rating set back to the same value since, by hand or by another program, is not.
     fn landed_as_opened(&self, pending: &Pending, photo: &Path) -> bool {
         let Some((read, fields)) = self.open.as_ref().and_then(|open| {
-            let (stamp, fields) = open.opened.as_ref()?;
+            let (stamp, fields) = open.sidecar.opened.as_ref()?;
             Some(((stamp.len, stamp.hash), open.fields() == fields.as_slice()))
         }) else {
             return false;
@@ -1209,14 +1209,13 @@ impl Engine {
             return Effect::default();
         };
         let clock = open.history.stamp();
-        let copy = fields::copy_mut(&mut open.file);
+        let copy = fields::copy_mut(&mut open.sidecar.file);
         let Some((record, rating)) = pending.put_rated(photo, copy, redo, clock) else {
             pending.reach(photo, Outcome::Skipped(Skip::ChangedSince));
             return Effect::default();
         };
         pending.keep_rated(photo, record, rating);
-        open.fields_unsaved = true;
-        open.unsaved = true;
+        open.sidecar.fields_changed();
         pending.reach(photo, Outcome::Changed);
         events.push(self.moved_event(pending, photo));
         Effect {
@@ -1239,7 +1238,7 @@ impl Engine {
             let sidecar = sidecar::path_for(&route.photo);
             let opening =
                 (self.opening.as_ref()).is_some_and(|o| sidecar::path_for(&o.path) == sidecar);
-            let live = (self.open.as_ref()).is_some_and(|open| open.sidecar == sidecar);
+            let live = (self.open.as_ref()).is_some_and(|open| open.sidecar.path == sidecar);
             let routed = if opening {
                 Routed::Opening
             } else if route.pending.to_come(&sidecar).is_none() {

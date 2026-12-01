@@ -867,7 +867,7 @@ impl Engine {
                         let wrote = vec![Wrote::Tool(id.to_owned())];
                         open.history.wrote(None, wrote, std::time::Instant::now());
                         open.history.applied([id.to_owned()]);
-                        open.unsaved = true;
+                        open.sidecar.unsaved = true;
                     }
                     if !once {
                         self.step(StepSource::You, None);
@@ -1263,7 +1263,7 @@ impl Engine {
             return;
         };
         let output = targets.len() > 1;
-        let path = open.sidecar.with_extension("");
+        let path = open.sidecar.path.with_extension("");
         (self.thumbnails.rendered).before_sample(
             &path,
             &self.jobs.control,

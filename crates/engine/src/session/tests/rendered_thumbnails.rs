@@ -938,7 +938,7 @@ fn a_folder_change_keeping_the_photo_neither_saves_nor_renders() {
         library::Source::Folder(folder),
     ))]);
     driven.engine.writer.flush(None);
-    assert!(driven.engine.open.as_ref().unwrap().unsaved);
+    assert!(driven.engine.open.as_ref().unwrap().sidecar.unsaved);
     assert_eq!(std::fs::read(sidecar::path_for(&path)).unwrap(), before);
     assert!(driven.engine.thumbnails.rendered.job(&path).is_none());
     drop(driven);
