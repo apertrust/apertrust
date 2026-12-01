@@ -40,7 +40,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let hidden_tab = registry().action(ActionId::PANEL_TAB_HIDDEN).unwrap();
     assert!(!hidden_tab.enabled(&state));
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     let hidden = shell.shown_tab().unwrap();
     assert_eq!(hidden.order, shell.workspace.shown.shown.hidden);
     assert!(hidden.holds("vignette") && !hidden.holds("exposure"));
@@ -53,7 +53,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     let adjust_item = registry().action(ActionId::PANEL_TABS[adjust]).unwrap();
     assert_eq!(adjust_item.checked(&state), Some(false));
     assert!(shell.to_settings(&ctx).show_hidden);
-    assert_eq!(kept_tab(&shell), Some(layout::HIDDEN));
+    assert_eq!(kept_tab(&shell), Some(workspaces::HIDDEN));
     // Off: the tab shown before it.
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
     assert_eq!(shown_id(&shell), "adjust");
@@ -72,7 +72,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!(state.hidden_tab, Some(false));
     assert!(hidden_tab.enabled(&state));
     shell.run(ActionId::PANEL_TAB_HIDDEN, &state, &ctx, &[]);
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     // Off with another tab shown leaves that tab.
     shell.run(ActionId::PANEL_TABS[history], &state, &ctx, &[]);
     let state = shell.state(&ctx, false, false);
@@ -84,18 +84,18 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     shell.recents.flush();
     let settings = shell.to_settings(&ctx);
     let again = essentials(&folder, settings.show_hidden);
-    assert_eq!(shown_id(&again), layout::HIDDEN);
+    assert_eq!(shown_id(&again), workspaces::HIDDEN);
     assert_eq!(again.workspace.panel_tab, adjust);
     // Kept off, it opens on the tab it opens on.
     let off = essentials(&folder, false);
     assert_eq!(shown_id(&off), "adjust");
     // The Default workspace hides the Info tool alone.
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix);
-    shell.open_workspace(layout::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_default());
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, Some(false));
     shell.run(ActionId::PANEL_TAB_HIDDEN, &state, &ctx, &[]);
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     assert_eq!(shell.shown_tab().unwrap().order, [info::ID]);
 }
 
@@ -109,7 +109,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     let folder = crate::testing::settings::Folder::new("reveal-hidden");
     let mut shell = essentials(&folder, false);
     shell.reveal("grain");
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
@@ -125,7 +125,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     // With Show Hidden Tools on, the Hidden tab is there already, and chosen.
     let mut shell = essentials(&folder, true);
     shell.reveal("vignette");
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     shell.reveal("exposure");
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, Some(false));
 }
@@ -180,7 +180,7 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
     shell.run(ActionId::SHOW_HIDDEN_TOOLS, &state, &ctx, &[]);
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     // Every tool edited: the mirror names tools alone, never a utility.
-    let all: Vec<&str> = layout::known();
+    let all: Vec<&str> = workspaces::known();
     mirror.apply(Event::Values(edited(&all)));
     for utility in apertrust_tools::utility::UTILITIES {
         assert!(!mirror.edited().contains(&utility.tool.id));
@@ -253,7 +253,7 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     use crate::testing::mirror::photo;
     let folder = crate::testing::settings::Folder::new("panel-hidden-dot");
     let mut harness = tools_panel(&folder);
-    let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
+    let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
     let mut values = photo_values(0.0, 2);
     for state in &mut values.tools {
@@ -316,7 +316,7 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     harness.get_by_role_and_label(Role::Button, "Exposure");
     harness.get_by_role_and_label(Role::Tab, "Hidden").click();
     harness.run();
-    assert_eq!(shown_id(&harness.state().shell), layout::HIDDEN);
+    assert_eq!(shown_id(&harness.state().shell), workspaces::HIDDEN);
 }
 
 /// ⋮'s Workspace ▸, after Show Hidden Tools, is View › Workspace's list: the one shown
@@ -328,7 +328,7 @@ fn the_tools_panel_s_options_switch_workspaces() {
     harness
         .state_mut()
         .shell
-        .open_workspace(layout::Workspace::builtin_default());
+        .open_workspace(workspaces::Workspace::builtin_default());
     harness.run();
     harness.get_by_label("Tab options").click();
     harness.run();
@@ -342,7 +342,10 @@ fn the_tools_panel_s_options_switch_workspaces() {
     assert_eq!(default.accesskit_node().toggled(), on);
     harness.get_by_label("Essentials").click();
     harness.run();
-    assert_eq!(harness.state().shell.workspace.shown.id, layout::ESSENTIALS);
+    assert_eq!(
+        harness.state().shell.workspace.shown.id,
+        workspaces::ESSENTIALS
+    );
 }
 
 /// Where `--conf` sets `tools_panel.show_hidden` for the run, Show Hidden Tools cannot
@@ -386,7 +389,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
 fn the_hidden_tab_with_nothing_hidden_says_so() {
     let folder = crate::testing::settings::Folder::new("panel-hidden-empty");
     let mut harness = tools_panel(&folder);
-    let shown = layout::Move::ToTab {
+    let shown = workspaces::Move::ToTab {
         tool: info::ID,
         from: None,
         to: "photos".to_owned(),
@@ -616,7 +619,7 @@ fn the_layout_s_actions_run_where_they_can() {
     assert!(shell.workspace.shown.tab(photos).unwrap().holds("vignette"));
     assert_eq!(shell.workspace.announced, "Vignetting shown in Photos");
     // In the Default workspace, a disabled tab takes nothing.
-    shell.open_workspace(layout::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_default());
     let detail = shell.workspace.shown.position("detail").unwrap();
     let grain = state(&shell, "grain");
     assert!(!can(&grain, ActionId::SECTION_MOVE_TO_TAB[detail]));
@@ -837,7 +840,7 @@ fn an_unpinned_tool_s_header_is_scrolled_into_view() {
     let folder = crate::testing::settings::Folder::new("layout-unpin-reveal");
     let mut harness = tools_panel_in(&folder, egui::vec2(560.0, 320.0), Builtin::default());
     let shell = &mut harness.state_mut().shell;
-    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+    shell.workspace.files = workspaces::Files::new(folder.0.join("workspaces"));
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     // Each tool open, so the list is taller than the panel.
@@ -1030,21 +1033,24 @@ fn a_newer_file_found_while_away_is_said_on_return() {
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     // The switch writes at once; the refusal arrives while Essentials shows.
-    shell.switch_workspace(layout::ESSENTIALS);
+    shell.switch_workspace(workspaces::ESSENTIALS);
     shell.workspace.files.wait();
     shell.follow_files(&ctx);
     assert!(!shell.workspace.newer_warning);
     harness.run();
     let warning = "A newer Apertrust saved this layout, so changes to it won't be kept";
     assert!(harness.query_by_label(warning).is_none());
-    harness.state_mut().shell.switch_workspace(layout::DEFAULT);
+    harness
+        .state_mut()
+        .shell
+        .switch_workspace(workspaces::DEFAULT);
     harness.run();
     assert!(harness.state().shell.workspace.shown.newer);
     assert_eq!(harness.query_all_by_label(warning).count(), 2);
     // Away and back again: said once a run.
     let shell = &mut harness.state_mut().shell;
-    shell.switch_workspace(layout::ESSENTIALS);
-    shell.switch_workspace(layout::DEFAULT);
+    shell.switch_workspace(workspaces::ESSENTIALS);
+    shell.switch_workspace(workspaces::DEFAULT);
     harness.run();
     assert!(!harness.state().shell.workspace.newer_warning);
 }
@@ -1062,7 +1068,7 @@ fn a_switch_forgets_the_focused_header() {
     let shell = &mut harness.state_mut().shell;
     shell.workspace.focus_section = Some("vignette");
     shell.workspace.focus_tab = Some(1);
-    shell.switch_workspace(layout::ESSENTIALS);
+    shell.switch_workspace(workspaces::ESSENTIALS);
     assert_eq!(shell.focused_section(&ctx), None);
     assert!(shell.workspace.headers.is_empty());
     assert_eq!(
@@ -1114,8 +1120,8 @@ fn a_newer_file_found_by_a_write_is_said_and_never_written() {
     let file = std::fs::read_to_string(files.join("default.toml")).unwrap();
     assert_eq!(file, newer);
     // Switching away and back keeps it known as a newer build's.
-    shell.switch_workspace(layout::ESSENTIALS);
-    shell.switch_workspace(layout::DEFAULT);
+    shell.switch_workspace(workspaces::ESSENTIALS);
+    shell.switch_workspace(workspaces::DEFAULT);
     assert!(shell.workspace.shown.newer);
 }
 
@@ -1222,11 +1228,11 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
                  effects = [\"vignette\", \"grain\"]\n";
     std::fs::write(files.join("default.toml"), newer).unwrap();
     let mut harness = tools_panel(&folder);
-    let (workspaces, _) = layout::Workspaces::read(Some(&files));
-    let (workspace, _) = workspaces.open(layout::DEFAULT);
+    let (workspaces, _) = workspaces::Workspaces::read(Some(&files));
+    let (workspace, _) = workspaces.open(workspaces::DEFAULT);
     let shell = &mut harness.state_mut().shell;
     shell.workspace.workspaces = workspaces;
-    shell.workspace.files = layout::Files::new(files.clone());
+    shell.workspace.files = workspaces::Files::new(files.clone());
     shell.open_workspace(workspace);
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
@@ -1254,8 +1260,8 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     );
     // Away and back: the line goes, and a move says no more.
     let shell = &mut harness.state_mut().shell;
-    shell.switch_workspace(layout::ESSENTIALS);
-    shell.switch_workspace(layout::DEFAULT);
+    shell.switch_workspace(workspaces::ESSENTIALS);
+    shell.switch_workspace(workspaces::DEFAULT);
     assert!(shell.workspace.shown.newer);
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
@@ -1286,18 +1292,18 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
                  [order]\neffects = [\"vignette\", \"grain\"]\n";
     std::fs::write(files.join("default.toml"), newer).unwrap();
     let mut harness = tools_panel(&folder);
-    let (workspaces, _) = layout::Workspaces::read(Some(&files));
-    let (workspace, _) = workspaces.open(layout::DEFAULT);
+    let (workspaces, _) = workspaces::Workspaces::read(Some(&files));
+    let (workspace, _) = workspaces.open(workspaces::DEFAULT);
     let shell = &mut harness.state_mut().shell;
     shell.workspace.workspaces = workspaces;
-    shell.workspace.files = layout::Files::new(files.clone());
+    shell.workspace.files = workspaces::Files::new(files.clone());
     shell.open_workspace(workspace);
     harness.run();
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
-    shell.switch_workspace(layout::ESSENTIALS);
+    shell.switch_workspace(workspaces::ESSENTIALS);
     harness.step();
     harness.get_by_role_and_label(Role::Status, "Grain pinned in Effects");
     harness.run();
@@ -1313,7 +1319,7 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     // Back, a move says it with the warning in one message, leaving nothing queued for
     // a switch after it.
     let shell = &mut harness.state_mut().shell;
-    shell.switch_workspace(layout::DEFAULT);
+    shell.switch_workspace(workspaces::DEFAULT);
     shell.run_on_section("vignette", ActionId::SECTION_PIN, &state, &ctx);
     harness.step();
     let said = format!("Vignetting pinned in Effects\n{warning}");
@@ -1321,7 +1327,7 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     harness
         .state_mut()
         .shell
-        .switch_workspace(layout::ESSENTIALS);
+        .switch_workspace(workspaces::ESSENTIALS);
     harness.run();
     assert_eq!(harness.state().shell.workspace.said, said);
     assert!(harness.state().shell.workspace.to_say.is_empty());
@@ -1352,7 +1358,7 @@ fn a_move_writes_the_workspace_s_file_alone() {
     assert_eq!(std::fs::read(&sidecar).unwrap(), edit);
     assert_eq!(folder.files(), ["IMG_0001.CR3.apxmp", "workspaces"]);
     let file = folder.0.join("workspaces").join("default.toml");
-    let (written, _) = layout::read(&file);
+    let (written, _) = workspaces::read(&file);
     let written = written.expect("the workspace's file");
     assert!(written.hidden.iter().any(|tool| tool == "vignette"));
 }
@@ -1539,7 +1545,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
     assert_eq!(said, announced(&by_keys));
     by_menu.state_mut().shell.workspace.files.flush();
     let file = folder.0.join("workspaces").join("default.toml");
-    let (written, _) = layout::read(&file);
+    let (written, _) = workspaces::read(&file);
     let written = written.expect("the workspace's file");
     assert_eq!(written.order["effects"], moved);
     open_options(&mut by_menu, "Vignetting");
@@ -1564,7 +1570,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
 fn an_emptied_tab_is_offered_in_move_tool_to_tab() {
     let folder = crate::testing::settings::Folder::new("layout-emptied-tab");
     let mut shell = essentials(&folder, false);
-    shell.open_workspace(layout::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_default());
     let ctx = egui::Context::default();
     let state = shell.state(&ctx, false, false);
     let effects = shell.workspace.shown.position("effects").unwrap();
@@ -1801,10 +1807,13 @@ fn a_workspace_switch_closes_the_tab_bar_s_menu() {
     assert!(tab_menu_open(&harness));
     let ctx = harness.ctx.clone();
     let state = harness.state().shell.state(&ctx, false, false);
-    let essentials = actions::workspace(layout::ESSENTIALS);
+    let essentials = actions::workspace(workspaces::ESSENTIALS);
     (harness.state_mut().shell).run(essentials, &state, &ctx, &[]);
     harness.run();
-    assert_eq!(harness.state().shell.workspace.shown.id, layout::ESSENTIALS);
+    assert_eq!(
+        harness.state().shell.workspace.shown.id,
+        workspaces::ESSENTIALS
+    );
     assert!(!tab_menu_open(&harness));
 }
 
@@ -1954,7 +1963,7 @@ fn the_layout_s_items_are_photographed() {
             if hidden {
                 // Vignetting hidden alone: the Info tool, the Default workspace's one hidden
                 // tool, in Photos.
-                let info = layout::Move::ToTab {
+                let info = workspaces::Move::ToTab {
                     tool: info::ID,
                     from: None,
                     to: "photos".to_owned(),

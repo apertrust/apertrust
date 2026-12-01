@@ -165,7 +165,7 @@ impl ActionId {
     pub const SHOW_COLLECTIONS: ActionId = ActionId("show-collections");
     /// The Tools panel's tabs by position, whatever the workspace puts in them: one for
     /// each tab a workspace shows, which a compile-time assert beside the app's
-    /// `layout::MOST_TABS` holds them to (decision 96).
+    /// `workspaces::MOST_TABS` holds them to (decision 96).
     pub const PANEL_TABS: [ActionId; 12] = [
         ActionId("panel-tab-1"),
         ActionId("panel-tab-2"),

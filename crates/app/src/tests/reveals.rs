@@ -26,7 +26,7 @@ use crate::testing::actions::registry;
 fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it() {
     let folder = crate::testing::settings::Folder::new("no-collections");
     // Every tool seen, so none is placed as new: Collections is in no tab.
-    let seen: Vec<String> = layout::known()
+    let seen: Vec<String> = workspaces::known()
         .iter()
         .map(|id| format!("\"{id}\""))
         .collect();
@@ -34,7 +34,7 @@ fn view_collections_reveals_collections_in_the_hidden_tab_where_no_tab_holds_it(
     let text =
         format!("seen = [{seen}]\n[[tabs]]\nid = \"skin\"\n[order]\nskin = [\"exposure\"]\n");
     std::fs::write(folder.0.join("own.toml"), text).unwrap();
-    let (workspace, _) = layout::Workspace::open(Some(&folder.0), "own");
+    let (workspace, _) = workspaces::Workspace::open(Some(&folder.0), "own");
     assert_eq!(workspace.holding(collections::ID), None);
     assert!(workspace.hides(collections::ID));
     let ctx = egui::Context::default();
@@ -72,7 +72,7 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
     assert_eq!(COLLECTIONS, PHOTOS);
     // Kept as the tab last shown, as a click on a tab keeps it.
     assert_eq!(
-        harness.state().shell.recents.tab(layout::DEFAULT),
+        harness.state().shell.recents.tab(workspaces::DEFAULT),
         Some("photos")
     );
     harness.key_press(Key::L);
@@ -106,7 +106,7 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     shell.reveal(metadata::ID);
     assert_eq!(
         shell.shown_tab().map(|tab| tab.id.as_str()),
-        Some(layout::HIDDEN)
+        Some(workspaces::HIDDEN)
     );
     assert!(shell.section_open(metadata));
 }

@@ -30,8 +30,8 @@ use eframe::egui;
 use crate::actions::{ActionId, State};
 use crate::window::TitleBar;
 use crate::{
-    FromToolbar, Opened, Shell, ToolbarAsked, actions, context_popup, cursors, customise, layout,
-    menus, reveal, tool_panel, toolbar,
+    FromToolbar, Opened, Shell, ToolbarAsked, actions, context_popup, cursors, customise, menus,
+    reveal, tool_panel, toolbar, workspaces,
 };
 
 /// The Toolbar's customise mode as the shell keeps it (decision 92): its draft while the
@@ -96,7 +96,7 @@ impl Shell {
     /// is, ids this build does not know in their places, or the list taken out by Reset
     /// Toolbar: shown at once, and written into the workspace's file as a tab move is, once
     /// the layout has stood still.
-    fn move_toolbar(&mut self, change: layout::Move, ctx: &egui::Context) {
+    fn move_toolbar(&mut self, change: workspaces::Move, ctx: &egui::Context) {
         if !self.workspace.shown.apply(&change) {
             return;
         }

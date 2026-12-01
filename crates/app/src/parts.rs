@@ -29,7 +29,7 @@ use crate::platform::Platform;
 use crate::recents::Recents;
 use crate::session_link::SessionLink;
 use crate::settings::{Keeper, Settings};
-use crate::{dialog_host, hardware, layout, presets, recovery, storage};
+use crate::{dialog_host, hardware, presets, recovery, storage, workspaces};
 
 /// The parts of the app [`crate::App::with`] puts together.
 pub(crate) struct Parts {
@@ -44,8 +44,8 @@ pub(crate) struct Parts {
     pub(crate) system: Locale,
     pub(crate) recents: Recents,
     /// The workspaces, as read, and the one the settings name, which the Tools panel shows.
-    pub(crate) workspaces: layout::Workspaces,
-    pub(crate) workspace: layout::Workspace,
+    pub(crate) workspaces: workspaces::Workspaces,
+    pub(crate) workspace: workspaces::Workspace,
     /// The folder of the person's workspace files, none without a user data folder.
     pub(crate) workspaces_folder: Option<PathBuf>,
     pub(crate) presets: presets::Presets,

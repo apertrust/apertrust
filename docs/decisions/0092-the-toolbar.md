@@ -261,7 +261,7 @@ The toolbar is measured every frame at the current scale and language, and gives
   - the placeable set, the parts, the app's own actions, the tools' items and the spacings, which the Toolbar and the customise mode read;
   - the list from the workspace in place of `TOOLBAR`;
   - the guards;
-  - the toolbar menu; Reset Toolbar, `reset-toolbar`, in the customise mode, and `layout::Move::ResetToolbar`;
+  - the toolbar menu; Reset Toolbar, `reset-toolbar`, in the customise mode, and `workspaces::Move::ResetToolbar`;
   - `toolbar.labels` in the settings schema;
   - Toolbar Labels and Customise Toolbar… in View › Panels on every platform;
   - the window's minimum width raised to what the toolbar never folds;

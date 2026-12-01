@@ -41,7 +41,7 @@ pub(crate) fn placed_in(menu: &'static Menu, os: OperatingSystem, ids: &mut Vec<
             Entry::Recents => ids.extend(ActionId::OPEN_RECENT),
             // The built-in workspaces', there whatever files a person writes.
             Entry::Workspaces => {
-                ids.extend(crate::layout::builtin_ids().map(actions::workspace));
+                ids.extend(crate::workspaces::builtin_ids().map(actions::workspace));
             }
         }
     }

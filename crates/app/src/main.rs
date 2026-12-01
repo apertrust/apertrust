@@ -76,7 +76,6 @@ mod info;
 mod instance;
 mod jobs;
 mod launch;
-mod layout;
 mod log_window;
 mod menus;
 mod metadata;
@@ -112,6 +111,7 @@ mod tree_row;
 mod viewer;
 mod viewport;
 mod window;
+mod workspaces;
 mod zoom;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -304,7 +304,7 @@ fn main() -> eframe::Result {
                 tracing::warn!(target: "settings", "{}: {warning}", file.display());
             }
             // The tab an earlier build kept in settings, as the Default workspace's.
-            recents.move_tab(layout::DEFAULT, || keeper.old_tab());
+            recents.move_tab(workspaces::DEFAULT, || keeper.old_tab());
             recents
         }
         None => Recents::nowhere(),
@@ -313,7 +313,7 @@ fn main() -> eframe::Result {
     // is, before the keys settings keep are loaded, and the one settings name, its layout
     // worked out (decision 96).
     let folder = folders.as_ref().map(Folders::workspaces);
-    let (workspaces, mut warnings) = layout::Workspaces::read(folder.as_deref());
+    let (workspaces, mut warnings) = workspaces::Workspaces::read(folder.as_deref());
     let (workspace, opened) = workspaces.open(&settings.workspace);
     warnings.extend(opened);
     for warning in warnings {
@@ -520,7 +520,7 @@ fn system_locale() -> Locale {
 
 // Each tab a workspace shows has its action, which its click, its key and Tools Panel Tab's
 // item run: a tab with none could not be chosen.
-const _: () = assert!(ActionId::PANEL_TABS.len() == layout::MOST_TABS);
+const _: () = assert!(ActionId::PANEL_TABS.len() == workspaces::MOST_TABS);
 
 /// The widths the Tools panel can be dragged to, in points, as the settings schema has
 /// them: down to 240 and up to 600; it opens at the theme's 320.
@@ -923,7 +923,7 @@ impl Shell {
     /// tests make it.
     #[cfg(test)]
     fn new(settings: &Settings, system: Locale, os: OperatingSystem) -> Shell {
-        Shell::listing(settings, system, os, layout::Workspaces::builtin())
+        Shell::listing(settings, system, os, workspaces::Workspaces::builtin())
     }
 
     /// The registry's actions with the keymap's keys, lent together to what shows or reads
@@ -945,7 +945,7 @@ impl Shell {
         settings: &Settings,
         system: Locale,
         os: OperatingSystem,
-        workspaces: layout::Workspaces,
+        workspaces: workspaces::Workspaces,
     ) -> Shell {
         let mut registry = actions::Registry::new();
         for listed in workspaces.listed() {
@@ -1136,7 +1136,7 @@ impl Shell {
             // While Find Tool… is open, the tabs give way to its field: their keys and Tools
             // Panel Tab's items do nothing.
             tabs: match self.workspace.find {
-                Some(_) => [false; layout::MOST_TABS],
+                Some(_) => [false; workspaces::MOST_TABS],
                 None => self.workspace.shown.enabled(),
             },
             hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
@@ -1558,8 +1558,8 @@ impl App {
         cache: Option<Arc<Cache>>,
         (recents, workspaces, workspace, folder, presets): (
             Recents,
-            layout::Workspaces,
-            layout::Workspace,
+            workspaces::Workspaces,
+            workspaces::Workspace,
             Option<PathBuf>,
             presets::Presets,
         ),
@@ -1743,10 +1743,10 @@ impl App {
         let base = Shell::listing(&settings, system, ctx.os(), workspaces);
         let mut shell = Shell {
             workspace: shell::workspace::WorkspaceView {
-                files: workspaces_folder.map_or_else(layout::Files::nowhere, |folder| {
+                files: workspaces_folder.map_or_else(workspaces::Files::nowhere, |folder| {
                     // A newer build's file found while the window rests: a frame to say so.
                     let ctx = ctx.clone();
-                    layout::Files::waking(folder, move || ctx.request_repaint())
+                    workspaces::Files::waking(folder, move || ctx.request_repaint())
                 }),
                 given: keeper.overridden(&settings::registry::WORKSPACE),
                 show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),

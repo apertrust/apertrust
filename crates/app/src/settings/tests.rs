@@ -369,7 +369,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
         Theme::builtin(Builtin::Dark).sizes.tools_panel
     );
     // The workspace shown where none is kept, or the one kept is none.
-    assert_eq!(WORKSPACE.default(), crate::layout::DEFAULT);
+    assert_eq!(WORKSPACE.default(), crate::workspaces::DEFAULT);
     assert!(EDIT_SECTIONS.default().is_empty());
     assert!(EDIT_GROUPS.default().is_empty());
     assert!(KEYS.default().is_empty());

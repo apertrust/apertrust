@@ -1110,7 +1110,7 @@ fn drawn_menu_naming(locale: Locale, state: &State, steps: &Steps) -> popup::Req
 /// View › Workspace's built-in items as the app hands them in, in British English.
 fn builtin_workspaces() -> Vec<WorkspaceItem> {
     let en = Translator::new(Locale::EnGb);
-    crate::layout::builtin_ids()
+    crate::workspaces::builtin_ids()
         .map(|id| WorkspaceItem {
             id: actions::workspace(id),
             words: en.text(&format!("workspace-{id}")),

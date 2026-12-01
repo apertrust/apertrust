@@ -32,7 +32,7 @@ use crate::tool_panel::utility::UtilityTool;
 use crate::tool_panel::{Change, Panels};
 use crate::{
     App, Shell, alerts, collections, controls_opening, dialog_host, export, find, history, info,
-    layout, metadata, scopes, selection, styles, tool_panel, view_only_words,
+    metadata, scopes, selection, styles, tool_panel, view_only_words, workspaces,
 };
 
 impl App {
@@ -446,7 +446,7 @@ fn let_go_of_input(ui: &egui::Ui, area: egui::Rect) {
 
 /// Whether `tab` holds History alone, which draws its header at the tab's top
 /// ([`history::tab`]), as the Default workspace's History tab does.
-pub(crate) fn history_alone(tab: &layout::Tab) -> bool {
+pub(crate) fn history_alone(tab: &workspaces::Tab) -> bool {
     only_history(&tab.pinned, &tab.order)
 }
 
@@ -654,7 +654,7 @@ fn panel_body(
                 centred_note(ui, &says, true);
             }
             Some(_) => {}
-            None if tab.id == layout::HIDDEN && tab.order.is_empty() => {
+            None if tab.id == workspaces::HIDDEN && tab.order.is_empty() => {
                 centred_note(ui, &tr(ui.ctx(), "tools-panel-no-hidden"), false);
             }
             None => {}

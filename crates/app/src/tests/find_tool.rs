@@ -70,7 +70,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
     );
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
-    assert_eq!(state.tabs, [false; layout::MOST_TABS]);
+    assert_eq!(state.tabs, [false; workspaces::MOST_TABS]);
     assert_eq!(state.hidden_tab, None);
     let tab_1 = registry().action(ActionId::PANEL_TABS[0]).unwrap();
     assert!(!tab_1.enabled(&state));
@@ -116,7 +116,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
 #[test]
 fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
     let mut harness = find_bench(900.0);
-    let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
+    let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
     assert!(harness.state().shell.workspace.shown.hides("vignette"));
     harness.state_mut().shell.toggle_find();
@@ -726,7 +726,7 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
     let folder = crate::testing::settings::Folder::new("find-tool-reveal");
     let (_, settings) = Keeper::open(folder.storage());
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
+    let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     shell.open_workspace(workspace);
     shell.toggle_find();
     shell.reveal("no-such-tool");
@@ -736,7 +736,7 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
     assert!(shell.workspace.shown.hides("vignette"));
     shell.reveal("vignette");
     assert!(shell.workspace.find.is_none());
-    assert_eq!(shown_id(&shell), layout::HIDDEN);
+    assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     // In a tab.
     shell.toggle_find();
     shell.reveal("exposure");
@@ -767,16 +767,16 @@ fn the_tools_panel_s_options_open_find_tool() {
 fn find_tool_s_field_and_the_tools_found() {
     let mut results = egui_kittest::SnapshotResults::new();
     let cases = [
-        ("empty", "", layout::DEFAULT),
-        ("found", "colour", layout::DEFAULT),
-        ("hidden", "output", layout::ESSENTIALS),
-        ("none", "xyz", layout::DEFAULT),
+        ("empty", "", workspaces::DEFAULT),
+        ("found", "colour", workspaces::DEFAULT),
+        ("hidden", "output", workspaces::ESSENTIALS),
+        ("none", "xyz", workspaces::DEFAULT),
     ];
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for (what, typed, workspace) in cases {
             let folder = crate::testing::settings::Folder::new("find-tool-snapshot");
             let mut harness = tools_panel_in(&folder, egui::vec2(320.0, 220.0), which);
-            let (workspace, _) = layout::Workspaces::builtin().open(workspace);
+            let (workspace, _) = workspaces::Workspaces::builtin().open(workspace);
             harness.state_mut().shell.open_workspace(workspace);
             harness.state_mut().shell.toggle_find();
             harness.run();

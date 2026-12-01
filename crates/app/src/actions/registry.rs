@@ -1851,7 +1851,7 @@ impl Registry {
         let made = (tool_actions().into_iter())
             .chain(enable_actions())
             .chain(cursor_actions())
-            .chain(crate::layout::builtin_ids().map(made_for));
+            .chain(crate::workspaces::builtin_ids().map(made_for));
         for action in made {
             registry.add(action);
         }
@@ -2102,7 +2102,7 @@ fn workspace_available(state: &State) -> bool {
 /// The workspace `id`'s action, made for the run.
 fn made_for(id: &str) -> Action {
     let action_id = workspace(id);
-    let builtin = crate::layout::builtin_ids().any(|built| built == id);
+    let builtin = crate::workspaces::builtin_ids().any(|built| built == id);
     Action {
         id: action_id,
         message: if builtin {

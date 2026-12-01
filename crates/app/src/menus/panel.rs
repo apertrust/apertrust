@@ -50,7 +50,7 @@ pub fn options(
 
 /// A tab shown, as ⋯'s Move Tool to Tab ▸ and Show Tool in Tab ▸ list it: its name in the
 /// interface's language, and whether it takes a tool, every tab but one still to come
-/// (`layout::Workspace::receiving`).
+/// (`workspaces::Workspace::receiving`).
 pub struct TabItem {
     pub name: String,
     pub enabled: bool,
@@ -193,7 +193,7 @@ pub struct AddTool {
 }
 
 /// Add Tool ▸, the tab bar's menu's, in the Tools panel's ⋮ too (decision 96), adding to
-/// the tab shown at `tab`: `tools` as `layout::Workspace::addable` lists them, under a
+/// the tab shown at `tab`: `tools` as `workspaces::Workspace::addable` lists them, under a
 /// heading, drawn in `text_secondary`, wherever their place changes, the tab holding them
 /// or Hidden. Each item runs `section-move-to-tab-<tab + 1>` on its tool, as its ⋯'s Move
 /// Tool to Tab ▸ or Show Tool in Tab ▸ does, its id saying both ([`tool_added`]). With
@@ -224,7 +224,7 @@ pub fn add_tool(ctx: &egui::Context, tab: usize, tools: &[AddTool]) -> popup::En
 pub fn tool_added(id: &str) -> Option<(usize, &'static str)> {
     let (action, tool) = id.split_once(ADDED)?;
     let tab = (ActionId::SECTION_MOVE_TO_TAB.iter()).position(|id| id.0 == action)?;
-    let tool = crate::layout::known()
+    let tool = crate::workspaces::known()
         .into_iter()
         .find(|known| *known == tool)?;
     Some((tab, tool))
