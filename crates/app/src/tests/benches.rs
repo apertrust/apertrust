@@ -53,15 +53,6 @@ pub(super) fn set_in_settings(
     apply_settings(&[change], shell, keeper, ctx);
 }
 
-pub(super) fn read(line: &[&str]) -> Result<Arguments, String> {
-    arguments(line.iter().map(OsString::from))
-}
-
-/// `photo.ARW`, as the command line gives it: from the folder the app starts in.
-pub(super) fn photo_arw() -> Vec<PathBuf> {
-    vec![std::path::absolute("photo.ARW").expect("absolute")]
-}
-
 /// The library command that tells the session the photos at `paths` opened alone.
 pub(super) fn told_alone(paths: &[PathBuf]) -> Command {
     Command::Library(LibraryCommand::Open(Source::Photos(paths.to_vec())))

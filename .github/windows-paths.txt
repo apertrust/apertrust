@@ -31,6 +31,8 @@ crates/app/build.rs
 crates/app/src/main.rs
 crates/app/src/tests.rs
 crates/app/src/tests/**
+crates/app/src/launch.rs
+crates/app/src/launch/**
 crates/app/src/dialogs.rs
 crates/app/src/export/folder.rs
 crates/app/src/dialog_host.rs

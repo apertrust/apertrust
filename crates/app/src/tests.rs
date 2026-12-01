@@ -37,19 +37,19 @@ use benches::{
     draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
     export_again, export_command, exposure_slider, fitted, focused, focused_name, folder_opened,
     frame, graph_says_in, kept, kept_last, kept_tab, last, listed, menu_line, menu_open, offs,
-    on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_arw, photo_shown, photo_values,
-    pointer, press, press_action, processing, read, recording, right_click_at, run_frame, send_job,
-    sender, set_in_settings, show_toolbar, shown_id, side, spot_on, start_export, thumbnail,
-    titles, told_alone, tools_opened, tools_panel, tools_panel_in, turned, window, window_in,
-    with_alerts, with_drawn_alerts, zoomed_shell, zoomed_to,
+    on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_shown, photo_values, pointer, press,
+    press_action, processing, recording, right_click_at, run_frame, send_job, sender,
+    set_in_settings, show_toolbar, shown_id, side, spot_on, start_export, thumbnail, titles,
+    told_alone, tools_opened, tools_panel, tools_panel_in, turned, window, window_in, with_alerts,
+    with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use std::path::Path;
+use std::time::Duration;
 
-mod arguments;
 mod benches;
 mod browser_selection;
 mod context_menus;
