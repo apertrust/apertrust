@@ -993,8 +993,10 @@ pub struct Photo {
     /// The developed image at full resolution.
     pub width: u32,
     pub height: u32,
-    /// Set when a newer Apertrust wrote the photo's edit: the photo is open for viewing
-    /// only, and this says which build wrote it.
+    /// Set when the photo is open for viewing only, saying which build wrote its edit and
+    /// why: a newer Apertrust wrote it, or part of its history cannot be read
+    /// ([`sidecar::Reason::Unreadable`]), which [`Command::DiscardHistory`] recovers and the
+    /// first cannot.
     pub view_only: Option<ViewOnly>,
     /// The shooting data the raw's EXIF records, for the caption under the photo: the
     /// exposure time in seconds, the f-number and the focal length in mm; `None` where it
@@ -1346,7 +1348,7 @@ pub enum SessionError {
     #[error(transparent)]
     Edit(#[from] EditError),
     /// A change refused because the photo is open for viewing only: a newer Apertrust
-    /// wrote its edit ([`Photo::view_only`]).
+    /// wrote its edit, or its history can't be read ([`Photo::view_only`]).
     #[error(transparent)]
     ViewOnly(#[from] ViewOnly),
     /// A command on the edit refused because the photo is still opening (decision 77):
