@@ -42,9 +42,13 @@
 //! **All files access** is read as the app starts and as it comes back, and the start
 //! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
 //!
-//! What a step after this one builds is left out: the file pickers (step 3: every file
-//! dialog answers as a cancel, `dialogs`), the lifecycle (step 4) and Touch mode (step 5).
+//! **The system's pickers** take the file dialogs' place, their choices mapped to paths
+//! ([`documents`]); the log window's save dialog answers as a cancel.
+//!
+//! What a step after this one builds is left out: the lifecycle (step 4) and Touch mode
+//! (step 5).
 
+pub(crate) mod documents;
 #[cfg(target_os = "android")]
 pub(crate) mod files;
 #[cfg(target_os = "android")]

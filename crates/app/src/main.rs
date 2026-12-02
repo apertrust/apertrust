@@ -1830,6 +1830,9 @@ impl App {
             None => dialogs::folder(shown, photo.path(), pictures),
         };
         let chosen = self.platform.open(asked, folder, window, ctx);
+        // A picker's choice another app's provider gave, refused, said (decision 122).
+        #[cfg(target_os = "android")]
+        android::documents::say_refused(&mut self.alerts, &mut self.dialogs, ctx);
         // A chooser that closed this frame frees the requests that waited for it, taken
         // the next frame, which nothing else may ask for.
         if !free && !self.platform.asking() {

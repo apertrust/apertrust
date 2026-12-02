@@ -1043,14 +1043,8 @@ pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) 
                     ("action-open", &keys.files, Asked::OpenFiles),
                 ] {
                     let words = tr(ui.ctx(), id);
-                    let why = if !crate::actions::CHOOSERS {
-                        Some(crate::actions::NO_CHOOSERS)
-                    } else if !crate::actions::files() {
-                        Some(crate::actions::NO_FILES)
-                    } else {
-                        None
-                    };
-                    let why = why.map(|why| tr(ui.ctx(), why));
+                    let why =
+                        (!crate::actions::files()).then(|| tr(ui.ctx(), crate::actions::NO_FILES));
                     let mut button = Button::new(&words).width(width - 2.0 * margin);
                     if let Some(why) = &why {
                         button = button.enabled(false).tip(why);

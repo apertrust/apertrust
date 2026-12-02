@@ -20,16 +20,22 @@
 //! device's memory for the check at start ([`total_memory`]); the app's no-backup folder,
 //! which holds the cache folder ([`no_backup_folder`]); `ANDROID_ID`, which the machine
 //! id is worked out from ([`android_id`]); and All files access, whether the app has it
-//! ([`files_access`]) and the system's screen that allows it ([`ask_files_access`]).
+//! ([`files_access`]) and the system's screen that allows it ([`ask_files_access`]); and
+//! the system's file and folder pickers ([`pick`]), whose choice comes back as content
+//! URIs.
 //!
 //! An intent the app starts goes through `ApertrustActivity.startForRust`, which starts it
-//! on the activity's own thread ([`start`]).
+//! on the activity's own thread ([`start`]); a picker's result comes back through the
+//! activity's native method `picked`, given its Rust as the app starts
+//! ([`receive_picked`]).
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use android_activity::AndroidApp;
 use jni::objects::{JObject, JString};
-use jni::{JValue, jni_sig, jni_str};
+use jni::sys::jint;
+use jni::{JValue, jni_sig, jni_str, native_method};
 
 /// The extra of the activity's intent read as the app's command line:
 /// `adb shell am start -n org.apertrust.Apertrust/.ApertrustActivity --es args "-d perf"`.
@@ -231,6 +237,33 @@ pub fn files_access() -> Result<bool, jni::errors::Error> {
     })
 }
 
+/// The running user's primary shared storage, `Environment.getExternalStorageDirectory()`:
+/// `/storage/emulated/<user>`, `/storage/emulated/0` for the device's first user.
+pub fn primary_storage() -> Result<PathBuf, jni::errors::Error> {
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<PathBuf> {
+        let environment = env.find_class(jni_str!("android/os/Environment"))?;
+        let folder = env
+            .call_static_method(
+                &environment,
+                jni_str!("getExternalStorageDirectory"),
+                jni_sig!("()Ljava/io/File;"),
+                &[],
+            )?
+            .l()?;
+        let path = env
+            .call_method(
+                &folder,
+                jni_str!("getAbsolutePath"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let path = env.cast_local::<JString>(path)?;
+        Ok(PathBuf::from(path.try_to_string(env)?))
+    })
+}
+
 /// Opens the system's screen where the person allows `app` All files access,
 /// `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` for the app's package, over the
 /// app; the app reads [`files_access`] again as it comes back.
@@ -288,4 +321,204 @@ fn start(
         &[JValue::Object(intent), JValue::Int(request)],
     )?;
     Ok(())
+}
+
+/// The request code a picker's result comes back under.
+const PICKED: i32 = 1;
+
+/// `Activity.RESULT_OK`.
+const RESULT_OK: i32 = -1;
+
+/// One of the system's pickers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Picker {
+    /// The file picker, `ACTION_OPEN_DOCUMENT`, choosing one file or more of any type:
+    /// raws' MIME types are not ones Android knows.
+    Files,
+    /// The folder picker, `ACTION_OPEN_DOCUMENT_TREE`.
+    Folder,
+}
+
+/// What a picker's answer is handed to: the content URIs chosen, or none for a cancel.
+type Answer = Box<dyn FnOnce(Option<Vec<String>>) + Send>;
+
+/// The answer the picker open waits to be handed, taken by `picked`.
+static ANSWER: Mutex<Option<Answer>> = Mutex::new(None);
+
+/// The answer waiting, locked; a panic while it was held leaves nothing that matters.
+fn answer() -> std::sync::MutexGuard<'static, Option<Answer>> {
+    ANSWER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Opens `picker` over `app` and returns at once; `answer` is handed the content URIs
+/// chosen, or none for a cancel, on the activity's thread once the person has chosen. One
+/// picker at a time: asking again drops the answer of one not answered yet.
+pub fn pick(
+    app: &AndroidApp,
+    picker: Picker,
+    answered: impl FnOnce(Option<Vec<String>>) + Send + 'static,
+) -> Result<(), jni::errors::Error> {
+    *answer() = Some(Box::new(answered));
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    let started = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let action = match picker {
+            Picker::Files => "android.intent.action.OPEN_DOCUMENT",
+            Picker::Folder => "android.intent.action.OPEN_DOCUMENT_TREE",
+        };
+        let action = env.new_string(action)?;
+        let intent = env.new_object(
+            jni_str!("android/content/Intent"),
+            jni_sig!("(Ljava/lang/String;)V"),
+            &[JValue::Object(&action)],
+        )?;
+        if picker == Picker::Files {
+            let openable = env.new_string("android.intent.category.OPENABLE")?;
+            env.call_method(
+                &intent,
+                jni_str!("addCategory"),
+                jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+                &[JValue::Object(&openable)],
+            )?;
+            let any = env.new_string("*/*")?;
+            env.call_method(
+                &intent,
+                jni_str!("setType"),
+                jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+                &[JValue::Object(&any)],
+            )?;
+            let multiple = env.new_string("android.intent.extra.ALLOW_MULTIPLE")?;
+            env.call_method(
+                &intent,
+                jni_str!("putExtra"),
+                jni_sig!("(Ljava/lang/String;Z)Landroid/content/Intent;"),
+                &[JValue::Object(&multiple), JValue::Bool(true)],
+            )?;
+        }
+        start(env, &activity, &intent, PICKED)
+    });
+    if started.is_err() {
+        answer().take();
+    }
+    started
+}
+
+/// Gives `ApertrustActivity`'s native method `picked` its Rust, through `RegisterNatives`
+/// on the activity's class, so the library exports no symbol for it. Once, as the app
+/// starts, before any picker opens.
+pub fn receive_picked(app: &AndroidApp) -> Result<(), jni::errors::Error> {
+    #[expect(
+        deprecated,
+        reason = "the jni crate's ABI check, which `native_method!` writes, calls `fetch_update`"
+    )]
+    const PICKED_METHOD: jni::NativeMethod = native_method! {
+        fn picked(request: jint, result: jint, data: android.content.Intent),
+    };
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let class = env.get_object_class(&*activity)?;
+        // SAFETY: `picked` is an instance method, as `PICKED_METHOD` declares it, and
+        // `native_method!` checked its function against the signature.
+        unsafe { env.register_native_methods(&class, &[PICKED_METHOD]) }
+    })
+}
+
+/// `ApertrustActivity.picked`, called from its `onActivityResult` on the activity's
+/// thread: hands the answer waiting the content URIs chosen, or none for a cancel. A
+/// result with no answer waiting, the process having been ended and started again while
+/// the picker was open, is dropped.
+fn picked<'local>(
+    env: &mut jni::Env<'local>,
+    _this: JObject<'local>,
+    request: jint,
+    result: jint,
+    data: JObject<'local>,
+) -> jni::errors::Result<()> {
+    if request != PICKED {
+        return Ok(());
+    }
+    let Some(answered) = answer().take() else {
+        return Ok(());
+    };
+    if result != RESULT_OK || data.is_null() {
+        answered(None);
+        return Ok(());
+    }
+    let uris = chosen(env, &data);
+    answered(uris.ok());
+    Ok(())
+}
+
+/// The content URIs `data`, a picker's result, holds: its clip data's, where it has one,
+/// as several files chosen give, else its one URI.
+fn chosen(env: &mut jni::Env<'_>, data: &JObject<'_>) -> jni::errors::Result<Vec<String>> {
+    let clip = env
+        .call_method(
+            data,
+            jni_str!("getClipData"),
+            jni_sig!("()Landroid/content/ClipData;"),
+            &[],
+        )?
+        .l()?;
+    let mut uris = Vec::new();
+    if !clip.is_null() {
+        let count = env
+            .call_method(&clip, jni_str!("getItemCount"), jni_sig!("()I"), &[])?
+            .i()?;
+        for i in 0..count {
+            let item = env
+                .call_method(
+                    &clip,
+                    jni_str!("getItemAt"),
+                    jni_sig!("(I)Landroid/content/ClipData$Item;"),
+                    &[JValue::Int(i)],
+                )?
+                .l()?;
+            let uri = env
+                .call_method(
+                    &item,
+                    jni_str!("getUri"),
+                    jni_sig!("()Landroid/net/Uri;"),
+                    &[],
+                )?
+                .l()?;
+            if !uri.is_null() {
+                uris.push(uri_text(env, &uri)?);
+            }
+        }
+    }
+    if uris.is_empty() {
+        let uri = env
+            .call_method(
+                data,
+                jni_str!("getData"),
+                jni_sig!("()Landroid/net/Uri;"),
+                &[],
+            )?
+            .l()?;
+        if !uri.is_null() {
+            uris.push(uri_text(env, &uri)?);
+        }
+    }
+    Ok(uris)
+}
+
+/// `uri`, an `android.net.Uri`, as text.
+fn uri_text(env: &mut jni::Env<'_>, uri: &JObject<'_>) -> jni::errors::Result<String> {
+    let text = env
+        .call_method(
+            uri,
+            jni_str!("toString"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    env.cast_local::<JString>(text)?.try_to_string(env)
 }

@@ -215,16 +215,12 @@ fn never(_: &State) -> bool {
 
 /// Whether no modal dialog is open, for an action that opens a dialog.
 /// Why the action `id` cannot run in `state`, as its menu item's tooltip says, where the
-/// reason is one the person can act on: Open… and Open Folder… with no choosers
-/// ([`CHOOSERS`]); Open…, Open Folder…, Import… and Open Recent without the person's files
-/// ([`files`]); Import… under a dialog or a sheet; Discard
+/// reason is one the person can act on: Open…, Open Folder…, Import… and Open Recent
+/// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
 /// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
 /// flips. The message's id, or none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
-    if !CHOOSERS && [ActionId::OPEN, ActionId::OPEN_FOLDER].contains(&id) {
-        return Some(NO_CHOOSERS);
-    }
     if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
         return Some(NO_FILES);
     }
@@ -245,19 +241,10 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         .filter(|_| id == ActionId::DISCARD_HISTORY)
 }
 
-/// Whether the platform's file and folder choosers are there: everywhere but Android,
-/// whose pickers come with its step 3 (decision 122). Open… and Open Folder… are drawn
-/// disabled without them, saying so ([`NO_CHOOSERS`]), the command line's paths the way in.
-pub const CHOOSERS: bool = !cfg!(target_os = "android");
-
-/// The message that says the choosers come in a later build, where there are none
-/// ([`CHOOSERS`]).
-pub const NO_CHOOSERS: &str = "action-open-later";
-
-/// Whether Open… and Open Folder… can run: where there are choosers ([`CHOOSERS`]), the
-/// person's files can be read ([`files`]) and no modal dialog is open.
+/// Whether Open… and Open Folder… can run: where the person's files can be read
+/// ([`files`]) and no modal dialog is open.
 fn chooses(state: &State) -> bool {
-    CHOOSERS && files() && no_modal_dialog(state)
+    files() && no_modal_dialog(state)
 }
 
 /// Whether the app may read the person's files: everywhere but on Android until All files

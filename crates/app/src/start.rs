@@ -321,20 +321,11 @@ pub fn show(
     // Tab and screen readers meet them before the recents: New Library… comes with Phase 5,
     // and has no action yet.
     let later = words.text("section-tab-later");
-    let no_choosers = if crate::actions::CHOOSERS {
-        words.text(crate::actions::NO_FILES)
-    } else {
-        words.text(crate::actions::NO_CHOOSERS)
-    };
-    let open_folder = (crate::actions::CHOOSERS && files).then_some(Asked::OpenFolder);
+    let no_files = words.text(crate::actions::NO_FILES);
+    let open_folder = files.then_some(Asked::OpenFolder);
     let ways = [
         (Icon::Library, "action-new-library", None, &later),
-        (
-            Icon::Folder,
-            "action-open-folder",
-            open_folder,
-            &no_choosers,
-        ),
+        (Icon::Folder, "action-open-folder", open_folder, &no_files),
     ];
     let gap = t.spacing.xxs;
     let height = ways.len() as f32 * (t.sizes.row + gap) - gap;

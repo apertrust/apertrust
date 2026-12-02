@@ -61,6 +61,10 @@ fn android_main(app: AndroidApp) {
         eprintln!("apertrust: {flag}: Android's folders are the app's own");
         std::process::exit(2);
     }
+    // A picker's result comes back through the activity's native method.
+    if let Err(e) = apertrust_display::android::receive_picked(&app) {
+        eprintln!("apertrust: the pickers' results cannot come back: {e}");
+    }
     let device = Device {
         smallest_width_dp: app.config().smallest_screen_width_dp(),
         memory: apertrust_display::android::total_memory(),

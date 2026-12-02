@@ -2882,8 +2882,10 @@ android-unsupported-memory = It has too little memory.
 android-unsupported-needs = { app-name } needs a tablet whose screen is at least 600 dp across at its narrowest, with 8 GB of memory.
 android-unsupported-close = Close
 
-# The tooltip of Open… and Open Folder…, drawn disabled on Android until its pickers come.
-action-open-later = Choosing a file or a folder comes in a later build on Android
+# The alert a choice in the system's file or folder picker gets where another app's
+# provider gave it, a cloud drive's say, which has no path for the app to open it by.
+android-elsewhere-title = Can’t open it from there
+android-elsewhere-message = Choose a photo or a folder on this tablet, its card or a drive: { app-name } opens photos where they are, and keeps each edit beside its photo.
 
 # All files access, which the app needs to open photos where they are and keep each edit
 # beside its photo: the start window's words and button while the app does not have it,
