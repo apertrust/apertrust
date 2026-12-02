@@ -202,7 +202,7 @@ pub struct Colors {
     /// stars and Reject outlined while off, a star's preview, the ring round a label whose
     /// colour reads under 3:1 on it (`docs/gui.md`, The caption under the photo). Held to
     /// 3:1 against `photo_surround`, which the light themes' mid grey fails with
-    /// `text_secondary`.
+    /// `text_secondary`; [`Theme::with_background`] keeps it so on each [`Background`].
     #[serde(with = "hex")]
     pub surround_text_secondary: Color32,
     #[serde(with = "hex")]
@@ -1109,17 +1109,28 @@ impl Theme {
                 })
             },
         ));
-        // The caption reads on every background the user can choose.
+        // The caption reads on every background the user can choose, its text and its
+        // lesser marks as `with_background` sets them there.
         for &(background, id) in Background::OPTIONS {
             let grey = background.grey();
-            let ratio = contrast(c.text_on(grey), grey);
-            if ratio < TEXT {
-                issues.push(Issue::Contrast {
-                    token: "surround_text",
-                    against: id,
-                    ratio,
-                    minimum: TEXT,
-                });
+            let on = self.clone().with_background(Some(background)).colors;
+            for (token, colour, minimum) in [
+                ("surround_text", on.text_on_surround(), TEXT),
+                (
+                    "surround_text_secondary",
+                    on.surround_text_secondary,
+                    CONTROL,
+                ),
+            ] {
+                let ratio = contrast(grey.blend(colour), grey);
+                if ratio < minimum {
+                    issues.push(Issue::Contrast {
+                        token,
+                        against: id,
+                        ratio,
+                        minimum,
+                    });
+                }
             }
         }
         let [r, g, b, a] = c.photo_surround.to_srgba_unmultiplied();
@@ -1366,10 +1377,15 @@ impl Colors {
 
 impl Theme {
     /// This theme with `background` behind the photo in place of its own surround, or as
-    /// it is for None.
+    /// it is for None. The lesser marks keep the theme's colour where it reads 3:1 on the
+    /// chosen grey, else take the caption's text, as a set Reject does.
     pub fn with_background(mut self, background: Option<Background>) -> Theme {
         if let Some(background) = background {
-            self.colors.photo_surround = background.grey();
+            let c = &mut self.colors;
+            c.photo_surround = background.grey();
+            if contrast(c.surround_text_secondary, c.photo_surround) < CONTROL {
+                c.surround_text_secondary = c.text_on_surround();
+            }
         }
         self
     }
