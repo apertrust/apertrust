@@ -54,7 +54,7 @@ use egui::{
 
 use super::curve::pressed_once;
 use super::wheel::{Wheel, key_scale, notches};
-use super::{focus_ring, focus_shows};
+use super::{focus_ring, focus_shows, under_pointer};
 use crate::i18n::Args;
 use crate::{theme, translator};
 
@@ -478,7 +478,9 @@ impl<'a> HueCurve<'a> {
             let painter = ui.painter_at(outer);
             let focused = response.has_focus();
             let dragging = state.drag.is_some();
-            let on = hover.filter(|&(_, on)| on && self.enabled).map(|(i, _)| i);
+            let on = (hover.filter(|&(_, on)| on && self.enabled))
+                .filter(|_| under_pointer(ui, plot.area, Some(id)))
+                .map(|(i, _)| i);
             let filled =
                 |i: usize| on == Some(i) || ((focused || dragging) && state.selected == Some(i));
 

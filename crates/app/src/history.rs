@@ -103,7 +103,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     PanelBody, Rail, RailLine, RailNode, Rocker, RockerForm, context_click, focus_ring_centred,
-    menu_asked, section_body,
+    menu_asked, section_body, under_pointer,
 };
 use apertrust_ui::i18n::{Args, local_day};
 use apertrust_ui::{Icon, Translator, fonts, theme, translator};
@@ -1529,7 +1529,7 @@ fn line_row(
     // Tab, it takes it next.
     let rocker_id = id.with("rocker");
     let rocker_focused = ui.data(|d| d.get_temp::<bool>(rocker_id)).unwrap_or(false);
-    let over = ui.rect_contains_pointer(rect);
+    let over = under_pointer(ui, rect, Some(id));
     let focused = focused || response.has_focus() || rocker_focused;
     // None on a step after the end, which does not apply.
     let toggleable = (line.rocker).zip(on).filter(|_| !line.greyed());

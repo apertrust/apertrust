@@ -790,7 +790,9 @@ pub fn pan_photo(
         if response.dragged_by(egui::PointerButton::Primary) {
             moved += response.drag_delta();
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        } else if response.contains_pointer() {
+        } else if response.contains_pointer()
+            && !components::dragging_other(ui.ctx(), Some(response.id))
+        {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         }
     }

@@ -79,7 +79,7 @@ use super::value_field::number_char;
 use super::wheel::{key_scale, notches};
 use super::{
     ButtonState, IconButton, PickerAction, PickerButton, ValueField, Wheel, field_inset,
-    focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated,
+    focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
 use crate::{Icon, Theme, theme, translator};
 
@@ -768,7 +768,7 @@ impl<'a> SliderRow<'a> {
             );
 
             let pointer_near =
-                ui.rect_contains_pointer(row) || track.has_focus() || marker.has_focus();
+                under_pointer(ui, row, Some(id)) || track.has_focus() || marker.has_focus();
             let centre = places.marker.center();
             match self.mark {
                 Mark::Auto if self.before_match.is_some() => {

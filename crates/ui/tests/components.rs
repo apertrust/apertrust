@@ -2003,6 +2003,40 @@ fn a_press_on_another_row_s_track_sets_the_typed_value() {
     assert!(harness.query_by_role(Role::TextInput).is_none());
 }
 
+/// A slider dragged across another row leaves that row as it is at rest: no ○ beside its
+/// label, which the pointer alone shows there once the drag is over (`docs/gui.md`,
+/// Components).
+#[test]
+fn a_drag_across_another_row_shows_no_hover_there() {
+    let hint = Theme::default().colors.text_secondary;
+    let mut harness = rows(OperatingSystem::Nix);
+    harness.run();
+    let hinted = |harness: &Harness<'_, Rows>| {
+        let marker = harness.get_by_label("Keep Contrast").rect();
+        harness.output().shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Circle(circle)
+                if circle.stroke.color == hint && marker.contains(circle.center))
+        })
+    };
+    let exposure = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect();
+    let contrast = harness
+        .get_by_role_and_label(Role::Slider, "Contrast")
+        .rect();
+    harness.hover_at(exposure.center());
+    harness.drag_at(exposure.center());
+    harness.run();
+    harness.hover_at(contrast.center());
+    harness.run();
+    assert!(!hinted(&harness));
+    harness.drop_at(contrast.center());
+    harness.run();
+    harness.hover_at(contrast.center());
+    harness.run();
+    assert!(hinted(&harness));
+}
+
 /// Enter and Escape in the field give the focus back to the track, so a keyboard user
 /// goes on from where they were; the arrows step the value again.
 #[test]

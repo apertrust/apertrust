@@ -61,7 +61,7 @@ use egui::{
 
 use super::curve::pressed_once;
 use super::wheel::key_scale;
-use super::{focus_ring, focus_shows};
+use super::{focus_ring, focus_shows, under_pointer};
 use crate::i18n::Args;
 use crate::{Theme, Translator, theme, translator};
 
@@ -491,8 +491,7 @@ impl<'a> Equalizer<'a> {
                 }
             };
             let painter = ui.painter_at(outer);
-            let pointer = ui
-                .rect_contains_pointer(plot.area)
+            let pointer = under_pointer(ui, plot.area, Some(id))
                 .then(|| ui.input(|i| i.pointer.hover_pos()))
                 .flatten()
                 .filter(|_| self.enabled);
