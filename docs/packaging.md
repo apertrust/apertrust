@@ -313,7 +313,7 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
 
 ## Known gaps
 
-- **Android** (above): the machine id (step 2), All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.

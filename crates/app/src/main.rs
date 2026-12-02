@@ -280,6 +280,10 @@ fn main() -> eframe::Result {
             std::process::exit(1);
         }
     };
+    // On Android the machine id is worked out from `ANDROID_ID` and the files folder, before
+    // the engine's first clock (decision 122).
+    #[cfg(target_os = "android")]
+    android::give_machine_id(folders.as_ref().map(Folders::user_data));
     // The hand-off, before the settings, the GPU or a window are touched (decision 89): a
     // start that finds the app running on its user data folder hands it its command line
     // and ends, on Windows and Linux, saying on stderr why where it is not taken; on macOS

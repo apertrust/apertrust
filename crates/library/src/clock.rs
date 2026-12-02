@@ -214,6 +214,13 @@ pub enum ClockError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct MachineId(u32);
 
+/// This run's machine id, once worked out ([`MachineId::current`]).
+static CURRENT: OnceLock<MachineId> = OnceLock::new();
+
+/// The system's machine id and the user's folder a program gave
+/// ([`MachineId::give_system`]), in place of what the library reads itself.
+static GIVEN: OnceLock<(String, String)> = OnceLock::new();
+
 impl MachineId {
     /// The machine of a clock no machine made: the steps a version 1 edit reads as.
     pub const UNKNOWN: MachineId = MachineId(0);
@@ -221,32 +228,55 @@ impl MachineId {
     /// This machine's id, worked out once a run: the system's machine id, read through
     /// `machine-uid` (`/var/lib/dbus/machine-id`, else `/etc/machine-id`, on Linux, the
     /// hardware UUID on macOS, the registry's `MachineGuid` on Windows), hashed with the
-    /// user's home folder ([`MachineId::from_system`]). Where the system's id cannot be
-    /// read, as on Android, which gives none, a random id for this run, with a warning.
+    /// user's home folder ([`MachineId::from_system`]); or the two a program gave
+    /// ([`MachineId::give_system`]), as Android's app gives `ANDROID_ID` and its files
+    /// folder. Where the system's id cannot be read, as by the CLI on Android, which has
+    /// none, a random id for this run, with a warning.
     pub fn current() -> MachineId {
-        static CURRENT: OnceLock<MachineId> = OnceLock::new();
-        *CURRENT.get_or_init(|| {
-            let system = match system_machine_id() {
-                Ok(id) if readable(Some(&id)).is_some() => Some(id),
-                Ok(id) => {
-                    tracing::warn!(
-                        "the system's machine id is {id:?}: this run's machine id is random"
-                    );
-                    None
-                }
-                Err(error) => {
-                    tracing::warn!(
-                        "the system's machine id cannot be read ({error}): this run's machine \
-                         id is random"
-                    );
-                    None
-                }
-            };
-            // std's home folder, not base's: the library takes only base's `fs` part. Both
-            // read `HOME`, then the account's entry, on Unix, and the profile on Windows.
-            let home = std::env::home_dir().unwrap_or_default();
-            MachineId::from_system(system.as_deref(), &home.to_string_lossy(), random)
+        *CURRENT.get_or_init(|| match GIVEN.get() {
+            Some((system, user)) => MachineId::worked_out(Ok(system.clone()), user),
+            None => {
+                // std's home folder, not base's: the library takes only base's `fs` part.
+                // Both read `HOME`, then the account's entry, on Unix, and the profile on
+                // Windows.
+                let home = std::env::home_dir().unwrap_or_default();
+                MachineId::worked_out(system_machine_id(), &home.to_string_lossy())
+            }
         })
+    }
+
+    /// Gives the machine id the system's id, `system`, and the user's folder, `user`, to be
+    /// worked out from, in place of `machine-uid`'s and the home folder: what a program
+    /// reads where `machine-uid` cannot, as Android's app reads `ANDROID_ID` and gives its
+    /// files folder (decision 122). The two are hashed as the system's are and never kept.
+    /// Before the first [`MachineId::current`]; given later, or a second time, they are
+    /// ignored, with a warning, so a run keeps one id.
+    pub fn give_system(system: String, user: String) {
+        if CURRENT.get().is_some() || GIVEN.set((system, user)).is_err() {
+            tracing::warn!("the system's machine id given too late: this run's id stays");
+        }
+    }
+
+    /// The id of the system's id as it was read, `system`, and the user's folder, `user`
+    /// ([`MachineId::from_system`]), warning where the system's id names no machine.
+    fn worked_out(system: Result<String, Box<dyn std::error::Error>>, user: &str) -> MachineId {
+        let system = match system {
+            Ok(id) if readable(Some(&id)).is_some() => Some(id),
+            Ok(id) => {
+                tracing::warn!(
+                    "the system's machine id is {id:?}: this run's machine id is random"
+                );
+                None
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "the system's machine id cannot be read ({error}): this run's machine id \
+                     is random"
+                );
+                None
+            }
+        };
+        MachineId::from_system(system.as_deref(), user, random)
     }
 
     /// The id of the system's machine id `system` and the user's home folder `home`, by
@@ -284,7 +314,8 @@ fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
 }
 
 /// The system's machine id: none on Android, which `machine-uid` does not cover and which
-/// gives a command-line program none it can read.
+/// gives a command-line program none it can read; the app gives its own
+/// ([`MachineId::give_system`]).
 #[cfg(target_os = "android")]
 fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
     Err("Android gives none".into())

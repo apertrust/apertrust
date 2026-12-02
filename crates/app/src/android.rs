@@ -32,7 +32,8 @@
 //! ([`text`]), installed on the main window's context as it is made (`install`).
 //!
 //! **The folders** are the app's own ([`folders`]): the user data folder its files folder,
-//! the cache in its no-backup folder (decision 122, step 2).
+//! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
+//! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
 //!
 //! What a step after this one builds is left out: the file pickers (step 3: every file
 //! dialog answers as a cancel, `dialogs`), the lifecycle (step 4) and Touch mode (step 5).
@@ -41,6 +42,8 @@
 mod folders;
 #[cfg(target_os = "android")]
 mod insets;
+#[cfg(target_os = "android")]
+mod machine;
 #[cfg(target_os = "android")]
 mod start;
 pub(crate) mod text;
@@ -51,6 +54,8 @@ use std::ffi::OsString;
 pub(crate) use folders::folders;
 #[cfg(target_os = "android")]
 pub(crate) use insets::within_bars;
+#[cfg(target_os = "android")]
+pub(crate) use machine::give_machine_id;
 #[cfg(target_os = "android")]
 pub(crate) use start::{command_line_given, install, with_android_app};
 
