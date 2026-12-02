@@ -643,6 +643,7 @@ fn show_in_finder_shows_the_photo_s_file_or_the_folder_the_photos_share() {
     open.mirror.folder.folder = Folder::Open(Listing {
         name: "2026-07 Lisbon".to_owned(),
         path: PathBuf::from(FOLDER),
+        card: None,
         subfolders: Vec::new(),
         photos: Vec::new(),
         done: true,
@@ -748,6 +749,7 @@ fn twelve() -> Scene {
     state.mirror.folder.folder = Folder::Open(Listing {
         name: "2026-07 Lisbon".to_owned(),
         path: PathBuf::from(FOLDER),
+        card: None,
         subfolders: Vec::new(),
         photos: listed,
         done: true,

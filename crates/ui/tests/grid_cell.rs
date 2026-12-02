@@ -38,6 +38,8 @@ fn install(ctx: &egui::Context) {
 struct Cell {
     edited: bool,
     view_only: bool,
+    /// On a camera card.
+    card: bool,
     unreadable: bool,
     selected: bool,
     active: bool,
@@ -56,6 +58,7 @@ impl Default for Cell {
         Cell {
             edited: false,
             view_only: false,
+            card: false,
             unreadable: false,
             selected: false,
             active: false,
@@ -97,6 +100,8 @@ fn named_cell(state: Cell, notes: RatingNotes) -> Harness<'static, Vec<CellActio
                     Some(CellStatus::Unreadable("not an Apertrust edit"))
                 } else if state.view_only {
                     Some(CellStatus::ViewOnly)
+                } else if state.card {
+                    Some(CellStatus::Card)
                 } else {
                     None
                 };
@@ -995,6 +1000,16 @@ fn a_cell_is_a_list_item_named_by_its_file_with_its_marks_in_its_description() {
     assert_eq!(
         item.accesskit_node().description().as_deref(),
         Some("View only: a newer Apertrust wrote its edit")
+    );
+    let mut card = cell(Cell {
+        card: true,
+        ..Cell::default()
+    });
+    card.run();
+    let item = card.get_by_role_and_label(Role::ListItem, "IMG_2041.ARW");
+    assert_eq!(
+        item.accesskit_node().description().as_deref(),
+        Some("View only: on a camera card")
     );
 
     // The rating, reject and labels, whatever the caption shows.

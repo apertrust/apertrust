@@ -2744,14 +2744,19 @@ fn photo_stop(
 const STATUS_FOR: f64 = 5.0;
 
 /// What the line under the photo says of a photo open for viewing only: that part of its
-/// edit's history cannot be read, or the newer version that wrote it, where the edit records
-/// one; and that it is open for viewing only.
+/// edit's history cannot be read, the newer version that wrote it, where the edit records
+/// one, or the camera card it is on (decision 85); and that it is open for viewing only.
 pub(crate) fn view_only_notice(words: &Translator, view_only: &ViewOnly) -> String {
     match &view_only.reason {
         Reason::Unreadable(apertrust_engine::sidecar::Problem::UnknownField { .. }) => {
             return words.text("photo-view-only-unkept");
         }
         Reason::Unreadable(_) => return words.text("photo-view-only-unreadable"),
+        Reason::Card(card) => {
+            let mut args = apertrust_ui::i18n::Args::new();
+            args.set("card", card.as_str());
+            return words.text_with("photo-view-only-card", Some(&args));
+        }
         Reason::Newer(_) => {}
     }
     match &view_only.build {

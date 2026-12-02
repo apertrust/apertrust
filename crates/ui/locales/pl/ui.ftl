@@ -713,6 +713,7 @@ photo-view-only = Edytowane w nowszym Apertrust, { $version }: otwarte tylko do 
 photo-view-only-unknown = Edytowane w nowszym Apertrust: otwarte tylko do podglądu
 photo-view-only-unreadable = Części historii tej edycji nie można odczytać: otwarte tylko do podglądu
 photo-view-only-unkept = Części historii tej edycji nie można zachować: otwarte tylko do podglądu
+photo-view-only-card = { $card } to karta pamięci aparatu: tylko do podglądu. Aby pracować z tymi zdjęciami, zaimportuj je.
 edit-not-saved-unreadable = inny program zmienił jej plik, a ten Apertrust nie może go odczytać
 edit-not-saved-view-only = inny program zmienił jej plik, który teraz jest otwarty tylko do podglądu
 edit-not-saved-still-changing = inny program zmieniał jej plik podczas zamykania zdjęcia
@@ -732,6 +733,7 @@ open-filter = Zdjęcia raw
 browser = Przeglądarka
 grid-cell-edited = Edytowane
 grid-cell-view-only = Tylko podgląd: edycję zapisała nowsza wersja Apertrust
+grid-cell-card = Tylko podgląd: na karcie pamięci aparatu
 grid-cell-unreadable = Nie udało się odczytać edycji: { $reason }
 grid-cell-rating =
     { $count ->

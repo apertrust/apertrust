@@ -50,7 +50,8 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::library::EditState;
-use apertrust_engine::session::{Command, SelectionCommand};
+use apertrust_engine::session::{Command, Photo, SelectionCommand};
+use apertrust_engine::sidecar::Reason;
 use apertrust_ui::components::BrowserAction;
 
 use crate::SendCommand;
@@ -360,15 +361,22 @@ pub(crate) struct Exported {
     pub open_left_out: bool,
 }
 
+/// Whether an export takes the photo open: one open for viewing only is left out, a newer
+/// Apertrust's edit or an unreadable one, but not one on a camera card, whose edit this
+/// build reads as any other (decision 85).
+pub(crate) fn exports(photo: &Photo) -> bool {
+    (photo.view_only.as_ref()).is_none_or(|view_only| matches!(view_only.reason, Reason::Card(_)))
+}
+
 /// What Export and Export Again take (decision 90): with several selected, every selected
 /// photo of the folder, or of the photos opened alone, in the Browser's order, the
 /// selection staying as it is; else the photo open. Nothing while All, Invert or Unedited
 /// is not yet told, as Next Photo waits for them ([`Mirror::selection_pending`]). A photo
 /// open for viewing only is left out, as the Export tool leaves it out: the open one by its
-/// own state, the folder's others by their listed edit, a newer Apertrust's or an
-/// unreadable one ([`Collection::view_only`]). The other photos alone have no edit the app
-/// knows, so none is left out: the export job exports one for viewing only as this build
-/// reads its edit, its result saying so, or fails it where the edit cannot be read.
+/// own state ([`exports`]), the folder's others by their listed edit, a newer Apertrust's
+/// or an unreadable one ([`Collection::view_only`]). The other photos alone have no edit
+/// the app knows, so none is left out: the export job exports one for viewing only as this
+/// build reads its edit, its result saying so, or fails it where the edit cannot be read.
 pub(crate) fn exported(mirror: &Mirror) -> Exported {
     let mut exported = Exported::default();
     // All, Invert or Unedited not yet told: what is selected waits for the session.
@@ -388,7 +396,7 @@ pub(crate) fn exported(mirror: &Mirror) -> Exported {
             }
         }
         None => match &mirror.photo {
-            PhotoState::Open(photo) if photo.view_only.is_none() => {
+            PhotoState::Open(photo) if exports(photo) => {
                 exported.photos.push(photo.path.clone());
             }
             PhotoState::Open(_) => {
@@ -409,7 +417,7 @@ pub(crate) fn exportable(mirror: &Mirror) -> bool {
     }
     match several(mirror) {
         Some(collection) => selected(mirror, collection).any(|(_, takes)| takes),
-        None => matches!(&mirror.photo, PhotoState::Open(photo) if photo.view_only.is_none()),
+        None => matches!(&mirror.photo, PhotoState::Open(photo) if exports(photo)),
     }
 }
 
@@ -454,8 +462,8 @@ pub(crate) fn exported_count(mirror: &Mirror) -> usize {
         .asked()
         .filter(|active| mirror.is_selected(active));
     let unlisted = active.is_some_and(|active| collection.position(active).is_none());
-    let open = !unlisted
-        && open.is_some_and(|open| open.view_only.is_some() && mirror.is_selected(&open.path));
+    let open =
+        !unlisted && open.is_some_and(|open| !exports(open) && mirror.is_selected(&open.path));
     let left_out = listed + usize::from(unlisted) + usize::from(open);
     mirror.selected_count().saturating_sub(left_out)
 }
@@ -476,7 +484,7 @@ fn selected<'a>(
             return None;
         }
         let takes = match open.filter(|open| open.path == path) {
-            Some(open) => open.view_only.is_none(),
+            Some(open) => exports(open),
             None => !collection.view_only(i),
         };
         Some((path, takes))

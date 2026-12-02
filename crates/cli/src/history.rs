@@ -128,10 +128,10 @@ pub fn run(
         }
         None => match crate::sidecar_edit::saved(photo, operations, tools)? {
             Some(loaded) => {
-                let view_only = loaded.view_only();
+                let view_only = ViewOnly::on_card(photo).or_else(|| loaded.view_only());
                 (loaded.log, view_only)
             }
-            None => (Log::default(), None),
+            None => (Log::default(), ViewOnly::on_card(photo)),
         },
     };
     let image = image_of(photo);
@@ -146,11 +146,13 @@ pub fn run(
 
 /// What the listing says under an edit open for viewing only: why, and what changes it.
 fn viewing_only(view_only: &ViewOnly) -> String {
-    let what = match view_only.reason {
-        Reason::Newer(_) => "this build changes nothing of it",
-        Reason::Unreadable(_) => "only --discard changes it, starting its history afresh",
+    let said = match view_only.reason {
+        Reason::Newer(_) => format!("{view_only}; this build changes nothing of it"),
+        Reason::Unreadable(_) => {
+            format!("{view_only}; only --discard changes it, starting its history afresh")
+        }
+        Reason::Card(_) => view_only.to_string(),
     };
-    let said = format!("{view_only}; {what}");
     let mut letters = said.chars();
     letters.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(letters).collect()
@@ -195,15 +197,16 @@ pub struct Prepared<'a> {
 }
 
 /// Reads the edit saved beside `photo` and makes `chosen` on its log, to be written.
-/// Refused, writing nothing: on an edit a newer Apertrust wrote; on one part of whose
-/// history cannot be read but for Discard, which starts its log afresh; and for a step the
-/// log does not have.
+/// Refused, writing nothing: on a photo on a camera card (decision 85); on an edit a newer
+/// Apertrust wrote; on one part of whose history cannot be read but for Discard, which
+/// starts its log afresh; and for a step the log does not have.
 pub fn prepare<'a>(
     photo: &'a Path,
     chosen: Move,
     operations: &'a [&'static dyn Operation],
     tools: &'a [&'static dyn ProcessingTool],
 ) -> Result<Prepared<'a>> {
+    crate::sidecar_edit::refuse_on_card(photo)?;
     let path = sidecar::path_for(photo);
     let read = crate::sidecar_edit::stamp(&path)?;
     let (file, before, mut clocks, afresh) =

@@ -239,10 +239,11 @@ impl App {
         }
     }
 
-    /// The path of the photo open, if it is open for viewing only.
+    /// The path of the photo open, if an export leaves it out, open for viewing only
+    /// ([`selection::exports`]).
     fn view_only_photo(&self) -> Option<&Path> {
         match &self.mirror.photo {
-            PhotoState::Open(photo) if photo.view_only.is_some() => Some(photo.path.as_path()),
+            PhotoState::Open(photo) if !selection::exports(photo) => Some(photo.path.as_path()),
             _ => None,
         }
     }
@@ -253,15 +254,16 @@ impl App {
         let photo = match &self.mirror.photo {
             PhotoState::Open(photo) => {
                 let name = file_name(&photo.path);
-                match &photo.view_only {
-                    None => export::Photo::Ready { name },
-                    Some(view_only) => {
-                        let why = match view_only.reason {
-                            Reason::Newer(_) => export::Why::Newer,
-                            Reason::Unreadable(_) => export::Why::Unreadable {
-                                file: format!("{name}.apxmp"),
-                            },
-                        };
+                // A photo on a camera card exports as any other (decision 85).
+                match photo.view_only.as_ref().map(|view_only| &view_only.reason) {
+                    None | Some(Reason::Card(_)) => export::Photo::Ready { name },
+                    Some(Reason::Newer(_)) => export::Photo::ViewOnly {
+                        name,
+                        why: export::Why::Newer,
+                    },
+                    Some(Reason::Unreadable(_)) => {
+                        let file = format!("{name}.apxmp");
+                        let why = export::Why::Unreadable { file };
                         export::Photo::ViewOnly { name, why }
                     }
                 }
@@ -292,7 +294,7 @@ fn export_others(mirror: &Mirror) -> export::Others {
     // The tool counts the photo open itself where the export takes it, and leaves it out
     // where it is open for viewing only: the rest are the others. One the export passes
     // over, the listing lacking it, it neither counts nor checks (`skips_open`).
-    let ready = open.is_some_and(|open| open.view_only.is_none());
+    let ready = open.is_some_and(|open| selection::exports(open));
     let pending = mirror.selection_pending();
     let taken = open.is_some_and(|open| exported.photos.contains(&open.path));
     let skips_open = !pending && ready && !taken;

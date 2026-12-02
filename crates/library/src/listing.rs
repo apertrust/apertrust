@@ -28,7 +28,8 @@
 //! sorted as the system's file browser sorts them ([`browser_order`]), without descending
 //! into them; bulk listing is planned. The one hidden file it touches is a leftover
 //! temporary of Apertrust's own safe write (`.~NAME.XXXXXX.tmp`, decision 53) more than a
-//! day old, which it removes and counts in [`Summary::stale_removed`]. A name that is not
+//! day old, which it removes and counts in [`Summary::stale_removed`], but on a camera card,
+//! where nothing is written outside Import (decision 85). A name that is not
 //! text (not valid UTF-8) is not listed, whatever it is: it is counted apart in
 //! [`Summary::not_text`] and warned of once per listing.
 //!
@@ -101,7 +102,8 @@ pub struct Summary {
     /// and folders the system's own flag hides.
     pub hidden: usize,
     /// Temporaries of writes that never ended, found by their name alone
-    /// (`apertrust_base::fs::is_temporary_name`), older than a day, and removed.
+    /// (`apertrust_base::fs::is_temporary_name`), older than a day, and removed; none on a
+    /// camera card, whose are counted in `hidden`.
     pub stale_removed: usize,
     /// Subfolders, whose names alone are listed ([`Event::Subfolders`]), hidden ones
     /// counted in `hidden`.
@@ -488,6 +490,8 @@ impl Job {
         }
         let mut names = Names::default();
         let now = SystemTime::now();
+        // A card is never written to outside Import, its leftovers included (decision 85).
+        let tidy = crate::import::source::card(&self.folder).is_none();
         #[cfg(test)]
         stall::wait(&self.folder);
         for entry in fs::read_dir(&self.folder).map_err(fail)? {
@@ -500,6 +504,10 @@ impl Job {
                 continue;
             };
             if name.starts_with('.') && self.folders_only {
+                summary.hidden += 1;
+                continue;
+            }
+            if name.starts_with('.') && !tidy {
                 summary.hidden += 1;
                 continue;
             }
@@ -884,6 +892,32 @@ mod tests {
         let path = dir.path().join("A.ARW");
         fs::write(&path, b"a raw").unwrap();
         assert!(is_local(&fs::metadata(&path).unwrap()));
+    }
+
+    /// A stale temporary in a folder on a camera card survives its listing, counted as
+    /// hidden; one in an ordinary folder is still removed (decision 85).
+    #[test]
+    fn a_stale_temporary_on_a_camera_card_is_kept() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let (card, ordinary) = (dir.path().join("EOS_DIGITAL"), dir.path().join("photos"));
+        let folder = card.join("DCIM/100CANON");
+        fs::create_dir_all(&folder).unwrap();
+        fs::create_dir(&ordinary).unwrap();
+        let name = ".~IMG_0001.CR3.apxmp.AbC123.tmp";
+        let week_old = SystemTime::now() - Duration::from_secs(7 * 24 * 60 * 60);
+        for dir in [&folder, &ordinary] {
+            let file = fs::File::create(dir.join(name)).unwrap();
+            file.set_modified(week_old).unwrap();
+        }
+        crate::testing::mount(&card);
+        let listed = Listing::start(&folder, Options::default()).collect();
+        crate::testing::unmount(&card);
+        let summary = listed.unwrap().summary;
+        assert_eq!((summary.stale_removed, summary.hidden), (0, 1));
+        assert!(folder.join(name).exists());
+        let listed = Listing::start(&ordinary, Options::default()).collect();
+        assert_eq!(listed.unwrap().summary.stale_removed, 1);
+        assert!(!ordinary.join(name).exists());
     }
 
     #[test]

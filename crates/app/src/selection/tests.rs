@@ -948,6 +948,29 @@ fn an_export_of_one_photo_takes_the_photo_open() {
     assert!(!exportable(&f.m));
 }
 
+/// A photo on a camera card, open for viewing only, still exports, as its edit reads as
+/// any other's (decision 85).
+#[test]
+fn an_export_takes_a_photo_on_a_camera_card() {
+    use apertrust_engine::sidecar::{Reason, ViewOnly};
+    let mut f = Folder::new("a");
+    f.listed(&[], false);
+    f.told(&["a"], Some("a"));
+    let mut photo = crate::testing::mirror::photo(1);
+    photo.view_only = Some(ViewOnly {
+        build: None,
+        reason: Reason::Card("EOS_DIGITAL".to_owned()),
+    });
+    f.m.apply(Event::Opened(photo));
+    let one = Exported {
+        photos: vec![at("a")],
+        left_out: 0,
+        open_left_out: false,
+    };
+    assert_eq!(exported(&f.m), one);
+    assert!(exportable(&f.m));
+}
+
 /// With several selected an export takes every one in the Browser's order, whatever is
 /// open, leaving out those open for viewing only, the open one by its own state and the
 /// rest by their listed edit; the selection stays as it was.

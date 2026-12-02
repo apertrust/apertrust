@@ -16,7 +16,7 @@
 
 //! `library`: the library's commands, run in this process (decision 54).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, anyhow};
 use apertrust_library::{Counts, Index, Options, Summary};
@@ -27,7 +27,8 @@ pub enum Command {
     /// List one folder, not its subfolders: its raws, the `.apxmp` sidecars beside them
     /// and the sidecars whose raw is gone, read 16 at a time, and print the counts: the
     /// photos with an edit, those that open for viewing only and the sidecars that could
-    /// not be read. The times of the listing and the reading are a `-d perf` line.
+    /// not be read; and the camera card it is on, which opens it for viewing only. The
+    /// times of the listing and the reading are a `-d perf` line.
     Scan { dir: PathBuf },
 }
 
@@ -38,12 +39,25 @@ pub fn run(command: Command) -> Result<()> {
 }
 
 fn scan(dir: PathBuf) -> Result<()> {
-    let index = Index::build(&dir, Options::default(), &|| false).map_err(|e| anyhow!("{e}"))?;
-    print!("{}", counts(&index.summary, &index.counts()));
-    if index.cancelled {
-        println!("cancelled: the counts are of what was reached");
-    }
+    print!("{}", scanned(&dir)?);
     Ok(())
+}
+
+/// What the scan of `dir` prints: the counts, then the camera card it is on, which opens
+/// it for viewing only (decision 85).
+fn scanned(dir: &Path) -> Result<String> {
+    let index = Index::build(dir, Options::default(), &|| false).map_err(|e| anyhow!("{e}"))?;
+    let mut text = counts(&index.summary, &index.counts());
+    if let Some(card) = apertrust_library::import::source::card(dir) {
+        let card = card.name();
+        text.push_str(&format!(
+            "camera card: {card}, open for viewing only; import its photos to edit them\n"
+        ));
+    }
+    if index.cancelled {
+        text.push_str("cancelled: the counts are of what was reached\n");
+    }
+    Ok(text)
 }
 
 /// The counts, one to a line.
@@ -121,5 +135,26 @@ mod tests {
         assert!(text.contains("old temporary files removed: 3\n"));
         assert!(text.contains("subfolders not listed: 2\n"));
         assert!(text.contains("files that could not be read: 1\n"));
+    }
+
+    /// A folder on a camera card is said to be one, open for viewing only; another is not
+    /// (decision 85).
+    #[test]
+    fn a_scan_names_the_camera_card_a_folder_is_on() {
+        let card = crate::testing::Card::new("scan");
+        let text = scanned(&card.photos()).unwrap();
+        assert!(text.starts_with("raws: 1\n"), "{text}");
+        assert!(
+            text.ends_with(
+                "camera card: EOS_DIGITAL, open for viewing only; import its photos to edit them\n"
+            ),
+            "{text}"
+        );
+        let elsewhere =
+            std::env::temp_dir().join(format!("apertrust-cli-scan-{}", std::process::id()));
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let text = scanned(&elsewhere).unwrap();
+        let _ = std::fs::remove_dir_all(&elsewhere);
+        assert!(!text.contains("camera card"), "{text}");
     }
 }

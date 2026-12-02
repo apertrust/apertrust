@@ -22,7 +22,7 @@ use clap::{CommandFactory, FromArgMatches};
 
 use super::*;
 use crate::sidecar_edit::saved_edit;
-use crate::testing::{WITH_SAMPLE, apply, flags, refusal};
+use crate::testing::{Card, WITH_SAMPLE, apply, flags, refusal};
 use crate::{Cli, Command, OPERATIONS, TOOLS};
 
 /// A switched tool on at its defaults is shown on, not as no settings, and its
@@ -461,6 +461,44 @@ fn the_edit_command_s_steps_follow_the_command_line() {
         ]
     );
     assert_eq!(args.toggles(), [("grain", true), ("exposure", false)]);
+}
+
+/// A photo on a camera card is refused whatever the flags, saying so, and nothing is
+/// written beside it (decision 85).
+#[test]
+fn the_edit_command_refuses_a_photo_on_a_camera_card_and_writes_nothing() {
+    let card = Card::new("edit");
+    let before = card.files();
+    for (sets, clear) in [(&["sample.grain=10"][..], false), (&[], true)] {
+        let refused = edit(
+            &card.photo(),
+            EditArgs {
+                flags: &flags(sets, &[]),
+                note: None,
+                resets: &[],
+                param_resets: &[],
+                enables: &[],
+                disables: &[],
+                clear,
+                order: FlagOrder::default(),
+            },
+            OPERATIONS,
+            WITH_SAMPLE,
+        )
+        .unwrap_err();
+        let view_only = refused
+            .downcast_ref::<sidecar::ViewOnly>()
+            .expect("refused as on a card");
+        assert_eq!(
+            view_only.reason,
+            sidecar::Reason::Card("EOS_DIGITAL".to_owned())
+        );
+        assert!(
+            format!("{refused:#}").contains("EOS_DIGITAL is a camera card"),
+            "{refused:#}"
+        );
+        assert_eq!(card.files(), before);
+    }
 }
 
 #[test]

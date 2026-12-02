@@ -216,7 +216,7 @@ pub(crate) fn cell_thumb<'a>(
     Thumb {
         name: &photo.name,
         edited: matches!(photo.edit, EditState::Edited),
-        status: folder::status(&photo.edit),
+        status: folder::status(&photo.edit, folder.card().is_some()),
         selected: false,
         picture: textures.picture(&key, size),
         no_preview: (folder.thumbnail(&key, size)).is_some_and(|kept| kept.image.is_none()),
