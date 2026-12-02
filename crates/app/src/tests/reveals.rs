@@ -231,7 +231,15 @@ fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
         harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
         harness.run_steps(4);
         // Export Again exports the photo open at once, as On conflict asks nothing.
-        assert_eq!(exported(harness.state()), 1, "{os:?}");
+        let sent = harness.state().commands();
+        let exports: Vec<&[PathBuf]> = sent
+            .iter()
+            .filter_map(|command| match command {
+                Command::Export { photos, .. } => Some(&photos[..]),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(exports, [[PathBuf::from(OPEN_PHOTO)]], "{os:?}: {sent:?}");
     }
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
