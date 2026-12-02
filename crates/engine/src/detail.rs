@@ -61,7 +61,19 @@ pub struct Results {
     held: Vec<Held>,
     /// The kernels the detail's pipeline and its rounds compiled, which each new one takes.
     kernels: Kernels,
+    /// The tile search's outcomes, by what decides them ([`Tiles::plan`]): which budget the
+    /// round's tiles fit and their edge, or none where no tile fits. A node dragged in the
+    /// Colour equalizer at 100% on a 61 MP photo changes none of it, and searched again
+    /// each change cost 240 ms.
+    searched: Searched,
 }
+
+/// The tile search's outcomes kept, the newest; enough for a few operations' rounds.
+const SEARCHES: usize = 16;
+
+/// Each tile search's key and its outcome: the index of the budget its tiles fit and
+/// their edge, or `None` where none fits.
+type Searched = std::cell::RefCell<Vec<(u64, Option<(usize, u32)>)>>;
 
 /// One operation's whole-image result.
 struct Held {
@@ -126,8 +138,8 @@ impl Results {
     /// Taking the kernels another pipeline over the photo compiled, the fitted one's.
     pub(crate) fn with_kernels(kernels: Kernels) -> Self {
         Self {
-            held: Vec::new(),
             kernels,
+            ..Self::default()
         }
     }
 
@@ -144,9 +156,10 @@ impl Results {
     /// out, its later passes binding the result held, of which only the scratch they bind
     /// takes memory. A result is borrowed from `fitted` where it holds it at full
     /// resolution (decision 15), or else, where its key changed, takes a round: tiles of
-    /// its stage within `left` bytes, what both pipelines leave of the budget, for an
-    /// operation that opts in, or where none fit within `limits`' budget, logged (decision
-    /// 99), the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
+    /// its stage within what both pipelines leave of the budget, `left`, what the fitted
+    /// pipeline leaves, less the detail's own buffers with each result's scratch at the
+    /// size the detail keeps, for an operation that opts in, or where none fit within
+    /// `limits`' budget, logged (decision 99), the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
     /// allows ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
     #[allow(
         clippy::too_many_arguments,
@@ -197,11 +210,34 @@ impl Results {
         let whole =
             pipeline::plan_as(&through, image, plan.input, pipe, limits, as_region)?.keyed_on(key);
         export::held_scratch_binds(&whole, &runs, limits)?;
+        // Each whole-image pass left out first, each result's scratch at the size the
+        // detail keeps: the detail's own buffers then, which the rounds' tiles fit beside.
+        // Its plan as given holds that scratch whole, 4981 MiB of a 1344 by 1280 region of
+        // a 61 MP photo with the Colour equalizer, which the round counts again.
+        let bound = (runs.iter())
+            .map(|&run| bound_sizes(&mut plan, &whole, run))
+            .collect::<Result<Vec<_>, _>>()?;
+        let left = left.saturating_sub(pipeline::detail_bytes(&plan));
         let mut held: Vec<Held> = Vec::new();
         let mut due = Vec::new();
         let mut largest = 0;
-        for &run in &runs {
-            let sizes = bound_sizes(&mut plan, &whole, run)?;
+        // What decides the rounds' memory but their budgets: the untiled plan's buffers.
+        // No operation's tiles take memory by a parameter its whole-image buffers ignore:
+        // each sizes its scratch from its parameters alike for a tile and the whole image,
+        // and flip, the only geometry, reads a tile's own pixels turned. One that did would
+        // need that parameter here, or a search would keep an outcome no longer true.
+        let mut hasher = DefaultHasher::new();
+        (
+            &whole.scratch,
+            whole
+                .work
+                .iter()
+                .map(ImageDesc::buffer_size)
+                .collect::<Vec<_>>(),
+        )
+            .hash(&mut hasher);
+        let shape = hasher.finish();
+        for (&run, sizes) in runs.iter().zip(bound) {
             let lent = fitted.and_then(|fitted| fitted.result_at_full_resolution(run));
             let borrowed =
                 (lent.clone()).filter(|(_, buffers)| fits(&sizes, buffers.iter().map(Some)));
@@ -246,6 +282,8 @@ impl Results {
                     kept,
                     left,
                     limits,
+                    shape,
+                    searched: &self.searched,
                 };
                 let (plans, own) = tiles.plan(op, skip)?;
                 largest = largest.max(own);
@@ -524,6 +562,10 @@ struct Tiles<'a> {
     kept: u64,
     left: u64,
     limits: &'a Limits,
+    /// What decides the round's memory in the untiled plan: its buffers' sizes.
+    shape: u64,
+    /// The searches' outcomes, [`Results`]'.
+    searched: &'a Searched,
 }
 
 impl Tiles<'_> {
@@ -561,11 +603,42 @@ impl Tiles<'_> {
         // Within what both pipelines leave first, then, where no tile fits it, the
         // budget (decision 99).
         let budgets = [self.left.min(self.limits.budget), self.limits.budget];
-        for (tried, &budget) in budgets.iter().enumerate() {
+        // A search whose outcome is known starts at the budget and edge it found, checked
+        // again; one that found none is refused again.
+        let mut hasher = DefaultHasher::new();
+        let limits = (self.limits.binding, self.limits.buffer);
+        (
+            self.shape,
+            op.id,
+            skip,
+            budgets,
+            self.kept,
+            self.earlier,
+            limits,
+        )
+            .hash(&mut hasher);
+        let key = hasher.finish();
+        let known = (self.searched.borrow().iter())
+            .find(|(searched, _)| *searched == key)
+            .map(|&(_, outcome)| outcome);
+        let (from, first_edge) = match known {
+            Some(None) => return Err(refused()),
+            Some(Some(found)) => found,
+            None => (0, 8192),
+        };
+        let remember = |outcome| {
+            let mut searched = self.searched.borrow_mut();
+            searched.retain(|(searched, _)| *searched != key);
+            if searched.len() == SEARCHES {
+                searched.remove(0);
+            }
+            searched.push((key, outcome));
+        };
+        for (tried, &budget) in budgets.iter().enumerate().skip(from) {
             if tried > 0 && budget == budgets[0] {
                 break;
             }
-            let mut edge = 8192;
+            let mut edge = if tried == from { first_edge } else { 8192 };
             while edge >= SMALLEST_TILE {
                 let regions = export::regions(op.output_desc.scaled_extent, [edge, edge]);
                 let fit = |plan: &Plan| own(plan) <= budget && plan.binds_within(self.limits);
@@ -601,11 +674,13 @@ impl Tiles<'_> {
                             pipeline::mebibytes(budget)
                         );
                     }
+                    remember(Some((tried, edge)));
                     return Ok((plans, largest));
                 }
                 edge /= 2;
             }
         }
+        remember(None);
         Err(refused())
     }
 
@@ -696,6 +771,8 @@ mod tests {
             kept: 0,
             left: 345 << 20,
             limits: &limits,
+            shape: 0,
+            searched: &Default::default(),
         };
         PLANNED.set(0);
         let (plans, _) = tiles
@@ -708,6 +785,24 @@ mod tests {
             1 + 2 * (sizes - 1) + 1,
             "two plans a size, then the fitting one"
         );
+        // The same search again, as a node moved in the Colour equalizer asks: its
+        // outcome known, the fitting size's plan alone.
+        PLANNED.set(0);
+        let (again, _) = tiles
+            .plan(operation(&whole, "colorequal"), 0)
+            .expect("a round");
+        assert_eq!(again.len(), plans.len());
+        assert_eq!(PLANNED.get(), 1, "the size found, planned once");
+        // Within another budget, searched afresh.
+        let tighter = Tiles {
+            left: 344 << 20,
+            ..tiles
+        };
+        PLANNED.set(0);
+        tighter
+            .plan(operation(&whole, "colorequal"), 0)
+            .expect("a round");
+        assert!(PLANNED.get() > 1);
     }
 
     /// A size whose last tile fits but whose whole tiles do not is ruled out by its first
@@ -741,6 +836,8 @@ mod tests {
             kept: 0,
             left: limits.budget,
             limits: &limits,
+            shape: 0,
+            searched: &Default::default(),
         };
         PLANNED.set(0);
         let (plans, _) = tiles

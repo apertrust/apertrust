@@ -549,9 +549,11 @@ fn a_detail_whose_rounds_take_tiles_equals_the_exports_region() {
 #[test]
 fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
     // The tone equalizer's round, within a budget it fits whole, is cut into tiles within
-    // the bytes the fitted pipeline leaves where some fit them, and takes the budget where
-    // none does (decision 99); its tiles are an export's, which the tests above hold
-    // equal to the untiled round.
+    // the bytes the fitted pipeline leaves beside the detail where some fit them, and
+    // takes the budget where none does (decision 99); its tiles are an export's, which the
+    // tests above hold equal to the untiled round. The detail it is sized beside is the
+    // one kept, its whole-image scratch at the size its later passes bind, smaller than
+    // the region's plan as given, which holds that scratch over the whole image.
     let gpu = gpu();
     for scene in [bayer(), x_trans()] {
         let instances = scene.adding(
@@ -577,6 +579,13 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
             rounds.tiles()
         };
         assert_eq!(tiles(u64::MAX), [1]);
+        let given = pipeline::plan(&after, &image, source.desc(), pipe, &Limits::NONE).unwrap();
+        let bytes = given.bytes();
+        let limits = &Limits::NONE;
+        let (kept, _) = (Results::default())
+            .plan(given, key, &after, &image, limits, u64::MAX, Some(&fitted))
+            .unwrap();
+        assert!(kept.bytes() < bytes, "{} against {bytes}", kept.bytes());
         let left = std::iter::successors(Some(64u64 << 20), |left| Some(left * 15 / 16))
             .take_while(|&left| left > 0)
             .find(|&left| tiles(left)[0] > 1)
