@@ -81,7 +81,7 @@ cargo build --workspace
 cargo test --workspace                     # GPU tests need an adapter; software ones count
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-tools/clippy.sh [--all]                    # clippy for this platform; --all: Linux, Windows, macOS and Android (no app or ui), as CI, from any machine
+tools/clippy.sh [--all]                    # clippy for this platform; --all: Linux, Windows, macOS and Android (with the NDK, ANDROID_NDK_HOME), as CI, from any machine
 tools/build-api-docs.sh [--open]           # API docs into target/doc; a rustdoc warning fails, as in CI
 cargo deny check                           # licences, advisories; before adding a dependency
                                            # (install: cargo install --locked cargo-deny)
@@ -260,7 +260,7 @@ These come from the architecture doc and are not up for local reinterpretation.
   - To move to a new stable release: re-render the golden references with its darktable-cli, review each ported module's upstream changes and follow them (`port-module`, "Following an upstream darktable change"), then update the constant and each port's provenance.
 - **Correctness.** Image quality is judged by golden-image ΔE2000 tests with per-case tolerances, never by eye: during the migration against darktable-cli at the reference release; after it against Apertrust's own renders taken at the commit that completes the migration, each change to a baseline a deliberate, reviewed decision for the log (decision 2). The one exception: darktable-cli stays the reference for the decoders of images other than raws, their decoded samples before any processing, never the processing (decision 111).
 - **Rust, not C or C++** (decision 5). No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists; The maintainer's exceptions: ONNX Runtime, loaded at run time through its C API; and, planned, on Android GameActivity's glue, C++ and C that android-activity compiles with the NDK, libc++ linked statically, with AndroidX's `games-activity` and one Java class of Apertrust's own, `ApertrustActivity`, that only forwards to Rust (decision 122). Libraries the platform provides and Apertrust never ships, loaded at run time, are outside the rule: the Vulkan loader and drivers (wgpu), libwayland, libxkbcommon and the X11 libraries (winit), libdbus (rfd), the OS's own frameworks and system DLLs. A library Apertrust would bundle, download or compile in needs its own exception, which the maintainer grants.
-- **unsafe** is denied workspace-wide. Only FFI crates may opt out, with `#![allow(unsafe_code)]` at the crate root.
+- **unsafe** is denied workspace-wide. Only FFI crates may opt out, with `#![allow(unsafe_code)]` at the crate root. The one exception is the app crate's `android_main`, exported `#[unsafe(no_mangle)]` under `#[expect(unsafe_code, reason = …)]`, since android-activity finds the entry only by its unmangled name; there is no other unsafe in the app (decision 122).
 - **Dependencies** must pass `cargo deny check`: every licence GPLv3-compatible. Bundled fonts and Lucide's icons are the other licences: fonts OFL-1.1, the files unmodified and shipped with their licence text; icons derived from Lucide ISC, those from Lucide's Feather-derived icons MIT, each file naming its source, Lucide's notices in `crates/ui/assets/icons/LICENSE-Lucide` and `CREDITS.md` (decisions 36 and 64).
 
 ## Licence headers

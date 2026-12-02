@@ -108,6 +108,15 @@ Options:
   -V, --version           Print the version, libraries and GPU backends
 ";
 
+/// The command line after the program's name: the process's, or on Android, where an
+/// activity has none, the intent's `args` extra (decision 122, `android`).
+pub(crate) fn command_line() -> Vec<OsString> {
+    #[cfg(target_os = "android")]
+    return crate::android::command_line_given();
+    #[cfg(not(target_os = "android"))]
+    std::env::args_os().skip(1).collect()
+}
+
 /// Whether `args`, the command line after the program's name, asks for [`USAGE`].
 pub(crate) fn help_asked(mut args: impl Iterator<Item = OsString>) -> bool {
     args.any(|arg| arg == "--help" || arg == "-h")
@@ -461,6 +470,9 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
+        // The soft keyboard's text, which winit drops, asks for a frame itself.
+        #[cfg(target_os = "android")]
+        crate::android::text::changed();
         self.app.about_to_wait(event_loop);
         self.host.run(event_loop);
         // eframe has set when the loop wakes for its windows; the dialog's may come first.

@@ -2412,3 +2412,11 @@ import-card-new =
         [many] { $name }: { $count } nowych zdjęć
        *[other] { $name }: { $count } nowego zdjęcia
     }
+
+## Android (decision 122)
+
+android-unsupported-title = { app-name } nie działa na tym urządzeniu
+android-unsupported-narrow = Ma ekran telefonu.
+android-unsupported-memory = Ma za mało pamięci.
+android-unsupported-needs = { app-name } wymaga tabletu z ekranem o szerokości co najmniej 600 dp w najwęższym miejscu i 8 GB pamięci.
+android-unsupported-close = Zamknij

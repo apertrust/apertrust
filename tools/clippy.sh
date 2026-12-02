@@ -27,11 +27,11 @@
 # A build script is compiled for this machine, whatever --target says, so its code for
 # another platform is checked only where cfg!() chooses it at run time, not #[cfg]:
 # crates/app/build.rs's Windows resources (winresource) are, and run on Windows alone.
-# Android, where the CLI builds (docs/crates.md, Android), needs the NDK: android-activity's
-# build script compiles GameActivity's C and C++ glue for apertrust-display (decision 122),
-# under clippy too. The NDK is ANDROID_NDK_HOME, or else ANDROID_NDK_LATEST_HOME, as CI's
-# Ubuntu runner sets both; its clang is handed to the build scripts for that target alone.
-# The app and the design system are left out there until they choose their activity.
+# Android, where the CLI and the experimental app build (docs/crates.md, Android; decision
+# 122), needs the NDK: android-activity's build script compiles GameActivity's C and C++
+# glue for the app, the design system's gallery and apertrust-display, under clippy too.
+# The NDK is ANDROID_NDK_HOME, or ANDROID_NDK_LATEST_HOME, which CI's Ubuntu runner sets;
+# its clang is handed to the build scripts for that target alone.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -69,8 +69,7 @@ for target in "${targets[@]}"; do
       CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang" \
         CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++" \
         AR_aarch64_linux_android="$bin/llvm-ar" \
-        cargo clippy --workspace --exclude apertrust --exclude apertrust-ui --all-targets \
-        --target "$target" -- -D warnings ||
+        cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
         failed+=("$target")
       continue
     fi

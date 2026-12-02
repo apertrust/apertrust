@@ -36,5 +36,10 @@ unic-langid.workspace = true
 eframe.workspace = true
 egui_kittest.workspace = true
 
+# eframe's winit on Android runs only with an activity chosen: GameActivity, the app's
+# (decision 122), so the gallery and the tests check there alone too.
+[target.'cfg(target_os = "android")'.dev-dependencies]
+eframe = { workspace = true, features = ["android-game-activity"] }
+
 [lints]
 workspace = true

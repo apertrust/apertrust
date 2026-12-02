@@ -61,6 +61,37 @@ fn main() {
             plist.display()
         );
     }
+
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        android_library();
+    }
+}
+
+/// On Android the app is the library GameActivity loads, `libapertrust.so`, which
+/// android-activity's glue starts at `android_main` (decision 122). Cargo builds no
+/// `cdylib` from a binary's crate, and the app has no library's, so the binary is linked as
+/// a shared object instead, exporting only what the activity looks up by name:
+/// GameActivity's entry, its JNI methods and `JNI_OnLoad`. The rest stays local, so calls
+/// inside it are direct and what nothing reaches is dropped. Clang leaves out the `-pie`
+/// rustc gives an executable, which it says it ignores. Its pages are 16 KB, which Android
+/// 15's devices may use. The arguments are the binary's alone: the crate's tests, built for
+/// Android only by clippy, which links nothing, stay an executable. Decision 122 has the
+/// entry move to a crate of its own once the app is a library, and this go.
+fn android_library() {
+    let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
+    let script = Path::new(&out).join("android-exports.map");
+    let exports = "{\n  global:\n    GameActivity_onCreate;\n    \
+                   Java_com_google_androidgamesdk_*;\n    JNI_OnLoad;\n  local: *;\n};\n";
+    std::fs::write(&script, exports).expect("OUT_DIR is writable");
+    for arg in [
+        "-shared".to_owned(),
+        "-Wl,-soname,libapertrust.so".to_owned(),
+        "-Wl,-z,max-page-size=16384".to_owned(),
+        format!("-Wl,--version-script={}", script.display()),
+        "-Wno-unused-command-line-argument".to_owned(),
+    ] {
+        println!("cargo:rustc-link-arg-bins={arg}");
+    }
 }
 
 /// The icons and the version resource of `apertrust.exe`: the app's icon 1, the first,

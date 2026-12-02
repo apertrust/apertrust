@@ -64,6 +64,10 @@ The refusals left are accepted on a tablet as on a software GPU:
 ### How the app starts
 
 - **eframe on winit, on android-activity's GameActivity backend** (eframe's `android-game-activity`, enabled for Android alone). The app crate gains an `android_main` entry, which hands the `AndroidApp` to eframe's options; `main` stays the desktop's.
+- **The entry and its exception to the unsafe rule:**
+  - android-activity finds `android_main` only by its unmangled name, so the app crate exports it with `#[unsafe(no_mangle)]` under `#[expect(unsafe_code, reason = …)]`. That is the one unsafe attribute in the app, which is no FFI crate.
+  - cargo builds no `cdylib` from a binary's crate, so the app's `build.rs` links the binary for Android as the shared object GameActivity loads, `libapertrust.so`, exporting only GameActivity's entries.
+  - Once the app crate's reorganisation by concept lands (#868), the app becomes a library with a small binary. The entry then moves into a tiny FFI crate building the `cdylib`, and both the exception and the link workaround go.
 - **Why GameActivity:**
   - **Screen readers:** AccessKit's Android adapter works only with GameActivity, and eframe refuses its `accesskit` feature with NativeActivity.
   - **Typing:** the soft keyboard's text, composed in Ukrainian or Polish as in English, arrives only through GameActivity's text input. winit 0.30 drops those text events, so the app reads android-activity's text input state each frame and gives egui the text itself, until winit does.
