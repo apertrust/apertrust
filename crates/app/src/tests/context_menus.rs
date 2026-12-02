@@ -18,6 +18,7 @@
 
 use super::*;
 use crate::testing::actions::registry;
+use apertrust_ui::Background;
 
 /// A frame as the app's: the Viewer's menus read over the whole window, the
 /// photo at `photo` if any, a picker on while `picking`, and the frame's popups drawn

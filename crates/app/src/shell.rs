@@ -31,6 +31,7 @@ mod menus;
 mod panels;
 mod recents;
 mod scopes;
+mod state;
 mod tasks;
 mod toolbar;
 mod window;

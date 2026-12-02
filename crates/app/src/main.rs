@@ -123,7 +123,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use actions::{ActionId, Emit, Focus, Intent, Keymap, State, View};
+use actions::{ActionId, Emit, Intent, Keymap, State, View};
 use apertrust_base::cache::{Cache, Limit};
 use apertrust_base::folders::Folders;
 use apertrust_display::ColorSpace;
@@ -139,7 +139,7 @@ use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, Placed, RatingNotes,
     ScopeView, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
 };
-use apertrust_ui::{Background, Builtin, Locale, Theme, Translator, popup, theme, tr, translator};
+use apertrust_ui::{Builtin, Locale, Theme, Translator, popup, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
 use app::start::{in_start, opened, reveals_for, shows_start};
 use eframe::egui::{self, os::OperatingSystem};
@@ -1071,119 +1071,6 @@ impl Shell {
             import_opens: self.import.opens,
             card_connected: self.import.card_connected,
             import: self.import.settings.clone(),
-        }
-    }
-
-    /// What the actions' availability depends on this frame; `photo` and `edited` come
-    /// from the session mirror.
-    fn state(&self, ctx: &egui::Context, photo: bool, edited: bool) -> State {
-        let recents = self.recent_states();
-        let zoom_in = self.zoom_to_step(zoom::ZoomStep::In).is_some();
-        let zoom_out = self.zoom_to_step(zoom::ZoomStep::Out).is_some();
-        let toolbar_kept = match &self.customising.draft {
-            Some(draft) => draft.resettable(),
-            None => self.workspace.shown.keeps_toolbar(),
-        };
-        State {
-            view: self.view,
-            photo,
-            // The app's, from the session's mirror ([`App::shell_state`]).
-            waiting: false,
-            editable: false,
-            tool_actions: 0,
-            // The shell's own; the app adds the mirror's ([`App::shell_state`]).
-            can: actions::ActionSet::of([
-                (ActionId::RESET, edited),
-                (ActionId::ZOOM_IN, zoom_in),
-                (ActionId::ZOOM_IN_ALL, zoom_in),
-                (ActionId::ZOOM_OUT, zoom_out),
-                (ActionId::ZOOM_OUT_ALL, zoom_out),
-                (ActionId::RESET_TOOLBAR, toolbar_kept),
-                (
-                    ActionId::SHOW_HIDDEN_TOOLS,
-                    !self.workspace.show_hidden_given,
-                ),
-            ]),
-            checked: actions::ActionSet::of([
-                (
-                    ActionId::ZOOM_FIT,
-                    self.zoom.zoomed.scale == zoom::Scale::Fit,
-                ),
-                (
-                    ActionId::ZOOM_100,
-                    self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
-                ),
-                (
-                    ActionId::FULL_SCREEN,
-                    ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
-                ),
-                (ActionId::TOOLBAR_LABELS, self.labels_shown()),
-                (ActionId::SHOW_HIDDEN_TOOLS, self.workspace.show_hidden),
-                (ActionId::GUIDES, self.guides),
-            ]),
-            view_only: false,
-            // The app's, from the photo's history ([`App::shell_state`]).
-            unreadable: false,
-            discard_why: None,
-            // The app's, from the photo ([`App::shell_state`]).
-            exportable: photo,
-            text: Focus::of(ctx) == Focus::Text,
-            // The app's, from the mirror ([`App::shell_state`]).
-            select: actions::Selectable::default(),
-            // The app's, from the mirror ([`App::shell_state`]).
-            rating: None,
-            // One photo until the catalogue.
-            photos: usize::from(photo),
-            // The app's, from the selection ([`App::shell_state`]).
-            exported: usize::from(photo),
-            recents,
-            // While Find Tool… is open, the tabs give way to its field: their keys and Tools
-            // Panel Tab's items do nothing.
-            tabs: match self.workspace.find {
-                Some(_) => [false; workspaces::MOST_TABS],
-                None => self.workspace.shown.enabled(),
-            },
-            hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
-                .then_some(self.workspace.hidden_chosen),
-            scale: ctx.zoom_factor(),
-            zoomed: (self.zoom.room)
-                .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
-            dialog: self.about.is_open()
-                || self.customising.draft.is_some()
-                || self.inside.is_some(),
-            // About is modal over the window, and so are the Toolbar's customise mode and a
-            // task inside the main window; the open dialog and the host's dialogs are the
-            // app's ([`with_dialogs`]).
-            modal: self.about.is_open()
-                || self.customising.draft.is_some()
-                || self.inside.is_some(),
-            // The host's, with the focus ([`with_dialogs`]); a task inside the main window
-            // holds it as a dialog's own window would: what acts on the window or its photo
-            // rests, and Close Window closes the task (decision 114).
-            dialog_window: self.inside.is_some(),
-            inside: self.inside.is_some(),
-            customising: self.customising.draft.is_some(),
-            toolbar_place: (self.customising.draft.as_ref())
-                .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
-            panel_tab: self.workspace.panel_tab,
-            workspace: actions::workspace(&self.workspace.shown.id),
-            workspace_given: self.workspace.given,
-            panel_position: self.panel_position,
-            panel_position_given: self.panel_position_given,
-            section: self
-                .focused_section(ctx)
-                .and_then(|tool| self.placing(tool)),
-            // A History step's menu's own, as it opens ([`Shell::step_menu`]).
-            step: None,
-            // A job's row's menu's own, as it is built (`jobs::Do::Menu`).
-            job: None,
-            browser: self.browser,
-            // The app's, from the folder it shows ([`App::shell_state`]).
-            shown: false,
-            background: Background::of(theme(ctx).colors.photo_surround),
-            guide: self.guide.kind,
-            guide_flip: self.guide.flip,
-            escape_kept: self.workspace.escape_kept,
         }
     }
 
@@ -3419,6 +3306,8 @@ fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
 /// arrows reach the registry as anywhere ([`Focus::of`]), and egui never moves the focus
 /// off it with an arrow. With no `area` the view fits, and a stop that had the focus gives
 /// it back to the stop before it, the zoom's button, and is gone from the next frame.
+///
+/// [`Focus::of`]: crate::actions::Focus::of
 fn photo_stop(
     ui: &egui::Ui,
     area: Option<egui::Rect>,

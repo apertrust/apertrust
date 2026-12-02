@@ -18,6 +18,7 @@
 //! renders.
 
 use super::*;
+use crate::actions::Focus;
 use crate::testing::actions::registry;
 
 /// The fitted frame of [`ZOOM_ROOM`], the whole photo at 40%.
