@@ -222,11 +222,11 @@ impl MachineId {
     /// `machine-uid` (`/var/lib/dbus/machine-id`, else `/etc/machine-id`, on Linux, the
     /// hardware UUID on macOS, the registry's `MachineGuid` on Windows), hashed with the
     /// user's home folder ([`MachineId::from_system`]). Where the system's id cannot be
-    /// read, a random id for this run, with a warning.
+    /// read, as on Android, which gives none, a random id for this run, with a warning.
     pub fn current() -> MachineId {
         static CURRENT: OnceLock<MachineId> = OnceLock::new();
         *CURRENT.get_or_init(|| {
-            let system = match machine_uid::get() {
+            let system = match system_machine_id() {
                 Ok(id) if readable(Some(&id)).is_some() => Some(id),
                 Ok(id) => {
                     tracing::warn!(
@@ -275,6 +275,19 @@ impl MachineId {
         let bytes = *hasher.finalize().as_bytes();
         MachineId(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
+}
+
+/// The system's machine id, through `machine-uid`.
+#[cfg(not(target_os = "android"))]
+fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    machine_uid::get()
+}
+
+/// The system's machine id: none on Android, which `machine-uid` does not cover and which
+/// gives a command-line program none it can read.
+#[cfg(target_os = "android")]
+fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    Err("Android gives none".into())
 }
 
 /// A system machine id that names a machine: not empty, and not systemd's

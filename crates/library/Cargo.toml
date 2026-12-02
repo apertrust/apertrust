@@ -27,8 +27,6 @@ apertrust-base = { workspace = true, features = ["fs", "variables"] }
 blake3.workspace = true
 # A clock's time as an XMP Date (decision 47).
 chrono.workspace = true
-# The system's machine id, which the machine id hashes with the user (decision 47).
-machine-uid.workspace = true
 # The machine id drawn at random where the system's cannot be read.
 getrandom.workspace = true
 # The sidecar's XML (decision 54, layer 1).
@@ -40,6 +38,11 @@ serde.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# The system's machine id, which the machine id hashes with the user (decision 47);
+# Android, which it does not cover, gives a command-line program none.
+machine-uid.workspace = true
 
 [build-dependencies]
 # The settings generator, which writes Import's settings' statics from the schema.
