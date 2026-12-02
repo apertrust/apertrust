@@ -17,7 +17,8 @@
 //! A field for typing an exact value. It shows the value in the language's number format
 //! and no unit; typing accepts the language's decimal separator or the point, and a unit.
 //! Enter or leaving the field commits; Escape cancels. Focus arriving from the keyboard, or
-//! from a slider's value, selects the number, so what is typed replaces it.
+//! from a slider's value, selects the number, so what is typed replaces it, in the frame
+//! the focus arrives in too.
 //!
 //! A slider's field takes a number only (`number_only`), for now (decision 42): digits, a
 //! minus at its start, `-` or `−`, and one decimal separator, the point or the language's
@@ -191,39 +192,35 @@ impl<'a> ValueField<'a> {
         }
         let whole = self.written(&tr);
         let separator = tr.decimal_separator();
+        // egui moves the focus a Tab gives as its widgets take their turn, after egui's
+        // field has taken the frame's keys: what is typed after a Tab in the frame it is
+        // pressed in would go to the field it leaves, and the field it reaches would not
+        // see it. So the field it leaves keeps those keys from its own field and passes
+        // them on to the one that next starts a pass with the focus (`carry`).
+        let after_tab = if focused {
+            ui.input_mut(|i| keys_after_tab(&mut i.events))
+        } else {
+            Vec::new()
+        };
+        let mut carried = if focused {
+            take_carried(ui.ctx(), self.id)
+        } else {
+            Vec::new()
+        };
         // A character no number has is dropped from what is typed or composed before egui's
         // field sees it, and a paste that is no number goes whole, so a key or a paste it
         // ignores leaves a selection as it was; where the rest may go, the text decides
         // (`Number`). A paste no empty field takes, none takes.
         if self.number_only && focused {
+            ui.input_mut(|i| i.events.retain_mut(|event| number_event(event, separator)));
+            carried.retain_mut(|event| number_event(event, separator));
+        }
+        // Keys carried from the field a Tab left come before this pass's, as they were
+        // typed; egui's field alone sees them.
+        let replayed = carried.len();
+        if replayed > 0 {
             ui.input_mut(|i| {
-                i.events.retain_mut(|event| match event {
-                    Event::Text(text) => {
-                        text.retain(|c| number_char(c, separator));
-                        !text.is_empty()
-                    }
-                    Event::Paste(text) => {
-                        *text = text.trim().to_owned();
-                        takes("", text, "", separator)
-                    }
-                    // Left empty, egui ignores them while nothing is being composed.
-                    Event::Ime(ImeEvent::Commit(text)) => {
-                        text.retain(|c| number_char(c, separator));
-                        true
-                    }
-                    Event::Ime(ImeEvent::Preedit {
-                        text,
-                        active_range_chars,
-                    }) => {
-                        let whole = text.chars().count();
-                        text.retain(|c| number_char(c, separator));
-                        if text.chars().count() != whole {
-                            *active_range_chars = None;
-                        }
-                        true
-                    }
-                    _ => true,
-                });
+                i.events.splice(0..0, carried);
             });
         }
         let draft = ui.data(|d| d.get_temp::<String>(draft_id));
@@ -303,9 +300,18 @@ impl<'a> ValueField<'a> {
         visuals.selection.bg_fill = t.colors.field_selection;
         visuals.text_cursor.stroke.color = t.colors.text;
         let response = field.put(rect, edit);
+        if replayed > 0 {
+            ui.input_mut(|i| {
+                i.events.drain(..replayed);
+            });
+        }
+        if !after_tab.is_empty() {
+            carry(ui.ctx(), self.id, &after_tab);
+            ui.input_mut(|i| i.events.extend(after_tab));
+        }
         // Focus Tab gives arrives as egui's field takes its turn, after it has taken the
-        // frame's keys; it selects the number for the keys of the passes after. A click
-        // places the caret instead.
+        // frame's keys; it selects the number for the keys of the passes after, those
+        // carried to it among them. A click places the caret instead.
         if !focused && response.has_focus() && response.interact_pointer_pos().is_none() {
             select_all(ui, self.id, &text);
         }
@@ -395,6 +401,103 @@ pub(super) fn number_char(c: char, separator: char) -> bool {
 
 fn is_minus(c: char) -> bool {
     matches!(c, '-' | '−')
+}
+
+/// Whether a field that takes a number only keeps `event`, less the characters no number
+/// has: typing, composing and pastes, as the module's notes say; anything else is kept.
+fn number_event(event: &mut Event, separator: char) -> bool {
+    match event {
+        Event::Text(text) => {
+            text.retain(|c| number_char(c, separator));
+            !text.is_empty()
+        }
+        Event::Paste(text) => {
+            *text = text.trim().to_owned();
+            takes("", text, "", separator)
+        }
+        // Left empty, egui ignores them while nothing is being composed.
+        Event::Ime(ImeEvent::Commit(text)) => {
+            text.retain(|c| number_char(c, separator));
+            true
+        }
+        Event::Ime(ImeEvent::Preedit {
+            text,
+            active_range_chars,
+        }) => {
+            let whole = text.chars().count();
+            text.retain(|c| number_char(c, separator));
+            if text.chars().count() != whole {
+                *active_range_chars = None;
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+/// Takes out of `events` what a field would type after the first Tab that moves the focus,
+/// with or without Shift, as egui's memory reads it: keys, text, pastes and composing. The
+/// rest stays where it is.
+fn keys_after_tab(events: &mut Vec<Event>) -> Vec<Event> {
+    let tab = events.iter().position(|event| {
+        matches!(event, Event::Key { key: Key::Tab, pressed: true, modifiers, .. }
+            if !modifiers.any() || modifiers.shift_only())
+    });
+    let Some(tab) = tab else {
+        return Vec::new();
+    };
+    let (mut kept, mut after) = (Vec::new(), Vec::new());
+    for (at, event) in events.drain(..).enumerate() {
+        let typed = matches!(
+            event,
+            Event::Key { .. }
+                | Event::Text(_)
+                | Event::Paste(_)
+                | Event::Copy
+                | Event::Cut
+                | Event::Ime(_)
+        );
+        if at > tab && typed {
+            after.push(event);
+        } else {
+            kept.push(event);
+        }
+    }
+    *events = kept;
+    after
+}
+
+/// Where the keys typed after a Tab wait for the field it reaches: the pass they were
+/// typed in, the field they left, and the keys.
+fn carried_id() -> Id {
+    Id::unique("value-field-carried")
+}
+
+/// Keeps `events`, typed after a Tab that leaves the field `from`, for the field that next
+/// starts a pass with the focus.
+fn carry(ctx: &egui::Context, from: Id, events: &[Event]) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(carried_id(), (pass, from, events.to_vec())));
+}
+
+/// The keys a Tab carried to the field `id`, which starts this pass with the focus: those
+/// typed a pass ago, the Tab reaching a field after the one it left, or two, the Tab
+/// coming round to a field before it, by another field. Older ones were for a widget other
+/// than a field, and go.
+fn take_carried(ctx: &egui::Context, id: Id) -> Vec<Event> {
+    let pass = ctx.cumulative_pass_nr();
+    let Some((typed, from, events)) = ctx.data_mut(|d| {
+        let carried = d.get_temp::<(u64, Id, Vec<Event>)>(carried_id());
+        d.remove::<(u64, Id, Vec<Event>)>(carried_id());
+        carried
+    }) else {
+        return Vec::new();
+    };
+    if from != id && pass.saturating_sub(typed) <= 2 {
+        events
+    } else {
+        Vec::new()
+    }
 }
 
 /// Whether a number takes `typed`, whole, where it lands between `before` and `after`:

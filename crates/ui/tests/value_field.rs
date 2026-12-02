@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A value field's focus and typing: focus arriving by the keyboard selects the number, so
-//! what is typed replaces it; a click places the caret and a double-click selects the
-//! number.
+//! what is typed replaces it, in the frame the focus arrives in or later; a click places
+//! the caret and a double-click selects the number.
 
 use apertrust_ui::Theme;
 use apertrust_ui::components::ValueField;
@@ -149,4 +149,51 @@ fn a_double_click_selects_the_whole_number() {
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state().reported, [(1, 7.0)]);
+}
+
+fn key(key: Key) -> Event {
+    key_with(key, Modifiers::NONE)
+}
+
+fn key_with(key: Key, modifiers: Modifiers) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
+}
+
+/// Tab, "2160" and Enter in one frame, as a fast typist's keys reach a busy app: the
+/// number replaces the second field's, never added to it.
+#[test]
+fn a_number_typed_in_the_frame_tab_focuses_a_field_replaces_its_own() {
+    let mut harness = first_focused();
+    // `Harness::event` would give each event a frame of its own.
+    harness.input_mut().events.extend([
+        key(Key::Tab),
+        Event::Text("2160".to_owned()),
+        key(Key::Enter),
+    ]);
+    harness.run();
+    assert_eq!(harness.state().reported, [(1, 2160.0)]);
+}
+
+/// Shift+Tab, "720" and Enter in one frame from the second field: the number replaces the
+/// first field's.
+#[test]
+fn a_number_typed_in_the_frame_shift_tab_focuses_a_field_replaces_its_own() {
+    let mut harness = fields();
+    harness
+        .get_by_role_and_label(Role::TextInput, SECOND)
+        .focus();
+    harness.run();
+    harness.input_mut().events.extend([
+        key_with(Key::Tab, Modifiers::SHIFT),
+        Event::Text("720".to_owned()),
+        key(Key::Enter),
+    ]);
+    harness.run();
+    assert_eq!(harness.state().reported, [(0, 720.0)]);
 }
