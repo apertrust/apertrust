@@ -1475,10 +1475,8 @@ fn read(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Result<Read, S
         Err(error) => Err(Skip::Unreadable(error.to_string())),
         Ok(None) => {
             let mut file = Edits::new("");
-            if let Ok(Some(darktable)) = apertrust_library::darktable::read_fields(photo) {
-                let copy = fields::copy_mut(&mut file);
-                (copy.fields, copy.name) = (darktable.fields, darktable.name);
-            }
+            // A darktable sidecar that cannot be read leaves the fields out.
+            let _ = apertrust_library::darktable::copy_in(photo, &mut file);
             Ok((file, Log::default(), Vec::new(), stamp))
         }
         Ok(Some(xml)) => {
