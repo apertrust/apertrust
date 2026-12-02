@@ -215,9 +215,9 @@ fn the_actions_come_first_in_order_and_saved_last() {
     );
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
-    // The empty strip that moves the window, then Guides and, a group of their own 16
-    // points on with no line, Copy edit and Apply edit at the end, before the save state,
-    // which shows nothing while saving works: no word, no tick.
+    // The empty strip that moves the window, the save state in its middle, which shows
+    // nothing while saving works: no word, no tick; then Guides and, a group of their own
+    // 16 points on with no line, Copy edit and Apply edit at the end.
     assert!(rect("Redo").right() < bar.center().x);
     assert!(rect("Guides").left() > bar.center().x);
     assert_eq!(rect("Copy edit").left() - rect("Guides").right(), 16.0);
@@ -792,37 +792,39 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
                 for width in (500..=1400).rev().step_by(5) {
                     harness.set_size(egui::vec2(width as f32, 120.0));
                     harness.run();
+                    // The middle group: the cursors' well, then the save state.
                     let well = harness.get_by_role(Role::RadioGroup).rect();
+                    let middle = well.union(save_state_in(&harness, &words));
                     let shown: Vec<egui::Rect> = (parts.iter())
                         .filter_map(|name| harness.query_by_label(name))
                         .map(|node| node.rect())
                         .collect();
                     let last = (shown.iter())
-                        .filter(|rect| rect.right() <= well.left())
+                        .filter(|rect| rect.right() <= middle.left())
                         .map(|rect| rect.right())
                         .fold(0.0, f32::max);
-                    // The save state at the end, then » where it shows, before the caption
+                    // » where it shows, else Apply edit, at the end, before the caption
                     // buttons' gap or the margin.
-                    let status = save_state_in(&harness, &words);
                     let more = harness.query_by_label(&parts[0]).map(|more| more.rect());
+                    let apply = harness.query_by_label(&parts[8]).map(|node| node.rect());
                     let edge = if caption {
                         harness.get_by_label(&minimise).rect().left() - 16.0
                     } else {
                         harness.get_by_role(Role::Toolbar).rect().right() - 8.0
                     };
-                    let last_item = more.unwrap_or(status);
+                    let last_item = more.or(apply).expect("» or Apply edit");
                     assert_eq!(last_item.right(), edge, "{locale:?}, {width}, {saved:?}");
-                    // Copy edit and Apply edit before it, where they show.
+                    // Guides, Copy edit and Apply edit, or », after the middle group.
                     let end = (shown.iter())
-                        .filter(|rect| rect.left() >= well.right())
+                        .filter(|rect| rect.left() >= middle.right())
                         .map(|rect| rect.left())
-                        .fold(status.left(), f32::min);
-                    // The cursors' well between them, the empty panel counted on both its
+                        .fold(edge, f32::min);
+                    // The middle group between them, the empty panel counted on both its
                     // sides together.
-                    let (before, after) = (well.left() - last, end - well.right());
+                    let (before, after) = (middle.left() - last, end - middle.right());
                     assert!(
                         before >= 0.0 && after >= 0.0 && before + after >= 24.0,
-                        "{locale:?}, {width} points, {saved:?}, inset {inset}: {last}, {well:?}, {end}"
+                        "{locale:?}, {width} points, {saved:?}, inset {inset}: {last}, {middle:?}, {end}"
                     );
                 }
             }
@@ -939,7 +941,7 @@ fn at_500(
 ) {
     let mut harness = every_part_bar(locale, menu, entries, 1.0, 500.0);
     harness.run();
-    keeps_every_part(&harness, locale, menu);
+    keeps_every_part(&harness, locale, menu, false);
 }
 
 /// The Toolbar `width` points wide at the interface size `zoom`, in `locale`, the list
@@ -983,8 +985,15 @@ fn every_part_bar(
 /// Every part shows, the menu button where `menu` says, the cursors' well, the jobs
 /// spinner and the save warning, with », no button but the well's own runs over another,
 /// the well or past the panel's end, and 24 points of the panel are empty, counted on both
-/// sides of the well together.
-fn keeps_every_part<T>(harness: &Harness<'_, T>, locale: Locale, menu: Option<MenuButtonStyle>) {
+/// sides of the middle group together: the well, then the jobs spinner and the save warning
+/// where `guards` is false, as the default list places them; where it is true they stand
+/// after the list as guards, and the well is the middle group alone.
+fn keeps_every_part<T>(
+    harness: &Harness<'_, T>,
+    locale: Locale,
+    menu: Option<MenuButtonStyle>,
+    guards: bool,
+) {
     let words = Translator::new(locale);
     let width = harness.ctx.content_rect().width();
     let at = format!("{locale:?}, {menu:?}, {width} points");
@@ -1005,15 +1014,20 @@ fn keeps_every_part<T>(harness: &Harness<'_, T>, locale: Locale, menu: Option<Me
     }
     let end = buttons.last().map_or(0.0, |rect| rect.right());
     assert!(end <= width, "{at}: a button ends at {end}");
+    let status = ["jobs-name", "status-not-saved"].map(|id| words.text(id));
+    let middle = (status.iter())
+        .filter(|_| !guards)
+        .map(|name| harness.get_by_label(name).rect())
+        .fold(well, egui::Rect::union);
     let before = (buttons.iter())
-        .filter(|rect| rect.right() <= well.left())
+        .filter(|rect| rect.right() <= middle.left())
         .map(|rect| rect.right())
         .fold(f32::MIN, f32::max);
     let after = (buttons.iter())
-        .filter(|rect| rect.left() >= well.right())
+        .filter(|rect| rect.left() >= middle.right())
         .map(|rect| rect.left())
         .fold(f32::MAX, f32::min);
-    let empty = (well.left() - before) + (after - well.right());
+    let empty = (middle.left() - before) + (after - middle.right());
     assert!(empty >= 24.0, "{at}: {empty} points empty");
 }
 
@@ -1097,7 +1111,7 @@ fn the_least_width_keeps_what_never_folds() {
             assert_eq!(least, expected, "{locale:?}, {menu:?}");
             harness.set_size(vec2(least, 120.0));
             harness.run();
-            keeps_every_part(&harness, locale, menu);
+            keeps_every_part(&harness, locale, menu, false);
         }
     }
 }
@@ -1144,7 +1158,7 @@ fn a_guard_never_changes_the_least_width() {
     assert_eq!(Toolbar::least_width(&harness.ctx), Some(quiet));
     harness.set_size(vec2(quiet, 120.0));
     harness.run();
-    keeps_every_part(&harness, Locale::EnGb, menu);
+    keeps_every_part(&harness, Locale::EnGb, menu, true);
 }
 
 /// Where Saving…, or the save warning, whichever shows, is drawn.
@@ -1231,13 +1245,16 @@ fn saving(width: f32) -> Harness<'static, Saving> {
 #[test]
 fn nothing_shows_at_rest_and_the_slot_moves_the_window() {
     let mut harness = saving(1200.0);
+    // Where Saving… shows, after the cursors' well.
+    harness.state_mut().0 = SaveState::Saving;
+    harness.run();
+    let slot = save_state(&harness).center();
+    harness.state_mut().0 = SaveState::Saved;
     harness.run();
     for word in ["Saved", "Saving…", "Not saved"] {
         assert!(harness.query_by_label(word).is_none(), "{word}");
     }
-    // Where the warning would be, the strip moves the window.
-    let bar = harness.get_by_role(Role::Toolbar).rect();
-    let slot = egui::pos2(bar.right() - 20.0, bar.center().y);
+    // There, with nothing shown, the strip moves the window.
     harness.hover_at(slot);
     harness.event(egui::Event::PointerButton {
         pos: slot,
@@ -1367,7 +1384,7 @@ fn screen_readers_hear_a_failed_write_and_saving_working_again_and_nothing_else(
     }
 }
 
-/// The save warning, then Saving…, at the end of a Toolbar in the dark theme.
+/// The save warning, then Saving…, in the middle of a Toolbar in the dark theme.
 #[test]
 fn the_save_warning_and_saving() {
     let mut harness = Harness::builder()
@@ -1592,7 +1609,7 @@ fn the_toolbar_keeps_room_for_the_window_s_buttons() {
     let mut inset = title_bar(true, 90.0);
     inset.run();
     let first = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_label("Import…").rect().left();
-    let last = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_role(Role::Status).rect().right();
+    let last = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_label("Apply edit").rect().right();
     // The room takes the place of the panel's margin at its start, 8 points; the end stays.
     assert_eq!(first(&inset) - first(&plain), 90.0 - 8.0);
     assert!(first(&inset) >= 90.0);
@@ -1840,7 +1857,7 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
             ("Import…", 0),
             ("Reset", 2),
             ("Undo", 3),
-            ("Apply edit", 11),
+            ("Apply edit", 13),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();
@@ -1962,7 +1979,7 @@ fn the_caption_buttons_report_their_clicks() {
         let minimise = harness.get_by_label("Minimise").rect();
         // A group's gap before them.
         assert_eq!(
-            minimise.left() - harness.get_by_role(Role::Status).rect().right(),
+            minimise.left() - harness.get_by_label("Apply edit").rect().right(),
             16.0,
             "{style:?}"
         );

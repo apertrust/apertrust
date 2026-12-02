@@ -880,6 +880,25 @@ fn the_built_in_workspaces_hold_the_default_toolbar() {
     }
 }
 
+/// The design system's default list, which its gallery and tests draw
+/// (`apertrust_ui::gallery::toolbar_entries`), is the one the app ships.
+#[test]
+fn the_gallery_s_toolbar_is_the_default_list() {
+    use apertrust_ui::components::ToolbarEntry;
+    let entries = apertrust_ui::gallery::toolbar_entries(&eframe::egui::Context::default(), &[]);
+    let ids: Vec<&str> = (entries.iter())
+        .map(|entry| match entry {
+            ToolbarEntry::Button(button) => button.id(),
+            ToolbarEntry::Space => "space",
+            ToolbarEntry::FlexibleSpace => "flexible-space",
+            ToolbarEntry::Cursors => "cursors",
+            ToolbarEntry::Jobs => "jobs",
+            ToolbarEntry::SaveState => "save-state",
+        })
+        .collect();
+    assert_eq!(ids, TOOLBAR);
+}
+
 /// A file with no `toolbar` takes its defaults': a built-in's changed copy its bundled
 /// list, a person's own Default's. One that is no list does too, with a warning; an empty
 /// list is a Toolbar with nothing on it.
