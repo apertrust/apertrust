@@ -54,5 +54,6 @@ pub fn history(
         steps,
         undo,
         redo,
+        held: Vec::new(),
     }
 }

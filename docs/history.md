@@ -296,6 +296,10 @@ pub struct History {
     /// What Undo and Redo would do now, so a menu names it; `None` when nothing.
     pub undo: Option<Move>,
     pub redo: Option<Move>,
+    /// The steps `redo` puts back where the log does not hold them, as after an
+    /// Undo took a change's steps out of it, described as they will stand, so a
+    /// client names them as it names the log's; empty otherwise.
+    pub held: Vec<Arc<HistoryStep>>,
 }
 
 pub struct HistoryStep {
@@ -345,6 +349,7 @@ pub enum Move {
 ```
 
 - **The types** live in `apertrust_engine::history`, re-exported by the session, plain data that moves into `apertrust-protocol` unchanged when it is made. `Clock` and `MachineId` are `apertrust_library::clock`'s, built with step 8's first part. `StepSource`, `StepId`, `BatchId` and `Note` are written by name or as text on the wire, a client ignoring a source it does not know.
+- **The steps Redo puts back.** Undo of a change takes its steps out of the log, the steps the change dropped coming back, and its record holds them for Redo; `held` describes the change's own steps, not the default steps it kept, each entry's before read from the log up to where Redo puts them back, so a client names them as it names the log's steps, a batch's on several photos with how many, as `Move::Steps::photos` counts them. Where Redo's fallback moves the end over steps the log holds, `held` is empty.
 - **When it is sent:** at a photo's open, right after its `Values { live: false }` (decision 77's stage 2); in each batch whose commands changed the log, its end or the undo records, once, after the batch's `Values` and before its `Frame`; and when the session takes a newer file from disk. A gesture's `done: false` changes change no step and send none.
 - **Whole, not a delta.** A fact is always its whole topic (decision 59), a remote client is sent the latest and a client joining late needs nothing more. It is sent once per completed change, never per frame of a drag, and in process the steps it shares with the last are not copied. A step with one control changed is about 200 bytes in memory and 160 as JSON, so 200 steps make about 40 kB and 1,000 about 200 kB, estimated, a curve's points more. Deltas would need ordered notices, `Sync` replaying them and a merge in every client, for a topic smaller than one frame.
 - **Its budgets:** at 200 and at 1,000 steps on the M4, building the fact takes under 1 ms, and its JSON, as the remote protocol will encode it, is under 256 kB. A measurement that misses its budget brings the planned fallback: the fact holds the step range the client shows, which it names with a command, the count and the end always whole, so a client still knows where the end is and what Undo would do.
@@ -622,7 +627,7 @@ IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
 
 - **The log** (`history/tests.rs`): a change a step of each tool and operation in the order written, those no command named after them, and a `Reset` one step in its place holding what no later command wrote (`a_change_is_a_step_of_each_tool_in_the_order_written_and_reset_one`); the fallback's bounds over a batch, from its end and from inside it, and the fold inside it (`the_fallback_moves_over_a_whole_batch`); a merge into a step of one tool only, none into another tool's or a batch's; version 1 read as a step of each tool sharing a batch, the same ids on every read; a batch's steps and a Reset's described.
 - **The session's history** (`session/history/tests.rs`): the random sequences with changes not yet a step going on over several rounds, so some touch several tools, each change's fold, up to its last step, the edit it left, a step inside a batch changing only the batch's tools up to it, Undo taking back batches whole and `GoTo` landing inside them; a change of two tools two steps in one batch, in the order written, of its source and note, which one Undo takes back and one Redo puts back, and the fallback moving over both; a batch's step merged into by none; `GoTo` inside a batch, Undo and Redo of it, the fallback over the part applied and the rest, and an edit there dropping the rest, which Undo brings back.
-- **The session** (`session/tests/history.rs`): a `Step` writing two tools two steps in one batch, `undo` and `redo` naming both, one Undo taking both back and, after reopening, the fallback both; a command of a `Step` that changes nothing ordering none of its steps; Reset one step in no batch.
+- **The session** (`session/tests/history.rs`): a `Step` writing two tools two steps in one batch, `undo` and `redo` naming both, one Undo taking both back, `held` then holding them as they stood and empty again after Redo, and, after reopening, the fallback both; a command of a `Step` that changes nothing ordering none of its steps; Reset one step in no batch.
 - **The app** (`history/tests.rs`): a batch named by its note, else its first step's tool and how many more, the part `GoTo` left of one alike, in en-GB, uk and pl.
 
 **Built with 9.5:**

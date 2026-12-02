@@ -85,6 +85,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use apertrust_library::clock::{Clock, MachineId, wall_clock};
@@ -96,8 +97,8 @@ use super::fields::{self, FieldRecord};
 use super::{Command, Effect, Engine, Event, Open, SessionError, on_edit};
 use crate::edit::Edit;
 use crate::history::{
-    AppliedStyle, BatchId, Change, Described, Entry, History, Log, Move, Note, Step, StepId,
-    StepSource, Wrote, advance, latest, replay,
+    AppliedStyle, BatchId, Change, Described, Entry, History, HistoryStep, Log, Move, Note, Step,
+    StepId, StepSource, Wrote, advance, latest, replay,
 };
 
 /// The open photo's log, its undo records and what its next step is measured from.
@@ -1463,7 +1464,23 @@ impl PhotoHistory {
             end: self.log.end(),
             undo: self.next(true),
             redo: self.next(false),
+            held: self.held(tools, operations, image),
         }
+    }
+
+    /// The steps Redo would put back from outside the log, its record's change's after the
+    /// default steps it kept, described on `image`; none where Redo moves the log's.
+    fn held(
+        &mut self,
+        tools: &[&'static dyn ProcessingTool],
+        operations: &'static [&'static dyn Operation],
+        image: &ImageContext,
+    ) -> Vec<Arc<HistoryStep>> {
+        let Some(Record::Added { at, kept, held }) = self.undone.last() else {
+            return Vec::new();
+        };
+        let steps = (self.described).held(&self.log, *at, held, tools, operations, image);
+        steps.into_iter().skip(*kept).collect()
     }
 }
 

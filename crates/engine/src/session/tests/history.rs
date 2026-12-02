@@ -1116,14 +1116,18 @@ fn a_step_of_two_tools_is_two_steps_in_one_batch_which_one_undo_takes_back() {
         photos: 1,
     };
     assert_eq!(made.undo, Some(both));
+    assert!(made.held.is_empty());
     assert_eq!(fold(&driven), edit(&driven));
     let edited = edit(&driven);
     let undone = driven.run([Command::Undo]);
     assert_eq!(edit(&driven), Edit::default());
     let after = history(&undone);
     assert_eq!((after.steps.len(), after.redo), (0, Some(both)));
-    driven.run([Command::Redo]);
+    // The steps Redo puts back, out of the log, held as they stood, so a client names them.
+    assert_eq!(after.held, made.steps);
+    let redone = driven.run([Command::Redo]);
     assert_eq!(edit(&driven), edited);
+    assert!(history(&redone).held.is_empty());
     // After reopening, with no undo records, Undo's fallback moves over the whole batch.
     driven.writes();
     let reopened = driven.open(&path);

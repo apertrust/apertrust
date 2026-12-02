@@ -263,6 +263,7 @@ fn photo_s(end: usize) -> History {
         end,
         undo: None,
         redo: None,
+        held: Vec::new(),
     }
 }
 
@@ -2355,6 +2356,7 @@ fn styled(end: usize) -> History {
         end,
         undo: None,
         redo: None,
+        held: Vec::new(),
     }
 }
 

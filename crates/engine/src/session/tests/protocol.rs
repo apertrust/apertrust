@@ -1279,6 +1279,7 @@ fn every_event() -> Vec<Event> {
                 change: RatingChange::Stars(4),
                 photos: 3,
             }),
+            held: Vec::new(),
         }),
         Event::Selection(Selection {
             photos: vec![photo(), other()],
