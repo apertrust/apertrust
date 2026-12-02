@@ -27,6 +27,7 @@ Built, in one rename pull request (below, The steps).
 | --- | --- | --- | --- |
 | The bar along the top edge, the window's title bar | **Toolbar** | Top panel | The app's and tools' actions, as a person arranges them ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md), [0092](0092-the-toolbar.md)) |
 | The panel of tabs and tools | **Tools**, the Tools panel | Side panel | Every processing tool and utility, in the workspace's tabs ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0083](0083-the-side-panels-layout-dragged-and-floating.md)) |
+| An optional second panel of tabs and tools, planned | **Second Tools panel**, the second Tools panel | — | The workspace's tabs a person moves to it, on the side opposite the Tools panel ([0121](0121-a-second-tools-panel.md)); neither name says which matters more or where it sits |
 | The photo | **Viewer** | Central panel | The layout: the active photo, the selected photos side by side, later the map ([0037](0037-one-view-the-photos-tab.md)) |
 | The thumbnails | **Browser** | Grid panel | The photos of the open folder, album or Library |
 | The Photos tab's first tool | **Collections** | Browse | Choosing what the Browser shows ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)) |

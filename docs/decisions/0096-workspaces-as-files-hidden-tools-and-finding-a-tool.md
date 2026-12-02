@@ -26,8 +26,9 @@ A workspace is interface state, never the edit's ([0037](0037-one-view-the-photo
 | The tools it hides | Tools in no tab of it, shown only in the Hidden tab |
 | Its toolbar | The Toolbar's items in order ([0092](0092-the-toolbar.md), built) |
 | The tools that float | Each with the tab it left (83, Phase 3) |
+| The second Tools panel | Whether it is on and the tabs it holds, `second_panel` ([0121](0121-a-second-tools-panel.md), planned) |
 
-Not the Tools panel's width, a floating panel's place, a section's open state, the theme or the keys: they suit a screen or a person, not a task, and stay app-wide in `settings.toml`. Never a photo or an edit.
+Not the Tools panels' widths, a floating panel's place, a section's open state, the theme or the keys: they suit a screen or a person, not a task, and stay app-wide in `settings.toml`. Never a photo or an edit.
 
 ### Built in
 
@@ -47,6 +48,7 @@ name = "Portraits"                      # a person's own; a built-in's name is F
 hidden = ["vignette", "grain"]
 seen = ["collections", "export", "scopes", "history", "temperature", "exposure", "…"]
 toolbar = ["import", "export", "undo", "redo", "flexible-space", "cursors"]   # decision 92
+second_panel = { on = true, tabs = ["photos", "history"] }   # decision 121, planned
 
 [[tabs]]
 id = "photos"
@@ -77,6 +79,7 @@ scopes = "skin"
   - a tab id a build knows, a tab of a built-in workspace's (Default's and Essentials', `photos`, `history` among them), takes its title from Fluent by its id (`tab-<id>`) and its icon from that built-in's file, so its words follow the language; a `title` or `icon` written for it overrides them. A built-in's file writes the id and the icon, never a title.
   - A person's own tab has the `title` written, the same in every language, and its icon by name, one of `apertrust-ui`'s icons as a toolbar item's is (92); with no title its id shows, and with no icon or an unknown one Lucide's `square`.
   - `hidden` is reserved, the Hidden tab's id. At most 12 of the file's tabs show, `panel-tab-1` to `panel-tab-12` choosing them by position; a tab past them is not shown, with a warning, and stays in the file. Such a tab counts as absent: the tools only it holds are in no tab, so they show in the Hidden tab and Find Tool… reaches them, without being written into `hidden`, and a new tool is never placed there. The Hidden tab is not one of them: shown, it comes after them, a thirteenth at most, chosen by its own `panel-tab-hidden`. A workspace whose file lists no tab is refused, with a warning: a built-in's defaults apply, or a person's own is not listed.
+- **`second_panel`** (planned, [0121](0121-a-second-tools-panel.md)): `on`, false or absent being off, and `tabs`, the tabs the second Tools panel holds while on, or held last while off, by id, an id the workspace does not show skipped and kept; absent, the Photos and History tabs the first time it is turned on. Default's and Essentials' bundled files write none.
 - **`[pinned]` and `[order]`,** keyed by tab id, each a list of tool ids, top first: a tab's pinned tools and the rest (83). A list for a tab id `tabs` lacks is skipped and kept.
 - **`hidden`,** the tools the workspace hides; **`seen`,** every tool the build that wrote the file knew, so a new build's new tool is told from one hidden.
 - **Written whole** (built in step 4), through the safe write, on a thread of its own, once the layout has stood still for a second after any change, a drop included, and at once when another workspace is chosen and on exit, as settings are. The file is read as the app starts; each write reads it again first and, where it changed on disk since, applies the person's change to it as it is then, so a hand edit made meanwhile is kept. A tool id or tab id this build does not know keeps its place, and a list for a tab the file no longer lists is never changed. A move between tabs is skipped where the tab it left no longer holds the tool and another tab shown does, so no tool is in two tabs; where the edit hid it, the move is applied, placing it once. Remove Tool still hides a tool wherever a hand edit put it. A write that fails, or finds the file listing no tab for a moment, is tried again with the next move, at the next switch and on exit. A file a newer Apertrust wrote after this one read it is left as it is, and the app treats the workspace as a newer build's from then on, saying so in its one line at once. A file damaged since it was read is set aside and written from the last write, or a built-in's bundled file, a write that fails then tried again with its moves; a person's own set aside before its first write this run has neither, so its moves are kept until a valid file is put back at its path, then taken at the next switch of workspace, the next move or on exit; a built-in's file deleted by hand while the app runs is written from its bundled file with the moves not yet written, as if it had never been written. The file is written in `toml`'s pretty form, one list item a line; a comment written in it by hand does not survive a write. Opening and closing the app writes nothing. A file a person adds by hand while the app runs is read at the next start; a workspace the visual editor makes (Phase 3) is registered at once, its `workspace-<id>` made then, so it can be chosen without a restart.
@@ -173,7 +176,7 @@ View › Workspace ▸ and the tab bar's menu's Workspace ▸. A switch changes 
 ### Where the rest is kept
 
 - **`settings.toml`** keeps `workspace`, the current one's id (`default` by default; an id with no workspace opens Default with a warning, kept until another is chosen), `tools_panel.show_hidden`, and as now the sections' open state and the collapsible groups, `[edit.sections]` and `[edit.groups]`, the same in every workspace. 83's `[workspaces.<id>]` tables are not in it: none is built, so nothing migrates.
-- **`state.toml`** keeps the tab last shown in each workspace, `[tab]` keyed by workspace id (`default = "adjust"`), beside the recents, since it changes with every tab chosen and is state, not a setting. `settings.toml`'s `edit.tab` stays in the schema, read only where `state.toml` holds no tab for Default, for its move there, and never written, as `library.recent_folders` moved; it stays in the file as an earlier build wrote it. Neither file's version rises.
+- **`state.toml`** keeps the tab last shown in each workspace, `[tab]` keyed by workspace id (`default = "adjust"`), and planned, the tab last shown in its second Tools panel, `[second_tab]` ([0121](0121-a-second-tools-panel.md)), beside the recents, since it changes with every tab chosen and is state, not a setting. `settings.toml`'s `edit.tab` stays in the schema, read only where `state.toml` holds no tab for Default, for its move there, and never written, as `library.recent_folders` moved; it stays in the file as an earlier build wrote it. Neither file's version rises.
 
 ### When
 
