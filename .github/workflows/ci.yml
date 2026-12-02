@@ -107,7 +107,7 @@ jobs:
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo 'os=["ubuntu-24.04", "macos-15"]' >> "$GITHUB_OUTPUT"
+          echo 'os=["ubuntu-24.04", "macos-26"]' >> "$GITHUB_OUTPUT"
 
   test:
     name: Tests
