@@ -1,6 +1,6 @@
 # Packaging
 
-How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, planned, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122).
+How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, experimental, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122). Android's debug APK is built outside cargo-packager, by Gradle (below, Android, experimental).
 
 One tool builds every package, [cargo-packager](https://github.com/crabnebula-dev/cargo-packager), from one file, `packaging/Packager.toml`, but the `.rpm`, which cargo-packager does not make: [cargo-generate-rpm](https://github.com/cat-in-136/cargo-generate-rpm) builds it from `packaging/linux/rpm.toml`. `tools/package.sh` builds the release binaries for the computer it runs on, fills in the version and runs them. Both are build tools, installed on the machine that packages; nothing of them is compiled into Apertrust or shipped with it.
 
@@ -167,13 +167,57 @@ APERTRUST_VERSION=0.2.0 tools/package.sh                  # a packager's version
 
 ## The CLI
 
-Every desktop package holds `apertrust-cli` beside the app; Android's, planned, holds none, the CLI there being a development build run over `adb` (decision 122):
+Every desktop package holds `apertrust-cli` beside the app; Android's APK holds none, the CLI there being a development build run over `adb` (decision 122):
 
 - **macOS**: `Apertrust.app/Contents/MacOS/apertrust-cli`. To put it on the `PATH`: `ln -s /Applications/Apertrust.app/Contents/MacOS/apertrust-cli /usr/local/bin/apertrust-cli` (or a folder of one's own on the `PATH`).
 - **Windows**: `apertrust-cli.exe` in the install folder, `%LOCALAPPDATA%\Programs\Apertrust`, or in the zip's folder; add the folder to the user's `Path` to run it anywhere.
 - **Linux**: `/usr/bin/apertrust-cli` from the `.deb` or the `.rpm`, on the `PATH`; the tarball's `bin/apertrust-cli`. The AppImage starts the app; its CLI is in `usr/bin` once extracted with `--appimage-extract`.
 
 Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an agent's client launches, beside `apertrust-cli` in every package, in the same places. In Flatpak and Snap the assistants' channel is a socket file in a runtime folder the sandbox shares, decided with those packages ([session-protocol.md](session-protocol.md#the-local-channel)).
+
+## Android, experimental
+
+The app runs on an Android tablet, experimental (decision 122, step 1): a debug APK, `apertrust-<version>-android-arm64-debug.apk`, signed with the SDK's debug key, for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later. Its `versionName` is the build's version; no release APK, no Apertrust Nightly and no version code yet: those are step 6.
+
+**Building it:** `tools/package.sh --android`, from any desktop platform, into `target/package/aarch64-linux-android/out/`. It needs:
+
+- cargo-ndk 4.1.2 (`cargo install --locked cargo-ndk --version 4.1.2`), which the script checks, and the NDK, `ANDROID_NDK_HOME` or else `ANDROID_NDK_LATEST_HOME`, as GitHub's Ubuntu runner sets both; r30 is the one used;
+- the SDK, `ANDROID_HOME`, with the platform `compileSdk` names, and a JDK 17 or later (`JAVA_HOME`, Android Studio's `jbr` will do);
+- Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler. Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows; after a version changes, write it again and review its diff.
+
+**What it does:**
+
+1. cargo-ndk builds the app for `aarch64-linux-android` at API level 30, release. On Android the app's binary is linked as a shared object, `libapertrust.so`, for 16 KB pages, exporting only what GameActivity looks up by name (`crates/app/build.rs`), since cargo makes no `cdylib` of a binary's crate; decision 122 has this go once the app is a library. The script strips it with the NDK's `llvm-strip`: about 36 MB.
+2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, into the APK, about 45 MB.
+
+**The project** (`packaging/android/`):
+
+| Part | Version | What it is |
+| --- | --- | --- |
+| Gradle | 9.9.3 | The build, from `tools/package.sh` |
+| Android Gradle Plugin | 9.5.3 | `build.gradle.kts` |
+| `androidx.games:games-activity` | 4.4.2 | GameActivity's Java side, of the 4.4 line whose C glue android-activity 0.6.1, pinned, compiles into the library (decision 5's exception for GameActivity); android-activity's README names 4.4.0, and 4.4.2 runs on the reference tablet |
+| `androidx.appcompat:appcompat` | 1.8.0 | `AppCompatActivity`, which GameActivity extends, to compile `ApertrustActivity` |
+| SDK levels | compile 37, target 36, minimum 30 | Android 11 is the least (decision 122) |
+
+- **`ApertrustActivity`**, `org.apertrust.Apertrust.ApertrustActivity`, an empty subclass of GameActivity for now, which loads `libapertrust.so` and runs its `android_main`.
+- **The manifest** declares Vulkan 1.1 required and large screens alone (`supports-screens`, at least 600 dp at the narrowest), for a store's filter; the app itself refuses a phone or a device with less than 7 GiB of memory as it starts, with an alert saying what it needs. The activity handles its own configuration changes, rotation, size, keyboard, density, theme, language and font scale among them, so Android never recreates it under the running engine.
+- **The launcher icon** is adaptive: the Slider A on the plate's cream, `ic_launcher` and `ic_launcher_round` in `res/mipmap-anydpi-v26`, the background a colour and the foreground `crates/app/assets/icons/android/mipmap-<density>/ic_launcher_foreground.png`, which `tools/build-icons.sh` renders from `svg/apertrust-android-foreground.svg` for mdpi to xxxhdpi.
+
+**Trying it** on a tablet over `adb`, the app's command line is the intent's `args` extra (flags naming a folder are refused there). Until All files access comes (step 3), the app reads only its own folders, so raws go in its external files folder, which `adb` can write to:
+
+```sh
+adb install -r target/package/aarch64-linux-android/out/apertrust-*-android-arm64-debug.apk
+adb shell mkdir -p /sdcard/Android/data/org.apertrust.Apertrust/files
+adb push x.NEF /sdcard/Android/data/org.apertrust.Apertrust/files/
+adb shell am start -S -n org.apertrust.Apertrust/.ApertrustActivity \
+    --es args "'-d perf /sdcard/Android/data/org.apertrust.Apertrust/files/x.NEF'"
+adb logcat -s RustStdoutStderr     # the log, the banner first with a domain on
+```
+
+The inner quotes keep the extra whole through `adb shell`; `-S` stops a running app first. A folder's path opens that folder, as on the desktop. Uninstalling the app deletes that folder with the raws in it, and their edits.
+
+**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the jobs and log windows modal there for now; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Open… and Open Folder… are drawn disabled, saying the choosers come in a later build, and Import's folder buttons answer as a cancel. Nothing is kept between runs: no user data folder yet (step 2). Settings › Processing shows no graphics card or API rows.
 
 ## Unsigned packages
 
@@ -242,7 +286,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 ## Android, planned
 
-Decision 122. Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
+What the later steps of decision 122 make of the debug APK above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
 
 - **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
 - **What it holds:**
@@ -268,6 +312,8 @@ Decision 122. Android is experimental, and its packages say so. cargo-packager h
 - **CI**: a release workflow for version tags, building every package on its own platform as the nightly builds do and publishing `SHA256SUMS` beside them the same way, for `tools/install.sh`, comes next.
 
 ## Known gaps
+
+- **Android** (above): the folders and the machine id (step 2), All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.

@@ -99,6 +99,8 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
                                            # on Linux, cargo-generate-rpm --version 0.21.1 too)
+tools/package.sh --android                 # the experimental Android app's debug APK, from any desktop (docs/packaging.md, Android)
+                                           # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)
 tools/build-icons.sh                       # the app icon's PNGs, .icns and .ico from its SVGs; commit them
 tools/build-dmg-background.sh              # the disk image's background.tiff from its SVG, on a Mac; commit it (docs/packaging.md)
 tools/install.sh [--nightly]               # install or update Apertrust, or Apertrust Nightly, on this Mac or Linux computer
@@ -199,7 +201,7 @@ What each crate has built and planned is in [docs/crates.md](docs/crates.md).
 | `apertrust-raw` | Raw decoding via rawler, metadata as darktable reads it; planned, the decoders of other images, JPEG first (decision 111) |
 | `apertrust` | The desktop app (egui), in `crates/app` |
 | `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` alone |
-| `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89) and, planned, the assistants' channel beside it (decision 108), and the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows); planned, Android's platform calls through JNI (decision 122) |
+| `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, on Android the intent, the system bars' insets and the memory through JNI (decision 122), Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89) and, planned, the assistants' channel beside it (decision 108), and the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows) |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
 | `apertrust-operations` | The list of built-in operations, in darktable's order |
 | `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76) |
