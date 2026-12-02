@@ -288,9 +288,11 @@ fn main() -> eframe::Result {
     // start that finds the app running on its user data folder hands it its command line
     // and ends, on Windows and Linux, saying on stderr why where it is not taken; on macOS
     // it ends refused. The instance's thread posts what it takes to the window, which
-    // opens it once it shows.
+    // opens it once it shows. Android gives an app one process, so it takes no lock and
+    // serves no hand-off there (decision 122).
     let (post, inbox) = instance::mailbox();
-    let instance = match folders.as_ref() {
+    let locked = folders.as_ref().filter(|_| !cfg!(target_os = "android"));
+    let instance = match locked {
         Some(found) => {
             let request = || hand_off(handed, one_run, found);
             let (cache, user_data) = (found.cache().to_owned(), found.user_data().to_owned());

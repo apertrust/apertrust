@@ -2566,8 +2566,8 @@ Decision 89. The app runs **one process and one main window per user data folder
 ### The lock
 
 - **`instance.lock`** in the user data folder, held for the whole run with `File::try_lock`. The start that takes it is the instance; the system releases it when the process ends, a crash included. The file holds nothing else.
-- **It guards against two writers** on every platform, whether or not a channel exists.
-- **No lock and no hand-off** for `--help`, `--version` and `--list-adapters`. Restart now releases the lock and the channel before it starts the next process, so that process becomes the instance (decision 82).
+- **It guards against two writers** on every desktop platform, whether or not a channel exists.
+- **No lock and no hand-off** on Android, which gives an app one process, an open from outside arriving as a new intent (decision 122), nor for `--help`, `--version` and `--list-adapters`. Restart now releases the lock and the channel before it starts the next process, so that process becomes the instance (decision 82).
 
 ### A second start
 
