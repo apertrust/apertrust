@@ -120,6 +120,10 @@ pub(crate) struct WorkspaceView {
     /// Whether a widget had the keys as the last frame ended, whose Escape this frame's is
     /// ([`Shell::find_keys`]).
     pub(crate) escape_kept: bool,
+    /// Whether the tab shown changed since the app last looked ([`Shell::take_tab_left`]):
+    /// the Metadata tool's fields in the tab left are drawn no more to see their focus
+    /// leave (decision 110).
+    pub(crate) tab_left: bool,
 }
 
 impl WorkspaceView {
@@ -157,6 +161,7 @@ impl WorkspaceView {
             sections: settings.edit.sections.clone(),
             reveal: None,
             escape_kept: false,
+            tab_left: false,
         }
     }
 }
@@ -168,6 +173,10 @@ impl Shell {
     /// (decision 38), with a warning: that id stays in `state.toml` until the user chooses
     /// a tab.
     pub(crate) fn open_workspace(&mut self, workspace: workspaces::Workspace) {
+        // Nothing of the workspace left, as on leaving a tab, and no tab to focus, so a
+        // layout action in the same frame acts on nothing of it.
+        self.left_tab();
+        self.workspace.focus_tab = None;
         let kept = self.recents.tab(&workspace.id);
         // The Hidden tab, last shown while Show Hidden Tools was on, opens again while it is.
         let hidden = kept == Some(workspaces::HIDDEN);
@@ -176,12 +185,6 @@ impl Shell {
         self.workspace.newer_warning = false;
         // A write found its file a newer build's while another was shown: said now.
         self.workspace.newer_shown = self.workspace.newer_found.remove(&workspace.id);
-        // Nothing of the workspace left: no header acted on or scrolled to, none or no tab
-        // to focus, so a layout action in the same frame acts on nothing of it.
-        self.workspace.headers.clear();
-        self.workspace.focus_section = None;
-        self.workspace.reveal_header = None;
-        self.workspace.focus_tab = None;
         let place = kept.and_then(|id| workspace.position(id));
         let enabled = workspace.enabled();
         let id = &workspace.id;
@@ -763,8 +766,10 @@ impl Shell {
             return;
         }
         // Shown in its tab, so Find Tool…'s search, which would hide it, closes; never
-        // where nothing is revealed.
-        self.workspace.find = None;
+        // where nothing is revealed. The tools found are drawn no more, as a tab left.
+        if self.workspace.find.take().is_some() {
+            self.left_tab();
+        }
         match tab {
             Some(tab) => self.choose_tab(tab),
             None => self.choose_hidden(),
@@ -1203,11 +1208,21 @@ impl Shell {
     /// The tab shown changed: the headers drawn in the one left no longer count, so a layout
     /// action later in the frame acts on none of its tools, and none takes the focus or is
     /// scrolled to, a move's earlier in the frame included: the tab shown may draw a header
-    /// of the same tool, as Scopes'.
+    /// of the same tool, as Scopes'. The app sends the Metadata tool's drafts of the tab
+    /// left as it next looks ([`Shell::take_tab_left`]).
     fn left_tab(&mut self) {
         self.workspace.headers.clear();
         self.workspace.focus_section = None;
         self.workspace.reveal_header = None;
+        self.workspace.tab_left = true;
+    }
+
+    /// Whether the tab shown changed since the app last asked, by a reveal, a tab chosen,
+    /// the Hidden tab, Find Tool… or a workspace shown: the Metadata tool's fields in the
+    /// tab left are drawn no more to see their focus leave, so the app sends their drafts
+    /// (decision 110).
+    pub(crate) fn take_tab_left(&mut self) -> bool {
+        std::mem::take(&mut self.workspace.tab_left)
     }
 }
 

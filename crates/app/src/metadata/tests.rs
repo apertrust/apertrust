@@ -1975,7 +1975,7 @@ fn a_draft_is_taken_before_its_photos_leave_a_date_made_as_return_makes_it() {
     harness.run();
     let ctx = harness.ctx.clone();
     let words = Translator::new(Locale::EnGb);
-    let drafts = harness.state_mut().tool.drafts(&ctx, &words);
+    let drafts = harness.state_mut().tool.drafts(&ctx, &words, false);
     assert_eq!(
         drafts,
         [Command::SetMetadata {
@@ -1990,7 +1990,7 @@ fn a_draft_is_taken_before_its_photos_leave_a_date_made_as_return_makes_it() {
     // Taken once: nothing is left to send as the next photo shows.
     harness.run();
     assert_eq!(harness.state().sent, []);
-    assert_eq!(harness.state_mut().tool.drafts(&ctx, &words), []);
+    assert_eq!(harness.state_mut().tool.drafts(&ctx, &words, false), []);
 }
 
 /// Copyright status over Different reads Different, and a choice, Unknown's empty one too,
@@ -2063,7 +2063,7 @@ fn a_draft_follows_return_s_rule_over_different_and_a_shared_value() {
     harness.run();
     let ctx = harness.ctx.clone();
     let words = Translator::new(Locale::EnGb);
-    assert_eq!(harness.state_mut().tool.drafts(&ctx, &words), []);
+    assert_eq!(harness.state_mut().tool.drafts(&ctx, &words, false), []);
     // Creator, the same on all twelve, emptied.
     let mut state = twelve();
     state.tool.view.set_open("creator", true);
@@ -2083,7 +2083,7 @@ fn a_draft_follows_return_s_rule_over_different_and_a_shared_value() {
     harness.run();
     let ctx = harness.ctx.clone();
     assert_eq!(
-        harness.state_mut().tool.drafts(&ctx, &words),
+        harness.state_mut().tool.drafts(&ctx, &words, false),
         [Command::SetMetadata {
             photos: twelve_paths(),
             fields: vec![("dc:creator".to_owned(), None)],

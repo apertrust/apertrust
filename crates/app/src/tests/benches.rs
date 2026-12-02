@@ -810,9 +810,19 @@ pub(super) fn bench_in(
 /// revealed on the photo open, its fields empty, and `typed` typed into Title with no
 /// press to end it: a draft, nothing sent yet.
 pub(super) fn title_typed(typed: &str) -> Harness<'static, Bench> {
+    let mut harness = metadata_bench();
+    harness.state_mut().shell.reveal(metadata::ID);
+    harness.run();
+    type_title(&mut harness, typed);
+    harness
+}
+
+/// The bench of [`title_typed`], its photo's Metadata told with its fields empty, the tool
+/// not yet shown.
+pub(super) fn metadata_bench() -> Harness<'static, Bench> {
     use apertrust_engine::session::{CopyState, MetadataState};
     let size = egui::vec2(1200.0, 1200.0);
-    let mut harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
+    let harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
         photo: PathBuf::from(OPEN_PHOTO),
@@ -825,13 +835,15 @@ pub(super) fn title_typed(typed: &str) -> Harness<'static, Bench> {
         preserved_file_name: None,
         darktable: false,
     }));
-    harness.state_mut().shell.reveal(metadata::ID);
-    harness.run();
+    harness
+}
+
+/// `typed` typed into the Metadata tool's Title, shown, with no press to end it.
+pub(super) fn type_title(harness: &mut Harness<'static, Bench>, typed: &str) {
     harness.get_by_label("Title").click();
     harness.run();
     harness.get_by_label("Title").type_text(typed);
     harness.run();
-    harness
 }
 
 /// [`bench_in`] at one point a pixel, its frames a sixtieth of a second apart rather than a

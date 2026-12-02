@@ -469,10 +469,16 @@ impl Metadata {
     }
 
     /// Each field's draft ended with no press, sent to the photos it began on, before a
-    /// command that changes the photos described goes out (decision 110).
-    pub fn drafts(&mut self, ctx: &egui::Context, words: &Translator) -> Vec<Command> {
+    /// command that changes the photos described goes out (decision 110); with `keep_copy`,
+    /// as the photos stay, Copy's draft stays in its field.
+    pub fn drafts(
+        &mut self,
+        ctx: &egui::Context,
+        words: &Translator,
+        keep_copy: bool,
+    ) -> Vec<Command> {
         let month_first = words.locale() == apertrust_ui::Locale::EnUs;
-        self.fields.drafts(ctx, month_first)
+        self.fields.drafts(ctx, month_first, keep_copy)
     }
 
     /// `command` went out numbered `number`, which a field written on several photos
@@ -1259,7 +1265,7 @@ impl UtilityTool for Metadata {
         // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus
         // leave: its draft goes to its photos as that would send it (decision 110).
         if !head.open {
-            cx.commands.extend(self.drafts(ui.ctx(), cx.words));
+            cx.commands.extend(self.drafts(ui.ctx(), cx.words, false));
         }
         utility::panel(ui, self, cx, head, out);
         out.run.extend(self.take_ran());
