@@ -15,9 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The PNG writer: a decoded file equal to the render quantised as darktable rounds it, at
-//! 8 and 16 bits, and the chunks darktable's `png.c` writes.
+//! 8 and 16 bits, the chunks darktable's `png.c` writes, and the same file from one
+//! render in two runs.
 
 use std::io::Read;
+use std::process::Command;
+use std::time::Duration;
 
 use apertrust_export::png::{self, BitDepth, Options};
 use apertrust_export::{Error, Image, profile, quantise};
@@ -157,4 +160,39 @@ fn takes_zlibs_levels_0_to_9() {
         png::write(image, &options, Vec::new()),
         Err(Error::Compression(10))
     ));
+}
+
+/// The file `writes_the_render_in_a_process_of_its_own` writes the render to, set by
+/// `two_runs_write_one_render_byte_for_byte` in the process it starts.
+const RUN_OUT: &str = "APERTRUST_TEST_PNG_OUT";
+
+/// Writes the render with the default options to the file `RUN_OUT` names; with none, as
+/// in the test run itself, nothing.
+#[test]
+fn writes_the_render_in_a_process_of_its_own() {
+    if let Some(path) = std::env::var_os(RUN_OUT) {
+        std::fs::write(path, encode(&Options::default())).unwrap();
+    }
+}
+
+#[test]
+fn two_runs_write_one_render_byte_for_byte() {
+    let folder = tempfile::tempdir().unwrap();
+    let run = |name: &str| {
+        let path = folder.path().join(name);
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "writes_the_render_in_a_process_of_its_own"])
+            .env(RUN_OUT, &path)
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success());
+        std::fs::read(path).unwrap()
+    };
+    let first = run("first.png");
+    // A second apart, so that a profile stamped with the clock would differ.
+    std::thread::sleep(Duration::from_secs(1));
+    let second = run("second.png");
+    let differ = (0..first.len().max(second.len())).find(|&at| first.get(at) != second.get(at));
+    assert_eq!(differ, None, "the files differ from that byte");
 }

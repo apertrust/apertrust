@@ -25,7 +25,7 @@ use apertrust_export::profile;
 
 const DARKTABLE: &[u8] = include_bytes!("darktable/srgb.icc");
 
-/// The header's creation time, which each profile takes from the clock.
+/// The header's creation time: darktable's the time darktable started, Apertrust's fixed.
 const CREATED: std::ops::Range<usize> = 24..36;
 
 /// The header's preferred CMM, platform and creator, which darktable's name lcms2 and
@@ -109,10 +109,12 @@ fn tags_lie_on_four_byte_boundaries_and_the_curves_are_one() {
 }
 
 #[test]
-fn is_stamped_once_a_process_with_the_time_it_was_first_made() {
-    let profile = profile::srgb();
-    let year = u16::from_be_bytes([profile[CREATED.start], profile[CREATED.start + 1]]);
-    assert!(year >= 2026, "{year}");
-    // Every export of a run embeds the same bytes, as darktable builds its profiles once.
-    assert!(std::ptr::eq(profile, profile::srgb()));
+fn is_stamped_with_the_day_its_definition_last_changed() {
+    let created: Vec<u8> = [2026u16, 11, 7, 0, 0, 0]
+        .iter()
+        .flat_map(|part| part.to_be_bytes())
+        .collect();
+    // The same in every run, where darktable's takes the clock's.
+    assert_eq!(profile::srgb()[CREATED], created);
+    assert_ne!(DARKTABLE[CREATED], created);
 }

@@ -28,15 +28,17 @@
 //! holds it to darktable-cli's byte for byte, but for those, the maker and the creation
 //! time.
 //!
-//! Built once a process, as darktable builds its profiles once (`dt_colorspaces_init`), so
-//! every export of one run carries the same creation time.
+//! Its creation time is fixed, the day its definition last changed (`CREATED`), so the
+//! same render gives the same file in every run. darktable's is the time darktable
+//! started, as lcms2 stamps a profile it creates and darktable builds its profiles once a
+//! run (`dt_colorspaces_init`); the field names the profile's making and no reader uses
+//! it for colour.
 //!
 //! Written here, not by moxcms, the colour management library (decision 5): its encoder
 //! writes only version 4, its texts multi-localised, with no chromaticity tag and its tags
 //! not padded (0.8.1 and 0.9.1).
 
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use apertrust_color::{D50_XYZ, RgbSpace, SRGB_PRIMARIES};
 
@@ -49,15 +51,19 @@ const MAKER: &str = "Apertrust";
 /// The size of an ICC profile's header.
 const HEADER: usize = 128;
 
+/// The header's creation time in UTC, year, month, day, hours, minutes and seconds: the
+/// day the profile's definition last changed, to be moved when it changes again.
+const CREATED: [u16; 6] = [2026, 11, 7, 0, 0, 0];
+
 /// The profile, as an export embeds it: built the first time it is asked for, and the
-/// same bytes for the rest of the process.
+/// same bytes for the rest of the process and in every other.
 pub fn srgb() -> &'static [u8] {
     static PROFILE: OnceLock<Vec<u8>> = OnceLock::new();
-    PROFILE.get_or_init(|| build(SystemTime::now()))
+    PROFILE.get_or_init(build)
 }
 
-/// The profile, stamped with `created`.
-fn build(created: SystemTime) -> Vec<u8> {
+/// The profile.
+fn build() -> Vec<u8> {
     let space = RgbSpace::SRGB;
     let colorants = space.rgb_to_xyz_d50();
     let colorant = |c: usize| xyz([colorants[0][c], colorants[1][c], colorants[2][c]]);
@@ -104,7 +110,7 @@ fn build(created: SystemTime) -> Vec<u8> {
     }
 
     let mut profile = Vec::with_capacity(size);
-    header(&mut profile, size, date_time(created));
+    header(&mut profile, size);
     put_u32(&mut profile, tags.len());
     for (signature, index) in tags {
         profile.extend(signature);
@@ -124,14 +130,15 @@ fn build(created: SystemTime) -> Vec<u8> {
 /// creator are none, zero, where darktable's name lcms2 as the CMM and the creator and,
 /// as the platform, the one lcms2 was built for (`APPL` on macOS and Linux, `MSFT` on
 /// Windows): Apertrust uses no lcms, and the building machine's platform says nothing of
-/// the reader's (decision 56).
-fn header(profile: &mut Vec<u8>, size: usize, created: [u16; 6]) {
+/// the reader's (decision 56). Its creation time is `CREATED`, where lcms2 stamps the
+/// time it makes the profile.
+fn header(profile: &mut Vec<u8>, size: usize) {
     put_u32(profile, size);
     // No preferred CMM.
     profile.extend([0; 4]);
     profile.extend([2, 0x40, 0, 0]);
     profile.extend(b"mntrRGB XYZ ");
-    for part in created {
+    for part in CREATED {
         profile.extend(part.to_be_bytes());
     }
     profile.extend(b"acsp");
@@ -251,53 +258,4 @@ fn srgb_curve() -> Vec<u16> {
             (y * 65535.0 + 0.5).floor().clamp(0.0, 65535.0) as u16
         })
         .collect()
-}
-
-/// `time` in UTC as the header's date and time, year, month, day, hours, minutes and
-/// seconds, as lcms2 stamps a profile it creates (`gmtime`).
-fn date_time(time: SystemTime) -> [u16; 6] {
-    let seconds = time.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let (days, second) = (seconds / 86_400, seconds % 86_400);
-    // Howard Hinnant's `civil_from_days`, for days from 1970 on.
-    let z = days + 719_468;
-    let (era, day_of_era) = (z / 146_097, z % 146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = year_of_era + era * 400 + u64::from(month <= 2);
-    [
-        year,
-        month,
-        day,
-        second / 3600,
-        second % 3600 / 60,
-        second % 60,
-    ]
-    .map(|part| u16::try_from(part).unwrap_or(u16::MAX))
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::*;
-
-    #[test]
-    fn dates_are_utc_as_lcms2_stamps_them() {
-        let at = |seconds| date_time(UNIX_EPOCH + Duration::from_secs(seconds));
-        assert_eq!(at(0), [1970, 1, 1, 0, 0, 0]);
-        assert_eq!(at(951_868_799), [2000, 2, 29, 23, 59, 59]);
-        // darktable-cli's profile in `tests/darktable/srgb.icc` was made at 1793881447.
-        let darktable = include_bytes!("../tests/darktable/srgb.icc");
-        let (stamped, _) = darktable[24..36].as_chunks::<2>();
-        let stamped: Vec<u16> = stamped.iter().map(|&b| u16::from_be_bytes(b)).collect();
-        assert_eq!(at(1_793_881_447).to_vec(), stamped);
-    }
 }
