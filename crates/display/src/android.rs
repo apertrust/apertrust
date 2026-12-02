@@ -18,8 +18,12 @@
 //! hands the app: the intent's `args` extra, the app's command line ([`intent_args`]); the
 //! system bars' and the display cutout's insets the window is drawn within ([`insets`]); the
 //! device's memory for the check at start ([`total_memory`]); the app's no-backup folder,
-//! which holds the cache folder ([`no_backup_folder`]); and `ANDROID_ID`, which the machine
-//! id is worked out from ([`android_id`]).
+//! which holds the cache folder ([`no_backup_folder`]); `ANDROID_ID`, which the machine
+//! id is worked out from ([`android_id`]); and All files access, whether the app has it
+//! ([`files_access`]) and the system's screen that allows it ([`ask_files_access`]).
+//!
+//! An intent the app starts goes through `ApertrustActivity.startForRust`, which starts it
+//! on the activity's own thread ([`start`]).
 
 use std::path::PathBuf;
 
@@ -208,4 +212,80 @@ pub fn android_id(app: &AndroidApp) -> Result<Option<String>, jni::errors::Error
         }
         id.try_to_string(env).map(Some)
     })
+}
+
+/// Whether the app has All files access, `Environment.isExternalStorageManager()`:
+/// `MANAGE_EXTERNAL_STORAGE` allowed in the system's settings, so the person's folders are
+/// read and written by path (decision 122).
+pub fn files_access() -> Result<bool, jni::errors::Error> {
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<bool> {
+        let environment = env.find_class(jni_str!("android/os/Environment"))?;
+        env.call_static_method(
+            &environment,
+            jni_str!("isExternalStorageManager"),
+            jni_sig!("()Z"),
+            &[],
+        )?
+        .z()
+    })
+}
+
+/// Opens the system's screen where the person allows `app` All files access,
+/// `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` for the app's package, over the
+/// app; the app reads [`files_access`] again as it comes back.
+pub fn ask_files_access(app: &AndroidApp) -> Result<(), jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let package = env
+            .call_method(
+                &*activity,
+                jni_str!("getPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let package = env.cast_local::<JString>(package)?.try_to_string(env)?;
+        let text = env.new_string(format!("package:{package}"))?;
+        let uris = env.find_class(jni_str!("android/net/Uri"))?;
+        let uri = env
+            .call_static_method(
+                &uris,
+                jni_str!("parse"),
+                jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
+                &[JValue::Object(&text)],
+            )?
+            .l()?;
+        let action = env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
+        let intent = env.new_object(
+            jni_str!("android/content/Intent"),
+            jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"),
+            &[JValue::Object(&action), JValue::Object(&uri)],
+        )?;
+        start(env, &activity, &intent, NO_RESULT)
+    })
+}
+
+/// The request code of an intent whose result nobody reads.
+const NO_RESULT: i32 = -1;
+
+/// Starts `intent` from `activity` through `ApertrustActivity.startForRust`, on the
+/// activity's own thread, as `startActivityForResult` wants: its result comes back under
+/// `request`, or none with [`NO_RESULT`].
+fn start(
+    env: &mut jni::Env<'_>,
+    activity: &JObject<'_>,
+    intent: &JObject<'_>,
+    request: i32,
+) -> jni::errors::Result<()> {
+    env.call_method(
+        activity,
+        jni_str!("startForRust"),
+        jni_sig!("(Landroid/content/Intent;I)V"),
+        &[JValue::Object(intent), JValue::Int(request)],
+    )?;
+    Ok(())
 }

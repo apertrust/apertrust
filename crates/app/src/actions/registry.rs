@@ -216,13 +216,17 @@ fn never(_: &State) -> bool {
 /// Whether no modal dialog is open, for an action that opens a dialog.
 /// Why the action `id` cannot run in `state`, as its menu item's tooltip says, where the
 /// reason is one the person can act on: Open… and Open Folder… with no choosers
-/// ([`CHOOSERS`]); Import… under a dialog or a sheet; Discard
+/// ([`CHOOSERS`]); Open…, Open Folder…, Import… and Open Recent without the person's files
+/// ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
 /// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
 /// flips. The message's id, or none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if !CHOOSERS && [ActionId::OPEN, ActionId::OPEN_FOLDER].contains(&id) {
         return Some(NO_CHOOSERS);
+    }
+    if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
+        return Some(NO_FILES);
     }
     if id == ActionId::IMPORT && state.modal {
         return Some("action-import-modal");
@@ -250,11 +254,36 @@ pub const CHOOSERS: bool = !cfg!(target_os = "android");
 /// ([`CHOOSERS`]).
 pub const NO_CHOOSERS: &str = "action-open-later";
 
-/// Whether Open… and Open Folder… can run: where there are choosers ([`CHOOSERS`]) and no
-/// modal dialog is open.
+/// Whether Open… and Open Folder… can run: where there are choosers ([`CHOOSERS`]), the
+/// person's files can be read ([`files`]) and no modal dialog is open.
 fn chooses(state: &State) -> bool {
-    CHOOSERS && no_modal_dialog(state)
+    CHOOSERS && files() && no_modal_dialog(state)
 }
+
+/// Whether the app may read the person's files: everywhere but on Android until All files
+/// access is allowed (decision 122; `android::files`). Without it the actions that open
+/// files rest, Open Recent's among them ([`READS_FILES`]), saying so ([`NO_FILES`]).
+pub fn files() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::files::allowed();
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// Asks for the person's files ([`files`]): Android's screen for All files access; nothing
+/// elsewhere, where they can always be read.
+pub fn ask_files() {
+    #[cfg(target_os = "android")]
+    crate::android::files::ask();
+}
+
+/// The actions that open the person's files, beside Open Recent's, which rest without
+/// them ([`files`]).
+const READS_FILES: [ActionId; 3] = [ActionId::OPEN, ActionId::OPEN_FOLDER, ActionId::IMPORT];
+
+/// The message that says All files access is needed first, where it is not allowed
+/// ([`files`]).
+pub const NO_FILES: &str = "action-files-needed";
 
 /// The message that says `--conf` sets a setting for this run, as a Settings row says it,
 /// which names the flag (`utility::overridden`).
@@ -421,9 +450,10 @@ const fn guide_flip(id: ActionId, message: &'static str, chosen: GuideFlip) -> A
 }
 
 /// Whether Open Recent's `I`th entry, newest first, can be opened: it is there and not
-/// found missing, and no modal dialog is open, as for Open Folder….
+/// found missing, the person's files can be read and no modal dialog is open, as for
+/// Open Folder….
 fn recent_enabled<const I: usize>(state: &State) -> bool {
-    no_modal_dialog(state) && state.recents.get(I).copied().flatten() == Some(true)
+    files() && no_modal_dialog(state) && state.recents.get(I).copied().flatten() == Some(true)
 }
 
 /// Open Recent's entry at place `I`, newest first: no keys by default, its words for the
@@ -600,8 +630,9 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command(Key::I)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        // Never over a dialog, Import's own window included (decisions 86 and 113).
-        available: no_modal_dialog,
+        // Never over a dialog, Import's own window included (decisions 86 and 113), nor
+        // without the person's files.
+        available: |s| files() && no_modal_dialog(s),
         emits: Emit::Intent(Intent::Import),
     },
     Action {

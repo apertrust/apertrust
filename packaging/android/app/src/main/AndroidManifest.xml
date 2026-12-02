@@ -7,6 +7,10 @@
         android:version="0x401000"
         android:required="true" />
 
+    <!-- All files access: the person's folders read and written by path, each edit beside its
+         photo; the app explains it and opens the system's screen for it (decision 122). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
     <!-- Large screens alone, for a store's filter; the app checks the device as it starts. -->
     <supports-screens
         android:smallScreens="false"

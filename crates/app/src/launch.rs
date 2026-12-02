@@ -428,7 +428,8 @@ pub(crate) struct Launch {
 /// eframe's callbacks the host makes or closes a dialog asked for, all with the gate held.
 ///
 /// On Android, as winit reports the app suspended, what the app keeps is written before
-/// eframe drops the window (`pausing`; decision 122).
+/// eframe drops the window (`pausing`), and as it reports it resumed, All files access is
+/// read again (decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
@@ -440,6 +441,9 @@ pub(crate) struct Gated<'a> {
 impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
+        // Back from the system's screen for All files access, say (decision 122).
+        #[cfg(target_os = "android")]
+        crate::android::files::check();
         self.app.resumed(event_loop);
         self.host.run(event_loop);
     }

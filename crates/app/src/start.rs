@@ -23,7 +23,8 @@
 //!   close button the app draws; a drag on it moves the window.
 //! - Two columns. The first third, on `sunken`, a `divider` rule at its end, holds
 //!   what a splash screen would: the full logo, the version cut at its `~`, the copyright
-//!   and what the app is; then room for a start-up status, empty for now; and at its foot
+//!   and what the app is; then room for a start-up status, which on Android without All
+//!   files access explains it, with a button asking for it (decision 122); and at its foot
 //!   the ways in, New Library… and Open Folder…, a quiet list of icon and words, New
 //!   Library… disabled until Phase 5.
 //! - The other two thirds: the recents, newest first, each with its kind's icon, its name
@@ -74,6 +75,8 @@ pub enum Asked {
     Locate(PathBuf),
     /// Remove from the List, for the missing recent at this path.
     Remove(PathBuf),
+    /// The system's screen for All files access, on Android (decision 122).
+    AllowFiles,
     /// The window closed: its close button or Escape.
     Close,
     /// A drag on the strip, which moves the window.
@@ -110,7 +113,7 @@ impl Asked {
             Asked::OpenFolder => Some(collections::Asked::OpenFolder),
             Asked::Locate(path) => Some(collections::Asked::Locate(path.clone())),
             Asked::Remove(path) => Some(collections::Asked::Remove(path.clone())),
-            Asked::Close | Asked::Move | Asked::Menu => None,
+            Asked::AllowFiles | Asked::Close | Asked::Move | Asked::Menu => None,
         }
     }
 }
@@ -195,6 +198,10 @@ pub struct Shown<'a> {
     /// The build's version with its commit, `0.1.0+197~g9201df0`, which the window shows
     /// cut at its `~`.
     pub version: &'a str,
+    /// Whether the person's files can be read (`actions::files`): without them, on Android
+    /// before All files access is allowed, the window says why and asks for it, and
+    /// nothing opens from it.
+    pub files: bool,
 }
 
 /// The version as the start window shows it, cut at its `~` as darktable's splash cuts
@@ -220,6 +227,7 @@ pub fn show(
         close,
         keys: own_keys,
         version,
+        files,
     } = shown;
     let ctx = ui.ctx().clone();
     let t = theme(&ctx);
@@ -294,14 +302,31 @@ pub fn show(
     splash.add(quiet(&words.text("start-copyright"), t.text.small, Wrap));
     splash.add_space(t.spacing.xl);
     splash.add(quiet(&words.text("start-tagline"), t.text.heading, Wrap));
+    // The start-up status: without the person's files, why, and the way to allow them.
+    if !files {
+        splash.add_space(t.spacing.xl);
+        splash.add(quiet(&words.text("start-files-needed"), t.text.body, Wrap));
+        splash.add_space(t.spacing.m);
+        if Button::new(&words.text("start-files-allow"))
+            .primary(true)
+            .show(&mut splash)
+            .clicked()
+        {
+            asked.push(Asked::AllowFiles);
+        }
+    }
 
     // The ways in, at the first column's foot, the last ending level with Open, their icons
     // under the logo's edge. Drawn in reading order, the first column before the second, so
     // Tab and screen readers meet them before the recents: New Library… comes with Phase 5,
     // and has no action yet.
     let later = words.text("section-tab-later");
-    let no_choosers = words.text(crate::actions::NO_CHOOSERS);
-    let open_folder = crate::actions::CHOOSERS.then_some(Asked::OpenFolder);
+    let no_choosers = if crate::actions::CHOOSERS {
+        words.text(crate::actions::NO_FILES)
+    } else {
+        words.text(crate::actions::NO_CHOOSERS)
+    };
+    let open_folder = (crate::actions::CHOOSERS && files).then_some(Asked::OpenFolder);
     let ways = [
         (Icon::Library, "action-new-library", None, &later),
         (
@@ -369,7 +394,7 @@ pub fn show(
             apertrust_ui::components::quiet_scroll(ui, area, |ui| {
                 ui.spacing_mut().item_spacing.y = t.spacing.xxs;
                 for (place, recent) in recents.iter().enumerate() {
-                    asked.extend(row(ui, recent, place, list, home));
+                    asked.extend(row(ui, recent, place, list, home, files));
                 }
             });
         },
@@ -384,11 +409,15 @@ pub fn show(
     let open = words.text("start-open");
     let pressed = Button::new(&open)
         .primary(true)
-        .enabled(chosen.is_some())
+        .enabled(chosen.is_some() && files)
         .show(&mut end)
         .clicked();
     if let Some(recent) = chosen.filter(|_| pressed) {
         asked.push(Asked::Open(recent.path.to_owned()));
+    }
+    // A recent's Enter and double-click open nothing without the person's files.
+    if !files {
+        asked.retain(|asked| !matches!(asked, Asked::Open(_)));
     }
 
     // Last in the focus order, as the dialogs' close is.
@@ -506,15 +535,16 @@ fn keys(ctx: &egui::Context, recents: &[Recent<'_>], list: &mut List) -> Vec<Ask
 
 /// One recent's row at `place`: its kind's icon, its name, and under it its path, after why
 /// it cannot be opened where it cannot; at its end its kind, or Locate… and Remove from the
-/// List for one that is missing. The chosen one is on `accent`, its icon and words in
-/// `text_on_accent`, and it alone takes the focus, which keeps ↑ and ↓ for the list. A click
-/// chooses it, a double-click opens it.
+/// List for one that is missing, Locate… disabled without the person's `files`. The chosen
+/// one is on `accent`, its icon and words in `text_on_accent`, and it alone takes the focus,
+/// which keeps ↑ and ↓ for the list. A click chooses it, a double-click opens it.
 fn row(
     ui: &mut egui::Ui,
     recent: &Recent<'_>,
     place: usize,
     list: &mut List,
     home: Option<&Path>,
+    files: bool,
 ) -> Vec<Asked> {
     let ctx = ui.ctx().clone();
     let t = theme(&ctx);
@@ -612,7 +642,12 @@ fn row(
                 .layout(Layout::left_to_right(Align::Center)),
         );
         buttons.spacing_mut().item_spacing.x = t.spacing.s;
-        if Button::new(&locate).show(&mut buttons).clicked() {
+        let no_files = words.text(crate::actions::NO_FILES);
+        let mut button = Button::new(&locate);
+        if !files {
+            button = button.enabled(false).tip(&no_files);
+        }
+        if button.show(&mut buttons).clicked() {
             asked.push(Asked::Locate(recent.path.to_owned()));
         }
         if Button::new(&remove).show(&mut buttons).clicked() {

@@ -16,11 +16,19 @@
 
 package org.apertrust.Apertrust;
 
+import android.content.Intent;
 import com.google.androidgamesdk.GameActivity;
 
 /**
  * The app's activity: GameActivity, which loads libapertrust.so and runs its android_main
- * (decision 122). Empty for now; it is where what native code cannot receive, a system
- * picker's result and a new intent, will be forwarded to Rust, and it holds no other logic.
+ * (decision 122). It only forwards: it starts on its own thread an intent Rust built, and
+ * it is where what native code cannot receive, a system picker's result and a new intent,
+ * will be handed to Rust. It holds no other logic.
  */
-public class ApertrustActivity extends GameActivity {}
+public class ApertrustActivity extends GameActivity {
+    /** Starts intent, which Rust built, on the activity's thread; its result comes back
+     * under requestCode, or none with -1. */
+    public void startForRust(Intent intent, int requestCode) {
+        runOnUiThread(() -> startActivityForResult(intent, requestCode));
+    }
+}

@@ -2884,3 +2884,10 @@ android-unsupported-close = Close
 
 # The tooltip of Open… and Open Folder…, drawn disabled on Android until its pickers come.
 action-open-later = Choosing a file or a folder comes in a later build on Android
+
+# All files access, which the app needs to open photos where they are and keep each edit
+# beside its photo: the start window's words and button while the app does not have it,
+# and the tooltip of what opens files, drawn disabled meanwhile.
+start-files-needed = { app-name } opens your photos where they are and keeps each edit beside its photo, so it needs access to all files. Until it has it, nothing opens.
+start-files-allow = Allow Access to All Files…
+action-files-needed = Allow access to all files first, in the start window
