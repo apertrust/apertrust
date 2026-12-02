@@ -2393,8 +2393,8 @@ pub fn steps(history: Option<&History>, tools: &[&dyn ProcessingTool], tr: &Tran
 }
 
 /// What `moved` does, as History names it, with how many photos where it moves a batch on
-/// several; none for steps not in `history`, or whose first names no tool the app knows, as
-/// an operation's unowned parameters alone.
+/// several; none for steps neither in `history`'s log nor held for its Redo, or whose first
+/// names no tool the app knows, as an operation's unowned parameters alone.
 fn named(
     history: &History,
     moved: Move,
@@ -2441,8 +2441,13 @@ fn named(
             count,
             photos,
         } => {
-            let at = history.steps.iter().position(|s| s.id == first)?;
-            let steps = history.steps.get(at..at + count)?;
+            // The log's, or those Redo puts back from outside it.
+            let steps = [&history.steps, &history.held]
+                .into_iter()
+                .find_map(|steps| {
+                    let at = steps.iter().position(|s| s.id == first)?;
+                    steps.get(at..at + count)
+                })?;
             let named = name(steps, tools, tr)?;
             // A batch on several photos, which it moves on each (decision 109): "Warm film
             // on 12 Photos".

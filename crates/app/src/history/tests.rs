@@ -127,6 +127,37 @@ fn undo_and_redo_name_the_steps_as_history_does() {
     assert_eq!(named(None, None), Steps::default());
 }
 
+/// Redo after an Undo that took a change's steps out of the log names them from the steps
+/// the fact holds for it, and a batch's on several photos with how many (decision 109).
+#[test]
+fn redo_names_the_steps_it_puts_back_from_outside_the_log() {
+    let log = vec![step(1, &["exposure"], None)];
+    let redo = |held, first, count, photos| {
+        let moved = Move::Steps {
+            first: StepId(first),
+            count,
+            photos,
+        };
+        let history = History {
+            held,
+            ..history(3, log.clone(), Some(moving(1, 1)), Some(moved))
+        };
+        words(Some(&history), Locale::EnGb).redo
+    };
+    let one = vec![step(2, &["colorbalancergb"], None)];
+    assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour balance RGB"));
+    let style = || Some(Note::Text("Warm film".to_owned()));
+    let batch = batched(
+        9,
+        vec![step(2, &["exposure"], style()), step(3, &["agx"], style())],
+    );
+    assert_eq!(redo(batch.clone(), 2, 2, 1).as_deref(), Some("Warm film"));
+    let across = redo(batch, 2, 2, 12);
+    assert_eq!(across.as_deref(), Some("Warm film on 12 Photos"));
+    // Steps neither in the log nor held: Redo alone.
+    assert_eq!(redo(Vec::new(), 2, 1, 1), None);
+}
+
 #[test]
 fn a_step_is_named_in_the_interface_s_language() {
     let mut steps = vec![step(1, &["exposure"], None)];
