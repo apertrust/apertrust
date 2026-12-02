@@ -41,10 +41,11 @@
 //!   caches).
 //! - **Photos alone,** one or several opened together by any route, are [`Folder::Alone`]:
 //!   no folder is asked for, and the Browser holds just them ([`FolderState::alone`]).
-//!   Their thumbnails come one `PhotoThumbnail` at a time, each naming its path, kept with
-//!   them by path and size; other photos opened alone keep those of the paths still among
-//!   them, and a folder's opening drops them all; one of a path no longer among them is
-//!   dropped.
+//!   Each one's rating comes in a `PhotoRating` as the session reads its sidecar, unrated
+//!   until then. Their thumbnails come one `PhotoThumbnail` at a time, each naming its
+//!   path, kept with them by path and size; other photos opened alone keep those of the
+//!   paths still among them, and a folder's opening drops them all; one of a path no
+//!   longer among them is dropped.
 //! - **A cell's key,** what its thumbnails are kept, asked for and drawn by, is a folder's
 //!   photo's name, or a photo alone's path, whole ([`CellKey`], [`FolderState::key`]).
 //! - **The order** the Browser shows the photos in is the browser bar's sort
@@ -83,9 +84,9 @@ pub enum Folder {
     Alone {
         /// The photos' paths, absolute, in the order opened, each once.
         paths: Vec<PathBuf>,
-        /// Their cells, in the same order: each one's name, and its edit state as the
-        /// session reports it. Nothing else is read of them, so their size is 0 and their
-        /// modified time none.
+        /// Their cells, in the same order: each one's name, its edit state as the session
+        /// reports it, and its rating as the session reads it (`PhotoRating`). Nothing else
+        /// is read of them, so their size is 0 and their modified time none.
         photos: Vec<Photo>,
         /// The active one among them, whose folder Open This Folder opens: the first, then
         /// the latest of them opened ([`FolderState::locate`]).
@@ -479,7 +480,8 @@ impl FolderState {
     }
 
     /// The photo at `path` is rated `rating` now, as the session's `Rated` says (decision
-    /// 110): its cell shows it and the Rating sort moves it.
+    /// 110), or a photo alone's `PhotoRating` as its sidecar was read: its cell shows it
+    /// and, in a folder, the Rating sort moves it; photos alone keep the order opened.
     pub fn rated(&mut self, path: &Path, rating: Rating) {
         if let Some(photo) = self.photo_mut(path)
             && photo.rating != rating
@@ -602,12 +604,14 @@ impl FolderState {
     }
 
     fn library(&mut self, event: &LibraryEvent) -> Option<Outcome> {
-        // What follows changes the folder, all but its subfolders and photos.
+        // What follows changes the folder, all but its subfolders and photos, a photo alone's
+        // rating raising the generation itself where it changes.
         if !matches!(
             event,
             LibraryEvent::Subfolders { .. }
                 | LibraryEvent::SubfoldersOf { .. }
                 | LibraryEvent::Listed { .. }
+                | LibraryEvent::PhotoRating { .. }
         ) {
             self.generation += 1;
         }
@@ -733,9 +737,12 @@ impl FolderState {
                 }
                 None
             }
-            // A photo alone's rating as the session read it, which the Browser does not
-            // show yet.
-            LibraryEvent::PhotoRating { .. } => None,
+            // A photo alone's rating as its sidecar was read, as a listing's chunk carries a
+            // folder's photos'.
+            LibraryEvent::PhotoRating { path, rating, .. } => {
+                self.rated(path, *rating);
+                None
+            }
             // Taken in by `apply`, by the tree's number.
             LibraryEvent::Walked { .. } => None,
             // Import's, numbered by its own commands, never the folder's.
