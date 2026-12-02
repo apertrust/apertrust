@@ -17,6 +17,7 @@
 //! Customise Toolbar's mode and the Toolbar's own menu.
 
 use super::*;
+use crate::actions::Intent;
 use crate::testing::actions::registry;
 
 /// A right-click at `at` on the bench, its press and its release in one frame.

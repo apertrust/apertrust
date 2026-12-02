@@ -17,6 +17,7 @@
 //! The Tools panel: its tabs, sections and workspaces.
 
 use super::*;
+use crate::actions::Intent;
 
 /// History is alone in a tab holding it and nothing else, pinned or in the order.
 #[test]
