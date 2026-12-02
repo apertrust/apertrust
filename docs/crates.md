@@ -516,6 +516,24 @@ Each command has its module in `crates/cli/src`, which holds its flags, its `Arg
 - `cache clear [KIND...]`: the limited kinds named, each once, or every one with none named, a line each on stdout of what it removed and, on stderr, of how many could not be removed and of a folder that cannot be listed, the exit status then 1. A kept kind (`libraries`, `copies`) or an unknown one is refused by name as a usage error, status 2, before anything is removed.
 - Planned with step 23: each kept index in `cache info`, with its id, name, last path, last opened and size, those unopened for `cache.unused_after` marked; `cache clear indexes`, every index no process has open, and `--index ID`, one, saying what it skipped; with step 27, `cache clear offline` (decision 101).
 
+### Android (the CLI on a device)
+
+`apertrust-cli` builds for Android on arm64 and runs over `adb shell`, so the engine can be tried on a tablet's GPU before any app is built there (issue #856). It is a development build, not a supported platform: no package holds it, the app is not built for Android, and nothing is checked there in CI.
+
+- **The build:** `cargo ndk -t arm64-v8a --platform 24 build --release -p apertrust-cli`, with cargo-ndk, the NDK (`ANDROID_NDK_HOME`) and the `aarch64-linux-android` target, validated with NDK r30 and cargo-ndk 4.1.2; `tools/android-cli.sh` builds, pushes and runs it. API level 24, Android 7.0, is Vulkan's first, the backend the engine opens there (`auto`, wgpu's primary backends); wgpu loads the Vulkan loader at run time, and nothing else needs a later one. No C or C++ is compiled in (decision 5): BLAKE3 is built `pure`. The binary is about 40 MB, 30 MB stripped.
+- **What differs:** `machine-uid` does not cover Android, so the library's machine id is random each run, with a warning (`apertrust-library`, `clock`).
+- **The folders:** with neither flag nor variable, `directories` takes Linux's rules from `HOME`, `$HOME/.config/apertrust` and `$HOME/.cache/apertrust`. The CLI writes neither, and a missing user data folder is the defaults. `tools/android-cli.sh` sets `APERTRUST_USER_DATA_DIR` to `/data/local/tmp/apertrust`, the shell user's writable folder, where it puts the CLI, so a `settings.toml` pushed there is read and the cache folder is its `cache`.
+
+```sh
+export ANDROID_NDK_HOME=~/Android/Sdk/ndk/<version>      # and adb on the PATH, or ADB
+tools/android-cli.sh gpu                                 # build, push to /data/local/tmp/apertrust, run
+tools/android-cli.sh --raw test-images/x.ARW export raws/x.ARW -o x.png   # push a raw to raws/, export it
+adb pull /data/local/tmp/apertrust/x.png
+tools/android-cli.sh --no-build -d perf preview raws/x.ARW   # run again without building
+```
+
+The script runs the CLI in `/data/local/tmp/apertrust`, so a relative path is from there; with no command it only builds and pushes. By hand: `adb shell mkdir -p /data/local/tmp/apertrust`, `adb push target/aarch64-linux-android/release/apertrust-cli /data/local/tmp/apertrust/`, then `adb shell 'cd /data/local/tmp/apertrust && APERTRUST_USER_DATA_DIR=$PWD ./apertrust-cli gpu'`.
+
 ## apertrust-golden
 
 The golden-image harness against darktable-cli (decision 61). AGENTS.md lists its commands, and the `golden-tests` skill explains them.
@@ -1975,7 +1993,7 @@ Hybrid logical clocks and the machine id (decision 47), plain data the engine's 
 - `Clock::now(last, machine)`, and `Clock::at` with the wall clock given: the wall clock with counter 0 where it is past `last`, else `last`'s time with its counter raised, so it never goes back when the wall clock does; a full counter moves the time on 1 ms. The time stops at `MAX_WHEN`, a wall clock past it counting as it, where the counter alone rises, saturating.
 - `Clock::observe(last, read, wall, me)`, the last clock to keep after reading one: the later of the two, but another machine's clock more than `MAX_DRIFT` (5 minutes) past the wall clock ignored, so one file dated far ahead never pins a machine's clock; `me`'s own always followed, so a wall clock set back never orders a new step before its own earlier ones; never earlier than `last`.
 - `Clock::fields` and `Clock::from_fields`, the three fields' text under `WHEN`, `COUNTER` and `MACHINE`: `format_when` writes an XMP Date in UTC with milliseconds and `Z` (`2026-03-14T14:02:11.120Z`), and `parse_when` reads any with seconds and a time zone, or RFC 3339's other forms (chrono), from 1970 to `MAX_WHEN`; `ClockError` names the field that could not be read.
-- `MachineId`: eight hex digits, `MachineId::current()` once a run, the first 32 bits of BLAKE3's key derivation over the system's machine id (`machine-uid`: `/var/lib/dbus/machine-id` or `/etc/machine-id` on Linux, `gethostuuid` on macOS, the registry's `MachineGuid` on Windows) and the user's home folder (`std::env::home_dir`, its text as UTF-8); never stored. A system id that cannot be read, is empty or is `uninitialized` gives a random id for the run (getrandom), with a warning. `MachineId::from_system` and `from_parts` take their inputs, the random number as a closure, for tests; `UNKNOWN` is `00000000`, never drawn.
+- `MachineId`: eight hex digits, `MachineId::current()` once a run, the first 32 bits of BLAKE3's key derivation over the system's machine id (`machine-uid`: `/var/lib/dbus/machine-id` or `/etc/machine-id` on Linux, `gethostuuid` on macOS, the registry's `MachineGuid` on Windows; none on Android, which `machine-uid` does not cover) and the user's home folder (`std::env::home_dir`, its text as UTF-8); never stored. A system id that cannot be read, is empty or is `uninitialized` gives a random id for the run (getrandom), with a warning. `MachineId::from_system` and `from_parts` take their inputs, the random number as a closure, for tests; `UNKNOWN` is `00000000`, never drawn.
 
 ### fields
 

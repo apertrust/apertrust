@@ -118,6 +118,7 @@ cargo run -p apertrust-cli -- [--cache-dir DIR] cache info                     #
 cargo run -p apertrust-cli -- [--cache-dir DIR] cache clear [KIND...]          # thumbnails, pipelines; none: every limited kind
 cargo run --release -p apertrust-cli -- --max-binding 128 export FILE -o OUT.png   # as on lavapipe
 cargo run -p apertrust-cli -- --conf engine.memory_budget=1024 -d settings gpu     # a setting for one run
+tools/android-cli.sh [--no-build] [--raw FILE]... gpu|export ...   # the CLI on an Android device over adb, API 24 (docs/crates.md, Android)
 tools/compare-cpu.sh [--raws 40d,7rv,xt5] [--paths dt-cpu,dt-opencl,software,gpu] [--runs N]
 tools/compare-cpu.sh --raws 7rv --add toneequal-eigf,bilat [--size PX --hq BOOL] [--wait-quiet PERCENT] --runs 5
 
