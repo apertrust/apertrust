@@ -320,6 +320,7 @@ An interface for photo editing must not be too contrasty, so:
 - Each is a builder with a `show(ui) -> Output` method: given its value, it draws itself and reports what the user did.
 - It reads the theme and the locale from egui's context.
 - It reports its role, label and value to AccessKit.
+- Its hover state is egui's `Response::hovered`, or, where a rectangle or a place inside it decides it, `components::under_pointer`: the pointer over it while no other control is dragged, the control dragged keeping its own, so a drag passing over other controls lights none of them. Never the pointer's position alone.
 - Words screen readers hear as they come with nothing drawn for them (a count, a turn, a copy) go through `components::announce`, a polite status that takes no room; drawn words that are the status themselves, as the batch notice's, are live on their own label.
 
 **The gallery** (`cargo run -p apertrust-ui --example gallery`) shows every component in every state: rest, hover, focus, pressed, disabled, kept, Auto and Match. It has a switcher for the theme, the locale and the scale.
