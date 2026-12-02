@@ -16,8 +16,12 @@
 
 //! Android's platform calls (decision 122), through JNI on the activity android-activity
 //! hands the app: the intent's `args` extra, the app's command line ([`intent_args`]); the
-//! system bars' and the display cutout's insets the window is drawn within ([`insets`]); and
-//! the device's memory for the check at start ([`total_memory`]).
+//! system bars' and the display cutout's insets the window is drawn within ([`insets`]); the
+//! device's memory for the check at start ([`total_memory`]); the app's no-backup folder,
+//! which holds the cache folder ([`no_backup_folder`]); and `ANDROID_ID`, which the machine
+//! id is worked out from ([`android_id`]).
+
+use std::path::PathBuf;
 
 use android_activity::AndroidApp;
 use jni::objects::{JObject, JString};
@@ -138,4 +142,70 @@ pub fn insets(app: &AndroidApp) -> Result<Insets, jni::errors::Error> {
 /// JNI. None where it cannot be read.
 pub fn total_memory() -> Option<u64> {
     crate::meminfo::mem_total(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+/// The app's no-backup folder, `Context.getNoBackupFilesDir()`
+/// (`/data/user/0/<app id>/no_backup`): the app's own, which Android neither backs up nor
+/// clears as storage runs low, as it does its cache folder.
+pub fn no_backup_folder(app: &AndroidApp) -> Result<PathBuf, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<PathBuf> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let folder = env
+            .call_method(
+                &*activity,
+                jni_str!("getNoBackupFilesDir"),
+                jni_sig!("()Ljava/io/File;"),
+                &[],
+            )?
+            .l()?;
+        let path = env
+            .call_method(
+                &folder,
+                jni_str!("getAbsolutePath"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let path = env.cast_local::<JString>(path)?;
+        Ok(PathBuf::from(path.try_to_string(env)?))
+    })
+}
+
+/// The device's `ANDROID_ID`, `Settings.Secure.getString(resolver, "android_id")`: since
+/// Android 8 a 64-bit number in hex, one for each app signing key, user and device, which a
+/// factory reset changes. None where the system gives none. Never to be stored or shown: the
+/// machine id is a hash of it (decision 122).
+pub fn android_id(app: &AndroidApp) -> Result<Option<String>, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let resolver = env
+            .call_method(
+                &*activity,
+                jni_str!("getContentResolver"),
+                jni_sig!("()Landroid/content/ContentResolver;"),
+                &[],
+            )?
+            .l()?;
+        let secure = env.find_class(jni_str!("android/provider/Settings$Secure"))?;
+        let name = env.new_string("android_id")?;
+        let id = env
+            .call_static_method(
+                &secure,
+                jni_str!("getString"),
+                jni_sig!("(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;"),
+                &[JValue::Object(&resolver), JValue::Object(&name)],
+            )?
+            .l()?;
+        let id = env.cast_local::<JString>(id)?;
+        if id.is_null() {
+            return Ok(None);
+        }
+        id.try_to_string(env).map(Some)
+    })
 }

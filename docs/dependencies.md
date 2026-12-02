@@ -133,6 +133,12 @@ Decision 117. `apertrust-gpu-memory` reads each Vulkan heap's size, budget and u
 
 - **Not used:** amdgpu's sysfs counters, AMD on Linux alone, every process's use together; wgpu's `MemoryBudgetThresholds`, which fails an allocation past a share of the budget but reports nothing to plan with.
 
+### Android's platform calls: jni
+
+Decision 122; [crates.md](crates.md#android-experimental). On Android, `apertrust-display`'s `android` module asks the activity what native code cannot read otherwise: the intent's `args` extra, the insets, the no-backup folder and `ANDROID_ID`. It does so through jni 0.22.4 (MIT OR Apache-2.0), all Rust, over the virtual machine Android runs the app in, on the activity android-activity 0.6.1 (MIT OR Apache-2.0) hands the app; android-activity and webbrowser bring jni into the tree already, so it adds nothing. Both are dependencies of `apertrust-display` on Android alone, its `unsafe` the crate's, an FFI crate. android-activity's GameActivity glue, which its build script compiles, is decision 5's exception for Android.
+
+- **Not used:** JNI's calls written by hand over jni-sys, more `unsafe` for the same calls; a Java class of Apertrust's own for each read, which decision 122 keeps to forwarding what native code cannot receive.
+
 ### The session protocol on the wire: serde and serde_json
 
 The session protocol's types derive serde's `Serialize` and `Deserialize` (decision 108; [session-protocol.md](session-protocol.md#where-it-lives)), so serde, with its `derive` and `rc` features, is a plain dependency, behind no feature, of the seven crates whose types the protocol carries: the engine, base, plugin, raw, tools, library and export; the design system had it already. `rc` serializes the `Arc` fields, a thumbnail's pixels, the vectorscope's colours and the history's steps, each read back as an `Arc` of its own. serde_json (MIT OR Apache-2.0) is a dev-dependency of the engine and base alone, for the round-trip tests, shipped in no build; the MCP adapter is to make it a dependency of its own (decision 108).
