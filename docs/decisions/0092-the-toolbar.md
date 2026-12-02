@@ -2,7 +2,7 @@
 
 ## Context
 
-The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Import…, Export…, Reset, Undo, Redo, the cursors' well, Guides, Copy edit and Apply edit, the jobs spinner and the save state. As it narrows it folds the actions into » one at a time.
+The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Copy edit and Apply edit. As it narrows it folds the actions into » one at a time.
 
 People want the actions they use on every photo within reach, and tools want buttons of their own there, such as Orientation's rotations. Several things constrain how:
 
@@ -182,7 +182,7 @@ The toolbar is measured every frame at the current scale and language, and gives
 4. Undo and Redo go into ».
 
 - » lists its items in the toolbar's order, with their keys, check marks and disabled states. It matches the Tools panel's ».
-- **Never folded:** the menu button, the parts placed, the cursors' well among them, », the caption buttons and 24 points of empty area, counted on both sides of the well together.
+- **Never folded:** the menu button, the parts placed, the cursors' well among them, », the caption buttons and 24 points of empty area, counted on both sides of the middle group together, the well with the jobs spinner and the save state.
 - **When even those do not fit,** at a large interface size, the window's minimum width grows to their width, so the bar never overlaps itself or the caption buttons and keeps its 24 points to move the window.
 - A test checks at 500 points, in every language, both platforms' defaults and a list with every part placed.
 

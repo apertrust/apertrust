@@ -325,8 +325,8 @@ impl ToolbarButton {
     }
 }
 
-/// Where saving the edit stands, for the save state at the panel's end (`docs/gui.md`,
-/// The edit, saved). Only a save going wrong shows: nothing while saving works.
+/// Where saving the edit stands, for the save state where the Toolbar's list places it
+/// (`docs/gui.md`, The edit, saved). Only a save going wrong shows: nothing while saving works.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SaveState<'a> {
     /// No edit to save: no photo open, one opening, or one open for viewing only, whose
@@ -1446,8 +1446,9 @@ fn between(t: &crate::Theme, a: Drawn, b: Drawn) -> f32 {
     }
 }
 
-/// The save state's slot at the panel's end, measured at the current scale and language:
-/// "Saving…" or the save warning, whichever is wider, with its word or, folded, without.
+/// The save state's slot, where the list places it or, as a guard, at the end, measured at
+/// the current scale and language: "Saving…" or the save warning, whichever is wider, with
+/// its word or, folded, without.
 struct SaveSlot {
     full: f32,
     folded: f32,
