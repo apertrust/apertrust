@@ -229,10 +229,10 @@ fn open_asked_while_a_chooser_is_open_waits_for_it_to_close() {
     let asked = &harness.state().shell.asked;
     let waiting = asked.iter().any(|ask| matches!(ask, Ask::Open));
     assert!(waiting, "Open… waits");
-    // Open Folder… cancelled: the chooser closes that frame, and Open…'s opens the next.
+    // Open Folder… cancelled: the chooser closes that frame, which asks for the next with
+    // no input given, and Open…'s opens then: a run stops once no frame asks for another.
     harness.state().stand.person().answer = Some(None);
-    harness.step();
-    harness.step();
+    harness.run();
     let picks = [dialogs::Pick::Folder, dialogs::Pick::Files];
     assert_eq!(harness.state().stand.person().picks, picks);
     assert!(harness.state().stand.person().asking);
