@@ -1,0 +1,130 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! What settings keep of the shell (`docs/settings.md`), and the shell following what the
+//! Settings dialog changed: its theme, language, scale and the rest, shown in the main
+//! window at once.
+
+use eframe::egui;
+
+use crate::settings::{self, Settings};
+use crate::{Shell, alerts, offered};
+
+impl Shell {
+    /// What settings keep of the shell, and of the interface's scale, which egui holds.
+    pub(crate) fn to_settings(&self, ctx: &egui::Context) -> Settings {
+        Settings {
+            theme: self.theme,
+            locale: self.kept_locale,
+            scale: ctx.zoom_factor(),
+            marker: self.marker,
+            menu_button: self.menu_button,
+            system_title_bar: self.system_title_bar,
+            toolbar_labels: self.toolbar_labels,
+            window: self.window,
+            settings_window: self.settings_window,
+            jobs_window: self.jobs_window,
+            log: self.log.clone(),
+            tab_names: self.workspace.tab_names,
+            wheel_scrolls_panel: self.wheel_scrolls_panel,
+            single_tool: self.workspace.single_tool,
+            show_hidden: self.workspace.show_hidden,
+            panel_position: self.panel_position,
+            panel_width: self.panel_width,
+            viewer: self.viewer,
+            guides: self.guide,
+            workspace: self.workspace.kept.clone(),
+            edit: settings::ViewState {
+                sections: self.workspace.sections.clone(),
+                groups: self.groups.clone(),
+            },
+            scopes: self.scopes,
+            browser: self.browser,
+            keys: self.keymap.overrides().clone(),
+            export: self.kept_export.clone(),
+            metadata: self.kept_metadata.clone(),
+            tool_settings: self.tool_settings.clone(),
+            ask_before_overwrite: self.overwrite.asks(),
+            ask_before_discard: self.discard.asks(),
+            style_mode: self.style_mode,
+            rating_notes: self.rating_notes.clone(),
+            import_column: self.import.column,
+            import_window: self.import.window,
+            import_opens: self.import.opens,
+            card_connected: self.import.card_connected,
+            import: self.import.settings.clone(),
+        }
+    }
+
+    /// Takes in what the Settings dialog's rows show of `settings` and shows it in the main
+    /// window, `ctx`'s: the theme, the language, the interface's size, the sliders' marker,
+    /// the menu button, the system's title bar, the tab names, what the wheel does over the
+    /// Tools panel, whether one processing tool is open at a time, square thumbnails and
+    /// whether Export asks before overwriting. The engine's settings are the session's at
+    /// its next start, and nothing of the shell's.
+    pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
+        if settings.theme != self.theme {
+            self.theme = settings.theme;
+            apertrust_ui::set_theme(ctx, self.look());
+        }
+        if settings.locale != self.kept_locale {
+            self.kept_locale = settings.locale;
+            let locale = settings
+                .locale
+                .filter(|l| offered(*l, cfg!(debug_assertions)));
+            self.locale = locale.unwrap_or(self.system_locale);
+            apertrust_ui::set_locale(ctx, self.locale);
+            // The built-in styles are named in it.
+            self.styles.listed = None;
+        }
+        if settings.scale != ctx.zoom_factor() {
+            ctx.set_zoom_factor(settings.scale);
+        }
+        self.marker = settings.marker;
+        apertrust_ui::components::set_marker(ctx, self.marker);
+        self.menu_button = settings.menu_button;
+        // The system's frame comes or goes at once where the app would draw its own; the
+        // Mac keeps its frame.
+        if settings.system_title_bar != self.system_title_bar {
+            self.system_title_bar = settings.system_title_bar;
+            if self.caption_buttons {
+                let decorations = egui::ViewportCommand::Decorations(self.system_title_bar);
+                ctx.send_viewport_cmd(decorations);
+            }
+        }
+        self.toolbar_labels = settings.toolbar_labels;
+        self.workspace.tab_names = settings.tab_names;
+        self.wheel_scrolls_panel = settings.wheel_scrolls_panel;
+        apertrust_ui::components::set_wheel_scrolls_panel(ctx, self.wheel_scrolls_panel);
+        self.workspace.single_tool = settings.single_tool;
+        self.browser.square_thumbnails = settings.browser.square_thumbnails;
+        self.log.keep = settings.log.keep;
+        self.log.domains.clone_from(&settings.log.domains);
+        self.overwrite =
+            alerts::Question::overwrite(settings.ask_before_overwrite, self.overwrite.held());
+        self.discard = alerts::Question::discard(settings.ask_before_discard, self.discard.held());
+        self.style_mode = settings.style_mode;
+        self.rating_notes.clone_from(&settings.rating_notes);
+        apertrust_ui::components::set_rating_notes(ctx, self.rating_notes.clone());
+        // Settings › Import's default folder and Subfolder, which the Import tool opens with
+        // next, When a card is connected, which the app follows at its next drain
+        // ([`App::follow_cards`]), and Open Import, where Import opens next (decision 114).
+        self.import.settings.clone_from(&settings.import);
+        self.import.card_connected = settings.card_connected;
+        self.import.opens = settings.import_opens;
+        ctx.request_repaint();
+    }
+}
