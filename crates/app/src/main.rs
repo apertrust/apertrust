@@ -57,6 +57,7 @@ mod actions;
 mod alerts;
 mod app;
 mod batch_notice;
+mod closing;
 mod collections;
 mod cursors;
 mod customise;
@@ -142,6 +143,10 @@ use apertrust_ui::components::{
 use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
 use app::start::{in_start, opened, reveals_for, shows_start};
+use closing::{
+    CloseButton, close_button, close_inside_first, close_window_runs, hold_close_for_jobs,
+    hold_for_panel, quit_edit, quit_to_restart,
+};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
 use format::file_name;
@@ -2542,32 +2547,6 @@ fn settle(quit: bool, placed: bool, shell: &mut Shell, keeper: &mut Keeper, ctx:
     }
 }
 
-/// The action that runs for `id`: for Restart (decision 82), Quit, the restart noted in
-/// `restart`, so it goes through the app's own quit path, the dialog open closed as its
-/// Cancel and the quit alert asked where a job runs, and Quit's own runs of itself later on
-/// that path, once the dialog has gone or the jobs have ended, keep it; `main` starts the
-/// app again once it has ended. Where the app to start cannot be found, nothing runs, and
-/// the error says why. Any other as it is.
-fn quit_to_restart(id: ActionId, restart: &mut restart::Restart) -> std::io::Result<ActionId> {
-    if id != ActionId::RESTART {
-        return Ok(id);
-    }
-    restart.ask(true)?;
-    Ok(ActionId::QUIT)
-}
-
-/// Whether `id` runs now, while the open dialog asks (`asking`) or not: every action but
-/// Quit, which waits for its answer (`held`). AppKit's open panel hangs on the main window as
-/// a sheet does, and a Quit under it, checked by hand on the M4, took the panel away and
-/// left the window open, the app running on; the panel's answer is the person's to give.
-fn hold_for_panel(id: ActionId, asking: bool, held: &mut bool) -> bool {
-    if id == ActionId::QUIT && asking {
-        *held = true;
-        return false;
-    }
-    true
-}
-
 /// The actions' availability in `state`, the shell's, with the dialogs beside it: the open
 /// dialog while it asks (`asking`), modal to the main window as AppKit's open panel is, a
 /// sheet on it; and the host's dialog, `shown`. A modal one rests every action that opens
@@ -2584,23 +2563,6 @@ fn with_dialogs(mut state: State, asking: bool, shown: Option<dialog_host::Shown
     state
 }
 
-/// What Close Window runs on the main window, where it has the focus, in `state`, of
-/// `registry`'s actions
-/// (`docs/gui.md`, File): on the Mac with something open, Close, the start window taking the
-/// main window's place, as the Mac's apps close a document's window and stay; else itself,
-/// which ends the app, as Quit does. A dialog's own window with the focus leaves Close
-/// disabled, so Close Window closes that window.
-fn close_window_runs(registry: &actions::Registry, os: OperatingSystem, state: &State) -> ActionId {
-    let close = registry
-        .action(ActionId::CLOSE)
-        .is_some_and(|a| a.enabled(state));
-    if os == OperatingSystem::Mac && close {
-        ActionId::CLOSE
-    } else {
-        ActionId::CLOSE_WINDOW
-    }
-}
-
 /// Hides `ui` and all it holds from screen readers where `hidden`: the Tools panel, the
 /// Viewer and the Browser under a task inside the main window, which a reader would
 /// otherwise reach under the scrim (decision 114).
@@ -2608,80 +2570,6 @@ fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
     if hidden {
         (ui.ctx()).accesskit_node_builder(ui.unique_id(), |node| node.set_hidden());
     }
-}
-
-/// Closes the task inside the main window for a close asked of the window in `input`,
-/// taking the close from it (decision 114), but not the close Quit asks for, which still
-/// ends the app, nor under a modal dialog or an alert (`held`), which hold the close for
-/// Quit to close them first.
-fn close_inside_first(
-    shell: &mut Shell,
-    input: &mut egui::RawInput,
-    held: bool,
-    ctx: &egui::Context,
-) {
-    if input.viewport().close_requested()
-        && !shell.leaving
-        && !held
-        && shell.close_inside(ctx)
-        && let Some(viewport) = input.viewports.get_mut(&input.viewport_id)
-    {
-        viewport.events.retain(|e| *e != egui::ViewportEvent::Close);
-    }
-}
-
-/// What the main window's close button does (`docs/gui.md`, File): on the Mac, nothing under
-/// a modal dialog or alert (`modal`), as Close Window rests there; closes the start window
-/// where it is `shown`; does what Close does where Close Window would (`closes`); else, and
-/// on Windows and Linux, and for the close Quit asked for (`quitting`), it ends the app.
-fn close_button(
-    os: OperatingSystem,
-    quitting: bool,
-    shown: bool,
-    modal: bool,
-    closes: bool,
-) -> CloseButton {
-    if os != OperatingSystem::Mac || quitting {
-        CloseButton::Quit
-    } else if modal {
-        CloseButton::Rest
-    } else if shown {
-        CloseButton::HideStart
-    } else if closes {
-        CloseButton::Close
-    } else {
-        CloseButton::Quit
-    }
-}
-
-/// What the main window's close button does ([`close_button`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CloseButton {
-    Rest,
-    HideStart,
-    Close,
-    Quit,
-}
-
-/// The open photo's edit as Quit finds it: a write under way, which it waits for, or the last
-/// write failed, the open photo's or the photo left's, which it asks about.
-fn quit_edit(saving: &mirror::Saving) -> alerts::Edit<'_> {
-    match saving.failed() {
-        _ if saving.writing() => alerts::Edit::Writing,
-        Some(why) => alerts::Edit::Failed(why),
-        None => alerts::Edit::Saved,
-    }
-}
-
-/// Whether the main window's close, asked by its close button this frame, is held because a
-/// job the user started runs or the edit is not on disk (`holds`): then it is cancelled,
-/// for Quit to wait or to ask.
-fn hold_close_for_jobs(ctx: &egui::Context, holds: bool) -> bool {
-    let held = holds && ctx.input(|i| i.viewport().close_requested());
-    if held {
-        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-    }
-    held
 }
 
 /// A drag under way ends where the open photo's number, `open`, is not the one the last
