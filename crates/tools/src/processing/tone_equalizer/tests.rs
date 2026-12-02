@@ -288,7 +288,7 @@ fn the_graph_draws_the_curve_the_operation_renders() {
 #[test]
 fn the_graph_at_the_defaults_is_darktable_s_ripple() {
     // On at its defaults the tool renders darktable's zero bands' ripple, so the
-    // curve is that ripple; the panel draws it flat while the tool is off.
+    // curve is that ripple, which the panel draws off too.
     let ripple = ToneEqualizer
         .curve(BANDS[0], &DEFINITION.defaults())
         .unwrap();

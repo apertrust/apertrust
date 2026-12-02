@@ -351,8 +351,8 @@ impl ProcessingTool for ToneEqualizer {
     /// correction in EV for the mask's exposure in EV, darktable's fit of the nine gains at
     /// the σ the binding sets, through the curve `apertrust-color` gives the operation's
     /// setup too: at the defaults, darktable's ripple, which the tool on renders. The
-    /// panel draws it flat while the tool is off (decision 32), as nothing is corrected
-    /// then. `None` where the fit fails.
+    /// panel draws it while the tool is off too, through the values it keeps (decision
+    /// 115). `None` where the fit fails.
     fn curve(&self, control: &str, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
         if !BANDS.contains(&control) {
             return None;

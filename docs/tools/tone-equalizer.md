@@ -129,7 +129,7 @@ The Advanced tab opens with darktable's graph of the bands: `Row::Custom` with `
 
 - −8 EV to +0 EV across, +2 EV to −2 EV down, the black-to-white bars at its start and under it, and each band's node with its bar from the ground.
 - The curve the operation renders through the bands (`ProcessingTool::curve`, decision 31), from the fit `apertrust-color` holds for the operation's setup and the graph alike (`tone_equalizer::Curve`, decision 65). So the curve drawn is the curve rendered, exactly.
-- A flat curve at 0 EV while the tool is off, since it then plans no operation; on, the curve the operation renders, darktable's ripple at the defaults.
+- The same curve while the tool is off, through the values it keeps (decision 115), so the curve still goes through the nodes; darktable's ripple at the defaults.
 - The curve in the warning colour where the fit fails, which over the smoothing range it never does.
 
 **A drag** anywhere on it moves the bands around the pointer's exposure, as darktable's does:
@@ -170,7 +170,7 @@ What darktable's page has or does that the panel does not yet:
 - **Mask contrast compensation:** a `Row::When` on the Advanced tab following Preserve details on the Masking tab, for the guided filter and EIGF, as darktable's `show_guiding_controls` has it. `ProcessingDefinition::check` lets a `When` follow a control another tab shows outside any group or mode.
 - **Row ids:** Q, for tone eQualizer, since E, C, B, P, T, W and H are taken.
 - **The graph's row:** `Row::Custom` with `Widget::Equalizer` over the nine bands, as decision 19 has a custom row carry a readout. It is a second view of controls that have rows of their own, which `ProcessingDefinition::check` allows beside them: one equalizer a control at most, over number controls, the equalizer the only widget allowed so until another needs it. The curve is `ProcessingTool::curve` of the first band, and the drag's reach `ProcessingTool::curve_width`, a provided method.
-- **The graph while the tool is off:** a flat curve at 0 EV, as nothing is corrected (decision 32). On, `ProcessingTool::curve` gives the curve the operation renders, darktable's ripple at the defaults, Q1, as darktable's graph draws it (decision 31).
+- **The graph while the tool is off:** the curve its kept values give (decision 115), as on: `ProcessingTool::curve` gives the curve the operation renders with them, darktable's ripple at the defaults, Q1, as darktable's graph draws it (decision 31).
 - **A drag's step:** darktable's: the bands raised by its falloff at the exposure the pointer left, with no limit, then each set to the correction at its node of the curve they give, which keeps it within ±2 EV. So a drag depends, as darktable's does, on how many steps the pointer took. The widget keeps the bands unrounded through the gesture, and the renderer rounds what it sends to the two decimals the sliders show. The falloff alone would leave the nodes off the curve, by up to 0.05 EV at the default smoothing and 0.24 EV at a smoothing of −1.
 - **A fit that fails:** the bands joined by straight lines in the warning colour, darktable's orange, and a drag's step undone, ending the drag, as darktable's; the operation refuses to prepare. Over the smoothing range the f64 fit never fails. Where the tool's code panics instead, the graph draws no curve and a drag moves nothing.
 - **The keys:** one focus stop, as the curve's, with the keys [above](#the-bands-graph). darktable's graph takes no keys.
