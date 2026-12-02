@@ -225,7 +225,8 @@ These come from the architecture doc and are not up for local reinterpretation.
   - **Classifying matches are exhaustive:** a match deciding how each variant of `Command`, `Intent`, `Output` or `Event` is treated lists every variant, or-patterns where several share an answer, never `_ =>`, and holds no `#[cfg]` arm, with which clippy skips the match (clippy's `wildcard_enum_match_arm` denied on the function: built for the engine's classifiers of `Command`, the tests' own commands one `Command::Test` whose `TestCommand` is empty outside the tests; planned for the engine's of `Event` and the app's).
   - **One place per rule:** a predicate, routing decision or helper written a second time becomes one function before a third copy, in its module, a shared module of its crate, or the lowest crate that may hold it.
   - **Size prompts a look, never a cut.** Split where something splits naturally into concepts; keep one concept whole where it needs more. A file over about 2,000 lines of code (tests and comments apart), a function over about 150 or a struct over about 30 fields carries its reason: a function `#[expect(clippy::too_many_lines, reason = "…")]`, a file or struct a line in `.github/code-size.toml` (`tools/check-code-size.py`, in pre-commit, which also fails an entry no longer needed). A declaration of data, a table or a definition, is a reason of its own; generated code is not counted. A pull request adding more than about 300 lines of code to `crates/app/src/main.rs` or `crates/engine/src/session.rs` says why.
-  - **A move is its own commit,** changing nothing else, so `git diff --color-moved` shows it whole.
+  - **A move is its own commit,** changing nothing but the imports, visibility and module paths the move needs, so `git diff --color-moved` shows it whole.
+- **The app's frame tests drive its real frame** (decision 120). An app frame test makes the app with `App::with` (`crates/app/src/main.rs`, from its `Parts` in `parts.rs`) and runs eframe's `ui` and `logic` through the benches (`crates/app/src/tests/benches.rs`): the session a `testing::session::Recorded` behind `SessionLink`, the platform a stand-in behind `Platform`. No test copies a frame step or makes an `App` of its own; a rule that depends on time passing is tested on the part that owns it (`ViewSync`, `Mirror::let_go`). A test checks what its name says: break the behaviour it names and it fails. Each order rule of the frame has one, in `tests/frame_steps.rs`.
 - **Engine/UI separation.** The engine never depends on UI code. Every client (desktop UI, web UI, MCP, scripts) reaches it through the session protocol. Widgets only emit commands; they never touch engine state.
 - **GPU-resident pipeline.**
   - Upload the raw once and keep intermediates on the GPU, with no host round trip between operations.
@@ -292,3 +293,30 @@ A file that ports darktable code keeps darktable's copyright as a third line, wi
 - Commit messages and pull request descriptions are short and plain, written as a person would write them: the style is in `/draft-commit` and `/draft-pr`.
 - Every commit carries a human's `Signed-off-by:` (`git commit -s`), the DCO (decision 67). An agent never signs off in an AI's name; it adds the maintainer's sign-off only to a commit it makes for him. An `Assisted-by:` or `Co-Authored-By:` trailer is allowed but never required: AI help is disclosed once, in the README and the AI policy, and every contribution is judged by the same rules.
 - Test photos and AI models are downloaded, never committed (see `.gitignore`); local test raws go in `test-images/`, which git ignores. Force-add a small fixture only when a test needs it.
+
+## Review guidelines
+
+For anyone reviewing a pull request here, Codex and CodeRabbit included. Review against the rules above; flag what breaks them, with the file and line.
+
+**What a finding is.** What [What a review comment's fix must meet](#project-skills) would fix, and a break of the rules:
+
+- a bug a person hits in ordinary use, with the steps that hit it;
+- a security hole with a real way in;
+- a document, doc comment or code comment that says something the code does not do, or names an item that has moved or been renamed;
+- code beyond the pull request's scope, or code that breaks a rule this file states, as **What to check** lists.
+
+Leave out what needs no person's input to reach: several input events of different widgets within one frame, two runs of a script at once, a value or schema no declaration uses, an unusual file system, a test fixture's input no test passes. Where a fix would need a new code path or a feature, say so in one line as a follow-up, not as a finding. Leave style rustfmt and clippy already hold to them.
+
+**What to check.**
+
+- **Scope.** The pull request does what its issue asks and no more: one control, one command or one feature. Code beyond that is a finding.
+- **Where the code goes** (decision 119). New code sits in the module of its concept; a concept of its own gets its module. Tests sit beside what they test, a fixture other modules share in the crate's `testing`. A match classifying `Command`, `Intent`, `Output` or `Event` lists every variant, with no `_ =>` and no `#[cfg]` arm. A rule, predicate or helper written a second time becomes one function. A file, function or struct past its size has its reason, and a moved one's reason still holds.
+- **Moves.** A commit that moves code changes nothing but the imports, visibility and module paths the move needs: read it with `git diff --color-moved`; any other line that is not moved is a finding.
+- **Tests** (decision 120). An app frame test drives the real frame through the benches; a test that copies a frame step, or makes an `App` of its own, is a finding. A rule that depends on time passing is tested on the part that owns it, not the frame. A test checks what its name says: name the change to the code it would miss.
+- **The engine–UI boundary, the GPU and kernel rules, and the tools' rules** above, as written.
+- **Docs follow the code.** Every place in `docs/`, AGENTS.md, doc comments and code-size reasons that names what the pull request changes, moves or renames says what is now true; documents say what is decided and built, with no earlier designs.
+- **Commits.** Each builds on its own and is signed off (`git commit -s`); no commit only fixes review.
+
+**Stacked pull requests.** A pull request whose description starts "**Stacked on #N**" holds the commits of the ones below it. Review its own commits, those after its base's head; a finding in a lower one belongs to that pull request's review.
+
+**Severity.** P0 or P1 for a bug a person hits or a security hole; P2 for a broken rule above or a wrong document; P3 for the rest that still meets the bar.
