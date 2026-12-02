@@ -27,11 +27,10 @@ use apertrust_ui::components::{Browser, BrowserAction, CellMenu, SpaceMenu, Thum
 use eframe::egui;
 
 use crate::actions::{ActionId, State};
+use crate::menus::{Opened, context_popup};
 use crate::mirror::Mirror;
 use crate::opening::stay_closed;
-use crate::{
-    App, Opened, actions, collections, context_popup, folder, menus, rating, selection, thumbnails,
-};
+use crate::{App, actions, collections, folder, menus, rating, selection, thumbnails};
 
 impl App {
     /// The Browser: the open folder's photos, in the browser bar's sort, the photo open the

@@ -57,6 +57,7 @@ mod actions;
 mod alerts;
 mod app;
 mod batch_notice;
+mod closing;
 mod collections;
 mod cursors;
 mod customise;
@@ -110,6 +111,7 @@ mod thumbnails;
 mod tool_panel;
 mod toolbar;
 mod tree_row;
+mod view_sync;
 mod viewer;
 mod viewport;
 mod window;
@@ -122,7 +124,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use actions::{ActionId, Emit, Focus, Intent, Keymap, State, View};
+use actions::{ActionId, Keymap, State, View};
 use apertrust_base::cache::{Cache, Limit};
 use apertrust_base::folders::Folders;
 use apertrust_display::ColorSpace;
@@ -135,12 +137,16 @@ use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
-    BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, Placed, RatingNotes,
-    ScopeView, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
+    BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
+    Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
 };
-use apertrust_ui::{Background, Builtin, Locale, Theme, Translator, popup, theme, tr, translator};
+use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
 use app::start::{in_start, opened, reveals_for, shows_start};
+use closing::{
+    CloseButton, close_button, close_inside_first, close_window_runs, hold_close_for_jobs,
+    hold_for_panel, quit_edit, quit_to_restart,
+};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
 use format::file_name;
@@ -158,11 +164,12 @@ use settings::{Keeper, Settings};
 use shell::Ask;
 use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
+use view_sync::ViewSync;
 use window::{
-    APP_NAME, Bounds, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar,
-    WindowMin, frame_shadow, linux_desktop, place, present_mode, raises_under_modal,
-    reaches_under_modal, release_after_drag, reshape, resize_hover, resize_press, start_placement,
-    under_modal, window, window_title,
+    APP_NAME, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin,
+    frame_shadow, linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
+    release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal, window,
+    window_title,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -1027,467 +1034,9 @@ impl Shell {
         }
     }
 
-    /// What settings keep of the shell, and of the interface's scale, which egui holds.
-    fn to_settings(&self, ctx: &egui::Context) -> Settings {
-        Settings {
-            theme: self.theme,
-            locale: self.kept_locale,
-            scale: ctx.zoom_factor(),
-            marker: self.marker,
-            menu_button: self.menu_button,
-            system_title_bar: self.system_title_bar,
-            toolbar_labels: self.toolbar_labels,
-            window: self.window,
-            settings_window: self.settings_window,
-            jobs_window: self.jobs_window,
-            log: self.log.clone(),
-            tab_names: self.workspace.tab_names,
-            wheel_scrolls_panel: self.wheel_scrolls_panel,
-            single_tool: self.workspace.single_tool,
-            show_hidden: self.workspace.show_hidden,
-            panel_position: self.panel_position,
-            panel_width: self.panel_width,
-            viewer: self.viewer,
-            guides: self.guide,
-            workspace: self.workspace.kept.clone(),
-            edit: settings::ViewState {
-                sections: self.workspace.sections.clone(),
-                groups: self.groups.clone(),
-            },
-            scopes: self.scopes,
-            browser: self.browser,
-            keys: self.keymap.overrides().clone(),
-            export: self.kept_export.clone(),
-            metadata: self.kept_metadata.clone(),
-            tool_settings: self.tool_settings.clone(),
-            ask_before_overwrite: self.overwrite.asks(),
-            ask_before_discard: self.discard.asks(),
-            style_mode: self.style_mode,
-            rating_notes: self.rating_notes.clone(),
-            import_column: self.import.column,
-            import_window: self.import.window,
-            import_opens: self.import.opens,
-            card_connected: self.import.card_connected,
-            import: self.import.settings.clone(),
-        }
-    }
-
-    /// What the actions' availability depends on this frame; `photo` and `edited` come
-    /// from the session mirror.
-    fn state(&self, ctx: &egui::Context, photo: bool, edited: bool) -> State {
-        let recents = self.recent_states();
-        let zoom_in = self.zoom_to_step(zoom::ZoomStep::In).is_some();
-        let zoom_out = self.zoom_to_step(zoom::ZoomStep::Out).is_some();
-        let toolbar_kept = match &self.customising.draft {
-            Some(draft) => draft.resettable(),
-            None => self.workspace.shown.keeps_toolbar(),
-        };
-        State {
-            view: self.view,
-            photo,
-            // The app's, from the session's mirror ([`App::shell_state`]).
-            waiting: false,
-            editable: false,
-            tool_actions: 0,
-            // The shell's own; the app adds the mirror's ([`App::shell_state`]).
-            can: actions::ActionSet::of([
-                (ActionId::RESET, edited),
-                (ActionId::ZOOM_IN, zoom_in),
-                (ActionId::ZOOM_IN_ALL, zoom_in),
-                (ActionId::ZOOM_OUT, zoom_out),
-                (ActionId::ZOOM_OUT_ALL, zoom_out),
-                (ActionId::RESET_TOOLBAR, toolbar_kept),
-                (
-                    ActionId::SHOW_HIDDEN_TOOLS,
-                    !self.workspace.show_hidden_given,
-                ),
-            ]),
-            checked: actions::ActionSet::of([
-                (
-                    ActionId::ZOOM_FIT,
-                    self.zoom.zoomed.scale == zoom::Scale::Fit,
-                ),
-                (
-                    ActionId::ZOOM_100,
-                    self.zoom.zoomed.scale == zoom::Scale::Factor(1.0),
-                ),
-                (
-                    ActionId::FULL_SCREEN,
-                    ctx.input(|i| i.viewport().fullscreen).unwrap_or(false),
-                ),
-                (ActionId::TOOLBAR_LABELS, self.labels_shown()),
-                (ActionId::SHOW_HIDDEN_TOOLS, self.workspace.show_hidden),
-                (ActionId::GUIDES, self.guides),
-            ]),
-            view_only: false,
-            // The app's, from the photo's history ([`App::shell_state`]).
-            unreadable: false,
-            discard_why: None,
-            // The app's, from the photo ([`App::shell_state`]).
-            exportable: photo,
-            text: Focus::of(ctx) == Focus::Text,
-            // The app's, from the mirror ([`App::shell_state`]).
-            select: actions::Selectable::default(),
-            // The app's, from the mirror ([`App::shell_state`]).
-            rating: None,
-            // One photo until the catalogue.
-            photos: usize::from(photo),
-            // The app's, from the selection ([`App::shell_state`]).
-            exported: usize::from(photo),
-            recents,
-            // While Find Tool… is open, the tabs give way to its field: their keys and Tools
-            // Panel Tab's items do nothing.
-            tabs: match self.workspace.find {
-                Some(_) => [false; workspaces::MOST_TABS],
-                None => self.workspace.shown.enabled(),
-            },
-            hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
-                .then_some(self.workspace.hidden_chosen),
-            scale: ctx.zoom_factor(),
-            zoomed: (self.zoom.room)
-                .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
-            dialog: self.about.is_open()
-                || self.customising.draft.is_some()
-                || self.inside.is_some(),
-            // About is modal over the window, and so are the Toolbar's customise mode and a
-            // task inside the main window; the open dialog and the host's dialogs are the
-            // app's ([`with_dialogs`]).
-            modal: self.about.is_open()
-                || self.customising.draft.is_some()
-                || self.inside.is_some(),
-            // The host's, with the focus ([`with_dialogs`]); a task inside the main window
-            // holds it as a dialog's own window would: what acts on the window or its photo
-            // rests, and Close Window closes the task (decision 114).
-            dialog_window: self.inside.is_some(),
-            inside: self.inside.is_some(),
-            customising: self.customising.draft.is_some(),
-            toolbar_place: (self.customising.draft.as_ref())
-                .and_then(|draft| Some((draft.selected()?, draft.list().len()))),
-            panel_tab: self.workspace.panel_tab,
-            workspace: actions::workspace(&self.workspace.shown.id),
-            workspace_given: self.workspace.given,
-            panel_position: self.panel_position,
-            panel_position_given: self.panel_position_given,
-            section: self
-                .focused_section(ctx)
-                .and_then(|tool| self.placing(tool)),
-            // A History step's menu's own, as it opens ([`Shell::step_menu`]).
-            step: None,
-            // A job's row's menu's own, as it is built (`jobs::Do::Menu`).
-            job: None,
-            browser: self.browser,
-            // The app's, from the folder it shows ([`App::shell_state`]).
-            shown: false,
-            background: Background::of(theme(ctx).colors.photo_surround),
-            guide: self.guide.kind,
-            guide_flip: self.guide.flip,
-            escape_kept: self.workspace.escape_kept,
-        }
-    }
-
-    /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its
-    /// command for the session. Keys, clicks and the menu button's menu's choices arrive
-    /// here after the frame, the Mac's menus' choices before it (`App::logic`); `regions`
-    /// are the frame's Toolbar, viewer bar, Tools panel and Browser, for F6. Undo and Redo
-    /// act on a text field with the focus, handing it its own keys for the next frame
-    /// (decision 39).
-    fn run(
-        &mut self,
-        id: ActionId,
-        state: &State,
-        ctx: &egui::Context,
-        regions: &[egui::Rect],
-    ) -> Option<Command> {
-        // A layout action's availability depends on where its section is as it runs, so
-        // two in one frame each see the other's move (decision 83).
-        let placed;
-        let state = if self.registry.moves_section(id) {
-            let section = self
-                .focused_section(ctx)
-                .and_then(|tool| self.placing(tool));
-            placed = State { section, ..*state };
-            &placed
-        } else {
-            state
-        };
-        let action = self.registry.action(id).filter(|a| a.enabled(state))?;
-        let emits = action.emits.clone();
-        if state.text
-            && let Some(keys) = actions::field_keys(id, ctx.os())
-        {
-            self.field_keys.extend(keys);
-            ctx.request_repaint();
-            return None;
-        }
-        match emits {
-            Emit::Command(command) => Some(command),
-            Emit::Intent(intent) => {
-                self.apply(intent, ctx, regions);
-                None
-            }
-            Emit::Later => None,
-        }
-    }
-
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one arm per Intent; #880 moves the dispatch into actions/dispatch.rs"
-    )]
-    fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
-        match intent {
-            Intent::About => self.about.open(ctx),
-            Intent::ShowLog => self.ask(Ask::ShowLog),
-            Intent::ShowJobs => self.ask(Ask::ShowJobs),
-            Intent::Settings => self.ask(Ask::Settings),
-            Intent::Open => self.ask(Ask::Open),
-            Intent::OpenFolder => self.ask(Ask::OpenFolder),
-            // The folder its item showed, though the list has changed since.
-            Intent::OpenRecent(place) => {
-                if let Some(path) = self.menu_recents.get(place) {
-                    self.ask(Ask::OpenRecent(path.clone()));
-                }
-            }
-            Intent::ClearRecent => {
-                self.recents.clear();
-                self.recents.save();
-            }
-            Intent::Close => self.ask(Ask::Close),
-            // The tool's tab, the Photos tab in the Default workspace: chosen, opened, and
-            // scrolled to.
-            Intent::Import => self.open_import(),
-            Intent::Export => self.reveal(export::ID),
-            Intent::ExportAgain => self.ask(Ask::ExportAgain),
-            Intent::Step { next } => self.ask(Ask::Step(next)),
-            Intent::Rate(rate) => self.ask(Ask::Rate(rate)),
-            Intent::DiscardHistory => self.ask(Ask::DiscardHistory),
-            Intent::CreateStyle => self.ask(Ask::CreateStyle),
-            Intent::CopyEdit => self.ask(Ask::CopyEdit),
-            Intent::ApplyEdit => self.ask(Ask::ApplyEdit),
-            Intent::ToolAction { tool, action } => self.ask(Ask::ToolAction { tool, action }),
-            Intent::Enable(tool) => self.ask(Ask::Enable(tool)),
-            Intent::Menu => self.menu = true,
-            // While customising, the draft's (decision 92).
-            Intent::ToolbarLabels => match &mut self.customising.draft {
-                Some(draft) => {
-                    draft.flip_labels();
-                    let on = if draft.labels() {
-                        "toolbar-customise-labels-on"
-                    } else {
-                        "toolbar-customise-labels-off"
-                    };
-                    self.say(tr(ctx, on));
-                }
-                None => self.toolbar_labels = !self.toolbar_labels,
-            },
-            Intent::CustomiseToolbar => self.start_customising(None, ctx),
-            Intent::ToolbarMoveLeft | Intent::ToolbarMoveRight => {
-                let at = self
-                    .customising
-                    .draft
-                    .as_ref()
-                    .and_then(|draft| draft.selected());
-                if let Some(at) = at {
-                    let to = if intent == Intent::ToolbarMoveLeft {
-                        at.checked_sub(1)
-                    } else {
-                        Some(at + 1)
-                    };
-                    if let Some(to) = to {
-                        self.move_item(at, to, ctx);
-                    }
-                }
-            }
-            Intent::ToolbarRemove => {
-                let at = self
-                    .customising
-                    .draft
-                    .as_ref()
-                    .and_then(|draft| draft.selected());
-                if let Some(at) = at {
-                    self.remove_item(at, ctx);
-                }
-            }
-            Intent::ToolbarDone => self.finish_customising(true, ctx),
-            // Run on its item by the toolbar menu alone ([`Shell::toolbar_menu`]): with no
-            // item it never runs from here.
-            // The customise mode's alone: the draft made the default.
-            Intent::ResetToolbar => {
-                if let Some(draft) = &mut self.customising.draft {
-                    draft.reset();
-                    self.say(tr(ctx, "toolbar-customise-reset"));
-                }
-            }
-            Intent::View(view) => self.view = view,
-            // A tab bar's menu lists tools under the tab shown as it opened.
-            Intent::PanelTab(tab) => {
-                popup::dismiss(ctx, Self::tab_menu_id());
-                self.choose_tab(tab);
-            }
-            Intent::HiddenTab => {
-                popup::dismiss(ctx, Self::tab_menu_id());
-                if self.hidden_shown() {
-                    self.choose_hidden();
-                }
-            }
-            Intent::ShowHiddenTools => self.toggle_show_hidden(),
-            Intent::FindTool => self.toggle_find(),
-            Intent::Workspace(id) => {
-                // A tab bar's menu open on the workspace left lists its tabs' places.
-                popup::dismiss(ctx, Self::tab_menu_id());
-                self.switch_workspace(id);
-            }
-            Intent::Section(change) => {
-                if let Some(tool) = self.focused_section(ctx) {
-                    self.move_section(tool, change, ctx);
-                }
-            }
-            // Run on its step by the step's menu alone ([`Shell::step_menu`]): with no step
-            // it never runs from here.
-            Intent::HistoryStep(_) => {}
-            // Run on its job by the jobs window's row menu alone (`jobs::Window`): with no
-            // job it never runs from here.
-            Intent::Job(_) => {}
-            // Revealed as any tool is, in the first tab holding it, else in the Hidden tab
-            // (decision 96): opened, scrolled to and the only section open there, Find
-            // Tool…'s search, which would hide it, closed first.
-            Intent::ShowCollections => self.reveal(collections::ID),
-            Intent::ScaleUp | Intent::ScaleDown => {
-                let up = intent == Intent::ScaleUp;
-                ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));
-            }
-            Intent::ScaleReset => ctx.set_zoom_factor(1.0),
-            Intent::NextRegion | Intent::PreviousRegion => {
-                let forward = intent == Intent::NextRegion;
-                let focused = ctx.memory(|m| m.focused());
-                if let Some(id) = actions::next_region(regions, &focusable(ctx), focused, forward) {
-                    ctx.memory_mut(|m| m.request_focus(id));
-                    // The focus a move asked for earlier in the frame gives way to it.
-                    self.workspace.focus_section = None;
-                    self.workspace.reveal_header = None;
-                    self.workspace.focus_tab = None;
-                }
-            }
-            Intent::FullScreen => {
-                let on = ctx.input(|i| i.viewport().fullscreen).unwrap_or(false);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!on));
-            }
-            // The main window, the app's one: a dialog's own is the app's to close. A close
-            // the app leaves by, never the start window's own. Restart is Quit by now
-            // (`App::run_actions`).
-            // Closing the window with a task inside it closes the task first (decision 114).
-            Intent::CloseWindow if self.inside.is_some() => {
-                self.close_inside(ctx);
-            }
-            Intent::CloseWindow | Intent::Quit | Intent::Restart => {
-                // A task inside the main window closed as Close closes it, sending what it
-                // sends as it goes; the customise mode cancelled: its draft is never written.
-                self.close_inside(ctx);
-                self.finish_customising(false, ctx);
-                self.leaving = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            // Read while held, by the sections.
-            Intent::Peek => {}
-            Intent::Cursor(cursor) => self.choose_cursor(cursor, ctx),
-            Intent::BrowserBar(chosen) => self.browser.apply(chosen),
-            Intent::ToolsPanelPosition(position) => self.panel_position = position,
-            Intent::Background(background) => {
-                self.viewer.background = Some(background);
-                apertrust_ui::set_theme(ctx, self.look());
-            }
-            Intent::Guides => self.guides = !self.guides,
-            // A type chosen is a type to see: the guides turn on with it.
-            Intent::GuideType(kind) => {
-                self.guide.kind = kind;
-                self.guides = true;
-            }
-            Intent::GuideFlip(flip) => self.guide.flip = flip,
-            // About the pointer where it is over the photo, else the view's centre.
-            Intent::Zoom(step) => {
-                let pointer = ctx.pointer_hover_pos();
-                let about = (self.zoom.pointed.zip(pointer))
-                    .filter(|(area, at)| area.contains(*at))
-                    .map_or(egui::Vec2::ZERO, |(area, at)| {
-                        (at - area.center()) * ctx.pixels_per_point()
-                    });
-                let before = self.zoom.zoomed;
-                self.zoom_to(step, about);
-                if self.zoom.zoomed != before {
-                    self.say_zoom(ctx);
-                }
-            }
-            Intent::Pan { direction, page } => {
-                if let Some(room) = self.zoom.room {
-                    let fraction = if page { 1.0 } else { zoom::PAN_STEP };
-                    self.zoom.zoomed = self.zoom.zoomed.stepped(direction, fraction, &room);
-                }
-            }
-        }
-        ctx.request_repaint();
-    }
-
     /// The theme in use, with the background chosen behind the photo, if any.
     fn look(&self) -> Theme {
         Theme::builtin(self.theme).with_background(self.viewer.background)
-    }
-
-    /// Takes in what the Settings dialog's rows show of `settings` and shows it in the main
-    /// window, `ctx`'s: the theme, the language, the interface's size, the sliders' marker,
-    /// the menu button, the system's title bar, the tab names, what the wheel does over the
-    /// Tools panel, whether one processing tool is open at a time, square thumbnails and
-    /// whether Export asks before overwriting. The engine's settings are the session's at
-    /// its next start, and nothing of the shell's.
-    fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
-        if settings.theme != self.theme {
-            self.theme = settings.theme;
-            apertrust_ui::set_theme(ctx, self.look());
-        }
-        if settings.locale != self.kept_locale {
-            self.kept_locale = settings.locale;
-            let locale = settings
-                .locale
-                .filter(|l| offered(*l, cfg!(debug_assertions)));
-            self.locale = locale.unwrap_or(self.system_locale);
-            apertrust_ui::set_locale(ctx, self.locale);
-            // The built-in styles are named in it.
-            self.styles.listed = None;
-        }
-        if settings.scale != ctx.zoom_factor() {
-            ctx.set_zoom_factor(settings.scale);
-        }
-        self.marker = settings.marker;
-        apertrust_ui::components::set_marker(ctx, self.marker);
-        self.menu_button = settings.menu_button;
-        // The system's frame comes or goes at once where the app would draw its own; the
-        // Mac keeps its frame.
-        if settings.system_title_bar != self.system_title_bar {
-            self.system_title_bar = settings.system_title_bar;
-            if self.caption_buttons {
-                let decorations = egui::ViewportCommand::Decorations(self.system_title_bar);
-                ctx.send_viewport_cmd(decorations);
-            }
-        }
-        self.toolbar_labels = settings.toolbar_labels;
-        self.workspace.tab_names = settings.tab_names;
-        self.wheel_scrolls_panel = settings.wheel_scrolls_panel;
-        apertrust_ui::components::set_wheel_scrolls_panel(ctx, self.wheel_scrolls_panel);
-        self.workspace.single_tool = settings.single_tool;
-        self.browser.square_thumbnails = settings.browser.square_thumbnails;
-        self.log.keep = settings.log.keep;
-        self.log.domains.clone_from(&settings.log.domains);
-        self.overwrite =
-            alerts::Question::overwrite(settings.ask_before_overwrite, self.overwrite.held());
-        self.discard = alerts::Question::discard(settings.ask_before_discard, self.discard.held());
-        self.style_mode = settings.style_mode;
-        self.rating_notes.clone_from(&settings.rating_notes);
-        apertrust_ui::components::set_rating_notes(ctx, self.rating_notes.clone());
-        // Settings › Import's default folder and Subfolder, which the Import tool opens with
-        // next, When a card is connected, which the app follows at its next drain
-        // ([`App::follow_cards`]), and Open Import, where Import opens next (decision 114).
-        self.import.settings.clone_from(&settings.import);
-        self.import.card_connected = settings.card_connected;
-        self.import.opens = settings.import_opens;
-        ctx.request_repaint();
     }
 }
 
@@ -2320,185 +1869,11 @@ impl App {
     }
 }
 
-/// What the app has told the session of the photo area's size and of the view (decision
-/// 99), so each goes once settled or changed, and the zoom's retained centre takes the
-/// session's where it carries it (`docs/gui.md`, The zoom's centre).
-#[derive(Debug)]
-struct ViewSync {
-    /// The photo area's size for the engine, sent once the window has settled.
-    bounds: Bounds,
-    /// The view last sent; None after the session refused one, after a `Resize`, and where
-    /// the extent of the photo whose values place it changed, so the next is sent whatever
-    /// it is.
-    sent: Option<apertrust_engine::view::View>,
-    /// The number of that view's command and when it was sent, until the session tells a
-    /// view through it, for Rendering… a second after (`docs/gui.md`, While the view
-    /// renders).
-    pending: Option<(u64, Instant, apertrust_engine::view::View)>,
-    /// The number of the last view's command, which a refusal of an earlier one, overtaken,
-    /// leaves the zoom alone for.
-    number: u64,
-    /// That view, or the one taken from the session since ([`Shell::follow_photo`]): the
-    /// view the session holds while the zoom is still it.
-    asked: apertrust_engine::view::View,
-    /// The extent of the photo whose values place it at the last frame, none with none:
-    /// another photo's or a turn's, each of which the session may have clamped the view
-    /// for, so the view goes again once that photo is live.
-    extent: Option<[u32; 2]>,
-}
-
-impl Default for ViewSync {
-    /// Nothing sent but the view the session starts at, Fit.
-    fn default() -> ViewSync {
-        ViewSync {
-            bounds: Bounds::default(),
-            sent: Some(apertrust_engine::view::View::default()),
-            pending: None,
-            number: 0,
-            asked: apertrust_engine::view::View::default(),
-            extent: None,
-        }
-    }
-}
-
-impl ViewSync {
-    /// The frame's start, before anything zooms: the photo area's `size`, `resized` this
-    /// frame, sent once settled ([`Bounds`]), and the zoom kept in step with what the
-    /// session reports ([`Shell::follow_photo`]).
-    fn start(
-        &mut self,
-        shell: &mut Shell,
-        mirror: &Mirror,
-        size: (u32, u32),
-        resized: bool,
-        now: Instant,
-        send: &mut SendCommand<'_>,
-    ) {
-        let sent = self.bounds.update(size, resized, now);
-        if let Some((width, height)) = sent {
-            send(Command::Resize { width, height });
-            // The view again after it, so the session clamps its centre in the new room.
-            self.sent = None;
-        }
-        if shell.follow_photo(mirror, (self.number, self.asked), self.bounds.sent) {
-            self.asked = shell.zoom.zoomed.view();
-            if self.sent.is_some() {
-                self.sent = Some(self.asked);
-            }
-        }
-    }
-
-    /// The frame's end, once the person's moves are in, the photo whose values place it
-    /// `extent` pixels: `view` is sent where `sends` and the session may hold another, and,
-    /// live or not, wherever it is not the view the session was asked for or told, as a
-    /// pan in the frame a click leaves the photo, which the session then carries, its clamp
-    /// to an opening photo provisional. The session takes the last of a batch.
-    fn end(
-        &mut self,
-        view: apertrust_engine::view::View,
-        extent: Option<[u32; 2]>,
-        sends: bool,
-        now: Instant,
-        send: &mut SendCommand<'_>,
-    ) {
-        if extent != self.extent {
-            self.extent = extent;
-            self.sent = None;
-        }
-        if (sends && self.sent != Some(view)) || view != self.asked {
-            self.send(view, now, send);
-        }
-    }
-
-    /// `view` sent where it is not the view the session was asked for or told: a move the
-    /// person made since the last was sent, before the next command, which may turn the
-    /// photo or leave it, so the session maps it through the turn or carries it.
-    fn flush(
-        &mut self,
-        view: apertrust_engine::view::View,
-        now: Instant,
-        send: &mut SendCommand<'_>,
-    ) {
-        if view != self.asked {
-            self.send(view, now, send);
-        }
-    }
-
-    fn send(
-        &mut self,
-        view: apertrust_engine::view::View,
-        now: Instant,
-        send: &mut SendCommand<'_>,
-    ) {
-        let number = send(Command::View(view));
-        self.sent = Some(view);
-        self.asked = view;
-        self.number = number;
-        self.pending = Some((number, now, view));
-    }
-}
-
 /// Whether two placements show the same: the scales, the image and the centre, which the
 /// session holds as an `f32` once clamped, so the visible rectangles may differ in their
 /// last bits.
 fn same_place(a: &Placement, b: &Placement) -> bool {
     (a.shown, a.render, a.size, a.centre) == (b.shown, b.render, b.size, b.centre)
-}
-
-/// The largest size with `size`'s shape that fits `bounds`, larger than `size` too, each
-/// side rounded and at least a pixel, as the engine fits the viewport (`pipeline::fit`) but
-/// for its cap: an opening photo's picture takes the place its live frame will.
-fn fit_scaled((width, height): (u32, u32), (room_width, room_height): (u32, u32)) -> (u32, u32) {
-    if width == 0 || height == 0 {
-        return (0, 0);
-    }
-    let scale =
-        (f64::from(room_width) / f64::from(width)).min(f64::from(room_height) / f64::from(height));
-    let side = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
-    (side(width), side(height))
-}
-
-/// Whether `size` has `place`'s shape but for each side's rounding to whole pixels, as a
-/// picture smaller or larger than the photo has the shape of the place fitted to the photo:
-/// sides within half a pixel of the four make one ratio, the cross terms' extra half pixel
-/// included.
-fn same_shape((width, height): (u32, u32), (place_width, place_height): (u32, u32)) -> bool {
-    let [width, height, place_width, place_height] =
-        [width, height, place_width, place_height].map(u64::from);
-    let apart = (width * place_height).abs_diff(height * place_width);
-    2 * apart <= width + height + place_width + place_height + 1
-}
-
-/// Where a picture of `image`'s size is drawn in the place the photo takes, `placed`, at
-/// `ppp`: in the whole photo's rectangle, `zoomed`, where the zoom overflows the area, else
-/// in the area; the whole of it where it has the picture's shape, letterboxed in it where
-/// not, never stretched.
-fn picture_rect(
-    placed: &Placed,
-    zoomed: Option<egui::Rect>,
-    image: (u32, u32),
-    ppp: f32,
-) -> egui::Rect {
-    let place = zoomed.unwrap_or(placed.photo);
-    let room = place.size() * ppp;
-    let room = (room.x.round() as u32, room.y.round() as u32);
-    if same_shape(image, room) {
-        return place;
-    }
-    let (width, height) = fit_scaled(image, room);
-    let size = egui::vec2(width as f32, height as f32) / ppp;
-    let corner = egui::Rect::from_center_size(place.center(), size).min;
-    egui::Rect::from_min_size(egui::emath::GuiRounding::round_to_pixels(corner, ppp), size)
-}
-
-/// What a context menu opened with: its place and target, where it hangs from, and the
-/// control the focus goes back to as it closes, if not what had it.
-#[derive(Clone, Copy, Debug)]
-struct Opened {
-    place: menus::Place,
-    target: menus::Target,
-    anchor: egui::Rect,
-    opener: Option<egui::Id>,
 }
 
 /// Draws the Toolbar with `draw`, inside the customise mode's modal dialog to screen readers
@@ -2520,99 +1895,6 @@ fn customise_dialog<R>(
         .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Dialog, true, &name));
     ctx.accesskit_node_builder(dialog.response.id, |node| node.set_modal());
     dialog.inner
-}
-
-/// The context menu `opened` this frame, if any, as the popup `id`, built from `bound`'s
-/// actions and keys and `state` (`menus::context`), and the action of the item chosen in
-/// it.
-///
-/// The photo's, a thumbnail's and a History step's act on the photo asked for as they open,
-/// `photo`, opening or open (decision 91): while one is open another photo can become
-/// active, by a drop, Open… or an open asked for earlier, and the menu then closes with
-/// nothing chosen, so it never acts on a photo other than its own. The Mac's native menu is
-/// modal, so nothing changes while it is open, but it answers after it closes: its choice
-/// is dropped when another photo became active meanwhile.
-///
-/// One opened while its photo waits to go live (decision 91), as a thumbnail's does on a
-/// photo it has just made active, shows the items that wait disabled; once the photo is
-/// live it is built again in place of itself, at the same anchor with the same opener, so
-/// they are enabled without the menu reopening. The Mac's native menu cannot be: it is
-/// modal, and shows what it was opened with until it closes.
-///
-/// The menu is drawn here while it is open, before its answer is read: a drawn menu
-/// (Windows, Linux) answers as it is drawn, and its answer lasts only that frame, so a read
-/// before the frame's later `popup::show` would miss it. The Mac's native menu answers
-/// between frames.
-fn context_popup(
-    ctx: &egui::Context,
-    id: egui::Id,
-    opened: Option<Opened>,
-    bound: actions::Bound<'_>,
-    state: &State,
-    photo: Option<&Path>,
-) -> Option<ActionId> {
-    let waiting = id.with("waiting");
-    let own = id.with("photo");
-    let open = |opened: &Opened| {
-        let request = menus::context(
-            ctx,
-            opened.place,
-            &opened.target,
-            bound,
-            state,
-            opened.anchor,
-        );
-        let request = match opened.opener {
-            Some(opener) => request.opened_by(opener),
-            None => request,
-        };
-        popup::open(ctx, id, request);
-    };
-    if let Some(opened) = opened {
-        open(&opened);
-        ctx.data_mut(|d| {
-            if state.waiting {
-                d.insert_temp(waiting, opened);
-            } else {
-                d.remove::<Opened>(waiting);
-            }
-            if let menus::Place::Open(_) | menus::Place::Step = opened.place {
-                d.insert_temp(own, photo.map(Path::to_path_buf));
-            } else {
-                d.remove::<Option<PathBuf>>(own);
-            }
-        });
-    } else if let Some(asked) = ctx.data(|d| d.get_temp::<Option<PathBuf>>(own))
-        && popup::is_open(ctx, id)
-        && asked.as_deref() != photo
-    {
-        popup::dismiss(ctx, id);
-        ctx.data_mut(|d| d.remove::<Opened>(waiting));
-    }
-    if opened.is_none()
-        && let Some(opened) = ctx.data(|d| d.get_temp::<Opened>(waiting))
-    {
-        if !popup::is_drawn(ctx, id) {
-            ctx.data_mut(|d| d.remove::<Opened>(waiting));
-        } else if !state.waiting {
-            open(&opened);
-            ctx.data_mut(|d| d.remove::<Opened>(waiting));
-        }
-    }
-    if popup::is_open(ctx, id) {
-        popup::show(ctx);
-    }
-    let answer = popup::answer(ctx, id)?;
-    // The photo it was for, kept until its answer is read: the Mac's native menu answers
-    // after it has closed, and its choice is taken only for the photo it opened on.
-    let own = ctx.data_mut(|d| d.remove_temp::<Option<PathBuf>>(own));
-    if own.is_some_and(|own| own.as_deref() != photo) {
-        return None;
-    }
-    match answer {
-        popup::Answer::Chosen(chosen) => menus::chosen(bound.registry, &chosen),
-        popup::Answer::Dismissed => None,
-    }
 }
 
 impl eframe::App for App {
@@ -3265,32 +2547,6 @@ fn settle(quit: bool, placed: bool, shell: &mut Shell, keeper: &mut Keeper, ctx:
     }
 }
 
-/// The action that runs for `id`: for Restart (decision 82), Quit, the restart noted in
-/// `restart`, so it goes through the app's own quit path, the dialog open closed as its
-/// Cancel and the quit alert asked where a job runs, and Quit's own runs of itself later on
-/// that path, once the dialog has gone or the jobs have ended, keep it; `main` starts the
-/// app again once it has ended. Where the app to start cannot be found, nothing runs, and
-/// the error says why. Any other as it is.
-fn quit_to_restart(id: ActionId, restart: &mut restart::Restart) -> std::io::Result<ActionId> {
-    if id != ActionId::RESTART {
-        return Ok(id);
-    }
-    restart.ask(true)?;
-    Ok(ActionId::QUIT)
-}
-
-/// Whether `id` runs now, while the open dialog asks (`asking`) or not: every action but
-/// Quit, which waits for its answer (`held`). AppKit's open panel hangs on the main window as
-/// a sheet does, and a Quit under it, checked by hand on the M4, took the panel away and
-/// left the window open, the app running on; the panel's answer is the person's to give.
-fn hold_for_panel(id: ActionId, asking: bool, held: &mut bool) -> bool {
-    if id == ActionId::QUIT && asking {
-        *held = true;
-        return false;
-    }
-    true
-}
-
 /// The actions' availability in `state`, the shell's, with the dialogs beside it: the open
 /// dialog while it asks (`asking`), modal to the main window as AppKit's open panel is, a
 /// sheet on it; and the host's dialog, `shown`. A modal one rests every action that opens
@@ -3307,23 +2563,6 @@ fn with_dialogs(mut state: State, asking: bool, shown: Option<dialog_host::Shown
     state
 }
 
-/// What Close Window runs on the main window, where it has the focus, in `state`, of
-/// `registry`'s actions
-/// (`docs/gui.md`, File): on the Mac with something open, Close, the start window taking the
-/// main window's place, as the Mac's apps close a document's window and stay; else itself,
-/// which ends the app, as Quit does. A dialog's own window with the focus leaves Close
-/// disabled, so Close Window closes that window.
-fn close_window_runs(registry: &actions::Registry, os: OperatingSystem, state: &State) -> ActionId {
-    let close = registry
-        .action(ActionId::CLOSE)
-        .is_some_and(|a| a.enabled(state));
-    if os == OperatingSystem::Mac && close {
-        ActionId::CLOSE
-    } else {
-        ActionId::CLOSE_WINDOW
-    }
-}
-
 /// Hides `ui` and all it holds from screen readers where `hidden`: the Tools panel, the
 /// Viewer and the Browser under a task inside the main window, which a reader would
 /// otherwise reach under the scrim (decision 114).
@@ -3331,80 +2570,6 @@ fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
     if hidden {
         (ui.ctx()).accesskit_node_builder(ui.unique_id(), |node| node.set_hidden());
     }
-}
-
-/// Closes the task inside the main window for a close asked of the window in `input`,
-/// taking the close from it (decision 114), but not the close Quit asks for, which still
-/// ends the app, nor under a modal dialog or an alert (`held`), which hold the close for
-/// Quit to close them first.
-fn close_inside_first(
-    shell: &mut Shell,
-    input: &mut egui::RawInput,
-    held: bool,
-    ctx: &egui::Context,
-) {
-    if input.viewport().close_requested()
-        && !shell.leaving
-        && !held
-        && shell.close_inside(ctx)
-        && let Some(viewport) = input.viewports.get_mut(&input.viewport_id)
-    {
-        viewport.events.retain(|e| *e != egui::ViewportEvent::Close);
-    }
-}
-
-/// What the main window's close button does (`docs/gui.md`, File): on the Mac, nothing under
-/// a modal dialog or alert (`modal`), as Close Window rests there; closes the start window
-/// where it is `shown`; does what Close does where Close Window would (`closes`); else, and
-/// on Windows and Linux, and for the close Quit asked for (`quitting`), it ends the app.
-fn close_button(
-    os: OperatingSystem,
-    quitting: bool,
-    shown: bool,
-    modal: bool,
-    closes: bool,
-) -> CloseButton {
-    if os != OperatingSystem::Mac || quitting {
-        CloseButton::Quit
-    } else if modal {
-        CloseButton::Rest
-    } else if shown {
-        CloseButton::HideStart
-    } else if closes {
-        CloseButton::Close
-    } else {
-        CloseButton::Quit
-    }
-}
-
-/// What the main window's close button does ([`close_button`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CloseButton {
-    Rest,
-    HideStart,
-    Close,
-    Quit,
-}
-
-/// The open photo's edit as Quit finds it: a write under way, which it waits for, or the last
-/// write failed, the open photo's or the photo left's, which it asks about.
-fn quit_edit(saving: &mirror::Saving) -> alerts::Edit<'_> {
-    match saving.failed() {
-        _ if saving.writing() => alerts::Edit::Writing,
-        Some(why) => alerts::Edit::Failed(why),
-        None => alerts::Edit::Saved,
-    }
-}
-
-/// Whether the main window's close, asked by its close button this frame, is held because a
-/// job the user started runs or the edit is not on disk (`holds`): then it is cancelled,
-/// for Quit to wait or to ask.
-fn hold_close_for_jobs(ctx: &egui::Context, holds: bool) -> bool {
-    let held = holds && ctx.input(|i| i.viewport().close_requested());
-    if held {
-        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-    }
-    held
 }
 
 /// A drag under way ends where the open photo's number, `open`, is not the one the last
@@ -3535,6 +2700,8 @@ fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
 /// arrows reach the registry as anywhere ([`Focus::of`]), and egui never moves the focus
 /// off it with an arrow. With no `area` the view fits, and a stop that had the focus gives
 /// it back to the stop before it, the zoom's button, and is gone from the next frame.
+///
+/// [`Focus::of`]: crate::actions::Focus::of
 fn photo_stop(
     ui: &egui::Ui,
     area: Option<egui::Rect>,

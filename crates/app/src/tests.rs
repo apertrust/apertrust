@@ -29,6 +29,7 @@ use crate::app::start::{
 };
 use crate::app::tools_panel::{edit_tab, history_alone, only_history, utility_section};
 use crate::app::turn::{cache_commands, changed, not_saved_words};
+use crate::menus::{Opened, context_popup};
 use crate::mirror::pending::Pending;
 use crate::mirror::{Reaction, reported, show};
 use crate::opening::{
@@ -59,9 +60,10 @@ use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components;
 use apertrust_ui::components::{
-    Browser, BrowserAction, BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction,
+    Browser, BrowserAction, BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction, Placed,
     SaveState, Section, SliderRow, Thumb, Toggle, ViewerBar,
 };
+use apertrust_ui::popup;
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
     SPOT_PICKER, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
