@@ -117,6 +117,38 @@ Fifteen operations and their layer instances at one pass each would take several
 
 **Reusing darktable's modules means porting, not linking.** darktable's iop files mix GTK UI code, introspection-generated parameter structs and OpenCL kernels. Each port takes a module's `process()` maths and translates its OpenCL kernels, which is mechanical and suits agents.
 
+### The GPUs measured
+
+The engine requests each adapter's own limits ([Limits and errors](#limits-and-errors)); `apertrust-cli gpu` prints those it reads. The kernels' workgroups are 16×16, 256 invocations, but for the Colour equalizer's row blurs, 32×1.
+
+| GPU | API and driver | Largest buffer | One binding | Storage buffers a stage | Workgroup | Workgroup memory |
+| --- | --- | --- | --- | --- | --- | --- |
+| RTX 5060 | Vulkan, NVIDIA 595.99.02 | 4095 MiB | 2047 MiB | 524,288 | 1024×1024×64, 1024 invocations | 48 KiB |
+| Radeon 780M | Vulkan, RADV, Mesa 26.0.8 | 2047 MiB | 2047 MiB | 1,864,135 | 1024×1024×1024, 1024 invocations | 64 KiB |
+| Apple M4 | Metal | | 4095 MiB | | | |
+| Adreno 750 | Vulkan, Qualcomm's driver 346fca22e2 of 06/03/25 | 1024 MiB | 128 MiB | 8,388,608 | 1024×1024×1024, 1024 invocations | 32 KiB |
+| lavapipe | Vulkan, Mesa 26.0.8, LLVM 21.1.8 | 2047 MiB | 128 MiB | 48 | 1024×1024×1024, 1024 invocations | 32 KiB |
+
+Each allows 65,535 workgroups a dimension; a binding's offset aligns to 32 bytes, 64 on the Adreno 750. The M4's other limits wait for its next `gpu` run.
+
+### A tablet's GPU
+
+The engine runs on an Android tablet through `apertrust-cli` over `adb shell` ([crates.md](crates.md#android-the-cli-on-a-device)): a Lenovo TB710FU, a Snapdragon 8 Gen 3 with its Adreno 750, 12 GB of memory, Android 16 (API level 36). It is a measurement of the engine there, not a supported platform.
+
+- **Limits:** one binding of 128 MiB, as lavapipe's, and buffers of 1 GiB at most, so the tablet renders as lavapipe does: the raw stage in row strips, an export's later passes and the viewport's demosaic in tiles (decision 14). Nothing in the engine needed changing.
+- **Correctness:** the 27 raws the whole-pipeline test passes, exported as 16-bit PNGs on the tablet and on the RTX 5060 by the same build (`--conf export.png.bit_depth=16`), all meet the exit bar against each other ([testing.md](testing.md#on-another-gpu-or-a-device)): a mean ΔE2000 of 0.0001 or less each, and at most 0.0004% of pixels over 2.3, the X100VI's. The largest single differences, 6.0 to 8.3, are the three X-Trans raws', where rounding tips a direction choice of Markesteijn's demosaic; no file is byte-identical. The M4's exports were not compared.
+- **Memory:** the 2048 MiB default budget held for every raw, the S5 II's 96 MP included; nothing ran out of memory, so the default stays as it is on Android.
+- **Exports,** three runs each of `-d perf export FILE -o OUT.png --runs 1` (`--runs` above 1 renders whole, which one binding of 128 MiB refuses), an 8-bit PNG:
+
+  | Raw | Tiles | Rendering | GPU | Export, with compiling and reading back | In all, with the PNG's write |
+  | --- | --- | --- | --- | --- | --- |
+  | Nikon Z 6, 24 MP | 6 | 242 to 245 ms | 204 to 205 ms | 1.02 to 1.04 s | 3.42 to 3.47 s |
+  | Sony 7R V, 61 MP | 20 | 604 to 625 ms | 510 to 512 ms | 2.27 to 2.31 s | 8.30 to 8.50 s |
+
+  Writing the PNG takes most of the time, 2.2 s and 5.5 to 5.7 s on the CPU; a JPEG through the session's export job takes 2.08 to 2.24 s and 5.00 to 5.19 s.
+- **The viewport,** `-d perf preview FILE --changes 10` at 2400×1600, three runs each: an exposure change takes 13.9 to 14.3 ms from its command to done on the 7R V and 13.3 to 13.5 ms on the Z 6, 12.4 to 12.6 ms of GPU time, about 2.5 ms for each of its five passes, in two chunks. The 7R V's first render takes 426 to 459 ms, 368 to 372 ms of GPU time, demosaic in 20 tiles; its 25 kernels compile in 544 to 655 ms.
+- **Zoomed to 100%,** one run of `preview --width 2400 --height 1600 --zoom 1 --at 0.5,0.5 --pans 20 --changes 10` on the 7R V: entering in 238 ms (44 ms of GPU time), a pan past the margin a median of 64 ms to its frame (43 ms), and an exposure change 52 ms to the detail's frame (18 ms) and 87 ms to the fitted frame after it, at a peak of 1679 MiB.
+
 ### Kernel languages rejected
 
 - **Plain WGSL:** no imports, no generics, no overloading of user functions, so a shared colour library turns into copy-paste. Above all, no gradients: each operation would need a hand-written backward kernel kept in sync with the forward one, or finite differences at 2N forward passes per gradient (decision 9).

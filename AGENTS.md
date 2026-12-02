@@ -169,6 +169,7 @@ cargo run --release -p apertrust-golden -- pipeline IMAGE... --width W --height 
 cargo run --release -p apertrust-golden -- pipeline --off TOOL [IMAGE...]          # a tool on by default turned off, its module disabled in darktable's history
 cargo run --release -p apertrust-golden -- export RAW -o OUT.png [--darktable-xmp FILE] [--add CASE]... [--width W --height H --hq BOOL]
 cargo run --release -p apertrust-golden -- compare EXPECTED.pfm ACTUAL.pfm --case NAME --heatmap diff.png
+cargo run --release -p apertrust-golden -- compare THEIRS.png OURS.png [--heatmap diff.png]   # two GPUs' 16-bit exports, the exit bar
 cargo test --release -p apertrust-golden -- --ignored            # end-to-end check of the harness
 ```
 
