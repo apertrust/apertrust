@@ -181,50 +181,68 @@ fn a_yes_to_discard_history_reaches_only_the_photo_it_was_asked_for() {
     assert_eq!(discards(&harness), 1);
 }
 
-/// A change of Export's setting row goes to the tool and the shell's settings, which
-/// the store keeps, through no command; one `--conf` gives for the run is refused, the
-/// tool and its export keeping the store's value; and a change to Overwrite in the
-/// frame Export is pressed in asks first, as the app decides from the settings once the
-/// frame's changes are in (decision 93).
+/// A change of Export's setting row in its section goes to the tool and the shell's
+/// settings, which the store keeps, through no command but the preview's; Export pressed
+/// after a change to Overwrite asks first, as the app decides from the settings the shell
+/// holds; and the Export tool refuses a setting `--conf` gives for the run, keeping the
+/// store's value, and takes it once nothing gives it (decision 93).
 #[test]
 fn a_utility_s_setting_reaches_it_and_the_shell_and_an_overwrite_then_asks_first() {
     use apertrust_export::settings::OnConflict;
-    let mut tool = export::Export::new(export::Values::default());
-    let mut shell = export::Values::default();
-    // Routed as Export's section is drawn, then kept by the shell as `App::export` keeps
-    // the settings it changed.
+    let host = with_alerts();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    // Cmd+E reveals the tool; On conflict's list, then Overwrite in it.
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+    harness.run_steps(4);
+    let on_conflict = harness.get_by_role_and_label(Role::ComboBox, "On conflict");
+    on_conflict.click();
+    harness.run_steps(8);
+    let overwrite = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Overwrite");
+    overwrite.click();
+    harness.run_steps(8);
+    let state = harness.state();
+    assert_eq!(
+        state.export.tool.values().on_conflict,
+        OnConflict::Overwrite
+    );
+    assert_eq!(state.shell.kept_export, *state.export.tool.values());
+    let sent = state.commands();
+    assert!(
+        sent.iter()
+            .all(|command| matches!(command, Command::PreviewExport { .. })),
+        "{sent:?}"
+    );
+    // Export, below the window's bottom: focused, Return presses it.
+    let button = harness.get_by_role_and_label(Role::Button, "Export 1 photo");
+    button.focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    assert_eq!(asked_alerts(&host), 1);
+    assert_eq!(exported(harness.state()), 0);
+
+    // The Export tool's own handling of a key `--conf` gives: its row's change, routed
+    // as Export's section is drawn, sets nothing while the key is given, and sets it once
+    // nothing gives it.
     let ctx = egui::Context::default();
-    let route = |tool: &mut export::Export, shell: &mut export::Values, key, value| {
+    let route = |tool: &mut export::Export, key, value| {
         let change = Change::Setting {
             tool: export::ID,
             setting: key,
             value,
             done: true,
         };
-        if tool_panel::utility::route_settings(tool, vec![change], &ctx).1 {
-            *shell = tool.values().clone();
-        }
+        tool_panel::utility::route_settings(tool, vec![change], &ctx).1
     };
-    let overwrite = ControlValue::Choice(1);
-    let key = "export.disk.on_conflict";
-    route(&mut tool, &mut shell, key, overwrite);
-    assert_eq!(tool.values().on_conflict, OnConflict::Overwrite);
-    assert_eq!(shell, *tool.values());
-    // The press of that frame, decided after its changes: the question first.
-    assert_eq!(export::press(&shell), export::Press::Confirm);
-    assert_eq!(
-        export::press(&export::Values::default()),
-        export::Press::Start
-    );
-    // A key `--conf` gives is kept as the store has it.
     let quality = ControlValue::Number(65.0);
     let key = "export.jpeg.quality";
-    let mut tool = tool.given([key.to_owned()]);
-    route(&mut tool, &mut shell, key, quality.clone());
-    assert_eq!((tool.values().jpeg_quality, shell.jpeg_quality), (95, 95));
+    let mut tool = export::Export::new(export::Values::default()).given([key.to_owned()]);
+    assert!(!route(&mut tool, key, quality.clone()), "refused");
+    assert_eq!(tool.values().jpeg_quality, 95);
     let mut tool = tool.given([]);
-    route(&mut tool, &mut shell, key, quality);
-    assert_eq!((tool.values().jpeg_quality, shell.jpeg_quality), (65, 65));
+    assert!(route(&mut tool, key, quality), "set");
+    assert_eq!(tool.values().jpeg_quality, 65);
 }
 
 #[test]
@@ -604,9 +622,9 @@ fn the_export_tool_s_yes_exports_the_photo_that_was_open_when_it_asked() {
         pressed: true,
         ..export::Asked::default()
     };
-    for (answer, sent) in [
-        (dialog_host::Answer::Pressed(0), 1),
-        (dialog_host::Answer::Pressed(1), 0),
+    for (answer, yes) in [
+        (dialog_host::Answer::Pressed(0), true),
+        (dialog_host::Answer::Pressed(1), false),
     ] {
         let host = with_alerts();
         let mut harness = dialogged(host.clone());
@@ -625,15 +643,21 @@ fn the_export_tool_s_yes_exports_the_photo_that_was_open_when_it_asked() {
             .open_photo_at("/Users/anna/Pictures/IMG_9999.ARW");
         answer_alert(&host, answer);
         harness.step();
-        let sent_now = harness.state().commands();
-        assert_eq!(sent_now.len(), sent, "{answer:?}");
-        if let Some(Command::Export {
-            photos, settings, ..
-        }) = sent_now.first()
-        {
-            assert_eq!(photos, &[first]);
-            assert_eq!(settings, &values.settings());
+        let sent = harness.state().commands();
+        if !yes {
+            assert!(sent.is_empty(), "a no sends nothing: {sent:?}");
+            continue;
         }
+        let [
+            Command::Export {
+                photos, settings, ..
+            },
+        ] = &sent[..]
+        else {
+            panic!("the export alone: {sent:?}");
+        };
+        assert_eq!(photos, &[first]);
+        assert_eq!(settings, &values.settings());
     }
 }
 
@@ -658,10 +682,15 @@ fn the_export_tool_notes_its_start_when_a_yes_sends_its_export() {
     // Asked, not yet answered: nothing started, so nothing is guarded.
     let asked = now(&harness);
     assert!(!harness.state().export.tool.too_soon(asked + 0.1));
+    // Answered in a frame of a time given well after the question, so a start noted at
+    // the question would guard nothing at the yes; the guard's own length is the tool's
+    // test.
+    let yes = asked + 10.0;
     answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.input_mut().time = Some(yes);
     harness.step();
+    harness.input_mut().time = None;
     assert_eq!(harness.state().commands().len(), 1);
-    let yes = now(&harness);
     assert!(harness.state().export.tool.too_soon(yes + 0.1));
     assert!(!harness.state().export.tool.too_soon(yes + 0.6));
 
