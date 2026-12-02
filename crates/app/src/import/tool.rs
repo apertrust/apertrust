@@ -200,6 +200,15 @@ impl Tool {
         Some(source)
     }
 
+    /// Takes in the volumes Android reports once read, Source's on Android, as
+    /// [`Tool::receive`] does the session's, another frame asked of `ctx` while they are
+    /// read.
+    pub fn poll(&mut self, ctx: &egui::Context) -> Option<Source> {
+        let source = self.places.poll(ctx)?;
+        self.keep_source();
+        Some(source)
+    }
+
     /// Writes the place and the folder chosen, as `import.place` and `import.folder`.
     fn keep_source(&mut self) {
         for (key, value) in self.places.kept() {

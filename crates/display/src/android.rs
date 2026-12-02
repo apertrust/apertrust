@@ -22,7 +22,8 @@
 //! id is worked out from ([`android_id`]); and All files access, whether the app has it
 //! ([`files_access`]) and the system's screen that allows it ([`ask_files_access`]); and
 //! the system's file and folder pickers ([`pick`]), whose choice comes back as content
-//! URIs.
+//! URIs; and the storage volumes Android reports, Import's cards and drives
+//! ([`storage_volumes`]).
 //!
 //! An intent the app starts goes through `ApertrustActivity.startForRust`, which starts it
 //! on the activity's own thread ([`start`]); a picker's result comes back through the
@@ -521,4 +522,106 @@ fn uri_text(env: &mut jni::Env<'_>, uri: &JObject<'_>) -> jni::errors::Result<St
         )?
         .l()?;
     env.cast_local::<JString>(text)?.try_to_string(env)
+}
+
+/// A storage volume Android reports, `android.os.storage.StorageVolume`: the tablet's own
+/// shared storage, a card or a USB drive.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StorageVolume {
+    /// Where it is mounted, its directory.
+    pub directory: PathBuf,
+    /// Its name as Android shows it, `getDescription`: "SanDisk SD card".
+    pub description: String,
+    /// Whether it is removable, a card or a USB drive.
+    pub removable: bool,
+    /// Whether it is the tablet's own shared storage, the running user's `/storage/emulated/<user>`.
+    pub primary: bool,
+}
+
+/// The storage volumes Android reports for `app`'s user, `StorageManager.getStorageVolumes()`,
+/// each mounted one with its directory; one with no directory, not mounted, being checked
+/// or ejected, is left out. Any thread may ask.
+pub fn storage_volumes(app: &AndroidApp) -> Result<Vec<StorageVolume>, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<Vec<StorageVolume>> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let name = env.new_string("storage")?;
+        let manager = env
+            .call_method(
+                &*activity,
+                jni_str!("getSystemService"),
+                jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        let list = env
+            .call_method(
+                &manager,
+                jni_str!("getStorageVolumes"),
+                jni_sig!("()Ljava/util/List;"),
+                &[],
+            )?
+            .l()?;
+        let count = env
+            .call_method(&list, jni_str!("size"), jni_sig!("()I"), &[])?
+            .i()?;
+        let mut volumes = Vec::new();
+        for i in 0..count {
+            let volume = env
+                .call_method(
+                    &list,
+                    jni_str!("get"),
+                    jni_sig!("(I)Ljava/lang/Object;"),
+                    &[JValue::Int(i)],
+                )?
+                .l()?;
+            let file = env
+                .call_method(
+                    &volume,
+                    jni_str!("getDirectory"),
+                    jni_sig!("()Ljava/io/File;"),
+                    &[],
+                )?
+                .l()?;
+            if file.is_null() {
+                continue;
+            }
+            let path = env
+                .call_method(
+                    &file,
+                    jni_str!("getAbsolutePath"),
+                    jni_sig!("()Ljava/lang/String;"),
+                    &[],
+                )?
+                .l()?;
+            let path = env.cast_local::<JString>(path)?;
+            let directory = PathBuf::from(path.try_to_string(env)?);
+            let description = env
+                .call_method(
+                    &volume,
+                    jni_str!("getDescription"),
+                    jni_sig!("(Landroid/content/Context;)Ljava/lang/String;"),
+                    &[JValue::Object(&activity)],
+                )?
+                .l()?;
+            let description = env.cast_local::<JString>(description)?;
+            let description = if description.is_null() {
+                String::new()
+            } else {
+                description.try_to_string(env)?
+            };
+            let mut flag = |name| -> jni::errors::Result<bool> {
+                env.call_method(&volume, name, jni_sig!("()Z"), &[])?.z()
+            };
+            volumes.push(StorageVolume {
+                directory,
+                description,
+                removable: flag(jni_str!("isRemovable"))?,
+                primary: flag(jni_str!("isPrimary"))?,
+            });
+        }
+        Ok(volumes)
+    })
 }

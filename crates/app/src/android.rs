@@ -43,7 +43,8 @@
 //! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
 //!
 //! **The system's pickers** take the file dialogs' place, their choices mapped to paths
-//! ([`documents`]); the log window's save dialog answers as a cancel.
+//! ([`documents`]); the log window's save dialog answers as a cancel. **Import's sources**
+//! are the volumes Android reports ([`volumes`]).
 //!
 //! What a step after this one builds is left out: the lifecycle (step 4) and Touch mode
 //! (step 5).
@@ -62,6 +63,8 @@ mod pause;
 #[cfg(target_os = "android")]
 mod start;
 pub(crate) mod text;
+#[cfg(target_os = "android")]
+pub(crate) mod volumes;
 
 use std::ffi::OsString;
 
