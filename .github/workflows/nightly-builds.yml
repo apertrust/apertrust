@@ -240,6 +240,10 @@ jobs:
           fi
           name=$(printf '%s' "${built[0]}" | tr -c 'A-Za-z0-9._-' '.')
           "./${built[0]}" --appimage-extract >/dev/null
+          # The extraction makes every folder 0700 and appimagetool keeps the modes, so
+          # only the builder could read the image: folders 0755, files readable by all,
+          # executables still executable, nothing writable by others.
+          chmod -R u+rwX,go+rX,go-w squashfs-root
           rm -- "${built[0]}"
           "$tools/appimagetool" --appimage-extract-and-run --no-appstream \
             --runtime-file "$tools/runtime" \
