@@ -217,7 +217,7 @@ adb logcat -s RustStdoutStderr     # the log, the banner first with a domain on
 
 The inner quotes keep the extra whole through `adb shell`; `-S` stops a running app first. A folder's path opens that folder, as on the desktop. Uninstalling the app deletes that folder with the raws in it, and their edits.
 
-**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the jobs and log windows modal there for now; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Open… and Open Folder… are drawn disabled, saying the choosers come in a later build, and Import's folder buttons answer as a cancel. Nothing is kept between runs: no user data folder yet (step 2). Settings › Processing shows no graphics card or API rows.
+**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the jobs and log windows modal there for now; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Open… and Open Folder… are drawn disabled, saying the choosers come in a later build, and Import's folder buttons answer as a cancel. Settings and recents are kept in the app's files folder and the cache in its no-backup folder ([settings.md](settings.md#user-data-folders), [cache.md](cache.md#the-folder)). Settings › Processing shows no graphics card or API rows.
 
 ## Unsigned packages
 
@@ -313,7 +313,7 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
 
 ## Known gaps
 
-- **Android** (above): the folders and the machine id (step 2), All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): the machine id (step 2), All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.

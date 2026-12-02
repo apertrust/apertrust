@@ -93,6 +93,11 @@ pub(crate) fn command_line_given() -> Vec<OsString> {
         .unwrap_or_default()
 }
 
+/// The activity android-activity started the app with, once `android_main` has run.
+pub(super) fn activity() -> Option<&'static AndroidApp> {
+    STARTED.get().map(|(app, _)| app)
+}
+
 /// Gives `builder` the activity, which winit's Android backend runs its loop on.
 pub(crate) fn with_android_app<T>(builder: &mut EventLoopBuilder<T>) {
     if let Some((app, _)) = STARTED.get() {

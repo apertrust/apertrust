@@ -628,3 +628,23 @@ fn a_cache_folder_named_without_a_user_data_folder_is_said_to_be_unused() {
         nothing_kept(Some(&named)).ends_with("given by APERTRUST_CACHE_DIR is not used either")
     );
 }
+
+/// Android's app keeps its settings in its files folder and its cache in its no-backup
+/// folder, whatever the variables say: it reads none.
+#[test]
+fn android_s_folders_are_the_files_folder_and_cache_in_the_no_backup_folder() {
+    let files = PathBuf::from("/data/user/0/org.apertrust.Apertrust/files");
+    let no_backup = Path::new("/data/user/0/org.apertrust.Apertrust/no_backup");
+    let folders = Folders::android(files.clone(), Some(no_backup));
+    assert_eq!(folders.user_data(), files);
+    assert_eq!(folders.chosen(), Chosen::Platform);
+    assert_eq!(folders.settings(), files.join("settings.toml"));
+    assert_eq!(folders.state(), files.join("state.toml"));
+    assert_eq!(folders.cache(), no_backup.join("cache"));
+    assert_eq!(folders.cache_chosen(), CacheChosen::Platform);
+    // Where the no-backup folder cannot be read, the files folder's own, never Android's
+    // cache folder.
+    let folders = Folders::android(files.clone(), None);
+    assert_eq!(folders.cache(), files.join("cache"));
+    assert_eq!(folders.cache_chosen(), CacheChosen::UserData);
+}

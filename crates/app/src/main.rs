@@ -264,8 +264,16 @@ fn main() -> eframe::Result {
     };
     // The user data folder, before its settings are read, and the cache folder. One given
     // that cannot be used stops the start, never falling back to the platform's
-    // (decision 43).
-    let folders = match Folders::find(user_data, cache, apertrust_base::program!().dev) {
+    // (decision 43). On Android the app's own, `android_main` refusing a flag naming one
+    // (decision 122).
+    #[cfg(target_os = "android")]
+    let found = {
+        let _ = (user_data, cache);
+        Ok::<_, apertrust_base::folders::Error>(android::folders())
+    };
+    #[cfg(not(target_os = "android"))]
+    let found = Folders::find(user_data, cache, apertrust_base::program!().dev);
+    let folders = match found {
         Ok(folders) => folders,
         Err(error) => {
             eprintln!("apertrust: {error}");

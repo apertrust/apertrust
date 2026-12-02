@@ -66,6 +66,11 @@
 //! A leading `~` and a relative folder are taken as for the user data folder. The cache
 //! folder is only chosen here, never created or probed: the cache creates what it writes.
 //! `-d settings` logs it and how it was chosen, after the user data folder.
+//!
+//! **The app on Android** takes the app's own folders, which nothing chooses otherwise
+//! ([`Folders::android`]; decision 122): the user data folder is its files folder and the
+//! cache folder `cache` in its no-backup folder, never Android's cache folder, which the
+//! system empties as storage runs low. The CLI run there over `adb` chooses as above.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -136,7 +141,8 @@ pub enum CacheChosen {
     Flag(&'static str),
     /// By [`CACHE_VARIABLE`].
     Variable,
-    /// In the user data folder, which was given by flag or variable.
+    /// In the user data folder, which was given by flag or variable; on Android, the app's
+    /// files folder, where its no-backup folder could not be read ([`Folders::android`]).
     UserData,
     /// The platform's, as nothing named one and the user data folder is the platform's.
     Platform,
@@ -274,6 +280,27 @@ impl Folders {
             home: BaseDirs::new().map(|dirs| dirs.home_dir().to_owned()),
         };
         choose(given, cache, system, std::env::current_dir, writes)
+    }
+
+    /// The app's folders on Android (decision 122), which no flag or variable changes: the
+    /// user data folder its files folder, `files`, and the cache folder `cache` in its
+    /// no-backup folder, `no_backup`, never Android's cache folder, which the system empties
+    /// as storage runs low. Where the no-backup folder could not be read, `cache` in the files
+    /// folder. Android makes both folders for the app; they are logged under `-d settings`
+    /// as [`find`](Folders::find)'s are.
+    pub fn android(files: PathBuf, no_backup: Option<&Path>) -> Folders {
+        log(&files, Chosen::Platform, "");
+        let (cache, cache_chosen) = match no_backup {
+            Some(no_backup) => (no_backup.join("cache"), CacheChosen::Platform),
+            None => (files.join("cache"), CacheChosen::UserData),
+        };
+        log_cache(&cache, cache_chosen);
+        Folders {
+            user_data: files,
+            chosen: Chosen::Platform,
+            cache,
+            cache_chosen,
+        }
     }
 
     /// The platform's user data folder for a `dev` build or not, the one used when neither
@@ -439,8 +466,7 @@ fn choose(
         (None, Some(platform)) => (platform, CacheChosen::Platform),
         (None, None) => (user_data.join("cache"), CacheChosen::UserData),
     };
-    let folder = cache.display();
-    tracing::debug!(target: "settings", "cache folder: {folder}, from: {cache_chosen}");
+    log_cache(&cache, cache_chosen);
     Ok(Some(Folders {
         user_data,
         chosen,
@@ -598,6 +624,12 @@ fn a_write_probe_preserves_existing_files() {
 fn log(folder: &Path, chosen: Chosen, note: &str) {
     let folder = folder.display();
     tracing::debug!(target: "settings", "user data folder: {folder}, from: {chosen}{note}");
+}
+
+/// The cache folder chosen, under `-d settings`, after the user data folder.
+fn log_cache(folder: &Path, chosen: CacheChosen) {
+    let folder = folder.display();
+    tracing::debug!(target: "settings", "cache folder: {folder}, from: {chosen}");
 }
 
 #[cfg(test)]
