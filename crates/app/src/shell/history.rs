@@ -24,7 +24,8 @@ use apertrust_engine::session::{Command, History};
 use eframe::egui;
 
 use crate::actions::{ActionId, Emit, Intent, State, StepItem};
-use crate::{Opened, Shell, context_popup, history, menus, tool_panel};
+use crate::menus::{Opened, context_popup};
+use crate::{Shell, history, menus, tool_panel};
 
 impl Shell {
     /// Carries out what the History section's header and list asked for beyond the

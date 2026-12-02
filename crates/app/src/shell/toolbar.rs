@@ -28,10 +28,11 @@ use apertrust_ui::{popup, theme, translator};
 use eframe::egui;
 
 use crate::actions::{ActionId, State};
+use crate::menus::{Opened, context_popup};
 use crate::window::TitleBar;
 use crate::{
-    FromToolbar, Opened, Shell, ToolbarAsked, actions, context_popup, cursors, customise, menus,
-    reveal, tool_panel, toolbar, workspaces,
+    FromToolbar, Shell, ToolbarAsked, actions, cursors, customise, menus, reveal, tool_panel,
+    toolbar, workspaces,
 };
 
 /// The Toolbar's customise mode as the shell keeps it (decision 92): its draft while the

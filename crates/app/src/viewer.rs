@@ -32,11 +32,12 @@ use apertrust_ui::{Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::actions::{ActionId, Bound, State};
+use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::{
-    App, Opened, STATUS_FOR, ZOOM_MENU, batch_notice, collections, context_popup, cursors,
-    exposure, fade, file_name, fit_scaled, menus, photo_stop, pickers, picture_rect, rating,
-    same_place, selection, view_only_notice, viewport, zoom,
+    App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, cursors, exposure, fade, file_name,
+    fit_scaled, menus, photo_stop, pickers, picture_rect, rating, same_place, selection,
+    view_only_notice, viewport, zoom,
 };
 
 impl App {

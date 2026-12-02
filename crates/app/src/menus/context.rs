@@ -18,7 +18,10 @@
 //! and what its items act on ([`Target`]), the app's items in the places open to tools'
 //! ([`APP_ITEMS`]) and those tools and utilities add, sorted by section and order
 //! ([`context`]), and the menus that are the app's alone: a History step's, a job's row's,
-//! the surround's, the Browser's and the Toolbar's.
+//! the surround's, the Browser's and the Toolbar's; and the menu open as a popup, kept to
+//! the photo it opened on ([`context_popup`]).
+
+use std::path::{Path, PathBuf};
 
 use apertrust_tools::{MenuEntry, MenuItem, Section};
 use apertrust_ui::components::{BarOption, BrowserBarAction};
@@ -645,6 +648,109 @@ pub(super) fn pared(entries: Vec<popup::Entry>, waits: bool) -> Vec<popup::Entry
         kept.pop();
     }
     kept
+}
+
+/// What a context menu opened with: its place and target, where it hangs from, and the
+/// control the focus goes back to as it closes, if not what had it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Opened {
+    pub(crate) place: Place,
+    pub(crate) target: Target,
+    pub(crate) anchor: egui::Rect,
+    pub(crate) opener: Option<egui::Id>,
+}
+
+/// The context menu `opened` this frame, if any, as the popup `id`, built from `bound`'s
+/// actions and keys and `state` (`menus::context`), and the action of the item chosen in
+/// it.
+///
+/// The photo's, a thumbnail's and a History step's act on the photo asked for as they open,
+/// `photo`, opening or open (decision 91): while one is open another photo can become
+/// active, by a drop, Open… or an open asked for earlier, and the menu then closes with
+/// nothing chosen, so it never acts on a photo other than its own. The Mac's native menu is
+/// modal, so nothing changes while it is open, but it answers after it closes: its choice
+/// is dropped when another photo became active meanwhile.
+///
+/// One opened while its photo waits to go live (decision 91), as a thumbnail's does on a
+/// photo it has just made active, shows the items that wait disabled; once the photo is
+/// live it is built again in place of itself, at the same anchor with the same opener, so
+/// they are enabled without the menu reopening. The Mac's native menu cannot be: it is
+/// modal, and shows what it was opened with until it closes.
+///
+/// The menu is drawn here while it is open, before its answer is read: a drawn menu
+/// (Windows, Linux) answers as it is drawn, and its answer lasts only that frame, so a read
+/// before the frame's later `popup::show` would miss it. The Mac's native menu answers
+/// between frames.
+pub(crate) fn context_popup(
+    ctx: &egui::Context,
+    id: egui::Id,
+    opened: Option<Opened>,
+    bound: actions::Bound<'_>,
+    state: &State,
+    photo: Option<&Path>,
+) -> Option<ActionId> {
+    let waiting = id.with("waiting");
+    let own = id.with("photo");
+    let open = |opened: &Opened| {
+        let request = context(
+            ctx,
+            opened.place,
+            &opened.target,
+            bound,
+            state,
+            opened.anchor,
+        );
+        let request = match opened.opener {
+            Some(opener) => request.opened_by(opener),
+            None => request,
+        };
+        popup::open(ctx, id, request);
+    };
+    if let Some(opened) = opened {
+        open(&opened);
+        ctx.data_mut(|d| {
+            if state.waiting {
+                d.insert_temp(waiting, opened);
+            } else {
+                d.remove::<Opened>(waiting);
+            }
+            if let Place::Open(_) | Place::Step = opened.place {
+                d.insert_temp(own, photo.map(Path::to_path_buf));
+            } else {
+                d.remove::<Option<PathBuf>>(own);
+            }
+        });
+    } else if let Some(asked) = ctx.data(|d| d.get_temp::<Option<PathBuf>>(own))
+        && popup::is_open(ctx, id)
+        && asked.as_deref() != photo
+    {
+        popup::dismiss(ctx, id);
+        ctx.data_mut(|d| d.remove::<Opened>(waiting));
+    }
+    if opened.is_none()
+        && let Some(opened) = ctx.data(|d| d.get_temp::<Opened>(waiting))
+    {
+        if !popup::is_drawn(ctx, id) {
+            ctx.data_mut(|d| d.remove::<Opened>(waiting));
+        } else if !state.waiting {
+            open(&opened);
+            ctx.data_mut(|d| d.remove::<Opened>(waiting));
+        }
+    }
+    if popup::is_open(ctx, id) {
+        popup::show(ctx);
+    }
+    let answer = popup::answer(ctx, id)?;
+    // The photo it was for, kept until its answer is read: the Mac's native menu answers
+    // after it has closed, and its choice is taken only for the photo it opened on.
+    let own = ctx.data_mut(|d| d.remove_temp::<Option<PathBuf>>(own));
+    if own.is_some_and(|own| own.as_deref() != photo) {
+        return None;
+    }
+    match answer {
+        popup::Answer::Chosen(chosen) => super::chosen(bound.registry, &chosen),
+        popup::Answer::Dismissed => None,
+    }
 }
 
 #[cfg(test)]
