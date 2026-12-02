@@ -59,7 +59,8 @@ pub const DELAY: Duration = Duration::from_secs(1);
 
 /// The workspaces' files in the user data folder's `workspaces`: the moves made since the
 /// last write, written once the layout has stood still ([`Files::poll`]), at once on a
-/// switch ([`Files::write_now`]) and on exit ([`Files::flush`]).
+/// switch ([`Files::write_now`]), at once and waited for when winit reports `Suspended` on
+/// Android ([`Files::save`], decision 122) and on exit ([`Files::flush`]).
 pub struct Files {
     /// Where the files are, none for nowhere: nothing is kept.
     folder: Option<PathBuf>,
@@ -164,8 +165,15 @@ impl Files {
         }
     }
 
+    /// When winit reports `Suspended` on Android, as the app leaves the screen: hands every
+    /// move made since the last write to the writer at once and waits until it has written
+    /// them, or tried, the writer going on.
+    pub fn save(&mut self) {
+        self.write_now();
+        self.wait();
+    }
+
     /// Waits until everything handed to the writer has been written, or tried.
-    #[cfg(test)]
     pub fn wait(&self) {
         let Some(writer) = &self.writer else {
             return;
@@ -196,7 +204,6 @@ enum Ask {
     /// Tries again what a write could not write.
     Retry,
     /// Answers once everything asked before has been written, or tried.
-    #[cfg(test)]
     Done(Sender<()>),
 }
 
@@ -265,7 +272,6 @@ impl Writer {
                             write_all(&mut unwritten);
                         }
                         Ask::Retry => write_all(&mut unwritten),
-                        #[cfg(test)]
                         Ask::Done(done) => {
                             write_all(&mut unwritten);
                             let _ = done.send(());

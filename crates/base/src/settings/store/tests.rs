@@ -805,6 +805,27 @@ fn wait_for(done: impl Fn() -> bool) {
 }
 
 #[test]
+fn a_save_writes_before_it_returns_and_the_writer_goes_on() {
+    let folder = Folder::new("saved");
+    let mut store = folder.open();
+    store.set(&SCALE, 1.5);
+    store.save();
+    assert_eq!(folder.table()["scale"].as_float(), Some(1.5));
+    store.set(&THEME, Theme::Light);
+    store.save();
+    assert_eq!(folder.table()["theme"].as_str(), Some("light"));
+    // The writer still takes what changes after, a second on.
+    let start = Instant::now();
+    store.set(&MAXIMIZED, true);
+    store.poll(start);
+    store.poll(start + DELAY);
+    wait_for(|| std::fs::read_to_string(folder.settings()).is_ok_and(|t| t.contains("maximized")));
+    let table = folder.table();
+    assert_eq!(table["scale"].as_float(), Some(1.5));
+    assert_eq!(table["theme"].as_str(), Some("light"));
+}
+
+#[test]
 fn a_file_damaged_mid_session_keeps_this_session_s_earlier_writes() {
     let folder = Folder::holding("damaged-mid-session", "version = 1\ntheme = \"light\"\n");
     let mut store = folder.open();

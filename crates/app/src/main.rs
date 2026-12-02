@@ -157,7 +157,7 @@ use launch::{
     help_asked, one_run,
 };
 use mirror::{Mirror, PhotoState};
-use opening::{Remembered, Reopening, answered, dropped_opens, keep_at_exit, reopen};
+use opening::{Remembered, Reopening, answered, dropped_opens, reopen};
 use parts::Parts;
 use platform::Platform;
 use recents::Recents;
@@ -479,6 +479,12 @@ fn main() -> eframe::Result {
     // The dialogs' windows, beside eframe's, run by `Gated` (decision 41).
     let host = dialog_host::Host::new(event_loop.create_proxy());
     let app_host = host.clone();
+    // The app as the event loop's handler reaches it when winit reports `Suspended` on
+    // Android (decision 122).
+    #[cfg(target_os = "android")]
+    let pausing = android::Pausing::default();
+    #[cfg(target_os = "android")]
+    let app_pausing = pausing.clone();
     // eframe ends the loop, logging why, when the window or its device cannot be made, and
     // returns the error only from its own `run_native`: this says whether the app began.
     let started = std::cell::Cell::new(false);
@@ -491,7 +497,7 @@ fn main() -> eframe::Result {
                 started.set(true);
                 #[cfg(target_os = "android")]
                 android::install(&cc.egui_ctx);
-                Ok(Box::new(App::new(
+                let app = App::new(
                     cc,
                     paths,
                     (placement, starts),
@@ -505,12 +511,22 @@ fn main() -> eframe::Result {
                     app_host,
                     kept,
                     launch,
-                )))
+                );
+                #[cfg(target_os = "android")]
+                return Ok(app_pausing.share(app));
+                #[cfg(not(target_os = "android"))]
+                Ok(Box::new(app))
             }),
             &event_loop,
         )
     };
-    event_loop.run_app(&mut Gated { app, gate, host })?;
+    event_loop.run_app(&mut Gated {
+        app,
+        gate,
+        host,
+        #[cfg(target_os = "android")]
+        pausing,
+    })?;
     if !started.get() {
         return Err(eframe::Error::AppCreation(
             "the window could not open: eframe's error is in the log above".into(),
@@ -2302,18 +2318,7 @@ impl eframe::App for App {
         self.pinch = None;
         apertrust_display::instance::end_activation();
         apertrust_display::end_window_shadow();
-        self.keeper.flush();
-        // The moves made since the workspace's file was last written (decision 96).
-        self.shell.workspace.files.flush();
-        // What was open last, with the folder and photo active in it, for the next start;
-        // as it was while it still reopens.
-        keep_at_exit(
-            &mut self.shell.recents,
-            self.reopening.as_ref(),
-            self.remembered.waiting.as_ref(),
-            &self.mirror,
-        );
-        self.shell.recents.flush();
+        self.write_kept(true);
         // Restart now's: what is open, for the new start to open again, and whether the
         // graphics card or API changed this run, which `--safe-mode` gives way to.
         let alone = self.mirror.folder.alone_paths();
