@@ -72,7 +72,7 @@ impl Shell {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "one arm per Intent; #880 moves the dispatch into actions/dispatch.rs"
+        reason = "one arm per Intent, each the shell's own change for it"
     )]
     pub(crate) fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
