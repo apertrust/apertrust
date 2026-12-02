@@ -32,10 +32,11 @@ jobs:
   # Every check of .pre-commit-config.yaml, on every file: the quick ones always, the long
   # ones, clippy for Linux, Windows, macOS and Android (tools/clippy.sh --all) and the API
   # docs, when the code's checks run. Clippy compiles Windows', macOS's and Android's code
-  # and tests here, never linking, so they need no runner of their own, and Android no
-  # NDK. A build script is compiled for this runner, so crates/app/build.rs chooses its
-  # Windows part with cfg!(), not #[cfg], and clippy checks it here; it first runs, with
-  # rc.exe, in the nightly packages.
+  # and tests here, never linking, so they need no runner of their own; Android's takes the
+  # NDK the runner ships, ANDROID_NDK_HOME (its default) or else ANDROID_NDK_LATEST_HOME,
+  # for GameActivity's glue. A build script is compiled for this runner, so
+  # crates/app/build.rs chooses its Windows part with cfg!(), not #[cfg], and clippy checks
+  # it here; it first runs, with rc.exe, in the nightly packages.
   pre-commit:
     name: pre-commit
     needs: platforms

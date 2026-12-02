@@ -190,6 +190,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
+ "simd_cesu8",
  "thiserror 2.0.21",
 ]
 
@@ -342,7 +343,9 @@ version = "0.0.0"
 name = "apertrust-display"
 version = "0.0.0"
 dependencies = [
+ "android-activity",
  "block2 0.6.2",
+ "jni",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",

@@ -27,10 +27,11 @@
 # A build script is compiled for this machine, whatever --target says, so its code for
 # another platform is checked only where cfg!() chooses it at run time, not #[cfg]:
 # crates/app/build.rs's Windows resources (winresource) are, and run on Windows alone.
-# Android, where the CLI builds (docs/crates.md, Android), is checked without the app and
-# the design system: their winit, the app's and eframe's in the design system's gallery and
-# tests, brings android-activity, which fails to compile unless a crate chooses its
-# activity, native or game, and none does yet. The rest needs no NDK.
+# Android, where the CLI builds (docs/crates.md, Android), needs the NDK: android-activity's
+# build script compiles GameActivity's C and C++ glue for apertrust-display (decision 122),
+# under clippy too. The NDK is ANDROID_NDK_HOME, or else ANDROID_NDK_LATEST_HOME, as CI's
+# Ubuntu runner sets both; its clang is handed to the build scripts for that target alone.
+# The app and the design system are left out there until they choose their activity.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -55,12 +56,25 @@ for target in "${targets[@]}"; do
   if [[ "$target" == "$host" ]]; then
     cargo clippy --workspace --all-targets -- -D warnings || failed+=("$target")
   else
-    crates=(--workspace)
-    if [[ "$target" == *-android ]]; then
-      crates+=(--exclude apertrust --exclude apertrust-ui)
-    fi
     rustup target add "$target"
-    cargo clippy "${crates[@]}" --all-targets --target "$target" -- -D warnings ||
+    if [[ "$target" == *-android ]]; then
+      ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}
+      if [[ -z "$ndk" ]]; then
+        echo "clippy: $target needs the NDK: set ANDROID_NDK_HOME" >&2
+        failed+=("$target")
+        continue
+      fi
+      bin=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)
+      # API level 30, the app's (decision 122); the compilers' names hold it.
+      CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang" \
+        CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++" \
+        AR_aarch64_linux_android="$bin/llvm-ar" \
+        cargo clippy --workspace --exclude apertrust --exclude apertrust-ui --all-targets \
+        --target "$target" -- -D warnings ||
+        failed+=("$target")
+      continue
+    fi
+    cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
       failed+=("$target")
   fi
 done

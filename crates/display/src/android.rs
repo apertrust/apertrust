@@ -1,0 +1,141 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Android's platform calls (decision 122), through JNI on the activity android-activity
+//! hands the app: the intent's `args` extra, the app's command line ([`intent_args`]); the
+//! system bars' and the display cutout's insets the window is drawn within ([`insets`]); and
+//! the device's memory for the check at start ([`total_memory`]).
+
+use android_activity::AndroidApp;
+use jni::objects::{JObject, JString};
+use jni::{JValue, jni_sig, jni_str};
+
+/// The extra of the activity's intent read as the app's command line:
+/// `adb shell am start -n org.apertrust.Apertrust/.ApertrustActivity --es args "-d perf"`.
+const ARGS: &str = "args";
+
+/// The intent's `args` extra of `app`'s activity, if it has one: the command line the app
+/// starts with, since an activity has none.
+pub fn intent_args(app: &AndroidApp) -> Result<Option<String>, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    // android-activity sets the virtual machine up before `android_main` runs.
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+        // SAFETY: the activity is a global reference android-activity keeps while `app`
+        // lives, and the cast is a borrow that never deletes it.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let intent = env
+            .call_method(
+                &*activity,
+                jni_str!("getIntent"),
+                jni_sig!("()Landroid/content/Intent;"),
+                &[],
+            )?
+            .l()?;
+        if intent.is_null() {
+            return Ok(None);
+        }
+        let name = env.new_string(ARGS)?;
+        let extra = env
+            .call_method(
+                &intent,
+                jni_str!("getStringExtra"),
+                jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"),
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        let extra = env.cast_local::<JString>(extra)?;
+        if extra.is_null() {
+            return Ok(None);
+        }
+        extra.try_to_string(env).map(Some)
+    })
+}
+
+/// What covers the window at each edge, in pixels: the status and navigation bars and the
+/// display cutout, which the window draws under edge to edge, as Android 15 and later have
+/// every app do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Insets {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// The insets of `app`'s window now, from the window manager's metrics, which any thread may
+/// read: `WindowInsets.getInsets(systemBars() | displayCutout())`.
+pub fn insets(app: &AndroidApp) -> Result<Insets, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<Insets> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let manager = env
+            .call_method(
+                &*activity,
+                jni_str!("getWindowManager"),
+                jni_sig!("()Landroid/view/WindowManager;"),
+                &[],
+            )?
+            .l()?;
+        let metrics = env
+            .call_method(
+                &manager,
+                jni_str!("getCurrentWindowMetrics"),
+                jni_sig!("()Landroid/view/WindowMetrics;"),
+                &[],
+            )?
+            .l()?;
+        let window_insets = env
+            .call_method(
+                &metrics,
+                jni_str!("getWindowInsets"),
+                jni_sig!("()Landroid/view/WindowInsets;"),
+                &[],
+            )?
+            .l()?;
+        let kinds = env.find_class(jni_str!("android/view/WindowInsets$Type"))?;
+        let mut kind = |name| -> jni::errors::Result<i32> {
+            env.call_static_method(&kinds, name, jni_sig!("()I"), &[])?
+                .i()
+        };
+        let types = kind(jni_str!("systemBars"))? | kind(jni_str!("displayCutout"))?;
+        let insets = env
+            .call_method(
+                &window_insets,
+                jni_str!("getInsets"),
+                jni_sig!("(I)Landroid/graphics/Insets;"),
+                &[JValue::Int(types)],
+            )?
+            .l()?;
+        let mut edge =
+            |name| -> jni::errors::Result<i32> { env.get_field(&insets, name, jni_sig!("I"))?.i() };
+        Ok(Insets {
+            left: edge(jni_str!("left"))?,
+            top: edge(jni_str!("top"))?,
+            right: edge(jni_str!("right"))?,
+            bottom: edge(jni_str!("bottom"))?,
+        })
+    })
+}
+
+/// The device's memory, in bytes, as `ActivityManager.MemoryInfo.totalMem` gives it: the
+/// kernel's `MemTotal`, which Android reads for it, read here from `/proc/meminfo` with no
+/// JNI. None where it cannot be read.
+pub fn total_memory() -> Option<u64> {
+    crate::meminfo::mem_total(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
