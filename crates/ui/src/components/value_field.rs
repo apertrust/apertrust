@@ -227,9 +227,10 @@ impl<'a> ValueField<'a> {
             });
         }
         let draft = ui.data(|d| d.get_temp::<String>(draft_id));
-        // Focus arriving with nothing typed yet, by Tab or from a slider's value, selects
-        // the number, so a character typed in the same frame replaces it; a click places
-        // the caret instead, since egui's field takes the click after this.
+        // Focus arriving with nothing typed yet, by Shift+Tab, a screen reader or from a
+        // slider's value, selects the number, so a character typed in the same frame
+        // replaces it; a click places the caret instead, since egui's field takes the
+        // click after this. Tab's focus arrives later, below.
         if focused && draft.is_none() {
             select_all(ui, self.id, &whole);
         }
@@ -302,13 +303,22 @@ impl<'a> ValueField<'a> {
         visuals.selection.bg_fill = t.colors.field_selection;
         visuals.text_cursor.stroke.color = t.colors.text;
         let response = field.put(rect, edit);
+        // Focus Tab gives arrives as egui's field takes its turn, after it has taken the
+        // frame's keys; it selects the number for the keys of the passes after. A click
+        // places the caret instead.
+        if !focused && response.has_focus() && response.interact_pointer_pos().is_none() {
+            select_all(ui, self.id, &text);
+        }
         // A double-click selects the whole number, not the part of it between its signs.
         if response.double_clicked() {
             select_all(ui, self.id, &text);
             ui.ctx().request_repaint();
         }
         let mut committed = None;
-        if response.lost_focus() {
+        // egui reports focus lost only where it was held the pass before: focus that
+        // arrived as this pass began, by Shift+Tab or from a slider's value, and left with
+        // an Enter typed in that pass leaves here too.
+        if response.lost_focus() || (focused && !response.has_focus()) {
             let cancelled = ui.data(|d| d.get_temp::<bool>(cancel_id)).unwrap_or(false);
             // Leaving the number as it was shown commits nothing, and nor does text that is
             // no number: empty, or a sign or a separator alone, which puts the value back.
