@@ -4688,6 +4688,11 @@ impl App {
             None => dialogs::folder(shown, photo.path(), pictures),
         };
         let chosen = self.platform.open(asked, folder, window, ctx);
+        // A chooser that closed this frame frees the requests that waited for it, taken
+        // the next frame, which nothing else may ask for.
+        if !free && !self.platform.asking() {
+            ctx.request_repaint();
+        }
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
         // The Import tool's Folder, handed to the task open, which opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
