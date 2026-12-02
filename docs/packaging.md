@@ -227,7 +227,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 | Job | Runner | Files |
 | --- | --- | --- |
-| `macos` | `macos-15` | Both chips' disk images, Intel's cross-built with `--target x86_64-apple-darwin` |
+| `macos` | `macos-26`, its Xcode 26 and macOS 26 SDK giving the app macOS 26's window look; it still runs from macOS 11 (`MACOSX_DEPLOYMENT_TARGET`) | Both chips' disk images, Intel's cross-built with `--target x86_64-apple-darwin` |
 | `windows` | `windows-2025` | The x64 installer and zip |
 | `windows-arm` | `windows-11-arm` | The arm64 installer and zip, with `--target aarch64-pc-windows-msvc`; rustup, pinned and checked by its SHA-256, is installed first should the image lack it |
 | `linux` | `ubuntu-24.04`, in an `ubuntu:22.04` container | The x86_64 AppImage, its `.zsync`, the `.deb`, the `.rpm` and the tarball |
