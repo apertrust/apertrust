@@ -288,7 +288,11 @@ flowchart LR
 
 **A place's subfolders,** for the Import tool's Folders tree: `LibraryCommand::SourceSubfolders { folder }`, a cancellable `UserBackground` job as `Subfolders` is, served whatever folder is open or none, since `Subfolders` refuses a folder outside the open folder's tree, answered by `SubfoldersOf` in its own command's number and dropped by `CancelListing`.
 
-**A card opened as a folder,** planned ahead of Import, on its own: a volume with a `DCIM` folder at its top or any folder inside one, opened with Open Folder…, a drop or Collections, is view-only: the session writes no rating, label, edit or sidecar there, so a card browsed as a folder is never written to outside Import either; its banner's Import… comes with 20a1 ([gui.md](gui.md#a-card-opened-as-a-folder)).
+**A card opened as a folder,** built ahead of Import, on its own: a volume with a `DCIM` folder at its top or any folder inside one, opened with Open Folder…, a drop or Collections, is view-only: the session writes no rating, label, edit or sidecar there, so a card browsed as a folder is never written to outside Import either; its banner, with its Import…, is planned ([gui.md](gui.md#a-card-opened-as-a-folder)).
+
+- **Where it is decided:** in `apertrust-library`, by the card rule Import uses (`import::source::card`), the volume's root found by walking up to its mount point. `LibraryEvent::Opened` names the card a folder is on (`card`), and each photo on a card opens view-only (`sidecar::ViewOnly::on_card`, `Reason::Card`), whether its folder or the photo alone was opened, so every client gets it.
+- **What the session refuses:** every change of the photo's edit and fields, as for one a newer Apertrust edited; a batch skips a card's photos and names them. `apertrust-cli edit` and `history` refuse a card's photo, saying it is a camera card, and `library scan` says the folder is on one.
+- **What still works:** viewing, zooming, the scopes, the Colour picker and exporting to another folder.
 
 **Their numbers:** `SourceListed`, `SourceTaken`, `SourceFailed`, `SourceChecked` and the `Thumbnail`s `SourceThumbnails` asks for carry their `ListSource`'s number in `open`, a `SourceSubfolders`' `SubfoldersOf` its own command's, `ImportPreview` its `PreviewImport`'s and `Imported` its `Import`'s; `Volumes`, which from 20c also comes unasked, `CardIn` and `CardOut` carry none. The Import sheet keeps the latest `ListSource`'s and the latest `PreviewImport`'s numbers and drops an older one's events, as the grid does an older open's; the folder's filter never applies to them, and an import's `Imported` events reach the destination's grid through the folder's photos added.
 
@@ -621,7 +625,7 @@ sequenceDiagram
     Session-->>Mirror: Event::Job Added { command: n }
     Job->>Index: ops::open(n, source, observer, cancel)
     Index-->>Job: the listing, then the sidecars read 16 at a time
-    Job-->>Mirror: Event::Library(Opened { open: n, name, folder })
+    Job-->>Mirror: Event::Library(Opened { open: n, name, folder, card })
     Job-->>Mirror: Event::Library(Subfolders { open: n, names })
     loop chunks of at most 256 photos
         Job-->>Mirror: Event::Library(Listed { open: n, photos, done })
@@ -679,7 +683,7 @@ Decision 53. `crates/library/src/listing.rs`. `Listing::start(folder, options)` 
 
 **Deadlines.** With `Options::deadline` set, a listing that takes longer sends `DeadlinePassed` once and goes on. A timer thread sends it, so it comes even while the worker is inside a call into the folder that does not return. Nothing sets a deadline yet: the session and the CLI list with the default options. "Waiting for Main-Storage…" after 2 s and "Not responding" after 30 s are to be built on it with the root queues ([Shares, offline drives and cloud folders](#shares-offline-drives-and-cloud-folders)).
 
-**Stale temporaries.** The one hidden file the listing touches is a leftover temporary of Apertrust's own safe write, `.~NAME.XXXXXX.tmp`, told by its name alone (`apertrust_base::fs::is_temporary_name`). One more than a day old and a plain file is removed (`apertrust_base::fs::remove_if_stale`) and counted in `Summary::stale_removed`; younger ones, and any file that merely looks similar, stay hidden files. It is the one thing Apertrust removes from a person's folder. A folder that keeps its edits on this computer is passed by (Phase 5, step 28), so it stays only read.
+**Stale temporaries.** The one hidden file the listing touches is a leftover temporary of Apertrust's own safe write, `.~NAME.XXXXXX.tmp`, told by its name alone (`apertrust_base::fs::is_temporary_name`). One more than a day old and a plain file is removed (`apertrust_base::fs::remove_if_stale`) and counted in `Summary::stale_removed`; younger ones, and any file that merely looks similar, stay hidden files. It is the one thing Apertrust removes from a person's folder. A folder on a camera card is passed by, its stale temporaries hidden files like any other, as nothing is written on a card outside Import (decision 85); so is a folder that keeps its edits on this computer (Phase 5, step 28), so it stays only read.
 
 **Bulk listing** is planned (step 7, [Listing in bulk](#listing-in-bulk)).
 
