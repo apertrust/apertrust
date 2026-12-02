@@ -65,12 +65,13 @@ pub fn unsheeted(form: Form) -> Form {
     }
 }
 
-/// Whether the host can ask an alert on `os`: the Mac's `NSAlert`, and the alert it draws
-/// itself where it does ([`draws_alerts`]). Windows' task dialog is still to build (decision
+/// Whether the host can ask an alert on `os`: the Mac's `NSAlert`, the alert it draws
+/// itself where it does ([`draws_alerts`]), and on Android the card inside the main window
+/// (`inside`). Windows' task dialog is still to build (decision
 /// 41), so there an ask answers [`super::Ask::NoAlerts`], and a dialog leaves out what would
 /// need one.
 pub fn shows_alerts(os: OperatingSystem) -> bool {
-    os == OperatingSystem::Mac || draws_alerts(os)
+    matches!(os, OperatingSystem::Mac | OperatingSystem::Android) || draws_alerts(os)
 }
 
 /// Whether the host draws an alert itself on `os`, `components::AlertBody` in a modal window
@@ -96,9 +97,13 @@ pub fn shadowed(os: OperatingSystem, wayland: bool) -> bool {
 /// bar, so a dialog's frame matches it, with no icon and no system caption; on Linux,
 /// where GNOME on Wayland draws none and winit's fallback frame shows minimise and maximise
 /// as bare squares. Its window then has no decorations, on X11 too, so the frame is the
-/// same on every desktop. The Mac's frames are the system's.
+/// same on every desktop. The Mac's frames are the system's. On Android, a dialog drawn inside
+/// the main window has the same frame, its title and its close (decision 122).
 pub fn draws_frame(os: OperatingSystem) -> bool {
-    matches!(os, OperatingSystem::Windows | OperatingSystem::Nix)
+    matches!(
+        os,
+        OperatingSystem::Windows | OperatingSystem::Nix | OperatingSystem::Android
+    )
 }
 
 /// The style of the close the host draws in a dialog's frame on `os` ([`draws_frame`]):

@@ -215,11 +215,15 @@ fn never(_: &State) -> bool {
 
 /// Whether no modal dialog is open, for an action that opens a dialog.
 /// Why the action `id` cannot run in `state`, as its menu item's tooltip says, where the
-/// reason is one the person can act on: Import… under a dialog or a sheet; Discard
+/// reason is one the person can act on: Open… and Open Folder… with no choosers
+/// ([`CHOOSERS`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
 /// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
 /// flips. The message's id, or none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
+    if !CHOOSERS && [ActionId::OPEN, ActionId::OPEN_FOLDER].contains(&id) {
+        return Some(NO_CHOOSERS);
+    }
     if id == ActionId::IMPORT && state.modal {
         return Some("action-import-modal");
     }
@@ -235,6 +239,21 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     state
         .discard_why
         .filter(|_| id == ActionId::DISCARD_HISTORY)
+}
+
+/// Whether the platform's file and folder choosers are there: everywhere but Android,
+/// whose pickers come with its step 3 (decision 122). Open… and Open Folder… are drawn
+/// disabled without them, saying so ([`NO_CHOOSERS`]), the command line's paths the way in.
+pub const CHOOSERS: bool = !cfg!(target_os = "android");
+
+/// The message that says the choosers come in a later build, where there are none
+/// ([`CHOOSERS`]).
+pub const NO_CHOOSERS: &str = "action-open-later";
+
+/// Whether Open… and Open Folder… can run: where there are choosers ([`CHOOSERS`]) and no
+/// modal dialog is open.
+fn chooses(state: &State) -> bool {
+    CHOOSERS && no_modal_dialog(state)
 }
 
 /// The message that says `--conf` sets a setting for this run, as a Settings row says it,
@@ -541,7 +560,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command(Key::O)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: no_modal_dialog,
+        available: chooses,
         emits: Emit::Intent(Intent::Open),
     },
     // Folder mode: the folder's photos fill the Browser.
@@ -551,7 +570,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[command_shift(Key::O)]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: no_modal_dialog,
+        available: chooses,
         emits: Emit::Intent(Intent::OpenFolder),
     },
     // File › Open Recent, the recents newest first, then Clear Menu, with nothing to

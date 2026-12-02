@@ -107,6 +107,8 @@ use crate::settings_dialog;
 use crate::task;
 
 mod alert_dialog;
+#[cfg(any(target_os = "android", test))]
+mod inside;
 pub mod platform;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
@@ -898,6 +900,12 @@ pub trait Dialogs {
     fn ask(&mut self, request: &alert::Request, main: &egui::Context) -> Ask;
     /// The answer to the alert asked, once, when it has gone.
     fn answer(&mut self) -> Option<Answer>;
+    /// Draws what is open inside the main window, whose context is `main`, once a frame:
+    /// nothing where every dialog is a window of its own; on Android, every one
+    /// (`inside`).
+    fn draw(&mut self, main: &egui::Context) {
+        let _ = main;
+    }
 }
 
 /// Whether a dialog given the form `asked` is to close the dialog `open` first: a modal one
@@ -918,6 +926,18 @@ pub struct AppDialogs {
 }
 
 impl AppDialogs {
+    /// The platform's: the host's windows, or on Android, which gives an app one window,
+    /// the dialogs drawn inside the main window (decision 122), the host then making none.
+    pub fn of(host: Host) -> AppDialogs {
+        #[cfg(target_os = "android")]
+        {
+            let _ = host;
+            AppDialogs::new(inside::Inside::default())
+        }
+        #[cfg(not(target_os = "android"))]
+        AppDialogs::new(host)
+    }
+
     pub fn new(host: impl Dialogs + 'static) -> AppDialogs {
         AppDialogs {
             host: Box::new(host),
@@ -1089,8 +1109,10 @@ impl AppDialogs {
     /// Before each of the main window's frames, `main`'s: gives the focus back to the
     /// control that had it when the dialog that closed was asked for, unless `give_back`
     /// is false, a task open inside the main window keeping it; and says whether Quit, held
-    /// for a dialog, may run now that it has gone.
+    /// for a dialog, may run now that it has gone. The dialogs drawn inside the main window
+    /// are drawn here first ([`Dialogs::draw`]).
     pub fn frame(&mut self, main: &egui::Context, give_back: bool) -> bool {
+        self.host.draw(main);
         if let Some(Closed { opener: Some(id) }) = self.host.closed()
             && give_back
         {

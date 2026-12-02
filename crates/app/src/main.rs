@@ -1166,7 +1166,7 @@ impl App {
         }));
         viewport::install(state);
         dialogs.attach(state.clone(), cc.winit_window().cloned());
-        let dialogs = dialog_host::AppDialogs::new(dialogs);
+        let dialogs = dialog_host::AppDialogs::of(dialogs);
         let gpu = GpuContext {
             adapter: state.adapter.clone(),
             device: state.device.clone(),

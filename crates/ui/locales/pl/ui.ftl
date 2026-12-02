@@ -2420,3 +2420,4 @@ android-unsupported-narrow = Ma ekran telefonu.
 android-unsupported-memory = Ma za mało pamięci.
 android-unsupported-needs = { app-name } wymaga tabletu z ekranem o szerokości co najmniej 600 dp w najwęższym miejscu i 8 GB pamięci.
 android-unsupported-close = Zamknij
+action-open-later = Wybór pliku lub folderu pojawi się w późniejszej wersji na Androida
