@@ -202,28 +202,7 @@ fn the_undo_and_redo_words_come_last() {
 /// press to end it: the draft goes to the photo, and its write holds the close.
 #[test]
 fn a_close_sends_the_metadata_drafts_before_it_is_held() {
-    use apertrust_engine::session::{CopyState, MetadataState};
-    // Tall enough for the tool's fields to show unscrolled.
-    let size = egui::vec2(1200.0, 1200.0);
-    let mut harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
-    harness.state().queue(Event::Metadata(MetadataState {
-        through: 0,
-        photo: PathBuf::from(OPEN_PHOTO),
-        fields: Vec::new(),
-        copy: CopyState {
-            name: String::new(),
-            number: 1,
-            count: 1,
-        },
-        preserved_file_name: None,
-        darktable: false,
-    }));
-    harness.state_mut().shell.reveal(metadata::ID);
-    harness.run();
-    harness.get_by_label("Title").click();
-    harness.run();
-    harness.get_by_label("Title").type_text("Morning market");
-    harness.run();
+    let mut harness = title_typed("Morning market");
     harness.state_mut().forget_sent();
     press_close_button(&mut harness);
     harness.step();

@@ -806,6 +806,34 @@ pub(super) fn bench_in(
     bench_on(os, settings, size, scale, FakeHost::on(os), restart)
 }
 
+/// The bench, tall enough for the Metadata tool's fields to show unscrolled, with the tool
+/// revealed on the photo open, its fields empty, and `typed` typed into Title with no
+/// press to end it: a draft, nothing sent yet.
+pub(super) fn title_typed(typed: &str) -> Harness<'static, Bench> {
+    use apertrust_engine::session::{CopyState, MetadataState};
+    let size = egui::vec2(1200.0, 1200.0);
+    let mut harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
+    harness.state().queue(Event::Metadata(MetadataState {
+        through: 0,
+        photo: PathBuf::from(OPEN_PHOTO),
+        fields: Vec::new(),
+        copy: CopyState {
+            name: String::new(),
+            number: 1,
+            count: 1,
+        },
+        preserved_file_name: None,
+        darktable: false,
+    }));
+    harness.state_mut().shell.reveal(metadata::ID);
+    harness.run();
+    harness.get_by_label("Title").click();
+    harness.run();
+    harness.get_by_label("Title").type_text(typed);
+    harness.run();
+    harness
+}
+
 /// [`bench_in`] at one point a pixel, its frames a sixtieth of a second apart rather than a
 /// quarter, so two clicks on one place make a double-click: egui_kittest runs a click's
 /// press and release in frames of their own.
