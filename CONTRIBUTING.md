@@ -17,6 +17,17 @@ Thank you for your interest. Apertrust is in early development, so the way to co
 - Split a pull request into one commit per separate piece of work (a command, its CLI, its docs), each building on its own, so the pull request is ready to merge as it stands.
 - Fix review comments in the commit they belong to, not in a new commit on top: `git commit --fixup=<sha>`, then `git rebase -i --autosquash origin/main` (save the list unchanged; a stacked pull request names its parent branch instead of `origin/main`), and force-push with `--force-with-lease`.
 
+## Where code goes
+
+The code is organised for people to read (decisions [119](docs/decisions/0119-code-organised-by-concept-for-people-to-read.md) and [120](docs/decisions/0120-tests-drive-the-apps-real-frame.md); AGENTS.md's Engineering rules hold the details):
+
+- **One concept, one module.** New code goes in the module of its concept; a concept of its own gets its module. A module grown past one concept is split along its concepts.
+- **Tests beside what they test**, in `foo/tests.rs` or `foo/tests/<topic>.rs`; a fixture several modules share in the crate's `testing` module.
+- **The app's frame tests drive its real frame** through the benches, never a copy of a frame step; a rule that depends on time passing is tested on the part that owns it. Each test checks what its name says.
+- **One place per rule:** a helper or a predicate written a second time becomes one function.
+- **A size limit prompts a look:** a file, function or struct past it carries its reason, and `tools/check-code-size.py` checks them.
+- **A move is its own commit,** changing nothing but the imports, visibility and module paths the move needs.
+
 ## Checks
 
 Run these before you open a pull request. CI runs the same, the tests on Linux and macOS:
@@ -90,7 +101,7 @@ AI-assisted contributions are welcome under the same rules as any other; [AI_POL
 ## What reviewers look for
 
 - The change does what its issue asks, and no more.
-- It follows the engineering rules and the decisions it touches.
+- It follows the engineering rules and the decisions it touches, and its code sits where its concept does.
 - The checks pass, and for a kernel or a port the golden results are within tolerance.
 - The code is simple, and its author can explain it.
 
