@@ -43,6 +43,24 @@ reviews:
         - Differentiable kernels export <operation>_backward and <operation>_forward_diff;
           use pow0, not pow, and prefer continuous parameters to hard clamps and branches.
         - The matching generated WGSL must change in the same pull request.
+    - path: "crates/**/*.rs"
+      instructions: |
+        Where code goes (decisions 119 and 120; AGENTS.md, Review guidelines):
+        - New code sits in the module of its concept; a concept of its own gets its module.
+        - Tests sit beside what they test; a fixture other modules share is in the crate's
+          testing module, and no test reaches into another module's tests.
+        - A match classifying Command, Intent, Output or Event lists every variant: no
+          `_ =>` and no #[cfg] arm.
+        - A rule, predicate or helper written a second time becomes one function.
+        - A commit that moves code changes nothing but the imports, visibility and module
+          paths the move needs.
+        - An app frame test drives the real frame through the benches (App::with); it never
+          copies a frame step, and it fails when the behaviour its name says breaks. A rule
+          that depends on time passing is tested on the part that owns it.
+        A finding is what AGENTS.md's fix bar would fix (a bug a person hits, a real
+        security hole, a wrong document) or a break of these rules or of the pull
+        request's scope. Leave out input no person produces, such as several widgets'
+        events in one frame or a fixture input no test passes.
     - path: "crates/engine/**"
       instructions: |
         - The engine never depends on UI code.
