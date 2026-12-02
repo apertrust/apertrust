@@ -1195,9 +1195,16 @@ fn a_yielding_still_leaves_nothing_to_poll() {
         }
         assert!(Instant::now() < deadline);
     }
-    let changed = Instant::now();
+    let edited = Instant::now();
     driven.run([set("brightness", ControlValue::Number(0.9), false)]);
     driven.gpu.wait().unwrap();
+    // The edit's frame marks its change before it renders, which a slow runner may
+    // finish past the quiet: the change moved to now, so the step falls within it.
+    let last_change = &driven.engine.thumbnails.last_change;
+    let marked = *last_change.lock().unwrap();
+    assert!(marked.is_some_and(|at| at >= edited), "the edit's change");
+    let changed = Instant::now();
+    *last_change.lock().unwrap() = Some(changed);
     driven.engine.jobs.step(&driven.gpu);
     let background = &driven.engine.jobs.background;
     assert!(!background.waiting(), "nothing to poll while it waits");
