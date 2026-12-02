@@ -1697,6 +1697,39 @@ fn a_repeated_field_or_an_unreadable_schema_is_a_problem() {
     assert_eq!(Edits::parse(&whole, 0).unwrap().problems, []);
 }
 
+/// A step's entry holding a control, or an operation's parameter, twice: the reader keeps
+/// one value and a save would drop the other, so the file is view-only.
+#[test]
+fn a_value_twice_in_a_step_s_entry_is_a_problem() {
+    let xml = edits().to_xml();
+    for (last, twice, step, field) in [
+        (
+            r#"control:name="R&amp;D &quot;x&quot; &lt;y&gt;"/>"#,
+            "<control:a>0.5</control:a>",
+            "00000000000000a1",
+            "control:a",
+        ),
+        (
+            r#"param:amount="0.3"/>"#,
+            "<param:amount>0.5</param:amount>",
+            "00000000000000b2",
+            "param:amount",
+        ),
+    ] {
+        // The entry's last attribute, then the same field again as an element.
+        let open = last.strip_suffix("/>").unwrap();
+        let repeated = xml.replacen(last, &format!("{open}>{twice}</rdf:Description>"), 1);
+        assert_ne!(repeated, xml, "{field}");
+        assert_eq!(
+            Edits::parse(&repeated, 0).unwrap().problems,
+            [Problem::UnknownField {
+                place: format!("step {step} of copy 7c0e9a14"),
+                field: field.to_owned(),
+            }]
+        );
+    }
+}
+
 #[test]
 fn an_edit_s_file_is_read_with_its_modified_time() {
     let directory = tempfile::tempdir().unwrap();

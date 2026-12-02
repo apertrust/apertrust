@@ -257,6 +257,39 @@ fn an_unknown_field_parks_the_file() {
     ));
 }
 
+/// A control twice in a preset's or a style's entry: the reader keeps one value and a write
+/// would drop the other, so the file is parked.
+#[test]
+fn a_control_twice_parks_the_file() {
+    for (name, last, twice, field) in [
+        (
+            "bright-interiors.appreset",
+            r#"control:black_level="-0.01"/>"#,
+            "<control:exposure>2</control:exposure>",
+            "control:exposure",
+        ),
+        (
+            "film-look.apstyle",
+            r#"control:strength="0.25"/>"#,
+            "<control:strength>0.5</control:strength>",
+            "control:strength",
+        ),
+    ] {
+        let (kind, text) = read_fixture(name);
+        // The entry's last attribute, then a control again as an element.
+        let open = last.strip_suffix("/>").unwrap();
+        let repeated = text.replace(last, &format!("{open}>{twice}</rdf:Description>"));
+        assert_ne!(repeated, text, "{name}");
+        let read = presets::parse(&repeated, kind).unwrap();
+        let problem = Problem::UnknownField {
+            place: "the file's tools".to_owned(),
+            field: field.to_owned(),
+        };
+        assert_eq!(read.newer(), Some(Newer::Field(problem.clone())), "{name}");
+        assert_eq!(read.problems, [problem], "{name}");
+    }
+}
+
 #[test]
 fn what_is_no_preset_is_refused() {
     let style = film_look().to_xml(BUILD);
