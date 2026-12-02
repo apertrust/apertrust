@@ -31,7 +31,7 @@ A later port's refusal on a software GPU joins this list, stated in its spec wit
 
 **Image-shaped scratch bound in windows** ([0015](0015-whole-image-passes.md)) is planned engine work before Phase 3's exit, lifting the refusals of local contrast, bloom, soften, the colour equalizer, filmic rgb and haze removal. **The recorded remedies** come with the ports that need them: transposed line passes (a block transpose so each column becomes a row walked whole in row strips, darktable's sums bit for bit), which lift bloom's, soften's, filmic's and the colour equalizer's refusals; non-local means' offsets in groups, each binding only the window it reaches. The other refusals stay accepted limits.
 
-**The acceptance holds for software GPUs only.** A hardware GPU that binds 128 MiB or less, or running the engine on a phone, reopens it.
+**The acceptance holds for software GPUs, and for a tablet's GPU that binds 128 MiB, as the Adreno 750 does, once the recorded remedies below are built** ([0122](0122-apertrust-on-android.md)): Android's promotion from experimental to supported waits for them. Any other hardware GPU that binds 128 MiB or less, or running the engine on a phone, reopens it.
 
 ## Options considered
 

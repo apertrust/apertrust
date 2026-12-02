@@ -197,6 +197,8 @@ path = "/Users/me/Pictures/Wedding"
 2. then `APERTRUST_USER_DATA_DIR`, empty counting as unset, as XDG's variables do;
 3. then the platform's folder: `~/Library/Application Support/Apertrust` on macOS, `%APPDATA%\Apertrust\config` on Windows, `$XDG_CONFIG_HOME/apertrust`, by default `~/.config/apertrust`, on Linux.
 
+Planned, on Android, the app's own files folder, `Context.getFilesDir()`, with no flag or variable, since nothing passes the app a command line there but development's `args` intent extra, which refuses the folder flags; the CLI run over `adb` keeps this order (decision 122).
+
 - **Paths:** a relative path is taken from the current folder. A leading `~` in the flag's folder or the variable is the home folder, as darktable has it, `~` alone or `~/…` and never `~user`, since the shell leaves it after `=`.
 - **The app** (`Folders::find`) creates a missing folder and probes that it can write there. A folder given explicitly that cannot be created or written stops the start with an error naming it, and never falls back to the platform's, which is what the person asked to keep away from. A flag without its folder stops the start too. The platform's folder, when it cannot be created, is warned of and used all the same.
 - **The CLI** (`Folders::find_to_read`) only reads, so it creates and probes nothing, and a read-only folder serves it. A folder given explicitly that is missing or cannot be read stops it, naming it; a missing platform folder stays missing, its settings the defaults. It takes the flag through clap in both forms, before or after its command, with its aliases shown in `--help`, and prints a folder error once, its cause in its line.

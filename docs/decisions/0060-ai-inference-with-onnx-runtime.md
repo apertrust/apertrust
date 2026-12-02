@@ -6,7 +6,7 @@ Object masks, denoise and AI erase need neural network inference on the person's
 
 ## Decision
 
-**ONNX Runtime, loaded at run time through its C API, the one exception to the Rust-only rule** ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), through the `ort` crate. Planned.
+**ONNX Runtime, loaded at run time through its C API, one of the Rust-only rule's exceptions** ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), through the `ort` crate. Planned.
 
 **Its WebGPU execution provider is the default.** It runs on Dawn, which dispatches to D3D12, Vulkan or Metal, and needs no vendor SDK; on Linux only the Vulkan loader. It ships as a plugin provider loaded at run time, and the same native engine serves remote clients from a home server ([0058](0058-a-native-engine-every-client-through-the-session-protocol.md)).
 

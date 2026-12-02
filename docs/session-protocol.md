@@ -170,17 +170,17 @@ The selection and the active photo are the session's (decision 37; [gui.md](gui.
 ## Transports
 
 - **In process**, built: the app and the CLI, as above.
-- **IPC, WebSocket or WebTransport**, later: `apertrust-cli serve` for web and tablet clients on a home server (`apertrust-server`; [architecture.md](architecture.md#programs)). The engine is the same; only the transport differs. The same server may later, if asked, sync the desktop app's photos (decision 71), through the library's storage protocol, not this one ([library.md](library.md#a-server)).
+- **IPC, WebSocket or WebTransport**, later: `apertrust-cli serve` for web clients on a home server (`apertrust-server`; [architecture.md](architecture.md#programs)). The engine is the same; only the transport differs. The same server may later, if asked, sync the desktop app's photos (decision 71), through the library's storage protocol, not this one ([library.md](library.md#a-server)).
 - **A local channel**, Phase 6: `apertrust-mcp` joining the running app's session, the remote protocol's first client, over a named pipe on Windows, an abstract socket on Linux and a socket in the per-user temporary folder on macOS, each only the user's own (decision 108; [The local channel](#the-local-channel)).
 - **MCP**, Phase 6: `apertrust-mcp`, a program of its own, speaks MCP over stdio through `rmcp` and the session protocol on the local channel, a thin adapter between them; the app never speaks MCP and has no HTTP endpoint. Its MCP tools are generated from the tools' definitions and `LibraryCommand`'s schema, off until the person allows them and read-only unless writes are allowed (principle 8; decisions 54 and 108).
 
 ## Web, tablets and remote access
 
-Planned (decision 58). The web browser and tablets are remote clients of a native engine; [gui.md](gui.md#why-egui) holds why the desktop and the web browser share one egui interface.
+Planned (decision 58). The web browser is a remote client of a native engine, and an Android tablet runs the engine itself on its own GPU, in the app's process (decision 122); [gui.md](gui.md#why-egui) holds why the desktop and the web browser share one egui interface.
 
 **Web mode** (decision 58). Desktop and web browser share mouse, keyboard and a large screen, so they share the UI. Two pieces are pluggable: the engine connection (in-process on the desktop, remote over WebSocket or WebTransport on the web) and the viewport's source (a GPU display buffer on the desktop, decision 17; streamed frames on the web). The remote engine on a GPU machine gives full native performance and full AI models.
 
-**Why there is no in-browser processing.** It faces uneven WebGPU on Linux (as of September 2026, Chrome enables it only on Intel Gen12+ and recent NVIDIA, Firefox not at all), memory and buffer limits that force tiling, cross-origin isolation for threads, and smaller AI models through ONNX Runtime Web. The engine always runs natively, on the user's machine or a home server, and browsers and tablets connect to it on the local network or over the Internet.
+**Why there is no in-browser processing.** It faces uneven WebGPU on Linux (as of September 2026, Chrome enables it only on Intel Gen12+ and recent NVIDIA, Firefox not at all), memory and buffer limits that force tiling, cross-origin isolation for threads, and smaller AI models through ONNX Runtime Web. The engine always runs natively, on the user's machine, a home server or an Android tablet (decision 122), and browsers connect to it on the local network or over the Internet.
 
 **Remote access.** The main web use is a home server running the engine, reached from a browser or tablet at home or over the Internet. That adds requirements a local app does not have:
 
@@ -188,7 +188,7 @@ Planned (decision 58). The web browser and tablets are remote clients of a nativ
 - Bandwidth-aware frame streaming: compressed frames at reduced resolution while dragging sliders, full quality when idle. Wide-gamut and HDR frames need a codec that keeps them.
 - The photo library lives on the server; the client only browses and edits it.
 
-**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94): on tablets, Touch mode of the one interface, its tabs, tools, actions and session commands the same as Standard's, Touch changing sizes, spacing and gestures, with three named layout adaptations ([gui.md](gui.md#touch-mode)); a phone's layout is a later, separate design. A tablet reaches the engine through the session protocol as any client does.
+**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94): on tablets, Touch mode of the one interface, its tabs, tools, actions and session commands the same as Standard's, Touch changing sizes, spacing and gestures, with three named layout adaptations ([gui.md](gui.md#touch-mode)); a phone's layout is a later, separate design. A tablet's app reaches the engine it runs through the session protocol, in-process, as the desktop app does (decision 122).
 
 ## Remote clients
 

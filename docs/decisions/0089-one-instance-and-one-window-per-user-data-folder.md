@@ -11,6 +11,7 @@ The questions: how many processes and main windows run on one folder; how a seco
 **One process and one main window per user data folder,** its canonical path ([0043](0043-settings-and-apertrusts-folders.md)).
 
 - The CLI stays a separate process, with no lock.
+- Planned, on Android, where the system gives an app one process and the activity is `singleTask`, no lock and no channel: an open from outside arrives as a new intent ([0122](0122-apertrust-on-android.md)).
 - An open from outside replaces the window's place, as [0046](0046-sidecars-are-the-truth-folder-mode-library-and-project.md) has it.
 - Several main windows are not planned (Options considered).
 - The single-instance hand-off is built, but for the switch test's measurement, which waits for Windows.

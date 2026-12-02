@@ -1,6 +1,6 @@
 # Packaging
 
-How Apertrust becomes a package a person installs on macOS, Windows and Linux: what each package holds, how to build one, and what is still missing (decision 68).
+How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, planned, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122).
 
 One tool builds every package, [cargo-packager](https://github.com/crabnebula-dev/cargo-packager), from one file, `packaging/Packager.toml`, but the `.rpm`, which cargo-packager does not make: [cargo-generate-rpm](https://github.com/cat-in-136/cargo-generate-rpm) builds it from `packaging/linux/rpm.toml`. `tools/package.sh` builds the release binaries for the computer it runs on, fills in the version and runs them. Both are build tools, installed on the machine that packages; nothing of them is compiled into Apertrust or shipped with it.
 
@@ -167,7 +167,7 @@ APERTRUST_VERSION=0.2.0 tools/package.sh                  # a packager's version
 
 ## The CLI
 
-Every package holds `apertrust-cli` beside the app:
+Every desktop package holds `apertrust-cli` beside the app; Android's, planned, holds none, the CLI there being a development build run over `adb` (decision 122):
 
 - **macOS**: `Apertrust.app/Contents/MacOS/apertrust-cli`. To put it on the `PATH`: `ln -s /Applications/Apertrust.app/Contents/MacOS/apertrust-cli /usr/local/bin/apertrust-cli` (or a folder of one's own on the `PATH`).
 - **Windows**: `apertrust-cli.exe` in the install folder, `%LOCALAPPDATA%\Programs\Apertrust`, or in the zip's folder; add the folder to the user's `Path` to run it anywhere.
@@ -239,6 +239,26 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **Publishing**: once every build has succeeded, `publish`, the one job that may write, makes the `nightly` release again: it deletes the release with its tag, then creates it through GitHub's Releases API on the commit built, with the night's files, titled `Nightly build <date>`. Beside them, `SHA256SUMS` gives each file's SHA-256 in `sha256sum`'s format (`<hash>  <file name>`), one line per file, written in this job from the files it uploads and replaced with them each night; `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256 -c --ignore-missing SHA256SUMS` on a Mac) checks a download beside it: its line in the output names the file with `OK`, and a renamed download is skipped, not checked; `tools/install.sh` chooses its package from it (above). The API makes the tag, since GitHub refuses the job's own token a `git push` of a tag whose commit changes workflow files. The release is missing for the minute between. The release's notes give the commit and the date, say that nightlies are untested development builds, and point to the README's [Installation](../README.md#installation) for installing and opening them unsigned. It is a pre-release, never the latest release. A file's version `+` is published as `.` (`apertrust-nightly-0.0.0.615-windows-x64-setup.exe`), as GitHub would otherwise rename it.
 - **On failure**: when any build fails, nothing is published and the last nightly stays. A run from another branch builds but never publishes.
 - **What is not there**: tests, which CI runs on every push to main, signing (above), and an APT or RPM repository: the `.deb` and the `.rpm` update when a newer one is installed by hand.
+
+## Android, planned
+
+Decision 122. Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
+
+- **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
+- **What it holds:**
+  - the app's library, and no CLI;
+  - GameActivity's AndroidX library, `games-activity`, and the one Java class of Apertrust's own, `ApertrustActivity`, which forwards a picker's result and a new intent to Rust (the maintainer's exception to decision 5);
+  - the licences in its assets, as every package ships them.
+- **The manifest:**
+  - the app id `org.apertrust.Apertrust`, or `org.apertrust.Apertrust.Nightly` for Apertrust Nightly, which installs beside it;
+  - API level 30 at least, Vulkan 1.1 required;
+  - large screens alone (`supports-screens`), which filters only a store's listing: a sideloaded APK still installs on a phone, and the app itself refuses a phone or a device with under 8 GB of memory at start;
+  - `launchMode="singleTask"` and All files access (`MANAGE_EXTERNAL_STORAGE`);
+  - backup and device transfer off for every domain: `android:allowBackup="false"`, `android:dataExtractionRules` excluding every domain from `cloud-backup` and `device-transfer` (Android 12 and later), and `android:fullBackupContent` excluding every domain (Android 11). A manufacturer's own transfer tool may still copy the app's data; what it copies is harmless on another tablet (decision 122).
+- **The files:** `apertrust-<version>-android-arm64.apk`, and `apertrust-nightly-<version>-android-arm64.apk` for Apertrust Nightly.
+- **The version:** `versionName` is the build's version. `versionCode` is the number of commits in the build's history, which rises with every build of main.
+- **Opening a photo from another app** (`ACTION_VIEW`) comes with the packaging step, its intent filters declaring the raw types and the edit's.
+- **Signing and publishing:** the APKs are published on GitHub's releases and in the nightly pre-release alone, named experimental there. Each is signed with a release key the maintainer holds, Apertrust Nightly's with a key of its own; an installed app's updates can never change their key. F-Droid is not planned. Google Play is decided once the app is in use: it allows All files access only for the uses it lists, so it would need the Storage Access Framework backend.
 
 ## Signing and notarisation, planned
 
