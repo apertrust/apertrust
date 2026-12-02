@@ -261,6 +261,30 @@ pub struct VirtualCopy {
     pub history: Vec<Step>,
 }
 
+/// A first copy, [`FIRST_COPY`], with nothing in it, as the engine's `sidecar::log_xml`
+/// makes one for a file with none.
+pub fn new_copy() -> VirtualCopy {
+    VirtualCopy {
+        id: FIRST_COPY.to_owned(),
+        number: "0".to_owned(),
+        name: String::new(),
+        name_clock: None,
+        end: String::new(),
+        clocks: Vec::new(),
+        fields: Vec::new(),
+        history: Vec::new(),
+    }
+}
+
+/// `file`'s first copy, the one the session opens, made where the file has none, as the
+/// engine's `sidecar::log_xml` would make it.
+pub fn copy_mut(file: &mut Edits) -> &mut VirtualCopy {
+    if file.copies.is_empty() {
+        file.copies.push(new_copy());
+    }
+    &mut file.copies[0]
+}
+
 /// One step of a virtual copy's history (decision 78).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
