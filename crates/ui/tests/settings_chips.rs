@@ -119,7 +119,7 @@ fn the_chips_wrap_at_the_column_s_width_in_a_well_as_wide() {
     }
 }
 
-/// An on chip's words are `text_strong` on `raised`, an off chip's `text_secondary`.
+/// An on chip's words are `text_strong` on `button`, an off chip's `text_secondary`.
 #[test]
 fn each_chip_s_words_take_their_state_s_colour() {
     let mut on = [true; 9];

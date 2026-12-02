@@ -17,7 +17,7 @@
 //! A list of a choice in a settings row, as the log's categories: a toggle chip per option,
 //! `sizes.control` high (22), wrapping in a well the column wide, `sunken` with no frame,
 //! 3 points in from its edge and `spacing.xs` between chips. An on chip is
-//! `raised` in `text_strong`; an off one has no fill and `text_secondary`, under the
+//! `button` in `text_strong`; an off one has no fill and `text_secondary`, under the
 //! pointer too. A chip's words are cut at their end where the well cannot hold them, whole
 //! in its tooltip. A click or Space turns one on or off. To screen readers the well is a
 //! group named by the row's label, each chip a toggle button with its state.
@@ -100,7 +100,7 @@ impl<'a> Chips<'a> {
             let response = inside.interact(rect, group.id.with(i), sense);
             let on = self.on.get(i).copied().unwrap_or(false);
             if on {
-                painter.rect_filled(rect, t.shape.radius_small, t.colors.raised);
+                painter.rect_filled(rect, t.shape.radius_small, t.colors.button);
             }
             let colour = dimmed(
                 &t,

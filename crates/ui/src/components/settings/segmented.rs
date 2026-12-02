@@ -16,7 +16,7 @@
 
 //! A choice of two to four short options in a settings row: a well the column wide and
 //! `sizes.setting_control` high, `sunken` with no frame, the options sharing its
-//! width. The chosen one is filled `raised` in `text_strong`, the others in
+//! width. The chosen one is filled `button` in `text_strong`, the others in
 //! `text_secondary`, with no plate under the pointer. To screen readers a radio group named by
 //! the row's label, each option a radio button.
 
@@ -75,7 +75,7 @@ impl<'a> Segmented<'a> {
             let response = inside.interact(rect, group.id.with(i), sense);
             let on = self.selected == Some(i);
             if on {
-                painter.rect_filled(rect, t.shape.radius_small, t.colors.raised);
+                painter.rect_filled(rect, t.shape.radius_small, t.colors.button);
             }
             let colour = dimmed(
                 &t,
