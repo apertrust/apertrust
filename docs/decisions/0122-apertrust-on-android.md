@@ -74,7 +74,7 @@ The refusals left are accepted on a tablet as on a software GPU:
 - **What it compiles and bundles,** the maintainer's exception to decision 5 ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)):
   - android-activity's build script compiles GameActivity's C++ and C glue, from the Android Games SDK vendored in the crate (Apache-2.0), with the NDK's clang, and links the NDK's libc++ statically;
   - the package bundles AndroidX's `games-activity` library and what it depends on (Java, Apache-2.0);
-  - one small Java class of Apertrust's own, `ApertrustActivity`, a subclass of GameActivity, forwards to Rust the two things native code cannot receive: a system picker's result and a new intent. It holds no other logic.
+  - one small Java class of Apertrust's own, `ApertrustActivity`, a subclass of GameActivity, only forwards: it starts on the activity's thread an intent Rust built, a picker's or All files access's screen, and hands Rust the two things native code cannot receive, a system picker's result and a new intent. It holds no other logic.
 - **No command line:**
   - Logs go to logcat through liblog, a library the platform provides, the banner among them ([0044](0044-logging-the-banner-and-versions.md)).
   - The activity's intent extra `args` is read as the desktop's command line, so `adb shell am start -n org.apertrust.Apertrust/.ApertrustActivity --es args "-d perf"` turns on a debug domain for one run.
@@ -99,9 +99,9 @@ The refusals left are accepted on a tablet as on a software GPU:
 
 - **Real paths, with All files access** (`MANAGE_EXTERNAL_STORAGE`). The library's file access stays `std::fs` and `apertrust-base`'s safe write. So the sidecar sits beside the raw, folders are the unit as decision 101 has them, and a card or a USB drive is a folder under `/storage/<volume>` that Import reads as on the desktop ([0085](0085-import-in-folder-mode.md)).
   - The start window explains the permission and opens the system's screen for it. Without it, nothing opens, and the start window says why.
-  - Whether a USB drive's volume is reached by path is checked with step 3; where it is not, it is a known gap.
-- **The system's pickers choose,** in place of rfd's dialogs ([0041](0041-dialogs-as-native-modal-windows.md)): Open Folder… opens the folder picker, `ACTION_OPEN_DOCUMENT_TREE`, and Open… the file picker, `ACTION_OPEN_DOCUMENT`. `ApertrustActivity` forwards their results to Rust.
-  - A choice from Android's external storage provider is mapped to its path: `primary` to `/storage/emulated/0`, a volume's id to `/storage/<id>`.
+  - Whether a USB drive's volume is reached by path is checked by [#1050](https://github.com/apertrust/apertrust/issues/1050); where it is not, it is a known gap.
+- **The system's pickers choose,** in place of rfd's dialogs ([0041](0041-dialogs-as-native-modal-windows.md)): Open Folder… opens the folder picker, `ACTION_OPEN_DOCUMENT_TREE`, and Open… the file picker, `ACTION_OPEN_DOCUMENT`. `ApertrustActivity` starts them and forwards their results to Rust.
+  - A choice from Android's external storage provider is mapped to its path: `primary` to the running user's primary storage (`/storage/emulated/<user>`), a volume's id to `/storage/<id>`.
   - A folder or a file another provider gives, a cloud drive or another app, is refused, saying to choose one on the tablet, its card or a drive.
 - **Import needs no picker for cards and drives.** Its sources are the volumes Android reports, `StorageManager.getStorageVolumes()` with each one's directory and description, read through JNI in `apertrust-display`'s Android module, as the desktop's Import shows the cards and drives it finds. It reads `DCIM` from the one chosen ([0085](0085-import-in-folder-mode.md)).
 - **The known gap:** from Android 11 the folder picker cannot choose the root of the tablet's storage, Downloads, or a card's or a drive's root as a whole. Any folder inside them can be chosen, and Import covers cards and drives by listing them.

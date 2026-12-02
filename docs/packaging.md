@@ -177,7 +177,7 @@ Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an age
 
 ## Android, experimental
 
-The app runs on an Android tablet, experimental (decision 122, step 1): a debug APK, `apertrust-<version>-android-arm64-debug.apk`, signed with the SDK's debug key, for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later. Its `versionName` is the build's version; no release APK, no Apertrust Nightly and no version code yet: those are step 6.
+The app runs on an Android tablet, experimental (decision 122, steps 1 to 3): a debug APK, `apertrust-<version>-android-arm64-debug.apk`, signed with the SDK's debug key, for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later. Its `versionName` is the build's version; no release APK, no Apertrust Nightly and no version code yet: those are step 6.
 
 **Building it:** `tools/package.sh --android`, from any desktop platform, into `target/package/aarch64-linux-android/out/`. It needs:
 
@@ -200,24 +200,25 @@ The app runs on an Android tablet, experimental (decision 122, step 1): a debug 
 | `androidx.appcompat:appcompat` | 1.8.0 | `AppCompatActivity`, which GameActivity extends, to compile `ApertrustActivity` |
 | SDK levels | compile 37, target 36, minimum 30 | Android 11 is the least (decision 122) |
 
-- **`ApertrustActivity`**, `org.apertrust.Apertrust.ApertrustActivity`, an empty subclass of GameActivity for now, which loads `libapertrust.so` and runs its `android_main`.
-- **The manifest** declares Vulkan 1.1 required and large screens alone (`supports-screens`, at least 600 dp at the narrowest), for a store's filter; the app itself refuses a phone or a device with less than 7 GiB of memory as it starts, with an alert saying what it needs. The activity handles its own configuration changes, rotation, size, keyboard, density, theme, language and font scale among them, so Android never recreates it under the running engine. Backup and device transfer are off for every domain: `android:allowBackup="false"`, `android:dataExtractionRules` (`res/xml/data_extraction_rules.xml`) excluding every domain from `cloud-backup` and `device-transfer`, which Android 12 and later would otherwise do with `allowBackup` off, and `android:fullBackupContent` (`res/xml/backup_rules.xml`) excluding every domain for Android 11. A manufacturer's own transfer tool may still copy the app's data; what it copies is harmless on another tablet: the machine id is worked out there from that tablet's `ANDROID_ID`, and a folder record answers only where the same photos are (decision 122).
+- **`ApertrustActivity`**, `org.apertrust.Apertrust.ApertrustActivity`, a subclass of GameActivity, which loads `libapertrust.so` and runs its `android_main`. It only forwards: `startForRust` starts an intent Rust built on the activity's thread, and `onActivityResult` hands a system picker's result to its native method `picked`, which Rust registers as it starts.
+- **The manifest** asks for All files access (`MANAGE_EXTERNAL_STORAGE`), which the person allows on the system's screen the start window opens, and declares Vulkan 1.1 required and large screens alone (`supports-screens`, at least 600 dp at the narrowest), for a store's filter; the app itself refuses a phone or a device with less than 7 GiB of memory as it starts, with an alert saying what it needs. The activity handles its own configuration changes, rotation, size, keyboard, density, theme, language and font scale among them, so Android never recreates it under the running engine. Backup and device transfer are off for every domain: `android:allowBackup="false"`, `android:dataExtractionRules` (`res/xml/data_extraction_rules.xml`) excluding every domain from `cloud-backup` and `device-transfer`, which Android 12 and later would otherwise do with `allowBackup` off, and `android:fullBackupContent` (`res/xml/backup_rules.xml`) excluding every domain for Android 11. A manufacturer's own transfer tool may still copy the app's data; what it copies is harmless on another tablet: the machine id is worked out there from that tablet's `ANDROID_ID`, and a folder record answers only where the same photos are (decision 122).
 - **The launcher icon** is adaptive: the Slider A on the plate's cream, `ic_launcher` and `ic_launcher_round` in `res/mipmap-anydpi-v26`, the background a colour and the foreground `crates/app/assets/icons/android/mipmap-<density>/ic_launcher_foreground.png`, which `tools/build-icons.sh` renders from `svg/apertrust-android-foreground.svg` for mdpi to xxxhdpi.
 
-**Trying it** on a tablet over `adb`, the app's command line is the intent's `args` extra (flags naming a folder are refused there). Until All files access comes (step 3), the app reads only its own folders, so raws go in its external files folder, which `adb` can write to:
+**Trying it** on a tablet over `adb`: push raws to a folder of the tablet's storage, allow All files access from the start window, or with `appops`, and open them with File › Open… or Open Folder…, or name one in the intent's `args` extra, the app's command line (flags naming a folder are refused there):
 
 ```sh
 adb install -r target/package/aarch64-linux-android/out/apertrust-*-android-arm64-debug.apk
-adb shell mkdir -p /sdcard/Android/data/org.apertrust.Apertrust/files
-adb push x.NEF /sdcard/Android/data/org.apertrust.Apertrust/files/
+adb shell mkdir -p /sdcard/DCIM/test
+adb push x.NEF /sdcard/DCIM/test/
+adb shell appops set org.apertrust.Apertrust MANAGE_EXTERNAL_STORAGE allow   # default to ask again
 adb shell am start -S -n org.apertrust.Apertrust/.ApertrustActivity \
-    --es args "'-d perf /sdcard/Android/data/org.apertrust.Apertrust/files/x.NEF'"
+    --es args "'-d perf /sdcard/DCIM/test/x.NEF'"
 adb logcat -s RustStdoutStderr     # the log, the banner first with a domain on
 ```
 
-The inner quotes keep the extra whole through `adb shell`; `-S` stops a running app first. A folder's path opens that folder, as on the desktop. Uninstalling the app deletes that folder with the raws in it, and their edits.
+The inner quotes keep the extra whole through `adb shell`; `-S` stops a running app first. A folder's path opens that folder, as on the desktop; each edit is written beside its raw.
 
-**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the jobs and log windows modal there for now; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Open… and Open Folder… are drawn disabled, saying the choosers come in a later build, and Import's folder buttons answer as a cancel. Settings and recents are kept in the app's files folder and the cache in its no-backup folder ([settings.md](settings.md#user-data-folders), [cache.md](cache.md#the-folder)). Settings › Processing shows no graphics card or API rows.
+**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the jobs and log windows modal there for now; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Without All files access nothing opens, and the start window explains it with a button opening the system's screen for it; the app reads it again as it comes back. Open… opens the system's file picker and Open Folder…, Locate… and the Export and Import tools' folder buttons its folder picker, a choice on the tablet's storage, a card or a drive mapped to its path under `/storage`, one from another provider refused with an alert; since Android 11 the folder picker cannot choose the root of the tablet's storage, Downloads, or a card's or a drive's root as a whole, though any folder inside them. Import's sources are the volumes Android reports, the tablet's own storage among them; a card's and a USB drive's are untested ([#1050](https://github.com/apertrust/apertrust/issues/1050)). Settings and recents are kept in the app's files folder and the cache in its no-backup folder ([settings.md](settings.md#user-data-folders), [cache.md](cache.md#the-folder)). Settings › Processing shows no graphics card or API rows.
 
 ## Unsigned packages
 
@@ -291,7 +292,7 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
 - **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
 - **What it holds:**
   - the app's library, and no CLI;
-  - GameActivity's AndroidX library, `games-activity`, and the one Java class of Apertrust's own, `ApertrustActivity`, which forwards a picker's result and a new intent to Rust (the maintainer's exception to decision 5);
+  - GameActivity's AndroidX library, `games-activity`, and the one Java class of Apertrust's own, `ApertrustActivity`, which starts an intent Rust built and forwards a picker's result and a new intent to Rust (the maintainer's exception to decision 5);
   - the licences in its assets, as every package ships them.
 - **The manifest:**
   - the app id `org.apertrust.Apertrust`, or `org.apertrust.Apertrust.Nightly` for Apertrust Nightly, which installs beside it;
@@ -313,7 +314,7 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
 
 ## Known gaps
 
-- **Android** (above): All files access and the system's pickers (step 3), the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import lists the Linux mounts the process sees, unreadable ones logged as warnings every few seconds, until Android's volumes take their place (step 3). The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): the lifecycle (step 4), Touch mode (step 5) and a release APK (step 6) are still to build. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.
