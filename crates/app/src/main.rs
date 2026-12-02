@@ -14,13 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `apertrust`: the desktop editor. For now it is the shell (`docs/gui.md`, The shell)
-//! with one raw in Edit: the Toolbar, the Tools panel, the viewer bar and the Browser,
-//! and in the Tools panel's tabs, darktable's module groups, the tools' sections, each
-//! drawn from its definition (`tool_panel`), under the Scopes section every editing tab pins
-//! (`scopes`). Its buttons and keys run the actions declared in `actions`. File › Open
-//! Image… opens another raw in its place, chosen in the platform's open dialog
-//! (`dialogs`).
+//! `apertrust`: the desktop editor, the shell (`docs/gui.md`, The shell): the Toolbar, the
+//! Tools panel, the Viewer with its viewer bar, and the Browser. A folder opened as a way
+//! in, by File › Open Folder…, Collections or a drop, shows its photos in the Browser, the
+//! active one in the Viewer; File › Open… opens raws alone, chosen in the platform's open
+//! dialog (`dialogs`). The Tools panel shows the workspace's tabs (`workspaces`), each
+//! tool's section drawn from its definition (`tool_panel`), Scopes pinned over the editing
+//! tabs (`scopes`). Its buttons and keys run the actions declared in `actions`. `App` and
+//! `Shell` stay here with the frame and the start; their methods are in `app/` and `shell/`
+//! by concept (decision 119).
 //!
 //! The engine runs on its own thread, on the window's own wgpu device (decision 17):
 //! the app sends it [`Command`]s, mirrors what its events report, and draws its latest

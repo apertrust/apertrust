@@ -145,7 +145,7 @@ Discard History… is in no context menu: it stays in Edit and History's ⋯ ([0
   - the generated tool actions in `actions.rs`, found by every lookup by id;
   - `menus::Place` and `Target`;
   - `menus::context(place, target)` for every context menu, the surround's included;
-  - the photo's right-click in `main.rs`, and a thumbnail's from the Browser;
+  - the photo's right-click in `viewer.rs`, and a thumbnail's from the Browser (`app/browser.rs`);
   - the app's own items as `MenuItem`s, `menus::APP_ITEMS`;
   - tests of the limits, of the menu's size, of a repeated `(section, order)` in one menu, of Background ▸ against View › Background, and of every item being reachable elsewhere.
 - `apertrust-ui`: the Browser reports a cell's right-click and its menu keys, with the cell (`BrowserOutput::menu`), and its empty area's right-click, and the menu keys on the browser bar's Sort or Zoom, as its own menu (`BrowserOutput::space_menu`). It still holds no tool types.

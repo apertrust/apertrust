@@ -127,7 +127,7 @@ pub trait UtilityTool {
 Each step is reviewed before the next.
 
 1. **93.1, the renames and the parent,** built: mechanical, with no behaviour change: `Definition` to `ProcessingDefinition`, `Utility` to `UtilityDefinition`, the trait `Tool` to `ProcessingTool` (about 250 uses), `Definition::presets` to `preset_rows`, and the shared fields into `ToolDefinition`, `Utility::menus` among them. The docs' names follow in the same pull request.
-2. **93.2, `UtilityTool` in the app,** built, with History, Scopes and Collections implementing it, Collections joining `UTILITIES`, `main.rs` calling them through the trait.
+2. **93.2, `UtilityTool` in the app,** built, with History, Scopes and Collections implementing it, Collections joining `UTILITIES`, the Tools panel calling them through the trait (`app/tools_panel.rs`).
 3. **93.3, one header and ⋯** for every tool in `TOOLS` and `UTILITIES`, built with 93.2: `ToolDefinition::reset` and `presets`, the header drawn from `&ToolDefinition`, History's ⋯ items declared with it, Truncate History an item of its own, so its ⋯ never goes empty; Export's with step 93.5.
 4. **93.4, the utilities on the page model,** built: one page drawer for every tool's page and `UtilityDefinition::check`, with Scopes, the smallest, first, then History, then Collections.
 5. **93.5, Export on the tool model,** built: Export implements `UtilityTool` and joins `UTILITIES`, drawn with the shared header, its ↺ its own and its presets button, which opens Export's presets ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)), its page custom rows drawing what `export.rs` drew, so nothing a person sees changes.
