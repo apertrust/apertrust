@@ -171,6 +171,7 @@ fn kind(event: &Event) -> Topic {
             | LibraryEvent::Closed { .. }
             | LibraryEvent::Thumbnail { .. }
             | LibraryEvent::PhotoThumbnail { .. }
+            | LibraryEvent::PhotoRating { .. }
             | LibraryEvent::Walked { .. }
             | LibraryEvent::SourceListed { .. }
             | LibraryEvent::SourceTaken { .. }

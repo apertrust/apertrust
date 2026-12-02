@@ -733,6 +733,9 @@ impl FolderState {
                 }
                 None
             }
+            // A photo alone's rating as the session read it, which the Browser does not
+            // show yet.
+            LibraryEvent::PhotoRating { .. } => None,
             // Taken in by `apply`, by the tree's number.
             LibraryEvent::Walked { .. } => None,
             // Import's, numbered by its own commands, never the folder's.

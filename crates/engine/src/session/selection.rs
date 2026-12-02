@@ -961,15 +961,19 @@ impl Engine {
     /// selection's collection, their sidecars read as a listing reads them, by a job on
     /// darktable's `SystemBackground` queue with no progress, never by the edit writer, so
     /// an open or a save never waits for them; each state goes to the engine thread as it
-    /// is read ([`super::Inbox::Classified`]), and `Unedited` reads them as a listing's once
-    /// they have come, a photo whose state has not come being no unedited one. The reads run on a thread of their own that nothing joins, as a listing's
-    /// calls into its folder do: a sidecar on a share that does not answer holds neither
-    /// the job's worker nor the session's end, and a cancel returns at once, the thread
-    /// ending once its read returns.
+    /// is read ([`super::Inbox::Classified`]), and `Unedited` reads them as a listing's
+    /// once they have come, a photo whose state has not come being no unedited one. Each
+    /// one's rating goes to the client as it is read, in `open`'s number
+    /// ([`LibraryEvent::PhotoRating`]), as a listing's chunk carries a folder's photos'.
+    /// The reads run on a thread of their own that nothing joins, as a listing's calls
+    /// into its folder do: a sidecar on a share that does not answer holds neither the
+    /// job's worker nor the session's end, and a cancel returns at once, the thread ending
+    /// once its read returns.
     pub(super) fn photos_alone(&mut self, open: u64, paths: &[PathBuf]) {
         self.selection.photos_alone(open, paths);
         let paths = paths.to_vec();
         let inbox = self.jobs.inbox.clone();
+        let outbox = self.jobs.outbox.clone();
         let description = format!("reading the edits of {} photos alone", paths.len());
         #[cfg(test)]
         let hold = self.seams.folder.take();
@@ -986,12 +990,18 @@ impl Engine {
                         for path in paths {
                             #[cfg(test)]
                             stall::wait(&path);
-                            let (edit, fields) = super::library::photo_state(&path);
+                            let (edit, rating, fields) = super::library::photo_state(&path);
+                            let told = LibraryEvent::PhotoRating {
+                                open,
+                                path: path.clone(),
+                                rating,
+                            };
                             let photos = vec![(path, edit, fields)];
                             let sent = inbox.send(super::Inbox::Classified { open, photos });
                             if sent.is_err() || read.send(()).is_err() {
                                 return;
                             }
+                            outbox.send(super::Event::Library(told));
                         }
                     });
                 if let Err(error) = reader {

@@ -106,23 +106,36 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// The photo's rating: its sidecar's, else darktable's, else none.
+    /// The photo's rating: its sidecar's, else darktable's, else none (`held`).
     pub fn rating(&self) -> Rating {
-        match (&self.sidecar, &self.darktable) {
-            (Sidecar::Read(edit), _) => edit.rating,
-            (_, Some((rating, _))) => *rating,
-            _ => Rating::default(),
-        }
+        held(&self.sidecar, self.darktable.as_ref()).0
     }
 
-    /// The photo's fields: its sidecar's, else darktable's, else none.
+    /// The photo's fields: its sidecar's, else darktable's, else none (`held`).
     pub fn fields(&self) -> Arc<Fields> {
-        match (&self.sidecar, &self.darktable) {
-            (Sidecar::Read(edit), _) => Arc::clone(&edit.fields),
-            (_, Some((_, fields))) => Arc::clone(fields),
-            _ => Arc::default(),
-        }
+        held(&self.sidecar, self.darktable.as_ref()).1
     }
+}
+
+/// A photo's rating and fields, as its `sidecar` and darktable's `.xmp` beside it,
+/// `darktable`, give them: the sidecar's, else darktable's, else none. A listing's photo and
+/// a photo opened alone are read by it alike ([`crate::ops::photo_state`]).
+pub(crate) fn held(
+    sidecar: &Sidecar,
+    darktable: Option<&(Rating, Arc<Fields>)>,
+) -> (Rating, Arc<Fields>) {
+    match (sidecar, darktable) {
+        (Sidecar::Read(edit), _) => (edit.rating, Arc::clone(&edit.fields)),
+        (_, Some((rating, fields))) => (*rating, Arc::clone(fields)),
+        _ => (Rating::default(), Arc::default()),
+    }
+}
+
+/// The rating and fields darktable's `.xmp`, `read`, gives a photo with no `.apxmp`, its
+/// version name the copy's (decision 110).
+pub(crate) fn darktable(read: &crate::darktable::DarktableFields) -> (Rating, Arc<Fields>) {
+    let fields = Fields::held(&read.fields, &read.name, 1);
+    (Rating::of(&read.fields), Arc::new(fields))
 }
 
 /// What one read of the build gives: a sidecar's, or darktable's rating and fields.
@@ -344,10 +357,7 @@ fn read_one_of(path: &Path, reader: &impl Fn(&Path) -> io::Result<Vec<u8>>) -> R
     }
     let read = reader(path).ok();
     let fields = read.and_then(|bytes| crate::darktable::parse_bytes(path, &bytes));
-    Read::Darktable(fields.map(|read| {
-        let fields = Fields::held(&read.fields, &read.name, 1);
-        (Rating::of(&read.fields), Arc::new(fields))
-    }))
+    Read::Darktable(fields.as_ref().map(darktable))
 }
 
 /// Reads one sidecar: its bytes, their hash and what [`crate::sidecar`] makes of them.

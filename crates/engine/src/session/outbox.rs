@@ -223,6 +223,7 @@ fn kind(event: &Event) -> &'static str {
             LibraryEvent::Closed { .. } => "Library Closed",
             LibraryEvent::Thumbnail { .. } => "Library Thumbnail",
             LibraryEvent::PhotoThumbnail { .. } => "Library PhotoThumbnail",
+            LibraryEvent::PhotoRating { .. } => "Library PhotoRating",
             LibraryEvent::Walked { .. } => "Library Walked",
             LibraryEvent::SourceListed { .. } => "Library SourceListed",
             LibraryEvent::SourceTaken { .. } => "Library SourceTaken",
