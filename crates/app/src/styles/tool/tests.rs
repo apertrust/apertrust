@@ -24,7 +24,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::settings::Settings;
 use crate::testing::actions::registry;
-use crate::tool_panel::header::Head;
+use crate::tool_panel::header::{self, Head};
 use apertrust_engine::sidecar::Parked;
 use apertrust_library::presets::{self as files, Kind};
 use apertrust_ui::translator;
@@ -261,10 +261,10 @@ fn the_mode_is_chosen_from_options_and_import_and_export_wait() {
         assert_eq!((item.text.as_str(), item.enabled), (words, false));
     }
     assert_eq!(
-        pressed(&Pressed::Own(MODE_APPEND.to_owned())),
-        Some(Action::Mode(StyleMode::Append))
+        pressed(&header::Pressed::Own(MODE_APPEND.to_owned())),
+        Some(Pressed::Mode(StyleMode::Append))
     );
-    assert_eq!(pressed(&Pressed::Toggle), None);
+    assert_eq!(pressed(&header::Pressed::Toggle), None);
 }
 
 /// Where `--conf` gives `styles.mode` for the run, Mode's items show it, both disabled,
@@ -317,7 +317,7 @@ struct Drawn {
     clearable: bool,
     /// Whether the app has a user data folder to copy a built-in into.
     custom: bool,
-    actions: Vec<Action>,
+    actions: Vec<Pressed>,
 }
 
 /// The tool, open, in the theme `which`, 320 points wide, on a platform that asks first.
@@ -431,8 +431,8 @@ fn a_click_applies_a_style_and_a_folder_opens() {
     assert_eq!(
         harness.state().actions,
         [
-            Action::Apply("Bright.apstyle".to_owned()),
-            Action::Toggle("custom|Film".to_owned())
+            Pressed::Apply("Bright.apstyle".to_owned()),
+            Pressed::Toggle("custom|Film".to_owned())
         ]
     );
 }
@@ -522,7 +522,10 @@ fn the_two_root_folders_are_always_drawn_and_an_empty_one_says_so() {
         .get_by_role_and_label(Role::TreeItem, "Custom Styles")
         .click();
     harness.run();
-    assert_eq!(harness.state().actions, [Action::Toggle(CUSTOM.to_owned())]);
+    assert_eq!(
+        harness.state().actions,
+        [Pressed::Toggle(CUSTOM.to_owned())]
+    );
 }
 
 /// Find style searches both roots, hiding one with no style it finds.
@@ -653,8 +656,8 @@ fn return_with_a_paste_applies_the_first_style_the_pasted_text_shows() {
     assert_eq!(
         harness.state().actions,
         [
-            Action::Find("warm".to_owned()),
-            Action::Apply("Film|Warm film.apstyle".to_owned())
+            Pressed::Find("warm".to_owned()),
+            Pressed::Apply("Film|Warm film.apstyle".to_owned())
         ]
     );
 }
@@ -680,7 +683,7 @@ fn return_applies_the_first_style_shown_and_down_moves_into_the_tree() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Apply("Film|Cool film.apstyle".to_owned())]
+        [Pressed::Apply("Film|Cool film.apstyle".to_owned())]
     );
     assert!(
         harness
@@ -721,7 +724,7 @@ fn a_style_s_keys_and_menu() {
     // A newer Apertrust's file is never rewritten: F2 renames nothing, Delete asks.
     assert_eq!(
         harness.state().actions,
-        [Action::Delete("Future.apstyle".to_owned())]
+        [Pressed::Delete("Future.apstyle".to_owned())]
     );
     // Its menu: Apply and Rename Style… disabled, Delete Style… offered.
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F10);
@@ -753,7 +756,7 @@ fn a_style_s_keys_and_menu() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Rename("Old look.apstyle".to_owned())]
+        [Pressed::Rename("Old look.apstyle".to_owned())]
     );
     // An applied style's: Clear in Apply's place.
     let mut harness = drawn(Builtin::Dark, with_photo());
@@ -775,7 +778,7 @@ fn a_style_s_keys_and_menu() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Clear {
+        [Pressed::Clear {
             name: "Bright".to_owned(),
             file: "Bright.apstyle".to_owned(),
         }]
@@ -797,7 +800,7 @@ fn a_click_on_an_applied_style_offers_clear() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Clear {
+        [Pressed::Clear {
             name: "Film|Warm film".to_owned(),
             file: "Film|Warm film.apstyle".to_owned(),
         }]
@@ -888,9 +891,9 @@ fn two_styles_of_one_name_are_told_apart_and_act_on_their_own_files() {
     assert_eq!(
         harness.state().actions,
         [
-            Action::Rename(file.clone()),
-            Action::Delete(file.clone()),
-            Action::Apply(file)
+            Pressed::Rename(file.clone()),
+            Pressed::Delete(file.clone()),
+            Pressed::Apply(file)
         ]
     );
     harness.get_by_role_and_label(Role::TreeItem, "Bright (Bright.apstyle)");
@@ -1022,7 +1025,7 @@ fn a_built_in_style_applies_clears_and_copies_but_is_never_renamed_or_deleted() 
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Apply("builtin:lomo".to_owned())]
+        [Pressed::Apply("builtin:lomo".to_owned())]
     );
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F10);
     harness.run();
@@ -1037,7 +1040,7 @@ fn a_built_in_style_applies_clears_and_copies_but_is_never_renamed_or_deleted() 
     harness.run();
     assert_eq!(
         harness.state().actions[1..],
-        [Action::Copy("builtin:lomo".to_owned())]
+        [Pressed::Copy("builtin:lomo".to_owned())]
     );
     // Applied, in another language, its file still says which: its menu offers Clear, of
     // the name it was applied under.
@@ -1065,7 +1068,7 @@ fn a_built_in_style_applies_clears_and_copies_but_is_never_renamed_or_deleted() 
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Clear {
+        [Pressed::Clear {
             name: "Ломо".to_owned(),
             file: "builtin:lomo".to_owned(),
         }]
@@ -1184,7 +1187,7 @@ fn a_person_s_style_named_as_a_built_in_is_never_taken_for_it() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [Action::Apply("Lomo.apstyle".to_owned())]
+        [Pressed::Apply("Lomo.apstyle".to_owned())]
     );
 }
 

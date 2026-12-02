@@ -20,8 +20,8 @@
 //! Nothing is written until Done, which writes it once ([`CustomiseToolbar::written`]);
 //! Esc, closing the window and Quit drop it.
 
-use crate::layout::Move;
 use crate::toolbar::{self, Kind};
+use crate::workspaces::Move;
 
 /// The draft the customise mode arranges.
 #[derive(Clone, Debug, PartialEq)]

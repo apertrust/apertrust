@@ -1828,7 +1828,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
 
     struct Scene {
         live: Live,
-        actions: Vec<crate::history::Action>,
+        actions: Vec<crate::history::Pressed>,
         commands: Vec<Command>,
     }
     let mut harness = Harness::builder()
@@ -1893,7 +1893,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
     harness.run();
     assert_eq!(
         harness.state().actions,
-        [crate::history::Action::Open("exposure")]
+        [crate::history::Pressed::Open("exposure")]
     );
     drop(harness);
     let _ = std::fs::remove_dir_all(&folder);

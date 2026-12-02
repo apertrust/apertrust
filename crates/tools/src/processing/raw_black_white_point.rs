@@ -39,7 +39,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, ProcessingDefinition, Row, Slider, Tab, ToolDefinition,
 };
@@ -137,9 +137,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/rawprepare.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Mandatory,
-        input: Fact::LinearRawSceneReferred,
-        process: Fact::LinearRaw,
-        output: Fact::LinearRawSceneReferred,
+        input: Line::LinearRawSceneReferred,
+        process: Line::LinearRaw,
+        output: Line::LinearRawSceneReferred,
     }),
     // src/iop/rawprepare.c's flags: `IOP_FLAGS_UNSAFE_COPY`, not `_INCLUDE_IN_STYLES`.
     copy_safe: false,

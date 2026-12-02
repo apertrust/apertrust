@@ -4,7 +4,7 @@
 
 The app tells the person what happened in several ad-hoc ways, each written for its own case:
 
-- **Words in the photo's middle** (`central_words`): one plate joining a failed save of the photo left, the mirror's `notice` (another program's change that kept no move of the history, `SessionError::MoveNotKept`), a failed command or render, and the shell's `status`. Two of them last until another photo is asked for, covering the photo while the person edits, with no way to close them.
+- **Words in the photo's middle** (`viewer_words`): one plate joining a failed save of the photo left, the mirror's `notice` (another program's change that kept no move of the history, `SessionError::MoveNotKept`), a failed command or render, and the shell's `status`. Two of them last until another photo is asked for, covering the photo while the person edits, with no way to close them.
 - **The shell's `status`:** a style created, an edit copied, and a style not deleted, renamed or copied, each gone after 5 s, so a failure vanishes unread.
 - **A batch's notice** with its Undo at the photo's foot, for 5 s of wall time, so it can run out under a task or while the window is minimised.
 - **Rendering…** in the viewer bar.
@@ -95,7 +95,7 @@ pub enum Post {
 - **The engine's and library's `Event::Notice`** (planned, decision 59) feeds the same queue, gaining `severity`, `Info` or `Problem`, and a `key` beside its message id, arguments and photo, optional for `Info` and required for `Problem`, as the queue requires it; the mirror takes `Info` as a result. How it shows stays each client's: the CLI logs it.
 - **States are not notices:** each owner draws its state from the mirror or the app's state, as the save state and the caption do.
 
-**What it replaces:** the mirror's `notice` and the words in the photo's middle (`central_words`), but for the Viewer's own words where no photo is drawn; the shell's `status` and its 5 s failures; the batch's notice (`batch_notice`). Decision 98's toasts are echoes, and the library's notices results and problems.
+**What it replaces:** the mirror's `notice` and the words in the photo's middle (`viewer_words`), but for the Viewer's own words where no photo is drawn; the shell's `status` and its 5 s failures; the batch's notice (`batch_notice`). Decision 98's toasts are echoes, and the library's notices results and problems.
 
 **The steps,** each one pull request usable on its own:
 
@@ -117,7 +117,7 @@ pub enum Post {
 ## Consequences
 
 - The app gains `notices.rs` with `Notice`, `Post` and `Notices`, `Intent::Notice` and `Reaction::Notice`; `apertrust-ui` gains `NoticeLanes` and the four tokens; the settings schema gains `notices.stay`.
-- `central_words` keeps only the Viewer's own words where no photo is drawn; the mirror's `notice`, the shell's `status` and `batch_notice` go.
+- `viewer_words` keeps only the Viewer's own words where no photo is drawn; the mirror's `notice`, the shell's `status` and `batch_notice` go.
 - `Event::Notice` gains `severity` and `key` ([events.md](../events.md#notices-for-the-user)).
 - [0057](0057-jobs-as-darktables-control-jobs.md)'s jobs window stays for jobs; [0059](0059-one-event-system.md)'s planned `Event::Notice` shows through this queue; [0092](0092-the-toolbar.md)'s guard for a hidden save state keeps the problem notice; [0098](0098-actions-and-shortcuts-after-darktable.md)'s feedback is the echo, its step 4 building step 118.3; decision 116's enlarged view is a warning on the zoom's value.
 - [gui.md](../gui.md#notices-and-states) holds the design, [the roadmap](../roadmap.md#the-window-and-the-shell) the steps.

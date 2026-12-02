@@ -18,7 +18,7 @@
 //! the Photos tab's Collections section in folder mode's form (decision 73), its top line
 //! with the recents and ＋, its Folders group the open folder's tree, and the empty states
 //! of the Viewer and the Browser. Both draw from the mirror's [`Folder`] and say what the
-//! person asked for as [`Action`]s, which the app carries out.
+//! person asked for as [`Asked`]s, which the app carries out.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -39,7 +39,7 @@ use crate::format::{home_relative, last_part};
 use crate::recents::OpenKind;
 use crate::reveal;
 use crate::tool_panel::header::Pressed;
-use crate::tool_panel::utility::{Asked, Context, Request, UtilityTool, own_first};
+use crate::tool_panel::utility::{self, Context, Request, UtilityTool, own_first};
 
 /// Collections' id (decision 73), by which settings keep whether its section is open, and
 /// under which they keep its groups.
@@ -61,7 +61,7 @@ pub struct Open {
 
 /// What the person asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Action {
+pub enum Asked {
     /// File › Open Folder…'s dialog.
     OpenFolder,
     /// File › Open…'s dialog.
@@ -277,13 +277,13 @@ pub fn declared() -> &'static UtilityDefinition {
 /// folder too; the recents, the keys and the home folder are in neither the mirror nor the
 /// settings, so Collections keeps every input here until that is settled.
 impl UtilityTool for Collections<'_> {
-    type Action = Action;
+    type Action = Asked;
 
     fn definition(&self) -> &'static UtilityDefinition {
         declared()
     }
 
-    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Action> {
+    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Asked> {
         let mut actions = Vec::new();
         match widget {
             // The section's body has a tool's margins: the top line starts 4 points under
@@ -302,7 +302,7 @@ impl UtilityTool for Collections<'_> {
                     let toggled = CollapsibleGroup::new(&group, self.open.folders)
                         .show(ui, |ui| tree(ui, self, &mut actions));
                     if toggled {
-                        actions.push(Action::ToggleFolders);
+                        actions.push(Asked::ToggleFolders);
                     }
                 });
             }
@@ -317,7 +317,7 @@ impl UtilityTool for Collections<'_> {
     }
 
     /// Its header's toggle and its own items as Collections' actions ([`pressed`]).
-    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut Asked) {
+    fn pressed(&mut self, pressed: Pressed, _cx: &Context<'_>, out: &mut utility::Asked) {
         match pressed {
             Pressed::Run(id) => out.run.push(id),
             pressed => out
@@ -326,7 +326,7 @@ impl UtilityTool for Collections<'_> {
         }
     }
 
-    fn rows_asked(&mut self, actions: Vec<Action>, out: &mut Asked) {
+    fn rows_asked(&mut self, actions: Vec<Asked>, out: &mut utility::Asked) {
         out.requests
             .extend(actions.into_iter().map(Request::Collections));
     }
@@ -350,16 +350,16 @@ fn options(words: &Translator, collections: &Collections<'_>) -> Vec<Entry> {
 
 /// What Collections' header asked for, `pressed`, as Collections' actions: its toggle, and
 /// its own ⋯ items ([`options`]).
-pub fn pressed(collections: &Collections<'_>, pressed: &Pressed) -> Option<Action> {
+pub fn pressed(collections: &Collections<'_>, pressed: &Pressed) -> Option<Asked> {
     let alone = alone(collections.folder);
     match (pressed, collections.root, alone) {
-        (Pressed::Toggle, _, _) => Some(Action::Toggle),
-        (Pressed::Own(id), Some(root), _) if id == REVEAL => Some(Action::Reveal(root.to_owned())),
+        (Pressed::Toggle, _, _) => Some(Asked::Toggle),
+        (Pressed::Own(id), Some(root), _) if id == REVEAL => Some(Asked::Reveal(root.to_owned())),
         (Pressed::Own(id), None, Some((photo, _))) if id == REVEAL => {
-            Some(Action::ShowInFolder(photo.to_owned()))
+            Some(Asked::ShowInFolder(photo.to_owned()))
         }
         (Pressed::Own(id), _, Some((_, folder))) if id == OPEN_THIS_FOLDER => {
-            Some(Action::Open(folder.to_owned()))
+            Some(Asked::Open(folder.to_owned()))
         }
         _ => None,
     }
@@ -426,7 +426,7 @@ fn open_line(
 /// Collections' top line: a box saying what is open, a Boxed choice's look, which lists the
 /// recents, newest first, to open one, a missing one marked with Locate… and Remove from
 /// the List; then ＋, which makes or opens one, after it in the focus order too.
-fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Action>) {
+fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Asked>) {
     let t = theme(ui.ctx());
     let words = translator(ui.ctx());
     let line = vec2(ui.available_width(), t.sizes.panel_line);
@@ -497,9 +497,9 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
             plus_menu(&ctx, collections.keys, folded, collections.card)
         });
         match chosen.as_deref() {
-            Some("open-folder") => actions.push(Action::OpenFolder),
-            Some("open") => actions.push(Action::OpenFiles),
-            Some("import") => actions.push(Action::Import),
+            Some("open-folder") => actions.push(Asked::OpenFolder),
+            Some("open") => actions.push(Asked::OpenFiles),
+            Some("import") => actions.push(Asked::Import),
             _ => {}
         }
         if import_shown {
@@ -508,7 +508,7 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
                 ctx.accesskit_node_builder(response.id, |node| node.set_description(card));
             }
             if response.clicked() && collections.import {
-                actions.push(Action::Import);
+                actions.push(Asked::Import);
             }
         }
     });
@@ -628,16 +628,16 @@ const CLEAR_RECENTS: &str = "clear-recent";
 
 /// What the item `id` of the recents' list asks for, of the path it stood for in
 /// `listed`, the list as it was built.
-fn recent_action(id: &str, listed: &[PathBuf]) -> Option<Action> {
+fn recent_action(id: &str, listed: &[PathBuf]) -> Option<Asked> {
     if id == CLEAR_RECENTS {
-        return Some(Action::ClearRecents);
+        return Some(Asked::ClearRecents);
     }
     let (what, i) = id.split_once(':')?;
     let path = listed.get(i.parse::<usize>().ok()?)?.clone();
     match what {
-        "open" => Some(Action::Open(path)),
-        "locate" => Some(Action::Locate(path)),
-        "remove" => Some(Action::Remove(path)),
+        "open" => Some(Asked::Open(path)),
+        "locate" => Some(Asked::Locate(path)),
+        "remove" => Some(Asked::Remove(path)),
         _ => None,
     }
 }
@@ -717,7 +717,7 @@ impl TreeRow<'_> {
 
 /// A folder row's right-click menu: Show in Folder, named as the platform's file manager
 /// is (Show in Finder on the Mac), and Open, which chooses it as a click does.
-fn row_menu(ui: &egui::Ui, response: &egui::Response, name: &str, path: &Path) -> Option<Action> {
+fn row_menu(ui: &egui::Ui, response: &egui::Response, name: &str, path: &Path) -> Option<Asked> {
     let words = translator(ui.ctx());
     let mut args = Args::new();
     args.set("name", name);
@@ -732,8 +732,8 @@ fn row_menu(ui: &egui::Ui, response: &egui::Response, name: &str, path: &Path) -
         ]
     })?;
     match chosen.as_str() {
-        "show" => Some(Action::ShowInFolder(path.to_owned())),
-        "open" => Some(Action::Choose(path.to_owned())),
+        "show" => Some(Asked::ShowInFolder(path.to_owned())),
+        "open" => Some(Asked::Choose(path.to_owned())),
         _ => None,
     }
 }
@@ -743,7 +743,7 @@ fn row_menu(ui: &egui::Ui, response: &egui::Response, name: &str, path: &Path) -
 /// each with its own while open; the active folder chosen. A click chooses a folder, the
 /// tree staying as it is, the chevron or ← and → show or hide a folder's subfolders, and a
 /// right-click holds Show in Folder and Open. A photo alone has Open This Folder in its place.
-fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Action>) {
+fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Asked>) {
     let words = translator(ui.ctx());
     // A photo alone has no tree: its folder is offered instead.
     if let Some((_, folder)) = alone(collections.folder) {
@@ -751,7 +751,7 @@ fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Acti
         let shown = home_relative(folder, collections.home);
         let response = open_this_row(ui, &this, &shown).on_hover_text(shown);
         if response.clicked() {
-            actions.push(Action::Open(folder.to_owned()));
+            actions.push(Asked::Open(folder.to_owned()));
         }
         return;
     }
@@ -801,12 +801,12 @@ struct Branch<'a> {
 impl Branch<'_> {
     /// Its row and, while it is open, its subfolders under it a level in. Until the library
     /// has listed them, a quiet "Reading…", and their ask, which the app sends once an open
-    /// ([`Action::Ask`]), so a folder left open is asked again after the folder is opened
+    /// ([`Asked::Ask`]), so a folder left open is asked again after the folder is opened
     /// again. Where they could not be listed, the reason and Try Again, its chevron kept: a
     /// share down a moment is not a folder with none. Open or closed as the person left it
     /// this run, else open for the root and closed for the others; a folder listed with no
     /// subfolders has no chevron. Chosen where it is the active folder.
-    fn show(self, ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Action>) {
+    fn show(self, ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Asked>) {
         let listed = collections.subfolders(self.path);
         let chosen = shown(collections.folder) == Some(self.path);
         let root = collections.root == Some(self.path);
@@ -836,9 +836,9 @@ impl Branch<'_> {
         }
         let toggle = on_chevron || (chevron.is_some() && ((left && open) || (right && !open)));
         if toggle {
-            actions.push(Action::ToggleTree(self.path.to_owned()));
+            actions.push(Asked::ToggleTree(self.path.to_owned()));
         } else if response.clicked() && !chosen {
-            actions.push(Action::Choose(self.path.to_owned()));
+            actions.push(Asked::Choose(self.path.to_owned()));
         }
         actions.extend(row_menu(ui, &response, self.name, self.path));
         if chevron != Some(true) {
@@ -848,13 +848,13 @@ impl Branch<'_> {
             Some(Inside::Listed(names)) => names,
             Some(Inside::Unreadable(why)) => {
                 if retry_row(ui, self.level + 1, why) {
-                    actions.push(Action::Retry(self.path.to_owned()));
+                    actions.push(Asked::Retry(self.path.to_owned()));
                 }
                 return;
             }
             None => {
                 reading_row(ui, self.level + 1);
-                actions.push(Action::Ask(self.path.to_owned()));
+                actions.push(Asked::Ask(self.path.to_owned()));
                 return;
             }
         };
@@ -975,7 +975,7 @@ fn open_this_row(ui: &mut egui::Ui, words: &str, shown: &str) -> egui::Response 
 /// alone on the surround, in its text colour, the ways in being File's, Collections' and
 /// the keys'; else a card with the heading, and under a folder that failed the two ways to
 /// open with their keys.
-pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) -> Vec<Action> {
+pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) -> Vec<Asked> {
     let t = theme(ui.ctx());
     let words = translator(ui.ctx());
     let ctx = ui.ctx().clone();
@@ -1039,8 +1039,8 @@ pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) 
             if buttons {
                 ui.add_space(t.spacing.s);
                 for (id, keys, action) in [
-                    ("action-open-folder", &keys.folder, Action::OpenFolder),
-                    ("action-open", &keys.files, Action::OpenFiles),
+                    ("action-open-folder", &keys.folder, Asked::OpenFolder),
+                    ("action-open", &keys.files, Asked::OpenFiles),
                 ] {
                     let words = tr(ui.ctx(), id);
                     let mut button = Button::new(&words).width(width - 2.0 * margin);

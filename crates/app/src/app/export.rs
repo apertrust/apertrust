@@ -131,11 +131,6 @@ impl App {
         self.ask_export(ctx, false);
     }
 
-    /// Exports the selected photos, else the photo open ([`selection::exported`]), with the
-    /// settings as they stand, asking the overwrite question first where On conflict calls
-    /// for it and holding the export through it: File › Export Again's, or the Export
-    /// tool's (`tool`), which then says it started once the export is sent. A photo open
-    /// for viewing only is left out, as the tool leaves it out; with none left, nothing.
     /// The places an export's variables read, `$(FOLDER.OPEN)` the folder the Browser shows.
     pub(crate) fn export_places(&self) -> Places {
         Places {
@@ -144,6 +139,11 @@ impl App {
         }
     }
 
+    /// Exports the selected photos, else the photo open ([`selection::exported`]), with the
+    /// settings as they stand, asking the overwrite question first where On conflict calls
+    /// for it and holding the export through it: File › Export Again's, or the Export
+    /// tool's (`tool`), which then says it started once the export is sent. A photo open
+    /// for viewing only is left out, as the tool leaves it out; with none left, nothing.
     fn ask_export(&mut self, ctx: &egui::Context, tool: bool) {
         let photos = selection::exported(&self.mirror).photos;
         if photos.is_empty() {

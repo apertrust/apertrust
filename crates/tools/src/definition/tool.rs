@@ -199,7 +199,7 @@ pub struct ProcessingDefinition {
 /// A fact another tool publishes, which an action reads ([`ActionEnd::reads`]; decision
 /// 107): the publishing tool's id and the fact's, one of its
 /// [`ProcessingDefinition::publishes`]. Named apart from the header tooltip's facts
-/// ([`crate::about::Fact`]).
+/// ([`crate::about::Line`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Published {
     pub tool: &'static str,

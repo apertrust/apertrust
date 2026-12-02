@@ -105,7 +105,7 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
     );
     // Pipeline order is the operations': each tool's first, among darktable's order.
     let places: Vec<_> = (lines.iter())
-        .map(|line| crate::layout::hidden_order(line.tool))
+        .map(|line| crate::workspaces::hidden_order(line.tool))
         .collect();
     assert!(places.is_sorted(), "{places:?}");
     // Nothing touched, nothing listed.
@@ -476,7 +476,7 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     let copied = Copied::new(&from, TOOLS, &copied_edit());
     assert_eq!(copied.from, from);
     let mut expected = vec!["exposure", "agx", "grain", "vignette"];
-    expected.sort_by_key(|id| crate::layout::hidden_order(id));
+    expected.sort_by_key(|id| crate::workspaces::hidden_order(id));
     assert_eq!(copied_ids(&copied), expected);
     for unsafe_to_copy in ["flip", "temperature", "rawprepare"] {
         assert!(

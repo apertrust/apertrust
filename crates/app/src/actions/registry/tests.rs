@@ -845,7 +845,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     let made = (tool_actions().into_iter())
         .chain(enable_actions())
         .chain(cursor_actions())
-        .chain(crate::layout::builtin_ids().map(made_for));
+        .chain(crate::workspaces::builtin_ids().map(made_for));
     let expected: Vec<String> = (ACTIONS.iter().map(shown))
         .chain(made.map(|action| shown(&action)))
         .collect();

@@ -41,7 +41,7 @@ fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'stat
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().shell.caption_buttons = true;
-    harness.state_mut().shell.workspace.files = layout::Files::new(files);
+    harness.state_mut().shell.workspace.files = workspaces::Files::new(files);
     harness.run();
     let undo = harness
         .get_by_role_and_label(Role::Button, "Undo")
@@ -63,7 +63,7 @@ fn written(
 ) -> Option<Vec<String>> {
     harness.state_mut().shell.workspace.files.flush();
     let files = folder.0.join("workspaces");
-    let (read, _) = layout::Workspace::open(Some(&files), layout::DEFAULT);
+    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::DEFAULT);
     read.keeps_toolbar().then(|| read.toolbar().to_vec())
 }
 
@@ -88,7 +88,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
         let action = registry().action(id).unwrap();
         assert!(!action.enabled(&state), "{} runs in the mode", id.0);
     }
-    let workspace = actions::workspace(layout::DEFAULT);
+    let workspace = actions::workspace(workspaces::DEFAULT);
     assert!(!registry().action(workspace).unwrap().enabled(&state));
     assert!(
         harness
@@ -290,7 +290,7 @@ fn the_customise_mode_is_photographed() {
                 bench.shell.caption_buttons = true;
                 bench.shell.caption_style = CaptionStyle::Linux;
             }
-            bench.shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+            bench.shell.workspace.files = workspaces::Files::new(folder.0.join("workspaces"));
             harness.run();
             let ctx = harness.ctx.clone();
             let state = harness.state().shell.state(&ctx, false, false);
@@ -402,7 +402,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().shell.caption_buttons = true;
-    harness.state_mut().shell.workspace.files = layout::Files::new(files.clone());
+    harness.state_mut().shell.workspace.files = workspaces::Files::new(files.clone());
     harness.run();
     let before = harness.state().shell.workspace.shown.toolbar().to_vec();
     // The customise menu, from the keys on the line, nothing selected.
@@ -458,7 +458,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     let table: toml::Table = text.parse().expect("TOML");
     assert!(table.get("toolbar").is_none(), "{text}");
     assert!(table.get("tabs").is_some(), "{text}");
-    let (read, _) = layout::Workspace::open(Some(&files), layout::DEFAULT);
+    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::DEFAULT);
     assert_eq!(read.toolbar(), before);
 }
 

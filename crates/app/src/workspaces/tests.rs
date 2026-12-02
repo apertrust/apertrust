@@ -88,7 +88,7 @@ const DEFAULT_PINNED: [(&str, &[&str]); 6] = [
 ];
 
 /// Collections' id.
-const COLLECTIONS: &str = crate::library::ID;
+const COLLECTIONS: &str = crate::collections::ID;
 /// The tools no built-in workspace places, so in every one's Hidden tab: the Info tool.
 const HIDDEN_BY_DEFAULT: [&str; 1] = [crate::info::ID];
 

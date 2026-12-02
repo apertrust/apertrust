@@ -85,7 +85,7 @@ pub fn photograph<S>(
 /// tool's Show in Folder, as the app carries them out (`App::utility_asked`).
 pub fn collections(
     requests: Vec<crate::tool_panel::utility::Request>,
-) -> Vec<crate::library::Action> {
+) -> Vec<crate::collections::Asked> {
     let collections = |request| match request {
         crate::tool_panel::utility::Request::Collections(action) => Some(action),
         _ => None,

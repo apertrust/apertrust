@@ -27,13 +27,13 @@ pub(super) const HISTORY: usize = 6;
 pub(super) const COLLECTIONS: usize = PHOTOS;
 
 /// Whether each of the Default workspace's tabs can be chosen, by place.
-pub(super) fn default_enabled() -> [bool; layout::MOST_TABS] {
-    layout::Workspace::builtin_default().enabled()
+pub(super) fn default_enabled() -> [bool; workspaces::MOST_TABS] {
+    workspaces::Workspace::builtin_default().enabled()
 }
 
 /// The tools the Default workspace's tab `tab` holds, pinned first.
 pub(super) fn default_tools(tab: usize) -> Vec<&'static str> {
-    let workspace = layout::Workspace::builtin_default();
+    let workspace = workspaces::Workspace::builtin_default();
     workspace
         .tab(tab)
         .map(|t| t.tools().collect())
@@ -157,7 +157,7 @@ pub(super) struct Editing {
     pub(super) shell: Shell,
     pub(super) mirror: Mirror,
     /// What the History section asked for, on the History tab.
-    pub(super) history: Vec<history::Action>,
+    pub(super) history: Vec<history::Pressed>,
     /// The commands it sent, where the test carries out its actions as the app does.
     pub(super) sent: Vec<Command>,
     /// What the sections asked to change of the edit, which [`App::change`] would send.
@@ -326,7 +326,7 @@ pub(super) fn essentials(folder: &crate::testing::settings::Folder, show_hidden:
         recents,
         ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix)
     };
-    let (workspace, _) = layout::Workspaces::builtin().open(layout::ESSENTIALS);
+    let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     shell.open_workspace(workspace);
     shell
 }
@@ -485,8 +485,8 @@ pub(super) fn run_frame(ctx: &egui::Context, input: egui::RawInput, f: impl FnMu
 /// The shell as `state.toml` keeping `tab` as the Default workspace's opens it.
 pub(super) fn opened_on(tab: &str) -> Shell {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    shell.recents.set_tab(layout::DEFAULT, tab);
-    shell.open_workspace(layout::Workspace::builtin_default());
+    shell.recents.set_tab(workspaces::DEFAULT, tab);
+    shell.open_workspace(workspaces::Workspace::builtin_default());
     shell
 }
 
@@ -499,7 +499,7 @@ pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
         ..Settings::default()
     };
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    shell.open_workspace(layout::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_default());
     shell.choose_tab(ADJUST);
     for tool in ["temperature", "grain"] {
         shell.workspace.sections.insert(tool.to_owned(), true);
@@ -566,7 +566,7 @@ pub(super) fn parts(
     restart: restart::Restart,
 ) -> Parts {
     let (keeper, _) = Keeper::nowhere();
-    let workspaces = layout::Workspaces::builtin();
+    let workspaces = workspaces::Workspaces::builtin();
     let (workspace, _) = workspaces.open(&settings.workspace);
     let (kept, _) = apertrust_base::log::Kept::scoped::<&str>(&[]).expect("a log");
     Parts {
@@ -979,7 +979,7 @@ pub(super) fn effects_tab(
 ) -> Harness<'static, ToolsPanel> {
     let mut harness = tools_panel(folder);
     let shell = &mut harness.state_mut().shell;
-    shell.workspace.files = layout::Files::new(folder.0.join("workspaces"));
+    shell.workspace.files = workspaces::Files::new(folder.0.join("workspaces"));
     let effects = shell.workspace.shown.position("effects").unwrap();
     shell.choose_tab(effects);
     harness.run();
@@ -1197,7 +1197,7 @@ pub(super) fn show_toolbar(
         list.join(", ")
     );
     std::fs::write(files.join("listed.toml"), own).expect("written");
-    let (workspaces, warnings) = layout::Workspaces::read(Some(&files));
+    let (workspaces, warnings) = workspaces::Workspaces::read(Some(&files));
     assert!(warnings.is_empty(), "{warnings:?}");
     let shell = &mut harness.state_mut().shell;
     shell.workspace.workspaces = workspaces;

@@ -21,7 +21,6 @@ use crate::menus::mac;
 use crate::testing::actions::registry;
 use crate::testing::menus::placed;
 
-#[cfg(target_os = "macos")]
 #[test]
 fn every_default_key_of_a_placed_item_is_a_key_equivalent() {
     // None is left without one on purpose yet.
@@ -39,7 +38,6 @@ fn every_default_key_of_a_placed_item_is_a_key_equivalent() {
     }
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn key_equivalents_carry_the_mac_s_modifiers_and_the_logical_key() {
     use muda::accelerator::{Key as Logical, Modifiers as Held};

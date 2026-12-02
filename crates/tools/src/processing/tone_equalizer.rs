@@ -50,7 +50,7 @@
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Tab,
     ToolDefinition, Track, Unit, Widget,
@@ -278,9 +278,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/toneequal.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::QuasiLinearRgb,
-        output: Fact::QuasiLinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::QuasiLinearRgb,
+        output: Line::QuasiLinearRgbSceneReferred,
     }),
     // src/iop/toneequal.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

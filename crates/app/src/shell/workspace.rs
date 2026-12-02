@@ -18,7 +18,7 @@
 //! and switching it, its tabs and the Hidden tab, Find Tool…, the moves of its sections and
 //! the live region that says where each went, the sections' and their groups' open state,
 //! and what the shell gives each section's header. The workspaces' files and layouts are
-//! [`crate::layout`]'s.
+//! [`crate::workspaces`]'s.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
@@ -33,8 +33,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, declaration, dialog_host, export, find, layout, library, menus,
-    pickers, tool_panel, zoom,
+    Shell, actions, cursors, declaration, dialog_host, export, find, menus, pickers, tool_panel,
+    workspaces, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -43,16 +43,16 @@ use crate::{
 /// went. Part of it is kept in settings.
 pub(crate) struct WorkspaceView {
     /// The workspaces read as the app started, which View › Workspace lists (decision 96).
-    pub(crate) workspaces: layout::Workspaces,
+    pub(crate) workspaces: workspaces::Workspaces,
     /// The workspace the Tools panel shows, its layout worked out as it was read
     /// (decision 96).
-    pub(crate) shown: layout::Workspace,
+    pub(crate) shown: workspaces::Workspace,
     /// The workspace settings keep, `workspace`, as read: one with no workspace stays
     /// until another is chosen.
     pub(crate) kept: String,
     /// The workspaces' files: each move written once the layout has stood still, at once
     /// on a switch and on exit (decision 96).
-    pub(crate) files: layout::Files,
+    pub(crate) files: workspaces::Files,
     /// The headers the last frame drew, by their tools: the one with the focus as an
     /// action runs is the one the layout's actions act on (decisions 83 and 96,
     /// [`Shell::focused_section`]).
@@ -126,13 +126,13 @@ impl WorkspaceView {
     /// The view as `settings` left it, showing the Default workspace as built, on the tab
     /// it opens on, until the app opens the one settings name ([`Shell::open_workspace`]).
     pub(crate) fn new(settings: &Settings) -> WorkspaceView {
-        let shown = layout::Workspace::builtin_default();
+        let shown = workspaces::Workspace::builtin_default();
         let panel_tab = shown.opening();
         WorkspaceView {
-            workspaces: layout::Workspaces::builtin(),
+            workspaces: workspaces::Workspaces::builtin(),
             shown,
             kept: settings.workspace.clone(),
-            files: layout::Files::nowhere(),
+            files: workspaces::Files::nowhere(),
             headers: Vec::new(),
             announced: String::new(),
             said: String::new(),
@@ -167,10 +167,10 @@ impl Shell {
     /// not there, as an older build's (darktable's `base`), or cannot be chosen yet
     /// (decision 38), with a warning: that id stays in `state.toml` until the user chooses
     /// a tab.
-    pub(crate) fn open_workspace(&mut self, workspace: layout::Workspace) {
+    pub(crate) fn open_workspace(&mut self, workspace: workspaces::Workspace) {
         let kept = self.recents.tab(&workspace.id);
         // The Hidden tab, last shown while Show Hidden Tools was on, opens again while it is.
-        let hidden = kept == Some(layout::HIDDEN);
+        let hidden = kept == Some(workspaces::HIDDEN);
         self.workspace.hidden_chosen = hidden && self.workspace.show_hidden;
         self.workspace.hidden_for_now = false;
         self.workspace.newer_warning = false;
@@ -368,18 +368,20 @@ impl Shell {
         let tab_id = |at: usize| self.workspace.shown.tab(at).map(|tab| tab.id.clone());
         let at = self.acting_tab(tool).and_then(tab_id);
         let change = match (change, at) {
-            (SectionMove::Pin, Some(tab)) if placing.pinned => layout::Move::Unpin { tool, tab },
-            (SectionMove::Pin, Some(tab)) => layout::Move::Pin { tool, tab },
-            (SectionMove::Up, Some(tab)) => layout::Move::Up { tool, tab },
-            (SectionMove::Down, Some(tab)) => layout::Move::Down { tool, tab },
+            (SectionMove::Pin, Some(tab)) if placing.pinned => {
+                workspaces::Move::Unpin { tool, tab }
+            }
+            (SectionMove::Pin, Some(tab)) => workspaces::Move::Pin { tool, tab },
+            (SectionMove::Up, Some(tab)) => workspaces::Move::Up { tool, tab },
+            (SectionMove::Down, Some(tab)) => workspaces::Move::Down { tool, tab },
             (SectionMove::ToTab(to), from) => match tab_id(to) {
-                Some(to) => layout::Move::ToTab { tool, from, to },
+                Some(to) => workspaces::Move::ToTab { tool, from, to },
                 None => return,
             },
-            (SectionMove::Hide, _) => layout::Move::Hide { tool },
+            (SectionMove::Hide, _) => workspaces::Move::Hide { tool },
             (SectionMove::Show, None) => {
                 match self.workspace.shown.show_in(tool).and_then(tab_id) {
-                    Some(to) => layout::Move::ToTab {
+                    Some(to) => workspaces::Move::ToTab {
                         tool,
                         from: None,
                         to,
@@ -409,7 +411,7 @@ impl Shell {
         }
         // Pinned or unpinned, its header is drawn in the other list, under another id: the
         // focus follows it there, as it follows a tool to another tab.
-        if let layout::Move::Pin { .. } | layout::Move::Unpin { .. } = change {
+        if let workspaces::Move::Pin { .. } | workspaces::Move::Unpin { .. } = change {
             self.workspace.focus_section = Some(tool);
         }
         self.workspace
@@ -472,8 +474,8 @@ impl Shell {
     /// tab, that tab's icon, or » where it is folded under it; hidden, the next header in
     /// the tab, else the one before, else the tab's own icon, or ⋮ where the tab, left
     /// empty, is drawn disabled (`TabBar::focus`).
-    fn focus_left(&mut self, change: &layout::Move, was: &[&'static str], at: usize) {
-        if let layout::Move::ToTab { to, .. } = change {
+    fn focus_left(&mut self, change: &workspaces::Move, was: &[&'static str], at: usize) {
+        if let workspaces::Move::ToTab { to, .. } = change {
             self.workspace.focus_tab = self.workspace.shown.position(to);
             return;
         }
@@ -491,7 +493,7 @@ impl Shell {
     /// 3 of 12 in Adjust", "Exposure pinned in Adjust", "Exposure moved to Raw", "Vignetting
     /// hidden", "Vignetting shown in Effects". Nothing for the Toolbar's list, which moves
     /// no tool.
-    fn announcement(&self, change: &layout::Move, ctx: &egui::Context) -> String {
+    fn announcement(&self, change: &workspaces::Move, ctx: &egui::Context) -> String {
         let words = translator(ctx);
         let tool = change.tool().unwrap_or_default();
         let mut args = apertrust_ui::i18n::Args::new();
@@ -502,22 +504,22 @@ impl Shell {
             None => id.to_owned(),
         };
         let message = match change {
-            layout::Move::Up { tab: id, .. } | layout::Move::Down { tab: id, .. } => {
+            workspaces::Move::Up { tab: id, .. } | workspaces::Move::Down { tab: id, .. } => {
                 let place = at(id).and_then(|at| self.workspace.shown.place(tool, at));
                 args.set("tab", tab(id));
                 args.set("at", place.map_or(0, |place| place.at));
                 args.set("of", place.map_or(0, |place| place.of));
                 "section-moved"
             }
-            layout::Move::Pin { tab: id, .. } => {
+            workspaces::Move::Pin { tab: id, .. } => {
                 args.set("tab", tab(id));
                 "section-pinned"
             }
-            layout::Move::Unpin { tab: id, .. } => {
+            workspaces::Move::Unpin { tab: id, .. } => {
                 args.set("tab", tab(id));
                 "section-unpinned"
             }
-            layout::Move::ToTab { from, to, .. } => {
+            workspaces::Move::ToTab { from, to, .. } => {
                 args.set("tab", tab(to));
                 if from.is_some() {
                     "section-moved-to"
@@ -525,8 +527,8 @@ impl Shell {
                     "section-shown"
                 }
             }
-            layout::Move::Hide { .. } => "section-hidden",
-            layout::Move::Toolbar(_) | layout::Move::ResetToolbar => return String::new(),
+            workspaces::Move::Hide { .. } => "section-hidden",
+            workspaces::Move::Toolbar(_) | workspaces::Move::ResetToolbar => return String::new(),
         };
         words.text_with(message, Some(&args))
     }
@@ -545,8 +547,8 @@ impl Shell {
             .map(|listed| menus::WorkspaceItem {
                 id: actions::workspace(&listed.id),
                 words: match listed.name() {
-                    layout::Title::Message(message) => tr.text(&message),
-                    layout::Title::Own(name) => name,
+                    workspaces::Title::Message(message) => tr.text(&message),
+                    workspaces::Title::Own(name) => name,
                 },
                 tip: tip.clone(),
             })
@@ -555,7 +557,7 @@ impl Shell {
 
     /// The tab shown, with its tools: the tools Find Tool… found while it is open, the
     /// Hidden tab while it is chosen.
-    pub(crate) fn shown_tab(&self) -> Option<&layout::Tab> {
+    pub(crate) fn shown_tab(&self) -> Option<&workspaces::Tab> {
         if let Some(search) = &self.workspace.find {
             return Some(search.found());
         }
@@ -582,7 +584,7 @@ impl Shell {
         self.workspace.hidden_chosen = true;
         if self.workspace.show_hidden {
             self.recents
-                .set_tab(&self.workspace.shown.id, layout::HIDDEN);
+                .set_tab(&self.workspace.shown.id, workspaces::HIDDEN);
             self.recents.save();
         }
     }
@@ -700,7 +702,7 @@ impl Shell {
     /// Shift-click on a header (`dt_iop_gui_set_expanded`): never a utility's, nor another
     /// tab's, and a section closed closes alone.
     fn open_section(&mut self, id: &str, open: bool, shift: bool) {
-        if open && self.workspace.single_tool != shift && layout::processing(id) {
+        if open && self.workspace.single_tool != shift && workspaces::processing(id) {
             let shown = self.shown_tab();
             let others: Vec<&'static str> = (apertrust_tools::TOOLS.iter())
                 .map(|tool| &tool.definition().tool)
@@ -768,7 +770,7 @@ impl Shell {
             None => self.choose_hidden(),
         }
         let others: Vec<&'static str> = (self.shown_tab().into_iter())
-            .flat_map(layout::Tab::tools)
+            .flat_map(workspaces::Tab::tools)
             .filter(|&id| id != tool)
             .filter(|id| declaration(id).is_some_and(|other| self.section_open(other)))
             .collect();
@@ -908,25 +910,6 @@ impl Shell {
         groups.insert(group.to_owned(), open);
     }
 
-    /// Whether Collections and its Folders are open, as the user left them.
-    pub(crate) fn collections_open(&self) -> library::Open {
-        library::Open {
-            collections: self.section_open(&library::declared().tool),
-            folders: self.group_open_or(library::ID, library::FOLDERS, library::FOLDERS_OPEN),
-        }
-    }
-
-    /// Opens or closes Collections, or its Folders, as Collections' header or the Folders'
-    /// row asked (`library::Action::Toggle`, `ToggleFolders`), for this run and the next.
-    pub(crate) fn toggle_collections(&mut self, folders: bool) {
-        let open = self.collections_open();
-        if folders {
-            self.set_group_open(library::ID, library::FOLDERS, !open.folders);
-        } else {
-            self.set_section_open(library::ID, !open.collections);
-        }
-    }
-
     /// The workspace shown's name in the interface's language.
     pub(crate) fn workspace_name(&self, ctx: &egui::Context) -> String {
         match self
@@ -937,8 +920,8 @@ impl Shell {
             .find(|w| w.id == self.workspace.shown.id)
         {
             Some(listed) => match listed.name() {
-                layout::Title::Message(message) => tr(ctx, &message),
-                layout::Title::Own(name) => name,
+                workspaces::Title::Message(message) => tr(ctx, &message),
+                workspaces::Title::Own(name) => name,
             },
             None => self.workspace.shown.id.clone(),
         }
@@ -969,7 +952,8 @@ impl Shell {
         let hidden = self
             .hidden_shown()
             .then(|| self.workspace.shown.hidden_tab());
-        let shown: Vec<&layout::Tab> = self.workspace.shown.tabs().iter().chain(hidden).collect();
+        let shown: Vec<&workspaces::Tab> =
+            self.workspace.shown.tabs().iter().chain(hidden).collect();
         let names: Vec<String> = shown.iter().map(|tab| tab_name(&ctx, tab)).collect();
         // The Hidden tab is chosen by its own action, after the twelve, and can always be
         // chosen, with nothing hidden saying so in its body.
@@ -1044,7 +1028,7 @@ impl Shell {
 
     /// Add Tool ▸ for the tab shown at `tab` ([`menus::add_tool`]), listing the tools it
     /// does not hold as the workspace has them, each with where it is: its tab's name, or
-    /// Hidden ([`layout::Workspace::addable`]); none for a tab that takes no tool.
+    /// Hidden ([`workspaces::Workspace::addable`]); none for a tab that takes no tool.
     fn add_tool_entry(&self, ctx: &egui::Context, tab: usize) -> Option<popup::Entry> {
         let words = translator(ctx);
         let hidden = tab_name(ctx, self.workspace.shown.hidden_tab());
@@ -1229,10 +1213,10 @@ impl Shell {
 
 /// The name `tab` shows, in the interface's language: a tab a build knows by its message,
 /// one of a person's own as its file writes it.
-fn tab_name(ctx: &egui::Context, tab: &layout::Tab) -> String {
+fn tab_name(ctx: &egui::Context, tab: &workspaces::Tab) -> String {
     match &tab.title {
-        layout::Title::Message(message) => tr(ctx, message),
-        layout::Title::Own(title) => title.clone(),
+        workspaces::Title::Message(message) => tr(ctx, message),
+        workspaces::Title::Own(title) => title.clone(),
     }
 }
 

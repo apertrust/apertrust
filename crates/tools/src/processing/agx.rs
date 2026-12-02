@@ -66,7 +66,7 @@ use apertrust_color::WorkingProfile;
 use apertrust_color::agx_curve::{Curve, CurveSettings, EPSILON};
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind,
     LineStart, Picker, PickerKind, ProcessingDefinition, Published, Range, Reset, Row, Slider,
@@ -692,9 +692,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/agx.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::NonLinearRgb,
-        output: Fact::LinearRgbDisplayReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::NonLinearRgb,
+        output: Line::LinearRgbDisplayReferred,
     }),
     // src/iop/agx.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

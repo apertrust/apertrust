@@ -17,22 +17,32 @@
 //! `Shell`'s methods, by concept (decision 119). The struct stays in `main.rs`, private to
 //! the crate root, which these child modules see; each holds one concept's `impl Shell`,
 //! its methods `pub(crate)` where another module calls them. A concept with many fields
-//! keeps them in a part of its own, a field of `Shell`, beside its methods: the
-//! workspace's in [`workspace::WorkspaceView`], Import's in [`tasks::ImportState`], the
-//! zoom's in [`zoom::ZoomView`], the Toolbar's customise mode in [`toolbar::CustomiseMode`],
-//! Collections' in [`recents::CollectionsView`], the cursors' in [`cursors::CursorsView`].
+//! keeps them in a part of its own, a field of `Shell`, beside its methods: the workspace's
+//! in [`WorkspaceView`], Import's in [`ImportState`], the zoom's in [`ZoomView`], the
+//! Toolbar's customise mode in [`CustomiseMode`], Collections' in [`CollectionsView`], the
+//! cursors' in [`CursorsView`]. The modules are private: the crate names each part, and
+//! what the shell asks of the app ([`Ask`]), from here, as `shell::ImportState`.
 
 mod asks;
-pub(crate) mod cursors;
+mod collections;
+mod cursors;
 mod history;
 mod menus;
 mod panels;
-pub(crate) mod recents;
+mod recents;
 mod scopes;
-pub(crate) mod tasks;
-pub(crate) mod toolbar;
+mod tasks;
+mod toolbar;
 mod window;
-pub(crate) mod workspace;
-pub(crate) mod zoom;
+mod workspace;
+mod zoom;
 
 pub(crate) use asks::Ask;
+pub(crate) use cursors::CursorsView;
+pub(crate) use recents::CollectionsView;
+pub(crate) use tasks::ImportState;
+pub(crate) use toolbar::CustomiseMode;
+pub(crate) use workspace::WorkspaceView;
+#[cfg(test)]
+pub(crate) use workspace::hidden_change;
+pub(crate) use zoom::ZoomView;

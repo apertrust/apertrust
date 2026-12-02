@@ -31,8 +31,8 @@ use crate::settings::Settings;
 use crate::tool_panel::utility::UtilityTool;
 use crate::tool_panel::{Change, Panels};
 use crate::{
-    App, Shell, alerts, controls_opening, dialog_host, export, find, history, info, layout,
-    library, metadata, scopes, selection, styles, tool_panel, view_only_words,
+    App, Shell, alerts, collections, controls_opening, dialog_host, export, find, history, info,
+    metadata, scopes, selection, styles, tool_panel, view_only_words, workspaces,
 };
 
 impl App {
@@ -70,7 +70,7 @@ impl App {
         ui.spacing_mut().item_spacing.y = 0.0;
         self.shell.announce(ui);
         let holds = |tool: &str| self.shell.shown_tab().is_some_and(|tab| tab.holds(tool));
-        let (collections, exporting) = (holds(library::ID), holds(export::ID));
+        let (collections, exporting) = (holds(collections::ID), holds(export::ID));
         let styling = holds(styles::tool::ID);
         // The styles are read as the tool first shows, and again after one is created,
         // copied, renamed or deleted, or the language changes: the built-ins whatever the
@@ -109,7 +109,7 @@ impl App {
         };
         let keys = self.shell.open_keys(ui.ctx());
         let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(ui.ctx())));
-        let mut library = library::Collections {
+        let mut library = collections::Collections {
             folder: &self.mirror.folder.folder,
             root: self.mirror.folder.root(),
             counts: self.mirror.folder.counts(),
@@ -282,7 +282,7 @@ pub(crate) struct EditTab {
     pub(crate) changes: Vec<Change>,
     /// History's list's: a tool opened, a step's menu and the rocker's toggle, which is in
     /// `changes` too.
-    pub(crate) history: Vec<history::Action>,
+    pub(crate) history: Vec<history::Pressed>,
     /// What the utilities' headers asked for beyond their own: History's toggle, and the
     /// registry actions ↺ and ⋯ run.
     pressed: Vec<tool_panel::header::Pressed>,
@@ -400,9 +400,9 @@ pub(crate) fn edit_tab(
 /// The History tab's rocker's toggles among `actions` (decision 115), each the change its
 /// tool's rocker makes, `Enable`, so [`App::change`] sends it, shows it at once and says it
 /// as it does the rocker's.
-fn rocker_toggles(actions: &[history::Action]) -> impl Iterator<Item = Change> + '_ {
+fn rocker_toggles(actions: &[history::Pressed]) -> impl Iterator<Item = Change> + '_ {
     actions.iter().filter_map(|action| match *action {
-        history::Action::Enable { tool, on } => Some(Change::Enable { tool, on }),
+        history::Pressed::Enable { tool, on } => Some(Change::Enable { tool, on }),
         _ => None,
     })
 }
@@ -446,7 +446,7 @@ fn let_go_of_input(ui: &egui::Ui, area: egui::Rect) {
 
 /// Whether `tab` holds History alone, which draws its header at the tab's top
 /// ([`history::tab`]), as the Default workspace's History tab does.
-pub(crate) fn history_alone(tab: &layout::Tab) -> bool {
+pub(crate) fn history_alone(tab: &workspaces::Tab) -> bool {
     only_history(&tab.pinned, &tab.order)
 }
 
@@ -487,7 +487,7 @@ type Body = (
     Vec<scopes::Change>,
     Vec<Change>,
     Vec<tool_panel::header::Pressed>,
-    Vec<history::Action>,
+    Vec<history::Pressed>,
 );
 
 /// Scrolls the section drawn last, from `top` to `ui`'s cursor, its header to the top of
@@ -654,7 +654,7 @@ fn panel_body(
                 centred_note(ui, &says, true);
             }
             Some(_) => {}
-            None if tab.id == layout::HIDDEN && tab.order.is_empty() => {
+            None if tab.id == workspaces::HIDDEN && tab.order.is_empty() => {
                 centred_note(ui, &tr(ui.ctx(), "tools-panel-no-hidden"), false);
             }
             None => {}

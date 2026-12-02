@@ -409,7 +409,7 @@ The Default workspace's tabs and their order are data, in `data/workspaces/defau
 effects = ["vignette", "grain", "soften"]
 ```
 
-`crates/app/src/layout/tests.rs` holds the file to the tabs' lists in that README.
+`crates/app/src/workspaces/tests.rs` holds the file to the tabs' lists in that README.
 
 ### 5.5 Actions and shortcuts
 

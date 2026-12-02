@@ -29,15 +29,15 @@
 //!    darktable's search matches its modules' names and aliases.
 //!
 //! Within each, processing tools in pipeline order, then utilities, as the Hidden tab lists
-//! them ([`layout::hidden_order`]).
+//! them ([`workspaces::hidden_order`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use apertrust_ui::i18n::fold;
 use apertrust_ui::{Locale, Translator};
 
-use crate::layout;
 use crate::tool_panel::title_message;
+use crate::workspaces;
 
 /// The title's attribute that holds a tool's other words.
 const SEARCH: &str = "search";
@@ -69,8 +69,8 @@ impl Index {
     /// The words of every tool, its name and `.search` in `words`' language.
     pub fn new(words: &Translator) -> Index {
         let english = Translator::new(Locale::EnGb);
-        let mut ids = layout::known();
-        ids.sort_by_key(|id| layout::hidden_order(id));
+        let mut ids = workspaces::known();
+        ids.sort_by_key(|id| workspaces::hidden_order(id));
         let tools = ids
             .into_iter()
             .map(|id| {
@@ -145,7 +145,7 @@ pub struct Search {
     /// their tab's: the tab's come back as they were.
     pub groups: BTreeMap<(String, String), bool>,
     index: Option<Index>,
-    found: layout::Tab,
+    found: workspaces::Tab,
 }
 
 /// The id of the tab of tools found, which no tab a workspace shows takes.
@@ -161,9 +161,9 @@ impl Search {
             opened: BTreeSet::new(),
             groups: BTreeMap::new(),
             index: None,
-            found: layout::Tab {
+            found: workspaces::Tab {
                 id: FOUND.to_owned(),
-                title: layout::Title::Own(String::new()),
+                title: workspaces::Title::Own(String::new()),
                 icon: apertrust_ui::Icon::Search,
                 pinned: Vec::new(),
                 order: Vec::new(),
@@ -183,7 +183,7 @@ impl Search {
     }
 
     /// The tools found, as a tab.
-    pub fn found(&self) -> &layout::Tab {
+    pub fn found(&self) -> &workspaces::Tab {
         &self.found
     }
 
@@ -211,7 +211,7 @@ mod tests {
     fn every_tool_has_other_words_in_every_language() {
         for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
             let words = Translator::new(locale);
-            for id in layout::known() {
+            for id in workspaces::known() {
                 let search = words.attribute(&title_message(id), SEARCH);
                 assert!(
                     search.is_some_and(|s| !s.trim().is_empty()),

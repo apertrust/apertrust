@@ -142,7 +142,7 @@ After decision 96's tab bar's menu (its step 5), in Phase 3 beside the floating 
 
 ## Consequences
 
-- **`crates/app`:** the layout model's second panel (`layout.rs`: `second_panel` read and written, each tab in one panel, the first time's tabs); the shell drawing a second panel with its own tab bar, ⋮, `PanelEdge` and region; the actions `second-tools-panel` and `tab-move-to-other-panel`, in View › Panels and the tab bar's menu; F6's order; the fold; their messages in British and American English, Ukrainian and Polish.
+- **`crates/app`:** the layout model's second panel (`workspaces.rs`: `second_panel` read and written, each tab in one panel, the first time's tabs); the shell drawing a second panel with its own tab bar, ⋮, `PanelEdge` and region; the actions `second-tools-panel` and `tab-move-to-other-panel`, in View › Panels and the tab bar's menu; F6's order; the fold; their messages in British and American English, Ukrainian and Polish.
 - **`data/settings.schema.toml`:** `tools_panel.second_width`. **`state.toml`:** `[second_tab]`. **`data/workspaces/`:** no change; Default and Essentials ship with it off.
 - **Decision 96**'s workspace gains `second_panel`; **decision 95** names the second Tools panel; **decision 83**'s floating panels lie over neither Tools panel, F6 visiting them after both.
 - **Docs:** [gui.md](../gui.md#the-second-tools-panel) describes it, with the shell's names and regions, View › Panels, the tab bar's menu, workspaces, the positions, F6, narrow windows and Touch mode; [settings.md](../settings.md) the width and `[second_tab]`; the roadmap's Phase 3 its steps.

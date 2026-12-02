@@ -102,7 +102,7 @@ pub fn placeable(
             offered(
                 registry,
                 id,
-                &format!("tool-{id}-{}", item.action),
+                actions::tool_action(id, item.action).0,
                 item,
                 button,
             )
@@ -269,7 +269,7 @@ mod tests {
         let processing = tools().into_iter().flat_map(|tool| {
             let id = tool.tool.id;
             let items = tool.tool.toolbar.iter();
-            items.map(move |item| (id, format!("tool-{id}-{}", item.action), item))
+            items.map(move |item| (id, actions::tool_action(id, item.action).0.to_owned(), item))
         });
         let utilities = UTILITIES.iter().flat_map(|utility| {
             let id = utility.tool.id;

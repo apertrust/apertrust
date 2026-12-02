@@ -128,7 +128,7 @@ pub struct Line {
 }
 
 /// The tools of `states` the edit touches ([`touches`]), among `tools`, in pipeline order
-/// (`layout::hidden_order`), each titled in `words` and checked where its `in_styles` is.
+/// (`workspaces::hidden_order`), each titled in `words` and checked where its `in_styles` is.
 pub fn lines(tools: &[&dyn ProcessingTool], states: &[ToolState], words: &Translator) -> Vec<Line> {
     let mut lines: Vec<Line> = (states.iter().filter(|state| touches(tools, state)))
         .filter_map(|state| {
@@ -144,7 +144,7 @@ pub fn lines(tools: &[&dyn ProcessingTool], states: &[ToolState], words: &Transl
             })
         })
         .collect();
-    lines.sort_by_key(|line| crate::layout::hidden_order(line.tool));
+    lines.sort_by_key(|line| crate::workspaces::hidden_order(line.tool));
     lines
 }
 
@@ -264,7 +264,7 @@ impl Copied {
             .filter(|state| touches(tools, state) && copy_safe(tools, state.tool))
             .map(|state| state.tool)
             .collect();
-        ids.sort_by_key(|id| crate::layout::hidden_order(id));
+        ids.sort_by_key(|id| crate::workspaces::hidden_order(id));
         let listed = tool::listed(&unnamed(tools, states, &ids), tools);
         Copied {
             from: from.to_owned(),

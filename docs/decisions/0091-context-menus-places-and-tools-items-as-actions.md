@@ -118,7 +118,7 @@ Discard History… is in no context menu: it stays in Edit and History's ⋯ ([0
   - the generated `tool-<tool>-<action>` actions (`actions::tool_actions`), run through `Intent::ToolAction` and `tool_action`;
   - `menus::Place` with `Surround`, the surround's menu built by `menus::context` too;
   - `Target`, `menus::APP_ITEMS` and `menus::context(place, target)`;
-  - the photo's right-click menu (`central_menu`), a picker on taking the right-click first, and a thumbnail's from the Browser's cell (`CellMenu`), both through `context_popup`, with its two behaviours while a menu is open;
+  - the photo's right-click menu (`viewer_menu`), a picker on taking the right-click first, and a thumbnail's from the Browser's cell (`CellMenu`), both through `context_popup`, with its two behaviours while a menu is open;
 - the items: History's Reset in both menus, and Orientation ▸ on the photo, after Background ▸, the first submenu a tool adds;
 - the tests: the limits and the section rules, the menus' size, a repeated `(section, order)` in one menu, Background ▸ equal to View › Background, every item reachable elsewhere, the photo's and a thumbnail's menus as they read, and the generated actions' ids, words, availability and keys.
 
@@ -145,7 +145,7 @@ Discard History… is in no context menu: it stays in Edit and History's ⋯ ([0
   - the generated tool actions in `actions.rs`, found by every lookup by id;
   - `menus::Place` and `Target`;
   - `menus::context(place, target)` for every context menu, the surround's included;
-  - the photo's right-click in `main.rs`, and a thumbnail's from the Browser;
+  - the photo's right-click in `viewer.rs`, and a thumbnail's from the Browser (`app/browser.rs`);
   - the app's own items as `MenuItem`s, `menus::APP_ITEMS`;
   - tests of the limits, of the menu's size, of a repeated `(section, order)` in one menu, of Background ▸ against View › Background, and of every item being reachable elsewhere.
 - `apertrust-ui`: the Browser reports a cell's right-click and its menu keys, with the cell (`BrowserOutput::menu`), and its empty area's right-click, and the menu keys on the browser bar's Sort or Zoom, as its own menu (`BrowserOutput::space_menu`). It still holds no tool types.

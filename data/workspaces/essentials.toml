@@ -3,7 +3,7 @@
 # other tool is in no tab, so hidden: a workspace decides only what is shown, and a hidden
 # tool is still processed.
 # The app embeds this file and reads it as it reads a person's own
-# (crates/app/src/layout.rs). A person's changed copy is
+# (crates/app/src/workspaces.rs). A person's changed copy is
 # <user data>/workspaces/essentials.toml, in the same format.
 #
 # A built-in tab names no title: its title is the message tab-<id>, so its words follow

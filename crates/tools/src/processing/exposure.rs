@@ -54,7 +54,7 @@ use apertrust_color::{
 };
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Computed, Control, ControlKind, CursorDef, CursorGroup, End, Picker, PickerKind,
     ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor,
@@ -307,9 +307,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/exposure.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
-        input: Fact::LinearRgbSceneReferred,
-        process: Fact::LinearRgb,
-        output: Fact::LinearRgbSceneReferred,
+        input: Line::LinearRgbSceneReferred,
+        process: Line::LinearRgb,
+        output: Line::LinearRgbSceneReferred,
     }),
     // src/iop/exposure.c's flags: neither `IOP_FLAGS_UNSAFE_COPY` nor `_INCLUDE_IN_STYLES`.
     copy_safe: true,

@@ -43,8 +43,8 @@ use crate::testing::platform::Standing;
 use crate::testing::session::Recorded;
 use crate::tool_panel::Change;
 use crate::viewer::{
-    area_size, central_menu, central_words, marks_opacity, paint_picture, pan_photo, photo_layers,
-    photo_point, photo_room, photo_view_words, picture_shows, place_photo, view_rendering,
+    area_size, marks_opacity, paint_picture, pan_photo, photo_layers, photo_point, photo_room,
+    photo_view_words, picture_shows, place_photo, view_rendering, viewer_menu, viewer_words,
     whole_photo, zoom_live_region, zoom_photo, zoomed_whole,
 };
 use crate::window::window_shadow;

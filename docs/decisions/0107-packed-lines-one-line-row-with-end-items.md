@@ -46,7 +46,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 
    The first is Exposure's `effective_exposure`: its exposure, less the camera's bias where Compensate camera exposure is on, plus the held-back exposure where Highlight preservation mode is on, in Automatic mode too, where darktable's value is the stored one, cached before its automatic exposure is worked out. That is darktable's `dt_dev_exposure_get_effective_exposure` (`src/develop/develop.c:3387`, through Exposure's proxy, `src/iop/exposure.c:1328-1335`, cached in `commit_params`, `:604-634`). AgX's Read exposure sets the range from it (`agx.c:1042-1052`).
 
-   The type is `Published`, kept apart from the header tooltip's `Fact` and the events' facts ([0059](0059-one-event-system.md)).
+   The type is `Published`, kept apart from the header tooltip's `about::Line` and the events' facts ([0059](0059-one-event-system.md)).
 4. **`Compute` is shaped like a pick.**
    - The session asks the tool's operation for a named result on the current render, as `Operation::computed` gives a computed value ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)).
    - The tool's pure `apply` turns the result and the tool's values into the controls it writes, one change and one history step, as a pick's reading is applied.

@@ -179,7 +179,7 @@ fn everything() -> Settings {
             stars: ["Maybe", "Fine", "Print candidates", "Keepers", "Portfolio"].map(str::to_owned),
             labels: ["Urgent", "Waiting", "Done", "Sky", "Sent to client"].map(str::to_owned),
         },
-        sheet_column: 512.0,
+        import_column: 512.0,
         import_window: WindowPlace {
             position: None,
             size: Some([1100.0, 700.0]),
@@ -354,7 +354,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             style_mode: StyleMode::Append,
             // No notes until the person gives them.
             rating_notes: RatingNotes::default(),
-            sheet_column: 440.0,
+            import_column: 440.0,
             import_window: WindowPlace::default(),
             import_opens: ImportWindow::Separate,
             card_connected: CardConnected::Mark,
@@ -369,7 +369,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
         Theme::builtin(Builtin::Dark).sizes.tools_panel
     );
     // The workspace shown where none is kept, or the one kept is none.
-    assert_eq!(WORKSPACE.default(), crate::layout::DEFAULT);
+    assert_eq!(WORKSPACE.default(), crate::workspaces::DEFAULT);
     assert!(EDIT_SECTIONS.default().is_empty());
     assert!(EDIT_GROUPS.default().is_empty());
     assert!(KEYS.default().is_empty());

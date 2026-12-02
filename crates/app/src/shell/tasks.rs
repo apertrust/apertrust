@@ -30,7 +30,7 @@ use eframe::egui;
 
 use super::Ask;
 use crate::settings::{self, Settings};
-use crate::{Shell, dialog_host, export, import, jobs, library, task};
+use crate::{Shell, collections, dialog_host, export, import, jobs, task};
 
 /// Import's state as the shell keeps it (decisions 85, 113 and 114): where its window
 /// opens and how it was left, its settings, the card in and what the app does as one
@@ -75,7 +75,7 @@ impl ImportState {
     pub(crate) fn new(settings: &Settings) -> ImportState {
         ImportState {
             opens: settings.import_opens,
-            column: settings.sheet_column,
+            column: settings.import_column,
             window: settings.import_window,
             settings: settings.import.clone(),
             given: Vec::new(),
@@ -112,10 +112,10 @@ impl Shell {
             .map(|recent| import::tool::Recent {
                 path: recent.path.to_owned(),
                 failed: match recent.missing {
-                    Some(library::Missing::Failed(why)) => Some(why.to_owned()),
+                    Some(collections::Missing::Failed(why)) => Some(why.to_owned()),
                     _ => None,
                 },
-                gone: recent.missing == Some(library::Missing::Gone),
+                gone: recent.missing == Some(collections::Missing::Gone),
             })
             .collect();
         let marked = self
@@ -164,7 +164,7 @@ impl Shell {
         task::Place {
             column: self.import.column,
             at_start: self.panel_position.at_start(),
-            order: self.sheet_order,
+            order: self.button_order,
         }
     }
 

@@ -20,7 +20,7 @@
 //!
 //! - **[`UtilityTool`]** is what a utility does: its page's custom rows, each drawn by its
 //!   [`UtilityTool::body`] with the row's widget, its own ↺, where its declaration says
-//!   so, and its presets' pull-down, where it has presets ([`UtilityTool::presets`]). Its egui code stays in its module (`history`, `scopes`, `library` for
+//!   so, and its presets' pull-down, where it has presets ([`UtilityTool::presets`]). Its egui code stays in its module (`history`, `scopes`, `collections` for
 //!   Collections).
 //! - **One [`Context`] for every utility:** the mirror, the settings, the words and the
 //!   frame's commands for the session.

@@ -197,7 +197,7 @@ fn collections_s_clear_menu_clears_the_recents_open_recent_shows() {
     assert_eq!(shell.show_recents(&ctx).len(), 2);
     let clear = registry().action(ActionId::CLEAR_RECENT).expect("declared");
     assert!(clear.enabled(&shell.state(&ctx, false, false)));
-    // `library::Action::ClearRecents`, carried out.
+    // `collections::Asked::ClearRecents`, carried out.
     shell.show_recents(&ctx);
     let state = shell.state(&ctx, false, false);
     assert_eq!(shell.run(ActionId::CLEAR_RECENT, &state, &ctx, &[]), None);
@@ -235,7 +235,7 @@ fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
     let rows = shell.recent_folders();
     assert_eq!(
         rows[0].missing,
-        Some(library::Missing::Failed("No such folder"))
+        Some(collections::Missing::Failed("No such folder"))
     );
     let gone = Path::new("/photos/Gone");
     shell.recents.mark(recents::OpenKind::Folder, gone, false);

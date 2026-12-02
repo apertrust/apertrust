@@ -34,7 +34,7 @@
 
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
@@ -87,9 +87,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/soften.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::Creative,
-        input: Fact::LinearRgbDisplayReferred,
-        process: Fact::LinearRgb,
-        output: Fact::LinearRgbDisplayReferred,
+        input: Line::LinearRgbDisplayReferred,
+        process: Line::LinearRgb,
+        output: Line::LinearRgbDisplayReferred,
     }),
     // src/iop/soften.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
     copy_safe: true,

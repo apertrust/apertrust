@@ -38,7 +38,7 @@ use apertrust_color::WorkingProfile;
 use apertrust_color::curve::{self, Interpolation, Knot};
 use apertrust_plugin::{ImageContext, Value};
 
-use crate::about::{Fact, Facts, Purpose};
+use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, MAX_POINTS, ProcessingDefinition, Reset, Row, Tab,
     ToolDefinition, Widget,
@@ -160,9 +160,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // darktable's `description()` in src/iop/rgbcurve.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
-        input: Fact::LinearRgbDisplayReferred,
-        process: Fact::NonLinearRgb,
-        output: Fact::LinearRgbDisplayReferred,
+        input: Line::LinearRgbDisplayReferred,
+        process: Line::NonLinearRgb,
+        output: Line::LinearRgbDisplayReferred,
     }),
     // src/iop/tonecurve.c's flags: neither `IOP_FLAGS_UNSAFE_COPY` nor `_INCLUDE_IN_STYLES`.
     copy_safe: true,

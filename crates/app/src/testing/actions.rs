@@ -95,7 +95,7 @@ pub(crate) fn everything() -> State {
         customising: false,
         toolbar_place: None,
         panel_tab: 0,
-        workspace: workspace(crate::layout::DEFAULT),
+        workspace: workspace(crate::workspaces::DEFAULT),
         workspace_given: false,
         panel_position: ToolsPanelPosition::Right,
         panel_position_given: false,

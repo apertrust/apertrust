@@ -53,15 +53,15 @@
 //!   columns, then its note, who made it and when apart, on the local clock in the
 //!   interface's language; a group's, its steps' rows under each tool's title; a
 //!   default step's who and when alone;
-//! - a click on a step goes to it (`Command::GoTo`, [`Action::GoTo`] from the list), a
+//! - a click on a step goes to it (`Command::GoTo`, [`Pressed::GoTo`] from the list), a
 //!   default step among them, on a
 //!   group's line, the Defaults' among them, to its last step, and on Original to
 //!   Original, but on where the end is, which changes nothing, as darktable's click on its
-//!   active item; Shift-click on a step opens its tool's section ([`Action::Open`]), as
+//!   active item; Shift-click on a step opens its tool's section ([`Pressed::Open`]), as
 //!   darktable's Shift-click focuses it;
 //! - a step's menu (decision 91), the app's own, by a right-click, Control-click on the
 //!   Mac, Shift+F10, the Menu key or a screen reader's ShowContextMenu on its line
-//!   ([`Action::Menu`]): Go to Step, Show Tool, Compress up to Here and Truncate after
+//!   ([`Pressed::Menu`]): Go to Step, Show Tool, Compress up to Here and Truncate after
 //!   Here, which the shell opens and runs on the step (`menus::Place::Step`,
 //!   [`stepping`]);
 //! - the keys, a tree's: ↑ and ↓ move between the lines, → opens a group, or goes into
@@ -85,7 +85,7 @@
 //! - the rocker at the end of a step's line of a tool that is not always on, switched or on
 //!   by default, under the pointer or with the focus, none at rest (decision 115): the
 //!   header rocker's second control, the same `Rocker`, On or Off as the tool renders, a
-//!   click, Space or Enter turning it on or off as the header's does ([`Action::Enable`],
+//!   click, Space or Enter turning it on or off as the header's does ([`Pressed::Enable`],
 //!   `Command::Enable`), the tool's name struck through on its lines while it is off; none
 //!   on a step of an always-on tool, nor on one after the history's end.
 //!
@@ -111,7 +111,7 @@ use eframe::egui::{self, FontId, Key, Modifiers, Role, Sense, UiBuilder, WidgetI
 
 use crate::actions::{ActionId, Stepping};
 use crate::menus::Steps;
-use crate::tool_panel::header::{Applied, Head, Pressed};
+use crate::tool_panel::header::{self, Applied, Head};
 use crate::tool_panel::utility::{Asked, Context, UtilityTool};
 
 /// The section's id, by which settings keep whether it is open.
@@ -122,7 +122,7 @@ const SEPARATOR: &str = " · ";
 
 /// What the user did in the section's list this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Action {
+pub enum Pressed {
     /// Go to a step, or to Original with `None`: `Command::GoTo`, which History's body sends
     /// ([`HistoryTool`]).
     GoTo(Option<StepId>),
@@ -480,16 +480,16 @@ impl Line {
 
     /// What a click on it asks for, Shift held or not, where the photo takes edits
     /// (`editable`).
-    fn clicked(&self, shift: bool, editable: bool) -> Option<Action> {
+    fn clicked(&self, shift: bool, editable: bool) -> Option<Pressed> {
         match self.place {
-            Place::Step { .. } if shift => self.tool.map(Action::Open),
+            Place::Step { .. } if shift => self.tool.map(Pressed::Open),
             _ if shift => None,
             // The end where it is changes nothing, as darktable's click on its active item.
             _ if self.there() || !editable => None,
-            Place::Step { id, .. } => Some(Action::GoTo(Some(id))),
+            Place::Step { id, .. } => Some(Pressed::GoTo(Some(id))),
             // A group's line goes to its last step, as Undo and Redo move a batch whole.
-            Place::Batch { last_id, .. } => Some(Action::GoTo(Some(last_id))),
-            Place::Original { .. } => Some(Action::GoTo(None)),
+            Place::Batch { last_id, .. } => Some(Pressed::GoTo(Some(last_id))),
+            Place::Original { .. } => Some(Pressed::GoTo(None)),
         }
     }
 }
@@ -933,16 +933,16 @@ pub struct HistoryTool {
 }
 
 impl UtilityTool for HistoryTool {
-    type Action = Action;
+    type Action = Pressed;
 
     fn definition(&self) -> &'static UtilityDefinition {
         declared()
     }
 
     /// Drawn apart, by `panel_body` or [`tab`], which take its actions themselves.
-    fn rows_asked(&mut self, _actions: Vec<Action>, _out: &mut Asked) {}
+    fn rows_asked(&mut self, _actions: Vec<Pressed>, _out: &mut Asked) {}
 
-    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Action> {
+    fn body(&mut self, widget: Widget, ui: &mut egui::Ui, cx: &mut Context<'_>) -> Vec<Pressed> {
         if widget != Widget::History {
             return Vec::new();
         }
@@ -965,8 +965,8 @@ impl UtilityTool for HistoryTool {
         let mut actions = Vec::new();
         for action in asked {
             match action {
-                Action::GoTo(step) if takes => cx.commands.push(Command::GoTo { step }),
-                Action::GoTo(_) | Action::Enable { .. } if !takes => {}
+                Pressed::GoTo(step) if takes => cx.commands.push(Command::GoTo { step }),
+                Pressed::GoTo(_) | Pressed::Enable { .. } if !takes => {}
                 other => actions.push(other),
             }
         }
@@ -988,7 +988,7 @@ pub fn tab<R: Default>(
     resettable: bool,
     page: impl FnOnce(&mut egui::Ui) -> R,
     below: impl FnOnce(&mut egui::Ui),
-) -> (Vec<Pressed>, R) {
+) -> (Vec<header::Pressed>, R) {
     let open = head.open;
     let (mut pressed, mut asked) = (Vec::new(), R::default());
     PanelBody::new()
@@ -1016,7 +1016,7 @@ fn list(
     editable: bool,
     today: i32,
     follows: bool,
-) -> Vec<Action> {
+) -> Vec<Pressed> {
     let words = translator(ui.ctx());
     let listed = kept(ui.ctx(), history, tools, &words, today);
     let base = ui.make_persistent_id("history lines");
@@ -1147,7 +1147,7 @@ struct Pass<'a> {
     toggleable: &'a [(&'static str, Applied)],
     /// Whether the end moved, to be scrolled into sight.
     moved: bool,
-    actions: Vec<Action>,
+    actions: Vec<Pressed>,
     /// The groups to open or close.
     toggled: Vec<LineKey>,
 }
@@ -1480,9 +1480,9 @@ const UNDONE_MARK: f32 = 20.0;
 /// What a line's click asked for.
 struct Clicked {
     response: egui::Response,
-    action: Option<Action>,
-    /// A step's menu asked for ([`Action::Menu`]).
-    menu: Option<Action>,
+    action: Option<Pressed>,
+    /// A step's menu asked for ([`Pressed::Menu`]).
+    menu: Option<Pressed>,
     /// A group's chevron was clicked: open or close it.
     toggle: bool,
 }
@@ -1734,7 +1734,7 @@ fn line_row(
     };
     // A click on the rocker, or Space or Enter on it, turns its tool on or off, as the
     // header's does; while the photo takes no edits it shows the state alone.
-    let toggled = |(tool, applied): (&'static str, Applied)| Action::Enable {
+    let toggled = |(tool, applied): (&'static str, Applied)| Pressed::Enable {
         tool,
         on: applied.form() != RockerForm::On,
     };
@@ -1812,7 +1812,7 @@ fn step_menu(
     response: &egui::Response,
     rocker: Option<&egui::Response>,
     line: &Line,
-) -> Option<Action> {
+) -> Option<Pressed> {
     let Place::Step { id, number, .. } = line.place else {
         return None;
     };
@@ -1823,7 +1823,7 @@ fn step_menu(
         None if clicked.is_some() || keys => response.rect.left_bottom(),
         None => return None,
     };
-    Some(Action::Menu(StepMenu {
+    Some(Pressed::Menu(StepMenu {
         step: id,
         number,
         tool: line.tool,

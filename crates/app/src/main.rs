@@ -14,13 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `apertrust`: the desktop editor. For now it is the shell (`docs/gui.md`, The shell)
-//! with one raw in Edit: the Toolbar, the Tools panel, the viewer bar and the Browser,
-//! and in the Tools panel's tabs, darktable's module groups, the tools' sections, each
-//! drawn from its definition (`tool_panel`), under the Scopes section every editing tab pins
-//! (`scopes`). Its buttons and keys run the actions declared in `actions`. File › Open
-//! Image… opens another raw in its place, chosen in the platform's open dialog
-//! (`dialogs`).
+//! `apertrust`: the desktop editor, the shell (`docs/gui.md`, The shell): the Toolbar, the
+//! Tools panel, the Viewer with its viewer bar, and the Browser. A folder opened as a way
+//! in, by File › Open Folder…, Collections or a drop, shows its photos in the Browser, the
+//! active one in the Viewer; File › Open… opens raws alone, chosen in the platform's open
+//! dialog (`dialogs`). The Tools panel shows the workspace's tabs (`workspaces`), each
+//! tool's section drawn from its definition (`tool_panel`), Scopes pinned over the editing
+//! tabs (`scopes`). Its buttons and keys run the actions declared in `actions`. `App` and
+//! `Shell` stay here with the frame and the start; their methods are in `app/` and `shell/`
+//! by concept (decision 119).
 //!
 //! The engine runs on its own thread, on the window's own wgpu device (decision 17):
 //! the app sends it [`Command`]s, mirrors what its events report, and draws its latest
@@ -55,6 +57,7 @@ mod actions;
 mod alerts;
 mod app;
 mod batch_notice;
+mod collections;
 mod cursors;
 mod customise;
 mod dialog_host;
@@ -75,8 +78,6 @@ mod info;
 mod instance;
 mod jobs;
 mod launch;
-mod layout;
-mod library;
 mod log_window;
 mod menus;
 mod metadata;
@@ -112,6 +113,7 @@ mod tree_row;
 mod viewer;
 mod viewport;
 mod window;
+mod workspaces;
 mod zoom;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -304,7 +306,7 @@ fn main() -> eframe::Result {
                 tracing::warn!(target: "settings", "{}: {warning}", file.display());
             }
             // The tab an earlier build kept in settings, as the Default workspace's.
-            recents.move_tab(layout::DEFAULT, || keeper.old_tab());
+            recents.move_tab(workspaces::DEFAULT, || keeper.old_tab());
             recents
         }
         None => Recents::nowhere(),
@@ -313,7 +315,7 @@ fn main() -> eframe::Result {
     // is, before the keys settings keep are loaded, and the one settings name, its layout
     // worked out (decision 96).
     let folder = folders.as_ref().map(Folders::workspaces);
-    let (workspaces, mut warnings) = layout::Workspaces::read(folder.as_deref());
+    let (workspaces, mut warnings) = workspaces::Workspaces::read(folder.as_deref());
     let (workspace, opened) = workspaces.open(&settings.workspace);
     warnings.extend(opened);
     for warning in warnings {
@@ -520,7 +522,7 @@ fn system_locale() -> Locale {
 
 // Each tab a workspace shows has its action, which its click, its key and Tools Panel Tab's
 // item run: a tab with none could not be chosen.
-const _: () = assert!(ActionId::PANEL_TABS.len() == layout::MOST_TABS);
+const _: () = assert!(ActionId::PANEL_TABS.len() == workspaces::MOST_TABS);
 
 /// The widths the Tools panel can be dragged to, in points, as the settings schema has
 /// them: down to 240 and up to 600; it opens at the theme's 320.
@@ -773,19 +775,19 @@ struct Shell {
     presets: presets::Presets,
     /// The workspace as the Tools panel shows it, its tabs, Find Tool… and its sections
     /// (decision 96).
-    workspace: shell::workspace::WorkspaceView,
+    workspace: shell::WorkspaceView,
     /// The Toolbar's customise mode: its draft while it is on, and where its menu adds
     /// (decision 92).
-    customising: shell::toolbar::CustomiseMode,
+    customising: shell::CustomiseMode,
     /// The task open inside the main window, one at a time (decision 114;
     /// [`Shell::show_inside`]): while it is, the shell's state holds the main window as a
     /// modal dialog would.
     inside: Option<task::Inside>,
     /// Import's state: its settings and window, the card in and what it does, and the
     /// photos its imports landed (decision 85).
-    import: shell::tasks::ImportState,
+    import: shell::ImportState,
     /// The order of a task's footer buttons on this desktop, read once at start.
-    sheet_order: ButtonOrder,
+    button_order: ButtonOrder,
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
     /// positions are disabled, saying why, as the settings store refuses the change.
     panel_position_given: bool,
@@ -804,7 +806,7 @@ struct Shell {
     proof_margin: bool,
     /// The photo's zoom, the room it was given and the gesture under way, and what its
     /// live region says (`docs/gui.md`, The zoom).
-    zoom: shell::zoom::ZoomView,
+    zoom: shell::ZoomView,
     /// The Viewer's margins, from the settings (`[viewer]`).
     viewer: settings::Viewer,
     /// What actions and widgets asked the app for since it last took them, each kind once,
@@ -823,7 +825,7 @@ struct Shell {
     recents: Recents,
     /// Collections' state for the run: whether it was shown, its tree's folders opened or
     /// closed, and the recent folders that could not be opened.
-    collections: shell::recents::CollectionsView,
+    collections: shell::CollectionsView,
     /// Whether the photos references were measured on are still there (decision 88).
     references: pickers::ReferencePhotos,
     /// The Export tool's settings, as it left them (`export.*`): what settings keep, the
@@ -898,7 +900,7 @@ struct Shell {
     /// Each action's keys: the platform's defaults, with the user's from settings.
     keymap: Keymap,
     /// The cursor chosen and whether a pick can be made on the photo now (decision 104).
-    cursors: shell::cursors::CursorsView,
+    cursors: shell::CursorsView,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -923,7 +925,7 @@ impl Shell {
     /// tests make it.
     #[cfg(test)]
     fn new(settings: &Settings, system: Locale, os: OperatingSystem) -> Shell {
-        Shell::listing(settings, system, os, layout::Workspaces::builtin())
+        Shell::listing(settings, system, os, workspaces::Workspaces::builtin())
     }
 
     /// The registry's actions with the keymap's keys, lent together to what shows or reads
@@ -945,7 +947,7 @@ impl Shell {
         settings: &Settings,
         system: Locale,
         os: OperatingSystem,
-        workspaces: layout::Workspaces,
+        workspaces: workspaces::Workspaces,
     ) -> Shell {
         let mut registry = actions::Registry::new();
         for listed in workspaces.listed() {
@@ -962,14 +964,14 @@ impl Shell {
         Shell {
             view: View::Edit,
             presets: presets::Presets::default(),
-            workspace: shell::workspace::WorkspaceView {
+            workspace: shell::WorkspaceView {
                 workspaces,
-                ..shell::workspace::WorkspaceView::new(settings)
+                ..shell::WorkspaceView::new(settings)
             },
-            customising: shell::toolbar::CustomiseMode::default(),
+            customising: shell::CustomiseMode::default(),
             inside: None,
-            import: shell::tasks::ImportState::new(settings),
-            sheet_order: task::order(linux_desktop().as_deref()),
+            import: shell::ImportState::new(settings),
+            button_order: task::order(linux_desktop().as_deref()),
             panel_position_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
@@ -977,14 +979,14 @@ impl Shell {
             guides: false,
             guide: settings.guides,
             proof_margin: false,
-            zoom: shell::zoom::ZoomView::default(),
+            zoom: shell::ZoomView::default(),
             viewer: settings.viewer,
             asked: Vec::new(),
             about: about::About::default(),
             menu_recents: Vec::new(),
             leaving: false,
             recents: Recents::nowhere(),
-            collections: shell::recents::CollectionsView::default(),
+            collections: shell::CollectionsView::default(),
             references: pickers::ReferencePhotos::new(),
             kept_export: settings.export.clone(),
             kept_metadata: settings.metadata.clone(),
@@ -1013,7 +1015,7 @@ impl Shell {
             system_locale: system,
             registry,
             keymap,
-            cursors: shell::cursors::CursorsView::default(),
+            cursors: shell::CursorsView::default(),
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
@@ -1062,7 +1064,7 @@ impl Shell {
             ask_before_discard: self.discard.asks(),
             style_mode: self.style_mode,
             rating_notes: self.rating_notes.clone(),
-            sheet_column: self.import.column,
+            import_column: self.import.column,
             import_window: self.import.window,
             import_opens: self.import.opens,
             card_connected: self.import.card_connected,
@@ -1136,7 +1138,7 @@ impl Shell {
             // While Find Tool… is open, the tabs give way to its field: their keys and Tools
             // Panel Tab's items do nothing.
             tabs: match self.workspace.find {
-                Some(_) => [false; layout::MOST_TABS],
+                Some(_) => [false; workspaces::MOST_TABS],
                 None => self.workspace.shown.enabled(),
             },
             hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
@@ -1348,7 +1350,7 @@ impl Shell {
             // Revealed as any tool is, in the first tab holding it, else in the Hidden tab
             // (decision 96): opened, scrolled to and the only section open there, Find
             // Tool…'s search, which would hide it, closed first.
-            Intent::ShowCollections => self.reveal(library::ID),
+            Intent::ShowCollections => self.reveal(collections::ID),
             Intent::ScaleUp | Intent::ScaleDown => {
                 let up = intent == Intent::ScaleUp;
                 ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));
@@ -1558,8 +1560,8 @@ impl App {
         cache: Option<Arc<Cache>>,
         (recents, workspaces, workspace, folder, presets): (
             Recents,
-            layout::Workspaces,
-            layout::Workspace,
+            workspaces::Workspaces,
+            workspaces::Workspace,
             Option<PathBuf>,
             presets::Presets,
         ),
@@ -1742,11 +1744,11 @@ impl App {
         recents.check();
         let base = Shell::listing(&settings, system, ctx.os(), workspaces);
         let mut shell = Shell {
-            workspace: shell::workspace::WorkspaceView {
-                files: workspaces_folder.map_or_else(layout::Files::nowhere, |folder| {
+            workspace: shell::WorkspaceView {
+                files: workspaces_folder.map_or_else(workspaces::Files::nowhere, |folder| {
                     // A newer build's file found while the window rests: a frame to say so.
                     let ctx = ctx.clone();
-                    layout::Files::waking(folder, move || ctx.request_repaint())
+                    workspaces::Files::waking(folder, move || ctx.request_repaint())
                 }),
                 given: keeper.overridden(&settings::registry::WORKSPACE),
                 show_hidden_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOW_HIDDEN),
@@ -1764,7 +1766,7 @@ impl App {
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
-            import: shell::tasks::ImportState {
+            import: shell::ImportState {
                 given: (apertrust_library::import::settings::registry::ALL.iter())
                     .copied()
                     .chain([

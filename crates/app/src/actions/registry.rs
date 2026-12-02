@@ -1851,7 +1851,7 @@ impl Registry {
         let made = (tool_actions().into_iter())
             .chain(enable_actions())
             .chain(cursor_actions())
-            .chain(crate::layout::builtin_ids().map(made_for));
+            .chain(crate::workspaces::builtin_ids().map(made_for));
         for action in made {
             registry.add(action);
         }
@@ -1959,7 +1959,7 @@ pub fn tool_actions() -> Vec<Action> {
                 false => Emit::Later,
             };
             Action {
-                id: ActionId(intern(&format!("tool-{tool}-{action}"))),
+                id: tool_action(tool, action),
                 message: intern(&full),
                 keys: Cow::Borrowed(&[]),
                 scope: Scope::View(View::Edit),
@@ -2087,6 +2087,12 @@ pub(crate) fn declared(id: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|action| action.id.0 == id)
 }
 
+/// The id of the tool `tool`'s own action `action`, `tool-<tool>-<action>` (decision 91),
+/// which [`tool_actions`] makes and the menus and the Toolbar name.
+pub fn tool_action(tool: &str, action: &str) -> ActionId {
+    ActionId(intern(&format!("tool-{tool}-{action}")))
+}
+
 /// The id of the workspace `id`'s action, `workspace-<id>` (decision 96), which
 /// [`Registry::add_workspace`] adds.
 pub fn workspace(id: &str) -> ActionId {
@@ -2102,7 +2108,7 @@ fn workspace_available(state: &State) -> bool {
 /// The workspace `id`'s action, made for the run.
 fn made_for(id: &str) -> Action {
     let action_id = workspace(id);
-    let builtin = crate::layout::builtin_ids().any(|built| built == id);
+    let builtin = crate::workspaces::builtin_ids().any(|built| built == id);
     Action {
         id: action_id,
         message: if builtin {
