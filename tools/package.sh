@@ -236,6 +236,45 @@ dress_dmg() {
     codesign --force --sign "${identity:?packaging/Packager.toml names no signingIdentity}" "$dmg"
 }
 
+# The AppRun cargo-packager puts in the AppImage, for the target $1, in its tools folder
+# with mode 0755. cargo-packager 0.11.8 writes the AppRun it downloads with mode 0764
+# and copies it into the AppDir, where it is 0744 under a umask of 022 and never more
+# than 0764, which appimagetool refuses: others could not run the AppImage. It downloads
+# only what its folder lacks, so the same file is fetched here first, from the same URL,
+# and checked by its SHA-256. It is downloaded beside its place and moved there only once
+# checked, so an interrupted download leaves nothing the next run takes for it.
+apprun() {
+    local arch=${1%%-*} sum
+    case "$arch" in
+    x86_64) sum=f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f ;;
+    aarch64) sum=072f17c0895a85c490282fe5395c5007e5fc75da727e553b3b8fb680feb11578 ;;
+    *)
+        echo "error: no AppRun for the target $1" >&2
+        exit 1
+        ;;
+    esac
+    local file=${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage/AppRun-$arch
+    if [[ ! -f "$file" ]]; then
+        mkdir -p "${file%/*}"
+        local part
+        part=$(mktemp "$file.XXXXXX")
+        if ! curl -fsSL -o "$part" \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-$arch" ||
+            ! sha256sum -c --quiet - <<<"$sum  $part"; then
+            rm -f "$part"
+            echo "error: the AppRun for $arch could not be downloaded as expected" >&2
+            exit 1
+        fi
+        chmod 755 "$part"
+        mv "$part" "$file"
+    fi
+    if ! sha256sum -c --quiet - <<<"$sum  $file"; then
+        echo "error: $file is not the AppRun expected; delete it and package again" >&2
+        exit 1
+    fi
+    chmod 755 "$file"
+}
+
 package() {
     triple=$1
     target_name=$(os_arch "$triple")
@@ -351,6 +390,9 @@ package() {
     # create-dmg drives Finder to lay out the image's window unless CI is set.
     if [[ "$platform" = macos ]] && [[ "$finder_layout" = false ]]; then
         export CI=true
+    fi
+    if [[ "$platform" = linux ]]; then
+        apprun "$triple"
     fi
     cargo packager --config "$stage/Packager.toml" --formats "$formats" --target "$triple" \
         --out-dir "$out"

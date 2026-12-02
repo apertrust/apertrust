@@ -163,7 +163,7 @@ APERTRUST_VERSION=0.2.0 tools/package.sh                  # a packager's version
   & "C:\Program Files\Git\bin\bash.exe" tools/package.sh --nightly
   ```
 - **Linux**: an x86_64 or aarch64 system with `objdump` (binutils), which the `.deb`'s glibc is read with, and `ldd`, which cargo-generate-rpm finds the `.rpm`'s libraries with. The packages need the glibc they are built on or newer, so a build for others is made on the oldest system they are for, as the nightly builds are (above, Linux). The AppImage runs linuxdeploy without FUSE; in a container with no FUSE at all, `APPIMAGE_EXTRACT_AND_RUN=1` has linuxdeploy's AppImage plugin extract itself too.
-- **What cargo-packager downloads** into its tools folder the first time: the create-dmg script, pinned by its commit, on macOS; NSIS and its plugins, checked by SHA-1, on Windows; linuxdeploy, its AppImage plugin and AppRun on Linux.
+- **What cargo-packager downloads** into its tools folder the first time: the create-dmg script, pinned by its commit, on macOS; NSIS and its plugins, checked by SHA-1, on Windows; linuxdeploy and its AppImage plugin on Linux. AppRun, the AppImage's launcher, `tools/package.sh` puts there first, from the same URL, checked by its SHA-256, with mode 0755: cargo-packager 0.11.8 gives the one it downloads 0764, which the AppDir's copy keeps as 0744, and appimagetool refuses an AppRun that others cannot run.
 
 ## The CLI
 
