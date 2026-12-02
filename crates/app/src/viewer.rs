@@ -36,8 +36,7 @@ use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, cursors, exposure, fade, file_name,
-    fit_scaled, menus, photo_stop, pickers, picture_rect, rating, same_place, selection,
-    view_only_notice, viewport, zoom,
+    menus, photo_stop, pickers, rating, same_place, selection, view_only_notice, viewport, zoom,
 };
 
 impl App {
@@ -1033,6 +1032,52 @@ pub fn zoomed_whole(
     placement
         .filter(|placement| zoom::overflows(placement))
         .map(|placement| whole_photo(placed.photo, placement, ppp))
+}
+
+/// The largest size with `size`'s shape that fits `bounds`, larger than `size` too, each
+/// side rounded and at least a pixel, as the engine fits the viewport (`pipeline::fit`) but
+/// for its cap: an opening photo's picture takes the place its live frame will.
+fn fit_scaled((width, height): (u32, u32), (room_width, room_height): (u32, u32)) -> (u32, u32) {
+    if width == 0 || height == 0 {
+        return (0, 0);
+    }
+    let scale =
+        (f64::from(room_width) / f64::from(width)).min(f64::from(room_height) / f64::from(height));
+    let side = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
+    (side(width), side(height))
+}
+
+/// Whether `size` has `place`'s shape but for each side's rounding to whole pixels, as a
+/// picture smaller or larger than the photo has the shape of the place fitted to the photo:
+/// sides within half a pixel of the four make one ratio, the cross terms' extra half pixel
+/// included.
+fn same_shape((width, height): (u32, u32), (place_width, place_height): (u32, u32)) -> bool {
+    let [width, height, place_width, place_height] =
+        [width, height, place_width, place_height].map(u64::from);
+    let apart = (width * place_height).abs_diff(height * place_width);
+    2 * apart <= width + height + place_width + place_height + 1
+}
+
+/// Where a picture of `image`'s size is drawn in the place the photo takes, `placed`, at
+/// `ppp`: in the whole photo's rectangle, `zoomed`, where the zoom overflows the area, else
+/// in the area; the whole of it where it has the picture's shape, letterboxed in it where
+/// not, never stretched.
+pub fn picture_rect(
+    placed: &Placed,
+    zoomed: Option<egui::Rect>,
+    image: (u32, u32),
+    ppp: f32,
+) -> egui::Rect {
+    let place = zoomed.unwrap_or(placed.photo);
+    let room = place.size() * ppp;
+    let room = (room.x.round() as u32, room.y.round() as u32);
+    if same_shape(image, room) {
+        return place;
+    }
+    let (width, height) = fit_scaled(image, room);
+    let size = egui::vec2(width as f32, height as f32) / ppp;
+    let corner = egui::Rect::from_center_size(place.center(), size).min;
+    egui::Rect::from_min_size(egui::emath::GuiRounding::round_to_pixels(corner, ppp), size)
 }
 
 /// Draws an opening photo's `picture` of `generation` unmarked, scaled to the place the

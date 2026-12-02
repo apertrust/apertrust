@@ -73,7 +73,7 @@ impl Fade {
     }
 
     /// Draws the picture over the live frame placed in `placed`, where it was drawn before
-    /// the swap (`crate::picture_rect`): over the whole photo's rectangle `zoomed` where the
+    /// the swap (`crate::viewer::picture_rect`): over the whole photo's rectangle `zoomed` where the
     /// zoom overflows the photo area, cut to the area, as the live frame is, so it fades out
     /// exactly over it. While the open numbered `open` is the one shown it asks for the
     /// next frame; it ends the fade, dropping its texture, once it is over by egui's clock
@@ -98,7 +98,7 @@ impl Fade {
         };
         let [width, height] = shown.texture.size();
         let ppp = painter.pixels_per_point();
-        let rect = crate::picture_rect(placed, zoomed, (width as u32, height as u32), ppp);
+        let rect = crate::viewer::picture_rect(placed, zoomed, (width as u32, height as u32), ppp);
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         let tint = egui::Color32::WHITE.gamma_multiply(alpha);
         let cut = painter.with_clip_rect(painter.clip_rect().intersect(placed.photo));

@@ -60,7 +60,7 @@ use apertrust_plugin::ImageContext;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::components;
 use apertrust_ui::components::{
-    Browser, BrowserAction, BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction,
+    Browser, BrowserAction, BrowserEdgeAction, Margin, PanelBody, PhotoFrame, PickerAction, Placed,
     SaveState, Section, SliderRow, Thumb, Toggle, ViewerBar,
 };
 use apertrust_ui::popup;
