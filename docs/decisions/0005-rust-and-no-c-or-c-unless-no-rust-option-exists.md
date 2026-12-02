@@ -16,9 +16,12 @@ Which language is Apertrust written in, and may it compile in or ship libraries 
 - Lens correction ports lensfun's lookup and interpolation to Rust and reads its database directly ([0025](0025-lens-correction.md)).
 - Slang is a build-time tool; its WGSL output is committed, so no Slang library is compiled in or shipped ([0009](0009-slang-for-every-kernel-compiled-to-wgsl.md)).
 
-**ONNX Runtime is the one exception so far:** a prebuilt library loaded at run time through its C API, never compiled in ([0060](0060-ai-inference-with-onnx-runtime.md)).
+**Two exceptions so far, both the maintainer's:**
 
-**Libraries the platform provides and Apertrust never ships, loaded at run time, are outside the rule:** the Vulkan loader and drivers (wgpu, through ash and libloading), libwayland, libxkbcommon and the X11 libraries (winit), libdbus (rfd's `xdg-portal` backend), and the operating system's own frameworks and system DLLs that crates link dynamically (Metal and AppKit on the Mac, Direct3D 12 and FXC's `d3dcompiler_47.dll` on Windows). No C is compiled on any desktop target.
+- **ONNX Runtime:** a prebuilt library loaded at run time through its C API, never compiled in ([0060](0060-ai-inference-with-onnx-runtime.md)).
+- **GameActivity on Android** (planned, [0122](0122-apertrust-on-android.md)): android-activity's build script compiles GameActivity's C++ and C glue, from the Android Games SDK vendored in the crate (Apache-2.0), with the NDK's clang, linking the NDK's libc++ statically; the Android package bundles AndroidX's `games-activity` library (Java, Apache-2.0) and one Java class of Apertrust's own, `ApertrustActivity`, which only forwards to Rust a system picker's result and a new intent. It gives the app AccessKit's Android adapter and the soft keyboard's text, which NativeActivity, pure Rust, does not.
+
+**Libraries the platform provides and Apertrust never ships, loaded at run time, are outside the rule:** the Vulkan loader and drivers (wgpu, through ash and libloading), libwayland, libxkbcommon and the X11 libraries (winit), libdbus (rfd's `xdg-portal` backend), and the operating system's own frameworks and system DLLs that crates link dynamically (Metal and AppKit on the Mac, Direct3D 12 and FXC's `d3dcompiler_47.dll` on Windows). No C is compiled on any desktop target; on Android, only GameActivity's glue, the exception above.
 
 **On Linux, a crate that loads a platform library at run time is preferred** to one that links it when built, so a desktop without the library loses that feature instead of failing to start, and the build needs no development package (rfd's `xdg-portal` backend, not its GTK one). The Linux packages ship none of these libraries: the Flatpak takes them from its runtime, the AppImage from the system.
 

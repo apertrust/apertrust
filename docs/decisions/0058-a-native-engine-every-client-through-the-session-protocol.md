@@ -6,7 +6,7 @@ Apertrust should be usable from the desktop app, the command line, a browser or 
 
 ## Decision
 
-**The engine always runs natively,** on the person's machine or a home server. Browsers and tablets are remote clients, on the local network or over the Internet. There is no engine in the browser.
+**The engine always runs natively,** on the person's machine or a home server. Browsers are remote clients, on the local network or over the Internet; there is no engine in the browser. An Android tablet runs the engine itself on its own GPU, in the app's process, as the desktop does (planned, [0122](0122-apertrust-on-android.md)), and may be a remote client of a server too, later.
 
 **Every client reaches the engine through one session protocol** ([session-protocol.md](../session-protocol.md)): the desktop app, `apertrust-cli`, and later the web client, MCP agents and scripts. A client sends commands and receives events ([0059](0059-one-event-system.md)); it never calls into the engine's state. The engine never depends on UI code, and widgets only emit commands, so undo, agents and the remote mode behave as the app does.
 
@@ -15,7 +15,7 @@ Apertrust should be usable from the desktop app, the command line, a browser or 
 - **The library's commands are the session's too** ([0054](0054-four-layers-for-the-librarys-code.md)), so a browser client's library lives on the server.
 - **The types stay in the engine** (`apertrust_engine::session`'s `Command` and `Event`) until a client must compile them without it; then they become `apertrust-protocol`.
 
-**One server, planned:** `apertrust-cli serve`, the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md)). It serves the engine to browser and tablet clients through this protocol; syncing the desktop app's photos with a NAS ([0071](0071-a-self-hosted-server-with-sync.md)), through the library's storage protocol rather than this one, is a separate option for the same program, later, if asked; neither waits for the other.
+**One server, planned:** `apertrust-cli serve`, the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md)). It serves the engine to browser clients, and to any other client that asks, through this protocol; syncing the desktop app's photos with a NAS ([0071](0071-a-self-hosted-server-with-sync.md)), through the library's storage protocol rather than this one, is a separate option for the same program, later, if asked; neither waits for the other.
 
 **Remote access, planned,** has requirements a local app does not:
 

@@ -95,7 +95,7 @@ flowchart LR
 
 - **GPU-resident and fp32** (decision 8). The raw is uploaded once and every intermediate stays on the GPU, with no host round trip between operations; kernels are fp32, never rely on NaN checks, and keep differentiable. Memory bandwidth is the budget, so chains of per-pixel operations are to be fused. Details: [engine.md, The GPU](engine.md#the-gpu).
 - **No CPU path** (decision 7). Without a hardware GPU the same kernels run on a software one, lavapipe or WARP; what cannot bind there is refused, naming the pass. Details: [engine.md, Software GPUs](engine.md#software-gpus).
-- **Rust, and no C or C++** compiled in or shipped unless no Rust option exists (decision 5); ONNX Runtime the one exception, and the platform's own libraries, loaded at run time, outside the rule. Details: [dependencies.md](dependencies.md).
+- **Rust, and no C or C++** compiled in or shipped unless no Rust option exists (decision 5); ONNX Runtime and, on Android, GameActivity's glue the exceptions (decision 122), and the platform's own libraries, loaded at run time, outside the rule. Details: [dependencies.md](dependencies.md).
 - **darktable as the migration's reference, then Apertrust's own way** (decisions 2 and 3). Each darktable module is ported from the reference release's source, never loaded or linked, and judged by ΔE2000 against darktable-cli; once the whole first pass is in, at the end of Phase 3, Apertrust's own renders are the baselines. Details: [testing.md](testing.md).
 - **Tools over operations** (decision 4). A tool is what people work with, a processing tool that edits the photo through operations or a utility that edits nothing of its own (decision 93); an operation is one engine algorithm and never appears in the interface; each operation parameter has at most one owning tool. A tool at its defaults, or off, leaves the render byte for byte as it was. Details: [engine.md, The tool layer](engine.md#the-tool-layer), [tools/README.md](tools/README.md).
 - **Sidecars are the truth** (decision 46). Edits, ratings and albums live in files people can see and copy; each folder tree's index is per computer and rebuilt from them. Details: [library.md](library.md).
@@ -114,7 +114,7 @@ Details: [session-protocol.md](session-protocol.md) (the commands, their numberi
 Three binaries, built from the same engine crates (decisions 6 and 108):
 
 - **`apertrust`:** the desktop GUI (egui), with the engine in-process. Planned for Phase 6: while the person allows assistants, it serves its session to `apertrust-mcp` over a local channel only the user's own account reaches, so agents edit the open photo live, in the same history.
-- **`apertrust-cli`:** headless, with subcommands: `export` (render edits to files, like `darktable-cli`), `batch` (apply styles or presets to many images), `info` (metadata and edit summary) and `serve` (the server: the engine for web and tablet clients, decision 58, and, later, if asked, sync of the desktop app's photos with a NAS, decision 71). It runs without a display, on a software GPU where there is no hardware one (decision 7).
+- **`apertrust-cli`:** headless, with subcommands: `export` (render edits to files, like `darktable-cli`), `batch` (apply styles or presets to many images), `info` (metadata and edit summary) and `serve` (the server: the engine for web clients, decision 58, and, later, if asked, sync of the desktop app's photos with a NAS, decision 71). It runs without a display, on a software GPU where there is no hardware one (decision 7).
 - **`apertrust-mcp`,** planned for Phase 6: the MCP server an agent's MCP client launches, speaking MCP over stdio and joining the running app's session as a remote client of the session protocol, or with `--headless` running a session of its own. The app never speaks MCP ([session-protocol.md](session-protocol.md#agents)).
 
 The server is a library crate the CLI runs, not a program of its own; `apertrust-mcp` is a library and its binary.
@@ -243,7 +243,7 @@ Details: [testing.md](testing.md), the `golden-tests` skill.
 
 ### Web, tablets and remote access
 
-The engine always runs natively; browsers and tablets are to be remote clients over the network, on a home server or the user's machine (decision 58). Tablets run the one interface in Touch mode (decision 94, planned). The same server, `apertrust-cli serve`, may later, if asked, sync the desktop app's photos with a NAS (decision 71).
+The engine always runs natively; browsers are to be remote clients over the network, on a home server or the user's machine (decision 58). An Android tablet runs the engine itself on its own GPU, and the one interface in Touch mode (decisions 94 and 122, planned). The same server, `apertrust-cli serve`, may later, if asked, sync the desktop app's photos with a NAS (decision 71).
 
 Details: [session-protocol.md, Web, tablets and remote access](session-protocol.md#web-tablets-and-remote-access).
 
@@ -273,7 +273,7 @@ Details: [session-protocol.md, Web, tablets and remote access](session-protocol.
 
 ## Platforms and language
 
-Windows, macOS and Linux are equal first-class desktop platforms; the web browser is an additional target (decision 6). The engine and the UI are written in Rust (decision 5).
+Windows, macOS and Linux are equal first-class desktop platforms; the web browser is an additional target (decision 6). Android tablets are planned as an experimental platform, the app and the engine on the tablet's own GPU (decision 122). The engine and the UI are written in Rust (decision 5).
 
 **Why Rust:**
 
@@ -293,6 +293,7 @@ Windows, macOS and Linux are equal first-class desktop platforms; the web browse
 | --- | --- | --- |
 | Windows | An NSIS installer for the person installing, and a portable zip; code signing planned, MSIX later | Windows on ARM nearly free: wgpu's DX12 works, and the QNN execution provider covers the NPU |
 | macOS | An app bundle and a disk image for each architecture, Apple silicon and Intel, signed ad hoc; a Developer ID and notarisation planned | Core ML bundled at no cost |
+| Android, planned, experimental | An APK on GitHub's releases and the nightly pre-release, signed with the maintainer's key, from a Gradle project in `packaging/android/` with cargo-ndk, outside cargo-packager (decision 122) | arm64 at API level 30 with Vulkan 1.1, tablets alone; GameActivity's glue compiled in, an exception to decision 5 |
 | Linux | An AppImage, a `.deb`, an `.rpm` and a tarball, built on Ubuntu 22.04's glibc; Flatpak planned | Execution providers load at run time instead of being bundled; the platform's libraries (the Vulkan loader, libwayland, libxkbcommon, the X11 libraries, libdbus) never bundled, the Flatpak taking them from its runtime, the AppImage from the system, and the `.deb` and the `.rpm` depending on the system's (decision 5) |
 
 The main libraries, rawler for raws, lensfun's data and models, moxcms for colour and Apertrust's own XMP layer, and why each, are in [dependencies.md](dependencies.md#the-main-libraries).

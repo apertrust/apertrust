@@ -621,6 +621,15 @@ flowchart LR
 - `examples/icons.rs`, run by `tools/build-icons.sh`, renders the icon's platform files from its SVGs with resvg and packs the `.icns` and `.ico` itself (`assets/icons/README.md`).
 - `examples/dmg_background.rs`, run by `tools/build-dmg-background.sh`, renders the disk image's background, `packaging/macos/dmg/background.svg`, at 1× and 2× with resvg for `tiffutil` to join (`docs/packaging.md`).
 
+### Android, planned
+
+Decision 122, Android experimental, built in six steps: steps 1 and 2, the start and the folders, as soon as the app's reorganisation by concept (decision 119) lands, steps 3 to 6 in the mobile phase after Phase 3:
+
+- **The start:** an `android_main` beside `main`, handing android-activity's `AndroidApp` to eframe, with eframe's `android-game-activity` feature for Android alone. The soft keyboard's text is read from android-activity's text input state and given to egui. The `args` intent extra is read as the command line, and logs go to logcat.
+- **Folders:** the user data folder is the app's files folder and the cache `cache` in its no-backup folder, through `apertrust-base`'s `Folders`, with no flag or variable. The library's machine id is hashed from `ANDROID_ID`, handed in before its first clock.
+- **The lifecycle:** settings and state written as the app pauses; the surface dropped and made again with the engine kept; a session command freeing what the engine can render again, sent as the app leaves the screen (android-activity's `Stop`) and, best effort, on `LowMemory`, which Android 14 and later send only once the app has left the screen.
+- **CI:** `tools/clippy.sh --all` checks the app and `apertrust-ui` for `aarch64-linux-android` from the first step, with the NDK installed for android-activity's build script.
+
 ### The shell
 
 The shell comes from `apertrust-ui`: the Toolbar, the Tools panel, the viewer bar and the Browser.
@@ -1314,6 +1323,8 @@ The window's platform code, an FFI crate that may use `unsafe`. On macOS:
 On every platform, `reduce_motion` reads the system's preference for less motion: on macOS `NSWorkspace.accessibilityDisplayShouldReduceMotion`, on Windows `SPI_GETCLIENTAREAANIMATION`; on Linux it is not read, GNOME's `enable-animations` needing GIO or D-Bus, so it says no.
 
 **Planned** (decision 41): Windows' task dialog; X11's `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL`. The main window's shadow hidden while tiled, once winit reports it (decision 39). With MCP (decision 108, Phase 6): the app's side of the assistants' channel beside the hand-off, `apertrust-mcp`'s checks of the server placed with that crate by decision 65's rule, so it never links the window's code: Windows' pipe `\\.\pipe\apertrust-mcp-<hash>` with `PIPE_REJECT_REMOTE_CLIENTS`, a security descriptor for the current user alone and the client's token checked, and macOS's per-user temporary folder (`confstr(_CS_DARWIN_USER_TEMP_DIR)`) and a socket peer's user (`getpeereid`), where the standard library has none ([session-protocol.md](session-protocol.md#the-local-channel)).
+
+**Planned for Android** (decision 122): an `android` module reached through JNI (the `jni` crate): `ANDROID_ID` for the machine id, the volumes Android reports (`StorageManager`) as Import's sources, the system's folder and file pickers' choices mapped to paths, the memory for the check at start, All files access's state and the system's screen for it, and the system bars' insets.
 
 ## Operation crates
 
