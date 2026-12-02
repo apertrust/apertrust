@@ -78,15 +78,46 @@ pub fn card_at(path: &Path, mount: &Path) -> Option<Card> {
 }
 
 /// The card `path` is on, if it is on one: [`card_at`] with its volume's
-/// [`mount_point`]. A blocking call: it reads the metadata of `path` and its parents.
+/// [`mount_point`], a relative `path` taken from the working folder, as the CLI is given
+/// one. A blocking call: it reads the metadata of `path` and its parents.
 pub fn card(path: &Path) -> Option<Card> {
-    card_at(path, &mount_point(path)?)
+    let path = std::path::absolute(path).ok()?;
+    card_at(&path, &mount_point(&path)?)
+}
+
+impl Card {
+    /// The card's name, its mount point's last part, as macOS and Linux mount a card by its
+    /// label (`/Volumes/EOS_DIGITAL`); a drive's letter on Windows (`E:`), whose label the
+    /// path does not hold.
+    pub fn name(&self) -> String {
+        match self.mount.file_name() {
+            Some(name) => name.to_string_lossy().into_owned(),
+            None => {
+                let point = self.mount.to_string_lossy();
+                match point.trim_end_matches(['/', '\\']) {
+                    "" => point.into_owned(),
+                    drive => drive.to_owned(),
+                }
+            }
+        }
+    }
+}
+
+/// The mount point of the volume `path` is on, as the system tells it: the last folder on
+/// its device walking up from it, or on Windows its root. None where it cannot be told. In
+/// a test, a folder taken for one (`testing::mount`) first.
+pub fn mount_point(path: &Path) -> Option<PathBuf> {
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(mount) = crate::testing::mount_of(path) {
+        return Some(mount);
+    }
+    system_mount_point(path)
 }
 
 /// The mount point of the volume `path` is on: the last folder on its device, walking up
 /// from it. None where its metadata cannot be read.
 #[cfg(unix)]
-pub fn mount_point(path: &Path) -> Option<PathBuf> {
+fn system_mount_point(path: &Path) -> Option<PathBuf> {
     use std::os::unix::fs::MetadataExt as _;
     let device = fs::metadata(path).ok()?.dev();
     let mut mount = path;
@@ -102,7 +133,7 @@ pub fn mount_point(path: &Path) -> Option<PathBuf> {
 /// The mount point of the volume `path` is on: its root, a drive's (`E:\`) or a share's
 /// (`\\server\share\`). None for a path with no root.
 #[cfg(windows)]
-pub fn mount_point(path: &Path) -> Option<PathBuf> {
+fn system_mount_point(path: &Path) -> Option<PathBuf> {
     use std::path::Component;
     let root: PathBuf = (path.components())
         .take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
@@ -112,7 +143,7 @@ pub fn mount_point(path: &Path) -> Option<PathBuf> {
 
 /// Elsewhere no volume is told apart, so no folder is a card.
 #[cfg(not(any(unix, windows)))]
-pub fn mount_point(_path: &Path) -> Option<PathBuf> {
+fn system_mount_point(_path: &Path) -> Option<PathBuf> {
     None
 }
 

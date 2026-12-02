@@ -34,6 +34,7 @@ fn opened(open: u64, folder: &str) -> Event {
         open,
         name: folder.rsplit('/').next().unwrap_or(folder).to_owned(),
         folder: PathBuf::from(folder),
+        card: None,
     })
 }
 

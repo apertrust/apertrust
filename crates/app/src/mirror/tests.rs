@@ -1366,6 +1366,7 @@ fn folder_opened(open: u64, folder: &str) -> Event {
         open,
         name: "Wedding".to_owned(),
         folder: PathBuf::from(folder),
+        card: None,
     })
 }
 

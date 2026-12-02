@@ -71,6 +71,7 @@ pub(crate) fn folder_opened(open: u64, folder: &Path) -> Event {
         open,
         name: folder.file_name().unwrap().to_string_lossy().into_owned(),
         folder: folder.to_owned(),
+        card: None,
     })
 }
 

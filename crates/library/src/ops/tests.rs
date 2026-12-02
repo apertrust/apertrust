@@ -27,7 +27,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::sidecar::COPIES_VERSION;
-use crate::testing::{before_1970, folder};
+use crate::testing::{Volume, before_1970, folder};
 
 /// The events an open sent, and how it ended.
 fn run(dir: &Path, chunk: usize, cancel: &(dyn Fn() -> bool + Sync)) -> (Vec<LibraryEvent>, Ended) {
@@ -184,6 +184,7 @@ fn an_open_reports_the_folder_its_subfolders_and_every_photo_with_its_edit() {
             open: 7,
             name,
             folder: dir.path().to_owned(),
+            card: None,
         }
     );
     assert_eq!(
@@ -229,6 +230,39 @@ fn an_open_reports_the_folder_its_subfolders_and_every_photo_with_its_edit() {
     // A sidecar with nothing in it is no edit.
     assert_eq!(edits[4], &EditState::None);
     assert_eq!(edits[5], &EditState::None);
+}
+
+/// The card `Opened` names for the folder `folder` of `volume`.
+fn opened_card(volume: &Volume, folder: &str) -> Option<String> {
+    let (events, ended) = run(&volume.root.join(folder), 4, &|| false);
+    assert_eq!(ended, Ended::Listed, "{events:?}");
+    match &events[0] {
+        LibraryEvent::Opened { card, .. } => card.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A folder on a volume with `DCIM` at its root is on a camera card, opened at the root, at
+/// `DCIM` or below it (decision 85); one whose `DCIM` is not at the volume's root is not,
+/// nor one with no `DCIM`.
+#[test]
+fn a_card_opens_view_only_at_its_root_its_dcim_and_below() {
+    let card = Volume::new("EOS_DIGITAL", &["DCIM/100CANON", "MISC"]);
+    for folder in ["", "DCIM", "DCIM/100CANON", "MISC"] {
+        let named = opened_card(&card, folder);
+        assert_eq!(named.as_deref(), Some("EOS_DIGITAL"), "{folder:?}");
+    }
+
+    let drive = Volume::new("Backup", &["Old card/DCIM/100CANON", "Photos"]);
+    for folder in [
+        "",
+        "Old card",
+        "Old card/DCIM",
+        "Old card/DCIM/100CANON",
+        "Photos",
+    ] {
+        assert_eq!(opened_card(&drive, folder), None, "{folder:?}");
+    }
 }
 
 #[test]

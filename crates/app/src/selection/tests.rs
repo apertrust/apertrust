@@ -74,7 +74,12 @@ impl Folder {
         let folder = PathBuf::from("/photos");
         self.m.folder.opening(folder.clone(), open);
         let name = "photos".to_owned();
-        let opened = LibraryEvent::Opened { open, name, folder };
+        let opened = LibraryEvent::Opened {
+            open,
+            name,
+            folder,
+            card: None,
+        };
         self.m.apply(Event::Library(opened));
         let photos = ["a", "b", "c", "d", "e"]
             .map(|name| Photo {
@@ -972,6 +977,7 @@ fn an_export_of_several_takes_every_selected_photo_in_the_browser_s_order() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let newer = EditState::Unreadable("not an .apxmp".to_owned());
     let photos = [
@@ -1020,6 +1026,7 @@ fn a_batch_s_change_marks_the_photo_edited_and_its_end_is_told() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let photos = ["a", "c"]
         .map(|name| Photo {
@@ -1080,6 +1087,7 @@ fn while_the_folder_is_listed_the_count_is_what_the_export_takes() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let a = Photo {
         name: "a.ARW".to_owned(),
