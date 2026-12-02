@@ -23,6 +23,7 @@
 # target/package/<target>/out.
 #
 #   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
+#   tools/package.sh --android
 #
 # --nightly packages Apertrust Nightly, a development build that installs and keeps its
 # settings beside Apertrust, as the nightly builds are (docs/packaging.md): the binaries
@@ -47,6 +48,15 @@
 #
 # The version is the build's, as `--version` prints it: from git, or APERTRUST_VERSION
 # when a packager sets it (decision 44).
+#
+# --android builds the experimental Android app's debug APK from any desktop platform
+# (decision 122; docs/packaging.md, Android), outside cargo-packager, which has no Android
+# target: cargo-ndk builds libapertrust.so for arm64-v8a at API level 30, and the Gradle
+# project in packaging/android packages it with GameActivity, into
+# target/package/aarch64-linux-android/out/apertrust-<version>-android-arm64-debug.apk.
+# It needs cargo-ndk 4.1.2, the NDK (ANDROID_NDK_HOME, or CI's ANDROID_NDK_LATEST_HOME), the SDK
+# (ANDROID_HOME) and a JDK 17 or later (JAVA_HOME, or java on the PATH); the pinned Gradle
+# is downloaded into external/, its checksum verified.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -61,9 +71,11 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 
 finder_layout=false
 nightly=false
+android=false
 only=
 while [[ $# -gt 0 ]]; do
     case "$1" in
+    --android) android=true ;;
     --finder-layout) finder_layout=true ;;
     --nightly) nightly=true ;;
     --target)
@@ -72,11 +84,104 @@ while [[ $# -gt 0 ]]; do
         ;;
     *)
         echo "usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]" >&2
+        echo "       tools/package.sh --android" >&2
         exit 2
         ;;
     esac
     shift
 done
+
+# The cargo-ndk that builds the Android app's library.
+CARGO_NDK=4.1.2
+# The Gradle that builds the Android package, and its distribution's SHA-256.
+GRADLE=9.9.3
+GRADLE_SHA=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+
+# The Android app's debug APK (--android), then nothing else.
+package_android() {
+    local ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}
+    if [[ -z "$ndk" ]]; then
+        echo "error: the NDK is needed: set ANDROID_NDK_HOME" >&2
+        exit 1
+    fi
+    if [[ -z "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" ]]; then
+        echo "error: the Android SDK is needed: set ANDROID_HOME" >&2
+        exit 1
+    fi
+    local installed
+    installed=$(cargo ndk --version 2>/dev/null | awk '{ print $2 }') || true
+    if [[ "$installed" != "$CARGO_NDK" ]]; then
+        echo "error: cargo-ndk $CARGO_NDK is needed (found: ${installed:-none}):" >&2
+        echo "  cargo install --locked cargo-ndk --version $CARGO_NDK" >&2
+        exit 1
+    fi
+    export ANDROID_NDK_HOME=$ndk
+    local root target_dir triple=aarch64-linux-android
+    root=$(pwd)
+    # Absolute, as Gradle reads a relative -PjniLibs from the app module's folder.
+    target_dir=${CARGO_TARGET_DIR:-target}
+    [[ $target_dir = /* ]] || target_dir=$root/$target_dir
+    rustup target add "$triple"
+    cargo ndk -t arm64-v8a --platform 30 build --release --locked -p apertrust
+
+    # The app's binary is a shared object (crates/app/build.rs), stripped here, with the
+    # NDK's tools, for the APK.
+    local stage=$target_dir/package/$triple
+    local libs=$stage/jniLibs
+    rm -rf "$libs" "$stage/out"
+    mkdir -p "$libs/arm64-v8a" "$stage/out"
+    local strip
+    strip=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin/llvm-strip)
+    "$strip" --strip-unneeded -o "$libs/arm64-v8a/libapertrust.so" \
+        "$target_dir/$triple/release/apertrust"
+
+    # The pinned Gradle, downloaded once into external/.
+    local gradle=$root/external/gradle-$GRADLE
+    if [[ ! -x "$gradle/bin/gradle" ]]; then
+        local tmp
+        tmp=$(mktemp -d)
+        curl --proto '=https' -fsSL -o "$tmp/gradle.zip" \
+            "https://services.gradle.org/distributions/gradle-$GRADLE-bin.zip"
+        local actual
+        if command -v sha256sum >/dev/null; then
+            actual=$(sha256sum "$tmp/gradle.zip" | cut -d' ' -f1)
+        else
+            actual=$(shasum -a 256 "$tmp/gradle.zip" | cut -d' ' -f1)
+        fi
+        if [[ "$actual" != "$GRADLE_SHA" ]]; then
+            echo "error: checksum mismatch for gradle-$GRADLE-bin.zip: got $actual" >&2
+            rm -rf "$tmp"
+            exit 1
+        fi
+        # Unpacked beside the archive, then moved whole, so an unpacking cut short leaves
+        # no folder the next run takes for Gradle.
+        unzip -q "$tmp/gradle.zip" -d "$tmp"
+        mkdir -p "$root/external"
+        mv "$tmp/gradle-$GRADLE" "$gradle"
+        rm -rf "$tmp"
+    fi
+    # The version the build stamped, from the host's CLI, as for every package: the APK's
+    # versionName, and its file's name without the commit.
+    cargo build --release --locked -p apertrust-cli
+    local full
+    full=$("$target_dir/release/apertrust-cli" --version | head -1 | awk '{ print $(NF - 3) }')
+
+    # Written afresh: Gradle's packager otherwise updates the last APK in place, leaving the
+    # room the library's old copy took. Every dependency is checked against
+    # packaging/android/gradle/verification-metadata.xml.
+    rm -f packaging/android/app/build/outputs/apk/debug/app-debug.apk
+    "$gradle/bin/gradle" --no-daemon -q -p packaging/android \
+        -PjniLibs="$libs" -PversionName="$full" assembleDebug
+
+    local apk=$stage/out/apertrust-${full%%[~-]*}-android-arm64-debug.apk
+    cp packaging/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+    echo "$apk"
+}
+
+if [[ "$android" = true ]]; then
+    package_android
+    exit 0
+fi
 
 # The package's identity: its files' and binaries' name, the name it shows, its id.
 if [[ "$nightly" = true ]]; then
