@@ -175,7 +175,8 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
 
 /// Esc in a slider's typed value cancels it, the value put back, as before the cursors
 /// had a key: egui takes the focus as Esc begins the frame, and the app leaves Esc to
-/// the field that had it. The next Esc, nothing focused, chooses Select (decision 104).
+/// the field that had it. Cancelling gives the slider the focus back, which takes the
+/// next Esc; the one after it chooses Select (decision 104).
 #[test]
 fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
@@ -203,10 +204,13 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     assert_eq!(exposure_slider(&harness), before);
     assert_eq!(chosen(&harness), cursors::Cursor::PAN);
     // The slider took the focus back; the next Esc is its, the one after it Select's.
-    for _ in 0..3 {
-        harness.key_press(Key::Escape);
-        harness.run();
-    }
+    let slider = harness.get_by_role_and_label(Role::Slider, "Exposure");
+    assert!(slider.is_focused());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
+    harness.key_press(Key::Escape);
+    harness.run();
     assert_eq!(exposure_slider(&harness), before);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     let set = |command: &Command| matches!(command, Command::Set { .. });

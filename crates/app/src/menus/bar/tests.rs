@@ -363,13 +363,23 @@ fn open_comes_first_in_file_on_every_platform() {
             })
             .collect();
         assert_eq!(first, ["open", "open-folder", "menu-open-recent"], "{os:?}");
-        // Close starts File's last group, Close Window or Quit after it.
-        let last = groups(file, os).pop().expect("groups");
-        assert!(
-            matches!(last[0], Entry::Action(ActionId::CLOSE, _)),
-            "{os:?}"
-        );
-        assert_eq!(last.len(), 2, "{os:?}");
+        // Close starts File's last group, Close Window after it on the Mac, Quit on
+        // Windows and Linux.
+        let last: Vec<_> = groups(file, os)
+            .pop()
+            .expect("groups")
+            .into_iter()
+            .map(|entry| match entry {
+                Entry::Action(id, _) => *id,
+                _ => panic!("an action"),
+            })
+            .collect();
+        let after = if os == OperatingSystem::Mac {
+            ActionId::CLOSE_WINDOW
+        } else {
+            ActionId::QUIT
+        };
+        assert_eq!(last, [ActionId::CLOSE, after], "{os:?}");
     }
 }
 
@@ -533,10 +543,22 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
             &tr,
             Focus::None,
         );
-        assert!(shown.iter().all(|listed| matches!(
-            listed,
-            Listed::Item { shown, .. } if !shown.enabled
-        )));
+        let items: Vec<(&str, bool)> = shown
+            .iter()
+            .map(|listed| match listed {
+                Listed::Item { id, shown, .. } => (id.0, shown.enabled),
+                Listed::Separator => panic!("a line"),
+            })
+            .collect();
+        assert_eq!(
+            items,
+            [
+                ("workspace-default", false),
+                ("workspace-essentials", false),
+                ("workspace-travel", false),
+            ],
+            "{os:?}"
+        );
         state.modal = false;
     }
     let ctx = egui::Context::default();
