@@ -22,7 +22,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::edit::{self, Edit};
-use apertrust_engine::history::{Clock, Log};
+use apertrust_engine::history::{Clock, Log, MachineId, advance, latest};
 use apertrust_engine::pipeline::Instance;
 use apertrust_engine::sidecar;
 use apertrust_plugin::{ImageContext, Operation};
@@ -123,7 +123,9 @@ fn write_if_unchanged(path: &Path, read: Stamp, bytes: &[u8]) -> Result<bool> {
 
 /// Writes `log`, with its copy's clock vector `clocks`, into `file`, the sidecar beside
 /// `photo` as read, with the photo's name and fingerprint, as version 2, where the sidecar
-/// still has the stamp `read`: whether it wrote, as [`write_if_unchanged`].
+/// still has the stamp `read`: whether it wrote, as [`write_if_unchanged`]. darktable's
+/// fields copied into a first sidecar take a clock of their own, after the log's, as the
+/// session's first write gives them (decision 51).
 pub(crate) fn write_history(
     photo: &Path,
     read: Stamp,
@@ -136,8 +138,19 @@ pub(crate) fn write_history(
     if let Ok(fingerprint) = sidecar::read_fingerprint(photo) {
         file.fingerprint = Some(fingerprint);
     }
+    let mut clocks = clocks.to_vec();
+    let machine = MachineId::current();
+    let last = latest(
+        (log.steps().iter().map(|step| &step.clock)).chain(&clocks),
+        machine,
+    );
+    apertrust_library::darktable::stamp_darktable(&mut file, || {
+        let clock = Clock::now(last.as_ref(), machine);
+        advance(&mut clocks, clock);
+        clock
+    });
     let build = apertrust_base::program!().version;
-    let xml = sidecar::log_xml(&file, log, clocks, (operations, tools), build);
+    let xml = sidecar::log_xml(&file, log, &clocks, (operations, tools), build);
     write_if_unchanged(&path, read, xml.as_bytes())
 }
 

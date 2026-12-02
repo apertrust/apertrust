@@ -289,7 +289,16 @@ pub(crate) fn edit_once(
             let clocks = loaded.clocks().to_vec();
             (loaded.file, loaded.log, clocks)
         }
-        None => (sidecar::Edits::new(""), Log::default(), Vec::new()),
+        // darktable's rating, labels, metadata fields and version name, while the photo has
+        // no `.apxmp`, copied in at its first write (decisions 51 and 110).
+        None => {
+            let mut file = sidecar::Edits::new("");
+            if let Err(error) = apertrust_library::darktable::copy_in(photo, &mut file) {
+                let name = apertrust_library::darktable::path_for(photo);
+                tracing::warn!(target: "pipe", "cannot read {}: {error}", name.display());
+            }
+            (file, Log::default(), Vec::new())
+        }
     };
     let before = log.fold();
     let mut edit = if args.clear {
