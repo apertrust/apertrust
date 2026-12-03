@@ -729,5 +729,9 @@ fn the_focused_tools_panel_edge_keeps_its_keys_from_the_actions() {
     assert_eq!(width(&harness), None);
     assert!(panel_edge(&harness).is_focused());
     assert!(!harness.state().settings_open(), "End opened nothing");
-    assert_eq!(harness.state_mut().take_commands(), []);
+    // Not the view's sync, which sends the view again once the width the keys set has
+    // stood for `RESIZE_SETTLED`, whenever the frame that finds it so comes.
+    let mut sent = harness.state_mut().take_commands();
+    sent.retain(|command| !matches!(command, Command::View(_)));
+    assert_eq!(sent, []);
 }
