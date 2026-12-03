@@ -345,13 +345,14 @@ impl Choice for Page {
     ];
 }
 
-/// A desktop platform, as a setting's `platforms` in the schema names it: the Settings
-/// dialog draws a row only on the platforms it names.
+/// A platform, as a setting's `platforms` in the schema names it: the Settings dialog
+/// draws a row only on the platforms it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Platform {
     Windows,
     Mac,
     Linux,
+    Android,
 }
 
 impl Platform {
@@ -361,6 +362,7 @@ impl Platform {
             Platform::Windows => "windows",
             Platform::Mac => "macos",
             Platform::Linux => "linux",
+            Platform::Android => "android",
         }
     }
 }

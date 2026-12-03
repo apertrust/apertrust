@@ -83,6 +83,10 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
     assert_eq!(ENGINE_ADAPTER.owner, Owner::Engine);
     assert_eq!(ENGINE_ADAPTER.default(), "");
     assert_eq!(ENGINE_ADAPTER.applies, Applies::AfterRestart);
+    // Drawn on the desktops alone: Android has one graphics card (decision 122).
+    use apertrust_base::settings::Platform;
+    let desktops = [Platform::Windows, Platform::Mac, Platform::Linux];
+    assert_eq!(ENGINE_ADAPTER.platforms, Some(&desktops[..]));
     assert_eq!(ENGINE_MEMORY_BUDGET.owner, Owner::Engine);
     assert_eq!(ENGINE_MEMORY_BUDGET.default(), 2048.0);
     assert_eq!(ENGINE_MEMORY_BUDGET.applies, Applies::AfterRestart);
