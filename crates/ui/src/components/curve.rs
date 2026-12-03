@@ -55,7 +55,7 @@ use egui::{
 
 use super::steps::take_presses;
 use super::wheel::key_scale;
-use super::{focus_ring, focus_shows, marker, under_pointer};
+use super::{focus_ring, focus_shows, keep_keys, marker, under_pointer};
 use crate::i18n::Args;
 use crate::{Translator, theme, translator};
 
@@ -418,16 +418,15 @@ impl<'a> Curve<'a> {
         // tenth of a step (`docs/gui.md`, Keyboard and actions). Moving repeats while a key
         // is held; adding, removing and resetting happen once a press.
         if self.enabled && response.has_focus() {
-            ui.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    id,
-                    EventFilter {
-                        horizontal_arrows: true,
-                        vertical_arrows: true,
-                        ..Default::default()
-                    },
-                );
-            });
+            keep_keys(
+                ui.ctx(),
+                id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
             let current = state.selected.or((n > 0).then_some(0));
             let os = ui.ctx().os();
             // Each press in order, with its own modifiers: a move is held to the plot and
@@ -1027,16 +1026,15 @@ fn level_handle(
         }
     }
     if response.has_focus() {
-        ui.memory_mut(|m| {
-            m.set_focus_lock_filter(
-                level.id,
-                EventFilter {
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    ..Default::default()
-                },
-            );
-        });
+        keep_keys(
+            ui.ctx(),
+            level.id,
+            EventFilter {
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                ..Default::default()
+            },
+        );
         let os = ui.ctx().os();
         // Each press in order, with its own modifiers, held in the range before the next. A
         // modifier of the app's leaves the steps to it, and so does Ctrl with Page Up and

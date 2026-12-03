@@ -55,7 +55,7 @@ use egui::{
 };
 
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
-use super::pull_down;
+use super::{keep_keys, pull_down};
 use crate::i18n::Args;
 use crate::icons::{STROKE, STROKE_HEAVY};
 use crate::popup::{self, Entry, Item, Request};
@@ -459,16 +459,12 @@ impl<'a> CursorWell<'a> {
             return;
         };
         let id = responses[at].id;
-        ui.memory_mut(|m| {
-            m.set_focus_lock_filter(
-                id,
-                EventFilter {
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    ..Default::default()
-                },
-            );
-        });
+        let filter = EventFilter {
+            horizontal_arrows: true,
+            vertical_arrows: true,
+            ..Default::default()
+        };
+        keep_keys(ui.ctx(), id, filter);
         let (back, on) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::NONE, Key::ArrowLeft),
@@ -478,7 +474,6 @@ impl<'a> CursorWell<'a> {
         if !back && !on {
             return;
         }
-        ui.memory_mut(|m| m.move_focus(FocusDirection::None));
         let next = if on {
             (at + 1..targets.len()).find(|&i| targets[i].enabled)
         } else {
@@ -582,7 +577,8 @@ impl<'a> CursorWell<'a> {
         let down = response.has_focus()
             && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown));
         if down {
-            // egui's focus would move down too.
+            // egui's focus would move down too, and the face loses the focus to the list
+            // before the well's arrows keep it ([`keep_keys`]).
             ui.memory_mut(|m| m.move_focus(FocusDirection::None));
             if amounts {
                 return Some(CursorWellAction::Amounts {

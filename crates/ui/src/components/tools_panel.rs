@@ -48,7 +48,9 @@ use egui::{
     UiBuilder, WidgetInfo, pos2, scroll_area::ScrollBarVisibility, vec2,
 };
 
-use super::{IconButton, context_click, focus_ring, menu_asked, pull_down, report_shortcut};
+use super::{
+    IconButton, context_click, focus_ring, keep_keys, menu_asked, pull_down, report_shortcut,
+};
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
 use crate::{Icon, theme, tr, translator};
@@ -560,16 +562,15 @@ impl<'a> FindBar<'a> {
         if response.has_focus() {
             focus_ring(ui.painter(), field, &t);
             // ↓ is the search's, to the tools found, never egui's move to what lies below.
-            ctx.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    id,
-                    EventFilter {
-                        horizontal_arrows: true,
-                        vertical_arrows: true,
-                        ..Default::default()
-                    },
-                )
-            });
+            keep_keys(
+                &ctx,
+                id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
             // ↓ goes to the first of the tools this frame's text finds, once they are drawn
             // under the field ([`found_header`]): where none is, the field keeps the focus.
             let down = ui.input(|i| i.modifiers.is_none() && i.key_pressed(Key::ArrowDown));
@@ -669,15 +670,14 @@ pub(super) fn found_header(ui: &Ui, toggle: &Response) {
     if !toggle.has_focus() {
         return;
     }
-    ctx.memory_mut(|m| {
-        m.set_focus_lock_filter(
-            toggle.id,
-            EventFilter {
-                vertical_arrows: true,
-                ..Default::default()
-            },
-        )
-    });
+    keep_keys(
+        ctx,
+        toggle.id,
+        EventFilter {
+            vertical_arrows: true,
+            ..Default::default()
+        },
+    );
     // A header the keys moved the focus to this frame has had this frame's key.
     let Some(here) = drawn.iter().position(|id| *id == toggle.id) else {
         return;
@@ -700,12 +700,7 @@ pub(super) fn found_header(ui: &Ui, toggle: &Response) {
         None
     };
     if let Some(&to) = to {
-        // egui's own move by the arrow is cancelled: a header that took the focus last frame
-        // has not yet kept the arrows from it, so it would move on again from `to`.
-        ctx.memory_mut(|m| {
-            m.request_focus(to);
-            m.move_focus(egui::FocusDirection::None);
-        });
+        ctx.memory_mut(|m| m.request_focus(to));
         scroll_to_header(ctx, to);
     }
 }
@@ -893,15 +888,14 @@ impl<'a> PanelEdge<'a> {
         let mut reset = response.double_clicked();
         let mut width = self.dragged(ui.ctx(), &response).unwrap_or(self.width);
         if response.has_focus() {
-            ui.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    self.id,
-                    EventFilter {
-                        horizontal_arrows: true,
-                        ..Default::default()
-                    },
-                );
-            });
+            keep_keys(
+                ui.ctx(),
+                self.id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    ..Default::default()
+                },
+            );
             // A panel at the end widens as its edge moves towards the start.
             let (wider, narrower) = if self.at_start {
                 (Key::ArrowRight, Key::ArrowLeft)

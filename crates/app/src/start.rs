@@ -40,7 +40,7 @@
 
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::{Button, caption_button, focus_ring_centred, middle_cut};
+use apertrust_ui::components::{Button, caption_button, focus_ring_centred, keep_keys, middle_cut};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, fonts, theme, tr, translator};
 use eframe::egui::{
@@ -557,7 +557,7 @@ fn row(
             vertical_arrows: true,
             ..Default::default()
         };
-        ctx.memory_mut(|m| m.set_focus_lock_filter(id, keep));
+        keep_keys(&ctx, id, keep);
     }
     if response.clicked() {
         list.chosen = place;

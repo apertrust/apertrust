@@ -61,6 +61,7 @@ use egui::{
 };
 
 use super::curve::pressed_once;
+use super::keep_keys;
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, under_pointer};
@@ -362,16 +363,15 @@ impl<'a> Equalizer<'a> {
         // Keys: only those the app leaves a focused control, none with Ctrl but the arrows'
         // tenth of a step (`docs/gui.md`, Keyboard and actions).
         if self.enabled && response.has_focus() {
-            ui.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    id,
-                    EventFilter {
-                        horizontal_arrows: true,
-                        vertical_arrows: true,
-                        ..Default::default()
-                    },
-                );
-            });
+            keep_keys(
+                ui.ctx(),
+                id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
             let current = state.selected.unwrap_or(0);
             let os = ui.ctx().os();
             // Each press in order, with its own modifiers: a band's move is held to the

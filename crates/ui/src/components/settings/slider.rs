@@ -43,6 +43,7 @@ use std::ops::RangeInclusive;
 use egui::accesskit::{Action, ActionData};
 use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
+use super::super::keep_keys;
 use super::super::plate::undimmed_painter;
 use super::super::steps::Press;
 use super::super::value_field::ValueField;
@@ -264,15 +265,14 @@ impl<'a> Slider<'a> {
             }
             if response.has_focus() {
                 // ← and → are its own, not the focus's to move.
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        id,
-                        egui::EventFilter {
-                            horizontal_arrows: true,
-                            ..Default::default()
-                        },
-                    );
-                });
+                keep_keys(
+                    ui.ctx(),
+                    id,
+                    egui::EventFilter {
+                        horizontal_arrows: true,
+                        ..Default::default()
+                    },
+                );
                 // Each press in order, with its own modifiers, held in the range before the
                 // next: at the end, → then ← leaves it a step under the end, and End then
                 // Home at its start.

@@ -33,7 +33,7 @@ use super::{
     ACTION, ACTION_ICON, ACTION_STROKE, BUTTON, Drawn, LABEL_GAP, LABEL_TOP, Labelled, SaveSlot,
     SaveState, Toolbar, ToolbarAction, ToolbarEntry, action_icon, between,
 };
-use crate::components::{Button, CursorWell, focus_ring, menu_asked_of};
+use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
 use crate::{Icon, theme, tr};
 
 /// What the person did to the Toolbar while it is customised, by the entries' places in
@@ -376,17 +376,16 @@ pub(super) fn show(
     let focused = line_response.has_focus();
     if focused {
         // Tab, the arrows and Esc are the line's own: Tab goes to Done alone.
-        ctx.memory_mut(|m| {
-            m.set_focus_lock_filter(
-                line_id,
-                egui::EventFilter {
-                    tab: true,
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    escape: true,
-                },
-            );
-        });
+        keep_keys(
+            &ctx,
+            line_id,
+            egui::EventFilter {
+                tab: true,
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                escape: true,
+            },
+        );
     }
     if done.has_focus() {
         ctx.memory_mut(|m| {
