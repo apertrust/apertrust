@@ -1,0 +1,20 @@
+[package]
+name = "apertrust-gpu-memory"
+description = "Apertrust's reading of the GPU's memory, which wgpu does not report: each Vulkan heap's size and this process's budget and usage, through wgpu's hal layer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+wgpu.workspace = true
+
+# Vulkan's types for the budget's query; the version wgpu-hal brings already. Linux and
+# Windows only: wgpu builds no Vulkan backend for macOS.
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+ash.workspace = true
+
+[lints]
+workspace = true

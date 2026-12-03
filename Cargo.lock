@@ -369,6 +369,7 @@ dependencies = [
  "apertrust-base",
  "apertrust-color",
  "apertrust-export",
+ "apertrust-gpu-memory",
  "apertrust-library",
  "apertrust-operations",
  "apertrust-plugin",
@@ -421,6 +422,14 @@ dependencies = [
  "png",
  "pollster",
  "tracing",
+]
+
+[[package]]
+name = "apertrust-gpu-memory"
+version = "0.0.0"
+dependencies = [
+ "ash",
+ "wgpu",
 ]
 
 [[package]]

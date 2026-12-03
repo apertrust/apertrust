@@ -369,7 +369,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        engine.view(),
+        engine.view(&gpu),
         // The CLI writes no disk cache (decision 43).
         None,
         move || {

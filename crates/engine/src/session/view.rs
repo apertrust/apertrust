@@ -35,6 +35,11 @@ pub(super) struct State {
     pub(super) zoom: View,
     /// `viewer.anticipate_move`: the zoomed view's margin.
     pub(super) anticipate_move: f64,
+    /// The most GPU memory both pipelines and a zoomed round take together, measured from
+    /// the GPU (decision 117; [`ViewOptions::ceiling`]).
+    ///
+    /// [`ViewOptions::ceiling`]: super::ViewOptions::ceiling
+    pub(super) ceiling: Option<u64>,
     /// The view and its placement last told as [`Event::View`], which the next is compared
     /// with; the default view and none before any.
     pub(super) told: (View, Option<Placement>),
@@ -62,10 +67,11 @@ pub(super) struct State {
 
 impl State {
     /// Fit, centred, nothing told yet, with `anticipate_move`'s margin.
-    pub(super) fn new(anticipate_move: f64) -> State {
+    pub(super) fn new(anticipate_move: f64, ceiling: Option<u64>) -> State {
         State {
             zoom: View::default(),
             anticipate_move,
+            ceiling,
             told: (View::default(), None),
             told_opening: false,
             zoom_refused: None,

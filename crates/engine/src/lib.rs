@@ -35,6 +35,7 @@ pub mod export_preview;
 pub mod gpu;
 pub mod history;
 pub mod jobs;
+pub mod memory;
 pub mod names;
 pub mod picker;
 pub mod pipeline;

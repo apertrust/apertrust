@@ -1124,7 +1124,10 @@ fn the_engine_s_settings_are_read_from_the_app_s_file_and_kept() {
     );
     let options = keeper.engine();
     let radeon = AdapterChoice::Preferred("Radeon".to_owned());
-    assert_eq!((options.gpu.adapter, options.budget), (radeon, 4096 << 20));
+    assert_eq!(
+        (options.gpu.adapter, options.budget),
+        (radeon, Some(4096 << 20))
+    );
     // Vulkan where this build has it and it finds an adapter, as on most Windows and
     // Linux machines; else Automatic.
     if std::env::var_os("WGPU_BACKEND").is_none() {
@@ -1149,9 +1152,9 @@ fn the_engine_s_settings_are_read_from_the_app_s_file_and_kept() {
     assert_eq!(table["engine"]["adapter"].as_str(), Some("Radeon"));
     assert_eq!(table["engine"]["backend"].as_str(), Some("vulkan"));
     assert_eq!(table["engine"]["memory_budget"].as_integer(), Some(4096));
-    // Nothing kept: the defaults.
+    // Nothing kept: the defaults, the budget measured from the GPU (decision 117).
     let options = Keeper::nowhere().0.engine();
-    let defaults = (AdapterChoice::Any, Backend::Auto, 2048 << 20);
+    let defaults = (AdapterChoice::Any, Backend::Auto, None);
     let read = (options.gpu.adapter, options.gpu.backend, options.budget);
     assert_eq!(read, defaults);
 }
@@ -1567,7 +1570,7 @@ fn a_conf_wins_over_the_file_and_is_never_written() {
     assert!(keeper.store.overridden(&SCALE) && keeper.store.overridden(&THEME));
     assert!(!keeper.store.overridden(&TOOLS_PANEL_TAB_NAMES));
     let options = keeper.engine();
-    assert_eq!(options.budget, 1024 << 20);
+    assert_eq!(options.budget, Some(1024 << 20));
     assert_eq!(options.sources[1], Source::Conf);
     // The user zooms and changes the theme back, and hides the tabs' names.
     let changed = Settings {
@@ -1595,7 +1598,7 @@ tab_names = false
     // Read without them, the file's own.
     let (keeper, settings) = Keeper::open(folder.storage());
     assert_eq!((settings.scale, settings.theme), (2.0, Builtin::Dark));
-    assert_eq!(keeper.engine().budget, 4096 << 20);
+    assert_eq!(keeper.engine().budget, Some(4096 << 20));
 
     // A file without the setting never gains it.
     let folder = Folder::new("conf-none");

@@ -586,7 +586,7 @@ impl Engine {
             // what the fitted pipeline and the detail's own buffers, made before them, leave of
             // the budget first, the source they read counted as theirs, as an export's tiles
             // count their input; where the fitted pipeline passes the budget alone, within the
-            // budget, as at Fit.
+            // budget, as at Fit, and never past the ceiling below.
             let instances = &after;
             // As made: a plan taken in place may use less of its buffers than they hold.
             let fitted_bytes = pipeline.bytes();
@@ -598,6 +598,13 @@ impl Engine {
             } else {
                 limits.budget
             };
+            // Where no round tile fits what they leave, the budget, but never past the
+            // ceiling the GPU's free memory sets for both pipelines and the round together
+            // (decision 117): at 77% on a 61 MP photo the whole budget beside the untiled
+            // fitted pipeline came to 8.3 GB of the Radeon 780M's 8.5. What it leaves beside
+            // the fitted pipeline; the detail comes off it as off `left`.
+            let taken = fitted_bytes - source.buffer().size();
+            let ceiling = (self.view.ceiling).map(|ceiling| ceiling.saturating_sub(taken));
             let planned = results.plan(
                 planned,
                 key,
@@ -605,6 +612,7 @@ impl Engine {
                 &open.image,
                 &limits,
                 left,
+                ceiling,
                 Some(pipeline),
             );
             let (planned, rounds) = match planned {

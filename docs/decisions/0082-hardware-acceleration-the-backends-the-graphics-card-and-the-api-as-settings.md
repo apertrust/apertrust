@@ -17,7 +17,7 @@ The graphics card was a text setting, `engine.adapter`, matched against adapter 
 | Graphics card | `engine.adapter` | A list: Automatic, then each hardware adapter the chosen API finds by name, in the order Automatic ranks them, then a separator and **CPU (no graphics card), slow**, the software adapter, whatever the platform calls it (WARP, lavapipe). Stored as the adapter's name, as before, Automatic as the empty text and CPU as the reserved `cpu` |
 | Graphics API | `engine.backend` (new), Windows only (`platforms`) | Automatic, Direct3D 12, Vulkan. Hidden where the platform has one API |
 
-The memory budget is no row here (planned): the engine measures it from the GPU, `engine.memory_budget` overriding it in `settings.toml` or with `--conf` ([0117](0117-the-memory-budget-measured-from-the-gpu.md)).
+The memory budget is no row here: the engine measures it from the GPU, `engine.memory_budget` overriding it in `settings.toml` or with `--conf` ([0117](0117-the-memory-budget-measured-from-the-gpu.md)).
 
 - **Automatic** is the default of both lists: wgpu's choice, the high-performance adapter on the first backend that has it. It reads "Automatic" alone; the In use line shows what it runs.
 - **The card list** holds the adapters the chosen API finds, listed as the dialog opens by a short-lived helper process, so a driver that crashes as it is loaded takes down the helper, not Apertrust, and the row says the cards could not be listed. It never loads a backend the setting leaves out. A name two adapters share, the same card under Direct3D 12 and Vulkan or two identical GPUs, is listed once. Changing the API lists them again; a card the new API lacks goes back to Automatic, saying so on the row.

@@ -105,9 +105,9 @@ fn the_defaults_are_those_the_golden_harness_takes() {
     );
     assert_eq!(options.gpu.adapter, GpuOptions::default().adapter);
     assert_eq!(options.gpu.adapter, AdapterChoice::Any);
-    assert_eq!(options.budget, crate::pipeline::BUDGET);
+    // Measured from the GPU, where nothing gives it (decision 117).
+    assert_eq!(options.budget, None);
     assert_eq!(options.anticipate_move, crate::view::ANTICIPATE_MOVE);
-    assert_eq!(options.view(), ViewOptions::default());
     assert_eq!(options.gpu.backend, GpuOptions::default().backend);
     assert_eq!(options.gpu.backend, Backend::Auto);
     assert_eq!(options.sources, [Source::Default; 3]);
@@ -121,12 +121,12 @@ fn a_flag_comes_before_the_file_and_the_file_before_the_default() {
         from_file.gpu.adapter,
         AdapterChoice::Preferred("Radeon".to_owned())
     );
-    assert_eq!(from_file.budget, 4096 << 20);
+    assert_eq!(from_file.budget, Some(4096 << 20));
     assert_eq!(from_file.sources[..2], [Source::File, Source::File]);
 
     let from_flag = read(file, flag("M4"));
     assert_eq!(from_flag.gpu.adapter, AdapterChoice::Named("M4".to_owned()));
-    assert_eq!(from_flag.budget, 4096 << 20);
+    assert_eq!(from_flag.budget, Some(4096 << 20));
     assert_eq!(
         from_flag.sources[..2],
         [Source::Flag("--adapter"), Source::File]
@@ -140,7 +140,7 @@ fn a_flag_comes_before_the_file_and_the_file_before_the_default() {
     let none = read("", Flags::default());
     assert_eq!(
         (none.gpu.adapter, none.budget, none.sources),
-        (AdapterChoice::Any, 2048 << 20, [Source::Default; 3])
+        (AdapterChoice::Any, None, [Source::Default; 3])
     );
     // An empty one in the file, and a budget out of range read as the nearer end, or
     // with decimals, rounded.
@@ -148,13 +148,13 @@ fn a_flag_comes_before_the_file_and_the_file_before_the_default() {
     let clamped = read(file, Flags::default());
     assert_eq!(
         (clamped.gpu.adapter, clamped.budget),
-        (AdapterChoice::Any, 256 << 20)
+        (AdapterChoice::Any, Some(256 << 20))
     );
     let rounded = read(
         "version = 1\nengine.memory_budget = 3000.6\n",
         Flags::default(),
     );
-    assert_eq!(rounded.budget, 3001 << 20);
+    assert_eq!(rounded.budget, Some(3001 << 20));
 }
 
 /// A flag of its own, then `--conf`, then the file, then the default (decision 43).
@@ -168,7 +168,7 @@ fn a_conf_comes_after_a_flag_and_before_the_file() {
         from_conf.gpu.adapter,
         AdapterChoice::Named("RTX".to_owned())
     );
-    assert_eq!(from_conf.budget, 1024 << 20);
+    assert_eq!(from_conf.budget, Some(1024 << 20));
     assert_eq!(from_conf.sources[..2], [Source::Conf, Source::Conf]);
     assert_eq!(Source::Conf.to_string(), "--conf");
 
@@ -190,13 +190,43 @@ fn a_conf_comes_after_a_flag_and_before_the_file() {
     assert_eq!(over_default.sources[..2], [Source::Conf, Source::Default]);
     // Out of range, the nearer end, as the file's.
     let clamped = read_with(file, &["engine.memory_budget=100"], Flags::default());
-    assert_eq!(clamped.budget, 256 << 20);
+    assert_eq!(clamped.budget, Some(256 << 20));
     assert_eq!(clamped.sources[..2], [Source::File, Source::Conf]);
 }
 
+/// On the software adapter nothing is measured (decision 117): the budget is
+/// `pipeline::BUDGET` with no ceiling, `engine.memory_budget` replaces it, still with
+/// none, and the view takes both with `viewer.anticipate_move`. Skipped where there is no
+/// software adapter, as on macOS.
+#[test]
+fn a_software_gpu_plans_within_the_fallback_and_a_given_budget_replaces_it() {
+    let software = GpuOptions {
+        adapter: AdapterChoice::Named(gpu::CPU.to_owned()),
+        ..GpuOptions::default()
+    };
+    let Ok(gpu) = pollster::block_on(GpuContext::new(&software)) else {
+        return;
+    };
+    let fallback = crate::memory::Memory {
+        budget: crate::pipeline::BUDGET,
+        ceiling: None,
+    };
+    assert_eq!(crate::memory::measured(&gpu), fallback);
+    let measured = read_with("", &["viewer.anticipate_move=1.5"], Flags::default());
+    assert_eq!(measured.budget(&gpu), crate::pipeline::BUDGET);
+    let view = measured.view(&gpu);
+    assert_eq!(
+        (view.budget, view.ceiling, view.anticipate_move),
+        (crate::pipeline::BUDGET, None, 1.5)
+    );
+    let given = read_with("", &["engine.memory_budget=1024"], Flags::default());
+    assert_eq!(given.budget(&gpu), 1024 << 20);
+    let view = given.view(&gpu);
+    assert_eq!((view.budget, view.ceiling), (1024 << 20, None));
+}
+
 /// `viewer.anticipate_move`, the zoomed view's margin (decision 99): `--conf` over the
-/// file over the default, kept to one decimal, out of its range the nearer end, and
-/// handed to the session with the budget.
+/// file over the default, kept to one decimal, out of its range the nearer end.
 #[test]
 fn the_anticipate_setting_is_read_into_the_view_options() {
     let none = read("", Flags::default());
@@ -205,8 +235,6 @@ fn the_anticipate_setting_is_read_into_the_view_options() {
     assert_eq!(read(file, Flags::default()).anticipate_move, 1.5);
     let conf = read_with(file, &["viewer.anticipate_move=1.0"], Flags::default());
     assert_eq!(conf.anticipate_move, 1.0);
-    let view = conf.view();
-    assert_eq!((view.budget, view.anticipate_move), (conf.budget, 1.0));
     let clamped = read_with("", &["viewer.anticipate_move=7"], Flags::default());
     assert_eq!(clamped.anticipate_move, 2.0);
     let rounded = read_with("", &["viewer.anticipate_move=1.34"], Flags::default());
@@ -331,7 +359,7 @@ fn instead_of_the_card_and_api_takes_its_own_and_automatic() {
     assert_eq!(automatic.gpu.adapter, AdapterChoice::Any);
     assert_eq!(automatic.gpu.backend, Backend::Auto);
     assert_eq!(automatic.sources, [by, Source::Conf, by]);
-    assert_eq!(automatic.budget, 4096 << 20);
+    assert_eq!(automatic.budget, Some(4096 << 20));
     let cpu = read(gpu::CPU, None);
     assert_eq!(
         cpu.gpu.adapter,

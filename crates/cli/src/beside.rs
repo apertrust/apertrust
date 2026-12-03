@@ -188,13 +188,14 @@ pub(crate) fn linked(path: &Path, folder: &Path) -> Result<PathBuf> {
 fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Options) -> Result<()> {
     let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
     println!("GPU: {}", gpu.adapter.get_info().name);
+    let view = engine.view(&gpu);
     let (woken, wakes) = mpsc::channel();
     let session = Session::start(
         gpu,
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        engine.view(),
+        view,
         // The CLI writes no disk cache: none of its commands keeps anything there yet, and
         // it creates no folder (decision 43).
         None,

@@ -159,7 +159,9 @@ impl Results {
     /// its stage within what both pipelines leave of the budget, `left`, what the fitted
     /// pipeline leaves, less the detail's own buffers with each result's scratch at the
     /// size the detail keeps, for an operation that opts in, or where none fit within
-    /// `limits`' budget, logged (decision 99), the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
+    /// `limits`' budget, or less where `ceiling`, what the GPU's free memory leaves beside
+    /// the fitted pipeline, less the detail too, is less, logged (decision 99), never past
+    /// `ceiling` either way, the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
     /// allows ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
     #[allow(
         clippy::too_many_arguments,
@@ -173,6 +175,7 @@ impl Results {
         image: &ImageContext,
         limits: &Limits,
         left: u64,
+        ceiling: Option<u64>,
         fitted: Option<&Pipeline>,
     ) -> Result<(Plan, Rounds), ExportError> {
         let mut plan = region.keyed_on(key);
@@ -217,7 +220,11 @@ impl Results {
         let bound = (runs.iter())
             .map(|&run| bound_sizes(&mut plan, &whole, run))
             .collect::<Result<Vec<_>, _>>()?;
-        let left = left.saturating_sub(pipeline::detail_bytes(&plan));
+        let own = pipeline::detail_bytes(&plan);
+        let left = left.saturating_sub(own);
+        // Where no tile fits that, the budget, or what the ceiling leaves beside both
+        // pipelines where it is less.
+        let fallback = ceiling.map_or(limits.budget, |ceiling| ceiling.saturating_sub(own));
         let mut held: Vec<Held> = Vec::new();
         let mut due = Vec::new();
         let mut largest = 0;
@@ -281,6 +288,7 @@ impl Results {
                     earlier: &earlier,
                     kept,
                     left,
+                    fallback,
                     limits,
                     shape,
                     searched: &self.searched,
@@ -551,7 +559,7 @@ thread_local! {
 /// its image context, its source's image, its scale, how its plans plan their operations
 /// as the region's do ([`pipeline::plan_as`]), the operations whose results the
 /// round binds, the bytes of the round's own result the detail keeps or is lent, the
-/// budget its tiles take first and the limits.
+/// budget its tiles take first, the one they take where none fits it, and the limits.
 struct Tiles<'a> {
     after: &'a [Instance<'a>],
     image: &'a ImageContext,
@@ -561,6 +569,7 @@ struct Tiles<'a> {
     earlier: &'a [&'a str],
     kept: u64,
     left: u64,
+    fallback: u64,
     limits: &'a Limits,
     /// What decides the round's memory in the untiled plan: its buffers' sizes.
     shape: u64,
@@ -588,9 +597,10 @@ impl Tiles<'_> {
         // With its first passes lent, the rest cover the whole image whatever the tile:
         // one of a pixel, every other operation's passes left out.
         let whole = if skip > 0 { [1, 1] } else { [width, height] };
+        // Naming the most a tile was planned within: the budget, or less under a ceiling.
         let refused = || ExportError::NoTiles {
             binding: self.limits.binding,
-            budget: self.limits.budget,
+            budget: self.fallback.min(self.limits.budget),
         };
         if skip > 0 || !takes_a_first_round(op) {
             let plans = self.at(op, &[[0, 0, whole[0], whole[1]]], skip)?;
@@ -601,8 +611,11 @@ impl Tiles<'_> {
             return Ok((plans, largest));
         }
         // Within what both pipelines leave first, then, where no tile fits it, the
-        // budget (decision 99).
-        let budgets = [self.left.min(self.limits.budget), self.limits.budget];
+        // fallback: the budget, or less where the GPU's free memory sets a ceiling
+        // (decisions 99 and 117), which bounds the first too, as beside a fitted pipeline
+        // past the budget alone, which leaves the whole budget.
+        let first = self.left.min(self.fallback).min(self.limits.budget);
+        let budgets = [first, self.fallback.min(self.limits.budget)];
         // A search whose outcome is known starts at the budget and edge it found, checked
         // again; one that found none is refused again.
         let mut hasher = DefaultHasher::new();
@@ -635,7 +648,7 @@ impl Tiles<'_> {
             searched.push((key, outcome));
         };
         for (tried, &budget) in budgets.iter().enumerate().skip(from) {
-            if tried > 0 && budget == budgets[0] {
+            if tried > 0 && budget <= first {
                 break;
             }
             let mut edge = if tried == from { first_edge } else { 8192 };
@@ -668,7 +681,7 @@ impl Tiles<'_> {
                     if tried > 0 {
                         tracing::debug!(
                             target: "memory",
-                            "detail: no round tile of {} fits the {:.0} MiB the fitted pipeline leaves; tiles of up to {edge} within the {:.0} MiB budget",
+                            "detail: no round tile of {} fits the {:.0} MiB the fitted pipeline leaves; tiles of up to {edge} within {:.0} MiB, the budget or what the GPU's free memory leaves",
                             op.id,
                             pipeline::mebibytes(budgets[0]),
                             pipeline::mebibytes(budget)
@@ -770,6 +783,7 @@ mod tests {
             earlier: &[],
             kept: 0,
             left: 345 << 20,
+            fallback: limits.budget,
             limits: &limits,
             shape: 0,
             searched: &Default::default(),
@@ -835,6 +849,7 @@ mod tests {
             earlier: &[],
             kept: 0,
             left: limits.budget,
+            fallback: limits.budget,
             limits: &limits,
             shape: 0,
             searched: &Default::default(),

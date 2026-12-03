@@ -896,7 +896,7 @@ impl Engine {
             limits,
             load: open::files(),
             size: None,
-            view: view::State::new(view.anticipate_move),
+            view: view::State::new(view.anticipate_move, view.ceiling),
             opening: None,
             decodes: Arc::default(),
             kernels: Kernels::default(),

@@ -1072,7 +1072,6 @@ setting-engine-backend-label = API graficzne
 setting-engine-backend-option-auto = Automatycznie
 setting-engine-backend-option-dx12 = Direct3D 12
 setting-engine-backend-option-vulkan = Vulkan
-setting-engine-memory-budget-label = Budżet pamięci
 settings-gpu-automatic = Automatycznie
 settings-gpu-cpu = CPU (bez karty graficznej), powolne
 settings-gpu-cpu-short = CPU

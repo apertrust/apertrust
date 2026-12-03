@@ -33,7 +33,8 @@ use std::fmt;
 use apertrust_base::cache::Limit;
 use apertrust_base::settings::{CONF_FLAG, Declared, Store};
 
-use crate::gpu::{self, AdapterChoice, Backend, GpuError, GpuOptions};
+use crate::gpu::{self, AdapterChoice, Backend, GpuContext, GpuError, GpuOptions};
+use crate::memory;
 use crate::session::ViewOptions;
 
 /// The engine's settings as the settings schema declares them, generated from it by
@@ -130,9 +131,11 @@ pub struct Options {
     /// adapter, the rest as [`GpuOptions::default`], for a binary's developer switches to
     /// lower (`--max-binding`).
     pub gpu: GpuOptions,
-    /// `engine.memory_budget` in bytes: the GPU memory a render may take before it tiles
-    /// (decision 12), for an export's `Tiling::Auto` and a plan's `Limits`.
-    pub budget: u64,
+    /// `engine.memory_budget` in bytes, where the file or `--conf` gives it: the GPU
+    /// memory a render may take before it tiles (decision 12), for an export's
+    /// `Tiling::Auto` and a plan's `Limits`; `None` to measure it from the GPU
+    /// ([`Options::budget`], decision 117).
+    pub budget: Option<u64>,
     /// `viewer.anticipate_move`: how much larger than the visible rectangle, on each side,
     /// the zoomed view's detail renders, 1.0 to 2.0 (decision 99), kept to one decimal.
     pub anticipate_move: f64,
@@ -141,14 +144,34 @@ pub struct Options {
 }
 
 impl Options {
-    /// What a session renders its photo within ([`Session::start`]): the budget and the
-    /// zoomed view's margin.
+    /// What a session on `gpu` renders its photo within ([`Session::start`]): the budget,
+    /// [`Options::budget`], and the zoomed view's margin.
     ///
     /// [`Session::start`]: crate::session::Session::start
-    pub fn view(&self) -> ViewOptions {
+    pub fn view(&self, gpu: &GpuContext) -> ViewOptions {
+        let memory = self.memory(gpu);
         ViewOptions {
-            budget: self.budget,
+            budget: memory.budget,
+            ceiling: memory.ceiling,
             anticipate_move: self.anticipate_move,
+        }
+    }
+
+    /// The GPU memory a render on `gpu` may take, in bytes: `engine.memory_budget` where
+    /// the file or `--conf` gives it, an override for a GPU whose measurement does not
+    /// work, else measured from `gpu` (decision 117; [`memory::measured`]).
+    pub fn budget(&self, gpu: &GpuContext) -> u64 {
+        self.memory(gpu).budget
+    }
+
+    /// [`Self::budget`] and the ceiling beside it, which only a measured budget has.
+    fn memory(&self, gpu: &GpuContext) -> memory::Memory {
+        match self.budget {
+            Some(budget) => memory::Memory {
+                budget,
+                ceiling: None,
+            },
+            None => memory::measured(gpu),
         }
     }
 
@@ -214,12 +237,18 @@ impl Options {
                 (AdapterChoice::Preferred(name.clone()), format!("{name:?}"))
             }
         };
-        let (mib, budget_from) = match store.kept(&ENGINE_MEMORY_BUDGET) {
-            Some(mib) => (mib, Source::kept(store, &ENGINE_MEMORY_BUDGET)),
-            None => (ENGINE_MEMORY_BUDGET.default(), Source::Default),
+        // Kept whole: a value read with decimals is rounded. Measured where none is given.
+        let given = store
+            .kept(&ENGINE_MEMORY_BUDGET)
+            .map(|mib| mib.round() as u64);
+        let budget_from = match given {
+            Some(_) => Source::kept(store, &ENGINE_MEMORY_BUDGET),
+            None => Source::Default,
         };
-        // Kept whole: a value read with decimals is rounded.
-        let mib = mib.round() as u64;
+        let budget_shown = given.map_or_else(
+            || "measured from the GPU".to_owned(),
+            |mib| format!("{mib} MiB"),
+        );
         // Kept to its one decimal, as the schema declares it.
         let (anticipate, anticipate_from) = match store.kept(&VIEWER_ANTICIPATE_MOVE) {
             Some(value) => (value, Source::kept(store, &VIEWER_ANTICIPATE_MOVE)),
@@ -232,7 +261,7 @@ impl Options {
         let backend_id = ENGINE_BACKEND.id;
         tracing::debug!(target: "settings", "{adapter_id}: {shown}, from: {adapter_from}");
         tracing::debug!(target: "settings", "{backend_id}: {backend_shown}, from: {backend_from}");
-        tracing::debug!(target: "settings", "{budget_id}: {mib} MiB, from: {budget_from}");
+        tracing::debug!(target: "settings", "{budget_id}: {budget_shown}, from: {budget_from}");
         let anticipate_id = VIEWER_ANTICIPATE_MOVE.id;
         tracing::debug!(target: "settings", "{anticipate_id}: {anticipate_move}, from: {anticipate_from}");
         Options {
@@ -241,7 +270,7 @@ impl Options {
                 adapter,
                 ..GpuOptions::default()
             },
-            budget: mib << 20,
+            budget: given.map(|mib| mib << 20),
             anticipate_move,
             sources: [adapter_from, budget_from, backend_from],
         }

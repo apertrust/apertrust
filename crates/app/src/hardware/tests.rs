@@ -452,15 +452,11 @@ fn a_run_starts_with_the_values_of_the_settings_that_apply_after_a_restart() {
     keeper.apply(&settings, "engine.adapter", Some(&RADEON.into()));
     let mut started = Started::of(crate::settings::shown(), |s| keeper.value(s));
     let ids: Vec<&str> = started.0.iter().map(|(id, _)| *id).collect();
-    assert_eq!(
-        ids,
-        ["engine.adapter", "engine.backend", "engine.memory_budget"]
-    );
+    assert_eq!(ids, ["engine.adapter", "engine.backend"]);
     let radeon = toml::Value::from(RADEON);
     let automatic = toml::Value::from("");
     assert!(!started.differs("engine.adapter", Some(&radeon)));
     assert!(started.differs("engine.adapter", Some(&automatic)));
-    assert!(started.differs("engine.memory_budget", Some(&4096.into())));
     assert!(!started.differs("theme", Some(&"light".into())));
     started.keep("engine.adapter", Some(automatic.clone()));
     assert!(!started.differs("engine.adapter", Some(&automatic)));

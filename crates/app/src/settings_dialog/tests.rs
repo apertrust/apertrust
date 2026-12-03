@@ -952,14 +952,14 @@ fn a_conf_set_row_is_dimmed_with_no_mark() {
     assert!(harness.state().changes.is_empty());
     processing(&mut harness);
     harness.get_by_role_and_label(Role::ComboBox, "Graphics card");
-    harness.get_by_role_and_label(Role::TextInput, "Memory budget, in MiB");
     let notes = harness.query_all_by_label("after a restart").count();
-    assert_eq!(notes, 2);
+    assert_eq!(notes, 1);
 }
 
 /// The graphics API is drawn on Windows alone, the only platform with a choice of one
 /// (`platforms`; decision 82): Processing's Hardware acceleration group holds Graphics
-/// card, Graphics API and Memory budget there, and the API's row elsewhere is absent.
+/// card and Graphics API there, and the API's row elsewhere is absent; the memory
+/// budget, measured from the GPU, has no row (decision 117).
 #[test]
 fn the_graphics_api_is_drawn_on_windows_alone() {
     let keeper = Keeper::nowhere().0;
@@ -973,14 +973,14 @@ fn the_graphics_api_is_drawn_on_windows_alone() {
         harness.get_by_role_and_label(Role::Label, "Hardware acceleration");
         assert!(harness.query_by_label("GPU").is_none(), "{os:?}");
         let windows = os == OperatingSystem::Windows;
-        let mut rows = vec!["Graphics card", "Graphics API", "Memory budget"];
+        let mut rows = vec!["Graphics card", "Graphics API"];
         if !windows {
             rows.remove(1);
         }
         let labels: Vec<String> = harness
             .get_all_by_role(Role::Label)
             .filter_map(|node| node.accesskit_node().value())
-            .filter(|name| name.starts_with("Graphics") || name == "Memory budget")
+            .filter(|name| name.starts_with("Graphics"))
             .collect();
         assert_eq!(labels, rows, "{os:?}");
         let api = harness.query_by_role_and_label(Role::ComboBox, "Graphics API");
@@ -2146,21 +2146,11 @@ fn the_waiting_line_shows_while_a_choice_waits_for_a_restart() {
     choose(&mut harness, "Graphics card", "Automatic");
     harness.run();
     assert!(harness.query_by_label(WAITING).is_none());
-    // The memory budget waits too; Tab reaches Restart now after its field.
-    let field = "Memory budget, in MiB";
-    harness
-        .get_by_role_and_label(Role::TextInput, field)
-        .click();
-    harness.run();
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    harness
-        .get_by_role_and_label(Role::TextInput, field)
-        .type_text("4096");
-    harness.key_press(Key::Enter);
-    harness.run();
+    // Tab reaches Restart now after the last row, Graphics API on Windows.
+    choose(&mut harness, "Graphics card", RADEON);
     harness.get_by_label(WAITING);
     harness
-        .get_by_role_and_label(Role::TextInput, field)
+        .get_by_role_and_label(Role::ComboBox, "Graphics API")
         .focus();
     harness.run();
     harness.key_press(Key::Tab);

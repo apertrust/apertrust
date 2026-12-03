@@ -1854,8 +1854,9 @@ fn the_anticipate_setting_reaches_the_session() {
     let store = Store::nowhere(registry::ALL).with_overrides(&overrides);
     let options = crate::settings::Options::read(&store, &crate::settings::Flags::default());
     assert_eq!(options.anticipate_move, 1.0);
-    for (view, width) in [(options.view(), 64), (ViewOptions::default(), 84)] {
-        let mut driven = cut(Driven::with(&[&Sample], view));
+    let gpu = gpu();
+    for (view, width) in [(options.view(&gpu), 64), (ViewOptions::default(), 84)] {
+        let mut driven = cut(Driven::on(gpu.clone(), &[&Sample], view));
         driven.open(&path);
         driven.run([Command::Resize {
             width: 60,

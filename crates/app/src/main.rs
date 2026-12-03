@@ -1200,12 +1200,13 @@ impl App {
             cache,
             limit: keeper.cache_limit(),
         });
+        let view = engine.view(&gpu);
         let session = Session::start(
             gpu,
             apertrust_operations::OPERATIONS,
             apertrust_tools::TOOLS,
             apertrust_base::program!().version,
-            engine.view(),
+            view,
             cache,
             move || ctx.request_repaint(),
         );

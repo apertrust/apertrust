@@ -231,6 +231,11 @@ pub(crate) async fn preview(
     let gpu = GpuContext::new(&engine.gpu).await?;
     println!("GPU: {}", gpu.adapter.get_info().name);
     let mut image = raw::image_context(&raw);
+    // Measured before the upload, which the plan counts as its input.
+    let limits = Limits {
+        budget: engine.budget(&gpu),
+        ..Limits::of(&gpu)
+    };
     let input =
         raw::upload(&gpu, &raw).context("the raw stage takes only 16-bit mosaics so far")??;
     let sensor = input.desc();
@@ -250,10 +255,6 @@ pub(crate) async fn preview(
     };
     // Each change moves a hundredth of a stop, back from +4 rather than past it.
     let step = if base_ev + 0.01 > 4.0 { -0.01 } else { 0.01 };
-    let limits = Limits {
-        budget: engine.budget,
-        ..Limits::of(&gpu)
-    };
     // Exposure set, a change of it, which applies it where a saved end leaves it not
     // applied (decision 78).
     edit.apply(EXPOSURE.0);

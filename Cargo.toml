@@ -11,6 +11,7 @@ members = [
     "crates/engine",
     "crates/export",
     "crates/golden",
+    "crates/gpu-memory",
     "crates/library",
     "crates/operations",
     "crates/plugin",
@@ -35,6 +36,7 @@ apertrust-display = { path = "crates/display" }
 apertrust-engine = { path = "crates/engine" }
 apertrust-export = { path = "crates/export" }
 apertrust-golden = { path = "crates/golden" }
+apertrust-gpu-memory = { path = "crates/gpu-memory" }
 apertrust-library = { path = "crates/library" }
 apertrust-op-agx = { path = "crates/op/agx" }
 apertrust-op-bilat = { path = "crates/op/bilat" }
@@ -67,6 +69,9 @@ apertrust-tools = { path = "crates/tools" }
 apertrust-ui = { path = "crates/ui" }
 
 anyhow = "1.0.104"
+# Vulkan's types, for the GPU's memory budget (apertrust-gpu-memory, decision 117); the
+# version wgpu-hal brings already, with its features.
+ash = { version = "0.38.0", default-features = false }
 # Pure Rust only (decision 5): `pure` leaves out the C and assembly implementations.
 blake3 = { version = "1.8.7", default-features = false, features = ["pure"] }
 base64 = "0.23.1"
@@ -205,6 +210,7 @@ may = [
     "apertrust-base",
     "apertrust-export",
     "apertrust-library",
+    "apertrust-gpu-memory",
 ]
 never = ["egui", "eframe", "winit"]
 why = "the engine never depends on an operation crate or a client, nor on UI code (decisions 20 and 58)"
@@ -257,6 +263,11 @@ why = "the design system has no engine or tool types, and uses apertrust-base fo
 [workspace.metadata.crate-deps.apertrust-display]
 may = ["apertrust-base"]
 why = "the window platform code, an FFI crate (decision 65)"
+
+[workspace.metadata.crate-deps.apertrust-gpu-memory]
+may = ["apertrust-base"]
+never = ["egui", "eframe", "winit"]
+why = "the GPU's memory as its driver reports it, an FFI crate under the engine (decisions 65 and 117)"
 
 # Decoding a 60 MP raw with an unoptimised decoder takes seconds, so rawler is
 # optimised in debug builds too.
