@@ -194,7 +194,7 @@ Built, ahead of the commands that use it: `copy::copy_photo` in `apertrust-libra
 - **A crash** leaves the temporary, hidden and told by its name, which the listing removes a day after it was last written; and, where some of the photo's files had landed, those under their names, its sidecars without its main file, so copying the photo into that folder again fails with `Exists`. They are copies whose source is still there: remove them and copy again, or copy into another folder.
 - **A destination folder** is made as the first file is to land; removing one left empty is the caller's, the copy reporting each it made, parents first. The copy always copies, on one volume too.
 - **For Import** (decision 85), the photo lands under another main file's name where its own is taken, the companions following it (`DSCF1033_01.RAF`, `DSCF1033_01.RAF.apxmp`); its `.apxmp` is written from the bytes Import gives, the camera name kept in `xmpMM:PreservedFileName`, through the same temporary and rename; its companions land alone beside a copy of its main file there already; and a file there is compared with its source whole (`copy::same_file`), telling the same byte for byte from a clash.
-- **A share without an exclusive rename:** macOS's SMB client refuses `renamex_np`'s `RENAME_EXCL`, hard links and `F_FULLFSYNC` alike (`ENOTSUP`). There the copy syncs with `fsync`, and looks for a file at the destination just before a plain rename, so another program's file made in between is replaced: the window narrowed to that, as [the safe write](#safe-writes)'s check before its rename is. Linux's SMB and NFS clients are to measure.
+- **A share without an exclusive rename:** macOS's SMB client refuses `renamex_np`'s `RENAME_EXCL`, hard links and `F_FULLFSYNC` alike (`ENOTSUP`). There the copy syncs with `fsync`, as the safe write and an export's file do, and looks for a file at the destination just before a plain rename, so another program's file made in between is replaced: the window narrowed to that, as [the safe write](#safe-writes)'s check before its rename is. Linux's SMB and NFS clients are to measure.
 
 **Reading past the cache** (`fs::uncache_writes`, `fs::sync`, `fs::read_uncached`):
 
@@ -775,7 +775,7 @@ Decisions 43 and 52. An edit holding anything a save would drop is never overwri
 
 ### Safe writes
 
-Decision 53. Every sidecar is written whole, through `sidecar::write_xml`, which is `apertrust_base::fs::write`: a hidden temporary beside the file (`.~NAME.XXXXXX.tmp`), written, flushed, synced and renamed over the old file, a rename Windows refuses retried ten times 100 ms apart, and nothing written, the file untouched, when it already holds the bytes. A failed write leaves neither half an edit nor a stray file. The session's edit writer runs it on a thread of its own, never the interface's or the engine's ([engine.md](engine.md#saving)).
+Decision 53. Every sidecar is written whole, through `sidecar::write_xml`, which is `apertrust_base::fs::write`: a hidden temporary beside the file (`.~NAME.XXXXXX.tmp`), written, flushed, synced (`fs::sync`, `fsync` where a share refuses a full sync) and renamed over the old file, a rename Windows refuses retried ten times 100 ms apart, and nothing written, the file untouched, when it already holds the bytes. A failed write leaves neither half an edit nor a stray file. The session's edit writer runs it on a thread of its own, never the interface's or the engine's ([engine.md](engine.md#saving)).
 
 ### The XMP layer
 
