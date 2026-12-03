@@ -40,6 +40,12 @@
 //! - Under the pointer a line is chosen at once, and a submenu opens, or another closes,
 //!   once the pointer has rested on it a moment, so it can cross other lines on its way
 //!   to a submenu. A press outside closes them all.
+//! - In Touch mode a finger pressed on a level chooses the line under it as it slides, as
+//!   the pointer does, and lifted takes the line under it as a click would, wherever it
+//!   went down; lifted outside every level, it closes them all with nothing chosen
+//!   (decision 94; `docs/gui.md`, Touch mode's gestures). A long press, held still, is the
+//!   secondary press, and its lift chooses nothing. Standard's press must be let go
+//!   on the line it went down on, as egui's click.
 //! - The focus is on the chosen line, so screen readers read it, in a menu with its name;
 //!   the lines are menu items, a check box for one that can be checked, a submenu's
 //!   telling that it opens a menu and whether it is open.
@@ -57,7 +63,7 @@ use egui::{
 use super::{Answer, Entry, Kind, Request, Service, filter, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
-use crate::{Icon, Theme, fonts, theme};
+use crate::{Icon, Mode, Theme, fonts, theme};
 
 /// How long the pointer rests on a line before its submenu opens, or another closes.
 const PAUSE: f64 = 0.2;
@@ -163,6 +169,7 @@ impl Popups {
                 drawn: pass,
                 shown: None,
                 filter: String::new(),
+                finger: false,
             },
         ));
     }
@@ -235,7 +242,8 @@ struct Open {
     pointer: Option<Pos2>,
     /// What had the focus as it opened.
     restore: Option<Id>,
-    /// Each level's rectangle as last drawn, for presses outside.
+    /// Each level's rectangle as last drawn, for presses outside and a finger's
+    /// ([`Open::covers`]).
     rects: Vec<Rect>,
     /// The pass it was opened in or last drawn in ([`show`]).
     drawn: u64,
@@ -243,6 +251,16 @@ struct Open {
     shown: Option<u64>,
     /// What is typed to filter a dropdown.
     filter: String,
+    /// Whether a finger went down on one of its levels in Touch mode and is not yet lifted
+    /// nor held into a long press: lifted, it takes the line under it.
+    finger: bool,
+}
+
+impl Open {
+    /// Whether `at` is on one of its levels as last drawn.
+    fn covers(&self, at: Pos2) -> bool {
+        self.rects.iter().any(|rect| rect.contains(at))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -290,9 +308,16 @@ fn run(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
     let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
     if let Some(Some(at)) = press
         && !open.request.inside.contains(at)
-        && !open.rects.iter().any(|rect| rect.contains(at))
+        && !open.covers(at)
     {
         return Some((Answer::Dismissed, false));
+    }
+    if let Some(Some(at)) = press {
+        open.finger = crate::mode(ctx) == Mode::Touch && open.covers(at);
+    }
+    // A long press is the secondary press (decision 94): lifted, it chooses nothing.
+    if crate::touch::long_press(ctx).is_some() {
+        open.finger = false;
     }
     let pointer = draw(ctx, id, open);
     if let Some(closing) = point(ctx, open, pointer) {
@@ -514,7 +539,10 @@ fn is_function_key(key: Key) -> bool {
 struct Pointer {
     /// A line it moved over, by level and index.
     hovered: Option<(usize, usize)>,
+    /// A line clicked, or a finger lifted on.
     clicked: Option<(usize, usize)>,
+    /// A finger was lifted outside every level.
+    lifted_outside: bool,
 }
 
 /// Draws each open level, the next to the side of the line it opens from.
@@ -524,6 +552,7 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
     let at = ctx.input(|i| i.pointer.hover_pos());
     let moved = at.is_some() && at != open.pointer;
     open.pointer = at;
+    let lifted = lifted(ctx, open);
     let alt = ctx.input(|i| i.modifiers.alt);
     let screen = ctx.content_rect();
     let deepest = open.path.len() - 1;
@@ -634,10 +663,21 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
         rects.push(rect);
         parent = None;
         for (index, response) in lines {
-            if response.clicked() {
+            let clicked = match lifted {
+                Some(at) => response.rect.contains(at),
+                None => response.clicked(),
+            };
+            if clicked {
                 pointer.clicked = Some((level, index));
             }
-            if moved && response.hovered() {
+            // egui hovers nothing else while a press is down, so a finger's line is the one
+            // under it.
+            let under = if open.finger {
+                at.is_some_and(|at| response.rect.contains(at))
+            } else {
+                response.hovered()
+            };
+            if moved && under {
                 pointer.hovered = Some((level, index));
             }
             if open.path[level] == Some(index) {
@@ -646,7 +686,20 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
         }
     }
     open.rects = rects;
+    pointer.lifted_outside = lifted.is_some_and(|at| !open.covers(at));
     pointer
+}
+
+/// Where a finger that went down on a level of `open` was lifted this frame, which ends
+/// its press.
+fn lifted(ctx: &Context, open: &mut Open) -> Option<Pos2> {
+    let (released, at) = ctx.input(|i| (i.pointer.any_released(), i.pointer.interact_pos()));
+    let lifted = (open.finger && released).then_some(at).flatten();
+    // A cancelled touch has no release: its press stays the finger's until the next one.
+    if released {
+        open.finger = false;
+    }
+    lifted
 }
 
 /// What the pointer did, applied: a line clicked, or one it rests on.
@@ -654,6 +707,9 @@ fn point(ctx: &Context, open: &mut Open, pointer: Pointer) -> Option<Closing> {
     let now = ctx.input(|i| i.time);
     let alt = alt_clicked(ctx);
     let deepest = open.path.len() - 1;
+    if pointer.lifted_outside {
+        return Some((Answer::Dismissed, true));
+    }
     if let Some((level, index)) = pointer.clicked {
         match entries_of(&open.request.entries, &open.path[..level]).get(index) {
             Some(Entry::Item(item)) if item.held(alt).enabled => {
