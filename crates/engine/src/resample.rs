@@ -25,14 +25,10 @@
 
 use std::ops::Range;
 
+use apertrust_color::interpolation::lanczos;
+
 /// lanczos3's half width, darktable's `itor->width`.
 const WIDTH: i32 = 3;
-
-/// darktable's `DT_LANCZOS_EPSILON`.
-const EPSILON: f32 = 1e-9;
-
-/// darktable's `M_PI_F`.
-const PI: f32 = std::f32::consts::PI;
 
 /// One axis's resampling plan: for each output pixel, its taps, each an input pixel and
 /// a weight, the weights adding up to 1 in f32 as darktable normalises them.
@@ -150,22 +146,14 @@ pub fn input_length(output: u32, scale: f32, image: u32, finalscale: bool) -> u3
 
 /// darktable's `_maketaps_lanczos` for lanczos3: `count` taps from `first`, a step of
 /// `interval` apart, computed four at a time as darktable's vectors do, each lane adding
-/// four steps a round.
+/// four steps a round, each tap the warp interpolators' lanczos (`apertrust-color`).
 fn lanczos_taps(count: usize, first: f32, interval: f32) -> Vec<f32> {
-    let width = WIDTH as f32;
     let step = 4.0 * interval;
     let mut lanes = [0, 1, 2, 3].map(|c| first + c as f32 * interval);
     let mut taps = Vec::with_capacity(count.next_multiple_of(4));
     for _ in 0..count.div_ceil(4) {
         for v in lanes {
-            let a = v as i32;
-            let r = v - a as f32;
-            let sign = if a & 1 != 0 { -1.0 } else { 1.0 };
-            let sine1 = sin_fast(PI * r);
-            let sine2 = sin_fast(PI * v / width);
-            let num = width * sign * sine1 * sine2 + EPSILON;
-            let denom = PI * PI * v * v + EPSILON;
-            taps.push(num / denom);
+            taps.push(lanczos(WIDTH as f32, v));
         }
         for lane in &mut lanes {
             *lane += step;
@@ -173,15 +161,6 @@ fn lanczos_taps(count: usize, first: f32, interval: f32) -> Vec<f32> {
     }
     taps.truncate(count);
     taps
-}
-
-/// darktable's `dt_vector_sin`: a parabola fitted to the sine over −π to π, then
-/// sharpened, exact at 0, ±π/2 and ±π.
-fn sin_fast(x: f32) -> f32 {
-    let a = 4.0 / (PI * PI);
-    let p = 0.225;
-    let scaled = a * x * (PI - x.abs());
-    scaled * (p * (scaled.abs() - 1.0) + 1.0)
 }
 
 /// darktable's `ceil_fast`, through `int`, so an integer above 0 rounds up by one.
@@ -258,14 +237,6 @@ mod tests {
         }
         assert_eq!(taps[6], 1.0, "1 at the centre");
         assert!(taps[0].abs() < 1e-6 && taps[12].abs() < 1e-6);
-    }
-
-    #[test]
-    fn the_fast_sine_is_exact_where_darktable_says() {
-        for x in [0.0, PI / 2.0, PI, -PI / 2.0, -PI] {
-            assert!((sin_fast(x) - x.sin()).abs() < 1e-6, "{x}");
-        }
-        assert!((sin_fast(1.0) - 1.0f32.sin()).abs() < 2e-3);
     }
 
     #[test]

@@ -25,7 +25,7 @@
 //!
 //! Rotate and perspective's kernel and lens correction's are to sample through it
 //! (decision 65); warps interpolate in their kernels, never by hardware filtering
-//! (decision 16).
+//! (decision 16). The engine's resample takes lanczos's taps from [`lanczos`].
 //!
 //! darktable's OpenCL kernels differ (`data/kernels/basic.cl`, `ashift_*`): bilinear is
 //! the hardware's; the others take their taps and indices both from the truncated
@@ -98,7 +98,7 @@ fn bicubic(v: f32) -> f32 {
 
 /// `_maketaps_lanczos`'s tap at `v` for a half width `width`: sin(π v) as the sign of
 /// v's integer part, truncated toward zero, times the fast sine of its remainder, and an
-/// epsilon above and below.
+/// epsilon above and below. The engine's resample makes lanczos3's taps with it.
 pub fn lanczos(width: f32, v: f32) -> f32 {
     let a = v as i32;
     let r = v - a as f32;
