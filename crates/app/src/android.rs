@@ -35,9 +35,10 @@
 //! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
 //! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
 //!
-//! **As the app leaves the screen,** when winit reports `Suspended`, its settings and
-//! `state.toml` are written, as the desktop writes them on exit, since Android may end a
-//! process in the background with none ([`pause`]).
+//! **As the app leaves the screen,** when winit reports `Suspended`, a gesture under way
+//! ends as a cancelled touch, completing its change ([`touch`]; decision 122, step 4), and
+//! its settings and `state.toml` are written, as the desktop writes them on exit, since
+//! Android may end a process in the background with none ([`pause`]).
 //!
 //! **All files access** is read as the app starts and as it comes back, and the start
 //! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
@@ -46,8 +47,8 @@
 //! ([`documents`]); the log window's save dialog answers as a cancel. **Import's sources**
 //! are the volumes Android reports ([`volumes`]).
 //!
-//! What a step after this one builds is left out: the lifecycle (step 4) and Touch mode
-//! (step 5).
+//! What a step after this one builds is left out: the rest of the lifecycle (step 4) and
+//! Touch mode (step 5).
 
 pub(crate) mod documents;
 #[cfg(target_os = "android")]
@@ -63,6 +64,7 @@ mod pause;
 #[cfg(target_os = "android")]
 mod start;
 pub(crate) mod text;
+mod touch;
 #[cfg(target_os = "android")]
 pub(crate) mod volumes;
 

@@ -427,9 +427,9 @@ pub(crate) struct Launch {
 /// AccessKit requests and repaints go to the host, never to eframe, and after each of
 /// eframe's callbacks the host makes or closes a dialog asked for, all with the gate held.
 ///
-/// On Android, as winit reports the app suspended, what the app keeps is written before
-/// eframe drops the window (`pausing`), and as it reports it resumed, All files access is
-/// read again (decision 122).
+/// On Android, as winit reports the app suspended, a gesture under way ends and what the
+/// app keeps is written before eframe drops the window (`pausing`), and as it reports it
+/// resumed, All files access is read again (decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
@@ -491,7 +491,7 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
         #[cfg(target_os = "android")]
-        self.pausing.pause();
+        self.pausing.pause(&mut self.app, event_loop);
         self.app.suspended(event_loop);
     }
 
