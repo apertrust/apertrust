@@ -52,6 +52,7 @@ use egui::{
 use super::{
     IconButton, context_click, focus_ring, keep_keys, menu_asked, pull_down, report_shortcut,
 };
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
 use crate::{Icon, theme, tr, translator};
@@ -290,7 +291,7 @@ impl<'a> TabBar<'a> {
             } else {
                 tab.name.to_owned()
             };
-            let clicked = response.on_hover_text(tip).clicked() && !asked;
+            let clicked = response.tip(tip).clicked() && !asked;
             if clicked && tab.enabled && !on {
                 action = Some(TabBarAction::Select(i));
             }

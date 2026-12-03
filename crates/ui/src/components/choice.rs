@@ -74,6 +74,7 @@ use super::{
     IconButton, Mark, Quad, Wheel, dragging_other, field_inset, focus_ring, focus_ring_centred,
     paint_keep_marker, truncated, under_pointer,
 };
+use crate::Tip as _;
 use crate::popup::{self, Answer, Item, Request};
 use crate::{Icon, Theme, theme, translator};
 
@@ -550,7 +551,7 @@ impl<'a> Choice<'a> {
                 }
             }
             let tip = if kept { "slider-kept" } else { "slider-keep" };
-            marker.on_hover_text(tr.text(tip));
+            marker.tip(tr.text(tip));
         }
         if let Some(quad) = self.quad {
             let pressed = IconButton::new(quad.icon, quad.name)
@@ -621,9 +622,7 @@ impl<'a> Choice<'a> {
         .collect();
         if !tip.is_empty() {
             let tip = tip.join("\n");
-            response
-                .on_hover_text(tip.clone())
-                .on_disabled_hover_text(tip);
+            response.tip(tip.clone()).disabled_tip(tip);
         }
         action
     }
@@ -714,7 +713,7 @@ impl<'a> ChoiceBox<'a> {
             info
         });
         if shown != value {
-            response.on_hover_text(value).on_disabled_hover_text(value)
+            response.tip(value).disabled_tip(value)
         } else {
             response
         }

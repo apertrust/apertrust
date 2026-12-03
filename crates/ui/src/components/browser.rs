@@ -72,6 +72,7 @@ use super::{
     CellAction, CellPicture, CellRating, CellStatus, GridCell, IconButton, ViewerBar,
     context_click, keep_keys, menu_asked, pull_down,
 };
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
 use crate::{Icon, Mode, mode, theme, tr, translator};
@@ -1061,7 +1062,7 @@ fn count(ui: &Ui, room: Rect, id: Id, selected: usize, total: usize, stacked: bo
     ui.ctx()
         .accesskit_node_builder(response.id, |node| node.set_live(Live::Polite));
     // The words are the tooltip too, so a count too wide to draw can still be read.
-    response.on_hover_text(said);
+    response.tip(said);
 }
 
 /// `lines`, one number or two, centred in `room` one over another, a thin rule between

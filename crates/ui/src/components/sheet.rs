@@ -83,6 +83,7 @@ use super::{
     PanelEdgeAction, ThumbnailSize, ToolButton, ViewerBar, focus_tab, middle_cut, pull_down,
     truncated, wrapped_tab,
 };
+use crate::Tip as _;
 use crate::popup::{self, Item};
 use crate::{Icon, Theme, access_key, fonts, theme, tr};
 
@@ -832,11 +833,11 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         let id = sheet_id().with("summary");
         let response = ui.interact(first_rect, id, Sense::hover());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &whole));
-        drop(response.on_hover_text(summary.tip.map_or(whole.clone(), str::to_owned)));
+        drop(response.tip(summary.tip.map_or(whole.clone(), str::to_owned)));
         let response = ui.interact(second_rect, id.with("note"), Sense::hover());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, note));
         if second_cut {
-            drop(response.on_hover_text(note));
+            drop(response.tip(note));
         }
     }
 }

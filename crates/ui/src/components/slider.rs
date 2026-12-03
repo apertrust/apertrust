@@ -93,6 +93,7 @@ use super::{
     ButtonState, IconButton, PickerAction, PickerButton, ValueField, Wheel, field_inset,
     focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
+use crate::Tip as _;
 use crate::{Icon, Mode, Theme, theme, translator};
 
 /// Where a focused slider notes its id, so a digit typed on it starts a value and the
@@ -809,7 +810,7 @@ impl<'a> SliderRow<'a> {
                     let at = Rect::from_center_size(places.quad.center(), vec2(side, side));
                     Icon::Warning.paint(ui.painter(), at, t.colors.warning);
                 }
-                sign.on_hover_text(message);
+                sign.tip(message);
             }
         } else if let Some(mut picker) = self.picker.take() {
             if !self.enabled {
@@ -1045,24 +1046,22 @@ impl<'a> SliderRow<'a> {
             false => format!("{message}\n{tip}"),
         });
         if !tip.is_empty() {
-            track.on_hover_text(tip.clone());
-            label.on_hover_text(tip);
+            track.tip(tip.clone());
+            label.tip(tip);
         }
         if let Some(described) = described {
             ui.ctx()
                 .accesskit_node_builder(id, |node| node.set_description(described));
         }
-        marker.on_hover_text(marker_tip);
+        marker.tip(marker_tip);
         if let Some(value) = value
             && self.enabled
         {
-            value
-                .on_hover_cursor(CursorIcon::Text)
-                .on_hover_text(tr.text(if mac {
-                    "slider-value-tip-mac"
-                } else {
-                    "slider-value-tip"
-                }));
+            value.on_hover_cursor(CursorIcon::Text).tip(tr.text(if mac {
+                "slider-value-tip-mac"
+            } else {
+                "slider-value-tip"
+            }));
         }
 
         // One action a frame: resetting wins over setting, setting over the rest.

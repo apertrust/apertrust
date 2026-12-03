@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::library::{Places as Folders, Volume};
 use apertrust_engine::session::{Command, LibraryCommand, LibraryEvent};
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::IconButton;
 use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, theme};
@@ -463,7 +464,7 @@ impl Places {
                             }
                             .show(ui);
                             let response = match &local {
-                                Some(local) => response.on_hover_text(local),
+                                Some(local) => response.tip(local),
                                 None => response,
                             };
                             let on_chevron = response.clicked()

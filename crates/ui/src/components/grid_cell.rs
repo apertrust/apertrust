@@ -77,6 +77,7 @@ use egui::{
 
 use super::photo_frame::middle_cut;
 use super::{focus_ring, pull_down};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
 use crate::{Icon, Theme, fonts, theme, tr, translator};
@@ -698,7 +699,7 @@ impl<'a> GridCell<'a> {
                 .join("\n")
         });
         GridCellOutput {
-            response: response.on_hover_text(tip),
+            response: response.tip(tip),
             check: checked,
             clicked,
             empty,
@@ -963,7 +964,7 @@ fn noted_tip(response: Response, said: &str, note: &str) -> Response {
     if note.trim().is_empty() {
         response
     } else {
-        response.on_hover_text(said)
+        response.tip(said)
     }
 }
 

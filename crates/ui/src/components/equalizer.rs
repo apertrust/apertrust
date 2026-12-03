@@ -65,6 +65,7 @@ use super::keep_keys;
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, under_pointer};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::{Theme, Translator, theme, translator};
 
@@ -608,7 +609,7 @@ impl<'a> Equalizer<'a> {
             ui.ctx().request_repaint();
         }
         ui.data_mut(|d| d.insert_temp(id, state));
-        response.on_hover_text(tr.text("equalizer-tip"));
+        response.tip(tr.text("equalizer-tip"));
 
         // One action a frame: resetting wins, then a band's reset, then a move.
         actions.sort_by_key(|a| match a {

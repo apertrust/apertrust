@@ -57,6 +57,7 @@ use egui::{
 
 use super::plate::{Plate, Touch, paint_focus, paint_plate};
 use super::{Button, IconButton, context_click, focus_ring_centred, menu_asked, quiet_scroll};
+use crate::Tip as _;
 use crate::i18n::{Args, Translator};
 use crate::{Icon, fonts, theme, translator};
 
@@ -517,7 +518,7 @@ impl<'a> Jobs<'a> {
         ctx.accesskit_node_builder(response.id, |node| node.set_value(value.as_str()));
         let mut args = Args::new();
         args.set("value", value.as_str());
-        let response = response.on_hover_text(words.text_with("jobs-tip", Some(&args)));
+        let response = response.tip(words.text_with("jobs-tip", Some(&args)));
         live_region(ui, rect.left_top(), &live);
         Some(response)
     }

@@ -46,6 +46,7 @@ use std::path::{Path, PathBuf};
 use apertrust_engine::session::{StyleState, ToolState, tool_entry};
 use apertrust_library::presets::{self as files, Kind, PresetError, Stored};
 use apertrust_tools::{ProcessingTool, ToolValues, messages};
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::Checkbox;
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, theme, tr};
@@ -417,7 +418,7 @@ impl SheetContent for StyleDialog {
                 ui.ctx().accesskit_node_builder(response.id, |node| {
                     node.set_description(one_photo.as_str());
                 });
-                drop(response.on_hover_text(&one_photo));
+                drop(response.tip(&one_photo));
             }
         }
         if !self.lines.iter().any(|line| line.checked) {

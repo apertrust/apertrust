@@ -55,6 +55,7 @@ use egui::{
 use super::curve::pressed_once;
 use super::wheel::{Wheel, key_scale, notches};
 use super::{focus_ring, focus_shows, keep_keys, under_pointer};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::{theme, translator};
 
@@ -579,7 +580,7 @@ impl<'a> HueCurve<'a> {
             ui.ctx().request_repaint();
         }
         ui.data_mut(|d| d.insert_temp(id, state));
-        response.on_hover_text(tr.text("equalizer-tip"));
+        response.tip(tr.text("equalizer-tip"));
 
         // One action a frame: resetting wins, then a node's reset, then a move.
         actions.sort_by_key(|a| match a {

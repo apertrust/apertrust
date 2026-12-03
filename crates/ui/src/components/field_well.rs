@@ -55,6 +55,7 @@ use egui::{
 };
 
 use super::{field_inset, focus_ring, keep_keys, pull_down, truncated, under_pointer};
+use crate::Tip as _;
 use crate::popup::{self, Entry, Item, Request};
 use crate::{Icon, theme};
 
@@ -464,10 +465,7 @@ impl<'a> FieldWell<'a> {
             .join("\n");
         if !tip.is_empty() && at_rest {
             let tip = tip.clone();
-            response
-                .clone()
-                .on_hover_text(tip.clone())
-                .on_disabled_hover_text(tip);
+            response.clone().tip(tip.clone()).disabled_tip(tip);
         }
 
         // No border while edited, as a value field: the ring for Tab's focus alone.
@@ -573,10 +571,7 @@ impl<'a> FieldWell<'a> {
             });
         }
         if let Some(tip) = self.tip {
-            response
-                .clone()
-                .on_hover_text(tip)
-                .on_disabled_hover_text(tip);
+            response.clone().tip(tip).disabled_tip(tip);
         }
         let entries = || {
             (options.iter())
@@ -603,7 +598,7 @@ fn warning_button(
     let t = theme(ui.ctx());
     let button = Rect::from_min_size(pos2(at.0, at.1), vec2(one, one));
     let response = ui.interact(button, id.with("warning"), Sense::click());
-    let response = response.on_hover_text(name);
+    let response = response.tip(name);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     let side = vec2(t.sizes.icon, t.sizes.icon);
     let at = Rect::from_center_size(button.center(), side);
@@ -625,7 +620,7 @@ fn values_button(
     let button = Rect::from_min_size(pos2(at.0, at.1), vec2(one, one));
     let response = ui.interact(button, id.with("values"), Sense::click());
     let hovered = response.hovered();
-    let response = response.on_hover_text(name);
+    let response = response.tip(name);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     if hovered {
         let band = button.shrink(1.0);

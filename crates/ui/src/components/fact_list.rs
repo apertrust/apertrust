@@ -42,6 +42,7 @@ use super::{
     ColourLabel, ColourLabels, IconButton, RatingNotes, copy_asked, focus_ring_centred, keep_keys,
     middle_cut, rating_notes, truncated,
 };
+use crate::Tip as _;
 use crate::{Icon, theme, translator};
 
 /// A row's height, in points: a fact's line, shorter than a tool's rows (`panel_line`),
@@ -366,7 +367,7 @@ impl Row<'_> {
         };
         let clicked = response.clicked();
         if !tip.is_empty() {
-            response.on_hover_text(tip);
+            response.tip(tip);
         }
         Drawn {
             clicked,
@@ -503,7 +504,7 @@ impl<'a> FactMarks<'a> {
             self.tip.to_owned()
         };
         if !tip.is_empty() {
-            response.on_hover_text(tip);
+            response.tip(tip);
         }
         clicked
     }

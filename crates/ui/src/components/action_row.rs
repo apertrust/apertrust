@@ -23,6 +23,7 @@
 use egui::Ui;
 
 use super::Button;
+use crate::Tip as _;
 use crate::theme;
 
 pub struct ActionRow<'a> {
@@ -79,9 +80,7 @@ impl<'a> ActionRow<'a> {
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_label(name));
         let response = match self.promise {
-            Some(promise) => response
-                .on_hover_text(promise)
-                .on_disabled_hover_text(promise),
+            Some(promise) => response.tip(promise).disabled_tip(promise),
             None => response,
         };
         self.enabled && response.clicked()

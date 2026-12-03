@@ -57,6 +57,7 @@ use super::about::{self, About, Asked};
 use super::{
     IconButton, Rocker, Tabs, focus_ring, focus_shows, icon_colour, icon_lit, pull_down, truncated,
 };
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::icons::STROKE;
 use crate::popup::Entry;
@@ -717,7 +718,7 @@ impl<'a> Section<'a> {
                 .accesskit_node_builder(id, |node| node.set_description(about.said(&tr)));
         } else {
             let tip = say("section-toggle");
-            drop(toggle.on_hover_text(if cut {
+            drop(toggle.tip(if cut {
                 format!("{}\n{tip}", self.title)
             } else {
                 tip

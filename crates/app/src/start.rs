@@ -40,6 +40,7 @@
 
 use std::path::{Path, PathBuf};
 
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Button, caption_button, focus_ring_centred, keep_keys, middle_cut};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, fonts, theme, tr, translator};
@@ -479,7 +480,7 @@ fn way_in(ui: &mut egui::Ui, icon: Icon, words: &str, later: Option<&str>) -> eg
     }
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, enabled, words));
     match later {
-        Some(tip) => response.on_hover_text(tip).on_disabled_hover_text(tip),
+        Some(tip) => response.tip(tip).disabled_tip(tip),
         None => response,
     }
 }

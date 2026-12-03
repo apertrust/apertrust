@@ -33,6 +33,7 @@ use super::{
     ACTION, ACTION_STROKE, Drawn, LABEL_GAP, Labelled, SaveSlot, SaveState, Toolbar, ToolbarAction,
     ToolbarEntry, action_icon, between, label_square,
 };
+use crate::Tip as _;
 use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
 use crate::{Icon, theme, tr};
 
@@ -619,7 +620,7 @@ pub(super) fn show(
                 tip
             };
             if !tip.is_empty() {
-                item.clone().on_hover_text(tip);
+                item.clone().tip(tip);
             }
         }
         if item.clicked() {

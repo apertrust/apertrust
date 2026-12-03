@@ -40,6 +40,7 @@ use std::ops::RangeInclusive;
 use egui::{Align, FontId, Id, Label, Layout, Response, RichText, Ui, vec2};
 
 use super::{ValueField, field_inset};
+use crate::Tip as _;
 use crate::{Theme, theme};
 
 /// One field of a fields row: what it shows, the words round it, and whether it takes
@@ -117,7 +118,7 @@ impl<'a> RowField<'a> {
         let Some(why) = self.disabled else {
             let (response, typed) = self.field(id).show(ui);
             if let Some(tip) = self.tip {
-                drop(response.on_hover_text(tip));
+                drop(response.tip(tip));
             }
             return typed;
         };
@@ -132,7 +133,7 @@ impl<'a> RowField<'a> {
 /// A disabled field's reason, its tooltip and what screen readers hear of it.
 fn described(response: Response, why: &str) {
     (response.ctx).accesskit_node_builder(response.id, |node| node.set_description(why));
-    drop(response.on_disabled_hover_text(why));
+    drop(response.disabled_tip(why));
 }
 
 pub struct FieldsRow<'a> {

@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 use apertrust_tools::Widget;
 use apertrust_tools::utility::UtilityDefinition;
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     Button, ChoiceBox, CollapsibleGroup, IconButton, context_menu, focus_ring_centred, middle_cut,
     pull_down, section_list,
@@ -752,7 +753,7 @@ fn tree(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Aske
     if let Some((_, folder)) = alone(collections.folder) {
         let this = words.text("collections-open-this-folder");
         let shown = home_relative(folder, collections.home);
-        let response = open_this_row(ui, &this, &shown).on_hover_text(shown);
+        let response = open_this_row(ui, &this, &shown).tip(shown);
         if response.clicked() {
             actions.push(Asked::Open(folder.to_owned()));
         }
@@ -828,7 +829,7 @@ impl Branch<'_> {
             chosen,
         }
         .show(ui);
-        let response = response.on_hover_text(shown);
+        let response = response.tip(shown);
         // ← closes the folder, → opens it, as a tree's keys do.
         let key = |key: egui::Key| {
             response.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
@@ -902,7 +903,7 @@ fn retry_row(ui: &mut egui::Ui, level: usize, why: &str) -> bool {
         }
     }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &words));
-    response.on_hover_text(why).clicked()
+    response.tip(why).clicked()
 }
 
 /// The quiet line under a folder whose subfolders the library is listing, set in at

@@ -60,6 +60,7 @@ use egui::{
 
 use super::super::grid_cell::paint_labels;
 use super::super::{ColourLabel, ColourLabels, context_menu, paint_keep_marker};
+use crate::Tip as _;
 use crate::popup::{Entry, Item};
 use crate::{Icon, theme, translator};
 
@@ -323,7 +324,7 @@ impl<'a> SettingRow<'a> {
                 super::ring(ui.painter(), rect.shrink(t.spacing.xxs), &t);
             }
             mark.widget_info(|| WidgetInfo::labeled(Role::Button, true, &reset_to));
-            reset |= mark.on_hover_text(&reset_to).clicked();
+            reset |= mark.tip(&reset_to).clicked();
             x = rect.right();
         }
         if let (Some(galley), Some(said)) = (note_galley, restart.as_deref()) {
@@ -384,7 +385,7 @@ impl<'a> SettingRow<'a> {
         if let Some(why) = self.disabled {
             let over = Rect::from_min_max(pos2(column.left(), top.y), pos2(column.right(), bottom));
             ui.interact(over, self.id.with("why"), Sense::hover())
-                .on_hover_text(why);
+                .tip(why);
         }
         // The target's words, help and resets.
         let resets = marked;
@@ -440,7 +441,7 @@ impl<'a> SettingRow<'a> {
         // reader's too.
         let clicked = self.whole_row && enabled && target.clicked() && !double;
         if let Some(tip) = self.disabled.or(self.help) {
-            target.on_hover_text(tip);
+            target.tip(tip);
         }
         ui.advance_cursor_after_rect(row);
         RowOutput {

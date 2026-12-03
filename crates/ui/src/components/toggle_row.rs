@@ -41,6 +41,7 @@ use super::focus_ring_centred;
 use super::line_row::{EndAction, EndItem, end_width, show_end};
 use super::plate::{Touch, allocate, undimmed_painter};
 use super::switch;
+use crate::Tip as _;
 use crate::theme;
 
 pub struct ToggleRow<'a> {
@@ -220,7 +221,7 @@ impl<'a> ToggleRow<'a> {
             response
         } else {
             let tip = tip.join("\n");
-            response.on_hover_text(&tip).on_disabled_hover_text(&tip)
+            response.tip(&tip).disabled_tip(&tip)
         };
         let toggled = (response.changed() && on != self.on).then_some(on);
         // Drawn after the boolean, in reading and Tab order.

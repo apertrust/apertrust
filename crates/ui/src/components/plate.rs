@@ -99,8 +99,8 @@ impl Touch {
 /// Allocates a text button or a checkbox `size` big, clickable while `enabled`. A disabled
 /// one is allocated in a disabled scope, as egui's own are: it ignores input, takes no
 /// focus, is said disabled to screen readers and keeps a tooltip given with
-/// `on_disabled_hover_text` whatever lies over it. Paint it with the caller's painter, at
-/// full strength, since its tokens dim it.
+/// [`Tip::disabled_tip`](crate::Tip::disabled_tip) whatever lies over it. Paint it with the
+/// caller's painter, at full strength, since its tokens dim it.
 pub(crate) fn allocate(ui: &mut Ui, size: Vec2, enabled: bool) -> (Rect, Response) {
     if enabled {
         return ui.allocate_exact_size(size, Sense::click());

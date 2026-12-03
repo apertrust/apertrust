@@ -101,6 +101,7 @@ use apertrust_tools::utility::UtilityDefinition;
 use apertrust_tools::{
     ControlKind, ProcessingDefinition, ProcessingTool, Row, Slider, Widget, messages,
 };
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     PanelBody, Rail, RailLine, RailNode, Rocker, RockerForm, context_click, focus_ring_centred,
     keep_keys, menu_asked, section_body, under_pointer,
@@ -1470,7 +1471,7 @@ fn undone_mark(ui: &mut egui::Ui, count: usize, columns: Columns) {
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Note, true, &said));
     if cut {
-        response.on_hover_text(words);
+        response.tip(words);
     }
 }
 
@@ -1730,7 +1731,7 @@ fn line_row(
     let response = if on_rocker {
         response
     } else {
-        response.on_hover_ui(|ui| tip_ui(ui, &line.tip))
+        response.tip_ui(|ui| tip_ui(ui, &line.tip))
     };
     // A click on the rocker, or Space or Enter on it, turns its tool on or off, as the
     // header's does; while the photo takes no edits it shows the state alone.

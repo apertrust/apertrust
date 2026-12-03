@@ -33,6 +33,7 @@ use egui::{
 };
 
 use super::{IconButton, focus_ring, icon_colour, icon_lit, pull_down};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Entry, Item};
 use crate::{Icon, theme, tr, translator};
@@ -422,7 +423,7 @@ impl<'a> ViewerBar<'a> {
             "photo-zoom-tip"
         };
         let tip = translator(&ctx).text_with(id, Some(&args));
-        let response = response.on_hover_text(tip);
+        let response = response.tip(tip);
         let picked = pull_down(ui, &response, &name, || {
             ZOOM_MENU
                 .iter()
@@ -557,7 +558,7 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
         focus_ring(ui.painter(), rect, &t);
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
-    response.on_hover_text(name).clicked()
+    response.tip(name).clicked()
 }
 
 /// Red, green, blue and grey under the cursor, 0 to 255, centred in `bar`; each value in

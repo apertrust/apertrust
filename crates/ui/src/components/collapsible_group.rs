@@ -57,6 +57,7 @@ use egui::{Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 
 use super::group::{described_group, group_label_text};
 use super::{focus_ring, pull_down};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::Entry;
 use crate::{Icon, theme, translator};
@@ -264,11 +265,9 @@ impl<'a> CollapsibleGroup<'a> {
 
         match (self.disabled, self.tip) {
             // The row senses hover only, so its tooltip is a live one.
-            (Some(later), Some(tip)) => {
-                drop(response.clone().on_hover_text(format!("{tip}\n{later}")))
-            }
-            (Some(later), None) => drop(response.clone().on_hover_text(later)),
-            (None, Some(tip)) => drop(response.clone().on_hover_text(tip)),
+            (Some(later), Some(tip)) => drop(response.clone().tip(format!("{tip}\n{later}"))),
+            (Some(later), None) => drop(response.clone().tip(later)),
+            (None, Some(tip)) => drop(response.clone().tip(tip)),
             (None, None) => {}
         }
         // Before the chevron, over the row, so a click on it opens its menu alone.
@@ -308,7 +307,7 @@ fn warning_button(
         ui.painter()
             .rect_filled(button, t.shape.radius_small, t.colors.hover);
     }
-    let response = response.on_hover_text(name);
+    let response = response.tip(name);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     let side = vec2(t.sizes.icon, t.sizes.icon);
     let at = Rect::from_center_size(button.center(), side);

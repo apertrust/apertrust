@@ -40,6 +40,7 @@ use super::plate::{
     ButtonState, Plate, Touch, allocate, paint_focus, paint_plate, undimmed_painter, words_colour,
 };
 use super::report_shortcut;
+use crate::Tip as _;
 use crate::access_key::{underlined, words};
 use crate::theme;
 
@@ -264,7 +265,7 @@ impl<'a> Button<'a> {
                 .accesskit_node_builder(response.id, |node| node.set_description(tip));
         }
         match self.tip {
-            Some(tip) => response.on_hover_text(tip).on_disabled_hover_text(tip),
+            Some(tip) => response.tip(tip).disabled_tip(tip),
             None => response,
         }
     }

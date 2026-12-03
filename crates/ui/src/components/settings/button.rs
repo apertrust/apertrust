@@ -25,6 +25,7 @@ use egui::{Color32, Rect, Response, Role, Sense, StrokeKind, Ui, WidgetInfo, pos
 use super::super::plate::{allocate, undimmed_painter};
 use super::super::truncated;
 use super::{body, dimmed, ring};
+use crate::Tip as _;
 use crate::theme;
 
 pub struct Button<'a> {
@@ -101,7 +102,7 @@ impl<'a> Button<'a> {
             let label = ui.interact(said, response.id.with("fact"), Sense::hover());
             label.widget_info(|| WidgetInfo::labeled(Role::Label, true, fact));
             if cut {
-                label.on_hover_text(fact);
+                label.tip(fact);
             }
         }
         let fill = if enabled && super::pressed(&response) {
@@ -124,7 +125,7 @@ impl<'a> Button<'a> {
         let name = self.name.unwrap_or(self.text);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
         match self.tip {
-            Some(tip) => response.on_hover_text(tip).on_disabled_hover_text(tip),
+            Some(tip) => response.tip(tip).disabled_tip(tip),
             None => response,
         }
     }

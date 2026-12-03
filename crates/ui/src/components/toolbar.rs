@@ -75,6 +75,7 @@ use super::{
     CursorWell, CursorWellAction, IconButton, Jobs, focus_ring, focus_ring_round, menu_asked,
     menu_asked_of, pull_down, report_shortcut,
 };
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::{Icon, popup, theme, tr, translator};
 
@@ -1555,7 +1556,7 @@ impl SaveSlot {
                 ui.painter()
                     .galley(rect.min, galley, t.colors.text_secondary);
                 response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
-                response.on_hover_text(words.text("status-saving-tip"));
+                response.tip(words.text("status-saving-tip"));
                 None
             }
             SaveState::Failed(why) => {
@@ -1601,7 +1602,7 @@ impl SaveSlot {
                 // tooltip says both.
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
                 ctx.accesskit_node_builder(response.id, |node| node.set_description(why));
-                Some(response.on_hover_text(because(why)))
+                Some(response.tip(because(why)))
             }
         };
         // An assertive live region that takes no room, saying what `announce` keeps.
@@ -1847,7 +1848,7 @@ pub fn caption_button(
         }
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-    response.on_hover_text(name)
+    response.tip(name)
 }
 
 /// [`caption_button`] in Linux's style, drawing `glyph`.
@@ -1877,7 +1878,7 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
         }
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-    response.on_hover_text(name)
+    response.tip(name)
 }
 
 /// A button with its word under its icon (decision 92, Labels), as the Tools panel's tab
@@ -1978,7 +1979,7 @@ impl<'b> Labelled<'b> {
         if let Some(lines) = button.tip_lines() {
             tip = format!("{tip}\n{lines}");
         }
-        response.on_hover_text(tip)
+        response.tip(tip)
     }
 }
 
@@ -2022,7 +2023,7 @@ fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> e
         }
         None => name.to_owned(),
     };
-    response.on_hover_text(tip)
+    response.tip(tip)
 }
 
 /// An icon button, with `keys` in its tooltip when it has any.

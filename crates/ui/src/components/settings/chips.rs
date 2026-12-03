@@ -30,6 +30,7 @@ use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use super::super::plate::{paint_chosen_edge, undimmed_painter};
 use super::super::truncated;
 use super::{body, dimmed, paint_well, ring};
+use crate::Tip as _;
 use crate::theme;
 
 /// How far the chips sit in from the well's edge.
@@ -128,7 +129,7 @@ impl<'a> Chips<'a> {
             response.widget_info(|| WidgetInfo::selected(Role::Button, enabled, on, option));
             let clicked = response.clicked();
             if cut {
-                response.on_hover_text(option);
+                response.tip(option);
             }
             if enabled && clicked {
                 toggled = Some((i, !on));

@@ -344,7 +344,7 @@ impl Export {
                 t.colors.text,
             );
             if shown != row.value {
-                drop(reading.on_hover_text(&row.value));
+                drop(reading.tip(&row.value));
             }
         }
     }

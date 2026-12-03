@@ -25,6 +25,7 @@ use apertrust_tools::{
     ControlKind, Fact, Fields, Group, GroupKind, LineStart, Row, SettingRow, ToolDefinition, Word,
     messages,
 };
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     self as parts, Choice, ChoiceAction, CollapsibleGroup, PlainGroup, SliderAction, SliderRow,
     ToggleRow, Wheel,
@@ -657,7 +658,7 @@ fn group_row(
         args.set("group", title.as_str());
         args.set("count", set);
         let tip = page.words().text_with("collapsible-group-tip", Some(&args));
-        group.response.on_hover_text(tip);
+        group.response.tip(tip);
     }
     if let Some(chosen) = &group.inner.chosen {
         page.group_warned(id, chosen);

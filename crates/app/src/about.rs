@@ -26,6 +26,7 @@
 //! the version alone, as `--version` prints it, and says so in a tooltip at the line for a
 //! moment and, politely, to screen readers.
 
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Button, IconButton, focus_ring_centred, quiet_scroll};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Picture, fonts, theme, tr, translator};
@@ -283,7 +284,7 @@ impl About {
                 copied.as_str()
             }
             None => {
-                drop(response.on_hover_text(tip));
+                drop(response.tip(tip));
                 ""
             }
         };

@@ -45,6 +45,10 @@ pub trait Tip: Sized {
     fn tip_at_pointer(self, text: impl Into<WidgetText>) -> Self;
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place egui's tooltips are shown, Standard's"
+)]
 impl Tip for Response {
     fn tip(self, text: impl Into<WidgetText>) -> Self {
         if crate::mode(&self.ctx) == Mode::Standard {

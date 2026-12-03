@@ -23,6 +23,7 @@
 use egui::{Key, Label, Sense, Ui};
 
 use super::IconButton;
+use crate::Tip as _;
 use crate::{Icon, theme};
 
 /// What the user did on a button row this frame.
@@ -88,7 +89,7 @@ impl<'a> ButtonsRow<'a> {
             ui.ctx()
                 .accesskit_node_builder(label.id, |node| node.set_label(name));
             let label = match self.promise {
-                Some(promise) => label.on_hover_text(promise).on_disabled_hover_text(promise),
+                Some(promise) => label.tip(promise).disabled_tip(promise),
                 None => label,
             };
             // A double-click, or Delete or Backspace while it has the focus, as a slider's

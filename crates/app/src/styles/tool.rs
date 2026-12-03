@@ -48,6 +48,7 @@ use apertrust_library::presets::{Stored, builtin_styles};
 use apertrust_library::sidecar::same_style;
 use apertrust_tools::utility::UtilityDefinition;
 use apertrust_tools::{ProcessingTool, ToolValues, Widget};
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::settings::Search;
 use apertrust_ui::components::{context_click, menu_asked, menu_of};
 use apertrust_ui::i18n::Args;
@@ -733,7 +734,7 @@ impl StylesTool<'_> {
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_description(described);
         });
-        let response = response.on_hover_text(tip);
+        let response = response.tip(tip);
         let mac_menu = context_click(ui.ctx(), &response);
         if response.clicked() && !mac_menu && can_apply {
             actions.push(Pressed::Apply(style.file()));

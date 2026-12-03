@@ -23,6 +23,7 @@
 
 use egui::{Color32, Response, Role, Sense, Ui, WidgetInfo, vec2};
 
+use crate::Tip as _;
 use crate::theme;
 
 pub struct ColourSwatch<'a> {
@@ -58,8 +59,6 @@ impl<'a> ColourSwatch<'a> {
             .rect_filled(fill, t.shape.radius_small, self.colour);
         let enabled = ui.is_enabled();
         response.widget_info(|| WidgetInfo::labeled(Role::Image, enabled, self.tip));
-        response
-            .on_hover_text(self.tip)
-            .on_disabled_hover_text(self.tip)
+        response.tip(self.tip).disabled_tip(self.tip)
     }
 }

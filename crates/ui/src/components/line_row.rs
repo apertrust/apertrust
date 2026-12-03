@@ -36,6 +36,7 @@ use egui::accesskit::Role;
 use egui::{Align, Color32, Key, Label, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 
 use super::{Button, ColourSwatch, IconButton, PickerAction, PickerButton, pull_down};
+use crate::Tip as _;
 use crate::popup::{self, Entry};
 use crate::{Icon, theme};
 
@@ -168,9 +169,7 @@ impl<'a> LineRow<'a> {
                 ui.ctx()
                     .accesskit_node_builder(response.id, |node| node.set_label(name));
                 let response = match promise {
-                    Some(promise) => response
-                        .on_hover_text(promise)
-                        .on_disabled_hover_text(promise),
+                    Some(promise) => response.tip(promise).disabled_tip(promise),
                     None => response,
                 };
                 // A double-click, or Delete or Backspace while it has the focus, as a
@@ -200,7 +199,7 @@ impl<'a> LineRow<'a> {
                         ui.add(Label::new(text).selectable(false).truncate())
                     })
                     .inner
-                    .on_hover_text(promise);
+                    .tip(promise);
                 if let Some((colour, tip)) = swatch {
                     let room = inside.available_width();
                     ColourSwatch::new(colour, tip).width(room).show(&mut inside);

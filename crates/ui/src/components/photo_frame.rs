@@ -47,6 +47,7 @@ use egui::{
 
 use super::focus_ring;
 use super::grid_cell::{CellAction, CellRating, ColourLabel, RatingNotes, rating_notes};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::theme::{Theme, contrast};
 use crate::{Icon, fonts, theme, tr, translator};
@@ -615,9 +616,9 @@ impl<'a> PhotoCaption<'a> {
                 .accesskit_node_builder(response.id, |node| node.set_description(self.details));
         }
         let response = if self.details.is_empty() {
-            response.on_hover_text(said)
+            response.tip(said)
         } else {
-            response.on_hover_text(format!("{said}\n{}", self.details))
+            response.tip(format!("{said}\n{}", self.details))
         };
         // The centre, over the line, so its controls take the pointer.
         let plain;
@@ -810,7 +811,7 @@ impl Centre<'_> {
         if pressed.clicked() {
             action = Some(CellAction::ToggleReject);
         }
-        pressed.on_hover_text(tip);
+        pressed.tip(tip);
 
         // The stars: one Tab stop, a radio group; ← and → move and set, Space or Enter
         // on the checked one clears it, as a click does.
@@ -892,7 +893,7 @@ impl Centre<'_> {
             } else {
                 &self.tips.stars[i]
             };
-            star.on_hover_text(tip);
+            star.tip(tip);
         }
 
         // The labels: each a toggle, or folded, the dots of those on.
@@ -923,7 +924,7 @@ impl Centre<'_> {
             if button.clicked() {
                 action = Some(CellAction::ToggleLabel(label));
             }
-            button.on_hover_text(&self.tips.labels[i]);
+            button.tip(&self.tips.labels[i]);
         }
         action
     }

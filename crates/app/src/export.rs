@@ -81,6 +81,7 @@ use apertrust_export::size::{self, Request};
 use apertrust_export::variables::{self, PatternError};
 use apertrust_tools::utility::UtilityDefinition;
 use apertrust_tools::{ControlKind, Row, SettingRow, Widget};
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     Button, Choice, ChoiceStyle, CollapsibleGroup, IconButton, PathField, TextField, ValueField,
     Variable, Wheel, field_inset,
@@ -1436,12 +1437,7 @@ impl Export {
             ctx.accesskit_node_builder(output.response.id, |node| {
                 node.set_description(tip.clone());
             });
-            drop(
-                output
-                    .response
-                    .on_hover_text(tip.clone())
-                    .on_disabled_hover_text(tip),
-            );
+            drop(output.response.tip(tip.clone()).disabled_tip(tip));
         }
         chosen
     }
@@ -1867,7 +1863,7 @@ fn pixels_of(length: f64, cm: bool, dpi: u32) -> u32 {
 /// tooltip and what screen readers hear of it, as the path's.
 fn given_field(response: egui::Response, overridden: &str) {
     (response.ctx).accesskit_node_builder(response.id, |node| node.set_description(overridden));
-    drop(response.on_disabled_hover_text(overridden));
+    drop(response.disabled_tip(overridden));
 }
 
 /// The size row, on one line with no label: the width and height fields sharing the row's

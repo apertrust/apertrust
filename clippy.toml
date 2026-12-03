@@ -5,11 +5,20 @@
 # #[expect(clippy::too_many_lines, reason = "…")] (decision 119).
 too-many-lines-threshold = 150
 
+# A tooltip goes through the design system's `apertrust_ui::Tip`, which shows egui's in
+# Standard and holds one above the finger in Touch mode (decision 94).
+#
 # A test makes its egui_kittest harness with `apertrust_ui::testing::harness`, whose
 # snapshots draw on the one GPU device its test binary opens; egui_kittest's own opens a
 # device for each harness that renders, on several threads at once, which crashed
 # Vulkan's loader.
 disallowed-methods = [
+    { path = "egui::Response::on_hover_text", reason = "use apertrust_ui::Tip::tip" },
+    { path = "egui::Response::on_disabled_hover_text", reason = "use apertrust_ui::Tip::disabled_tip" },
+    { path = "egui::Response::on_hover_ui", reason = "use apertrust_ui::Tip::tip_ui" },
+    { path = "egui::Response::on_disabled_hover_ui", reason = "use apertrust_ui::Tip::disabled_tip" },
+    { path = "egui::Response::on_hover_text_at_pointer", reason = "use apertrust_ui::Tip::tip_at_pointer" },
+    { path = "egui::Response::on_hover_ui_at_pointer", reason = "use apertrust_ui::Tip::tip_at_pointer" },
     { path = "egui_kittest::Harness::builder", reason = "use apertrust_ui::testing::harness()" },
     { path = "egui_kittest::Harness::new_ui", reason = "use apertrust_ui::testing::harness().build_ui(…)" },
     { path = "egui_kittest::Harness::new_ui_state", reason = "use apertrust_ui::testing::harness().build_ui_state(…)" },

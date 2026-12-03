@@ -20,6 +20,7 @@ use egui::epaint::{Hsva, Mesh};
 use egui::{Color32, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
 use super::focus_ring;
+use crate::Tip as _;
 use crate::theme;
 
 /// What a swatch shows.
@@ -108,7 +109,7 @@ impl<'a> Swatches<'a> {
             }
             let name = swatch.name;
             response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
-            if response.on_hover_text(name).clicked() && !on {
+            if response.tip(name).clicked() && !on {
                 chosen = Some(i);
             }
         }

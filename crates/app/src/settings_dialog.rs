@@ -65,6 +65,7 @@ use apertrust_base::settings::{
     Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform,
 };
 use apertrust_export::variables;
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::settings::{
     Chips, Combo, Folder, Note, Number, RowGlyph, Search, Segmented, SettingRow, Slider, Switch,
     Text, TextArea,
@@ -752,7 +753,7 @@ impl Settings {
             let response = if enabled {
                 response
             } else {
-                response.on_hover_text(&later)
+                response.tip(&later)
             };
             if response.clicked() && !shown {
                 chosen = Some(page);
