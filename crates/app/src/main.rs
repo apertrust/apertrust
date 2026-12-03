@@ -2299,12 +2299,14 @@ impl eframe::App for App {
 impl App {
     /// Finder's files, taken here since `logic` runs while the window is minimised too,
     /// which then comes back and to the front to show them. macOS has no hand-off, so
-    /// they never wait behind one: a look under way gives way to them, as a drop's does.
+    /// they never wait behind one: a drop's look under way gives way to them, but files
+    /// that come while an earlier event's look is under way join it, since one Finder
+    /// selection may arrive as several events.
     /// Then what second starts handed over, and the command line's paths once the window
     /// has shown, taken here since `logic` runs while the window is minimised too.
     fn take_opened(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
         if let Some(files) = self.platform.opened_files() {
-            self.opened.look(files, ctx);
+            self.opened.look_joining(files, ctx);
             self.reveal(ctx);
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);

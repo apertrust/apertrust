@@ -22,9 +22,10 @@
 //! as an open-documents event, never as arguments, at its launch or while it runs. AppKit
 //! hands it to the application delegate's `application:openURLs:`, which winit 0.30's
 //! delegate does not have: [`receive_opened_files`] gives winit's delegate class that
-//! method, before the event loop runs, so the files of the launch arrive too. Each event's
-//! files are kept until the app takes them with [`take_opened_files`], the latest event's
-//! only, and [`on_opened_files`] wakes the app as they come.
+//! method, before the event loop runs, so the files of the launch arrive too. One Finder
+//! selection may arrive as several events, so each event's files are added to those kept
+//! until the app takes them with [`take_opened_files`], and [`on_opened_files`] wakes the
+//! app as they come.
 //!
 //! A click on the Dock icon of a running app reaches the delegate's
 //! `applicationShouldHandleReopen:hasVisibleWindows:`, which winit 0.30's delegate does not
@@ -39,7 +40,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// The files of the latest event not yet taken, and what wakes the app.
+/// The files of the events not yet taken, and what wakes the app.
 struct Opened {
     files: Option<Vec<PathBuf>>,
     wake: Option<Box<dyn Fn() + Send>>,
@@ -56,22 +57,27 @@ fn opened() -> std::sync::MutexGuard<'static, Opened> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Keeps `files`, an event's, in place of those of an earlier one not yet taken, and
-/// wakes the app. An event with no file keeps nothing.
+/// Keeps `files`, an event's, after those of earlier ones not yet taken, each path once,
+/// and wakes the app. An event with no file keeps nothing.
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 fn deliver(files: Vec<PathBuf>) {
     if files.is_empty() {
         return;
     }
     let mut opened = opened();
-    opened.files = Some(files);
+    let kept = opened.files.get_or_insert_with(Vec::new);
+    for file in files {
+        if !kept.contains(&file) {
+            kept.push(file);
+        }
+    }
     if let Some(wake) = &opened.wake {
         wake();
     }
 }
 
-/// The files the system last asked the app to open, once each, in the order it gave them;
-/// none where it has asked nothing since.
+/// The files the system asked the app to open since the last call, once each, in the order
+/// it gave them; none where it has asked nothing since.
 pub fn take_opened_files() -> Option<Vec<PathBuf>> {
     opened().files.take()
 }
@@ -214,7 +220,14 @@ mod macos {
 
     /// The delegate's `application:openURLs:`: the files among `urls`, kept for the app.
     extern "C-unwind" fn opened(_: &AnyObject, _: Sel, _: &AnyObject, urls: &NSArray<NSURL>) {
-        super::deliver(files(urls));
+        let files = files(urls);
+        tracing::debug!(
+            target: "control",
+            "application:openURLs: {} URLs, {} files",
+            urls.len(),
+            files.len()
+        );
+        super::deliver(files);
     }
 
     /// The paths of the file URLs among `urls`, in their order; any other URL is left out.
@@ -263,10 +276,11 @@ mod tests {
 
     use super::{deliver, on_opened_files, on_reopen, reopened, take_opened_files, take_reopened};
 
-    /// The latest event's files, once, the app woken for each event with files; an event
-    /// with none keeps nothing. One test, since the files are kept for the whole process.
+    /// Every event's files, in order, each once, taken once, the app woken for each event
+    /// with files; an event with none keeps nothing. One test, since the files are kept for
+    /// the whole process.
     #[test]
-    fn the_latest_event_s_files_are_taken_once_and_wake_the_app() {
+    fn every_event_s_files_are_taken_once_in_order_and_wake_the_app() {
         let woken = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&woken);
         on_opened_files(move || {
@@ -275,12 +289,12 @@ mod tests {
         assert_eq!(take_opened_files(), None);
         let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
         deliver(paths(&["/a/IMG_1.CR3"]));
-        deliver(paths(&["/b/IMG_2.CR3", "/b/IMG_3.CR3"]));
+        deliver(paths(&["/b/IMG_2.CR3", "/a/IMG_1.CR3", "/b/IMG_3.CR3"]));
         deliver(Vec::new());
         assert_eq!(woken.load(Ordering::SeqCst), 2);
         assert_eq!(
             take_opened_files(),
-            Some(paths(&["/b/IMG_2.CR3", "/b/IMG_3.CR3"]))
+            Some(paths(&["/a/IMG_1.CR3", "/b/IMG_2.CR3", "/b/IMG_3.CR3"]))
         );
         assert_eq!(take_opened_files(), None);
     }

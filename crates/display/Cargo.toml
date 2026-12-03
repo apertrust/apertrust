@@ -21,6 +21,8 @@ wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 winit = { workspace = true, features = ["rwh_06", "wayland", "wayland-dlopen"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# The `control` line `application:openURLs:` writes (`opened.rs`).
+tracing.workspace = true
 # The blocks a sheet's calls are scheduled on the run loop with; objc2-app-kit's already.
 block2 = "0.6.2"
 objc2 = "0.6.5"
