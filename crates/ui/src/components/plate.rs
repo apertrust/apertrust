@@ -64,13 +64,15 @@ pub(crate) struct Touch {
 }
 
 impl Touch {
-    /// From the pointer and the keys on `response`, or as `pinned` says.
+    /// From the pointer and the keys on `response`, or as `pinned` says; a control drawn
+    /// disabled says so to Touch mode's taps ([`crate::touch`]).
     pub fn of(
         ctx: &egui::Context,
         response: &Response,
         enabled: bool,
         pinned: Option<ButtonState>,
     ) -> Touch {
+        crate::touch::disabled(response, !enabled);
         match pinned {
             Some(state) => Touch {
                 enabled: enabled && state != ButtonState::Disabled,
