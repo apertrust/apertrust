@@ -38,7 +38,8 @@ use crate::{set_locale, set_theme};
 
 use cells::{SheetDemo, grid_cells, sheet};
 use controls::{
-    ControlsDemo, button_states, controls, header_slots, slider_markers, slider_warnings,
+    ControlsDemo, button_states, controls, header_slots, slider_curves, slider_markers,
+    slider_warnings,
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
@@ -138,6 +139,13 @@ impl Gallery {
     pub fn show_line_rows(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         line_rows(ui, &t, &mut self.demo.rows.reverse_all);
+    }
+
+    /// Draws the slider curves alone, as the snapshot tests photograph them: Focal length on
+    /// darktable's log curve and Aspect adjust on a curve of its own.
+    pub fn show_slider_curves(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        slider_curves(ui, &t, &mut self.demo.controls);
     }
 
     /// Draws the slider warnings alone, as the snapshot tests photograph them.
@@ -349,6 +357,9 @@ impl Gallery {
             ui.set_min_size(size);
             sheet(ui, &mut self.demo.sheet, false, false);
         });
+        ui.add_space(t.spacing.l);
+        heading(ui, "Slider curves");
+        slider_curves(ui, &t, &mut self.demo.controls);
     }
 }
 
