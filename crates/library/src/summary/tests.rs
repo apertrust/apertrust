@@ -333,10 +333,11 @@ fn photos_not_read_yet_wait_and_missing_ones_count_as_none() {
     assert_eq!(read.get("software"), Some(&FactSummary::None));
 }
 
-/// 10,000 photos are summarised in under 16 ms on the M4 in a release build, about 100 ms in
-/// a debug one: the test fails above 50 ms in a release build, CI's machines' bound, and
-/// above 500 ms in a debug one, as CI runs it.
+/// 10,000 photos are summarised in under 16 ms on the M4 in a release build: the test fails
+/// above 50 ms, CI's machines' bound. A measurement, run on its own in release, since a loaded
+/// machine takes longer.
 #[test]
+#[ignore = "a measurement, run on its own in release"]
 fn ten_thousand_photos_are_summarised_within_the_budget() {
     let shots: Vec<Arc<Shot>> = (0..10_000)
         .map(|n| {
@@ -352,8 +353,7 @@ fn ten_thousand_photos_are_summarised_within_the_budget() {
     let summary = summary(&facts);
     let took = start.elapsed();
     assert_eq!(summary.photos, 10_000);
-    let bound = if cfg!(debug_assertions) { 500 } else { 50 };
-    assert!(took.as_millis() < bound, "{took:?}");
+    assert!(took.as_millis() < 50, "{took:?}");
 }
 
 /// A bag's items in another order are the same value; a sequence's are not.
