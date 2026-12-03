@@ -597,6 +597,16 @@ fn picker_target(
     ]
 }
 
+/// The pipe's input profile the session hands a pick on `image` at colorin's defaults,
+/// what colorin reports for them.
+fn input_profile(image: &ImageContext) -> [[f32; 3]; 3] {
+    use apertrust_operations::colorin::Colorin;
+    use apertrust_plugin::Operation;
+    Colorin
+        .input_profile(&Colorin.defaults(image), image)
+        .unwrap()
+}
+
 /// Exposure's pick of a flat `patch` at its defaults on `image`, with these settings.
 fn flat_pick(
     image: &ImageContext,
@@ -623,7 +633,7 @@ fn flat_pick_by(
         input: stats,
         output: None,
         input_maximum: [1.0; 3],
-        input_profile: None,
+        input_profile: Some(input_profile(image)),
     };
     Exposure
         .pick(
@@ -653,7 +663,7 @@ fn e50_a_pick_maps_a_flat_patch_to_the_target_lightness() {
     for bias in [0.0, -0.67] {
         let (picture, image) = Picture::row(pixels.clone(), bias);
         let mut bench = Bench::picture(&picture, image.clone(), SCENE);
-        let to_xyz = exposure::input_profile(&image).unwrap();
+        let to_xyz = input_profile(&image);
         let luminance = |rgb: &[f32; 4]| {
             (0..3)
                 .map(|c| f64::from(to_xyz[1][c] * rgb[c]))
@@ -722,7 +732,7 @@ fn e53_a_reference_matches_an_area_across_two_photos() {
         let source = raw_context(1, 1, from);
         let (picture, image) = Picture::row(PATCHES.to_vec(), to);
         let mut bench = Bench::picture(&picture, image.clone(), SCENE);
-        let to_xyz = exposure::input_profile(&image).unwrap();
+        let to_xyz = input_profile(&image);
         let luminance = |rgb: &[f32; 4]| {
             (0..3)
                 .map(|c| f64::from(to_xyz[1][c] * rgb[c]))

@@ -48,10 +48,7 @@
 //! `midtones_y`.
 
 use apertrust_base::settings::Choice;
-use apertrust_color::{
-    Mat3, PROFILE_D65, REC2020_PRIMARIES, apply, camera_to_xyz_d50, lab_to_xyz_d50,
-    profile_rgb_to_xyz_d50, to_f32, xyz_to_lab_d50,
-};
+use apertrust_color::{apply, lab_to_xyz_d50, xyz_to_lab_d50};
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -557,8 +554,9 @@ impl ProcessingTool for Exposure {
     }
 
     /// darktable's `color_picker_apply`, its `_auto_set_exposure` (`exposure.c:866-965`),
-    /// on the area's mean at Exposure's input, read through the input profile's matrix to
-    /// XYZ D50 ([`input_profile`]) and made grey of its lightness: the input patch and its
+    /// on the area's mean at Exposure's input, read through the pipe's input profile to
+    /// XYZ D50, darktable's `matrix_in`, the profile the edit chose
+    /// ([`Reading::input_profile`]), and made grey of its lightness: the input patch and its
     /// L, then darktable's correction toward Picker target's lightness,
     /// `tools.exposure.target` (decision 88): L 50 for Middle grey, darktable's default,
     /// or `tools.exposure.lightness` for Lightness.
@@ -579,8 +577,9 @@ impl ProcessingTool for Exposure {
     /// The reference row's picker, `reference`, takes darktable's measure mode's
     /// arithmetic (`exposure.c:900-934`): no control, and the L the area renders at at the
     /// current exposure, held to 0 to 100, handed back as `reference_lightness`
-    /// (`Shown::settings`). Nothing on a colour raw with no matrix, which colorin cannot
-    /// render, as darktable returns with no input profile.
+    /// (`Shown::settings`). Nothing where the reading has no input profile: in a pipe
+    /// without colorin, as darktable returns with none, or on a colour raw with no matrix,
+    /// which colorin does not render.
     fn pick(
         &self,
         picker: &str,
@@ -596,7 +595,7 @@ impl ProcessingTool for Exposure {
             return None;
         }
         let [r, g, b, _] = reading.input.mean;
-        let xyz = apply(&input_profile(image)?, [r, g, b]);
+        let xyz = apply(&reading.input_profile?, [r, g, b]);
         // darktable makes it grey to keep only its lightness.
         let lightness = xyz_to_lab_d50(xyz)[0];
         let grey = lab_to_xyz_d50([lightness, 0.0, 0.0]);
@@ -746,25 +745,6 @@ fn exposure_to_white(exposure: f32) -> f32 {
 /// floored at 1e-20.
 fn white_to_exposure(white: f32) -> f32 {
     -white.max(WHITE_FLOOR).log2()
-}
-
-/// The input profile's camera RGB to XYZ D50, darktable's `matrix_in` of the pipe's input
-/// profile, through which Exposure's picker reads its area: colorin's default for the
-/// photo, which Input colour profile can change but this does not follow yet, the
-/// camera's matrix on a DNG with its own (darktable's embedded matrix) and on another
-/// colour raw (its standard matrix), linear Rec2020 otherwise. This crate cannot call
-/// colorin, so its rule is repeated here; a test holds the two to agree. `None` on a
-/// colour raw with no matrix, which colorin cannot render.
-pub fn input_profile(image: &ImageContext) -> Option<Mat3> {
-    match &image.camera {
-        Some(camera) if camera.cfa.is_some() || camera.embedded_matrix => {
-            Some(to_f32(camera_to_xyz_d50(camera.xyz_to_camera.as_ref()?)))
-        }
-        _ => Some(to_f32(profile_rgb_to_xyz_d50(
-            PROFILE_D65,
-            REC2020_PRIMARIES,
-        ))),
-    }
 }
 
 /// The photo's own black, the exposure operation's default `black`: darktable's −2⁻¹² on a
