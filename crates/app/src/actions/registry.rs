@@ -513,7 +513,8 @@ pub static ACTIONS: &[Action] = &[
         emits: Emit::Intent(Intent::About),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
-    // disabled, as the log window opens beside any dialog.
+    // disabled: the log window opens beside any dialog, and in Touch mode inside the main
+    // window over it, or over a task there, the card on top taking the keys.
     Action {
         id: ActionId::SHOW_LOG,
         message: "action-show-log",

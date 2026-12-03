@@ -15,9 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Touch mode (decision 94): the Interface setting, View › Touch Mode, the mode the
-//! components ask, the names always shown, and Import inside the main window in Touch mode
-//! (decision 114), About centred below the Toolbar.
+//! components ask, the names always shown, and every dialog inside the main window in
+//! Touch mode, Import, Settings, the log window, the name dialogs and About (decision 114).
 
+use apertrust_ui::Locale;
 use apertrust_ui::Mode;
 use apertrust_ui::components::ImportWindow;
 
@@ -104,26 +105,43 @@ fn in_touch_mode_import_opens_inside_the_main_window() {
     }
 }
 
+/// Settings › Import's Open Import as `window` draws Settings: disabled, its tooltip
+/// saying why, where `touch`, else live.
+fn open_import_row<S>(window: &mut Harness<'_, S>, touch: bool) {
+    let why = "Touch mode always opens Import inside the main window.";
+    window.get_by_role_and_label(Role::Tab, "Import").click();
+    window.run();
+    let combo = window.get_by_role_and_label(Role::ComboBox, "Open Import");
+    assert_eq!(combo.accesskit_node().is_disabled(), touch, "{touch}");
+    let label = window.get_by_role_and_label(Role::Label, "Open Import");
+    let said = label.accesskit_node().description();
+    assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
+}
+
+/// The bench on the Mac with Settings opened by Settings…, after View › Touch Mode where
+/// `touch`: inside the main window then (decision 114), else in its window in `host`.
+fn settings_opened(host: &FakeHost, touch: bool) -> Harness<'static, Dialogged> {
+    let mut harness = dialogged(host.clone());
+    if touch {
+        press_action(&mut harness, ActionId::TOUCH_MODE);
+    }
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.run();
+    harness
+}
+
 /// Decision 94: once View › Touch Mode turns Touch mode on, Settings › Import's Open
 /// Import is drawn disabled, its tooltip saying why; in Standard it can be changed.
 #[test]
 fn in_touch_mode_settings_draws_open_import_disabled_saying_why() {
-    let why = "Touch mode always opens Import inside the main window.";
     for touch in [false, true] {
         let host = FakeHost::on(OperatingSystem::Mac);
-        let mut harness = dialogged(host.clone());
+        let mut harness = settings_opened(&host, touch);
         if touch {
-            press_action(&mut harness, ActionId::TOUCH_MODE);
+            open_import_row(&mut harness, touch);
+        } else {
+            open_import_row(&mut host.draw(OperatingSystem::Mac), touch);
         }
-        press_action(&mut harness, ActionId::SETTINGS);
-        let mut window = host.draw(OperatingSystem::Mac);
-        window.get_by_role_and_label(Role::Tab, "Import").click();
-        window.run();
-        let combo = window.get_by_role_and_label(Role::ComboBox, "Open Import");
-        assert_eq!(combo.accesskit_node().is_disabled(), touch, "{touch}");
-        let label = window.get_by_role_and_label(Role::Label, "Open Import");
-        let said = label.accesskit_node().description();
-        assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
     }
 }
 
@@ -172,10 +190,9 @@ fn touch_mode_shows_the_names_with_their_settings_off() {
     assert_eq!(names(&harness), (44.0, 32.0, 32.0, off));
 }
 
-/// Decision 94: in Touch mode Settings draws Toolbar labels and Show tab names disabled,
-/// their tooltips saying Touch mode always shows the names; in Standard they can be changed.
-#[test]
-fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
+/// Settings' Toolbar labels and Show tab names as `window` draws Settings: disabled, their
+/// tooltips saying why, where `touch`, else live.
+fn names_rows<S>(window: &mut Harness<'_, S>, touch: bool) {
     let rows = [
         (
             "General",
@@ -188,22 +205,28 @@ fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
             "Touch mode always shows the tabs' names.",
         ),
     ];
+    for (page, row, why) in rows {
+        window.get_by_role_and_label(Role::Tab, page).click();
+        window.run();
+        let switch = window.get_by_role_and_label(Role::Switch, row);
+        assert_eq!(switch.accesskit_node().is_disabled(), touch, "{row}");
+        let label = window.get_by_role_and_label(Role::Label, row);
+        let said = label.accesskit_node().description();
+        assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
+    }
+}
+
+/// Decision 94: in Touch mode Settings draws Toolbar labels and Show tab names disabled,
+/// their tooltips saying Touch mode always shows the names; in Standard they can be changed.
+#[test]
+fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
     for touch in [false, true] {
         let host = FakeHost::on(OperatingSystem::Mac);
-        let mut harness = dialogged(host.clone());
+        let mut harness = settings_opened(&host, touch);
         if touch {
-            press_action(&mut harness, ActionId::TOUCH_MODE);
-        }
-        press_action(&mut harness, ActionId::SETTINGS);
-        let mut window = host.draw(OperatingSystem::Mac);
-        for (page, row, why) in rows {
-            window.get_by_role_and_label(Role::Tab, page).click();
-            window.run();
-            let switch = window.get_by_role_and_label(Role::Switch, row);
-            assert_eq!(switch.accesskit_node().is_disabled(), touch, "{row}");
-            let label = window.get_by_role_and_label(Role::Label, row);
-            let said = label.accesskit_node().description();
-            assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
+            names_rows(&mut harness, touch);
+        } else {
+            names_rows(&mut host.draw(OperatingSystem::Mac), touch);
         }
     }
 }
@@ -350,4 +373,320 @@ fn in_touch_mode_about_is_centred_below_the_toolbar() {
         assert!((shown - centre).length() < 1.0, "{touch}: {shown:?}");
         assert!(harness.state().host.0.borrow().dialog.is_none());
     }
+}
+
+/// A dialog the bench opens as a person would.
+#[derive(Clone, Copy, Debug)]
+enum Opens {
+    /// Settings, by Settings….
+    Settings,
+    /// The log window, by Help › Show Log.
+    Log,
+    /// A name dialog: Save as Preset… of Exposure's presets.
+    Name,
+}
+
+fn open_dialog(harness: &mut Harness<'static, Bench>, which: Opens) {
+    match which {
+        Opens::Settings => press_action(harness, ActionId::SETTINGS),
+        Opens::Log => press_action(harness, ActionId::SHOW_LOG),
+        Opens::Name => {
+            let scratch = crate::testing::settings::Folder::new("touch-name-dialog");
+            let given = apertrust_base::folders::Given {
+                flag: "--user-data-dir",
+                folder: scratch.0.clone(),
+            };
+            let folders = apertrust_base::folders::Folders::find(Some(given), None, false)
+                .expect("usable")
+                .expect("a folder");
+            let ctx = harness.ctx.clone();
+            let app = &mut harness.state_mut().app;
+            app.shell.presets = crate::presets::Presets::new(Some(folders));
+            app.preset("exposure", crate::presets::Item::Save, &ctx);
+        }
+    }
+    harness.run();
+}
+
+/// Decisions 94 and 114: in Touch mode Settings, the log window and a name dialog each
+/// open inside the main window, below the Toolbar, the host making no window; in Standard
+/// each opens in its window as before, nothing drawn inside the main window.
+#[test]
+fn in_touch_mode_every_dialog_opens_inside_the_main_window() {
+    for os in [OperatingSystem::Mac, OperatingSystem::Nix] {
+        for which in [Opens::Settings, Opens::Log, Opens::Name] {
+            for touch in [false, true] {
+                let case = format!("{os:?} {which:?} {touch}");
+                let mut harness = in_mode(os, touch);
+                open_dialog(&mut harness, which);
+                let hosted = harness.state().host.0.borrow();
+                let windowed = hosted.dialog.is_some() || hosted.logs > 0;
+                drop(hosted);
+                assert_eq!(windowed, !touch, "{case}");
+                assert_eq!(harness.state().dialogs.inside_shown(), touch, "{case}");
+                let below = toolbar(&harness).bottom();
+                let drawn: Vec<egui::Rect> = (harness.query_all_by_role(Role::Dialog))
+                    .map(|node| node.rect())
+                    .collect();
+                assert_eq!(drawn.len(), usize::from(touch), "{case}");
+                assert!(drawn.iter().all(|r| r.top() >= below), "{case}: {drawn:?}");
+            }
+        }
+    }
+}
+
+/// Decisions 94 and 114: in Touch mode, with logging off, the log inside the main window's
+/// Open Diagnostics settings… closes the log and opens Settings inside in its place, on
+/// General, though Settings waits for no modal dialog, as the log there is.
+#[test]
+fn in_touch_mode_the_log_s_diagnostics_settings_opens_settings_in_its_place() {
+    let mut harness = in_mode(OperatingSystem::Nix, true);
+    open_dialog(&mut harness, Opens::Log);
+    let dialogs = |harness: &Harness<'_, Bench>| -> Vec<String> {
+        (harness.query_all_by_role(Role::Dialog))
+            .map(|node| node.accesskit_node().label().unwrap_or_default())
+            .collect()
+    };
+    let log = dialogs(&harness);
+    assert_eq!(log.len(), 1, "{log:?}");
+    harness.get_by_label("Open Diagnostics settings…").click();
+    harness.run();
+    let shown = dialogs(&harness);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_ne!(shown, log);
+    assert!(harness.state().dialogs.inside_shown());
+    assert!(harness.state().host.0.borrow().dialog.is_none());
+    let page = harness
+        .state()
+        .keeper
+        .value(&settings::registry::SETTINGS_WINDOW_PAGE);
+    assert_eq!(page, Some("general".into()));
+}
+
+/// Decision 114: a dialog open inside the main window stays there when the mode turns to
+/// Standard, until it closes; the next opens in its window.
+#[test]
+fn a_dialog_inside_stays_there_as_the_mode_turns_to_standard() {
+    let mut harness = in_mode(OperatingSystem::Nix, true);
+    open_dialog(&mut harness, Opens::Settings);
+    let ctx = harness.ctx.clone();
+    let app = &mut harness.state_mut().app;
+    set_in_settings(
+        &mut app.shell,
+        &mut app.keeper,
+        INTERFACE_MODE.id,
+        "standard",
+        &ctx,
+    );
+    harness.run();
+    assert_eq!(harness.state().shell.mode, Mode::Standard);
+    assert!(harness.state().dialogs.inside_shown());
+    assert!(harness.state().host.0.borrow().dialog.is_none());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(!harness.state().dialogs.inside_shown());
+    open_dialog(&mut harness, Opens::Settings);
+    let hosted = harness.state().host.0.borrow();
+    assert_eq!(hosted.dialog.as_ref().map(|d| d.id()), Some("settings"));
+}
+
+/// Decisions 94 and 114: while a dialog is inside the main window the Toolbar's actions
+/// rest, and what the scrim covers is hidden from screen readers, as under a task there.
+#[test]
+fn a_dialog_inside_holds_the_main_window_as_a_task_there_does() {
+    let mut harness = in_mode(OperatingSystem::Nix, true);
+    open_dialog(&mut harness, Opens::Settings);
+    let state = harness.state().state(&harness.ctx);
+    assert!(state.inside && state.modal && state.dialog_window);
+    let import = harness.get_by_role_and_label(Role::Button, "Import…");
+    assert!(!import.accesskit_node().is_disabled(), "drawn as at rest");
+    import.click();
+    harness.run();
+    assert!(harness.state().shell.inside.is_none(), "Import rests");
+    // The Tools panel's Photos tab, beside Settings' Photos page, which stays.
+    let hidden = |node: egui_kittest::Node<'_>| {
+        let mut at = Some(node.accesskit_node());
+        let mut hidden = false;
+        while let Some(node) = at {
+            hidden |= node.is_hidden();
+            at = node.parent();
+        }
+        hidden
+    };
+    let photos: Vec<bool> = (harness.query_all_by_role_and_label(Role::Tab, "Photos"))
+        .map(hidden)
+        .collect();
+    assert_eq!(photos.len(), 2);
+    assert!(
+        photos.contains(&true) && photos.contains(&false),
+        "{photos:?}"
+    );
+}
+
+/// Presses Tab, or Shift+Tab with `modifiers`, until the focus comes back to the stop the
+/// first press reached, round every stop and past the wrap, the focus in the dialog named
+/// `name` at each.
+fn tab_round(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, name: &str) {
+    let focused = |harness: &Harness<'_, Bench>| {
+        (harness.query_by(|node| node.is_focused())).map(|node| node.accesskit_node().id())
+    };
+    let mut first = None;
+    for _ in 0..200 {
+        harness.key_press_modifiers(modifiers, Key::Tab);
+        harness.run();
+        assert!(focus_in_dialog(harness, name), "{name} {modifiers:?}");
+        let at = focused(harness);
+        if first.is_none() {
+            first = at;
+        } else if at == first {
+            return;
+        }
+    }
+    panic!("{name} {modifiers:?}: the focus never came round");
+}
+
+/// Decision 114: Tab and Shift+Tab keep the focus among the stops of a dialog inside the
+/// main window, Settings in Touch mode, round all of them, never walking the Toolbar or the
+/// Tools panel under its scrim; F6's regions rest under it.
+#[test]
+fn inside_the_main_window_tab_stays_inside_a_dialog() {
+    let mut harness = in_mode(OperatingSystem::Nix, true);
+    open_dialog(&mut harness, Opens::Settings);
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        tab_round(&mut harness, modifiers, "Settings");
+    }
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        harness.key_press_modifiers(modifiers, Key::F6);
+        harness.run();
+        assert!(focus_in_dialog(&harness, "Settings"), "F6 {modifiers:?}");
+    }
+}
+
+/// Decision 114: on the Mac Close Window closes the window with the system's focus: the
+/// jobs window while it has it, Settings inside the main window staying, then Settings
+/// once the main window has it again.
+#[test]
+fn close_window_closes_a_dialog_inside_only_while_the_main_window_has_the_focus() {
+    let host = FakeHost::default();
+    let mut harness = settings_opened(&host, true);
+    assert!(harness.state().dialogs.inside_shown());
+    host.0.borrow_mut().jobs = Some(dialog_host::Shown {
+        form: dialog_host::Form::Modeless,
+        focused: true,
+    });
+    harness.input_mut().focused = false;
+    press_action(&mut harness, ActionId::CLOSE_WINDOW);
+    harness.run();
+    assert!(host.0.borrow().jobs_closing);
+    assert!(harness.state().dialogs.inside_shown(), "Settings stays");
+    host.0.borrow_mut().jobs_closing = false;
+
+    host.0.borrow_mut().jobs.as_mut().expect("open").focused = false;
+    harness.input_mut().focused = true;
+    press_action(&mut harness, ActionId::CLOSE_WINDOW);
+    harness.run();
+    assert!(!host.0.borrow().jobs_closing);
+    assert!(!harness.state().dialogs.inside_shown(), "Settings closes");
+}
+
+/// Decision 114: with Settings inside the main window and Help › Show Log's log card over
+/// it, Close Window closes the card on top, the log, and Settings stays.
+#[test]
+fn close_window_closes_the_card_on_top_inside_the_main_window() {
+    let host = FakeHost::default();
+    let mut harness = settings_opened(&host, true);
+    press_action(&mut harness, ActionId::SHOW_LOG);
+    harness.run();
+    let dialogs = |harness: &Harness<'_, Dialogged>| -> Vec<String> {
+        (harness.query_all_by_role(Role::Dialog))
+            .map(|node| node.accesskit_node().label().unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(dialogs(&harness), ["Settings", "Log"]);
+    press_action(&mut harness, ActionId::CLOSE_WINDOW);
+    harness.run();
+    assert_eq!(dialogs(&harness), ["Settings"]);
+}
+
+/// Decision 114: with Settings inside the main window and Help › Show Log's log card over
+/// it, Tab and Shift+Tab go round the log's stops only, never Settings' under it.
+#[test]
+fn tab_stays_among_the_stops_of_the_card_on_top() {
+    let host = FakeHost::default();
+    let mut harness = settings_opened(&host, true);
+    press_action(&mut harness, ActionId::SHOW_LOG);
+    harness.run();
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        tab_round(&mut harness, modifiers, "Log");
+    }
+}
+
+/// Decision 114: on the Mac in Touch mode, with Import inside the main window and Help ›
+/// Show Log's log card over it, the card takes the keys: Escape is the log's, which it
+/// closes nothing with, as in its window, Import staying under it, and Tab stays in the log.
+#[test]
+fn a_card_over_a_task_inside_takes_the_keys() {
+    let mut harness = in_mode(OperatingSystem::Mac, true);
+    press_action(&mut harness, ActionId::IMPORT);
+    harness.run();
+    assert!(harness.state().shell.inside.is_some());
+    press_action(&mut harness, ActionId::SHOW_LOG);
+    harness.run();
+    assert!(harness.state().dialogs.inside_shown());
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().shell.inside.is_some(), "Import stays");
+    assert!(harness.state().dialogs.inside_shown(), "the log stays");
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        harness.key_press_modifiers(modifiers, Key::Tab);
+        harness.run();
+        assert!(focus_in_dialog(&harness, "Log"), "{modifiers:?}");
+    }
+}
+
+/// Decision 114: in Touch mode the log card inside the main window is modal beside the jobs
+/// window, modeless in its own window: Import rests under it.
+#[test]
+fn the_log_inside_is_modal_beside_the_jobs_window() {
+    let host = FakeHost::default();
+    let mut harness = dialogged(host.clone());
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    host.0.borrow_mut().jobs = Some(dialog_host::Shown {
+        form: dialog_host::Form::Modeless,
+        focused: false,
+    });
+    press_action(&mut harness, ActionId::SHOW_LOG);
+    harness.run();
+    assert!(harness.state().dialogs.inside_shown());
+    assert!(harness.state().state(&harness.ctx).modal);
+    press_action(&mut harness, ActionId::IMPORT);
+    harness.run();
+    assert!(harness.state().shell.inside.is_none(), "Import rests");
+    assert!(host.0.borrow().dialog.is_none());
+}
+
+/// Decision 114: Settings inside the main window in Touch mode, at 1440 by 900 in the dark
+/// theme: on its panel centred over the dimmed view below the Toolbar, its title and close
+/// at its top.
+#[test]
+fn settings_inside_the_main_window_looks_as_its_snapshot_shows() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        // Language's changed mark compares with the language the test machine runs in:
+        // Polish, which none of them does, shows it on every one.
+        locale: Some(Locale::Pl),
+        ..Settings::default()
+    };
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &settings,
+        egui::vec2(1440.0, 900.0),
+        1.0,
+    );
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.run();
+    let title = apertrust_ui::Translator::new(Locale::Pl).text("action-settings");
+    harness.get_by_role_and_label(Role::Dialog, &title);
+    harness.snapshot("settings-inside-touch-dark");
 }

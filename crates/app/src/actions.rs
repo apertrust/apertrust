@@ -725,8 +725,8 @@ pub struct State {
     /// rest, as AppKit rests an item whose target is not in the key window's responder
     /// chain, and Close Window closes that window.
     pub dialog_window: bool,
-    /// A task is open inside the main window (decision 114), which holds it as a dialog's
-    /// own window would ([`State::dialog_window`]).
+    /// A task or a dialog is open inside the main window (decision 114), which holds it as
+    /// a dialog's own window would ([`State::dialog_window`]), its Toolbar at rest.
     pub inside: bool,
     /// Whether the Toolbar's customise mode is on (decision 92): a modal state whose own
     /// actions run while every other that opens a dialog rests.

@@ -18,9 +18,11 @@ use apertrust_ui::Theme;
 use apertrust_ui::testing::harness;
 use eframe::egui::os::OperatingSystem;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 
 use super::*;
 use crate::dialog_host::{Asks, Keys, Look};
+use eframe::egui::accesskit::Role;
 
 /// A dialog that shows a line and asks for what it is given, once.
 #[derive(Debug)]
@@ -91,7 +93,17 @@ impl Dialog for Large {
     }
 }
 
-/// The main window as Android has it, the cards drawn over it each frame.
+/// The Toolbar's height in the windows the tests draw, which the cards are drawn below.
+const TOOLBAR: f32 = 64.0;
+
+/// The window of `ctx` below its Toolbar.
+fn below(ctx: &egui::Context) -> egui::Rect {
+    let mut below = ctx.content_rect();
+    below.min.y += TOOLBAR;
+    below
+}
+
+/// The main window as Android has it, the cards drawn over it below its Toolbar each frame.
 fn window() -> Harness<'static, Inside> {
     window_of(egui::vec2(800.0, 600.0))
 }
@@ -102,7 +114,7 @@ fn window_of(size: egui::Vec2) -> Harness<'static, Inside> {
         .with_os(OperatingSystem::Android)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
-            |ui, inside: &mut Inside| inside.draw(ui.ctx()),
+            |ui, inside: &mut Inside| inside.draw(ui.ctx(), below(ui.ctx())),
             Inside::default(),
         )
 }
@@ -197,16 +209,18 @@ fn what_a_card_asks_comes_through_in_order() {
     assert!(harness.state_mut().outputs().is_empty());
 }
 
-/// Asserts that the dialog's card lies within the window.
+/// Asserts that the dialog's card, as drawn, lies within the window below the Toolbar, 24
+/// points round it: the corner its content starts at, and its close, at its frame's other
+/// top end. The content itself runs past it, scrolling.
 fn card_inside(harness: &Harness<'static, Inside>) {
-    let card = harness
-        .ctx
-        .memory(|m| m.area_rect(card_id(DIALOG)))
-        .expect("the card is drawn");
-    assert!(
-        harness.ctx.content_rect().contains_rect(card),
-        "{card:?} is past the window's edge"
-    );
+    let corner = harness
+        .get_by_role_and_label(Role::Dialog, "large")
+        .rect()
+        .min;
+    let close = harness.get_by_role_and_label(Role::Button, "Close").rect();
+    let room = below(&harness.ctx).shrink(24.0);
+    assert!(room.contains(corner), "{corner:?} is past {room:?}");
+    assert!(room.contains_rect(close), "{close:?} is past {room:?}");
 }
 
 #[test]
@@ -221,4 +235,50 @@ fn a_dialog_taller_than_the_window_stays_inside_it() {
     let mut harness = window_of(egui::vec2(900.0, 600.0));
     open(&mut harness, Box::new(Large(egui::vec2(0.0, 900.0))));
     card_inside(&harness);
+}
+
+/// Decision 114: a dialog smaller than the room is centred in the window below the
+/// Toolbar, at its content's size, its title and close in the host's frame at its top on
+/// the Mac too.
+#[test]
+fn a_dialog_is_centred_below_the_toolbar_at_its_size_with_its_frame() {
+    let mut harness = harness()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_os(OperatingSystem::Mac)
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, inside: &mut Inside| inside.draw(ui.ctx(), below(ui.ctx())),
+            Inside::default(),
+        );
+    open(&mut harness, Box::new(Large(egui::vec2(300.0, 200.0))));
+    let card = harness.get_by_role_and_label(Role::Dialog, "large").rect();
+    let centre = below(&harness.ctx).center();
+    assert!((card.center() - centre).length() < 1.0, "{card:?}");
+    assert!(card.width() < 400.0 && card.height() < 300.0, "{card:?}");
+    harness.get_by_role_and_label(Role::Button, "Close").click();
+    harness.run();
+    assert_eq!(shown_id(&harness), None);
+}
+
+/// A press on the scrim, beside the card, reaches nothing under it and closes nothing.
+#[test]
+fn a_press_on_the_scrim_closes_nothing() {
+    let mut harness = window();
+    open(&mut harness, Plain::new("settings"));
+    let corner = below(&harness.ctx).min + egui::vec2(4.0, 4.0);
+    harness.event(egui::Event::PointerMoved(corner));
+    harness.event(egui::Event::PointerButton {
+        pos: corner,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.event(egui::Event::PointerButton {
+        pos: corner,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+    assert_eq!(shown_id(&harness), Some("settings"));
 }

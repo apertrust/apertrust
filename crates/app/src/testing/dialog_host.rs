@@ -47,6 +47,8 @@ pub(crate) struct Hosted {
     /// The jobs the window was last given, and whether it was asked to close.
     pub(crate) jobs_shown: Vec<apertrust_ui::components::Job>,
     pub(crate) jobs_closing: bool,
+    /// How often the log window was asked for.
+    pub(crate) logs: usize,
     /// Each alert asked, and whether the platform shows alerts (`false` by default
     /// is the platform's: a test turns it on).
     pub(crate) alerts: Vec<apertrust_ui::alert::Request>,
@@ -257,13 +259,14 @@ impl dialog_host::Dialogs for FakeHost {
         self.0.borrow_mut().jobs_closing = true;
     }
 
-    /// The log window is drawn in its own tests (`log_window::tests`).
+    /// The log window is drawn in its own tests (`log_window::tests`); the host counts it.
     fn open_log(
         &mut self,
         _: log_window::Window,
         _: Option<settings::Position>,
         _: &egui::Context,
     ) {
+        self.0.borrow_mut().logs += 1;
     }
 
     fn log_shown(&self) -> Option<dialog_host::Shown> {

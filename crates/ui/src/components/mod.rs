@@ -389,6 +389,26 @@ pub fn focus_tab(event: &egui::Event) -> Option<bool> {
     }
 }
 
+/// Where Tab, or Shift+Tab where not `forward`, takes the focus to keep it among `stops`,
+/// a modal part's in the order the last pass met them, from `focused`: past the last to
+/// the first and back, and from anywhere outside them to the first, or the last going
+/// back; none where egui's own move stays among them.
+pub fn wrapped_tab(
+    stops: &[egui::Id],
+    focused: Option<egui::Id>,
+    forward: bool,
+) -> Option<egui::Id> {
+    let (first, last) = (stops.first()?, stops.last()?);
+    let at = focused.and_then(|id| stops.iter().position(|stop| *stop == id));
+    match (at, forward) {
+        (None, true) => Some(*first),
+        (None, false) => Some(*last),
+        (Some(at), true) if at + 1 == stops.len() => Some(*first),
+        (Some(0), false) => Some(*last),
+        _ => None,
+    }
+}
+
 /// `text` on one line at most `width` wide, cut at its end with … when longer.
 pub fn truncated(text: &str, font: FontId, width: f32, colour: Color32) -> LayoutJob {
     let mut job = LayoutJob::simple_singleline(text.to_owned(), font, colour);

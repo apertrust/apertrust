@@ -54,7 +54,8 @@ impl App {
     }
 
     /// Does what the log window asked: Open Diagnostics settings… opens Settings on
-    /// General, as Settings… does; Save to file… asks where, offering the session's name
+    /// General, as Settings… does, closing the log first where it is inside the main
+    /// window; Save to file… asks where, offering the session's name
     /// in the folder the last save went to, or Downloads, unless it is asking already.
     pub(crate) fn log_asked(&mut self, asked: log_window::Asked, ctx: &egui::Context) {
         match asked {
@@ -63,6 +64,9 @@ impl App {
                 let general = apertrust_base::settings::Page::General.id();
                 let general = settings_dialog::Change::Set(page, general.into());
                 apply_settings(&[general], &mut self.shell, &mut self.keeper, ctx);
+                // Inside the main window, in Touch mode, the log is modal, and Settings
+                // waits for no modal dialog: it closes first.
+                self.dialogs.close_log_inside();
                 self.run_actions([ActionId::SETTINGS], ctx, &[]);
             }
             log_window::Asked::Save(text) => {

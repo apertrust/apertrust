@@ -344,8 +344,8 @@ pub fn always_inside(mode: Mode) -> bool {
     mode == Mode::Touch
 }
 
-/// The main window of `ctx` below its Toolbar, `toolbar`: the room a task inside the main
-/// window is drawn over (decision 114), and About in Touch mode.
+/// The main window of `ctx` below its Toolbar, `toolbar`: the room a task or a dialog
+/// inside the main window is drawn over (decision 114).
 pub fn below(ctx: &egui::Context, toolbar: egui::Rect) -> egui::Rect {
     let window = ctx.content_rect();
     egui::Rect::from_min_max(egui::pos2(window.left(), toolbar.bottom()), window.max)
@@ -360,6 +360,17 @@ const INSET: f32 = 24.0;
 pub fn inset(below: egui::Rect, needed: egui::Vec2) -> egui::Rect {
     let margin = ((below.size() - needed) / 2.0).clamp(egui::Vec2::ZERO, egui::Vec2::splat(INSET));
     below.shrink2(margin)
+}
+
+/// The shadow of a panel inside the main window, a task's or a dialog's: the popups' own,
+/// `faded` from none to all of it as the panel comes in.
+pub fn panel_shadow(t: &apertrust_ui::Theme, faded: f32) -> egui::Shadow {
+    egui::Shadow {
+        offset: t.elevation.shadow_offset,
+        blur: t.elevation.shadow_blur,
+        spread: t.elevation.shadow_spread,
+        color: t.colors.menu_shadow.gamma_multiply(faded),
+    }
 }
 
 /// A task inside the main window (decision 114): one [`Content`] drawn by the app over the
@@ -455,13 +466,8 @@ impl Inside {
                 let (scrim, _) = ui.allocate_exact_size(below.size(), egui::Sense::hover());
                 ui.painter()
                     .rect_filled(scrim, 0.0, t.colors.scrim.gamma_multiply(faded));
-                let shadow = egui::Shadow {
-                    offset: t.elevation.shadow_offset,
-                    blur: t.elevation.shadow_blur,
-                    spread: t.elevation.shadow_spread,
-                    color: t.colors.menu_shadow.gamma_multiply(faded),
-                };
-                ui.painter().add(shadow.as_shape(panel, radius));
+                ui.painter()
+                    .add(panel_shadow(&t, faded).as_shape(panel, radius));
                 let mut room = ui.new_child(egui::UiBuilder::new().max_rect(panel));
                 room.set_clip_rect(panel);
                 content.show(&mut room, place, &given, &mut |command| send(command))

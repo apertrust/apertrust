@@ -81,7 +81,7 @@ use super::tools_panel::{restore, scroll_area};
 use super::{
     Button, ButtonOrder, CellCheck, CellPicture, CheckGesture, GridCell, IconButton, PanelEdge,
     PanelEdgeAction, ThumbnailSize, ToolButton, ViewerBar, focus_tab, middle_cut, pull_down,
-    truncated,
+    truncated, wrapped_tab,
 };
 use crate::popup::{self, Item};
 use crate::{Icon, Theme, access_key, fonts, theme, tr};
@@ -1037,18 +1037,9 @@ impl Keys {
         // Tab and Shift+Tab stay inside the sheet: past its last stop to its first, and
         // back.
         let tab = ui.input(|i| i.events.iter().find_map(focus_tab));
-        if let Some(forward) = tab
-            && let (Some(first), Some(end)) = (widgets.first(), widgets.last())
-        {
-            let at = focused.and_then(|id| widgets.iter().position(|(w, _, _)| *w == id));
-            let wrap = match (at, forward) {
-                (None, true) => Some(first.0),
-                (None, false) => Some(end.0),
-                (Some(at), true) if at + 1 == widgets.len() => Some(first.0),
-                (Some(0), false) => Some(end.0),
-                _ => None,
-            };
-            if let Some(target) = wrap {
+        if let Some(forward) = tab {
+            let stops: Vec<Id> = widgets.iter().map(|(id, _, _)| *id).collect();
+            if let Some(target) = wrapped_tab(&stops, focused, forward) {
                 ctx.memory_mut(|m| {
                     m.move_focus(FocusDirection::None);
                     m.request_focus(target);
