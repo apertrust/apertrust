@@ -74,6 +74,9 @@ crates/app/src/app/hand_offs.rs
 crates/engine/src/gpu.rs
 crates/engine/src/gpu/tests.rs
 crates/ui/src/components/alert.rs
+crates/app/src/actions/registry.rs
+crates/app/src/android.rs
+crates/app/src/android/**
 
 # Dependencies, the toolchain, the checkout and CI.
 **/Cargo.toml

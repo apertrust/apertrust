@@ -2867,3 +2867,16 @@ import-card-new =
         [one] { $name }: { $count } new photo
        *[other] { $name }: { $count } new photos
     }
+
+## Android (decision 122)
+
+# The alert a device the app does not run on gets as it starts, the main window never
+# opening: why, then what the app needs, and its one button, which ends the app.
+android-unsupported-title = { app-name } does not run on this device
+android-unsupported-narrow = Its screen is a phone's.
+android-unsupported-memory = It has too little memory.
+android-unsupported-needs = { app-name } needs a tablet whose screen is at least 600 dp across at its narrowest, with 8 GB of memory.
+android-unsupported-close = Close
+
+# The tooltip of Open… and Open Folder…, drawn disabled on Android until its pickers come.
+action-open-later = Choosing a file or a folder comes in a later build on Android

@@ -46,8 +46,9 @@ mod banner;
 mod kept;
 
 pub use banner::{
-    Item, Program, REPOSITORY, about, accesskit, banner, command_line, egui, full_version, kernels,
-    languages, onnx_runtime, print_version, rawler, starting, version_asked, wgpu,
+    Item, Program, REPOSITORY, about, accesskit, banner, command_line, egui, full_version,
+    given_command_line, kernels, languages, onnx_runtime, print_version, rawler, starting,
+    version_asked, wgpu,
 };
 pub use kept::{CAPACITY, Cursor, Kept, Line, Read, Severity};
 

@@ -1043,7 +1043,11 @@ pub fn empty_state(ui: &mut egui::Ui, slot: Rect, what: Empty<'_>, keys: &Keys) 
                     ("action-open", &keys.files, Asked::OpenFiles),
                 ] {
                     let words = tr(ui.ctx(), id);
+                    let later = tr(ui.ctx(), crate::actions::NO_CHOOSERS);
                     let mut button = Button::new(&words).width(width - 2.0 * margin);
+                    if !crate::actions::CHOOSERS {
+                        button = button.enabled(false).tip(&later);
+                    }
                     if let Some(keys) = keys {
                         button = button.keys(keys);
                     }

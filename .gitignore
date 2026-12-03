@@ -19,6 +19,12 @@ rustc-ice-*.txt
 # Pinned external tools downloaded by tools/ (e.g. the Slang compiler)
 /external
 
+# The Android package's Gradle output (tools/package.sh --android)
+/packaging/android/.gradle
+/packaging/android/build
+/packaging/android/app/build
+/packaging/android/local.properties
+
 # Web client builds (trunk, wasm-pack) and JS tooling
 dist/
 pkg/

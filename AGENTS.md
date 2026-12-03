@@ -81,7 +81,7 @@ cargo build --workspace
 cargo test --workspace                     # GPU tests need an adapter; software ones count
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-tools/clippy.sh [--all]                    # clippy for this platform; --all: Linux, Windows, macOS and Android (no app or ui), as CI, from any machine
+tools/clippy.sh [--all]                    # clippy for this platform; --all: Linux, Windows, macOS and Android (with the NDK, ANDROID_NDK_HOME), as CI, from any machine
 tools/build-api-docs.sh [--open]           # API docs into target/doc; a rustdoc warning fails, as in CI
 cargo deny check                           # licences, advisories; before adding a dependency
                                            # (install: cargo install --locked cargo-deny)
@@ -99,6 +99,8 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
                                            # on Linux, cargo-generate-rpm --version 0.21.1 too)
+tools/package.sh --android                 # the experimental Android app's debug APK, from any desktop (docs/packaging.md, Android)
+                                           # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)
 tools/build-icons.sh                       # the app icon's PNGs, .icns and .ico from its SVGs; commit them
 tools/build-dmg-background.sh              # the disk image's background.tiff from its SVG, on a Mac; commit it (docs/packaging.md)
 tools/install.sh [--nightly]               # install or update Apertrust, or Apertrust Nightly, on this Mac or Linux computer
@@ -199,7 +201,7 @@ What each crate has built and planned is in [docs/crates.md](docs/crates.md).
 | `apertrust-raw` | Raw decoding via rawler, metadata as darktable reads it; planned, the decoders of other images, JPEG first (decision 111) |
 | `apertrust` | The desktop app (egui), in `crates/app` |
 | `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` alone |
-| `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89) and, planned, the assistants' channel beside it (decision 108), and the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows); planned, Android's platform calls through JNI (decision 122) |
+| `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, on Android the intent, the system bars' insets and the memory through JNI (decision 122), Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89) and, planned, the assistants' channel beside it (decision 108), and the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows) |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
 | `apertrust-operations` | The list of built-in operations, in darktable's order |
 | `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76) |
@@ -260,7 +262,7 @@ These come from the architecture doc and are not up for local reinterpretation.
   - To move to a new stable release: re-render the golden references with its darktable-cli, review each ported module's upstream changes and follow them (`port-module`, "Following an upstream darktable change"), then update the constant and each port's provenance.
 - **Correctness.** Image quality is judged by golden-image ΔE2000 tests with per-case tolerances, never by eye: during the migration against darktable-cli at the reference release; after it against Apertrust's own renders taken at the commit that completes the migration, each change to a baseline a deliberate, reviewed decision for the log (decision 2). The one exception: darktable-cli stays the reference for the decoders of images other than raws, their decoded samples before any processing, never the processing (decision 111).
 - **Rust, not C or C++** (decision 5). No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists; The maintainer's exceptions: ONNX Runtime, loaded at run time through its C API; and, planned, on Android GameActivity's glue, C++ and C that android-activity compiles with the NDK, libc++ linked statically, with AndroidX's `games-activity` and one Java class of Apertrust's own, `ApertrustActivity`, that only forwards to Rust (decision 122). Libraries the platform provides and Apertrust never ships, loaded at run time, are outside the rule: the Vulkan loader and drivers (wgpu), libwayland, libxkbcommon and the X11 libraries (winit), libdbus (rfd), the OS's own frameworks and system DLLs. A library Apertrust would bundle, download or compile in needs its own exception, which the maintainer grants.
-- **unsafe** is denied workspace-wide. Only FFI crates may opt out, with `#![allow(unsafe_code)]` at the crate root.
+- **unsafe** is denied workspace-wide. Only FFI crates may opt out, with `#![allow(unsafe_code)]` at the crate root. The one exception is the app crate's `android_main`, exported `#[unsafe(no_mangle)]` under `#[expect(unsafe_code, reason = …)]`, since android-activity finds the entry only by its unmangled name; there is no other unsafe in the app (decision 122).
 - **Dependencies** must pass `cargo deny check`: every licence GPLv3-compatible. Bundled fonts and Lucide's icons are the other licences: fonts OFL-1.1, the files unmodified and shipped with their licence text; icons derived from Lucide ISC, those from Lucide's Feather-derived icons MIT, each file naming its source, Lucide's notices in `crates/ui/assets/icons/LICENSE-Lucide` and `CREDITS.md` (decisions 36 and 64).
 
 ## Licence headers

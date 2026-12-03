@@ -55,6 +55,8 @@
 mod about;
 mod actions;
 mod alerts;
+#[cfg(any(target_os = "android", test))]
+mod android;
 mod app;
 mod batch_notice;
 mod closing;
@@ -151,8 +153,8 @@ use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
 use format::file_name;
 use launch::{
-    Arguments, Gated, Launch, USAGE, arguments, carried, hand_off, hand_offs, handed, help_asked,
-    one_run,
+    Arguments, Gated, Launch, USAGE, arguments, carried, command_line, hand_off, hand_offs, handed,
+    help_asked, one_run,
 };
 use mirror::{Mirror, PhotoState};
 use opening::{Remembered, Reopening, answered, dropped_opens, keep_at_exit, reopen};
@@ -206,14 +208,14 @@ fn main() -> eframe::Result {
         apertrust_base::log::print_version(program, &build(&program));
         return Ok(());
     }
-    if help_asked(std::env::args_os().skip(1)) {
+    if help_asked(command_line().into_iter()) {
         print!("{USAGE}");
         return Ok(());
     }
     // The helper Settings runs to list a graphics API's adapters (decision 82): it prints
     // them and ends, never opening a window, so a driver that crashes as it loads ends it
     // and not the app.
-    if let Some(backend) = hardware::helper_asked(std::env::args_os().skip(1)) {
+    if let Some(backend) = hardware::helper_asked(command_line().into_iter()) {
         hardware::print_listed(backend);
         return Ok(());
     }
@@ -226,7 +228,7 @@ fn main() -> eframe::Result {
         safe_mode,
         reopen,
         flags,
-    } = match arguments(std::env::args_os().skip(1)) {
+    } = match arguments(command_line()) {
         Ok(arguments) => arguments,
         Err(error) => {
             eprintln!("apertrust: {error}");
@@ -441,6 +443,9 @@ fn main() -> eframe::Result {
         &mut builder,
         false,
     );
+    // On Android, the activity android-activity started the app with (decision 122).
+    #[cfg(target_os = "android")]
+    android::with_android_app(&mut builder);
     // An event loop that cannot be made is no graphics device's failure: no marker is left
     // for it. The returns before this one have none yet, or remove it themselves.
     let event_loop = match builder.build() {
@@ -472,6 +477,8 @@ fn main() -> eframe::Result {
             options,
             Box::new(move |cc| {
                 started.set(true);
+                #[cfg(target_os = "android")]
+                android::install(&cc.egui_ctx);
                 Ok(Box::new(App::new(
                     cc,
                     paths,
@@ -1159,7 +1166,7 @@ impl App {
         }));
         viewport::install(state);
         dialogs.attach(state.clone(), cc.winit_window().cloned());
-        let dialogs = dialog_host::AppDialogs::new(dialogs);
+        let dialogs = dialog_host::AppDialogs::of(dialogs);
         let gpu = GpuContext {
             adapter: state.adapter.clone(),
             device: state.device.clone(),
@@ -1926,6 +1933,9 @@ impl eframe::App for App {
         reason = "the frame: each panel in the order egui lays them out"
     )]
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // On Android, within the system bars the window is drawn under (decision 122).
+        #[cfg(target_os = "android")]
+        let ui = &mut android::within_bars(ui);
         if let Err(e) = apertrust_display::tag_window(frame, ColorSpace::Srgb)
             && !self.tag_failed
         {

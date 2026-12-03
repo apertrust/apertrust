@@ -300,9 +300,16 @@ pub fn show(
     // Tab and screen readers meet them before the recents: New Library… comes with Phase 5,
     // and has no action yet.
     let later = words.text("section-tab-later");
+    let no_choosers = words.text(crate::actions::NO_CHOOSERS);
+    let open_folder = crate::actions::CHOOSERS.then_some(Asked::OpenFolder);
     let ways = [
-        (Icon::Library, "action-new-library", None),
-        (Icon::Folder, "action-open-folder", Some(Asked::OpenFolder)),
+        (Icon::Library, "action-new-library", None, &later),
+        (
+            Icon::Folder,
+            "action-open-folder",
+            open_folder,
+            &no_choosers,
+        ),
     ];
     let gap = t.spacing.xxs;
     let height = ways.len() as f32 * (t.sizes.row + gap) - gap;
@@ -315,7 +322,7 @@ pub fn show(
             .layout(Layout::top_down(Align::Min)),
     );
     start.spacing_mut().item_spacing.y = gap;
-    for (icon, id, action) in ways {
+    for (icon, id, action, later) in ways {
         let tip = action.is_none().then_some(later.as_str());
         let response = way_in(&mut start, icon, &words.text(id), tip);
         if let Some(action) = action.filter(|_| response.clicked()) {

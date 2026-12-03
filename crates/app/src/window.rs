@@ -710,6 +710,12 @@ pub(crate) fn release_after_drag(ctx: &egui::Context, input: &mut egui::RawInput
 /// was taken, since an event each frame would ask for the next one, and the window would
 /// draw for ever under the dialog.
 pub(crate) fn under_modal(input: &mut egui::RawInput) {
+    // On Android the dialogs and alerts are drawn inside the main window, which keeps its
+    // input for them, their backdrop taking the presses meant for what is under it
+    // (decision 122).
+    if cfg!(target_os = "android") {
+        return;
+    }
     let events = input.events.len();
     input.events.retain(|event| {
         matches!(

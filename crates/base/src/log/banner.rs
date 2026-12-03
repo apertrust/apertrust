@@ -40,7 +40,9 @@
 //! `apertrust_base::build::version`, and [`program!`](crate::program) hands them over
 //! as a [`Program`]. In the binary, not here, so that a commit rebuilds no library.
 
+use std::ffi::OsString;
 use std::io::Write;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The repository: its documentation, and its issues for bug reports.
@@ -238,14 +240,30 @@ pub fn starting(program: Program, build: impl FnOnce(&Program) -> Vec<Item>) {
     }
 }
 
+/// The command line a program was given otherwise than as its process's, the program's
+/// name first: Android's app's, from its intent (decision 122).
+static GIVEN: OnceLock<Vec<OsString>> = OnceLock::new();
+
+/// Gives the program `args`, its name first, as its command line, for the banner and
+/// [`version_asked`] to read in place of the process's: called once, before either.
+pub fn given_command_line(args: Vec<OsString>) {
+    let _ = GIVEN.set(args);
+}
+
+/// The command line, its program's name first: the one given ([`given_command_line`]),
+/// else the process's.
+fn arguments() -> Vec<OsString> {
+    GIVEN
+        .get()
+        .cloned()
+        .unwrap_or_else(|| std::env::args_os().collect())
+}
+
 /// Whether the program was asked for its version: `--version` or `-V` as its first
 /// argument, as clap reads them.
 pub fn version_asked() -> bool {
     matches!(
-        std::env::args_os()
-            .nth(1)
-            .as_deref()
-            .and_then(|a| a.to_str()),
+        arguments().get(1).and_then(|a| a.to_str()),
         Some("--version" | "-V")
     )
 }
@@ -327,7 +345,8 @@ fn platform() -> String {
 /// The command line as given, an argument with a space or none quoted: the banner's
 /// `[starting] as:`, which the app's kept log starts with too.
 pub fn command_line() -> String {
-    std::env::args_os()
+    arguments()
+        .iter()
         .map(|arg| {
             let arg = arg.to_string_lossy();
             if arg.is_empty() || arg.contains(char::is_whitespace) {

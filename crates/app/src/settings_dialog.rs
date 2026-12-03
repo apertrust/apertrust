@@ -159,6 +159,13 @@ impl Row {
     /// Whether the dialog draws it on `os`: on every platform, or on one its `platforms`
     /// name. None of them is any other system's.
     pub fn drawn_on(&self, os: OperatingSystem) -> bool {
+        // Android has one graphics card and one API: Hardware acceleration's rows for them
+        // are left out there (decision 122).
+        if os == OperatingSystem::Android
+            && [ENGINE_ADAPTER.id, ENGINE_BACKEND.id].contains(&self.id)
+        {
+            return false;
+        }
         let platform = match os {
             OperatingSystem::Windows => Some(Platform::Windows),
             OperatingSystem::Mac => Some(Platform::Mac),
@@ -455,7 +462,9 @@ impl Settings {
 
     /// The Hardware acceleration group's parts this frame, on Processing.
     fn hardware_frame(&mut self, ctx: &egui::Context) -> Option<hardware::Frame> {
-        if self.page != Page::Processing {
+        // Never listed on Android, whose one card and API have no rows, and where the helper
+        // that lists them cannot run (decision 122).
+        if self.page != Page::Processing || ctx.os() == OperatingSystem::Android {
             return None;
         }
         let (stored, backend) = (self.text(ENGINE_ADAPTER.id).to_owned(), self.backend());

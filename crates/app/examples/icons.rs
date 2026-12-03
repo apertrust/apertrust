@@ -16,8 +16,9 @@
 
 //! Renders the app icon's platform files from its SVG sources in `assets/icons`
 //! (its README lists them): the macOS iconsets and `apertrust.icns`, the Windows sizes and
-//! `apertrust.ico`, the Linux hicolor tree named after the app id, and the mark's PNGs; and
-//! the `.apxmp` edit's document icon on Windows, `apertrust-apxmp.ico`.
+//! `apertrust.ico`, the Linux hicolor tree named after the app id, the Android adaptive
+//! icon's foreground at each screen density, and the mark's PNGs; and the `.apxmp` edit's
+//! document icon on Windows, `apertrust-apxmp.ico`.
 //! Each icon at 32 px and below is drawn from its `-small` SVG, the mark's simplified
 //! drawing, but the edit's at 16, 20 and 24 px, each drawn from its own SVG (`-16`,
 //! `-20`, `-24`) on that size's pixel grid.
@@ -48,6 +49,15 @@ const MACOS: [(u32, &[u8; 4], &[u8; 4]); 5] = [
 const WINDOWS: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 /// The freedesktop icon theme's sizes, in `hicolor/NxN/apps`.
 const LINUX: [u32; 9] = [16, 22, 24, 32, 48, 64, 128, 256, 512];
+/// Android's screen densities and the adaptive icon's foreground at each, its 108 dp layer
+/// in pixels (decision 122).
+const ANDROID: [(&str, u32); 5] = [
+    ("mdpi", 108),
+    ("hdpi", 162),
+    ("xhdpi", 216),
+    ("xxhdpi", 324),
+    ("xxxhdpi", 432),
+];
 /// The mark's heights, for the web and documents.
 const MARK: [u32; 3] = [256, 512, 1024];
 /// The largest size, in pixels, drawn from an icon's `-small` SVG.
@@ -130,6 +140,16 @@ fn main() {
     let scalable = hicolor.join(format!("scalable/apps/{APP_ID}.svg"));
     let source = icons.join("svg/apertrust-linux.svg");
     write(&scalable, &fs::read(&source).expect("the Linux icon's SVG"));
+
+    // The adaptive icon's foreground, the mark within its safe zone; its background is the
+    // plate's cream, a colour in the Gradle project's resources.
+    let foreground = svg("apertrust-android-foreground.svg");
+    for (density, size) in ANDROID {
+        let path = icons.join(format!(
+            "android/mipmap-{density}/ic_launcher_foreground.png"
+        ));
+        write(&path, &render(&foreground, size, size));
+    }
 
     let mark = svg("apertrust-mark.svg");
     let ratio = mark.size().width() / mark.size().height();

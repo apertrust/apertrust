@@ -2408,3 +2408,12 @@ import-card-new =
         [many] { $name }: { $count } нових знімків
        *[other] { $name }: { $count } нового знімка
     }
+
+## Android (decision 122)
+
+android-unsupported-title = { app-name } не працює на цьому пристрої
+android-unsupported-narrow = Його екран — як у телефона.
+android-unsupported-memory = У нього замало пам'яті.
+android-unsupported-needs = { app-name } потребує планшета, екран якого щонайменше 600 dp завширшки в найвужчому місці, і 8 ГБ пам'яті.
+android-unsupported-close = Закрити
+action-open-later = Вибір файлу чи теки з'явиться в пізнішій збірці для Android
