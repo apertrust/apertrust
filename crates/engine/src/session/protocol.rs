@@ -397,6 +397,17 @@ pub enum Command {
     /// again does; otherwise nothing. It changes no value and leaves a gesture under way,
     /// and is reported [`Event::Saved`] or failed as any write is.
     RetrySave,
+    /// Free the GPU memory the engine can render again, as a client leaves the screen or
+    /// is short of memory (decision 122): the open photo's zoomed detail, and its viewport
+    /// pipeline's buffers, its edit cache, cache points and whole-image results among them,
+    /// but the raw stage's output, its first cache point, and its compiled kernels. The
+    /// frame shown stays in its display buffers, so a client draws it again with no render;
+    /// the next render builds what was freed again from the raw stage's output. Freed last
+    /// in its turn, after the frames the turn's commands render, the fitted frame that
+    /// follows the detail included. Never a command on the edit: it ends no gesture, sends
+    /// nothing, and leaves the edit, the view, the jobs and the exports as they are. With
+    /// no photo live, nothing.
+    FreeMemory,
     /// Count each frame for the scopes, the totals and these graphs, or, with `None`, as
     /// until a client first asks, count nothing. Asking for what the frame shown was not
     /// counted for counts that frame again, without rendering.
@@ -581,6 +592,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::Scopes(_)
         | Command::Hide { .. }
         | Command::Picker(_)
@@ -643,7 +655,8 @@ impl Command {
     pub fn access(&self) -> Access {
         match self {
             Command::Open(_) | Command::Close => Access::Photos,
-            Command::Resize { .. } | Command::View(_) => Access::Person,
+            // The person's client's, as it leaves the screen: an agent never slows its frames.
+            Command::Resize { .. } | Command::View(_) | Command::FreeMemory => Access::Person,
             Command::SetControl { .. }
             | Command::ResetControl { .. }
             | Command::ResetTool { .. }

@@ -334,6 +334,12 @@ impl Pickers {
         self.active.is_some_and(|active| active.tool.is_some())
     }
 
+    /// Whether a tool's picker has a reading to apply still to measure: as it turned on,
+    /// or after its region moved.
+    fn due(&self) -> bool {
+        (self.active.and_then(|active| active.tool)).is_some_and(|on| on.due.is_some())
+    }
+
     /// The reduction at a tool picker's operation, once one has turned on.
     pub(super) fn probe_mut(&mut self) -> Option<&mut Reducer<Probed>> {
         self.probe.as_mut()
@@ -1243,6 +1249,19 @@ impl Engine {
             return;
         }
         let through = self.applied;
+        // With the memory freed (decision 122), a reading due is measured by the frame
+        // that builds the pipeline again, from the raw stage's output it kept.
+        let freed = (self.open.as_ref()).is_some_and(|open| {
+            open.viewport.pipeline.is_none() && open.viewport.trimmed.is_some()
+        });
+        if freed && self.pickers.due() {
+            match self.render(std::time::Instant::now(), false, events) {
+                Ok(Some(frame)) => events.push(Event::Frame(frame)),
+                Ok(None) => {}
+                Err(error) => events.push(Event::Failed(error)),
+            }
+            return;
+        }
         let Some(open) = &mut self.open else {
             return;
         };

@@ -92,7 +92,7 @@ The refusals left are accepted on a tablet as on a software GPU:
   - the machine id is never stored but worked out from `ANDROID_ID`, which differs on each device, so the new tablet's clocks carry its own id (below);
   - a folder record holds a path and a volume's id, never a machine. On the new tablet it is found as decision 101 finds a folder, by its last path, then by its volume's id and the path below it, the photos' fingerprints confirming, so it answers only where the same photos are at that place, copied by the same transfer. Otherwise its folder is away, with Locate…, and the record is never deleted on its own ([0101](0101-folders-first-libraries-optional.md));
   - settings and Open Recent come along as they are, a recent whose folder is not there showing Not found.
-- **Settings and `state.toml` are written as the app pauses,** as the desktop writes them on exit, since Android ends a process without one.
+- **Settings and `state.toml` are written as the app leaves the screen (winit's `Suspended`),** as the desktop writes them on exit, since Android ends a process without one.
 - **The machine id** comes from `ANDROID_ID`, read through JNI and handed to the library as the system's id before its first clock. Since Android 8 it is a 64-bit value for each app signing key, user and device, reset by a factory reset. It is hashed as on the desktop, with the files folder in place of the home folder, and never stored. A generated id kept in the files folder would break decision 47's rule, and a copy of the folder, by a manufacturer's transfer tool say, would give two tablets one id. The CLI under `adb`, with no app context, keeps a random id each run.
 
 ### Opening photos
@@ -113,9 +113,9 @@ The refusals left are accepted on a tablet as on a software GPU:
 
 - **One process and one activity,** `launchMode="singleTask"`. Android gives one process per app id, so the app takes no `instance.lock` and serves no hand-off channel there. An open from outside arrives as a new intent and replaces the window's place, as decision 89 has it. The assistants' channel and `apertrust-mcp` are not built for Android ([0108](0108-agents-through-apertrust-mcp-joining-the-apps-session.md)).
 - **The surface comes and goes; the engine stays.** When Android takes the window away, winit reports Suspended and eframe drops the surface; on Resumed it makes a new one. The engine's device, its session, its pipelines and the photo's buffers live through it. The first frame after resuming draws from the session's display buffer, with no render ([0017](0017-threads-and-the-engines-session.md), [0018](0018-one-submit-gate-for-the-engine-and-the-window.md)).
-- **As the app pauses,** a gesture under way ends as a cancelled touch, so its change completes and the session saves it as it saves every completed change; settings and state are written.
+- **As the app leaves the screen (winit's `Suspended`),** a gesture under way ends as a cancelled touch, so its change completes and the session saves it as it saves every completed change; settings and state are written.
 - **In the background** Android may freeze the process or end it at any time. A job freezes with it and continues on return. An export running in the background, in a foreground service with its notification (`mediaProcessing` from Android 15), is a later step.
-- **As the app leaves the screen,** android-activity's `Stop`, the app sends the session a command that frees what the engine can render again: the edit cache, cache points and the zoomed view's detail, keeping the raw stage's output. The command is named with step 4. Leaving the screen is the one trigger that holds on every version: from Android 14 the system calls `onTrimMemory` only with `TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`, both after the app has left the screen, and never calls `onLowMemory`.
+- **As the app leaves the screen,** which the app takes as winit's `Suspended` (android-activity's `TerminateWindow`; winit 0.30 drops `Pause` and `Stop`), the app sends the session `Command::FreeMemory`, which frees what the engine can render again: the edit cache, cache points and the zoomed view's detail, keeping the raw stage's output and the frame shown. It is `Access::Person`, refused from an assistant's connection, so an agent cannot make the session drop what the person's frames render from. Leaving the screen is the one trigger that holds on every version: from Android 14 the system calls `onTrimMemory` only with `TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`, both after the app has left the screen, and never calls `onLowMemory`.
 - **Memory pressure while in use is best effort.** GameActivity hands every `onTrimMemory` to android-activity as `LowMemory`, with no level, and the app sends the same command on it. Only Android 11 to 13 still deliver the running levels (`TRIM_MEMORY_RUNNING_*`) while the app is on screen. On every version the engine stays within its memory budget while in use, decision 117's reading or 2048 MiB ([0117](0117-the-memory-budget-measured-from-the-gpu.md)), rather than waiting for a callback.
 
 ### The interface
@@ -153,9 +153,9 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
 | Step | What it builds | Size |
 | --- | --- | --- |
 | 1 | The app starts on a tablet. It shows a raw whose path is given in the `args` extra, in Standard sizes, as a debug APK from the Gradle project, logging to logcat. GameActivity's text input is bridged; dialogs and alerts are drawn inside the window; a phone or a device with too little memory refused at start; `apertrust-display`'s desktop-only code is left out on Android; CI's clippy checks the app and the design system for Android, with the NDK installed for android-activity's build script | L |
-| 2 | Folders, settings, the cache folder, backup and device transfer off, `ANDROID_ID` as the machine id, settings written on pause | M |
+| 2 | Folders, settings, the cache folder, backup and device transfer off, `ANDROID_ID` as the machine id, settings written as the app leaves the screen (winit's `Suspended`) | M |
 | 3 | All files access, explained and asked for; the system's folder and file pickers for Open Folder… and Open…, their choices mapped to paths; the volumes Android reports as Import's sources, `DCIM` read from a card and a USB drive | M |
-| 4 | The lifecycle: the surface dropped and made again with the engine kept, the save on pause, the command that frees memory as the app leaves the screen and, best effort, on `LowMemory`, jobs across the background | M |
+| 4 | The lifecycle: the surface dropped and made again with the engine kept, the save as the app leaves the screen (winit's `Suspended`), the command that frees memory as the app leaves the screen and, best effort, on `LowMemory`, jobs across the background | M |
 | 5 | Touch mode, decision 94's whole design, which the desktop's touch screens share | L |
 | 6 | Packaging: a release APK signed with the maintainer's key, labelled experimental, `versionCode`, Apertrust Nightly, the licences, opening a photo from another app | M |
 
@@ -193,7 +193,7 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
   - **Decision 47:** `ANDROID_ID` is Android's system id.
   - **Decision 89:** Android has no lock and no hand-off.
 - **Code, planned:**
-  - in `crates/app`: `android_main` and eframe's `android-game-activity` for Android, the text input bridge, settings saved on pause and the surface's return;
+  - in `crates/app`: `android_main` and eframe's `android-game-activity` for Android, the text input bridge, settings saved as the app leaves the screen (winit's `Suspended`) and the surface's return;
   - in `apertrust-display`: an `android` module;
   - in `apertrust-base`: Android's folders;
   - in `apertrust-library`: a system id handed in;

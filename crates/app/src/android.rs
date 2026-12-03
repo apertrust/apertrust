@@ -35,9 +35,12 @@
 //! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
 //! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
 //!
-//! **As the app leaves the screen,** when winit reports `Suspended`, its settings and
+//! **As the app leaves the screen,** when winit reports `Suspended`, a gesture under way
+//! ends as a cancelled touch, completing its change ([`touch`]), its settings and
 //! `state.toml` are written, as the desktop writes them on exit, since Android may end a
-//! process in the background with none ([`pause`]).
+//! process in the background with none, and the session frees the memory the engine can
+//! render again, as it does on a low-memory warning ([`pause`]; decision 122, step 4). The
+//! surface comes and goes with the window; the engine stays.
 //!
 //! **All files access** is read as the app starts and as it comes back, and the start
 //! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
@@ -46,8 +49,7 @@
 //! ([`documents`]); the log window's save dialog answers as a cancel. **Import's sources**
 //! are the volumes Android reports ([`volumes`]).
 //!
-//! What a step after this one builds is left out: the lifecycle (step 4) and Touch mode
-//! (step 5).
+//! What a step after this one builds is left out: Touch mode (step 5).
 
 pub(crate) mod documents;
 #[cfg(target_os = "android")]
@@ -63,10 +65,12 @@ mod pause;
 #[cfg(target_os = "android")]
 mod start;
 pub(crate) mod text;
+mod touch;
 #[cfg(target_os = "android")]
 pub(crate) mod volumes;
 
 use std::ffi::OsString;
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "android")]
 pub(crate) use folders::folders;
@@ -155,6 +159,46 @@ pub(crate) fn check(device: Device) -> Result<(), Refusal> {
         return Err(Refusal::Memory);
     }
     Ok(())
+}
+
+/// The longest the app waits, as it leaves the screen, for the session to report its edit
+/// saved: Android may end the process once `Suspended` returns, and waits a few seconds at
+/// most for an app to handle it.
+pub(crate) const SAVE_WAIT: Duration = Duration::from_secs(2);
+
+/// How often that wait looks.
+const SAVE_POLL: Duration = Duration::from_millis(10);
+
+/// How the wait for the edit's save ended ([`wait_for_save`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SaveWait {
+    /// Every change sent is on disk.
+    Saved,
+    /// The write was tried and failed, for this reason.
+    Failed(String),
+    /// No answer came within the wait.
+    Unconfirmed,
+}
+
+/// Waits, looking every [`SAVE_POLL`] and at most `limit`, until the edit's write is over:
+/// `look` takes in what the session reported and gives whether a write is still awaited
+/// and, where the last one failed, why, as the mirror keeps them (`Saving::writing`,
+/// `Saving::failed`).
+pub(crate) fn wait_for_save(
+    limit: Duration,
+    mut look: impl FnMut() -> (bool, Option<String>),
+) -> SaveWait {
+    let until = Instant::now() + limit;
+    loop {
+        let (writing, failure) = look();
+        if !writing {
+            return failure.map_or(SaveWait::Saved, SaveWait::Failed);
+        }
+        if Instant::now() >= until {
+            return SaveWait::Unconfirmed;
+        }
+        std::thread::sleep(SAVE_POLL);
+    }
 }
 
 #[cfg(test)]

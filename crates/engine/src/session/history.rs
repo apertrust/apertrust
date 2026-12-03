@@ -1519,6 +1519,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::CancelGesture { .. }
         | Command::Set { .. }
         | Command::Undo
@@ -1581,6 +1582,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::ResetControl { .. }
         | Command::SetTool { .. }
@@ -1652,6 +1654,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1703,6 +1706,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
@@ -1761,6 +1765,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::Enable { .. }
         | Command::CancelGesture { .. }
         | Command::Set { .. }
@@ -1816,6 +1821,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::CancelGesture { .. }
         | Command::Undo
         | Command::Redo
@@ -1877,6 +1883,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
         | Command::CancelGesture { .. }
@@ -1932,6 +1939,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::CancelGesture { .. }
         | Command::Undo
         | Command::Redo

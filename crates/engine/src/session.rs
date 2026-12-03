@@ -119,6 +119,7 @@ mod folders;
 mod handle;
 mod history;
 mod import;
+mod memory;
 pub(crate) mod open;
 mod outbox;
 mod pickers;
@@ -234,6 +235,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::Set { .. }
         | Command::Undo
         | Command::Redo
@@ -283,6 +285,7 @@ fn history_move(command: &Command) -> bool {
         | Command::Close
         | Command::Resize { .. }
         | Command::View(_)
+        | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
@@ -799,8 +802,12 @@ struct Turn {
     /// The turn's last `View`, by its number: its refusal is told where the frame stays at
     /// Fit (decision 99).
     viewed: Option<u64>,
-    /// Whether every command is a change of a gesture, as a drag sends them (decision 99).
+    /// Whether every command is a change of a gesture, as a drag sends them, or
+    /// `FreeMemory`, which leaves a gesture as it is (decisions 99 and 122).
     gesture_only: bool,
+    /// Whether every command is `FreeMemory`, which renders nothing of its own (decision
+    /// 122).
+    free_only: bool,
     /// Whether the turn published a frame, which the colour picker measured as it did.
     published: bool,
 }
@@ -821,6 +828,7 @@ impl Turn {
             resample: false,
             viewed: None,
             gesture_only: true,
+            free_only: true,
             published: false,
         }
     }
@@ -948,6 +956,8 @@ impl Engine {
     fn turn(&mut self, batch: Vec<(Instant, Command)>, staged: Option<Box<Stage>>) -> Vec<Event> {
         // The fitted frame owed before the turn (decision 99).
         let pending = self.view.overview_behind;
+        // Memory freed last, after every frame the turn owes (decision 122).
+        let freeing = (batch.iter()).any(|(_, command)| *command == Command::FreeMemory);
         // What the writer has classified for the selection since.
         self.take_classified(false);
         let mut events = if batch.is_empty() {
@@ -977,7 +987,8 @@ impl Engine {
             events.extend(refreshed);
         }
         // The fitted frame a detail frame went out without, in a turn that rendered nothing
-        // else: the detail's frame is with the client by then (decision 99).
+        // else: the detail's frame is with the client by then (decision 99). Before memory
+        // is freed, in the same turn, so the frame shown is the edit's.
         let published = events.iter().any(|e| matches!(e, Event::Frame(_)));
         if published {
             self.view.overview_retry = None;
@@ -987,12 +998,14 @@ impl Engine {
         }
         let due = (self.view.overview_retry).is_none_or(|(_, at)| Instant::now() >= at);
         if let Some(since) = self.view.overview_behind
-            && !published
-            && due
+            && (freeing || !published && due)
         {
             let followed = self.guarded(|engine| engine.overview_frame());
             self.settle_overview(since, &followed);
             events.extend(followed);
+        }
+        if freeing {
+            self.free_memory();
         }
         // The selection, last, as the turn's commands, open and listing left it.
         if let Some(selection) = self.selection_event(&events) {
@@ -1194,7 +1207,9 @@ impl Engine {
         let mut turn = Turn::new(self.open_rating(), self.open_beside());
         for (at, command) in batch {
             self.applied += 1;
-            turn.gesture_only &= history::gesture_of(&command).is_some();
+            let freeing = command == Command::FreeMemory;
+            turn.gesture_only &= freeing || history::gesture_of(&command).is_some();
+            turn.free_only &= freeing;
             turn.values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
             // colour picker on turns off as its tool changes.
@@ -1253,6 +1268,8 @@ impl Engine {
                     self.view.asked = Some(self.applied);
                     Ok(())
                 }
+                // Freed at the turn's end, after its frames (`Engine::turn`).
+                Command::FreeMemory => Ok(()),
                 Command::Scopes(graphs) => {
                     turn.recount |= match (graphs, self.scopes.graphs) {
                         (Some(asked), Some(counted)) => asked.adds_to(counted),
@@ -1548,10 +1565,11 @@ impl Engine {
         // A batch of a gesture's changes alone, the gesture still under way, renders the
         // fitted frame alone where its change would rerun a whole-image round of the detail;
         // any other batch renders a detail a drag left pending: the gesture's end, its
-        // cancel or any other command (decision 99).
+        // cancel or any other command (decision 99), but `FreeMemory` alone, which would
+        // drop it as soon as rendered (decision 122).
         let dragging =
             turn.gesture_only && (self.open.as_ref()).is_some_and(|o| o.gesture.is_some());
-        turn.render |= !dragging && self.detail_pending();
+        turn.render |= !dragging && !turn.free_only && self.detail_pending();
         // A `View` of the frame shown, on a live photo, is answered as it is: nothing is
         // left for a later render to refuse it for.
         if turn.viewed.is_some()
@@ -1710,6 +1728,7 @@ impl Engine {
                 | Command::Close
                 | Command::Resize { .. }
                 | Command::View(_)
+                | Command::FreeMemory
                 | Command::SetControl { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
@@ -1961,6 +1980,7 @@ impl Engine {
             | Command::Close
             | Command::Resize { .. }
             | Command::View(_)
+            | Command::FreeMemory
             | Command::Scopes(_)
             | Command::Hide { .. }
             | Command::Picker(_)

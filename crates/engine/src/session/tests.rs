@@ -28,6 +28,7 @@ mod frames;
 mod gestures;
 mod history;
 mod import;
+mod memory;
 mod metadata;
 mod numbering;
 mod opening;

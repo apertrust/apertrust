@@ -515,7 +515,7 @@ fn main() -> eframe::Result {
                     launch,
                 );
                 #[cfg(target_os = "android")]
-                return Ok(app_pausing.share(app));
+                return Ok(app_pausing.share(app, &cc.egui_ctx));
                 #[cfg(not(target_os = "android"))]
                 Ok(Box::new(app))
             }),

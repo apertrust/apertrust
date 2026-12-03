@@ -684,7 +684,8 @@ pub(crate) fn button_room(
 /// Gives egui the release of the press a window move was handed off from, if this
 /// frame's input has none and egui still holds the button down: the system moves the
 /// window and may keep the release from the app, and while egui thinks the button is
-/// down it shows no tooltip until the next click.
+/// down it shows no tooltip until the next click. On Android, too, the release of a drag
+/// the system cancelled, or of one under way as the app leaves the screen (decision 122).
 pub(crate) fn release_after_drag(ctx: &egui::Context, input: &mut egui::RawInput) {
     let primary = egui::PointerButton::Primary;
     let released = input.events.iter().any(|event| {
