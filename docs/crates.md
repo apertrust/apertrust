@@ -140,7 +140,7 @@ Orientation, `flip` (`docs/ports/flip.md`), is the first built-in operation that
 The groundwork for orientation:
 
 - Whole-image passes after a geometry cover their stage's extent at the pipe's scale. Bloom, soften, the colour equalizer, the tone equalizer and haze removal read it from `ImageDesc::scaled_extent`, with its `origin` (`ImageContext::whole_image`).
-- Such passes are refused before a geometry that keeps part of their stage, such as crop's window, until crop is built.
+- Before a geometry that keeps part of their stage, such as crop's window, such passes cover the window the untiled whole output needs, `ImageContext::window`, where their operation says so (`Operation::whole_image_covers_window`): haze removal's, its scratch laid out as the window, its first round's tiles of the window in an export. Others are refused, the tone equalizer's until crop is built.
 - A tile's RGBA input after a split past a geometry is in that geometry's stage.
 - The viewport's edit cache is sized for the largest image after its start and holds any image by its bytes, so a quarter turn keeps it.
 
@@ -1585,6 +1585,7 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 - **Geometry:** `Operation::geometry` and `Geometry`, darktable's region and point maps for operations that move pixels, with `ImageDesc`'s extent and origin and `Extent` (decision 16). Orientation's `flip` is the first built-in operation that returns one.
 - **The bounds** (decisions 16 and 25), set by the planner: `ImageContext::output_region`, a geometry's output region at the pipe's scale in its stage, `None` for every other instance; `ImageDesc::bounds`, on a geometry's input the untiled input region a warp clamps and mirrors at, on every other description its own region; `Geometry::tile_region(input, output, bounds)`, a tile's input region, by default `input_region` of the tile clipped to the bounds.
 - **The warp interpolator** (decision 123): `ImageContext::warp_interpolator`, a `WarpInterpolator`, darktable's four in its order, bicubic by default, which every warp samples with and widens its region by; plain data, `apertrust_color::interpolation::Interpolator` in a warp's setup. The session, the CLI and the golden harness are to set it from the setting.
+- **The window before a crop** (decision 16): `ImageContext::window`, the region of its stage the untiled whole output needs, told to every `prepare` before a geometry that keeps part of its stage, `None` elsewhere; `Operation::whole_image_covers_window`, false by default, an operation's word that its whole-image passes cover it, without which the planner refuses its passes there.
 - **For kernels:** `pass.slang` and `components.slang` (`add_at`, `set_at`).
 
 **Planned:**

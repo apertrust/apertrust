@@ -114,7 +114,8 @@ impl Operation for HazeRemoval {
     }
 
     /// darktable's `process()` set-up: the windows at the pipe's scale, the quantile's
-    /// rank and the passes, their scratch laid out as the whole image at the pipe's scale
+    /// rank and the passes, their scratch laid out as the whole image at the pipe's scale,
+    /// or before a geometry that keeps part of it as the window the output needs
     /// (decision 16).
     fn prepare(
         &self,
@@ -128,6 +129,7 @@ impl Operation for HazeRemoval {
             image.whole_image(input),
             image.scale,
             image.full_resolution.map(|full| [full.width, full.height]),
+            image.window,
         )
     }
 
@@ -143,6 +145,12 @@ impl Operation for HazeRemoval {
     /// in the transmission, so the viewport computes it at full resolution (decision
     /// 15; `docs/ports/hazeremoval.md`, Neighbourhood and scale).
     fn whole_image_at_full_resolution(&self, _params: &ParamValues) -> bool {
+        true
+    }
+
+    /// Its estimate covers the window a geometry after it keeps, as darktable's runs on
+    /// its `roi_in` (decision 16; `docs/ports/hazeremoval.md`, Neighbourhood and scale).
+    fn whole_image_covers_window(&self, _params: &ParamValues) -> bool {
         true
     }
 }

@@ -468,11 +468,14 @@ impl Builder {
         let full_resolution = self.full_resolution_for(id, operation, &params);
         // A geometry is told its output region and, on its input, its bounds; every other
         // operation no output region, and its input's own region as its bounds (decision
-        // 25).
+        // 25). Every one is told the window the whole output needs of its stage, where
+        // that is less than the stage; a plan without geometry, a first round's, keeps
+        // the one its caller gives (decision 16).
         let geometry = staged.filter(|staged| staged.geometry);
         let context = ImageContext {
             full_resolution: full_resolution.map(|full| full.desc),
             output_region: geometry.map(|staged| staged.region),
+            window: staged.map_or(self.context.window, |staged| staged.window),
             ..self.context.clone()
         };
         let input = ImageDesc {
@@ -535,7 +538,8 @@ impl Builder {
         let place = match staged {
             _ if manifest.slot.stage == Stage::Raw => Place::Sensor,
             Some(staged) => {
-                self.place(id, staged, &mut prepared)?;
+                let covers = operation.whole_image_covers_window(&params);
+                self.place(id, staged, covers, &mut prepared)?;
                 Place::At([staged.region[0], staged.region[1]])
             }
             None => Place::Region,
@@ -650,13 +654,16 @@ impl Builder {
         &mut self,
         id: &'static str,
         staged: Staged,
+        covers_window: bool,
         prepared: &mut Prepared,
     ) -> Result<(), PlanError> {
-        // A whole-image pass covers its stage's extent at the pipe's scale, which its
-        // operation reads from `ImageDesc::extent` (decision 16). Before a
-        // geometry that keeps part of that stage, as crop's window, it would have to
-        // cover that part alone, which no operation lays its scratch out as yet.
-        if !staged.whole
+        // A whole-image pass covers its stage at the pipe's scale (decision 16), or, before
+        // a geometry that keeps part of that stage, as crop's window, that part alone,
+        // `ImageContext::window`, where its operation covers it, as haze removal's does.
+        // The tone equalizer's covers its stage until crop's step (`docs/engine.md`,
+        // Geometry, Still to build).
+        if staged.window.is_some()
+            && !covers_window
             && prepared
                 .passes
                 .iter()

@@ -904,6 +904,159 @@ fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
     }
 }
 
+/// Haze removal at `strength` and a distance of 0.5, so that it changes the image.
+fn haze_removal(strength: f32) -> Instance<'static> {
+    use apertrust_operations::hazeremoval::{self, HazeRemoval};
+    Instance {
+        operation: &HazeRemoval,
+        params: hazeremoval::values(&hazeremoval::Settings {
+            strength,
+            distance: 0.5,
+        }),
+    }
+}
+
+#[test]
+fn haze_removal_before_a_window_covers_it() {
+    // Haze removal (camera RGB 14) before the window, at crop's place, estimates over the
+    // window alone, as darktable's export does over its `roi_in` (decision 16): an export
+    // through both is haze removal on the image the window keeps, cut on the CPU, bit for
+    // bit, whole and in two rounds of tiles. So is the viewport fitted at a half, which
+    // estimates at its own scale with geometry, as a window keeping the whole image makes
+    // it do on the cut image.
+    let gpu = gpu();
+    let size = [64, 44];
+    let source = scene(size);
+    let image = ImageContext::full(size[0], size[1]);
+    let upload = |[width, height]: [u32; 2], pixels: &[[f32; 4]]| {
+        GpuImage::upload(&gpu, width, height, pixels).unwrap()
+    };
+    let window = Window([6, 4, 40, 36]);
+    let kept = [40, 36];
+    let moved = windowed(&source, size[0], window.0);
+    let with = [haze_removal(0.6), instance(&window)];
+    let exported = |instances: &[Instance], input, tiling| {
+        pollster::block_on(export(&gpu, instances, &image, input, tiling)).unwrap()
+    };
+    let expected = exported(&with[..1], upload(kept, &moved), Tiling::Whole);
+    let change = (expected.pixels.iter().zip(&moved))
+        .map(|(a, b)| (0..3).map(|c| (a[c] - b[c]).abs()).fold(0.0, f32::max))
+        .fold(0.0, f32::max);
+    assert!(change > 1e-3, "haze removal changes the image by {change}");
+    for tiling in [Tiling::Whole, Tiling::Tiles([24, 20])] {
+        let through = exported(&with, upload(size, &source), tiling);
+        let rounds = if tiling == Tiling::Whole { 1 } else { 2 };
+        assert_eq!(through.rounds, rounds, "{tiling:?}");
+        if let Some(i) = first_difference(&through.pixels, &expected.pixels) {
+            panic!(
+                "{tiling:?}: pixel ({}, {}) is {:?}, {:?} on the cut image",
+                i as u32 % kept[0],
+                i as u32 / kept[0],
+                through.pixels[i],
+                expected.pixels[i]
+            );
+        }
+    }
+
+    let pipe = Pipe::Viewport {
+        width: kept[0] / 2,
+        height: kept[1] / 2,
+    };
+    let limits = Limits::of(&gpu);
+    let plan = |instances: &[Instance], input: ImageDesc| {
+        pipeline::plan(instances, &image, input, pipe, &limits).unwrap()
+    };
+    let frame = |instances: &[Instance], input: GpuImage| {
+        let plan = plan(instances, input.desc());
+        let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, input)).unwrap();
+        pipeline.render(&gpu).unwrap();
+        pipeline.output().download(&gpu).unwrap()
+    };
+    let all_of_it = Window([0, 0, kept[0], kept[1]]);
+    let viewport = frame(&with, upload(size, &source));
+    let cut = frame(
+        &[haze_removal(0.6), instance(&all_of_it)],
+        upload(kept, &moved),
+    );
+    assert_eq!(viewport.len(), (kept[0] / 2 * kept[1] / 2) as usize);
+    if let Some(i) = first_difference(&viewport, &cut) {
+        panic!(
+            "the viewport: pixel ({}, {}) is {:?}, {:?} on the cut image",
+            i as u32 % (kept[0] / 2),
+            i as u32 / (kept[0] / 2),
+            viewport[i],
+            cut[i]
+        );
+    }
+
+    // Its whole-image key holds the window: moving it recomputes the estimate, a strength
+    // of the same sign keeps it.
+    let estimate = |instances: &[Instance]| {
+        let plan = plan(instances, ImageDesc::rgba(size[0], size[1]));
+        op(&plan, "hazeremoval").whole_image.unwrap().key
+    };
+    let moved_window = Window([8, 4, 40, 36]);
+    let at = estimate(&with);
+    assert_ne!(estimate(&[haze_removal(0.6), instance(&moved_window)]), at);
+    assert_eq!(estimate(&[haze_removal(0.9), instance(&window)]), at);
+}
+
+#[test]
+fn haze_removal_without_a_window_keeps_its_plans() {
+    // Without a geometry that keeps part of its stage, haze removal is planned as before
+    // the window (decision 16): the same structure, as the fingerprints taken before it
+    // record, every pass's window corner 0, as the reserved words it took were, and
+    // without geometry the same keys, in an export, the viewport, estimating at full
+    // resolution, and before a quarter turn.
+    let raw = photo();
+    let with_haze = |extra: &[Instance<'static>]| {
+        let mut instances = raw.instances();
+        instances.push(haze_removal(0.6));
+        instances.extend_from_slice(extra);
+        instances
+    };
+    let plan = |instances: &[Instance], pipe| {
+        pipeline::plan(instances, &raw.image(), raw.sensor(), pipe, &Limits::NONE).unwrap()
+    };
+    let viewport = Pipe::Viewport {
+        width: 40,
+        height: 40,
+    };
+    let plans = [
+        (
+            "export",
+            plan(&with_haze(&[]), Pipe::Export),
+            0x4bc1_ccfd_014c_ebb0,
+        ),
+        (
+            "viewport",
+            plan(&with_haze(&[]), viewport),
+            0x08df_474b_1040_fc98,
+        ),
+        (
+            "turned",
+            plan(&with_haze(&[instance(&Turn)]), Pipe::Export),
+            0x2249_28de_778c_c63f,
+        ),
+    ];
+    for (name, plan, expected) in &plans {
+        let haze = op(plan, "hazeremoval");
+        for pass in &haze.passes {
+            let word =
+                |i: usize| u32::from_le_bytes(pass.params[4 * i..4 * i + 4].try_into().unwrap());
+            assert_eq!([word(13), word(14)], [0, 0], "{name}: {}", pass.entry_point);
+        }
+        assert_eq!(fnv(&structure(plan)), *expected, "{name}'s plan");
+        if *name != "turned" {
+            let keys: Vec<(u64, Option<u64>)> = (plan.operations.iter())
+                .map(|op| (op.key, op.whole_image.map(|whole| whole.key)))
+                .collect();
+            assert_eq!(keys, keys_before_geometry(plan), "{name}'s keys");
+        }
+    }
+    assert!(op(&plans[1].1, "hazeremoval").full_resolution.is_some());
+}
+
 #[test]
 fn a_quarter_turn_keeps_the_edit_cache() {
     // The 98 by 76 photo turned, in a 40 by 40 viewport: the downscale makes it 40 by 31,
@@ -1401,6 +1554,9 @@ impl Operation for ByPipeKind {
     }
     fn whole_image_at_full_resolution(&self, params: &ParamValues) -> bool {
         self.0.whole_image_at_full_resolution(params)
+    }
+    fn whole_image_covers_window(&self, params: &ParamValues) -> bool {
+        self.0.whole_image_covers_window(params)
     }
 }
 
@@ -2245,6 +2401,9 @@ impl Operation for Told<'_> {
     }
     fn whole_image_at_full_resolution(&self, params: &ParamValues) -> bool {
         self.inner.whole_image_at_full_resolution(params)
+    }
+    fn whole_image_covers_window(&self, params: &ParamValues) -> bool {
+        self.inner.whole_image_covers_window(params)
     }
     fn reads_raw_histogram(&self, params: &ParamValues) -> bool {
         self.inner.reads_raw_histogram(params)

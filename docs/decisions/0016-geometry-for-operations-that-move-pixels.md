@@ -31,7 +31,7 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 **Order of work**, smallest first: the engine's geometry with test-only operations (built); orientation, on by default from the EXIF orientation as darktable's flip is; crop, with no pass; rotate and perspective; lens correction. Each deferral goes to the first card that needs it:
 
 - `prepare` told its output region: a geometry's with the bounds, every other operation's with the reach ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
-- A whole-image pass before a geometry that keeps part of its stage (crop's window) is refused until crop's card makes it cover only that window.
+- A whole-image pass before a geometry that keeps part of its stage (crop's window) covers only that window, `ImageContext::window`, where its operation says so (`Operation::whole_image_covers_window`): built for haze removal, which rotate and perspective's crop follows, but for the zoomed view's detail, refused there, planned; the tone equalizer's is refused until crop's card.
 - The downscale makes the whole developed image at the scale, and a copy cuts the region, until crop's card makes it write only the region.
 
 ## Options considered
@@ -48,6 +48,6 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 
 ## Consequences
 
-- `apertrust-plugin` holds `Geometry`, `Extent` and `ImageDesc`'s extent, origin and scaled extent ([0015](0015-whole-image-passes.md)), and `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region` ([0025](0025-lens-correction.md)).
+- `apertrust-plugin` holds `Geometry`, `Extent` and `ImageDesc`'s extent, origin and scaled extent ([0015](0015-whole-image-passes.md)), `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region` ([0025](0025-lens-correction.md)), and `ImageContext::window` and `Operation::whole_image_covers_window`, for whole-image passes before a geometry that keeps part of its stage.
 - Plans without geometry, and their keys, are unchanged.
 - Open: spike G1.
