@@ -118,6 +118,7 @@ mod tool_layout;
 mod toolbar_list;
 mod tools_panel;
 mod touch_mode;
+mod touch_presses;
 mod undo_redo;
 mod window_frame;
 mod window_layout;
