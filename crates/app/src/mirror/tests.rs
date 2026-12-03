@@ -1507,13 +1507,16 @@ fn the_open_photo_s_cell_and_the_edited_sort_follow_its_edit_at_once() {
     assert_eq!(m.folder.order(), [0, 1]);
 }
 
-/// A frame including `through` commands, on a buffer of the GPU's; `None` with no
-/// adapter.
+/// A frame including `through` commands, on a buffer of the tests' one GPU device (a
+/// driver may refuse a second one while the first is held); `None` with no adapter.
 fn gpu_frame(through: u64) -> Option<Frame> {
     use apertrust_engine::compute::Timings;
     use apertrust_engine::gpu::{GpuContext, GpuOptions};
     use apertrust_engine::session::FramePlace;
-    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).ok()?;
+    static GPU: std::sync::OnceLock<Option<GpuContext>> = std::sync::OnceLock::new();
+    let gpu = GPU
+        .get_or_init(|| pollster::block_on(GpuContext::new(&GpuOptions::default())).ok())
+        .as_ref()?;
     Some(Frame {
         buffer: gpu.device.create_buffer(&eframe::wgpu::BufferDescriptor {
             label: None,
