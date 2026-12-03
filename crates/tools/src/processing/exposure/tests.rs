@@ -827,8 +827,17 @@ fn before_version_3_highlight_preservation_mode_was_off() {
 // The picker: darktable's `_auto_set_exposure` (`exposure.c:866-965`) on readings
 // made for the test, against its arithmetic in f64.
 
-/// A reading whose mean is `rgb` at Exposure's input.
-fn reading(rgb: [f32; 3]) -> Reading {
+/// The pipe's input profile the session hands a pick on `image` at colorin's defaults,
+/// what colorin reports for them.
+fn input_profile(image: &ImageContext) -> Option<[[f32; 3]; 3]> {
+    use apertrust_operations::colorin::Colorin;
+    use apertrust_plugin::Operation;
+    Colorin.input_profile(&Colorin.defaults(image), image)
+}
+
+/// A reading whose mean is `rgb` at Exposure's input on `image`, through its input profile
+/// at colorin's defaults.
+fn reading(image: &ImageContext, rgb: [f32; 3]) -> Reading {
     let [r, g, b] = rgb;
     let stats = crate::pick::Stats {
         mean: [r, g, b, 1.0],
@@ -839,6 +848,7 @@ fn reading(rgb: [f32; 3]) -> Reading {
         input: stats,
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: input_profile(image),
     }
 }
 
@@ -874,7 +884,7 @@ fn pick(
     Exposure
         .pick(
             "exposure",
-            &reading(rgb),
+            &reading(image, rgb),
             values,
             image,
             settings,
@@ -891,7 +901,8 @@ fn y_of(lightness: f64) -> f64 {
     ((lightness + 16.0) / 116.0).powi(3)
 }
 
-/// The area's luminance, Y of XYZ D50, through the photo's input profile, in f64.
+/// The area's luminance, Y of XYZ D50, through the photo's input profile at colorin's
+/// defaults, in f64.
 fn luminance(image: &ImageContext, rgb: [f32; 3]) -> f64 {
     let row = input_profile(image).unwrap()[1];
     (0..3).map(|c| f64::from(row[c]) * f64::from(rgb[c])).sum()
@@ -1038,7 +1049,7 @@ fn its_pick_has_darktable_s_ends() {
     let none = |picker: &str, image: &ImageContext| {
         Exposure.pick(
             picker,
-            &reading([0.18; 3]),
+            &reading(image, [0.18; 3]),
             &values(image, &[]),
             image,
             &[],
@@ -1089,7 +1100,7 @@ fn measure(image: &ImageContext, rgb: [f32; 3], values: &Controls) -> Picked {
     Exposure
         .pick(
             "reference",
-            &reading(rgb),
+            &reading(image, rgb),
             values,
             image,
             &[],
@@ -1299,7 +1310,7 @@ fn a_pick_of_clipped_pixels_says_so() {
     let values = values(&image, &[]);
     let clipped = |maximum: [f32; 3], max: [f32; 3]| {
         let [r, g, b] = max;
-        let mut reading = reading([0.2, 0.2, 0.2]);
+        let mut reading = reading(&image, [0.2, 0.2, 0.2]);
         reading.input.max = [r, g, b, 1.0];
         reading.input_maximum = maximum;
         Exposure
@@ -1329,7 +1340,7 @@ fn a_pick_of_clipped_pixels_says_so() {
     assert!(!clipped([1.0; 3], [0.98, 0.98, 0.98]));
     assert!(clipped([1.0; 3], [0.99, 0.2, 0.2]));
     // Clipped and short at once, each on its own.
-    let mut reading = reading([1e-7; 3]);
+    let mut reading = reading(&image, [1e-7; 3]);
     reading.input.max = [1.0, 0.0, 0.0, 1.0];
     let both = Exposure
         .pick(
@@ -1370,7 +1381,7 @@ fn exposure_s_picker_waits_for_a_reference() {
 }
 
 #[test]
-fn its_input_profile_and_black_are_colorin_s_and_the_exposure_operation_s() {
+fn its_black_is_the_exposure_operation_s() {
     let mut monochrome = raw(0.0);
     monochrome.camera.as_mut().unwrap().cfa = None;
     let mut dng = raw(0.0);
@@ -1387,23 +1398,5 @@ fn its_input_profile_and_black_are_colorin_s_and_the_exposure_operation_s() {
     ] {
         let base = Base::new(OPERATIONS, &image);
         assert_eq!(default_black(&image), base.float(EXPOSURE, "black"));
-        // colorin's matrix, from the input profile to the working space, linear
-        // Rec2020, at its defaults for the photo.
-        let colorin = apertrust_operations::operation("colorin").unwrap();
-        let params = colorin.defaults(&image);
-        let input = apertrust_plugin::ImageDesc::rgba(8, 8);
-        let prepared = colorin.prepare(&params, &image, &input).unwrap();
-        let floats: Vec<f32> = prepared.passes[0]
-            .params
-            .chunks(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect();
-        let to_working: Mat3 = [0, 1, 2].map(|r| [0, 1, 2].map(|c| floats[r * 4 + c]));
-        let working = to_f32(profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES));
-        let through = apertrust_color::mul(&working, &to_working);
-        let ours = input_profile(&image).unwrap();
-        for (a, b) in through.iter().flatten().zip(ours.iter().flatten()) {
-            assert!((a - b).abs() < 1e-5, "{through:?} for {ours:?}");
-        }
     }
 }

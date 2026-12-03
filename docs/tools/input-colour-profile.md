@@ -93,8 +93,7 @@ What darktable's page has or does that the panel does not yet:
 5. **A raw with no colour filters:** darktable's default for a monochrome raw is linear Rec709 RGB; colorin's, and so the tool's, is linear Rec2020 RGB. Both render a grey image alike, the two profiles sharing D65 as white.
 6. **The embedded ICC profile's tooltip,** which darktable writes with the profile's name, version and maker: there is no embedded ICC profile to describe.
 7. **A four-colour raw** (darktable's Bayer4): darktable's default is linear Rec2020 RGB, the image converted to it before colorin, and it lists no standard colour matrix. Apertrust's demosaic does not take such a raw yet, so the tool shows the standard colour matrix there, colorin's default for a colour raw, which nothing renders.
-8. **Exposure's picker** reads its area through colorin's default input profile for the photo (`exposure::input_profile`), not the one Input profile holds: once a linear profile is chosen, a pick reads the area through the camera's matrix still ([exposure.md](exposure.md#the-picker)).
-9. **The tool's tooltip,** darktable's "convert any RGB input to pipeline reference RGB using color profiles to remap RGB values": a definition implies no message for the tool's own tooltip.
+8. **The tool's tooltip,** darktable's "convert any RGB input to pipeline reference RGB using color profiles to remap RGB values": a definition implies no message for the tool's own tooltip.
 
 ## Deliberate differences
 

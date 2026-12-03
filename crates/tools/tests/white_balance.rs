@@ -834,6 +834,7 @@ fn w15_a_pick_on_a_grey_patch_makes_it_neutral() {
         input: stats,
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     };
     let values = WhiteBalance.defaults(&image);
     let picked = WhiteBalance

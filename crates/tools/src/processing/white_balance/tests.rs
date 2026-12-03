@@ -261,6 +261,7 @@ fn reading(m: [f32; 3]) -> Reading {
         },
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     }
 }
 

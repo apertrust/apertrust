@@ -2251,6 +2251,150 @@ fn a_reading_carries_its_operation_s_input_maximum() {
     remove(&path);
 }
 
+/// The camera matrix of [`synthetic_with_a_camera_s_matrix`], a Canon's, far from sRGB's,
+/// so each input profile reads an area at a luminance of its own.
+const CAMERA_S_MATRIX: [[f32; 3]; 3] = [
+    [0.4716, 0.0603, -0.0830],
+    [-0.7798, 1.5474, 0.2480],
+    [-0.1496, 0.1937, 0.6651],
+];
+
+/// `testing::image`'s photo with [`CAMERA_S_MATRIX`].
+fn synthetic_with_a_camera_s_matrix(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
+    let (mut metadata, mosaic) = synthetic(path)?;
+    if let Some(camera) = metadata.image.camera.as_mut() {
+        camera.xyz_to_camera = Some(CAMERA_S_MATRIX);
+    }
+    Ok((metadata, mosaic))
+}
+
+/// The photo with [`CAMERA_S_MATRIX`] opened as `path`, Input colour profile set to
+/// `profile`, and Exposure's picker turned on and its reading applied: the session and
+/// the events of the pick.
+fn picked_through(profile: &str, path: &Path) -> (Driven, Vec<Event>) {
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::input_colour_profile::{INPUT_PROFILES, InputColourProfile};
+    let mut driven = Driven::new(&[&InputColourProfile, &Exposure]);
+    driven.engine.load = loading(synthetic_with_a_camera_s_matrix);
+    driven.open(path);
+    let image = &driven.engine.open.as_ref().unwrap().image;
+    assert!(InputColourProfile.options("type", image).contains(&profile));
+    let at = INPUT_PROFILES.iter().position(|o| *o == profile).unwrap();
+    let events = driven.run([Command::SetControl {
+        tool: "colorin".to_owned(),
+        control: "type".to_owned(),
+        value: ControlValue::Choice(at as u32),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{profile}: {events:?}");
+    let mut events = driven.run([on_exposure("exposure", Vec::new())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{profile}: {events:?}");
+    (driven, events)
+}
+
+/// What colorin reports as the pipe's input profile for `profile` on the photo open.
+fn colorin_reports(driven: &Driven, profile: &str) -> Option<[[f32; 3]; 3]> {
+    use apertrust_operations::colorin::{Colorin, PROFILES};
+    let image = &driven.engine.open.as_ref().unwrap().image;
+    let mut values = ParamValues::new();
+    let at = PROFILES.iter().position(|p| *p == profile).unwrap();
+    values.set("type", apertrust_plugin::Value::Choice(at as u32));
+    let params = (Colorin.schema())
+        .resolve_over(&Colorin.defaults(image), &values)
+        .unwrap();
+    Colorin.input_profile(&params, image)
+}
+
+/// A tool picker's reading carries the pipe's input profile, darktable's
+/// `pipe->input_profile_info`: what colorin reports for the profile the edit chose
+/// (decision 26), for each profile Input colour profile lets the photo choose.
+#[test]
+fn a_reading_carries_the_input_profile_the_edit_chose() {
+    for profile in ["standard_matrix", "lin_rec709", "lin_rec2020"] {
+        let path = scratch(&format!("picker-reading-input-profile-{profile}"));
+        let (driven, _) = picked_through(profile, &path);
+        let expected = colorin_reports(&driven, profile);
+        assert!(expected.is_some(), "{profile}");
+        let reading = driven.engine.pickers.latest_reading("exposure").unwrap();
+        assert_eq!(reading.input_profile, expected, "{profile}");
+        remove(&path);
+    }
+}
+
+/// The profile changed while the area stays, colorin after Exposure so its input the same,
+/// the reading is taken again through the new profile, never kept through the old.
+#[test]
+fn a_reading_follows_the_input_profile_changed_under_it() {
+    use apertrust_tools::processing::input_colour_profile::INPUT_PROFILES;
+    let path = scratch("picker-reading-input-profile-changed");
+    let (mut driven, _) = picked_through("lin_rec709", &path);
+    let at = INPUT_PROFILES
+        .iter()
+        .position(|o| *o == "standard_matrix")
+        .unwrap();
+    let mut events = driven.run([Command::SetControl {
+        tool: "colorin".to_owned(),
+        control: "type".to_owned(),
+        value: ControlValue::Choice(at as u32),
+        done: true,
+    }]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let reading = driven.engine.pickers.latest_reading("exposure").unwrap();
+    assert_eq!(
+        reading.input_profile,
+        colorin_reports(&driven, "standard_matrix")
+    );
+    assert_ne!(
+        reading.input_profile,
+        colorin_reports(&driven, "lin_rec709")
+    );
+    remove(&path);
+}
+
+/// Exposure's pick reads its area through the input profile the edit chose, as darktable's
+/// reads it through the pipe's input profile's `matrix_in` (`exposure.c:875-883`,
+/// `iop_profile.c:940-951`): for each profile Input colour profile lets the photo choose,
+/// the exposure written toward Middle grey is darktable's rule on the area's mean, Y
+/// through that profile's RGB to XYZ D50. The linear profiles' Y rows are restated here,
+/// their primaries and darktable's D65 (`D65xyY`) adapted to lcms's D50 by Bradford; the
+/// camera matrix's is colorin's, which its golden cases hold to darktable's.
+#[test]
+fn exposure_s_pick_reads_through_the_input_profile_the_edit_chose() {
+    use apertrust_tools::processing::exposure::{self, Exposure};
+    let camera = apertrust_color::to_f32(apertrust_color::camera_to_xyz_d50(&CAMERA_S_MATRIX))[1];
+    let rows = [
+        ("standard_matrix", camera),
+        ("lin_rec709", [0.222_481_8, 0.716_912_8, 0.060_605_5]),
+        ("lin_rec2020", [0.279_040_6, 0.675_347_3, 0.045_612_1]),
+    ];
+    for (profile, row) in rows {
+        let path = scratch(&format!("picker-input-profile-{profile}"));
+        let (driven, events) = picked_through(profile, &path);
+        let image = &driven.engine.open.as_ref().unwrap().image;
+        let reading = driven.engine.pickers.latest_reading("exposure").unwrap();
+        let mean = reading.input.mean;
+        // A coloured area, so the rows tell the profiles apart.
+        assert!((mean[0] - mean[1]).abs() > 0.05 * mean[1], "{mean:?}");
+        let y: f64 = (0..3).map(|c| f64::from(row[c]) * f64::from(mean[c])).sum();
+        // darktable's correction toward L 50, the grey `((50 + 16) / 116)³`, plus what the
+        // operation takes off at Exposure's defaults.
+        let defaults = Exposure.defaults(image);
+        let camera = defaults.flag("camera_bias");
+        let highlights = defaults.flag("compensate_hilite_pres");
+        let taken_off = exposure::taken_off(image, camera, highlights);
+        let target = ((50.0_f64 + 16.0) / 116.0).powi(3);
+        let expected = -(y / target).log2() + f64::from(taken_off);
+        let written = f64::from(number(values(&events), "exposure", "exposure"));
+        assert!(
+            (written - expected).abs() < 1e-3,
+            "{profile}: {written} EV for darktable's {expected}"
+        );
+        remove(&path);
+    }
+}
+
 /// The reference row's picker measures the area and hands its L back as
 /// `reference_lightness`; it writes nothing and makes no history step (E54).
 #[test]

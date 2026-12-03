@@ -161,7 +161,7 @@ What each field means:
 - **`radius`:** its neighbourhood radius at full resolution, 0 for a per-pixel operation: the border a tile needs ([plugins.md](../plugins.md#the-reach)). A reach that depends on the parameters is planned as `Operation::reach`, which the trait does not have yet.
 - **`default_enabled`:** on only for an operation every unedited photo runs; a test holds that set. A new operation is almost always off, planned only while its tool sets one of its parameters or, for a switched tool, while the tool is on.
 - **The schema:** darktable's field names, ranges and defaults, version 1 ([plugins.md](../plugins.md#parameters)). A later change that removes, renames or narrows a parameter raises the version and comes with a migration ([plugins.md](../plugins.md#rules-the-engine-enforces-for-every-plugin)).
-- **`Operation`'s other methods:** defaults that come from the photo (`defaults`), `geometry` for one that moves pixels, `tiles_whole_image_passes` and `whole_image_at_full_resolution` for whole-image passes, `reads_raw_histogram`, `computed`, `output_profile`. Each has a default; override one only when the operation needs it ([plugins.md](../plugins.md#the-interface), [Passes](../plugins.md#passes)).
+- **`Operation`'s other methods:** defaults that come from the photo (`defaults`), `geometry` for one that moves pixels, `tiles_whole_image_passes` and `whole_image_at_full_resolution` for whole-image passes, `reads_raw_histogram`, `computed`, `output_profile`, `input_profile`. Each has a default; override one only when the operation needs it ([plugins.md](../plugins.md#the-interface), [Passes](../plugins.md#passes)).
 
 ### 3.3 The CPU-side setup
 

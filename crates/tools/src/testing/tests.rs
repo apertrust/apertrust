@@ -309,6 +309,7 @@ fn reading(mean: [f32; 3], output: Option<[f32; 3]>) -> Reading {
         input: stats(mean),
         output: output.map(stats),
         input_maximum: [1.0; 3],
+        input_profile: None,
     }
 }
 

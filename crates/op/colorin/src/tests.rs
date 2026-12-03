@@ -335,3 +335,74 @@ fn other_profiles_and_options_are_not_ported() {
         assert!(Colorin.prepare(&params, &image, &input).is_err(), "{name}");
     }
 }
+
+/// The pipe's input profile is the matrix `prepare` reads camera RGB through, for each
+/// profile ported, the working space's RGB to XYZ D50 times the kernel's matrix, and
+/// stays so with gamut clipping, as darktable hands its `cmatrix` on either way; the
+/// linear profiles' are their primaries and darktable's D65 adapted to D50 by Bradford,
+/// restated here. None for a profile not ported and for the camera's matrix on a raw
+/// with none.
+#[test]
+fn the_pipe_s_input_profile_is_the_matrix_prepare_reads_through() {
+    let (image, input) = raw(false);
+    let working = to_f32(profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES));
+    let restated = [
+        ("standard_matrix", None),
+        ("embedded_matrix", None),
+        (
+            "lin_rec709",
+            Some([
+                [0.436_036_9, 0.385_123_7, 0.143_039_5],
+                [0.222_481_8, 0.716_912_8, 0.060_605_5],
+                [0.013_922_3, 0.097_078_2, 0.713_899_5],
+            ]),
+        ),
+        (
+            "lin_rec2020",
+            Some([
+                [0.673_474_8, 0.165_675_5, 0.125_049_7],
+                [0.279_040_6, 0.675_347_3, 0.045_612_1],
+                [-0.001_932_7, 0.029_981_4, 0.796_851_3],
+            ]),
+        ),
+    ];
+    let close = |a: &[[f32; 3]; 3], b: &[[f32; 3]; 3], within: f32| {
+        a.iter()
+            .flatten()
+            .zip(b.iter().flatten())
+            .all(|(a, b)| (a - b).abs() < within)
+    };
+    for (name, restated) in restated {
+        let set = [("type", Value::Choice(profile(name)))];
+        let (rows, _) = kernel(&prepared(&image, &input, &set));
+        let through = product(&working, &rows);
+        let mut values = ParamValues::new();
+        values.set("type", Value::Choice(profile(name)));
+        let params = SCHEMA
+            .resolve_over(&Colorin.defaults(&image), &values)
+            .unwrap();
+        let reported = Colorin.input_profile(&params, &image).unwrap();
+        assert!(close(&reported, &through, 1e-5), "{name}: {reported:?}");
+        if let Some(restated) = restated {
+            assert!(close(&reported, &restated, 1e-5), "{name}: {reported:?}");
+        }
+        values.set("normalize", Value::Choice(1));
+        let params = SCHEMA
+            .resolve_over(&Colorin.defaults(&image), &values)
+            .unwrap();
+        assert_eq!(Colorin.input_profile(&params, &image), Some(reported));
+    }
+    let reported = |image: &ImageContext, name| {
+        let mut values = ParamValues::new();
+        values.set("type", Value::Choice(profile(name)));
+        let params = SCHEMA
+            .resolve_over(&Colorin.defaults(image), &values)
+            .unwrap();
+        Colorin.input_profile(&params, image)
+    };
+    assert_eq!(reported(&image, "srgb"), None);
+    let mut matrixless = image.clone();
+    matrixless.camera.as_mut().unwrap().xyz_to_camera = None;
+    assert_eq!(reported(&matrixless, "standard_matrix"), None);
+    assert!(reported(&matrixless, "lin_rec2020").is_some());
+}

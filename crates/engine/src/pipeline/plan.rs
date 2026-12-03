@@ -1077,6 +1077,21 @@ fn output_profile(
     Ok(profile)
 }
 
+/// The pipe's input profile (decision 26), darktable's `pipe->input_profile_info`: the
+/// answer of the instance that gives one, colorin from its `type`, asked with its
+/// parameters; `None` where none answers, as in a pipe without colorin.
+pub(crate) fn input_profile(
+    instances: &[Instance],
+    image: &ImageContext,
+) -> Result<Option<[[f32; 3]; 3]>, PlanError> {
+    let mut profile = None;
+    for instance in instances {
+        let params = resolve(instance, image)?;
+        profile = instance.operation.input_profile(&params, image).or(profile);
+    }
+    Ok(profile)
+}
+
 /// The image `instances` make of the photo `image` describes, at full resolution: the
 /// developed image through each geometry's extent, as [`Plan::extent`] finds it once
 /// planned (decision 16), with no plan.

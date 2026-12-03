@@ -51,7 +51,7 @@ use crate::picker::{
     PickerCommand, PickerReading, PickerRef, Place, Reading, Recorded, Reducer, Region, Stats,
     ToolReading,
 };
-use crate::pipeline::{Instance, Plan, Probe};
+use crate::pipeline::{self, Instance, Plan, Probe};
 
 use super::{Engine, Event, SessionError};
 
@@ -199,6 +199,9 @@ pub(super) struct Probed {
     /// (`ImageDesc::maximum`), which the reading carries to the tool's pick
     /// (`Reading::input_maximum`); 1 each where nothing is read.
     maximum: [f32; 3],
+    /// The pipe's input profile, which the reading carries to the tool's pick
+    /// (`Reading::input_profile`; decision 26).
+    input_profile: Option<[[f32; 3]; 3]>,
 }
 
 /// A reading arrived: the frame's statistics under its region, or the operation's input's
@@ -534,6 +537,7 @@ pub(super) fn probing(
         region: place.region(&all),
         due: on.due,
         maximum: [1.0; 3],
+        input_profile: pipeline::input_profile(instances, image).ok().flatten(),
     };
     // In a tiled viewport the raw stage's operations from its split on run once a tile,
     // each over its tile's part of the image: none holds the whole of what the picker
@@ -591,6 +595,10 @@ pub(super) fn probing(
         (key, target.bounds).hash(&mut hasher);
     }
     targets.is_some().hash(&mut hasher);
+    // A reading taken through another input profile is measured again.
+    (tag.input_profile)
+        .map(|m| m.map(|row| row.map(f32::to_bits)))
+        .hash(&mut hasher);
     let key = hasher.finish();
     if on.measured == Some(key) {
         return None;
@@ -1459,6 +1467,7 @@ impl Engine {
                 input: *stats.first()?,
                 output: stats.get(1).copied(),
                 input_maximum,
+                input_profile: probed.input_profile,
             })
         });
         let previous = self

@@ -752,6 +752,7 @@ fn reading(pixels: &[[f32; 4]]) -> Reading {
         },
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     }
 }
 
