@@ -942,3 +942,64 @@ fn the_main_window_s_close_button_closes_the_dialog_first() {
     harness.step();
     assert!(closing(&harness));
 }
+
+/// A value typed in Settings' window and left there, with no Return, Tab or click
+/// elsewhere, is kept as the window goes, however it goes: by its own close button, the
+/// host's alone, by Close Window and by Quit, which then leaves; one out of its range is
+/// dropped, the setting keeping its value, with no alert; a key typed last that the window
+/// has queued and not yet drawn when the close comes is kept with the rest. The window goes
+/// through the fake host's `gone`, which settles as the real host's `Inner::gone` does;
+/// that one call in the real host is not reached here, no window being made in a test.
+#[test]
+fn a_value_typed_in_settings_is_kept_as_its_window_goes_however_it_goes() {
+    use apertrust_engine::settings::registry::CACHE_LIMIT;
+    let field = "Cache limit, in GB";
+    // Each case: what is typed and drawn, what is typed after it and not yet drawn, and the
+    // value kept, if any.
+    let cases = [
+        ("8", "", Some(8.0)),
+        ("2000", "", None),
+        ("8", "0", Some(80.0)),
+    ];
+    for way in ["its close button", "close window", "quit"] {
+        for (typed, unread, kept) in cases {
+            let host = with_alerts();
+            let mut harness = dialogged(host.clone());
+            harness.run();
+            let before = harness.state().keeper.value(&CACHE_LIMIT);
+            press_action(&mut harness, ActionId::SETTINGS);
+            let mut window = host.draw(OperatingSystem::Mac);
+            window.get_by_role_and_label(Role::Tab, "Storage").click();
+            window.run();
+            window.get_by_role_and_label(Role::TextInput, field).focus();
+            window.run();
+            window
+                .get_by_role_and_label(Role::TextInput, field)
+                .type_text(typed);
+            window.run();
+            if !unread.is_empty() {
+                let input = window.input_mut();
+                input.events.push(egui::Event::Text(unread.to_owned()));
+                host.unread(input.take());
+            }
+            harness.step();
+            let said = format!("{typed}, then {unread:?} unread, by {way}");
+            let value = harness.state().keeper.value(&CACHE_LIMIT);
+            assert_eq!(value, before, "nothing yet: {said}");
+            match way {
+                "its close button" => {}
+                "close window" => press_action(&mut harness, ActionId::CLOSE_WINDOW),
+                _ => press_action(&mut harness, ActionId::QUIT),
+            }
+            let asked = way != "its close button";
+            assert_eq!(host.0.borrow().closing, asked, "{said}");
+            host.gone(None);
+            harness.step();
+            let value = harness.state().keeper.value(&CACHE_LIMIT);
+            let expected = kept.map_or(before, |kept| Some(kept.into()));
+            assert_eq!(value, expected, "{said}");
+            assert_eq!(asked_alerts(&host), 0, "{said}");
+            assert_eq!(closing(&harness), way == "quit", "{said}");
+        }
+    }
+}

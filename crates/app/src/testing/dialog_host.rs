@@ -70,6 +70,12 @@ pub(crate) struct Hosted {
     pub(crate) queued: Option<(Box<dyn dialog_host::Dialog>, Option<settings::Position>)>,
     /// The window a modal dialog open stands in for, the choosers' parent.
     pub(crate) window: Option<std::sync::Arc<dyn dialog_host::Parent>>,
+    /// The context of the window the dialog open is drawn in, where a test draws it
+    /// ([`FakeHost::draw`]).
+    drawn: Option<egui::Context>,
+    /// What that window has queued and no frame has drawn yet, as winit's state holds it
+    /// for the host, which takes it as the window goes ([`FakeHost::unread`]).
+    unread: egui::RawInput,
 }
 
 /// A window that is no window, for the choosers' parent: it has no handles.
@@ -307,11 +313,18 @@ impl FakeHost {
     }
 
     /// The dialog goes, as the host closes it after a callback, a sheet once AppKit has
-    /// animated it away, telling it so, the focus going back to `opener`; a dialog asked
-    /// meanwhile then opens.
+    /// animated it away, settling it where it is drawn with what its window holds unread
+    /// ([`dialog_host::settle`]) and telling it so, the focus going back to `opener`; a
+    /// dialog asked meanwhile then opens.
     pub(crate) fn gone(&self, opener: Option<egui::Id>) {
         let mut hosted = self.0.borrow_mut();
+        let drawn = hosted.drawn.take();
+        let unread = std::mem::take(&mut hosted.unread);
         if let Some(mut dialog) = hosted.dialog.take() {
+            if let Some(ctx) = drawn {
+                let settled = dialog_host::settle(&ctx, dialog.as_mut(), unread);
+                hosted.outputs.extend(settled);
+            }
             dialog.closing();
         }
         hosted.shown = None;
@@ -321,6 +334,37 @@ impl FakeHost {
         if let Some((dialog, place)) = hosted.queued.take() {
             hosted.show(dialog, place);
         }
+    }
+
+    /// `input` reaches the dialog's window and waits for its next frame, as winit queues it
+    /// for the host: what a test queued for its window's next frame, taken from it.
+    pub(crate) fn unread(&self, input: egui::RawInput) {
+        self.0.borrow_mut().unread.append(input);
+    }
+
+    /// The dialog open drawn in a window of its own on `os`, as the host draws it: what each
+    /// frame asks goes to the app as the host's outputs, and it is settled as it goes
+    /// ([`FakeHost::gone`]).
+    pub(crate) fn draw(&self, os: OperatingSystem) -> egui_kittest::Harness<'static> {
+        let host = self.clone();
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(1000.0, 760.0))
+            .with_os(os)
+            .with_context_setup(|ctx| {
+                apertrust_ui::install(ctx, apertrust_ui::Theme::default());
+            })
+            .build_ui(move |ui| {
+                let mut hosted = host.0.borrow_mut();
+                let Hosted {
+                    dialog, outputs, ..
+                } = &mut *hosted;
+                if let Some(dialog) = dialog {
+                    outputs.extend(dialog_host::draw(ui, dialog.as_mut()).outputs);
+                }
+            });
+        self.0.borrow_mut().drawn = Some(harness.ctx.clone());
+        harness.run();
+        harness
     }
 
     /// The dialog's window takes the focus, or gives it to the main window.
