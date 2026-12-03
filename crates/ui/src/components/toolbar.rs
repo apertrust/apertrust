@@ -364,15 +364,20 @@ impl Choice for MenuButtonStyle {
 
 impl MenuButtonStyle {
     /// The button's width, in points, in theme `t`: ☰ in the Toolbar's square
-    /// (`toolbar_button`), or the app's icon and its caret with their padding.
+    /// (`toolbar_button`), or the app's icon and its caret with their padding, and
+    /// `toolbar_button` at least.
     fn width(self, t: &crate::Theme) -> f32 {
         match self {
             MenuButtonStyle::Menu => t.sizes.toolbar_button,
-            MenuButtonStyle::Icon => {
-                2.0 * ICON_PADDING + Icon::AppIcon.size() + CARET_GAP + Icon::Caret.size()
-            }
+            MenuButtonStyle::Icon => app_icon_width().max(t.sizes.toolbar_button),
         }
     }
+}
+
+/// The app's icon and its caret with their padding: the menu button's content in its
+/// [`MenuButtonStyle::Icon`] style.
+fn app_icon_width() -> f32 {
+    2.0 * ICON_PADDING + Icon::AppIcon.size() + CARET_GAP + Icon::Caret.size()
 }
 
 mod edit;
@@ -1496,7 +1501,17 @@ impl SaveSlot {
         let warning = sign + t.spacing.xs + word(tr(ui.ctx(), "status-not-saved"));
         SaveSlot {
             full: word(tr(ui.ctx(), "status-saving")).max(warning),
-            folded: word(ELLIPSIS.to_owned()).max(sign),
+            folded: word(ELLIPSIS.to_owned()).max(sign.max(Self::least_folded(ui.ctx()))),
+        }
+    }
+
+    /// The least width of the save warning folded to its sign: none in Standard, where the
+    /// sign's own width is its target; in Touch mode the Toolbar's square,
+    /// `toolbar_button`, so it is a target 44 points wide at least (decision 94).
+    fn least_folded(ctx: &egui::Context) -> f32 {
+        match crate::mode(ctx) {
+            crate::Mode::Standard => 0.0,
+            crate::Mode::Touch => theme(ctx).sizes.toolbar_button,
         }
     }
 
@@ -1549,7 +1564,10 @@ impl SaveSlot {
                     .then(|| (ui.painter()).layout_no_wrap(name.clone(), font, t.colors.warning));
                 let sign = Icon::Warning.size();
                 let word = galley.as_ref().map_or(0.0, |g| t.spacing.xs + g.size().x);
-                let width = 2.0 * t.spacing.s + sign + word;
+                let mut width = 2.0 * t.spacing.s + sign + word;
+                if folded {
+                    width = width.max(Self::least_folded(&ctx));
+                }
                 let (rect, response) =
                     ui.allocate_exact_size(vec2(width, t.sizes.toolbar_button), Sense::click());
                 if ui.is_rect_visible(rect) {
@@ -1557,8 +1575,14 @@ impl SaveSlot {
                     if response.hovered() || response.is_pointer_button_down_on() {
                         painter.rect_filled(rect, t.shape.radius, t.colors.hover);
                     }
+                    // Folded, the sign stands in the middle of its target.
+                    let left = if folded {
+                        rect.center().x - sign / 2.0
+                    } else {
+                        rect.left() + t.spacing.s
+                    };
                     let icon = Rect::from_min_size(
-                        pos2(rect.left() + t.spacing.s, rect.center().y - sign / 2.0),
+                        pos2(left, rect.center().y - sign / 2.0),
                         Vec2::splat(sign),
                     );
                     Icon::Warning.paint(painter, icon, t.colors.warning);
@@ -1867,7 +1891,8 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
 struct Labelled<'b> {
     button: &'b ToolbarButton,
     word: std::sync::Arc<egui::Galley>,
-    /// As wide as its word or its icon, the wider, with 8 points at each side.
+    /// As wide as its word or its icon, the wider, with 8 points at each side, and
+    /// `toolbar_button` at least.
     width: f32,
 }
 
@@ -1878,7 +1903,8 @@ impl<'b> Labelled<'b> {
         let text = button.word().to_owned();
         // Its colour given as it is drawn.
         let word = (ui.painter()).layout_no_wrap(text, font, egui::Color32::PLACEHOLDER);
-        let width = word.size().x.max(ACTION_ICON) + 2.0 * t.spacing.m;
+        let width =
+            (word.size().x.max(ACTION_ICON) + 2.0 * t.spacing.m).max(t.sizes.toolbar_button);
         Labelled {
             button,
             word,
@@ -1978,7 +2004,8 @@ fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> e
             );
         }
         let colour = colour(&t, touch, open);
-        let mut x = rect.left() + ICON_PADDING;
+        // Centred in a button wider than they are.
+        let mut x = rect.left() + (rect.width() - app_icon_width()) / 2.0 + ICON_PADDING;
         for (icon, gap) in [(Icon::AppIcon, CARET_GAP), (Icon::Caret, 0.0)] {
             let size = icon.size();
             let at = pos2(x, rect.center().y - size / 2.0);
@@ -2047,5 +2074,24 @@ mod tests {
             assert_eq!(windows[1].left(), windows[0].right());
             assert_eq!(windows[2].right(), bar.right());
         }
+    }
+
+    /// Touch mode's caption controls are 44 × 44 points at least (decision 94): Linux's
+    /// circles 44 across, Windows' cells 46 wide and the 64-point panel high.
+    #[test]
+    fn touch_mode_s_caption_buttons_are_44_points_at_least() {
+        let t = crate::Theme::default().in_mode(crate::Mode::Touch);
+        let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, t.sizes.toolbar_labelled));
+        for button in CaptionStyle::Linux.buttons(bar, &t) {
+            assert_eq!(button.size(), vec2(44.0, 44.0));
+            assert_eq!(button.center().y, bar.center().y);
+        }
+        for button in CaptionStyle::Windows.buttons(bar, &t) {
+            assert_eq!(button.size(), vec2(46.0, 64.0));
+        }
+        assert_eq!(
+            CaptionStyle::Linux.width(&t),
+            3.0 * 44.0 + 2.0 * 13.0 + 12.0
+        );
     }
 }

@@ -260,11 +260,12 @@ pub(super) fn show(
     };
     let done_rect = Rect::from_center_size(
         pos2(done_right - done_width / 2.0, bar.center().y),
-        vec2(done_width, t.sizes.control),
+        vec2(done_width, t.sizes.toolbar_done),
     );
     let done = ui.scope_builder(UiBuilder::new().max_rect(done_rect), |ui| {
         Button::new(&done_word)
             .primary(true)
+            .height(t.sizes.toolbar_done)
             .tip(&edit.done_tip)
             .show(ui)
     });

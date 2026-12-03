@@ -28,7 +28,9 @@ use std::sync::Arc;
 
 use apertrust_base::settings::Choice;
 use egui::{Color32, CornerRadius, Id, Stroke, TextStyle, vec2};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+
+use crate::Mode;
 
 pub use font_sizes::FontSizes;
 
@@ -470,12 +472,14 @@ pub struct Spacing {
     pub section_button_gap: f32,
 }
 
-/// Fixed sizes, in points: the wireframe's grid.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+/// Fixed sizes, in points: the wireframe's grid. Touch mode has its own values for some
+/// ([`Theme::in_mode`]).
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sizes {
     pub row: f32,
-    /// A line of a menu or a list the popup service draws, a dropdown's included.
+    /// A line of a menu or a list the popup service draws, a dropdown's included: a row
+    /// high in Standard, 44 in Touch mode.
     pub menu_line: f32,
     /// A one-line row in a tool panel: a choice, a toggle, an action, a collapsible
     /// group's row, and a row of the Settings dialog, so that every one-line row is one
@@ -521,6 +525,8 @@ pub struct Sizes {
     /// A Linux caption button's side, its circle's diameter; Windows' are the panel's
     /// height and 46 points wide, as Windows 11's.
     pub caption_button: f32,
+    /// The customise mode's Done button's height.
+    pub toolbar_done: f32,
     /// A slider row's height, its padding included, and the strip the track runs in,
     /// under a top line a field high (`docs/gui.md`, How the rows are laid out).
     pub slider_row: f32,
@@ -1354,22 +1360,29 @@ impl Default for Theme {
     }
 }
 
-/// Makes `theme` current: written into egui's styles and stored for components, which
-/// read it with [`theme`], its type tokens at the Font size [`set_font_sizes`] gave, if
-/// any. Switching takes effect on the next frame, with no restart.
+/// Makes `theme` current, in the mode in use ([`Theme::in_mode`]) and with its type tokens
+/// at the Font size [`set_font_sizes`] gave, if any: written into egui's styles and stored
+/// for components, which read it with [`theme`]. Switching takes effect on the next frame,
+/// with no restart.
 pub fn set_theme(ctx: &egui::Context, theme: Theme) {
-    let shown = match font_sizes(ctx) {
-        Some(sizes) => theme.clone().following(&sizes),
-        None => theme.clone(),
-    };
-    ctx.all_styles_mut(|style| shown.apply(style));
-    ctx.data_mut(|data| {
-        data.insert_temp(given_id(), Arc::new(theme));
-        data.insert_temp(theme_id(), Arc::new(shown));
-    });
+    ctx.data_mut(|data| data.insert_temp(chosen_id(), Arc::new(theme)));
+    show(ctx);
 }
 
-/// The current theme; the default one until [`set_theme`] is called.
+/// Makes the theme chosen last, the default one before any, current in the mode in use and
+/// at the Font size given, if any: as [`set_theme`], [`set_mode`](crate::set_mode) or
+/// [`set_font_sizes`] changes one of them.
+pub(crate) fn show(ctx: &egui::Context) {
+    let theme = chosen_theme(ctx).in_mode(crate::mode(ctx));
+    let theme = match font_sizes(ctx) {
+        Some(sizes) => theme.following(&sizes),
+        None => theme,
+    };
+    ctx.all_styles_mut(|style| theme.apply(style));
+    ctx.data_mut(|data| data.insert_temp(theme_id(), Arc::new(theme)));
+}
+
+/// The current theme, in the mode in use; the default one until [`set_theme`] is called.
 pub fn theme(ctx: &egui::Context) -> Arc<Theme> {
     ctx.data(|data| data.get_temp::<Arc<Theme>>(theme_id()))
         .unwrap_or_else(|| Arc::new(Theme::default()))
@@ -1377,7 +1390,7 @@ pub fn theme(ctx: &egui::Context) -> Arc<Theme> {
 
 /// Makes the type tokens follow Android's Font size, `sizes` (decisions 94 and 122), or
 /// none, as on the desktop, keep their own sizes: the theme [`set_theme`] last made current
-/// is set again with them, at once. The same sizes again change nothing.
+/// is shown again with them, at once. The same sizes again change nothing.
 pub fn set_font_sizes(ctx: &egui::Context, sizes: Option<FontSizes>) {
     if font_sizes(ctx).as_deref() == sizes.as_ref() {
         return;
@@ -1388,11 +1401,7 @@ pub fn set_font_sizes(ctx: &egui::Context, sizes: Option<FontSizes>) {
         }
         None => data.remove::<Arc<FontSizes>>(font_sizes_id()),
     });
-    let given = ctx.data(|data| data.get_temp::<Arc<Theme>>(given_id()));
-    set_theme(
-        ctx,
-        given.map_or_else(Theme::default, |theme| (*theme).clone()),
-    );
+    show(ctx);
 }
 
 /// The Font size the type tokens follow, if any ([`set_font_sizes`]).
@@ -1400,17 +1409,57 @@ fn font_sizes(ctx: &egui::Context) -> Option<Arc<FontSizes>> {
     ctx.data(|data| data.get_temp::<Arc<FontSizes>>(font_sizes_id()))
 }
 
+/// The theme [`set_theme`] was given last, whatever the mode and the Font size, the default
+/// one before any: what another context copies to look the same, setting its own mode
+/// beside it.
+pub fn chosen_theme(ctx: &egui::Context) -> Arc<Theme> {
+    ctx.data(|data| data.get_temp::<Arc<Theme>>(chosen_id()))
+        .unwrap_or_default()
+}
+
 fn theme_id() -> Id {
     Id::unique("apertrust-ui theme")
 }
 
-/// The theme as [`set_theme`] was given it, before the Font size.
-fn given_id() -> Id {
-    Id::unique("apertrust-ui theme given")
+/// The theme as [`set_theme`] was given it, whatever the mode and the Font size.
+fn chosen_id() -> Id {
+    Id::unique("apertrust-ui chosen theme")
 }
 
 fn font_sizes_id() -> Id {
     Id::unique("apertrust-ui font sizes")
+}
+
+/// Touch mode's sizes (decision 94, `docs/gui.md`, Touch mode's sizes): a `[sizes]` table
+/// of those it changes, whatever the theme.
+const TOUCH: &str = include_str!("../../../data/themes/touch.toml");
+
+impl Theme {
+    /// This theme in `mode`: as it is in Standard; in Touch, with Touch mode's sizes
+    /// (`data/themes/touch.toml`) in place of its own. Its colours, type and spacing stay.
+    pub fn in_mode(&self, mode: Mode) -> Theme {
+        match mode {
+            Mode::Standard => self.clone(),
+            Mode::Touch => Theme {
+                sizes: self.sizes.touch(),
+                ..self.clone()
+            },
+        }
+    }
+}
+
+impl Sizes {
+    /// These sizes with Touch mode's in place of those it names.
+    fn touch(&self) -> Sizes {
+        let mut sizes = toml::Table::try_from(self).expect("sizes are numbers");
+        let touch: toml::Table = TOUCH.parse().expect("Touch mode's sizes parse; tested");
+        if let Some(toml::Value::Table(over)) = touch.get("sizes") {
+            merge(&mut sizes, over.clone());
+        }
+        sizes
+            .try_into()
+            .expect("Touch mode's sizes name only sizes; tested")
+    }
 }
 
 impl Colors {

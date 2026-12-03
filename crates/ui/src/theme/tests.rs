@@ -567,3 +567,102 @@ fn a_radius_token_becomes_whole_egui_corners() {
         assert_eq!(radius(token), CornerRadius::same(corners), "{token}");
     }
 }
+
+/// Touch mode's sizes (decision 94, `docs/gui.md`, Touch mode's sizes) over every built-in
+/// theme: the frame's as its table says, every one a target at least 44 points, and the
+/// rest of the theme as it is. Standard leaves the theme alone.
+#[test]
+fn touch_mode_has_the_frame_s_sizes_of_its_table() {
+    for which in Builtin::ALL {
+        let standard = Theme::builtin(which);
+        assert_eq!(standard.in_mode(Mode::Standard), standard);
+        let touch = standard.in_mode(Mode::Touch);
+        let s = &touch.sizes;
+        assert_eq!(
+            (s.toolbar, s.toolbar_labelled, s.toolbar_item),
+            (64.0, 64.0, 56.0)
+        );
+        assert_eq!(
+            (s.cursor_well, s.cursor_face, s.cursor_face_height),
+            (52.0, 44.0, 44.0)
+        );
+        assert_eq!((s.bar, s.bar_button), (48.0, 44.0));
+        assert_eq!((s.caption_button, s.menu_line), (44.0, 44.0));
+        assert_eq!((s.cursor_chevron, s.toolbar_done), (44.0, 44.0));
+        for (name, target) in [
+            ("toolbar_item", s.toolbar_item),
+            ("toolbar_button", s.toolbar_button),
+            ("bar_button", s.bar_button),
+            ("caption_button", s.caption_button),
+            ("cursor_face", s.cursor_face),
+            ("cursor_face_alone", s.cursor_face_alone),
+            ("cursor_face_height", s.cursor_face_height),
+            ("cursor_chevron", s.cursor_chevron),
+            ("toolbar_done", s.toolbar_done),
+            ("menu_line", s.menu_line),
+        ] {
+            assert!(target >= 44.0, "{which:?}: {name} is {target}");
+        }
+        // The Tools panel's sizes, and every other token, stay the theme's.
+        let (row, panel) = (standard.sizes.row, standard.sizes.tools_panel);
+        assert_eq!((s.row, s.tools_panel), (row, panel), "{which:?}");
+        assert_eq!(
+            Theme {
+                sizes: standard.sizes.clone(),
+                ..touch
+            },
+            standard
+        );
+    }
+}
+
+/// The theme components read follows the mode: Touch's sizes once Touch mode is set, the
+/// chosen theme's again once Standard is, whichever of the two was set first.
+#[test]
+fn the_theme_in_use_follows_the_mode() {
+    let ctx = egui::Context::default();
+    set_theme(&ctx, Theme::builtin(Builtin::Light));
+    crate::set_mode(&ctx, Mode::Touch);
+    assert_eq!(theme(&ctx).sizes.toolbar, 64.0);
+    assert_eq!(theme(&ctx).name, "light");
+    crate::set_mode(&ctx, Mode::Standard);
+    assert_eq!(*theme(&ctx), Theme::builtin(Builtin::Light));
+    crate::set_mode(&ctx, Mode::Touch);
+    set_theme(&ctx, Theme::builtin(Builtin::Grey));
+    assert_eq!(
+        *theme(&ctx),
+        Theme::builtin(Builtin::Grey).in_mode(Mode::Touch)
+    );
+    // The theme chosen stays Standard's, so a context copying it looks the same in its
+    // own mode.
+    assert_eq!(*chosen_theme(&ctx), Theme::builtin(Builtin::Grey));
+    let copy = egui::Context::default();
+    set_theme(&copy, (*chosen_theme(&ctx)).clone());
+    assert_eq!(theme(&copy).sizes.menu_line, 26.0);
+}
+
+/// Touch mode's sizes and Android's Font size apply together, whichever is set first, and
+/// neither reaches the theme chosen, which a context copies as given.
+#[test]
+fn the_mode_and_the_font_size_apply_together() {
+    let doubled = || FontSizes::new(FontSizes::asked().into_iter().map(|sp| (sp, sp * 2.0)));
+    let grey = Theme::builtin(Builtin::Grey);
+    let both = || grey.in_mode(Mode::Touch).following(&doubled());
+    let ctx = egui::Context::default();
+    set_theme(&ctx, grey.clone());
+    crate::set_mode(&ctx, Mode::Touch);
+    set_font_sizes(&ctx, Some(doubled()));
+    assert_eq!(*theme(&ctx), both());
+    assert_eq!(theme(&ctx).sizes.toolbar, 64.0);
+    assert_eq!(theme(&ctx).text.body, grey.text.body * 2.0);
+    let other = egui::Context::default();
+    set_font_sizes(&other, Some(doubled()));
+    set_theme(&other, grey.clone());
+    crate::set_mode(&other, Mode::Touch);
+    assert_eq!(*theme(&other), both());
+    assert_eq!(*chosen_theme(&ctx), grey);
+    crate::set_mode(&ctx, Mode::Standard);
+    assert_eq!(*theme(&ctx), grey.clone().following(&doubled()));
+    set_font_sizes(&ctx, None);
+    assert_eq!(*theme(&ctx), grey);
+}

@@ -1,0 +1,19 @@
+# Touch mode's sizes (docs/gui.md, Touch mode's sizes; decision 94): in Touch mode they
+# take the place of the theme's own, whatever the theme. Every other token stays the
+# theme's. Sizes are points, before scaling, a dp on Android; every target at least 44.
+
+[sizes]
+menu_line = 44.0
+toolbar = 64.0
+toolbar_labelled = 64.0
+toolbar_item = 56.0
+toolbar_button = 44.0
+bar = 48.0
+bar_button = 44.0
+caption_button = 44.0
+toolbar_done = 44.0
+cursor_well = 52.0
+cursor_face = 44.0
+cursor_face_alone = 44.0
+cursor_face_height = 44.0
+cursor_chevron = 44.0

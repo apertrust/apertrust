@@ -24,7 +24,7 @@ What constrains it:
 
 ### Touch mode's sizes
 
-Planned, Touch's own token values, in points (a dp on Android):
+Touch's own token values, in points (a dp on Android), built for the window's frame and planned for the Tools panel:
 
 | Part | Size |
 | --- | --- |
@@ -126,6 +126,6 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Decision 122:** Android's Font size is read through JNI in `apertrust-display`'s Android module with Touch mode, step 5.
 - **Where the engine runs** on a tablet: on the tablet's own GPU, in the app on Android ([0122](0122-apertrust-on-android.md), planned), its session in-process as on the desktop.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled.
-- **Planned:** Touch's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
+- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled; Touch's sizes for the window's frame, the Toolbar, the cursors' well, the viewer bar and the browser bar, the caption's controls and the menus' lines, one file of token values over every theme (`data/themes/touch.toml`, `Theme::in_mode`).
+- **Planned:** the Tools panel's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
 - **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [pickers.md](../pickers.md#on-the-photo) the picker's Done and its long press; [cursors.md](../cursors.md#on-the-photo) the double-tap; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.

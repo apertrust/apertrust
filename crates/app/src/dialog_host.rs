@@ -1283,7 +1283,8 @@ struct Open {
     moved: bool,
     /// When the dialog's context asked to be drawn again, if it has.
     repaint: Option<Instant>,
-    /// The main window's theme as the window last followed it ([`Open::follow_look`]).
+    /// The main window's chosen theme as the window last followed it
+    /// ([`Open::follow_look`]).
     theme: Option<Arc<apertrust_ui::Theme>>,
     /// Whether the person resizes it ([`Dialog::resize`]): then it never takes its
     /// content's size, which takes the window's.
@@ -2396,13 +2397,15 @@ impl Open {
         if self.slot == Slot::Dialog {
             return;
         }
-        let theme = apertrust_ui::theme(&self.main);
+        // The theme chosen, never the one shown, which holds the main window's mode's sizes
+        // and would stay this window's whatever its own mode.
+        let theme = apertrust_ui::chosen_theme(&self.main);
         if !self
             .theme
             .as_ref()
             .is_some_and(|seen| Arc::ptr_eq(seen, &theme))
         {
-            if *theme != *apertrust_ui::theme(&self.ctx) {
+            if *theme != *apertrust_ui::chosen_theme(&self.ctx) {
                 apertrust_ui::set_theme(&self.ctx, (*theme).clone());
                 self.window.request_redraw();
             }
@@ -2480,7 +2483,7 @@ fn context(
     viewport: ViewportId,
 ) -> egui::Context {
     let ctx = egui::Context::default();
-    apertrust_ui::install(&ctx, (*apertrust_ui::theme(from)).clone());
+    apertrust_ui::install(&ctx, (*apertrust_ui::chosen_theme(from)).clone());
     apertrust_ui::set_mode(&ctx, apertrust_ui::mode(from));
     apertrust_ui::components::set_marker(&ctx, apertrust_ui::components::marker(from));
     apertrust_ui::set_locale(&ctx, apertrust_ui::translator(from).locale());
