@@ -2,40 +2,87 @@
 
 ## Context
 
-Apertrust's interface is drawn for a pointer and a keyboard: rows 26 points high, sliders dragged by their track, presets previewed on hover, context menus on a right-click. Tablets need the same editor under a finger. The question is whether touch gets an interface of its own or a mode of the one interface, what the setting is called and what it defaults to, and what interface code must do now, while only the pointer's mode is built, so that touch can be added later without rewriting panels.
+Apertrust's interface is drawn for a pointer and a keyboard: rows 26 points high, sliders dragged by their track, presets previewed on hover, context menus on a right-click, tooltips on hover. Tablets need the same editor under a finger. The question is whether touch gets an interface of its own or a mode of the one interface, what the setting is called and what it defaults to, what replaces each of the desktop's pointer-only parts under a finger, and what interface code must do now, while only the pointer's mode is built, so that touch can be added later without rewriting panels.
 
 What constrains it:
 
 - One egui interface serves the desktop and the browser ([0035](0035-egui-for-the-desktop-and-the-browser.md)); a second interface is more than a small project can keep in step.
 - Every command is a registry action, and a component reads its sizes from the theme's tokens ([0036](0036-the-design-system.md)).
 - Context menus open only in named places, each item a registry action ([0091](0091-context-menus-places-and-tools-items-as-actions.md)).
+- A picker's right-click resets its area, and a press held still resets nothing ([0105](0105-picker-gestures-a-click-within-6-points-the-pickers-own-kinds.md)).
 - Every client reaches the engine through the session protocol ([0058](0058-a-native-engine-every-client-through-the-session-protocol.md)).
 
 ## Decision
 
-**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both. Touch mode changes sizes, spacing and gestures, and makes three named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, the Photos tab's Select mode with its batch bar, and every dialog inside the main window ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)). The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built; Touch mode is planned, its design on the wireframe's Tablet page.
+**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both, so a script sees nothing of the mode. Touch mode changes sizes, spacing and gestures, and makes three named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, Select mode with its batch bar, and every dialog inside the main window ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)). The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built; Touch mode is planned, its design on the wireframe's Tablet page, its board "Touch mode · the desktop's parts, and what replaces each" among them.
 
 ### The setting
 
-- **Settings › General › Interface:** Interface, a choice of Automatic, Standard and Touch (`interface.mode`, planned: `automatic`, `standard`, `touch`, applied at once).
+- **Settings › General › Interface:** Interface, a choice of Standard and Touch (`interface.mode`, planned: `standard`, `touch`, applied at once).
 - **View › Touch Mode,** checked while on, is the quick switch (`touch-mode`, planned). It sets the setting to Touch, or to Standard when Touch is on.
-- **Automatic** picks Touch on a device with a touch screen and no pointer, Standard otherwise.
-- **The defaults:** Standard on Windows, macOS and Linux, where Automatic is offered as a choice; Touch on Android.
+- **The defaults:** Standard on Windows, macOS and Linux; Touch on Android. The mode follows the setting alone, never the hardware.
 
-### Touch mode's rules
+### Touch mode's sizes
+
+Planned, Touch's own token values, in points (a dp on Android):
+
+| Part | Size |
+| --- | --- |
+| Every target | At least 44 |
+| The Toolbar | 64 high, its items 56 |
+| The cursors' well | 52 high, each face 44 × 44 |
+| The viewer bar and the browser bar | 48 high, their buttons 44 |
+| The caption's controls | 44 × 44 |
+| The Tools panel | 360 wide by default, 360 to 600 |
+| The Tools panel's tab bar | 56 high, with the tabs' names |
+| A section's header | 48 high, its rocker's slot 44 × 48 ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) |
+| A slider row | 64 high |
+| A one-line row | 48 high |
+| A switch | 40 × 24 |
+| A menu's or a list's item | 44 high |
+
+- **At 360 points** the Tools panel keeps every caption control at 44 beside the Browser's column.
+- **Android's Font size** scales the design system's type tokens alone, as Android means it. Each text token is taken as a size in sp and converted to points through Android's own `TypedValue.applyDimension(COMPLEX_UNIT_SP, size, displayMetrics)`, so it follows Android's curve: from Android 14 (API level 34) font scaling is non-linear, large text growing less than small, and before it the linear `Configuration.fontScale`. A plain multiplier would grow large text more than Android intends, most at 200%. Layout sizes stay in dp, rows and controls growing with their text. The layouts are tested at Android's largest step, 200%. Android's Display size is followed already: winit reads the density as the scale, a point a dp ([0122](0122-apertrust-on-android.md)).
+
+### Touch mode's gestures
 
 Planned, as the wireframe's Tablet page draws them:
 
-- **Targets** at least 44 points; rows about 1.7 times as tall as Standard's.
 - **A slider** moves by a sideways drag anywhere on its row, from where it is, never jumping to the finger; a tap changes nothing, and a vertical move scrolls the panel.
-- **A long press on a slider** opens darktable's fine control, the slider popup ([0042](0042-numbers-shown-typed-and-stored.md)), at touch size with its own keypad.
+- **The slider popup,** darktable's fine control ([0042](0042-numbers-shown-typed-and-stored.md)), opens on a long press on a slider, at touch size. It stays open after the finger lifts. Its first line is the row's tooltip, and it has a keypad of its own, with one-step − and + keys and Set. A tap outside it, or Back, puts the value back.
 - **A list's options** preview as a finger slides across them and are chosen as it lifts, in place of the preview on hover.
-- **A picker:** a tap picks a point, a drag an area, two fingers zoom and pan.
-- **A long press** opens the context menus that exist ([0091](0091-context-menus-places-and-tools-items-as-actions.md)).
+- **A picker:** a tap picks a point or the click's area, a drag an area, a corner's drag resizes it ([0105](0105-picker-gestures-a-click-within-6-points-the-pickers-own-kinds.md)); two fingers zoom and pan with every cursor ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)).
+- **A long press is the secondary press,** one ordered rule wherever it lands:
+  1. the place's context menu, where it has one ([0091](0091-context-menus-places-and-tools-items-as-actions.md));
+  2. otherwise the control's own secondary gesture, as a right-click's: a slider's popup, a picker button's start as an area;
+  3. otherwise the control's tooltip.
+- **A long press on the photo with a picker on** is the picker's, as the right-click is: it loads a compatible stored sample under it, else resets the area ([0105](0105-picker-gestures-a-click-within-6-points-the-pickers-own-kinds.md)), and the photo's menu does not open.
+- **A double-tap on the photo,** with the Select or Pan cursor, is the middle-click's zoom cycle: under 100% to 100%, from 100% to 200%, from 200% on to Fit, at the tap. With any other cursor the taps are that cursor's.
 - **A swipe on the photo at Fit** does nothing; it never moves to another photo.
+
+### Tooltips in Touch mode
+
+Planned. No hover reaches them, so:
+
+- **Names are always shown:** the Toolbar's labels and the Tools panel's tab names are on in Touch mode, whatever Toolbar Labels and Show tab names say.
+- **A tap on a disabled control** shows its tooltip, its reason first; the tap does nothing else.
+- **A long press** shows a tooltip where nothing comes before it in the rule above.
+- **A tip appears above the finger** and stays until the next touch.
+
+### Touch mode's layout
+
+Planned:
+
 - **In portrait** the Tools panel becomes a bottom sheet.
-- **The Photos tab** has a Select mode: a tap or a slide selects photos, with a batch bar for what acts on them.
-- **Every dialog opens inside the main window,** over the dimmed view below the Toolbar, with no setting: Import as it opens there on the desktop when Settings › Import's Open Import says Inside the main window, that row drawn disabled in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)); Settings, the name dialogs and the rest the same way. What the system's alerts and choosers and the jobs and log windows become is designed with the mobile phase.
+- **Select mode:** a Select toggle on the browser bar, so in every tab the Browser shows; while it is on, a tap or a slide selects photos, with a batch bar for what acts on them.
+- **Every dialog opens inside the main window,** over the dimmed view below the Toolbar, with no setting: Import as it opens there on the desktop when Settings › Import's Open Import says Inside the main window, that row drawn disabled in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)); Settings, About, the log window and the name dialogs the same way, each a panel as Import's is. What the system's alerts and choosers become is designed with the mobile phase.
+- **The jobs window** is a card under the Toolbar's jobs spinner, modal to nothing: the photo and the tools stay in use while it is open.
+- **The Toolbar's default list** is one, shared by both modes. View › Panels › Tools, which hides the Tools panel in landscape, is offered for the Toolbar when customising it, in no default list.
+
+### In both modes
+
+- **A picker's Done button,** after its words on the viewer bar, is the visible Esc: it turns the picker off as Esc does (planned, [pickers.md](../pickers.md#on-the-photo)).
+- **A picker's words** follow the mode: Touch mode's say tap, long-press and Done where Standard's say click, right-click and Esc, "Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the area. Done ends." for an area picker ([0105](0105-picker-gestures-a-click-within-6-points-the-pickers-own-kinds.md) has every kind's; planned).
 
 ### Rules for interface code, from now on
 
@@ -52,17 +99,32 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Mouse and Touch as the names:** macOS is used with trackpads, which are no mouse.
 - **Desktop and Tablet as the names:** they name a device, while the mode follows the input; a touch-screen laptop or a tablet with a keyboard and trackpad would be misnamed.
 - **Pointer and Touch as the names:** accurate, but "Pointer" is jargon to most photographers; Standard says it is the usual one.
-- **Automatic as the default on the desktop:** telling a touch screen with no pointer from one with a pointer is unreliable on Windows and Linux, and an interface that changes its own size surprises; Automatic stays a choice there.
+- **Automatic, the mode picked from the hardware,** at the start or as a trackpad or mouse connects: later, a feature of its own ([#1060](https://github.com/apertrust/apertrust/issues/1060)). A touch screen with no pointer is hard to tell reliably, on Windows and Linux above all, and a switch mid-session moves the whole interface.
+- **A help mode for tooltips:** a modal state, rarely found.
+- **Labels under every icon:** no room in a tool's header.
+- **A delay before menus,** so a shorter press shows a tooltip: it slows every menu.
+- **A picker's Done in Touch mode only:** a mouse user may not know Esc either, and one control in both modes keeps one interface.
+- **No Done, the well's Select face ending the picker:** it ends it, but says nothing of ending it where the picker's words are.
+- **A long press with a picker on ignored,** as the built gesture has it: the area's reset would have no touch gesture, Delete being a key a tablet may lack.
+- **Select mode in the Photos tab only:** the Browser shows in every tab, and the selection matters there too.
+- **A double-tap on the photo doing nothing,** as a double-click does on the desktop: the middle-click's zoom cycle would have no touch gesture.
+- **The jobs window as a panel inside the window,** as Settings: it would cover the photo for jobs that run in the background.
+- **The Tools panel 380 points wide:** 360 already keeps every caption control at 44 beside the Browser's column.
+- **A Tools panel item in Touch mode's default Toolbar:** a second default list, kept per mode; the item is offered for customising instead.
+- **Android's Font size folded into Interface Size's default,** the whole interface growing: that is what Android's Display size does, and Font size means text.
 
 ## Consequences
 
 - **Decision 35:** touch is a mode of the one egui interface, not a separate app; a phone's layout remains a later design.
 - **Decision 1:** the mobile phase builds Touch mode for tablets and designs the phone's layout.
-- **Decision 36:** the design system's sizes and spacing gain a second set of values for Touch mode (planned), and its record lists the four rules above.
-- **Decision 91:** a long press opens the same context menus in Touch mode, and its rule that every item is reachable elsewhere extends to double-clicks and modifier keys.
-- **Decision 114:** in Touch mode every dialog opens inside the main window, `task::presentation` giving Import's `Inside` whatever `import.window` says; Settings and the name dialogs drawn there are designed with the phase.
+- **Decision 36:** the design system's sizes and spacing gain a second set of values for Touch mode, the sizes above (planned), and its record lists the four rules above. The type tokens follow Android's Font size there.
+- **Decision 91:** a long press opens the same context menus in Touch mode, as the first step of its ordered rule, and its rule that every item is reachable elsewhere extends to double-clicks and modifier keys.
+- **Decision 105:** in Touch mode a long press on the photo with a picker on resets its area, the right-click's role; with a mouse or a trackpad a press held still still resets nothing.
+- **Decision 104:** a double-tap with Select or Pan is the zoom cycle; with a picker cursor the taps are the picker's.
+- **Decision 115:** the rocker's slot is 44 × 48 in Touch mode.
+- **Decision 114:** in Touch mode every dialog opens inside the main window, `task::presentation` giving Import's `Inside` whatever `import.window` says; Settings, About, the log window and the name dialogs are drawn there as panels, as Import's is.
+- **Decision 122:** Android's Font size is read through JNI in `apertrust-display`'s Android module with Touch mode, step 5.
 - **Where the engine runs** on a tablet: on the tablet's own GPU, in the app on Android ([0122](0122-apertrust-on-android.md), planned), its session in-process as on the desktop.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Planned:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, Touch's token values, its gestures in the components, the bottom sheet, Photos' Select mode and the dialogs inside the main window, all in the mobile phase.
-- **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.
-- **The agent kit:** the `ui-conventions` skill needs the same four rules, a pull request to the kit once this lands.
+- **Planned:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, Touch's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
+- **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [pickers.md](../pickers.md#on-the-photo) the picker's Done and its long press; [cursors.md](../cursors.md#on-the-photo) the double-tap; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.

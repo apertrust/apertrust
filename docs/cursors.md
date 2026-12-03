@@ -95,6 +95,7 @@ The well stands where the workspace's list places `cursors` (built), and is draw
 | A chevron | 11 by 26 points, its 10-point chevron at its start, right against its face |
 | A group of one with no settings | One face 24 points wide, its icon centred, no chevron |
 | The well | Phase 2's Select, Pan and Pick, 101 points, 140 with Colour picker; Phase 4's seven groups, 257 |
+| In Touch mode | The well 52 points high, each face 44 × 44, the lists' items 44 high (planned, decision 94) |
 
 **States** of a face and a chevron, with no plate in any state (decision 81):
 
@@ -167,7 +168,7 @@ Pick has none: its picker's area is the live picker's, drawn while it is on. Eac
 - **A gesture is the chosen cursor's only where it declares it:** a click with Pan does nothing, a drag with a cursor that takes clicks alone is a click where it began. A picker cursor declares none: its picker on takes every press, as its kinds decide ([below](#on-the-photo)).
 - **While a gesture is drawn,** its owner draws it live with the on-photo overlay (gui.md, On-photo overlays): a gradient's lines, a stroke's path. Esc gives the gesture up, sending nothing, and so does another cursor chosen while it is held, by its key, or A held taking the photo: the release then sends nothing, and the next press starts afresh. In a zoomed view a drag past the view's edge scrolls it, as a picker's does.
 - **Panning with any cursor:** a plain scroll moves a zoomed photo and Shift+scroll sideways, the trackpad's two fingers both ways, A held drags it, over a picker too, darktable's force-pan, the picker having the photo again on release, Alt with the arrows moves it; Ctrl+scroll, the pinch and the middle click zoom ([gui.md](gui.md#panning)). A scroll over the photo with a mask or retouch cursor pans too, provisionally ([Open questions](#open-questions)).
-- **Touch and pen** (Touch mode, planned): a tap is a click, a drag a drag or a stroke; two fingers pan and pinch with every cursor.
+- **Touch and pen** (Touch mode, planned; decision 94): a tap is a click, a drag a drag or a stroke; two fingers pan and pinch with every cursor. A double-tap with Select or Pan is the middle-click's zoom cycle at the tap, under 100% to 100%, from 100% to 200%, from 200% on to Fit ([gui.md](gui.md#zooming)); with any other cursor the taps are that cursor's. A long press is the right-click: with a picker on, it does what the right-click does, `Load` on a compatible stored sample, else resetting the area ([pickers.md](pickers.md#on-the-photo)).
 
 **The pointer** over the photo, from egui's system pointers:
 
