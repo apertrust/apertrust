@@ -14,6 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+//! The focus's walk through the window's regions (`docs/gui.md`, Keyboard and actions):
+//! the widgets that can take focus, and where F6 and Tab move the focus among them. Tab
+//! is read before anything is drawn, egui's own move cancelled ([`tab`]); the moves are
+//! made after the panels, among the regions the frame drew.
+
 use eframe::egui::{self, Key};
 
 use super::State;
