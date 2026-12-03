@@ -69,31 +69,43 @@ fn by_region(regions: &[egui::Rect], widgets: &[(egui::Id, egui::Rect)]) -> Vec<
 }
 
 /// Whether `layer` is the main window's own, for F6 and Tab: the window's, or a notice's
-/// over it, the batch's or the start notice; never a popup's, a tooltip's or a dialog's.
+/// over it, the batch's or the start notice, or the jobs card, modal to nothing; never a
+/// popup's, a tooltip's or a dialog's.
 fn window_layer(layer: egui::LayerId) -> bool {
     layer == egui::LayerId::background()
         || layer == crate::batch_notice::layer()
         || layer == crate::recovery::notice_layer()
+        || layer == crate::dialog_host::jobs_layer()
 }
 
 /// The widgets drawn on the main window's own layers that can take focus
 /// ([`window_layer`]), in the order egui met them, each with the part of it in sight. A
-/// notice's come as one after the last widget its first lies over, the Viewer's: the
-/// batch's as this frame drew it, the start notice's as the last pass did, since it is
-/// drawn at the frame's end (`App::finish_frame`).
+/// notice's, and the jobs card's, come as one after the last widget its first lies over:
+/// the batch's and the card's as this frame drew them, the start notice's as the last pass
+/// did, since it is drawn at the frame's end (`App::finish_frame`). One whose centre lies
+/// under the jobs card, as this frame drew it, is left out: the card hides it and takes
+/// its presses.
 pub fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
-    let on = |widgets: &egui::WidgetRects, layer| -> Vec<(egui::Id, egui::Rect)> {
-        (widgets.get_layer(layer))
-            .filter(|w| w.enabled && w.visible && w.sense.is_focusable())
-            .map(|w| (w.id, w.interact_rect))
-            .collect()
-    };
+    let card_layer = crate::dialog_host::jobs_layer();
+    let card = ctx.memory(|m| m.area_rect(card_layer.id));
     ctx.viewport(|viewport| {
         let (this, last) = (&viewport.this_pass.widgets, &viewport.prev_pass.widgets);
+        let card = card.filter(|_| this.get_layer(card_layer).next().is_some());
+        let on = |widgets: &egui::WidgetRects, layer| -> Vec<(egui::Id, egui::Rect)> {
+            let hidden = |rect: egui::Rect| {
+                layer != card_layer && card.is_some_and(|card| card.contains(rect.center()))
+            };
+            (widgets.get_layer(layer))
+                .filter(|w| w.enabled && w.visible && w.sense.is_focusable())
+                .filter(|w| !hidden(w.interact_rect))
+                .map(|w| (w.id, w.interact_rect))
+                .collect()
+        };
         let mut widgets = on(this, egui::LayerId::background());
         let notices = [
             on(this, crate::batch_notice::layer()),
             on(last, crate::recovery::notice_layer()),
+            on(this, crate::dialog_host::jobs_layer()),
         ];
         for notice in notices {
             let Some((_, first)) = notice.first() else {

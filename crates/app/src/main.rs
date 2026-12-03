@@ -1412,7 +1412,7 @@ impl App {
         self.carry_out(library, &ctx);
         // The start window has no Toolbar: what is drawn inside it, in Touch mode and on
         // Android, covers all of it.
-        self.dialogs.draw(&ctx, ctx.content_rect());
+        self.dialogs.draw(&ctx, ctx.content_rect(), None);
         self.shell.about.show(&ctx, None);
         run.extend(self.shell.popups(&ctx));
         self.run_actions(run, &ctx, &[]);
@@ -1812,21 +1812,23 @@ impl eframe::App for App {
         // A task inside the main window over the dimmed view below the Toolbar, the job it
         // starts noted as it asks, before any drain of events could hold its `Added`; and
         // the dialogs drawn there, in Touch mode and on Android, over it, the one on top
-        // taking the keys.
+        // taking the keys, and Android's jobs card under the spinner.
         let below = task::below(&ctx, toolbar.response.rect);
         let jobs = &mut self.mirror.jobs;
         let shell = &mut self.shell;
         self.dialogs
             .under(&ctx, || shell.show_inside(&ctx, below, jobs));
-        self.dialogs.draw(&ctx, below);
+        self.dialogs.draw(&ctx, below, Toolbar::jobs_anchor(&ctx));
         let about = task::always_inside(self.shell.mode).then_some(below);
         self.shell.about.show(&ctx, about);
         run.extend(self.shell.popups(&ctx));
 
-        // F6 and Tab go through the regions in reading order, the photo after the viewer
-        // bar while it is zoomed past Fit, then the batch bar under it in Select mode.
+        // F6 and Tab go through the regions in reading order: the jobs card after the Toolbar
+        // it hangs from, the photo after the viewer bar while it is zoomed past Fit, then the
+        // batch bar under it in Select mode.
         let regions: Vec<egui::Rect> = [
             Some(toolbar.response.rect),
+            self.dialogs.jobs_card(),
             Some(viewer_bar),
             photo_stop,
             batch,

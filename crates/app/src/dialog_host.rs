@@ -109,6 +109,7 @@ use crate::task;
 
 mod alert_dialog;
 mod inside;
+pub use inside::jobs_layer;
 pub mod platform;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
@@ -1086,10 +1087,16 @@ impl AppDialogs {
 
     /// Whether a dialog, the log window, or on Android an alert, is drawn inside the main
     /// window: the main window is held as under a task inside it, its Toolbar at rest
-    /// (decision 114). Android's jobs card holds nothing, modeless as its window is.
+    /// (decision 114). The jobs card holds nothing, modal to nothing.
     pub fn inside_shown(&self) -> bool {
         let inside = &self.inside as &dyn Dialogs;
         inside.shown().is_some() || inside.log_shown().is_some()
+    }
+
+    /// The jobs card inside the main window as it was drawn, if it is open: F6's region
+    /// after the Toolbar, whose spinner it hangs from.
+    pub fn jobs_card(&self) -> Option<egui::Rect> {
+        self.inside.jobs_panel()
     }
 
     /// Keeps this frame's Tab among the stops of what is on top inside the main window,
@@ -1186,7 +1193,8 @@ impl AppDialogs {
     }
 
     /// Closes the log window where it is drawn inside the main window, modal there as every
-    /// card is (decision 114), so the dialog it asks for, Settings, can open in its place.
+    /// card but the jobs card is (decision 114), so the dialog it asks for, Settings, can
+    /// open in its place.
     /// The log in its own window, modeless, stays.
     pub fn close_log_inside(&mut self) {
         Dialogs::close_log(&mut self.inside);
@@ -1274,9 +1282,10 @@ impl AppDialogs {
     }
 
     /// Draws what is open inside the main window, whose context is `main`, below its
-    /// Toolbar, `below`, once a frame, as a task inside it is drawn (decision 114).
-    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect) {
-        self.inside.draw(main, below);
+    /// Toolbar, `below`, once a frame, as a task inside it is drawn (decision 114), the jobs
+    /// card hung under the Toolbar's jobs spinner, `spinner`, where it has one.
+    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect, spinner: Option<egui::Rect>) {
+        self.inside.draw(main, below, spinner);
     }
 }
 
