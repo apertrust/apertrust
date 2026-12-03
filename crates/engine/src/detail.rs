@@ -143,6 +143,12 @@ impl Results {
         }
     }
 
+    /// The kernels the detail's pipelines compiled, kept as the session frees memory
+    /// (decision 122).
+    pub(crate) fn kernels(&self) -> &Kernels {
+        &self.kernels
+    }
+
     /// Each result held and its key, for the session's tests.
     #[cfg(test)]
     pub(crate) fn keys(&self) -> Vec<(&'static str, Option<u64>)> {

@@ -222,18 +222,26 @@ impl Engine {
         Some(region.map(|region| (region, placed.render)))
     }
 
-    /// The detail's region and scale the frame published last shows; `None` at Fit.
+    /// The detail's region and scale the frame published last shows, the detail's that
+    /// memory was freed from among them (decision 122); `None` at Fit.
     pub(super) fn zoom_shown(&self) -> Option<([u32; 4], f64)> {
-        let detail = self.open.as_ref()?.viewport.detail.as_ref()?;
-        detail.shown.then_some((detail.region, detail.scale))
+        let viewport = &self.open.as_ref()?.viewport;
+        match &viewport.detail {
+            Some(detail) => detail.shown.then_some((detail.region, detail.scale)),
+            None => viewport.freed_detail,
+        }
     }
 
     /// Whether a gesture's change left the detail pending, the fitted frame standing in for
-    /// it (decision 99).
+    /// it (decision 99), the detail memory was freed from among them (decision 122).
     pub(super) fn detail_pending(&self) -> bool {
-        (self.open.as_ref())
-            .and_then(|open| open.viewport.detail.as_ref())
-            .is_some_and(|detail| detail.pending)
+        let Some(open) = self.open.as_ref() else {
+            return false;
+        };
+        match &open.viewport.detail {
+            Some(detail) => detail.pending,
+            None => open.viewport.freed_pending,
+        }
     }
 
     /// The view's fact (decision 99), where the view or its placement on the open photo

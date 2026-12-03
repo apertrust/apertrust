@@ -32,6 +32,7 @@ const OFF_EDIT: &[&str] = &[
     "Close",
     "Resize",
     "View",
+    "FreeMemory",
     "Scopes",
     "Hide",
     "Picker",

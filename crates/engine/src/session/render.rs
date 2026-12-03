@@ -34,7 +34,7 @@ use crate::compute::Timings;
 use crate::detail::Results;
 use crate::edit;
 use crate::gpu::Submissions;
-use crate::pipeline::{self, Pipe, Pipeline, Plan};
+use crate::pipeline::{self, Pipe, Pipeline, Plan, Trimmed};
 use crate::raw_histogram;
 use crate::view::FramePlace;
 
@@ -78,9 +78,18 @@ pub(super) fn frame_line(wall: Duration, timings: &Timings, submissions: Submiss
 pub(super) struct Viewport {
     /// The fitted pipeline, the viewport pipe's.
     pub(super) pipeline: Option<Pipeline>,
+    /// What the fitted pipeline kept as memory was freed, in its place until the next
+    /// render builds it again (`Command::FreeMemory`, decision 122).
+    pub(super) trimmed: Option<Trimmed>,
     /// The zoomed view's detail pipeline, from the first frame zoomed past Fit (decision
     /// 99).
     pub(super) detail: Option<Detail>,
+    /// The region and scale of the detail's frame shown as memory was freed, which the
+    /// detail went with, until the next frame is published (decision 122).
+    pub(super) freed_detail: Option<([u32; 4], f64)>,
+    /// Whether the detail memory was freed from was pending, a drag having left it, its
+    /// render still owed until the next frame is published (decision 122).
+    pub(super) freed_pending: bool,
     /// The most memory both pipelines' buffers have taken while zoomed, logged as it grows.
     pub(super) zoom_peak: u64,
     /// The tools whose binding failed at the last render, each reported once.
@@ -202,6 +211,12 @@ impl Engine {
         let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
             .then(|| (Instant::now(), Submissions::so_far()));
         let rendered = self.render_retrying(since, dragging, events);
+        // A frame published shows no longer the detail's that memory was freed from, nor
+        // owes its render.
+        if let (Ok(Some(_)), Some(open)) = (&rendered, &mut self.open) {
+            open.viewport.freed_detail = None;
+            open.viewport.freed_pending = false;
+        }
         if let (Some((start, before)), Ok(Some(frame))) = (timed, &rendered) {
             let submissions = Submissions::so_far().since(before);
             let line = frame_line(start.elapsed(), &frame.timings, submissions);
@@ -517,17 +532,27 @@ impl Engine {
                 )
             })
             .flatten();
-        let pipeline = match open.viewport.pipeline.take() {
-            Some(pipeline) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
-            // The photo's first, taking the kernels earlier photos compiled; the session
-            // keeps its own, so a build that fails loses none of them.
-            None => {
-                let kernels = self.kernels.clone();
-                let built = Pipeline::with_kernels(&self.gpu, plan, input, kernels);
-                let pipeline = pollster::block_on(built)?;
+        let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
+            (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
+            (None, trimmed) => {
+                let pipeline = match trimmed {
+                    // After memory was freed, from what it kept: its kernels and the raw
+                    // stage's output (decision 122).
+                    Some(trimmed) => {
+                        let built = Pipeline::from_trimmed(&self.gpu, plan, input, trimmed);
+                        pollster::block_on(built)?
+                    }
+                    // The photo's first, taking the kernels earlier photos compiled; the
+                    // session keeps its own, so a build that fails loses none of them.
+                    None => {
+                        let kernels = self.kernels.clone();
+                        let built = Pipeline::with_kernels(&self.gpu, plan, input, kernels);
+                        pollster::block_on(built)?
+                    }
+                };
                 #[cfg(test)]
                 {
-                    self.seams.compiled += pipeline.kernels() - self.kernels.len();
+                    self.seams.compiled += pipeline.compiled();
                 }
                 pipeline
             }

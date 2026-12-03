@@ -273,6 +273,7 @@ pub(super) fn every_command() -> Vec<Command> {
             hidden: true,
         },
         Command::RetrySave,
+        Command::FreeMemory,
         Command::Scopes(Some(Graphs {
             histogram: true,
             waveform: false,
@@ -417,7 +418,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 40;
+pub(super) const COMMAND_VARIANTS: usize = 41;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -463,6 +464,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::RenameCopy { .. } => 37,
         Command::ApplyEdit { .. } => 38,
         Command::Enable { .. } => 39,
+        Command::FreeMemory => 40,
         Command::Test(_) => return None,
     })
 }
@@ -2029,6 +2031,7 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (Command::RetrySave, Access::EditOpenPhoto),
+        (Command::FreeMemory, Access::Person),
         (Command::Scopes(None), Access::Person),
         (
             Command::Picker(PickerCommand::On {

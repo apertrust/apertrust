@@ -33,6 +33,7 @@ mod kernels;
 mod plan;
 mod regions;
 mod still;
+mod trim;
 
 pub(crate) use builder::bound_scratch;
 use builder::{AtSize, Planning, build, resample_place};
@@ -65,6 +66,7 @@ pub(crate) use regions::{
 #[cfg(test)]
 pub(crate) use still::{EDITING_QUIET, TEST_BAND_BYTES};
 pub(crate) use still::{LastChange, Sources, Still, StillError};
+pub(crate) use trim::Trimmed;
 
 use std::ops::Range;
 use std::time::Instant;
@@ -186,6 +188,49 @@ impl Kept {
     }
 }
 
+/// Whether `old` and `plan` are plans of the same photo, as `Plan::same_shape` asks: the
+/// pass header carries its size, so only then does a buffer move from one to the other.
+fn same_image(old: &Plan, plan: &Plan) -> bool {
+    (old.image.width, old.image.height, &old.image.camera)
+        == (plan.image.width, plan.image.height, &plan.image.camera)
+}
+
+/// What `plan`'s cache points take of `old`'s, out of `work`, `old`'s working buffers,
+/// whose cache points hold the keys `held` (decision 28): each cache point of `plan` whose
+/// key one of `old`'s holds gets that buffer, where both are the same photo's and the
+/// buffer is exactly the size `plan` makes for it. Per working buffer of `plan`, the buffer
+/// it takes over, and per cache point of `plan`, the key it holds already.
+fn cache_points(
+    old: &Plan,
+    held: &[Option<u64>],
+    work: &mut [Option<GpuImage>],
+    plan: &Plan,
+) -> (Vec<Option<GpuImage>>, Vec<Option<u64>>) {
+    let mut kept: Vec<Option<GpuImage>> = plan.work.iter().map(|_| None).collect();
+    let mut kept_held = vec![None; plan.cached.len()];
+    let same_image = same_image(old, plan);
+    for (kept_key, &op) in kept_held.iter_mut().zip(&plan.cached) {
+        let new = &plan.operations[op];
+        let (true, Buffer::Work(to)) = (same_image, new.output) else {
+            continue;
+        };
+        let from = old
+            .cached
+            .iter()
+            .zip(held)
+            .find(|&(_, &key)| key == Some(new.key))
+            .map(|(&c, _)| old.operations[c].output);
+        let Some(Buffer::Work(from)) = from else {
+            continue;
+        };
+        if let Some(image) = work[from].take_if(|image| image.sized_for(&plan.work[to])) {
+            kept[to] = Some(image);
+            *kept_key = Some(new.key);
+        }
+    }
+    (kept, kept_held)
+}
+
 /// Scratch buffers an export holds across its tiles and rounds (decision 15), or a detail
 /// across its renders (decision 99): an operation's, by its ID, in its own order, which
 /// every pipeline that runs it binds in place of its own; `None` where it makes its own.
@@ -239,6 +284,9 @@ pub struct Pipeline {
     /// For a test: the submit gate's turns the last render's chunks took.
     #[cfg(test)]
     turns: Vec<u64>,
+    /// For a test: how many kernels it compiled as it was built, those it was given apart.
+    #[cfg(test)]
+    compiled: usize,
 }
 
 /// A pipeline's work and scratch buffers that it made and no render has used yet.
@@ -654,6 +702,8 @@ impl Pipeline {
             hold: None,
             #[cfg(test)]
             turns: Vec::new(),
+            #[cfg(test)]
+            compiled: kernels.compiled.len() - had,
             plan,
             input,
             work,
@@ -705,32 +755,12 @@ impl Pipeline {
                 hold: _,
             #[cfg(test)]
                 turns: _,
+            #[cfg(test)]
+                compiled: _,
         } = self;
         let mut work: Vec<Option<GpuImage>> = work.into_iter().map(Some).collect();
-        let mut kept: Vec<Option<GpuImage>> = plan.work.iter().map(|_| None).collect();
-        let mut kept_held = vec![None; plan.cached.len()];
-        // The same photo, as `Plan::same_shape` asks: the pass header carries its size.
-        let same_image = (old.image.width, old.image.height, &old.image.camera)
-            == (plan.image.width, plan.image.height, &plan.image.camera);
-        for (kept_key, &op) in kept_held.iter_mut().zip(&plan.cached) {
-            let new = &plan.operations[op];
-            let (true, Buffer::Work(to)) = (same_image, new.output) else {
-                continue;
-            };
-            let from = old
-                .cached
-                .iter()
-                .zip(&held)
-                .find(|&(_, &key)| key == Some(new.key))
-                .map(|(&c, _)| old.operations[c].output);
-            let Some(Buffer::Work(from)) = from else {
-                continue;
-            };
-            if let Some(image) = work[from].take_if(|image| image.sized_for(&plan.work[to])) {
-                kept[to] = Some(image);
-                *kept_key = Some(new.key);
-            }
-        }
+        let (mut kept, kept_held) = cache_points(&old, &held, &mut work, plan);
+        let same_image = same_image(&old, plan);
         // The edit cache, at the same size, still holding the input of the operation
         // whose input in the new plan has the key it held.
         let edit = edit
@@ -1891,6 +1921,13 @@ impl Pipeline {
     /// before it over the same input included.
     pub fn kernels(&self) -> usize {
         self.kernels.compiled.len()
+    }
+
+    /// For a test: how many kernel entry points it compiled as it was built, those it was
+    /// given apart.
+    #[cfg(test)]
+    pub(crate) fn compiled(&self) -> usize {
+        self.compiled
     }
 
     /// Runs a derivative entry point of the plan's last operation, `<kernel>_backward` or
