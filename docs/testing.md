@@ -67,6 +67,13 @@ Decision 115, built with its step 115.5 (`apertrust-golden pipeline --off TOOL`)
 
 Measured on Linux against darktable-cli at the reference release. Of nine other samples tried for Highlight reconstruction, only the DC-S5M2's clips where the module acts.
 
+## On another GPU or a device
+
+darktable-cli does not run on a tablet, so a GPU the golden harness cannot run beside is checked against one it can: the same build's exports of the same raws on both, held to the whole pipeline's bar, a mean ΔE2000 of at most 0.01 and at most 0.01% of pixels over 2.3. The first was the Adreno 750 against the RTX 5060 ([engine.md](engine.md#a-tablets-gpu)).
+
+1. On each, export the 27 raws `pipeline` passes as 16-bit PNGs with their defaults, no edit beside them: `apertrust-cli --conf export.png.bit_depth=16 --conf export.disk.on_conflict=overwrite export RAW -o NAME.png`, overwriting so a second run does not write `NAME_01.png` beside the first. On an Android device `tools/android-cli.sh` builds the CLI, pushes it and the raws (`--raw`) to `/data/local/tmp/apertrust` and runs it there ([crates.md](crates.md#android-the-cli-on-a-device)); `adb pull` brings the PNGs back.
+2. Compare each pair: `apertrust-golden compare THEIRS.png OURS.png [--heatmap diff.png]`. Two PNGs are read as `export` writes them, 16 bits in sRGB, and judged by the whole pipeline's bar, PASS or FAIL with the mean, p99, largest difference and the share over 2.3.
+
 ## Departures from darktable
 
 Decision 63, a rule of the migration. After it, a processing change is a baseline change, and no darktable behaviour is kept behind a harness setting.

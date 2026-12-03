@@ -2,9 +2,10 @@ name: CI
 
 # Three layers (decision 70). Every pull request and push to main: pre-commit's checks
 # (.pre-commit-config.yaml, CONTRIBUTING.md's Checks), which take in the formatting, the
-# repository's checks, cargo-deny and clippy for Linux, Windows and macOS, and the tests
-# on Linux and macOS. nightly-tests.yml runs the tests on Linux and macOS every night, and
-# a pull request labelled `full-ci` runs everything even when it changes only docs.
+# repository's checks, cargo-deny and clippy for Linux, Windows, macOS and Android, and
+# the tests on Linux and macOS. nightly-tests.yml runs the tests on Linux and macOS every
+# night, and a pull request labelled `full-ci` runs everything even when it changes only
+# docs.
 # Windows' tests are off for now: on WARP they ran past two hours. A pull request that
 # changes only the documentation in .github/docs-only-paths.txt skips pre-commit's long
 # checks and the tests: they report as skipped, so the workflow still ends.
@@ -29,11 +30,12 @@ env:
 
 jobs:
   # Every check of .pre-commit-config.yaml, on every file: the quick ones always, the long
-  # ones, clippy for Linux, Windows and macOS (tools/clippy.sh --all) and the API docs,
-  # when the code's checks run. Clippy compiles Windows' and macOS's code and tests here,
-  # never linking, so they need no runner of their own. A build script is compiled for
-  # this runner, so crates/app/build.rs chooses its Windows part with cfg!(), not
-  # #[cfg], and clippy checks it here; it first runs, with rc.exe, in the nightly packages.
+  # ones, clippy for Linux, Windows, macOS and Android (tools/clippy.sh --all) and the API
+  # docs, when the code's checks run. Clippy compiles Windows', macOS's and Android's code
+  # and tests here, never linking, so they need no runner of their own, and Android no
+  # NDK. A build script is compiled for this runner, so crates/app/build.rs chooses its
+  # Windows part with cfg!(), not #[cfg], and clippy checks it here; it first runs, with
+  # rc.exe, in the nightly packages.
   pre-commit:
     name: pre-commit
     needs: platforms
@@ -57,8 +59,9 @@ jobs:
         env:
           SKIP: ${{ needs.platforms.outputs.code != 'true' && 'clippy,api-docs' || '' }}
         run: pre-commit run --hook-stage manual --all-files --show-diff-on-failure
-      # The disk left, failed or not: clippy's three builds and the caches take under
-      # 10 GB, on a runner that has had far more free, so nothing is cleared first.
+      # The disk left, failed or not: clippy's four builds and the caches take under
+      # 12 GB, Android's about 2 GB of it, on a runner that has had far more free, so
+      # nothing is cleared first.
       - name: Disk space
         if: always()
         run: df -h /

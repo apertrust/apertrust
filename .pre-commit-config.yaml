@@ -174,7 +174,7 @@ repos:
         pass_filenames: false
 
       # The long checks, in the manual stage.
-      # Linux, Windows and macOS, the platforms CI checks; tools/clippy.sh says how.
+      # Linux, Windows, macOS and Android, the platforms CI checks; tools/clippy.sh says how.
       - id: clippy
         name: cargo clippy
         entry: tools/clippy.sh --all

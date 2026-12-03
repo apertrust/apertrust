@@ -215,11 +215,13 @@ enum Command {
         #[arg(long = "add", value_name = "CASE")]
         adds: Vec<String>,
     },
-    /// Compare an image against an expected one and report CIEDE2000.
+    /// Compare an image against an expected one and report CIEDE2000: two PFMs in linear
+    /// Rec2020 against a case's tolerance, or two 16-bit sRGB PNGs, as `apertrust-cli
+    /// export` writes them with `export.png.bit_depth=16`, against the whole pipeline's bar.
     Compare {
         expected: PathBuf,
         actual: PathBuf,
-        /// Use this case's tolerance instead of darktable's default.
+        /// Use this case's tolerance instead of darktable's default; PFMs only.
         #[arg(long)]
         case: Option<String>,
         /// Write a difference heatmap PNG here.
@@ -374,6 +376,12 @@ fn main() -> Result<ExitCode> {
             case,
             heatmap,
         } => {
+            if is_png(&expected) && is_png(&actual) {
+                if case.is_some() {
+                    bail!("--case is for PFMs: two PNGs are held to the whole pipeline's bar");
+                }
+                return compare_exports(&expected, &actual, heatmap.as_deref());
+            }
             let tolerance = match case {
                 Some(name) => find(&name)?.tolerance,
                 None => Tolerance::DARKTABLE,
@@ -1355,6 +1363,12 @@ const PNG16: &str = "plugins/imageio/format/png/bpp=16";
 const PIPELINE_MEAN: f64 = 0.01;
 const PIPELINE_OVER: f64 = 1e-4;
 
+/// Whether a comparison meets the whole pipeline's bar: its mean within [`PIPELINE_MEAN`]
+/// and its share of pixels over 2.3 within [`PIPELINE_OVER`].
+fn within_pipeline_bar(stats: &Stats, over: f64) -> bool {
+    stats.mean <= PIPELINE_MEAN && over <= PIPELINE_OVER
+}
+
 /// The default pipeline, what an empty edit renders, each operation with its defaults for
 /// the raw resolved, as `apertrust-cli export` renders a raw without an edit.
 fn all_defaults(image: &ImageContext) -> Result<Vec<Instance<'static>>> {
@@ -1835,7 +1849,7 @@ fn whole_pipeline(
 
         let (stats, over) = compared(&theirs, &ours, to_lab)?;
         // At a size the comparison is a measurement, with no bound yet (decision 56).
-        let passed = size.is_some() || (stats.mean <= PIPELINE_MEAN && over <= PIPELINE_OVER);
+        let passed = size.is_some() || within_pipeline_bar(&stats, over);
         let (width, height) = (ours.width, ours.height);
         Ok((
             passed,
@@ -1957,7 +1971,7 @@ fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
         let ours = export(&instances)?;
         let (stats, over) = compared(&theirs, &ours, to_lab)?;
         let pixels = (ours.width * ours.height).max(1);
-        let passed = stats.mean <= PIPELINE_MEAN && over <= PIPELINE_OVER;
+        let passed = within_pipeline_bar(&stats, over);
         // How far off moves Apertrust's own render, where both have the same size.
         let on = export(&defaults)?;
         let moved = if (on.width, on.height) == (ours.width, ours.height) {
@@ -2375,6 +2389,49 @@ fn summary(stats: &Stats, tolerance: Tolerance) -> String {
         tolerance.max,
         stats.over_max
     )
+}
+
+/// Whether `path` names a PNG, by its extension.
+fn is_png(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+}
+
+/// `compare` of two exports, 16-bit sRGB PNGs, as on two GPUs: CIEDE2000 in sRGB, held to
+/// the whole pipeline's bar, [`PIPELINE_MEAN`] and [`PIPELINE_OVER`] of pixels over 2.3.
+fn compare_exports(expected: &Path, actual: &Path, heatmap: Option<&Path>) -> Result<ExitCode> {
+    let expected = Image::read_png16(expected)?;
+    let (differences, stats) = delta_e::compare_with(
+        &expected,
+        &Image::read_png16(actual)?,
+        Tolerance::DARKTABLE,
+        delta_e::srgb_to_lab,
+    )?;
+    if let Some(path) = heatmap {
+        heatmap::write(
+            path,
+            expected.width,
+            expected.height,
+            &differences,
+            Tolerance::DARKTABLE,
+        )?;
+    }
+    let over = stats.over_max as f64 / (expected.width * expected.height) as f64;
+    let passed = within_pipeline_bar(&stats, over);
+    println!(
+        "{}: {}×{}, ΔE2000 mean {:.4} (≤ {PIPELINE_MEAN}), p99 {:.4}, max {:.4}, {:.4}% over {} \
+         (≤ {}%)",
+        if passed { "PASS" } else { "FAIL" },
+        expected.width,
+        expected.height,
+        stats.mean,
+        stats.p99,
+        stats.max,
+        over * 100.0,
+        Tolerance::DARKTABLE.max,
+        PIPELINE_OVER * 100.0
+    );
+    Ok(exit_code(passed))
 }
 
 /// Export destinations must be new, including sidecars, so aliases of the raw are safe.

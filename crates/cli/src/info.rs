@@ -189,6 +189,22 @@ pub(crate) async fn show_gpu(engine: engine::Options) -> Result<()> {
         "  Max storage buffer binding: {} MiB",
         limits.max_storage_buffer_binding_size / MIB
     );
+    println!(
+        "  Storage buffers per stage: {}, offset alignment {} bytes",
+        limits.max_storage_buffers_per_shader_stage, limits.min_storage_buffer_offset_alignment
+    );
+    println!(
+        "  Workgroup: {}×{}×{}, {} invocations, {} KiB of workgroup memory",
+        limits.max_compute_workgroup_size_x,
+        limits.max_compute_workgroup_size_y,
+        limits.max_compute_workgroup_size_z,
+        limits.max_compute_invocations_per_workgroup,
+        limits.max_compute_workgroup_storage_size / 1024
+    );
+    println!(
+        "  Workgroups per dimension: {}",
+        limits.max_compute_workgroups_per_dimension
+    );
     Ok(())
 }
 
