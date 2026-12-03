@@ -19,8 +19,8 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The lock a test holds while it makes a GPU instance, lists its adapters and opens a
-/// device, one process-wide for every crate's: the design system's `testing::harness`
-/// takes it. Tests run on
+/// device, one process-wide for every crate's: the engine's `GpuContext::new` and the
+/// design system's `testing::harness` take it, both in the app's tests. Tests run on
 /// several threads at once, and Vulkan's loader crashed where two threads made instances
 /// together, or where one listed a new instance's adapters, which unloads the drivers that
 /// found no device, while another called into the loader. A plain lock, holding nothing of

@@ -362,7 +362,7 @@ It writes and makes nothing and decodes no image; it reads the EXIF only for a p
 - From the `Open` until live, every command on the edit is refused, `SessionError::NotLive`. A job dropped from the stack before it ran is added again; one that ends early fails its open.
 - Compiled kernels are kept across photos (`pipeline::Kernels`, `Pipeline::with_kernels`, `Pipeline::into_kernels`).
 - Each stage's time from the `Open` is logged under `-d perf`.
-- `open::testing` gives tests synthetic raws, and `TestCommand::HoldDecode` holds a decode with the slot taken, through a `Hold` (`crate::testing`, the engine's tests' own, which every `Hold…` command takes). Behind the `testing` feature, `session::testing::start` starts a real session on such raws for the tests of the engine's clients, the app's through its dev-dependencies.
+- `open::testing` gives tests synthetic raws, and `TestCommand::HoldDecode` holds a decode with the slot taken, through a `Hold` (`crate::testing`, the engine's tests' own, which every `Hold…` command takes). Behind the `testing` feature, `session::testing::start` starts a real session on such raws for the tests of the engine's clients, the app's through its dev-dependencies. The engine's tests, its integration tests through its dev-dependency on itself with `testing`, and through `testing` its clients', the app's and the golden harness's, make their GPU contexts and list adapters (`gpu::listed`) one at a time, under `apertrust_base::testing::gpu_lock`, which the design system's harness takes too, their instances without wgpu's debug labels (`GpuContext::new`, `gpu::instance_descriptor`): Vulkan's loader crashed where tests made instances on several threads at once, or listed a new one's adapters, which unloads the drivers that found no device, while another named an object.
 
 ### Events
 
@@ -1432,7 +1432,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
-| `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the design system's `testing`, for tests alone |
+| `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
 ### Logging

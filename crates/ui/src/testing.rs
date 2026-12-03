@@ -59,8 +59,8 @@ fn renderer() -> WgpuTestRenderer {
 
 /// The device egui_kittest would open, on the adapter it would choose, with wgpu's debug
 /// labels off, as `WGPU_DEBUG=0` turns them off; validation stays as the build has it.
-/// Opened under `apertrust_base::testing::gpu_lock`, the tests' one lock for making a GPU
-/// instance and device.
+/// Opened under `apertrust_base::testing::gpu_lock`, which the engine's test contexts
+/// take too, so that none in the same binary, the app's, makes its instance alongside.
 fn open() -> RenderState {
     let _gpu = apertrust_base::testing::gpu_lock();
     let mut setup = egui_kittest::wgpu::default_wgpu_setup();

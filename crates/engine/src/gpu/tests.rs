@@ -230,6 +230,7 @@ fn a_waiting_thread_enters_after_the_hold_under_way_however_soon_it_is_held_agai
 #[test]
 fn a_window_takes_the_adapter_wgpu_would() {
     use wgpu::PowerPreference;
+    let _gpu = apertrust_base::testing::gpu_lock();
     let instance = instance(&GpuOptions::default());
     let all = pollster::block_on(adapters(&instance));
     for preference in [
@@ -294,7 +295,10 @@ fn adapters_are_ranked_as_wgpu_ranks_them() {
 /// own device and in a window's.
 #[test]
 fn an_adapter_is_found_by_name_and_a_setting_that_names_none_falls_back() {
-    let all = pollster::block_on(adapters(&instance(&GpuOptions::default())));
+    let all = {
+        let _gpu = apertrust_base::testing::gpu_lock();
+        pollster::block_on(adapters(&instance(&GpuOptions::default())))
+    };
     let first = all.first().expect("a GPU adapter, hardware or software");
     let info = first.get_info();
     // Its name in other case.

@@ -38,15 +38,21 @@ tracing.workspace = true
 wgpu.workspace = true
 
 [features]
-# A session whose raws are the tools crate's synthetic photo (`session::testing`), for the
-# tests of the engine's clients: the app's, through its dev-dependencies.
-testing = ["apertrust-tools/testing"]
+# A session whose raws are the tools crate's synthetic photo (`session::testing`), and GPU
+# contexts made one at a time, under the base crate's `testing::gpu_lock`, their instances
+# without wgpu's debug labels (`GpuContext::new`), for the engine's own tests, through
+# its dev-dependency on itself, and its clients': the app's and the golden harness's,
+# through their dev-dependencies.
+testing = ["apertrust-tools/testing", "apertrust-base/testing"]
 
 [build-dependencies]
 # The settings generator, which writes the engine's statics from the schema (decision 43).
 apertrust-base = { workspace = true, features = ["codegen"] }
 
 [dev-dependencies]
+# Itself with `testing`, so that its integration tests, `tests/`, make their GPU contexts
+# as its unit tests do.
+apertrust-engine = { workspace = true, features = ["testing"] }
 naga.workspace = true
 # Its `testing::Sample` tool, for the session's and the edit's tests.
 apertrust-operations.workspace = true
