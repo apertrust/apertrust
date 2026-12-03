@@ -132,7 +132,7 @@ fn skipped_said(
 }
 
 /// The batch notice's layer over the photo, which Tab reaches as the window's own
-/// (`actions::dispatch::window_layer`).
+/// (`actions::focus::window_layer`).
 pub fn layer() -> egui::LayerId {
     egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("batch notice"))
 }

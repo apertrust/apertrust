@@ -55,14 +55,14 @@
 //! [`Modifiers::COMMAND`]: eframe::egui::Modifiers::COMMAND
 
 mod dispatch;
+mod focus;
 mod intern;
 mod keymap;
 mod registry;
 mod shortcut;
 
-pub use dispatch::{
-    Focus, field_keys, focusable, next_region, next_widget, read, read_from_dialog, tab,
-};
+pub use dispatch::{Focus, field_keys, read, read_from_dialog};
+pub use focus::{focusable, next_region, next_widget, tab};
 pub use intern::intern;
 pub use keymap::{Bound, Keymap};
 pub(crate) use registry::declared;

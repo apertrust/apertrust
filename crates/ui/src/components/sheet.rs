@@ -80,7 +80,8 @@ use super::plate::{Plate, Touch, paint_focus, paint_plate};
 use super::tools_panel::{restore, scroll_area};
 use super::{
     Button, ButtonOrder, CellCheck, CellPicture, CheckGesture, GridCell, IconButton, PanelEdge,
-    PanelEdgeAction, ThumbnailSize, ToolButton, ViewerBar, middle_cut, pull_down, truncated,
+    PanelEdgeAction, ThumbnailSize, ToolButton, ViewerBar, focus_tab, middle_cut, pull_down,
+    truncated,
 };
 use crate::popup::{self, Item};
 use crate::{Icon, Theme, access_key, fonts, theme, tr};
@@ -1035,15 +1036,7 @@ impl Keys {
         }
         // Tab and Shift+Tab stay inside the sheet: past its last stop to its first, and
         // back.
-        let tab = ui.input(|i| {
-            if i.key_pressed(Key::Tab) && i.modifiers.is_none() {
-                Some(true)
-            } else if i.key_pressed(Key::Tab) && i.modifiers.shift_only() {
-                Some(false)
-            } else {
-                None
-            }
-        });
+        let tab = ui.input(|i| i.events.iter().find_map(focus_tab));
         if let Some(forward) = tab
             && let (Some(first), Some(end)) = (widgets.first(), widgets.last())
         {

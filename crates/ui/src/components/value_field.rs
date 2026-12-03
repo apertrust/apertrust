@@ -44,7 +44,7 @@ use egui::{
     TextEdit, Ui, UiBuilder, vec2,
 };
 
-use super::{FieldLook, field_inset, keep_keys};
+use super::{FieldLook, field_inset, focus_tab, keep_keys};
 use crate::{Theme, Translator, theme, translator};
 
 pub struct ValueField<'a> {
@@ -444,10 +444,7 @@ fn number_event(event: &mut Event, separator: char) -> bool {
 /// with or without Shift, as egui's memory reads it: keys, text, pastes and composing. The
 /// rest stays where it is.
 fn keys_after_tab(events: &mut Vec<Event>) -> Vec<Event> {
-    let tab = events.iter().position(|event| {
-        matches!(event, Event::Key { key: Key::Tab, pressed: true, modifiers, .. }
-            if !modifiers.any() || modifiers.shift_only())
-    });
+    let tab = events.iter().position(|event| focus_tab(event).is_some());
     let Some(tab) = tab else {
         return Vec::new();
     };

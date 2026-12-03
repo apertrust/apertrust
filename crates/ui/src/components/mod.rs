@@ -373,6 +373,22 @@ pub fn keep_keys(ctx: &egui::Context, id: egui::Id, filter: egui::EventFilter) {
     }
 }
 
+/// Whether `event` is a press of Tab that moves the focus, and which way: forward for a
+/// plain Tab, back for Shift+Tab; none for any other event, Tab with Alt or Ctrl among
+/// them, Cmd on the Mac, where Ctrl+Shift+Tab goes back as Shift+Tab does, as egui's own
+/// move does.
+pub fn focus_tab(event: &egui::Event) -> Option<bool> {
+    match event {
+        egui::Event::Key {
+            key: Key::Tab,
+            pressed: true,
+            modifiers,
+            ..
+        } if modifiers.is_none() || modifiers.shift_only() => Some(!modifiers.shift),
+        _ => None,
+    }
+}
+
 /// `text` on one line at most `width` wide, cut at its end with … when longer.
 pub fn truncated(text: &str, font: FontId, width: f32, colour: Color32) -> LayoutJob {
     let mut job = LayoutJob::simple_singleline(text.to_owned(), font, colour);
