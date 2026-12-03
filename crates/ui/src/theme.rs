@@ -594,6 +594,10 @@ pub struct Sizes {
     /// section stops at two thirds of the body's height instead: ten one-line rows
     /// (`panel_line`).
     pub section_list: f32,
+    /// The grip a bottom sheet's handle draws, `grip_width` × `grip_height`, fully rounded,
+    /// centred in the handle's strip ([`SheetHandle`](crate::components::SheetHandle)).
+    pub grip_width: f32,
+    pub grip_height: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

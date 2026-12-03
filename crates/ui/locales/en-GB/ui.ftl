@@ -105,6 +105,12 @@ panel-tab-options = Tab options
 panel-show-tab-names = Show tab names
 panel-customise-tabs = Customise tabs…
 tools-panel-width = Tools panel width
+# The Tools panel as a bottom sheet in Touch mode's portrait: its handle's name, and the
+# heights it rests at, which screen readers hear as the handle's value.
+tools-panel-height = Tools panel height
+bottom-sheet-collapsed = Collapsed
+bottom-sheet-half = Half height
+bottom-sheet-full = Full height
 # The Tools panel's ⋮: its submenu of where the panel goes, after Workspace.
 tools-panel-position = Position
 

@@ -78,6 +78,10 @@ panel-tab-options = Параметри вкладок
 panel-show-tab-names = Показувати назви вкладок
 panel-customise-tabs = Налаштувати вкладки…
 tools-panel-width = Ширина панелі інструментів
+tools-panel-height = Висота панелі інструментів
+bottom-sheet-collapsed = Згорнуто
+bottom-sheet-half = Половина висоти
+bottom-sheet-full = Повна висота
 tools-panel-position = Розташування
 
 ## Кнопки в заголовку розділу; $section — назва розділу

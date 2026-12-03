@@ -74,6 +74,13 @@ impl Mode {
     pub fn names_always_shown(self) -> bool {
         self == Mode::Touch
     }
+
+    /// Whether the Tools panel is a bottom sheet under the photo in a window `window`
+    /// points large, in place of a panel at its side: in Touch mode, with the window taller
+    /// than wide, portrait.
+    pub fn sheet(self, window: egui::Vec2) -> bool {
+        self == Mode::Touch && window.y > window.x
+    }
 }
 
 /// Makes `mode` the one every component asks, and the theme's sizes its own
@@ -125,6 +132,17 @@ mod tests {
         assert!(Mode::Touch.names_shown(true));
         assert!(!Mode::Standard.names_shown(false));
         assert!(Mode::Standard.names_shown(true));
+    }
+
+    /// The Tools panel is a bottom sheet in Touch mode in a portrait window alone: never in
+    /// Standard, nor in a landscape or square window.
+    #[test]
+    fn the_tools_panel_is_a_sheet_in_touch_mode_s_portrait() {
+        let (portrait, landscape) = (egui::vec2(800.0, 1200.0), egui::vec2(1200.0, 800.0));
+        assert!(Mode::Touch.sheet(portrait));
+        assert!(!Mode::Touch.sheet(landscape));
+        assert!(!Mode::Touch.sheet(egui::vec2(900.0, 900.0)));
+        assert!(!Mode::Standard.sheet(portrait));
     }
 
     /// The context holds the mode set, Standard before any.
