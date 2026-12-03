@@ -1019,6 +1019,7 @@ setting-import-window-label = Otwieraj Import
 setting-import-window-help = W osobnym oknie: Import otwiera się w oknie, którego rozmiar można zmieniać i które można przesuwać, także na inny monitor. W głównym oknie: Import wypełnia główne okno pod paskiem narzędzi, nad przyciemnionym widokiem. Gdy nic nie jest otwarte, Import zawsze otwiera się w osobnym oknie. W trybie dotykowym Import zawsze otwiera się w głównym oknie.
 setting-import-window-option-separate = W osobnym oknie
 setting-import-window-option-inside = W głównym oknie
+setting-import-window-touch = W trybie dotykowym Import zawsze otwiera się w głównym oknie.
 setting-browser-square-thumbnails-label = Kwadratowe miniatury
 setting-library-raw-thumbnails-from-label = Miniatury z pliku raw od rozmiaru
 setting-library-raw-thumbnails-from-help = Dla zdjęć bez zmian: miniatury większe niż ten rozmiar są renderowane z pliku raw w { app-name }, zamiast osadzonego JPEG z aparatu. Wolniej. Zdjęcia ze zmianami lub pokazane w { app-name } przez co najmniej 300 ms zawsze pokazują render { app-name }.

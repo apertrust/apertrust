@@ -216,7 +216,8 @@ fn open_import_from_settings_reaches_the_file_and_the_next_import() {
     harness.run();
     // How the next Import opens (`App::open_task`).
     let opens = |harness: &Harness<'_, Kept>| {
-        task::presentation(harness.state().shell.import.opens, false, false)
+        let shell = &harness.state().shell;
+        task::presentation(shell.import.opens, shell.mode, false)
     };
     assert_eq!(opens(&harness), task::Presentation::Window);
     let inside = settings_dialog::Change::Set("import.window", "inside".into());

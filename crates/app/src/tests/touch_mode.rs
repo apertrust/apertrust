@@ -14,10 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Touch mode (decision 94): the Interface setting, View › Touch Mode, and the mode the
-//! components ask.
+//! Touch mode (decision 94): the Interface setting, View › Touch Mode, the mode the
+//! components ask, and Import inside the main window in Touch mode (decision 114).
 
 use apertrust_ui::Mode;
+use apertrust_ui::components::ImportWindow;
 
 use super::*;
 use crate::settings::registry::INTERFACE_MODE;
@@ -81,4 +82,46 @@ fn the_app_starts_in_the_mode_settings_give() {
     let harness = bench_with(OperatingSystem::Nix, &settings);
     assert_eq!(apertrust_ui::mode(&harness.ctx), Mode::Touch);
     assert_eq!(harness.state().shell.mode, Mode::Touch);
+}
+
+/// Decision 114: in Touch mode Import opens inside the main window whatever Open Import
+/// says, and in its own window again once View › Touch Mode turns it off.
+#[test]
+fn in_touch_mode_import_opens_inside_the_main_window() {
+    for touch in [true, false] {
+        let mut harness = bench(OperatingSystem::Nix);
+        if touch {
+            press_action(&mut harness, ActionId::TOUCH_MODE);
+        }
+        assert_eq!(harness.state().shell.import.opens, ImportWindow::Separate);
+        press_action(&mut harness, ActionId::IMPORT);
+        harness.run();
+        assert_eq!(harness.state().shell.inside.is_some(), touch, "{touch}");
+        let hosted = harness.state().host.0.borrow();
+        let window = hosted.dialog.as_ref().map(|dialog| dialog.id());
+        assert_eq!(window, (!touch).then_some("import"), "{touch}");
+    }
+}
+
+/// Decision 94: once View › Touch Mode turns Touch mode on, Settings › Import's Open
+/// Import is drawn disabled, its tooltip saying why; in Standard it can be changed.
+#[test]
+fn in_touch_mode_settings_draws_open_import_disabled_saying_why() {
+    let why = "Touch mode always opens Import inside the main window.";
+    for touch in [false, true] {
+        let host = FakeHost::on(OperatingSystem::Mac);
+        let mut harness = dialogged(host.clone());
+        if touch {
+            press_action(&mut harness, ActionId::TOUCH_MODE);
+        }
+        press_action(&mut harness, ActionId::SETTINGS);
+        let mut window = host.draw(OperatingSystem::Mac);
+        window.get_by_role_and_label(Role::Tab, "Import").click();
+        window.run();
+        let combo = window.get_by_role_and_label(Role::ComboBox, "Open Import");
+        assert_eq!(combo.accesskit_node().is_disabled(), touch, "{touch}");
+        let label = window.get_by_role_and_label(Role::Label, "Open Import");
+        let said = label.accesskit_node().description();
+        assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
+    }
 }

@@ -1291,6 +1291,8 @@ setting-import-window-label = Open Import
 setting-import-window-help = In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. With nothing open, Import always opens in a separate window. In Touch mode, Import always opens inside the main window.
 setting-import-window-option-separate = In a separate window
 setting-import-window-option-inside = Inside the main window
+# Open Import's tooltip while it is disabled, in Touch mode (decision 94).
+setting-import-window-touch = Touch mode always opens Import inside the main window.
 setting-browser-square-thumbnails-label = Square thumbnails
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an

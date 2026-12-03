@@ -50,10 +50,9 @@ impl App {
             }
             Ask::ExportAgain => self.export_again(ctx),
             Ask::Task(content) => {
-                // Touch mode, once built, always opens it inside; the start window never
-                // does.
-                let chosen = self.shell.import.opens;
-                let presentation = task::presentation(chosen, false, self.start.shown);
+                // Touch mode always opens it inside; the start window never does.
+                let (chosen, mode) = (self.shell.import.opens, self.shell.mode);
+                let presentation = task::presentation(chosen, mode, self.start.shown);
                 self.open_task(content, presentation, ctx);
             }
             Ask::Step(next) => {
