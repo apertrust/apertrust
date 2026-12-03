@@ -505,8 +505,8 @@ impl Notice {
         let why = held.then(|| words.text_with("start-failed-overridden", Some(&args)));
         let buttons = self.buttons(&words, ctx.os());
         let mut pressed = None;
-        egui::Area::new(egui::Id::unique("start notice"))
-            .order(egui::Order::Foreground)
+        egui::Area::new(notice_layer().id)
+            .order(notice_layer().order)
             .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top + t.spacing.l))
             .show(ctx, |ui| {
                 egui::Frame::NONE
@@ -553,6 +553,12 @@ impl Notice {
 
 /// The notice's widest, in points.
 const WIDTH: f32 = 480.0;
+
+/// The start notice's layer over the main window, which Tab reaches as the window's own
+/// (`actions::dispatch::window_layer`).
+pub fn notice_layer() -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("start notice"))
+}
 
 /// A paint callback that draws nothing and sets its flag as egui's renderer runs it, which
 /// it does only in a render pass into the window's surface texture, once it has one (or a

@@ -192,11 +192,13 @@ impl<'a> ValueField<'a> {
         }
         let whole = self.written(&tr);
         let separator = tr.decimal_separator();
-        // egui moves the focus a Tab gives as its widgets take their turn, after egui's
-        // field has taken the frame's keys: what is typed after a Tab in the frame it is
-        // pressed in would go to the field it leaves, and the field it reaches would not
-        // see it. So the field it leaves keeps those keys from its own field and passes
-        // them on to the one that next starts a pass with the focus (`carry`).
+        // A Tab moves the focus after egui's field has taken the frame's keys: egui's own,
+        // as in a dialog or a sheet, as its widgets take their turn; a window's that moves
+        // it itself, after its panels, so the field it reaches has the focus from the next
+        // pass. Either way what is typed after a Tab in the frame it is pressed in would go
+        // to the field it leaves, and the field it reaches would not see it. So the field
+        // it leaves keeps those keys from its own field and passes them on to the one that
+        // next starts a pass with the focus (`carry`).
         let after_tab = if focused {
             ui.input_mut(|i| keys_after_tab(&mut i.events))
         } else {
@@ -224,10 +226,11 @@ impl<'a> ValueField<'a> {
             });
         }
         let draft = ui.data(|d| d.get_temp::<String>(draft_id));
-        // Focus arriving with nothing typed yet, by Shift+Tab, a screen reader or from a
-        // slider's value, selects the number, so a character typed in the same frame
-        // replaces it; a click places the caret instead, since egui's field takes the
-        // click after this. Tab's focus arrives later, below.
+        // Focus arriving with nothing typed yet, by Shift+Tab, a Tab a window moves itself,
+        // a screen reader or from a slider's value, selects the number, so a character
+        // typed in the same frame replaces it; a click places the caret instead, since
+        // egui's field takes the click after this. egui's own Tab gives the focus later,
+        // below.
         if focused && draft.is_none() {
             select_all(ui, self.id, &whole);
         }
@@ -309,9 +312,9 @@ impl<'a> ValueField<'a> {
             carry(ui.ctx(), self.id, &after_tab);
             ui.input_mut(|i| i.events.extend(after_tab));
         }
-        // Focus Tab gives arrives as egui's field takes its turn, after it has taken the
-        // frame's keys; it selects the number for the keys of the passes after, those
-        // carried to it among them. A click places the caret instead.
+        // Focus egui's own Tab gives arrives as egui's field takes its turn, after it has
+        // taken the frame's keys; it selects the number for the keys of the passes after,
+        // those carried to it among them. A click places the caret instead.
         if !focused && response.has_focus() && response.interact_pointer_pos().is_none() {
             select_all(ui, self.id, &text);
         }

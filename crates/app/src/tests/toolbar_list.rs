@@ -159,6 +159,25 @@ fn f6_lands_on_the_list_s_first_control_or_skips_an_empty_toolbar() {
     assert!(focused.top() >= bar.bottom(), "{focused:?} in {bar:?}");
 }
 
+/// With nothing focusable in the Toolbar, Tab and Shift+Tab pass over it as F6 does: from
+/// the viewer bar's first control back to the Browser's last, and on again.
+#[test]
+fn tab_skips_an_empty_toolbar() {
+    let folder = crate::testing::settings::Folder::new("toolbar-tab-empty");
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    show_toolbar(&mut harness, &folder, &[]);
+    harness.key_press(Key::F6);
+    harness.run();
+    assert_eq!(focused_name(&harness), "Proof margin");
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focused_name(&harness), "Browser width");
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(focused_name(&harness), "Proof margin");
+}
+
 /// The menu button is no item of the list (decision 92): a list without `menu-button`
 /// still draws it first on Linux, and F10 and Alt with an access key open the menus
 /// from it.

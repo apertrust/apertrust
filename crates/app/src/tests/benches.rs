@@ -1284,6 +1284,22 @@ pub(super) fn focused_name(harness: &Harness<'_, Bench>) -> String {
         .unwrap_or_default()
 }
 
+/// Whether the focus is on a widget inside the dialog named `name`, as screen readers
+/// meet it.
+pub(super) fn focus_in_dialog<S>(harness: &Harness<'_, S>, name: &str) -> bool {
+    let Some(focused) = harness.query_by(|node| node.is_focused()) else {
+        return false;
+    };
+    let mut at = Some(focused.accesskit_node());
+    while let Some(node) = at {
+        if node.role() == Role::Dialog && node.label().as_deref() == Some(name) {
+            return true;
+        }
+        at = node.parent();
+    }
+    false
+}
+
 /// The line `name` of an open menu, as screen readers read it: whether it is enabled,
 /// its keys and whether it is checked.
 pub(super) fn menu_line(

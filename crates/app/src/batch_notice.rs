@@ -131,6 +131,12 @@ fn skipped_said(
     words.text_with("batch-skipped", Some(&args))
 }
 
+/// The batch notice's layer over the photo, which Tab reaches as the window's own
+/// (`actions::dispatch::window_layer`).
+pub fn layer() -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("batch notice"))
+}
+
 /// A batch's notice over the photo, near the foot of `slot` (decision 109): what it did,
 /// `said`, a polite status to screen readers, and Undo where `undo`, in `words`; whether
 /// Undo was pressed.
@@ -144,10 +150,10 @@ pub fn show_batch_notice(
     let width = (slot.width() - 2.0 * t.spacing.xl).max(t.spacing.xl);
     let at = egui::pos2(slot.center().x, slot.bottom() - t.spacing.xl);
     let mut pressed = false;
-    egui::Area::new(ui.scope_id().with("batch notice"))
+    egui::Area::new(layer().id)
         .fixed_pos(at)
         .pivot(egui::Align2::CENTER_BOTTOM)
-        .order(egui::Order::Foreground)
+        .order(layer().order)
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
                 .fill(t.colors.raised)

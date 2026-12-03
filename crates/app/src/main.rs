@@ -1960,8 +1960,9 @@ impl eframe::App for App {
     /// 2. The zoom's view is flushed before the panels, before a panel's command can turn
     ///    the photo ([`ViewSync::flush`]).
     /// 3. The queued actions run after the panels are drawn, so a frame never draws
-    ///    half-updated state, and F6 moves among the regions this frame drew; the Tools
-    ///    panel's tab bar runs its own as it is drawn, before the Browser and the Viewer.
+    ///    half-updated state, and F6 and Tab move among the regions this frame drew; the
+    ///    Tools panel's tab bar runs its own as it is drawn, before the Browser and the
+    ///    Viewer.
     /// 4. The keys' actions run before the clicks' and the menus', which zoom about the
     ///    view's centre.
     /// 5. The dialog is asked at the frame's end ([`App::finish_frame`]).
@@ -2016,6 +2017,7 @@ impl eframe::App for App {
         let state = self.state(&ctx);
         self.shell.access_key(&ctx, &state);
         let keys = actions::read(&ctx, self.shell.bound(), &state);
+        let tab = actions::tab(&ctx, &state);
         self.shell.close_menu(&keys.pressed);
         // A pan or a zoom the last frame's actions made, before a panel's command can turn
         // the photo.
@@ -2148,8 +2150,8 @@ impl eframe::App for App {
         self.shell.about.show(&ctx);
         run.extend(self.shell.popups(&ctx));
 
-        // F6 goes through the regions in reading order, the photo after the viewer bar while
-        // it is zoomed past Fit.
+        // F6 and Tab go through the regions in reading order, the photo after the viewer
+        // bar while it is zoomed past Fit.
         let regions: Vec<egui::Rect> = [
             Some(toolbar.response.rect),
             Some(viewer_bar),
@@ -2160,6 +2162,9 @@ impl eframe::App for App {
         .into_iter()
         .flatten()
         .collect();
+        if let Some(forward) = tab {
+            self.shell.tab(&ctx, &regions, forward);
+        }
         // The keys first, which zoom about the pointer over the photo; then what was
         // clicked or chosen in a menu, which zooms about the view's centre.
         self.run_actions(keyed, &ctx, &regions);
@@ -2759,9 +2764,9 @@ fn photo_stop(
         return None;
     };
     let response = ui.interact(area, id, sense);
-    // Given the focus by F6 after the last frame, it had no filter yet as this frame's
-    // input was read, so an arrow in it would move egui's focus off the photo at the
-    // frame's end: that move is cancelled. Tab's moves are made by now.
+    // Given the focus by F6 or Tab after the last frame, it had no filter yet as this
+    // frame's input was read, so an arrow in it would move egui's focus off the photo at
+    // the frame's end: that move is cancelled.
     if response.has_focus() {
         ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
     }

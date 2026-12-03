@@ -1038,6 +1038,178 @@ fn f6_moves_the_focus_from_region_to_region() {
     assert!(["Import…", "Export…"].contains(&focused_name(&harness).as_str()));
 }
 
+/// The region `rect`'s centre is in, as F6 and Tab go through them: 0 the Toolbar, 1 the
+/// Viewer, its bar and the photo, 2 the Tools panel and 3 the Browser, told apart by the
+/// Toolbar's bottom and the panels' edges, the Browser a column at the window's left.
+fn region_in(harness: &Harness<'_, Bench>, rect: egui::Rect) -> usize {
+    let edge = |name| harness.get_by_label(name).rect().center().x;
+    let at = rect.center();
+    if at.y <= toolbar(harness).bottom() {
+        0
+    } else if at.x <= edge("Browser width") {
+        3
+    } else if at.x >= edge("Tools panel width") {
+        2
+    } else {
+        1
+    }
+}
+
+/// What has the focus at each press of Tab with `modifiers`, from the widget that has it
+/// round to it again.
+fn tab_round(
+    harness: &mut Harness<'_, Bench>,
+    modifiers: Modifiers,
+) -> Vec<(egui::Id, egui::Rect, String)> {
+    let start = focused(harness).expect("a widget with the focus");
+    let mut round = Vec::new();
+    for _ in 0..200 {
+        harness.key_press_modifiers(modifiers, Key::Tab);
+        harness.run();
+        let id = focused(harness).expect("a widget with the focus");
+        let rect = harness.get_by(|node| node.is_focused()).rect();
+        round.push((id, rect, focused_name(harness)));
+        if id == start {
+            return round;
+        }
+    }
+    panic!("Tab never came round: {round:?}");
+}
+
+/// Tab goes through the regions in F6's order (`docs/gui.md`, Keyboard and actions): from
+/// the Toolbar's last control to the viewer bar's first, from the viewer bar's last to
+/// the photo while it is zoomed past Fit, else to the Tools panel's first tab, from the
+/// Tools panel's last to the Browser's first and from the Browser's last round to the
+/// Toolbar's first, each region entered where F6 enters it. Shift+Tab goes the same way
+/// back.
+#[test]
+fn tab_goes_through_the_regions_as_f6_does() {
+    for zoomed in [false, true] {
+        let mut harness = bench(OperatingSystem::Windows);
+        harness.state().open_sized([6000, 4000]);
+        harness.run();
+        if zoomed {
+            let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+            harness.state_mut().shell.zoom.zoomed = hundred;
+            harness.run();
+        }
+        // From the Toolbar's first control, the menu button.
+        harness.key_press(Key::F6);
+        harness.run();
+        assert_eq!(focused_name(&harness), "Menu");
+        let forward = tab_round(&mut harness, Modifiers::NONE);
+        let regions: Vec<usize> = (forward.iter())
+            .map(|(_, rect, _)| region_in(&harness, *rect))
+            .collect();
+        // Each region once, in order, then the Toolbar's first again.
+        let (last, through) = regions.split_last().expect("a round");
+        let names: Vec<&str> = forward.iter().map(|(.., name)| name.as_str()).collect();
+        assert!(through.is_sorted(), "{zoomed}: {names:?}");
+        assert_eq!(*last, 0);
+        let entered: Vec<&str> = (forward.windows(2).zip(regions.windows(2)))
+            .filter(|(_, r)| r[0] != r[1])
+            .map(|(w, _)| w[1].2.as_str())
+            .collect();
+        assert_eq!(entered, ["Proof margin", "Photos", "Browser width", "Menu"]);
+        // The photo right after the viewer bar's last control while zoomed, and only then.
+        let photo = (forward.iter()).position(|(id, ..)| *id == zoom::photo_view_id());
+        let zoom_button = (forward.iter()).position(|(.., name)| name == "Zoom");
+        assert_eq!(photo, zoom_button.filter(|_| zoomed).map(|at| at + 1));
+        // Shift+Tab: the same round backwards.
+        let back = tab_round(&mut harness, Modifiers::SHIFT);
+        let ids = |round: &[(egui::Id, egui::Rect, String)]| -> Vec<egui::Id> {
+            round.iter().map(|(id, ..)| *id).collect()
+        };
+        let mut expected = ids(&forward);
+        let start = expected.pop().expect("the menu button");
+        expected.reverse();
+        expected.push(start);
+        assert_eq!(ids(&back), expected);
+    }
+}
+
+/// A control scrolled out of the Tools panel's list above it, under the Toolbar, is still
+/// the Tools panel's: Tab from the Toolbar's last control goes to the viewer bar's first.
+#[test]
+fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
+    let mut harness = bench(OperatingSystem::Windows);
+    for tool in ["temperature", "exposure", "agx", "colorbalancergb"] {
+        harness.state_mut().shell.set_section_open(tool, true);
+    }
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Exposure")
+        .hover();
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -270.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run_steps(8);
+    // White balance's header, scrolled out of sight, lies under the Toolbar.
+    let header = harness.get_by_role_and_label(Role::Button, "White balance");
+    assert!(toolbar(&harness).contains(header.rect().center()));
+    harness
+        .get_by_role_and_label(Role::Button, "Guides")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(focused_name(&harness), "Proof margin");
+}
+
+/// A notice over the window is the Viewer's, which Tab reaches after the viewer bar's
+/// controls and the photo, before the Tools panel's first tab: the batch notice's Undo,
+/// and the start notice's Close, drawn at the frame's end.
+#[test]
+fn tab_reaches_the_notices_over_the_window() {
+    for button in ["Undo", "Close"] {
+        let mut harness = bench(OperatingSystem::Windows);
+        harness.run();
+        if button == "Undo" {
+            let time = harness.ctx.input(|i| i.time);
+            let batch = Some(apertrust_engine::session::BatchId(1));
+            harness.state_mut().batch_notice =
+                Some(("Applied to 3 photos".to_owned(), batch, time));
+        } else {
+            harness.state_mut().notice = Some(recovery::Notice::AutomaticAgain);
+        }
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, "Zoom").focus();
+        harness.run();
+        let mut names = Vec::new();
+        for _ in 0..3 {
+            harness.key_press(Key::Tab);
+            harness.run();
+            names.push(focused_name(&harness));
+        }
+        assert_eq!(names[1..], [button, "Photos"], "{names:?}");
+    }
+}
+
+/// About keeps its own Tab, the window's regions resting under it: Tab and Shift+Tab stay
+/// inside it from its opening, with nothing focused, on.
+#[test]
+fn tab_stays_inside_about() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.about.open(&ctx);
+    harness.run();
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        for _ in 0..4 {
+            harness.key_press_modifiers(modifiers, Key::Tab);
+            harness.run();
+            assert!(
+                focus_in_dialog(&harness, "About Apertrust"),
+                "{modifiers:?}"
+            );
+        }
+    }
+}
+
 /// Presses and releases a key in a frame of its own, and says whether that frame asked
 /// to close the window.
 fn closes(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) -> bool {
