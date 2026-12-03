@@ -42,7 +42,7 @@
 //! alert, so the photo and the tools stay in use while it is open, the focus left to
 //! whatever has it, and given back to what last had it off the card where the card goes
 //! with the focus in it. Tab and F6 reach it as the main window's own ([`jobs_layer`]).
-//! It is drawn here on Android, as are the alerts.
+//! It is drawn here in Touch mode and on Android, as are the alerts on Android.
 
 use std::cell::Cell;
 use std::rc::Rc;

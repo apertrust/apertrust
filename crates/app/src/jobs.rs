@@ -23,14 +23,16 @@
 //!   (decision 72). It starts empty and holds only the jobs this run's events have named.
 //!   A failure's cause stays the job's code until a row is drawn, when Fluent turns it
 //!   into words in the language then.
+//! - **The spinner** opens the window or brings it to the front, and closes the card
+//!   ([`spinner`]).
 //! - **When the window opens itself** is [`Mirror::apply`]'s answer: only for a job added
 //!   to one of darktable's user queues, `UserForeground` or `UserExport`, whose `Added`
 //!   names a command this app sent. Every other job turns the spinner and shows in the
 //!   window, but never opens it.
 //! - **The window** ([`Window`]) is the content of a window of the dialog host, modeless and
-//!   beside the main window, whose rows `Jobs::window` draws, scrolling past five; on
-//!   Android a card inside the main window hung under the jobs spinner, modal to nothing
-//!   ([`Window::inside`]; decision 94). Closing it stops no job. Opened by
+//!   beside the main window, whose rows `Jobs::window` draws, scrolling past five; in Touch
+//!   mode, and on Android, a card inside the main window hung under the jobs spinner, modal
+//!   to nothing ([`Window::inside`]; decision 94). Closing it stops no job. Opened by
 //!   itself, it closes itself about two seconds after the jobs it opened for have ended
 //!   well, unless one failed or was cancelled, or the person touched it
 //!   ([`Window::opened_for`]).
@@ -612,6 +614,23 @@ pub fn refresh(
         Show::Nothing | Show::Update => {}
     }
     dialogs.set_jobs(jobs.to_vec());
+}
+
+/// The jobs spinner pressed: the jobs card inside the main window closes where it is open,
+/// as a second tap on a button closes what it hangs (decision 94); otherwise the window
+/// opens or comes to the front ([`Show::Front`]), as View › Jobs has it, with `jobs`, at
+/// `place` where it is a window of its own.
+pub fn spinner(
+    jobs: &[Job],
+    dialogs: &mut AppDialogs,
+    place: Option<Position>,
+    ctx: &egui::Context,
+) {
+    if dialogs.jobs_card_shown() {
+        dialogs.close_jobs_card();
+    } else {
+        refresh(jobs, Vec::new(), dialogs, Show::Front, place, ctx);
+    }
 }
 
 /// The window's width, in points, inside its margin.

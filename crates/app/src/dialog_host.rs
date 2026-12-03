@@ -1000,8 +1000,8 @@ impl AppDialogs {
         [self.host.as_mut(), &mut self.inside]
     }
 
-    /// Where the jobs window and the alerts open: the host's windows, or inside the main
-    /// window where the host makes none.
+    /// Where the alerts open: the host's windows, or inside the main window where the host
+    /// makes none.
     fn windows(&mut self) -> &mut dyn Dialogs {
         if self.windows {
             self.host.as_mut()
@@ -1010,12 +1010,29 @@ impl AppDialogs {
         }
     }
 
-    /// Whether a dialog or the log window asked over `main` opens inside it: always in
-    /// Touch mode ([`task::always_inside`]), and where the host makes no window. A task
-    /// window (`task`) never in Touch mode: Import's presentation has chosen its window
-    /// already, from the start window, whose room is too small for it inside.
+    /// Whether a dialog, the jobs window or the log window asked over `main` opens inside
+    /// it: always in Touch mode ([`task::always_inside`]), and where the host makes no
+    /// window. A task window (`task`) never in Touch mode: Import's presentation has chosen
+    /// its window already, from the start window, whose room is too small for it inside.
     fn opens_inside(&self, main: &egui::Context, task: bool) -> bool {
         !self.windows || (task::always_inside(apertrust_ui::mode(main)) && !task)
+    }
+
+    /// Whether the jobs or the log window, open in the host as `host` says and inside the
+    /// main window as `inside` does, is asked for inside the main window, `main`'s: where it
+    /// is open already, so it stays where it opened as the mode changes, else as a dialog
+    /// opens ([`AppDialogs::opens_inside`]).
+    fn stays_inside(
+        &self,
+        host: Option<Shown>,
+        inside: Option<Shown>,
+        main: &egui::Context,
+    ) -> bool {
+        match (host, inside) {
+            (_, Some(_)) => true,
+            (Some(_), None) => false,
+            (None, None) => self.opens_inside(main, false),
+        }
     }
 
     /// Opens `dialog` over the main window, `main`'s: inside it in Touch mode, modal there
@@ -1150,7 +1167,9 @@ impl AppDialogs {
         started
     }
 
-    /// Opens the jobs window, or brings it forward ([`Dialogs::open_jobs`]).
+    /// Opens the jobs window, or brings it forward ([`Dialogs::open_jobs`]): where it is
+    /// open already, else in Touch mode a card inside the main window, hung under the jobs
+    /// spinner and modal to nothing (decision 94), else in the host.
     pub fn open_jobs(
         &mut self,
         window: jobs::Window,
@@ -1158,17 +1177,42 @@ impl AppDialogs {
         main: &egui::Context,
         focus: bool,
     ) {
-        self.windows().open_jobs(window, place, main, focus);
+        if self.stays_inside(self.host.jobs_shown(), self.inside.jobs_shown(), main) {
+            self.inside.open_jobs(window, place, main, focus);
+        } else {
+            self.host.open_jobs(window, place, main, focus);
+        }
+    }
+
+    /// Whether the jobs window is a card inside the main window and open, which the
+    /// spinner closes (`jobs::spinner`).
+    pub fn jobs_card_shown(&self) -> bool {
+        self.inside.jobs_shown().is_some()
+    }
+
+    /// Closes the jobs card inside the main window, if it is open.
+    pub fn close_jobs_card(&mut self) {
+        self.inside.close_jobs();
+    }
+
+    /// Where the jobs window is: inside the main window where its card is open, else the
+    /// host's, open, asked for or neither.
+    fn jobs(&mut self) -> &mut dyn Dialogs {
+        if self.inside.jobs_shown().is_some() {
+            &mut self.inside
+        } else {
+            self.host.as_mut()
+        }
     }
 
     /// Gives the jobs window open the jobs it shows.
     pub fn set_jobs(&mut self, jobs: Vec<Job>) {
-        self.windows().set_jobs(jobs);
+        self.jobs().set_jobs(jobs);
     }
 
     /// Hands the jobs window open a row's menu ([`Dialogs::jobs_menu`]).
     pub fn jobs_menu(&mut self, job: u64, request: apertrust_ui::popup::Request) {
-        self.windows().jobs_menu(job, request);
+        self.jobs().jobs_menu(job, request);
     }
 
     /// Opens the log window, or brings it forward ([`Dialogs::open_log`]): where it is
@@ -1179,13 +1223,7 @@ impl AppDialogs {
         place: Option<Position>,
         main: &egui::Context,
     ) {
-        let open = self.host.log_shown().is_some() || self.inside.log_shown().is_some();
-        let inside = if open {
-            self.inside.log_shown().is_some()
-        } else {
-            self.opens_inside(main, false)
-        };
-        if inside {
+        if self.stays_inside(self.host.log_shown(), self.inside.log_shown(), main) {
             self.inside.open_log(window, place, main);
         } else {
             self.host.open_log(window, place, main);

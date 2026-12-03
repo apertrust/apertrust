@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Touch mode (decision 94): the Interface setting, View › Touch Mode, the mode the
-//! components ask, the names always shown, and every dialog inside the main window in
-//! Touch mode, Import, Settings, the log window, the name dialogs and About (decision 114).
+//! components ask, the names always shown, every dialog inside the main window in Touch
+//! mode, Import, Settings, the log window, the name dialogs and About (decision 114), and
+//! the jobs window a card under the jobs spinner, modal to nothing.
 
 use apertrust_ui::Locale;
 use apertrust_ui::Mode;
@@ -689,4 +690,266 @@ fn settings_inside_the_main_window_looks_as_its_snapshot_shows() {
     let title = apertrust_ui::Translator::new(Locale::Pl).text("action-settings");
     harness.get_by_role_and_label(Role::Dialog, &title);
     harness.snapshot("settings-inside-touch-dark");
+}
+
+/// The bench on Linux in the mode `touch` says, a 6000 × 4000 photo open and an export of
+/// the user's running, which turns the spinner and opens nothing.
+fn exporting(touch: bool) -> Harness<'static, Bench> {
+    let mut harness = in_mode(OperatingSystem::Nix, touch);
+    harness.state().open_sized([6000, 4000]);
+    start_export(&mut harness);
+    harness.run();
+    harness
+}
+
+/// The jobs card drawn inside the main window, if open.
+fn jobs_card(harness: &Harness<'_, Bench>) -> Option<egui::Rect> {
+    let card = harness.query_by_role_and_label(Role::Dialog, "Jobs");
+    card.map(|card| card.rect())
+}
+
+/// Decision 94: in Touch mode the spinner opens the jobs window as a card hung under it,
+/// below the Toolbar, its end on the spinner's, the host making no window; in Standard it
+/// opens the host's window, as before.
+#[test]
+fn in_touch_mode_the_spinner_opens_the_jobs_card_under_it_with_no_window() {
+    for touch in [false, true] {
+        let mut harness = exporting(touch);
+        let spinner = harness.get_by_role_and_label(Role::Button, "Jobs").rect();
+        harness.get_by_role_and_label(Role::Button, "Jobs").click();
+        harness.run();
+        let hosted = harness.state().host.0.borrow();
+        assert_eq!(hosted.jobs_opened.len(), usize::from(!touch), "{touch}");
+        drop(hosted);
+        assert_eq!(harness.state().dialogs.jobs_card_shown(), touch, "{touch}");
+        let card = jobs_card(&harness);
+        assert_eq!(card.is_some(), touch, "{touch}");
+        if let Some(card) = card {
+            let below = toolbar(&harness).bottom();
+            assert!(card.top() >= below && card.top() - below < 8.0, "{card:?}");
+            assert!(
+                (card.right() - spinner.right()).abs() < 1.0,
+                "{card:?} {spinner:?}"
+            );
+        }
+    }
+}
+
+/// Decision 94: while the jobs card is open the photo still takes input, as with nothing
+/// open: a press on it leaves the card open, a right-click opens its menu and the view's
+/// keys zoom it; the main window's actions are not held.
+#[test]
+fn in_touch_mode_the_photo_takes_input_while_the_jobs_card_is_open() {
+    let mut harness = exporting(true);
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    let state = harness.state().state(&harness.ctx);
+    assert!(!(state.inside || state.modal || state.dialog || state.dialog_window));
+    let card = jobs_card(&harness).expect("open");
+    let at = egui::pos2(card.center().x, card.bottom() + 200.0);
+    harness.hover_at(at);
+    frame(&mut harness, [pointer(at, true), pointer(at, false)]);
+    harness.run();
+    assert!(jobs_card(&harness).is_some(), "a press elsewhere closed it");
+    right_click_at(&mut harness, at);
+    harness.get_by_role_and_label(Role::Menu, "Photo");
+    harness.key_press(Key::Escape);
+    harness.run();
+    let before = harness.state().shell.zoom.zoomed.scale;
+    press_action(&mut harness, ActionId::ZOOM_100);
+    harness.run();
+    assert_ne!(harness.state().shell.zoom.zoomed.scale, before);
+    assert!(jobs_card(&harness).is_some());
+}
+
+/// Decision 94: in Touch mode a second press on the spinner closes the jobs card, and the
+/// next opens it again; closed by the spinner, View › Jobs opens it and, pressed again,
+/// leaves it open; the host makes no window all along.
+#[test]
+fn in_touch_mode_the_spinner_closes_the_jobs_card() {
+    let mut harness = exporting(true);
+    for open in [true, false, true, false] {
+        harness.get_by_role_and_label(Role::Button, "Jobs").click();
+        harness.run();
+        assert_eq!(jobs_card(&harness).is_some(), open, "{open}");
+    }
+    for _ in 0..2 {
+        press_action(&mut harness, ActionId::SHOW_JOBS);
+        harness.run();
+        assert!(jobs_card(&harness).is_some());
+    }
+    let hosted = harness.state().host.0.borrow();
+    assert!(hosted.jobs_opened.is_empty() && hosted.jobs.is_none());
+}
+
+/// Two jobs, an export running, which the card can cancel, and a finished one, which
+/// Clear Finished takes away.
+fn running_and_finished(harness: &mut Harness<'static, Bench>) {
+    use apertrust_engine::jobs::{Queue, State};
+    let [finished, running] = crate::testing::jobs::ids(2)[..] else {
+        unreachable!("two asked for");
+    };
+    for event in [
+        crate::testing::jobs::added(finished, Queue::UserExport, None),
+        crate::testing::jobs::ended(finished, State::Finished, None),
+        crate::testing::jobs::added(running, Queue::UserExport, None),
+    ] {
+        harness.state().queue(event);
+    }
+    harness.run();
+}
+
+/// The label of the widget with the focus, and whether it is on the jobs card.
+fn focused_on_card(harness: &Harness<'_, Bench>) -> Option<(String, bool)> {
+    let focused = harness.query_by(|node| node.is_focused())?;
+    let label = focused.accesskit_node().label().unwrap_or_default();
+    Some((label, focus_in_dialog(harness, "Jobs")))
+}
+
+/// Decision 94: a keyboard reaches the jobs card, modal to nothing, as the main window's
+/// own: Tab walks into its ✕ and Clear Finished among the window's stops, and F6 takes the
+/// focus to the card as a region of its own after the Toolbar, from where Tab goes on to
+/// its ✕ and Clear Finished.
+#[test]
+fn in_touch_mode_tab_and_f6_reach_the_jobs_card() {
+    let mut harness = in_mode(OperatingSystem::Nix, true);
+    running_and_finished(&mut harness);
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    assert!(jobs_card(&harness).is_some());
+    // Pressed until it reaches the card, then each label reached on it, `steps` presses
+    // in all.
+    let reach = |harness: &mut Harness<'static, Bench>, key: Key, steps: usize| {
+        let mut reached = Vec::new();
+        for _ in 0..steps {
+            press_in_frame(harness, Modifiers::NONE, key);
+            harness.run();
+            if let Some((label, true)) = focused_on_card(harness) {
+                reached.push(label);
+            }
+        }
+        reached
+    };
+    let reached = reach(&mut harness, Key::Tab, 80);
+    let has = |reached: &[String], name: &str| reached.iter().any(|label| label == name);
+    assert!(
+        has(&reached, "Cancel") && has(&reached, "Clear Finished"),
+        "{reached:?}"
+    );
+
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .focus();
+    harness.run();
+    assert!(!focus_in_dialog(&harness, "Jobs"));
+    press_in_frame(&mut harness, Modifiers::NONE, Key::F6);
+    harness.run();
+    assert!(focus_in_dialog(&harness, "Jobs"), "F6 from the Toolbar");
+    let reached = reach(&mut harness, Key::Tab, 4);
+    assert!(
+        has(&reached, "Cancel") && has(&reached, "Clear Finished"),
+        "{reached:?}"
+    );
+    assert!(jobs_card(&harness).is_some());
+}
+
+/// Decision 94: in a window narrow enough for the jobs card to cover the viewer bar's
+/// controls, 1024 points wide, F6 from the Toolbar takes the focus to the card, not to a
+/// control hidden under it, and Tab reaches none of those either.
+#[test]
+fn in_a_narrow_window_f6_reaches_the_jobs_card_and_nothing_under_it() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &settings,
+        egui::vec2(1024.0, 600.0),
+        1.0,
+    );
+    harness.run();
+    harness.state().open_sized([6000, 4000]);
+    start_export(&mut harness);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    let card = jobs_card(&harness).expect("open");
+    let under = |harness: &Harness<'_, Bench>| {
+        let focused = harness.query_by(|node| node.is_focused());
+        focused.is_some_and(|node| card.contains(node.rect().center()))
+            && !focus_in_dialog(harness, "Jobs")
+    };
+    harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .focus();
+    harness.run();
+    press_in_frame(&mut harness, Modifiers::NONE, Key::F6);
+    harness.run();
+    assert!(focus_in_dialog(&harness, "Jobs"), "F6 from the Toolbar");
+    for _ in 0..80 {
+        press_in_frame(&mut harness, Modifiers::NONE, Key::Tab);
+        harness.run();
+        assert!(!under(&harness), "Tab reached a control under the card");
+    }
+}
+
+/// Decision 94: the jobs card closed from the keyboard, by Space on its Close, gives the
+/// focus back to what had it before F6 took it to the card.
+#[test]
+fn in_touch_mode_closing_the_jobs_card_from_the_keyboard_gives_the_focus_back() {
+    let mut harness = exporting(true);
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .focus();
+    harness.run();
+    press_in_frame(&mut harness, Modifiers::NONE, Key::F6);
+    harness.run();
+    for _ in 0..8 {
+        if focused_on_card(&harness).is_some_and(|(label, _)| label == "Close") {
+            break;
+        }
+        press_in_frame(&mut harness, Modifiers::NONE, Key::Tab);
+        harness.run();
+    }
+    assert_eq!(
+        focused_on_card(&harness),
+        Some(("Close".to_owned(), true)),
+        "Tab to the card's Close"
+    );
+    press_in_frame(&mut harness, Modifiers::NONE, Key::Space);
+    harness.run();
+    assert!(jobs_card(&harness).is_none(), "Space on Close closed it");
+    let focused = harness.query_by(|node| node.is_focused());
+    let label = focused.and_then(|node| node.accesskit_node().label());
+    assert_eq!(label.as_deref(), Some("Import…"));
+}
+
+/// Decision 94: the jobs card in Touch mode, at 1440 by 900 in the dark theme, an import
+/// queued that opened it: hung under the spinner below the Toolbar, with no scrim. Queued,
+/// its row has no Show in Finder, whose words are the platform's.
+#[test]
+fn the_jobs_card_looks_as_its_snapshot_shows() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &settings,
+        egui::vec2(1440.0, 900.0),
+        1.0,
+    );
+    harness.run();
+    let job = crate::testing::jobs::ids(1)[0];
+    harness
+        .state()
+        .queue(crate::testing::jobs::import_added(job, 3, 7, None));
+    harness.run();
+    jobs_card(&harness).expect("opened by itself");
+    harness.snapshot("jobs-card-touch-dark");
 }

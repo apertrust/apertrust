@@ -1732,15 +1732,7 @@ impl eframe::App for App {
             Some(FromToolbar::Menu(asked)) => toolbar_asked = Some(asked),
             Some(FromToolbar::Jobs) => {
                 let place = self.shell.jobs_window.position;
-                let view = &self.jobs_view;
-                jobs::refresh(
-                    view,
-                    Vec::new(),
-                    &mut self.dialogs,
-                    jobs::Show::Front,
-                    place,
-                    &ctx,
-                );
+                jobs::spinner(&self.jobs_view, &mut self.dialogs, place, &ctx);
             }
             Some(FromToolbar::NotSaved) => self.ask_why_not_saved(&ctx),
             Some(FromToolbar::Cursor(cursor)) => self.shell.choose_cursor(cursor, &ctx),
@@ -1812,7 +1804,7 @@ impl eframe::App for App {
         // A task inside the main window over the dimmed view below the Toolbar, the job it
         // starts noted as it asks, before any drain of events could hold its `Added`; and
         // the dialogs drawn there, in Touch mode and on Android, over it, the one on top
-        // taking the keys, and Android's jobs card under the spinner.
+        // taking the keys, and the jobs card under the spinner.
         let below = task::below(&ctx, toolbar.response.rect);
         let jobs = &mut self.mirror.jobs;
         let shell = &mut self.shell;
