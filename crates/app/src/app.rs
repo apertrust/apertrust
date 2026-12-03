@@ -30,6 +30,7 @@ mod hand_offs;
 mod kept;
 mod opening;
 mod presets;
+mod select_mode;
 pub(crate) mod start;
 mod styles;
 pub(crate) mod tools_panel;

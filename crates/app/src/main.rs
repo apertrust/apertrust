@@ -929,6 +929,9 @@ struct Shell {
     /// Standard or Touch, as `interface.mode` says, set on the context for the components
     /// to ask (decision 94).
     mode: Mode,
+    /// Whether Select mode is on, in Touch mode alone, for this run (decision 94):
+    /// [`Shell::selecting`].
+    select_mode: bool,
     /// The marker on the sliders' tracks and the curve's handles (decision 75).
     marker: Marker,
     /// How the Toolbar's menu button is drawn where the menus are drawn, on Windows and
@@ -1059,6 +1062,7 @@ impl Shell {
             field_keys: Vec::new(),
             theme: settings.theme,
             mode: settings.mode,
+            select_mode: false,
             marker: settings.marker,
             menu_button: settings.menu_button,
             system_title_bar: settings.system_title_bar,
@@ -2138,6 +2142,11 @@ impl eframe::App for App {
         });
         run.extend(browser.inner);
         let browser = browser.response.rect;
+        // In Select mode, the batch bar across the Viewer's bottom (decision 94).
+        let batch = self.batch_panel(ui, covered).map(|(rect, chosen)| {
+            run.extend(chosen);
+            rect
+        });
         let central = egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.colors.photo_surround))
             .show(ui, |ui| {
@@ -2172,11 +2181,12 @@ impl eframe::App for App {
         run.extend(self.shell.popups(&ctx));
 
         // F6 and Tab go through the regions in reading order, the photo after the viewer
-        // bar while it is zoomed past Fit.
+        // bar while it is zoomed past Fit, then the batch bar under it in Select mode.
         let regions: Vec<egui::Rect> = [
             Some(toolbar.response.rect),
             Some(viewer_bar),
             photo_stop,
+            batch,
             Some(tools_panel.response.rect),
             Some(browser),
         ]
