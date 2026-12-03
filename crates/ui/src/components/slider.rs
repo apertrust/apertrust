@@ -777,9 +777,10 @@ impl<'a> SliderRow<'a> {
             actions.push(SliderAction::Reset);
         }
 
-        // The marker.
+        // The marker, its press over a target where its column is narrower, a finger's in
+        // Touch mode, with the row's drag round it; drawn in its column.
         let marker = ui.interact(
-            places.marker,
+            places.marker_target,
             id.with("marker"),
             if self.enabled {
                 Sense::click()
@@ -1245,6 +1246,10 @@ fn fraction_at(travel: Rangef, x: f32) -> f32 {
 struct Places {
     label: Rect,
     marker: Rect,
+    /// The marker's press: its column, or a target round it where the column is narrower,
+    /// held to the room before the quad and the value, moved back from them first and
+    /// narrowed only at the line's start.
+    marker_target: Rect,
     quad: Rect,
     value: Rect,
     /// The strip: where the pointer drags the value.
@@ -1282,9 +1287,18 @@ impl Places {
             pos2(label.right() + gap, top.top()),
             vec2(s.marker_column, top.height()),
         );
+        let wide = vec2(s.target_of(marker.width()), marker.height());
+        let target = Rect::from_center_size(marker.center(), wide);
+        let back = (end.max(marker.right()) - target.right()).min(0.0);
+        let target = target.translate(vec2(back, 0.0));
+        let marker_target = Rect::from_x_y_ranges(
+            target.left().max(top.left()).min(marker.left())..=target.right(),
+            target.y_range(),
+        );
         Places {
             label,
             marker,
+            marker_target,
             quad: quad_rect,
             value,
             track,

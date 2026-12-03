@@ -21,9 +21,9 @@
 //! screen's events, a touch with the pointer's press and moves egui-winit makes of it.
 //! Standard's slider is the other tests'.
 
-use apertrust_ui::components::{Mark, Marker, SliderAction, SliderRow};
+use apertrust_ui::components::{Mark, Marker, Quad, SliderAction, SliderRow};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Mode, Theme};
+use apertrust_ui::{Icon, Mode, Theme};
 use egui::accesskit::Role;
 use egui::{Event, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, pos2, vec2};
 use egui_kittest::Harness;
@@ -364,4 +364,56 @@ fn a_vertical_drag_scrolls_and_leaves_the_value_alone() {
     assert_eq!(harness.state().last, None);
     let scrolled = strip.top() - track(&harness).top();
     assert!((scrolled - 80.0).abs() < 0.5, "{scrolled}");
+}
+
+/// The kept marker, 16 points wide as drawn, takes a finger's tap over a 44-point target,
+/// whose edge keeps it as well as its middle.
+#[test]
+fn the_kept_marker_is_a_44_point_target() {
+    let mut harness = exposure(0.0);
+    harness.run();
+    let marker = harness
+        .get_by_role_and_label(Role::Button, "Keep Exposure")
+        .rect();
+    assert_eq!((marker.width(), marker.height()), (44.0, 44.0));
+    let at = pos2(marker.left() + 2.0, marker.center().y);
+    touch(&mut harness, TouchPhase::Start, at);
+    touch(&mut harness, TouchPhase::End, at);
+    harness.run();
+    assert_eq!(harness.state().last, Some(SliderAction::ToggleKeep));
+    assert_eq!(harness.state().value, 0.0);
+}
+
+/// With a label long enough to fill the top line, the kept marker's 44-point target keeps
+/// out of the quad's way, and so the value's after it: it ends before the quad, still 44
+/// points wide.
+#[test]
+fn a_long_label_s_marker_target_stops_before_the_quad() {
+    let mut harness = harness()
+        .with_size(vec2(400.0, 120.0))
+        .with_context_setup(|ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            apertrust_ui::set_mode(ctx, Mode::Touch);
+        })
+        .build_ui(|ui| {
+            let label = "Exposure compensation for the highlights of the brightest window";
+            SliderRow::new(label, 0.0, -4.0..=4.0)
+                .name("Exposure")
+                .quad(Quad {
+                    icon: Icon::Reset,
+                    name: "Auto",
+                    active: false,
+                })
+                .show(ui);
+        });
+    harness.run();
+    let marker = harness
+        .get_by_role_and_label(Role::Button, "Keep Exposure")
+        .rect();
+    assert_eq!((marker.width(), marker.height()), (44.0, 44.0));
+    let quad = harness.get_by_role_and_label(Role::Button, "Auto").rect();
+    assert!(
+        marker.right() <= quad.left(),
+        "the marker's target {marker:?} runs over the quad at {quad:?}"
+    );
 }
