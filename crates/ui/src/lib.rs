@@ -44,7 +44,7 @@ use std::sync::Arc;
 
 pub use i18n::{Locale, Translator};
 pub use icons::{Icon, Picture};
-pub use theme::{Background, Builtin, Theme, set_theme, theme};
+pub use theme::{Background, Builtin, FontSizes, Theme, set_font_sizes, set_theme, theme};
 
 /// Prepares a context for Apertrust's interface: the fonts, `theme`, and focus rings
 /// that show only after the keyboard is used.

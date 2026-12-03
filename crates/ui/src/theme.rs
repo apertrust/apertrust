@@ -30,6 +30,10 @@ use apertrust_base::settings::Choice;
 use egui::{Color32, CornerRadius, Id, Stroke, TextStyle, vec2};
 use serde::Deserialize;
 
+pub use font_sizes::FontSizes;
+
+mod font_sizes;
+
 /// The built-in themes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Builtin {
@@ -1334,10 +1338,18 @@ impl Default for Theme {
 }
 
 /// Makes `theme` current: written into egui's styles and stored for components, which
-/// read it with [`theme`]. Switching takes effect on the next frame, with no restart.
+/// read it with [`theme`], its type tokens at the Font size [`set_font_sizes`] gave, if
+/// any. Switching takes effect on the next frame, with no restart.
 pub fn set_theme(ctx: &egui::Context, theme: Theme) {
-    ctx.all_styles_mut(|style| theme.apply(style));
-    ctx.data_mut(|data| data.insert_temp(theme_id(), Arc::new(theme)));
+    let shown = match font_sizes(ctx) {
+        Some(sizes) => theme.clone().following(&sizes),
+        None => theme.clone(),
+    };
+    ctx.all_styles_mut(|style| shown.apply(style));
+    ctx.data_mut(|data| {
+        data.insert_temp(given_id(), Arc::new(theme));
+        data.insert_temp(theme_id(), Arc::new(shown));
+    });
 }
 
 /// The current theme; the default one until [`set_theme`] is called.
@@ -1346,8 +1358,42 @@ pub fn theme(ctx: &egui::Context) -> Arc<Theme> {
         .unwrap_or_else(|| Arc::new(Theme::default()))
 }
 
+/// Makes the type tokens follow Android's Font size, `sizes` (decisions 94 and 122), or
+/// none, as on the desktop, keep their own sizes: the theme [`set_theme`] last made current
+/// is set again with them, at once. The same sizes again change nothing.
+pub fn set_font_sizes(ctx: &egui::Context, sizes: Option<FontSizes>) {
+    if font_sizes(ctx).as_deref() == sizes.as_ref() {
+        return;
+    }
+    ctx.data_mut(|data| match sizes {
+        Some(sizes) => {
+            data.insert_temp(font_sizes_id(), Arc::new(sizes));
+        }
+        None => data.remove::<Arc<FontSizes>>(font_sizes_id()),
+    });
+    let given = ctx.data(|data| data.get_temp::<Arc<Theme>>(given_id()));
+    set_theme(
+        ctx,
+        given.map_or_else(Theme::default, |theme| (*theme).clone()),
+    );
+}
+
+/// The Font size the type tokens follow, if any ([`set_font_sizes`]).
+fn font_sizes(ctx: &egui::Context) -> Option<Arc<FontSizes>> {
+    ctx.data(|data| data.get_temp::<Arc<FontSizes>>(font_sizes_id()))
+}
+
 fn theme_id() -> Id {
     Id::unique("apertrust-ui theme")
+}
+
+/// The theme as [`set_theme`] was given it, before the Font size.
+fn given_id() -> Id {
+    Id::unique("apertrust-ui theme given")
+}
+
+fn font_sizes_id() -> Id {
+    Id::unique("apertrust-ui font sizes")
 }
 
 impl Colors {
