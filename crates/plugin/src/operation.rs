@@ -91,6 +91,16 @@ pub trait Operation: Send + Sync {
         false
     }
 
+    /// Whether the whole-image passes `params` prepare cover [`ImageContext::window`]
+    /// where the planner gives one, laying their scratch out as the window and placing
+    /// each pixel at its corner, as darktable's export computes them on the region a
+    /// geometry after them asks for (decision 16). The planner refuses whole-image passes
+    /// before a geometry that keeps part of their stage from an operation that answers
+    /// `false`, the default, as they would cover the stage.
+    fn whole_image_covers_window(&self, _params: &ParamValues) -> bool {
+        false
+    }
+
     /// Whether `prepare` with `params` reads the raw's histogram,
     /// [`ImageContext::raw_histogram`] (decision 87): the engine counts it on the GPU,
     /// once per photo, only while an operation answers true, so an operation that does
