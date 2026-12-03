@@ -1,0 +1,405 @@
+# Port spec: rotate and perspective (ashift)
+
+Source: darktable (the reference release, commit 20891f6c6f), `src/iop/ashift.c` (`commit_params()`, `_homography()`, `_isneutral()`, `process()`, `modify_roi_out()`, `modify_roi_in()`, `distort_transform()`, `distort_backtransform()`, `reload_defaults()`, `gui_init()`, the crop fit and, for the 0.2 follow-up, the structure and the fit), with `src/iop/ashift_nmsimplex.c` (`simplex()`, MIT), the warp interpolators from `src/common/interpolation.c`, `mat3inv()` from `src/common/matrices.c`, `mat3mulv()` and `mat3mul()` from `src/common/math.h`, the photo's focal length and crop factor from `src/common/exif.cc`, and darktable's preferences from `data/darktableconfig.xml.in`. The OpenCL kernels are `ashift_bilinear`, `ashift_bicubic`, `ashift_lanczos2` and `ashift_lanczos3` in `data/kernels/basic.cl`. The reference is darktable's CPU path.
+
+**Never read:** `src/iop/ashift_lsd.c` and the IPOL reference code it comes from, both AGPL-3.0-or-later. The line segment detector of the 0.2 follow-up is written fresh from the published paper (Grompone von Gioi, Jakubowicz, Morel and Randall, "LSD: a Line Segment Detector", Image Processing On Line, 2012) by an implementer who has read neither. This spec names LSD as a dependency and describes nothing of its code: only the constants `ashift.c` passes and the values it reads back.
+
+Status: draft, for review before any code (`port-module`, Step 1, item 5: over 1,500 lines and several algorithms). Nothing is ported yet. The manual tool, its operation and the automatic crop are 0.1's (#135); automatic mode and the structure cursors are the 0.2 follow-up's, "Rotate and perspective: automatic mode and drawn lines" (#526).
+
+Golden results: none yet. The cases are darktable's tests 0018, 0110, 0111 and 0112 on `mire1.cr2` ([Test plan](#test-plan)).
+
+## Purpose
+
+Levels a tilted photo and straightens lines that converge, as a shift lens or a view camera would have kept them parallel: buildings that lean back, a horizon that slopes, a facade shot from one side. Algorithmically, one homography built from a rotation about the centre, a shear, vertical and horizontal lens shifts with their compressions, an aspect scale and an offset; its inverse maps every output pixel to the input, which the warp interpolator samples, and four stored margins crop the result. The automatic crop and, from the 0.2 follow-up, the automatic fit of the rotation, the lens shifts and the shear to lines in the photo are CPU and GPU computations that write those parameters. It is the Geometry tab's Rotate and perspective tool ([../tools/rotate-and-perspective.md](../tools/rotate-and-perspective.md)), after Crop and before Orientation (decision 38).
+
+## Pipeline
+
+- **darktable position:** 15.0 in the v5.0 order (`src/common/iop_order.c`), after haze removal (14.0) and before orientation (16.0), enlarge canvas (16.5) and crop's predecessor clipping (17.0).
+- **Apertrust slot:** camera RGB 15, darktable's place, between haze removal (14) and orientation (16) (decision 22; `docs/engine.md`, Order).
+- **Domain:** scene-referred: it moves linear values.
+- **Input and output:** RGBA in camera RGB (`default_colorspace` 153, `IOP_CS_RGB`); all four channels are interpolated, alpha included.
+- **Assumes earlier modules:** demosaic. darktable's `IOP_TAG_DISTORT` (`operation_tags` 142): every later operation sees the warped and cropped image, its size and its positions.
+- **Layer support:** background only, as darktable's `IOP_FLAGS_ONE_INSTANCE` (`flags` 130): it changes the image's geometry, which a layer cannot.
+
+darktable's other flags (`flags` 130-135): `ALLOW_TILING` with `TILING_FULL_ROI` (it has no `tiling_callback`; Apertrust's tiles go back through the geometry, [Neighbourhood and scale](#neighbourhood-and-scale)); `ALLOW_FAST_PIPE` (no counterpart); `GUIDES_SPECIAL_DRAW` and `GUIDES_WIDGET` (darktable draws the composition guides over the crop area itself and adds a show guides row; Apertrust's tool has no guides row, the Toolbar's Guides action showing them). `operation_tags_filter` 147 (`DECORATION | CROPPING`) switches later cropping and framing modules off while darktable's module has focus, so the whole image shows; that filter comes with crop's port (Phase 3).
+
+## Operation
+
+| Manifest field | Value |
+| --- | --- |
+| `id` | `ashift` |
+| `version` | 1 |
+| `slot` | camera RGB, 15 (decision 22) |
+| `domain` | scene |
+| `layers` | false |
+| `differentiable` | true: four slots ([Gradients](#gradients)) |
+| `radius` | 0: a gather whose reach is the geometry's |
+| `default_enabled` | false, darktable's `reload_defaults` (`ashift.c:5662`) |
+| `provenance` | darktable 5.6.2, commit 20891f6c6f; `src/iop/ashift.c`, `src/iop/ashift_nmsimplex.c`, `src/common/interpolation.c`, `src/common/matrices.c`, `src/common/math.h`, `src/common/exif.cc` |
+
+## Parameters
+
+darktable params version 5 (`DT_MODULE_INTROSPECTION(5, dt_iop_ashift_params_t)`, `ashift.c:108`; the struct at 271-290). The range constants are at 53-58: darktable's names are the other way round from their use, `ROTATION_RANGE_SOFT` (180) being the hard range and `ROTATION_RANGE` (10) the soft one, and so for the lens shifts and the shear.
+
+| Name | darktable field | Type | Range (hard; soft, `gui_init`) | Default | Meaning | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rotation` | `rotation` | f32 | −180 to 180; −10 to 10 | 0 | rotation about the centre, degrees; shown with factor −1, format "°" (`gui_init` 5962-5965) | Rotate and perspective |
+| `lensshift_v` | `lensshift_v` | f32 | −2 to 2; −1 to 1 | 0 | vertical lens shift, "lens shift (vertical)"; 3 digits (5986-5988) | Rotate and perspective |
+| `lensshift_h` | `lensshift_h` | f32 | −2 to 2; −1 to 1 | 0 | horizontal lens shift, "lens shift (horizontal)"; 3 digits (5990-5992) | Rotate and perspective |
+| `shear` | `shear` | f32 | −0.5 to 0.5; −0.2 to 0.2 | 0 | shear along one diagonal (5994-5995) | Rotate and perspective |
+| `f_length` | `f_length` | f32 | 1 to 2000; 10 to 1000, a log curve | 28 (`DEFAULT_F_LENGTH`); the photo's (`reload_defaults`) | focal length, 0 digits, " mm" (6001-6005) | Rotate and perspective |
+| `crop_factor` | `crop_factor` | f32 | 0.5 to 10; 1 to 2 | 1; the photo's | crop factor of the sensor (6007-6008) | Rotate and perspective |
+| `orthocorr` | `orthocorr` | f32 | 0 to 100 | 100 | "lens dependence", format "%", its widget never shown (`gtk_widget_set_no_show_all`, 6010-6017) | fixed at 100 (rule 12: darktable never shows it) |
+| `aspect` | `aspect` | f32 | 0.5 to 2; none, `log2_curve` | 1 | "aspect adjust" (6019-6020; `log2_curve` 5844-5856) | Rotate and perspective |
+| `mode` | `mode` | choice | generic (0), specific (1) | generic | "lens model" | Rotate and perspective |
+| `cl`, `cr`, `ct`, `cb` | `cl`, `cr`, `ct`, `cb` | f32 | 0 to 1 | 0, 1, 0, 1 | the crop margins, fractions of the output's width and height | Rotate and perspective: controls with no row, written by follow writes and the crop drag |
+
+Not in the operation's schema, since `commit_params` never reads them; they are the tool's controls, stored in the edit and bound to nothing (decision 126; [Tool binding notes](#tool-binding-notes)):
+
+| darktable field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cropmode` | choice: off (0), largest area (1), original format (2) | largest area (`$DEFAULT: ASHIFT_CROP_LARGEST`) | "automatic cropping" |
+| `last_drawn_lines[200]`, `last_drawn_lines_count` | f32 × 200, i32 | 0, 0 | up to `MAX_SAVED_LINES` (50, `ashift.c:93`) drawn segments, x1, y1, x2, y2 each, in the original image's coordinates (`_draw_save_lines_to_params` 3037-3063) |
+| `last_quad_lines[8]` | f32 × 8 | 0 | the drawn rectangle's two vertical edges, p1 and p2 of each, in the original image's coordinates (`ashift.c:3018-3035`); its horizontal edges join their ends (3101-3111) |
+
+**`f_length` and `crop_factor` do nothing in the generic model,** nor in the specific model at `orthocorr` 0: they enter `_homography` only through the compressions `r_v` and `r_h`, which `orthocorr` 0 holds at 1 ([The homography](#the-homography)).
+
+## Parameter versions
+
+`legacy_params` (`ashift.c:453-649`) migrates every older version straight to version 5:
+
+| Version | Fields | Migration to version 5 |
+| --- | --- | --- |
+| 1 | `rotation`, `lensshift_v`, `lensshift_h`, `toggle` | shear 0, focal length 28, crop factor 1, `orthocorr` 100, aspect 1, generic, crop mode off, margins full, no lines |
+| 2 | version 1 less `toggle`, then `f_length`, `crop_factor`, `orthocorr`, `aspect`, `mode`, `toggle` | its fields kept; shear 0, crop mode off, margins full, no lines |
+| 3 | version 2, then `cropmode`, `cl`, `cr`, `ct`, `cb` | its fields kept; shear 0, no lines |
+| 4 | version 3 with `shear` after `lensshift_h` | its fields kept, `toggle` dropped; no lines |
+| 5 | version 4 less `toggle`, plus the drawn lines and the quad | current |
+
+The `toggle` field of versions 1 to 4 was the GUI's and is dropped. darktable's tests hold version 4 (0018, 0110 to 0112), so `ports.rs` migrates version 4 as darktable does; the import of darktable's edits will need every version (decision 51, planned).
+
+## The photo's focal length and crop factor
+
+`reload_defaults` (`ashift.c:5659-5765`) gives a new instance the photo's: `exif_focal_length` where it is in (0, 1e6], else 28; `exif_crop` where it is in (0, 1000], else 1. darktable reads them as the photo loads (`src/common/exif.cc` 1481-1610):
+
+- **Focal length:** Exiv2's `focalLength` (Canon's four-value `Exif.Canon.FocalLength` read at its second value).
+- **Crop factor,** each way tried only while it is still 0: `Exif.Photo.FocalLengthIn35mmFilm` over the focal length; the sensor's diagonal from `FocalPlaneXResolution`, `YResolution` and `ResolutionUnit` with the pixel dimensions (`PixelXDimension`, else a DNG's primary SubImage1, else `ImageWidth`), full frame's 43.27 mm over it, snapped to 1 or 2 within 0.1; Olympus's `FocalPlaneDiagonal`; then `dt_cropfactors` (`exif.cc:90`) overriding it by model.
+
+`apertrust-raw` already restates the crop factor for the Metadata tool (`crates/raw/src/cropfactors.rs`); sub-issue 6 (#515) brings both values into the image context.
+
+## The homography
+
+`_homography` (`ashift.c:755-978`) builds one 3 × 3 matrix in f32 from the rotation φ (degrees), the shifts, the shear, `f_length_kb`, `orthocorr`, the aspect and the input stage's size `u = W`, `v = H` at full resolution (`piece->buf_in`). It follows ShiftN, whose matrices take (y : x : 1), so Steps 2 to 5 work with x and y exchanged.
+
+Scalars, in darktable's order:
+
+- `φ = deg2radf(rotation)` (`rotation · π_f / 180`), `cosi = cos φ`, `sini = sin φ`, `ascale = √aspect`;
+- `horifac = vertifac = 1 − orthocorr / 100`;
+- `e_v = exp(shift_v)`, `fdb_v = f_length_kb / (14.4 + (v / u − 1) · 7.2)`, `rad_v = fdb_v · (e_v − 1) / (e_v + 1)`, `α_v = clamp(atan(rad_v), −1.5, 1.5)`, `rt_v = sin(0.5 α_v)`, `r_v = max(0.1, 2 (horifac − 1) rt_v² + 1)`;
+- `e_h`, `fdb_h` (with `u / v`), `rad_h`, `α_h`, `rt_h`, `r_h` likewise with `vertifac`.
+
+Each step multiplies the matrix so far on the left, `M ← S_k · M`, by `mat3mul` (`math.h:213`: each entry a sum of three products in order):
+
+1. **Swap x and y:** `[[0, 1, 0], [1, 0, 0], [0, 0, 1]]`.
+2. **Rotation about the centre:** `[[cosi, −sini, −0.5 v cosi + 0.5 u sini + 0.5 v], [sini, cosi, −0.5 v sini − 0.5 u cosi + 0.5 u], [0, 0, 1]]`.
+3. **Shear:** `[[1, shear, 0], [shear, 1, 0], [0, 0, 1]]`.
+4. **Vertical lens shift:** `[[e_v, 0, 0], [0.5 (e_v − 1) u / v, 2 e_v / (e_v + 1), −0.5 (e_v − 1) u / (e_v + 1)], [(e_v − 1) / v, 0, 1]]`.
+5. **Horizontal compression:** `[[1, 0, 0], [0, r_v, 0.5 u (1 − r_v)], [0, 0, 1]]`.
+6. **Swap x and y back:** as Step 1. From here vectors are (x : y : 1).
+7. **Horizontal lens shift:** Step 4's matrix with `e_h`, and `v / u` for `u / v`: `[[e_h, 0, 0], [0.5 (e_h − 1) v / u, 2 e_h / (e_h + 1), −0.5 (e_h − 1) v / (e_h + 1)], [(e_h − 1) / u, 0, 1]]`.
+8. **Vertical compression:** `[[1, 0, 0], [0, r_h, 0.5 v (1 − r_h)], [0, 0, 1]]`.
+9. **Aspect:** `diag(ascale, 1 / ascale, 1)`.
+10. **Offset:** the four corner pixels `x ∈ {0, W − 1}`, `y ∈ {0, H − 1}` (the loops `x += width − 1`, 932-943) through the matrix so far by `mat3mulv`, `umin` and `vmin` the least of `x / w` and `y / w`; then `[[1, 0, −umin], [0, 1, −vmin], [0, 0, 1]]`.
+
+The result is the forward map, input to output at full resolution. **The inverse** (`ASHIFT_HOMOGRAPH_INVERTED`) is `mat3inv` (`matrices.c:85`, its body at 53-80): the determinant by cofactors of the first column in f32; where `|det| < 1e-7` it fails and `_homography` returns the identity; else `invDet = 1.0 / det` in double, stored as f32, and each entry `invDet · (cofactor)` in f32. The double quotient rounded to f32 equals f32's correctly rounded division (53 ≥ 2 · 24 + 2), so `prepare`'s f32 division reproduces it.
+
+At rotation 0, shifts 0, shear 0 and aspect 1 every step is exact and the matrix is the identity, whatever the focal length, crop factor or `orthocorr`.
+
+## Setup on the CPU (`commit_params`)
+
+`commit_params` (`ashift.c:5590-5628`) gives the data the render reads:
+
+- `rotation`, `lensshift_v`, `lensshift_h` and `shear` as they are;
+- `f_length_kb`: 28 (`DEFAULT_F_LENGTH`) in the generic model, else `f_length · crop_factor`;
+- `orthocorr`: 0 in the generic model, else the parameter; `aspect`: 1 in the generic model, else the parameter;
+- the margins: full (0, 1, 0, 1) while the module has focus (`dt_iop_has_focus`) or any margin is NaN, else the parameters.
+
+**Apertrust has no focused tool.** The margins are full while the tool's Show on photo is on (decision 124; sub-issue 14, #523), in the viewport alone: `ImageContext::on_photo` names the operations of the tool whose Show on photo is on (`docs/engine.md`, Geometry, The interface, planned), and an export always crops. The NaN check becomes a check on finite values: a margin that is not finite gives full margins.
+
+`prepare` then:
+
+1. **The identity** (`_isneutral`, 984-998): rotation, both shifts and the shear within 1e-4 of 0, the aspect after `commit_params` within 1e-4 of 1 (so the generic model's is 1), and each margin within 1e-4 of full (`feqf`: `|a − b| < 1e-4`). darktable then copies its input, maps no point and keeps its size; Apertrust's operation returns no pass and its output its input, and the planner leaves it out of the plan (`docs/engine.md`, Geometry, What is built), as orientation at no rotation.
+2. **The inverse homography** `H⁻¹` on the input stage's extent W × H at full resolution, and its tangents for the four gradient slots ([Gradients](#gradients)).
+3. **The clip offset** at the pipe's scale s: `cx = s · (W_out / (cr − cl)) · cl`, `cy = s · (H_out / (cb − ct)) · ct`, with `W_out × H_out` the output stage's extent at full resolution (`piece->buf_out`, `modify_roi_out` at scale 1), each product in darktable's order (`process` 3530-3533).
+4. **The uniforms:** `H⁻¹`, `cx`, `cy`, s, the output region's origin, the input region's origin and size, the bounds (below) and the interpolator.
+
+## Geometry (`modify_roi_out`, `modify_roi_in`, `distort_transform`, `distort_backtransform`)
+
+At the identity each is the identity, as darktable's return early.
+
+- **`extent`, `modify_roi_out` at scale 1** (1141-1210): the four corner pixels `(0, 0)`, `(W − 1, 0)`, `(0, H − 1)`, `(W − 1, H − 1)` through the forward homography by `mat3mulv` (`math.h:195`), each divided by its w; with `xm`, `xM`, `ym`, `yM` their least and greatest, the width is `⌊(xM − xm + 1) · (cr − cl)⌋` and the height `⌊(yM − ym + 1) · (cb − ct)⌋`, products in f32.
+  - **Under 4 pixels** either way, darktable's "insane data" bypass (1195-1209): the output is the input's size, the piece disabled, and the full pipe logs "module '%s' has insane data so it is bypassed for now". Apertrust's operation then runs no pass and changes nothing, reported on `-d pipe` ([Deliberate differences](#deliberate-differences)).
+- **`input_region`, `modify_roi_in`** (1212-1284), at the pipe's scale s, `orig_w = s · W`, `orig_h = s · H`:
+  1. the output region's four corner pixels, `x ∈ {X0, X0 + w − 1}` and `y ∈ {Y0, Y0 + h − 1}`, plus the clip offset (`cx`, `cy` as in [Setup](#setup-on-the-cpu-commit_params)), divided by s, through `H⁻¹`, divided by w, times s, for their box `xm`, `xM`, `ym`, `yM`;
+  2. grown by the interpolator's width `iw1` (1 bilinear, 2 bicubic and lanczos2, 3 lanczos3) and `iw2 = 2 · iw1`: `x = xm − iw1`, `y = ym − iw1`, `width = xM + iw2 − xm + 1`, `height = yM + iw2 − ym + 1`, each truncated toward zero as C assigns a float to an int;
+  3. clamped by GLib's `CLAMP`, `x > high ? high : (x < low ? low : x)` (where the bounds cross, the upper wins only for a value above it, else the lower: `width` 3 against `[4, 3]` gives 4, where `min(max())` gives 3): `x` to `[0, ⌊orig_w⌋]`, `width` to `[4, ⌊orig_w⌋ − x]`, and `y` and `height` likewise.
+- **`forward`, `distort_transform`** (1001-1036), at full resolution: `H · (x, y, 1)`, divided by w, less `(W_out / (cr − cl)) · cl` and `(H_out / (cb − ct)) · ct`.
+- **`backward`, `distort_backtransform`** (1039-1074): the same offsets added, then `H⁻¹`, divided by w.
+- **`distort_mask`** (1076-1139), for layers' masks: the per-pixel map with `dt_interpolation_compute_sample` on one channel, clipped to [0, 1]. Phase 4.
+
+**What the operation needs from the engine's geometry,** as decisions 16 and 25 record it (sub-issue 4, #513):
+
+- `ImageContext::output_region`: the instance's output region at the pipe's scale in its stage, darktable's `roi_out.x`, `.y`, `.width` and `.height`, which the per-pixel position starts from;
+- `ImageDesc::bounds`: the untiled input region the kernel clamps and mirrors at, darktable's `roi_in` of an untiled pipe (below);
+- `Geometry::tile_region(input, output, bounds)`: a tile's input region with the bounds in hand, by default `input_region` of the tile clipped to the bounds.
+
+The kernel takes both origins, the bounds and the input buffer's size in its own uniforms (decision 16).
+
+## Per pixel (`process`)
+
+`process` (3436-3568). For each output pixel (i, j) of the output region, in darktable's order and in f32:
+
+1. **To the original image** (3545-3549): `pout = ((X0 + i + cx) / s_out, (Y0 + j + cy) / s_out, 1)`, the integer sum `X0 + i` converted to f32 before `cx` is added, `s_out = roi_out->scale`.
+2. **Through the inverse homography** (3552): `pin = mat3mulv(H⁻¹, pout)`, each component a sum of three products in order.
+3. **To the input region** (3555-3560): `pin.x / pin.w`, `pin.y / pin.w`, each times `s_in = roi_in->scale` (equal to `s_out`: `modify_roi_in` copies the region), less the input region's origin `(x_in, y_in)`.
+4. **Sample** (3563-3565): `dt_interpolation_compute_pixel4c(itor, in, out, x, y, roi_in.width, roi_in.height, ch · roi_in.width)` (`interpolation.c:582`), below.
+
+At the identity darktable copies its input (3515-3519); Apertrust's plan leaves the operation out.
+
+### `dt_interpolation_compute_pixel4c`
+
+With the interpolator's width w (taps `2w` per axis), the bounds' width and height `bw`, `bh`, and the position (x, y) in the bounds' coordinates:
+
+- **The taps** (`_compute_upsampling_kernel`, 414): `f = (int)floorf(t) − w + 1`, the first tap's offset `t − f` in [w − 1, w), and `2w` weights `k(t − f − n)` for n = 0 … 2w − 1 by the interpolator's `maketaps`, which returns the kernel's norm. The norm is 1 by construction for bilinear and bicubic and the taps' sum for lanczos, divided out as `1 / (normh · normv)`.
+- **The index is `(int)x`, truncated, not `floorf(x)`** (600-601): for x in (−1, 0) the taps are computed for the pixels from `−w` but applied to the pixels from `−w + 1`, one pixel apart. Reproduced (decision 2); darktable's master fixes it after the reference release ([Changes after the reference release](#changes-after-the-reference-release)).
+- **Inside** (`ix ≥ w − 1`, `iy ≥ w − 1`, `ix < bw − w`, `iy < bh − w`; 603-626): `Σ_i kv[i] · Σ_j kh[j] · I(ix − w + 1 + j, iy − w + 1 + i)`, rows outer, each channel summed in that order, then times `1 / (normh · normv)`.
+- **Mirrored** (`0 ≤ ix < bw` and `0 ≤ iy < bh` but not inside; 627-651): the same sums with each index through `_mirror` (492): `−i` below 0, `2 · max − i` above `max = bw − 1` (or `bh − 1`), the edge pixel not repeated.
+- **Outside** (`ix` or `iy` outside the bounds, that is x ≤ −1 or x ≥ bw; 652-657): 0 in all four channels.
+- **Four channels,** alpha included, each the same weighted sum.
+
+### The warp interpolators
+
+`dt_interpolation_new(DT_INTERPOLATION_USERPREF_WARP)` (686) takes darktable's preference "pixel interpolator (warp)" (`plugins/lighttable/export/pixel_interpolator_warp`, `data/darktableconfig.xml.in` 2670): bilinear, bicubic or lanczos2 listed, bicubic the default. The lookup is by name over darktable's whole table (387-408), so a configuration naming lanczos3 gets it: test 0112 sets it. The table:
+
+| Interpolator | Width | Taps (`maketaps`) |
+| --- | --- | --- |
+| bilinear | 1 | `1 − abs(t)` (`_maketaps_bilinear`, 161); norm 1 |
+| bicubic | 2 | Keys' cubic with a = −0.5 (`_maketaps_bicubic`, 193): `((3t² − 5 abs(t)) · abs(t) + 2) · 0.5` for `abs(t) ≤ 1`, else `(abs(t) · (5 abs(t) − 8 − t²) + 4) · 0.5`; norm 1 |
+| lanczos2, lanczos3 | 2, 3 | `(w · sign · sin̂(π r) · sin̂(π t / w) + ε) / (π² t² + ε)` (`_maketaps_lanczos`, 304), `a = (int)t`, `r = t − a`, `sign` −1 where `a` is odd, `ε = 1e-9`, and `sin̂` darktable's `dt_vector_sin` (`math.h:765`): `y = (4 / π²) · x · (π − abs(x))`, then `y · (0.225 · (abs(y) − 1) + 1)`; the norm is the taps' sum |
+
+Apertrust reads the interpolator from the warp interpolator setting, `processing.warp_interpolator`, all four listed, bicubic the default, through `ImageContext::warp_interpolator`, read by the session, the CLI and the golden harness alike, so every warping tool reads one value (decision 123; sub-issues 5 and 16, #514 and #525). The interpolators are shared with lens correction in `apertrust-color` (decisions 65 and 123).
+
+## Neighbourhood and scale
+
+- **Neighbourhood:** each output pixel gathers `2w × 2w` input pixels at its warped position, anywhere in the input region: no fixed radius. The manifest's radius is 0; the geometry's `input_region` gives the reach.
+- **The bounds** are decision 25's: positions mirrored at, and 0 outside, the untiled input region of the same pipe and scale, the whole output's requirement, or crop's window when a crop follows, in every tile and pipe alike (`docs/engine.md`, Geometry, The bounds).
+- **No strips** (decision 16): a warp's input rows vary from strip to strip. An export's tiles go back through the geometry by `tile_region`, each holding every tap its pixels read once clamped to the bounds.
+- **Drags re-plan:** a rotation, shift, shear, aspect or margin change moves the extent, and so the scale and every region upstream (decision 16; spike G1, #518).
+- **Scale dependence:** only through `roi->scale`: the homography is built on the full-resolution stage, positions are divided by the scale and multiplied back, and nothing else depends on it. So every pipe computes the export at its scale (principle 2). darktable's preview pipe runs the same maths at its scale.
+- **At a size** (decision 56): a geometry that interpolates and crops, which decision 16 plans at the export's scale without high quality, each stage its `Extent::scaled`, and at full resolution with it (sub-issue 10, #519).
+
+## Precision and special values
+
+- **f32 throughout,** as darktable's: no fp64 in the render. Only `mat3inv`'s `1.0 / det` is a double, whose f32 result f32 division reproduces ([The homography](#the-homography)).
+- **darktable's `-ffast-math`:** its release build may contract `mat3mul`'s and `mat3mulv`'s products and sums into fused multiply-adds, so the homography's entries and the positions may differ from a strict f32 restatement in the last bits. The kernel's division by w is WGSL's f32 division, within 2.5 ULP rather than correctly rounded. Both stay well inside the cases' tolerance; the golden cases measure them.
+- **Clamps and thresholds:** `atan`'s clamp to ±1.5 and the compressions' floor 0.1, both only in the specific model with `orthocorr` above 0; the identity band of 1e-4; the extent's floor; `mat3inv`'s determinant guard 1e-7, beyond which the inverse is the identity.
+- **Special values:** WGSL may assume no NaN or infinity, so `prepare` checks the margins are finite (darktable's NaN check) and sanitises the parameters at the boundary; the kernel relies on no NaN test. A w at or near 0, a point at infinity, maps from outside the warped image, where darktable's position, divided by it, lands far outside the region (on x86 `(int)` of an infinity is `INT_MIN`) and the pixel is 0; the kernel tests w against a small floor before dividing and writes 0 there, the same pixel with no infinity made.
+- **Negative values and overshoot:** bicubic and lanczos overshoot at edges, giving small negatives near high contrast, which are kept, as darktable keeps them (no clamp in `process`).
+
+## CPU and OpenCL differences in darktable
+
+`process_cl` (3571-3715) runs `ashift_bilinear`, `ashift_bicubic`, `ashift_lanczos2` or `ashift_lanczos3` (`basic.cl` 2496, 2544, 2620, 2696) with the same position arithmetic, the homography's product written as a loop. They differ from the CPU path:
+
+- **`ashift_bilinear` samples by hardware** (`read_imagef` at `rx + 0.5`), its weights the GPU's and its edges the sampler's clamping, not `_mirror`.
+- **The gathering kernels take their taps and their index both from `(int)rx`,** so they never shift by a pixel in (−1, 0); they divide by the weights' sum for every interpolator; the lanczos weights come from `interpolation_func_lanczos`, its own sine.
+
+Apertrust follows the CPU path (decision 2); the golden harness renders darktable-cli with OpenCL off.
+
+## The automatic crop
+
+Built in 0.1, on the CPU (geometry from the controls and the photo's size, never pixels), as the tool's follow writes. In darktable `gui_changed` (5273-5297) runs `do_crop` on every change of a control of the module, and `cropmode_callback` (5310-5321) on a change of the crop mode.
+
+**`do_crop`** (2644-2806), on the size `wd × ht` of the buffer the fit uses ([Deliberate differences](#deliberate-differences): Apertrust's is the operation's input at full resolution):
+
+1. Crop mode off: full margins, done.
+2. The forward homography from the parameters as `commit_params` reads them, the four corners `(0, 0)`, `(0, ht)`, `(wd, ht)`, `(wd, 0)` (not `W − 1`) through it, divided by w; `owd = xmax − xmin` and `oht = ymax − ymin` (their starting values `FLT_MAX` and `FLT_MIN`, the latter harmless as Step 10 makes the corners non-negative), and the four edges `E_n = V_n × V_(n+1)` normalised (`vec3prodn`, 653).
+3. The start: centre (0.5, 0.5) of the input, and the diagonal's angle `α = atan2(ht, wd)`. Largest area fits all three (`params = (0.5, 0.5, α)`); original format fits the centre alone with α fixed.
+4. **`simplex`** (`ashift_nmsimplex.c:80`, Nelder–Mead in double) on `crop_fitness`, with `crop_constraint`, `NMS_CROP_EPSILON` 100, `NMS_CROP_SCALE` 0.5 and `NMS_CROP_ITERATIONS` 100. A returned count of 100 or more fails.
+5. The area `A = |crop_fitness(params)|`; 0 fails. The half diagonal `d = √(A / (2 sin 2α))`; the centre P = H · (x · wd, y · ht, 1) divided by w; then `cl = clamp((P.x − d cos α) / owd, 0, 1)`, `cr` with `+`, `ct = clamp((P.y − d sin α) / oht, 0, 1)`, `cb` with `+`.
+6. `cr − cl ≤ 0` or `cb − ct ≤ 0` fails.
+7. **On failure** (2796-2805): full margins, the crop mode set to off, and darktable's log "automatic cropping failed".
+
+**`crop_fitness`** (2558-2636), in f32 on the double parameters: the centre P as above; two points `P + 10 (cos α, ±sin α)` give the diagonals `D_l = P × Pa_l`; for each edge and diagonal the intersection `I = E_k × D_l`: all null (P on the edge) gives `d²min = 0` and leaves the diagonal loop, `I.w = 0` (parallel) is skipped, else `d² = |P − I / I.w|²`; the least `d²min` gives the area `A = 2 d²min sin 2α`, and the function returns −A.
+
+**`crop_constraint`** (2541-2550): each parameter made non-negative, then `1 − p` for a centre coordinate above 1 and `π/2 − α` for an angle above π/2. `simplex` applies it to each new vertex, and at its start to the last vertex of the initial simplex alone (its index left at n by the loop before), which is darktable's and is reproduced.
+
+**`simplex`** (80-414): the initial simplex: the start, and n vertices each moved from it by `scale (√(n + 1) − 1 + n) / (n √2)` on its own axis and `scale (√(n + 1) − 1) / (n √2)` on the others; reflection 1, expansion 2, contraction 0.5 (`NMS_ALPHA`, `NMS_GAMMA`, `NMS_BETA`, `ashift.c:83-85`), outside and inside contractions, and a shrink towards the best vertex `vs` (319-339): every other vertex halved towards it, then only the worst and second worst, `vg` and `vh`, constrained and evaluated again, so with n = 3 the third shrunk vertex keeps its old value, which is darktable's and is reproduced; it stops when the standard deviation of the vertices' values, over n, is under ε, and returns the iterations used.
+
+**The crop drag** (`crop_adjust`, 2809-2939; original format only): a press on the photo while darktable's module has focus and no structure is drawn (4829-4850) moves the crop area's centre with the pointer, α fixed at `atan2(ht, wd)`, the largest rectangle at that centre, the same intersections as `crop_fitness` in output coordinates; a rectangle under 1% of `wd · ht` is refused (the margins stay). Released, it is one history step (5113-5121). Any later change of a control runs `do_crop` again, which starts at the centre.
+
+**In Apertrust** the crop fit and Nelder–Mead are restated in `apertrust_color::perspective` with the homography, the simplex in f64 with the `libm` crate (already in `Cargo.lock`) and `crop_fitness` in f32 as darktable's, shared by the operation and the tool (decisions 65 and 125). The tool's `follow` calls it on every change of rotation, a lens shift, the shear, the lens model, the focal length, the crop factor, the aspect or the crop mode, and after the Straighten cursor's and Apply's writes, in the same change.
+
+## Automatic mode and drawn lines (the 0.2 follow-up)
+
+Not ported in 0.1: Structure's Vertical, Horizontal and Rectangle cursors and Auto are drawn disabled until the 0.2 follow-up (#526), which builds them on the GPU: the structure found at a fixed analysis size, LSD written from the paper, RANSAC with its own seeded generator, and the fit in fp32.
+
+### darktable's structure (`_get_structure`, 1670-1740; `line_detect`, 1476-1667)
+
+darktable keeps a copy of the preview pipe's input to the module (`process` 3485-3509) and analyses it:
+
+1. **Gamma** (`gamma_correct`, 1460-1472), on a raw only: each colour channel to the power `LSD_GAMMA` 0.45.
+2. **Detail enhancement** (`detail_enhance`, 1410-1456), with Shift: linear Rec. 709 to Lab, a bilateral grid with `sigma_s = 0.02 · min(width, height)`, `sigma_r = 5` and detail 10, back to linear RGB.
+3. **Grey** (`rgb2grey256`, 1289-1303): `(0.3 R + 0.59 G + 0.11 B) · 256`, in double.
+4. **Edge enhancement** (`edge_enhance`, 1373-1406), with Ctrl: Sobel in both directions (`edge_enhance_1d`, 1306-1370, its border filled from the row or column one in), the gradient's magnitude.
+5. **LSD,** called with `LSD_SCALE` 0.99, `LSD_SIGMA_SCALE` 0.6, `LSD_QUANT` 2.0, `LSD_ANG_TH` 22.5°, `LSD_LOG_EPS` 0.0, `LSD_DENSITY_TH` 0.7 and `LSD_N_BINS` 1024 (`ashift.c:61-67`, 1530-1533). It returns seven values per segment; `ashift.c` reads the first six: the end points x1, y1, x2, y2, the width and the angle precision p.
+6. **Each segment** (1544-1624): one lying along a border (within 1 pixel of parallel to it and within 2 pixels of the image's edge) is dropped; its ends are moved to the absolute position and divided by the buffer's scale; its line `L = p1 × p2` normalised so that `L.x² + L.y² = 1`; its length, its width over the scale, and its weight `length · width · p`. It is vertical where its angle is within `MAX_TANGENTIAL_DEVIATION` 30° of ±90°, horizontal within 30° of 0° or 180°, and relevant only longer than `MIN_LINE_LENGTH` 5 pixels; a relevant one is selected.
+
+### Outliers (`_remove_outliers`, 1992-2094; `ransac`, 1806-1987)
+
+For the selected vertical lines, then the horizontal ones, with more than two of a kind:
+
+- A model is two lines and their intersection V, a vantage point; one that is null or inside the image is no model.
+- Each other line is in where `|V · L| < ε`, V normalised to unit length, and adds `0.33 / n + 0.33 wᵢ / W + 0.33 (1 − d / ε) n wᵢ / W` to the model's quality (n lines, W their total weight).
+- ε starts at `10^−RANSAC_EPSILON` (10⁻²) and is tuned in `RANSAC_OPTIMIZATION_STEPS` 5 rounds of `RANSAC_OPTIMIZATION_DRY_RUNS` 50 shuffles: below a 60% elimination ratio (`RANSAC_ELIMINATION_RATIO`) it falls by a step, above it rises, the step starting at `RANSAC_EPSILON_STEP` 1 decade and halving each round.
+- Then `RANSAC_RUNS` 400 shuffles (Fisher–Yates on `rand()`), or every permutation (`quickperm`, n! of them) at most `RANSAC_HURDLE` 5 lines; the best model's lines stay selected.
+
+### The fit (`nmsfit`, 2254-2459; `model_fitness`, 2123-2251)
+
+- **The parameters fitted,** each mapped to (−∞, ∞) by `logit` over its range (`2 atanh(2p − 1)`, p clamped to [1e-6, 1 − 1e-6]) and back by `ilogit`: rotation over ±180, the lens shifts over ±2 and the shear over ±0.5 (the `*_RANGE_SOFT` constants, set in `gui_init` 5943-5946).
+- **The fitness:** each selected line's ends through the forward homography, their line normalised, and its scalar product s with the reference axis `ashift.c` names (`Ah` = (0, 1, 0), the y component, for a vertical line; `Av` = (1, 0, 0), the x component, for a horizontal one: L's normal, so 0 where the line is upright or level); `v = Σ s² w / Σ w · n_v / n` over the vertical lines and h likewise; the function returns `√(1 − (1 − v)(1 − h)) · 10⁶`.
+- **`simplex`** with `NMS_EPSILON` 1e-3, `NMS_SCALE` 1.0 and `NMS_ITERATIONS` 400.
+- **Fewer than `MINIMUM_FITLINES` 2** lines in a direction it needs: "not enough structure for automatic correction / minimum 2 lines in each relevant direction". **No convergence**, or a result whose four corners span more than four times the image's area (`NMS_INSANE`, 2443): "automatic correction failed, please correct manually". Then `do_crop`.
+- **Where `isflipped` holds** (`process` 3452-3476: the image's diagonal through the later modules, turned by 90° ± 45°) swaps the vertical and horizontal lens shift in a fit of one of them (2293-2301).
+
+The fit's variants, darktable's Fit buttons (`_event_fit_*_button_clicked`, 5323-5467):
+
+| Button | Click | Ctrl | Shift | Ctrl+Shift |
+| --- | --- | --- | --- | --- |
+| Fit vertical | rotation and vertical lens shift, on the vertical lines | rotation, on the vertical lines | vertical lens shift | as Ctrl (Ctrl is tested first) |
+| Fit horizontal | rotation and horizontal lens shift, on the horizontal lines | rotation, on the horizontal lines | horizontal lens shift | as Ctrl |
+| Fit both | rotation, both lens shifts and the shear | rotation, on both | both lens shifts | rotation and both lens shifts |
+
+Structure's auto (`_event_structure_auto_clicked`, 5469-5534) runs the structure: Ctrl adds the edge enhancement, Shift the detail enhancement, both both. Its other messages: "could not detect structural data in image", "could not run outlier removal", "data pending - please repeat" (while the preview has not run).
+
+### darktable's drawn structure
+
+- **Rectangle** (`_do_get_structure_quad`, 3300-3386): four corners at 0.2 and 0.8 of the preview's width and height, or `last_quad_lines` when its first four values are positive, making two vertical and two horizontal lines of weight 1 each, retyped by their angle (`_draw_retrieve_line_type`, 2942: horizontal where `|dx| > |dy|`).
+- **Lines** (`_do_get_structure_lines`, 3253-3297): `last_drawn_lines` read back, each a line of weight 1, typed by its angle; a left press on the photo away from a line draws a new one, up to 50 saved ("only %d lines can be saved in parameters").
+- **Saving** (`_draw_save_lines_to_params`, 3008-3064): on each release, the lines taken back through every module before this one to the original image's coordinates (`DT_DEV_TRANSFORM_DIR_BACK_EXCL`), stored, and one history step.
+- **The fit** then runs on these lines alone, two per direction being enough.
+
+### What Apertrust builds instead
+
+The structure cursors (the tool's page, On the photo): Vertical with two upright lines, Horizontal with two level lines, Rectangle with four corners, each placed at the thirds as commercial raw editors do, each fitting its own direction with Apply. Auto is darktable's structure, outliers and fit for the kind chosen or last used, its failure messages the tool's notices. The lines are kept in the original image's coordinates, as darktable's are, and stored in the edit ([Open questions](#open-questions), 2).
+
+## Deliberate differences
+
+- **Stage sizes at the pipe's scale** from the planner's `Extent::scaled`, as orientation's, not darktable's `buf_in × roi_out->scale` truncated: wherever the scale is not 1, the input region can move by a pixel: in the viewport, and in an export at a size without high quality, which runs the warp at the export's scale (decision 16; measured against darktable-cli's export at the same size with sub-issue 10, #519). An export at full size agrees with darktable.
+- **The automatic crop fitted on the operation's input at full resolution,** not darktable's preview buffer, whose size depends on the window. `NMS_CROP_EPSILON` is an area in pixels, so the fit stops at another place: the margins differ from darktable's by a few 1e-4 (to measure with sub-issue 13, #522). The edit stores them, so darktable-cli and an Apertrust export of one edit agree; only a fit in each app of the same controls differs.
+- **The crop mode's default is never remembered per computer:** darktable's new instance takes `plugins/darkroom/ashift/autocrop_value` (`reload_defaults` 5692), which `cropmode_callback` writes on every change; Apertrust's is Largest area on every new edit, darktable's configuration default (`autocrop_value` 1, `darktableconfig.xml.in` 4063), the mode stored in the edit (rule 13: session memory is not mirrored).
+- **Full margins while Show on photo is on,** in the viewport alone, in place of darktable's focus (decision 124).
+- **The page's order:** the structure first, the sliders it sets after (the tool's page), where `gui_init` puts the manual perspective section before the structure; and no Fit row, each structure cursor fitting its own direction.
+- **The structure cursors:** two lines per direction placed for the person at the thirds, as commercial raw editors do (darktable's fit needs two, `MINIMUM_FITLINES`), in place of darktable's free drawing of up to 50 lines and its rectangle at 0.2 and 0.8; many found lines and their least-squares fit stay Auto's.
+- **The Viewer shows the photo uncorrected while a structure cursor is chosen,** with its lines, where darktable draws its lines over the corrected photo; once the cursor is left, corrected.
+- **For the 0.2 follow-up:** LSD written from the paper and run on the GPU; RANSAC's generator seeded and Apertrust's own, where darktable's `rand()` makes its own fits spread from run to run, so Auto's checks against darktable take a tolerance; the fit in fp32 on the GPU; the structure found at a fixed analysis size, not the preview's.
+- **The insane-data bypass is no change, reported by `-d pipe`:** darktable disables the piece and keeps the input's size, with a log message in the full pipe; Apertrust's operation runs no pass, which is the same render.
+
+No departure from what darktable-cli exports at full size: every difference above is in the GUI's computations, which darktable-cli never runs, within the cases' tolerance (decision 63), or the stage sizes above in an export at a size.
+
+## Tool binding notes
+
+The Rotate and perspective tool owns every parameter but `orthocorr`, fixed at 100 ([../tools/rotate-and-perspective.md](../tools/rotate-and-perspective.md)).
+
+- **Control ids** are darktable's field names: `rotation`, `lensshift_v`, `lensshift_h`, `shear`, `mode`, `f_length`, `crop_factor`, `aspect`, `cropmode`, and the margins `cl`, `cr`, `ct`, `cb`, with no row; the drawn lines and the quad are the tool's controls with no row too. The crop mode, the lines and the quad bind nothing; the margins are written only by follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
+- **Units:** the rotation is shown times −1, in degrees ("°"); every other value as it is, the focal length in mm.
+- **What is an identity:** `_isneutral`: rotation, lens shifts and shear within 1e-4 of 0, the aspect within 1e-4 of 1 after `commit_params` (so any aspect in the generic model), and the margins full. The operation then leaves the plan.
+- **darktable's defaults for a new instance:** off (`default_enabled` false), so the tool is switched (decision 32). On, every value is the params' default but the focal length and crop factor, the photo's ([The photo's focal length and crop factor](#the-photos-focal-length-and-crop-factor)), and the crop mode, Largest area, darktable's `autocrop_value` default. At these defaults the homography is the identity and the crop fit starts at its optimum, the whole image, so its margins are expected full within 1e-4 and the tool on and untouched to render as no edit; the tool's row J1 holds it.
+
+**The page,** in the tool's own order, a deliberate departure from `gui_init`'s (#135's Scope):
+
+| Row | darktable's | When | Tooltip (darktable's) |
+| --- | --- | --- | --- |
+| Rotation, its end item Straighten | `rotation`, its right-drag on the photo | always | "rotate image / right-click and drag to define a horizontal or vertical line by drawing on the image" |
+| Automatic cropping | `cropmode` | always | "automatically crop to avoid black edges" |
+| Structure: Vertical, Horizontal, Rectangle, Auto | structure's lines, rectangle and auto; fit's vertical, horizontal and both | always, drawn disabled until the 0.2 follow-up | auto's "automatically analyse line structure in image / ctrl+click for an additional edge enhancement / shift+click for an additional detail enhancement / ctrl+shift+click for a combination of both methods"; rectangle's "manually define perspective rectangle"; the fits' (6089-6103) on Apply |
+| Manual perspective, a collapsible group, closed at first | `plugins/darkroom/ashift/expand_values`, false | always | |
+| Lens shift (vertical), Lens shift (horizontal) | `lensshift_v`, `lensshift_h` | always | "apply lens shift correction in one direction" |
+| Shear | `shear` | always | "shear the image along one diagonal" |
+| Lens model | `mode` | always | "lens model of the perspective correction: generic or according to the focal length" |
+| Focal length | `f_length` | specific model (`gtk_widget_set_visible(g->specifics, …)`, 5295, 5651) | "focal length of the lens, default value set from EXIF data if available" |
+| Crop factor | `crop_factor` | specific model | "crop factor of the camera sensor, default value set from EXIF data if available, manual setting is often required" |
+| Aspect adjust | `aspect` | specific model | "adjust aspect ratio of image by horizontal and vertical scaling" |
+
+Not shown: Lens dependence (`orthocorr`, never shown), darktable's "perspective" section label, its fit row, its show guides row (the Toolbar's Guides), and no count of lines.
+
+**The lens shifts' labels swap** by darktable's test, reproduced: the tool's input diagonal, (0, 0) to (W, H), mapped through every later module (`dt_dev_distort_backtransform_plus`, forward), and `isflipped` where the angle α between the two is within 90° ± 45°, `|((α + π) mod π) − π/2| < π/4`; so on a 3:2 photo the quarter turns and both mirrors swap them and transpose, transverse and the half turn do not, the threshold aspect 1 + √2, about 2.414:1. darktable sets "lens shift (%s)" to horizontal for `lensshift_v` and vertical for `lensshift_h` while `isflipped` holds (`reload_defaults` 5699-5708 from the photo's orientation, a quarter turn alone, then `_event_draw` 5792-5819 from `process`'s test, `ashift.c:3452-3476`). The control ids stay.
+
+**No presets:** darktable's module has no `init_presets`.
+
+**Actions and default shortcuts** (decision 98), each `tool-ashift-…`:
+
+| Action | Id | darktable's | Default keys |
+| --- | --- | --- | --- |
+| The Rotation slider | `tool-ashift-control-rotation` | `rotation`'s shortcuts (5966-5969): Alt+[ up, Alt+] down, Alt+R the slider's default effect | on the Mac Option+[, Option+] and Option+R, darktable's; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R, where Alt with a letter opens the menus (decision 98, deviations 10 and 21; roadmap Phase 2, step 9) |
+| Every other control | `tool-ashift-control-<id>` | the module's sliders and comboboxes | none |
+| The Straighten cursor | `tool-ashift-cursor-straighten` | the right-drag on the photo | none |
+| The Vertical, Horizontal and Rectangle cursors | `tool-ashift-cursor-vertical`, `-horizontal`, `-rectangle` | structure's lines and rectangle (6139-6144) | none |
+| Apply, the chosen structure cursor's fit of its own direction | `tool-ashift-apply`; Ctrl `tool-ashift-apply_rotation`; Shift `tool-ashift-apply_lensshift`; Rectangle's Ctrl+Shift `tool-ashift-apply_rotation_lensshift` | fit's vertical, horizontal and both with their modifiers (6133-6138, 5323-5467) | Enter, while a structure cursor is chosen |
+| Auto, finding lines and fitting the current kind | `tool-ashift-auto`, with `_edges` (Ctrl), `_detail` (Shift) and `_edges_detail` (Ctrl+Shift) | structure's auto with its modifiers (5469-5537) | none |
+| Auto of a kind | `tool-ashift-auto_vertical`, `_horizontal`, `_rectangle`, each with `_edges`, `_detail` and `_edges_detail` | the same, then fit vertical, horizontal or both | none |
+
+None of the cursors has a default key; a person may assign one in Settings › Shortcuts. Each modifier variant is an action of its own (decision 107, rule 5).
+
+**darktable's mouse actions** (`mouse_actions`, 6164-6186), each to its cursor's gesture:
+
+| darktable's | Apertrust's |
+| --- | --- |
+| Right-drag: "define/rotate horizon" | the Straighten cursor's drag |
+| Left on a segment: "select segment"; right on a segment: "unselect segment" | none in 0.1: Auto's found lines are not shown ([Open questions](#open-questions), 6) |
+| Shift+left-drag: "select all segments from zone"; Shift+right-drag: "unselect all segments from zone" | the same |
+| Not listed: a left-drag of the crop area in original format | the crop drag ([Open questions](#open-questions), 1) |
+| Not listed: a drawn line's ends and middle dragged, a new line drawn, a right-click removing one | the structure cursors' ends and middles dragged; their right-click resets their lines (decision 107's exception to decision 91) |
+
+## Gradients
+
+Four slots, in this order: `rotation`, `lensshift_v`, `lensshift_h` and `shear` (decision 11: a slot only where the output pass's derivative entry points equal finite differences of whole renders).
+
+- **Structure:** `prepare` builds `H⁻¹` and its tangent per slot by forward-mode dual numbers through the same f32 arithmetic, Steps 1 to 10 and `mat3inv`, and passes the four tangent matrices. The kernel takes them through the position, the projective division and the interpolator's weights (forward mode), and `ashift_backward` dots each slot's forward derivative with dLoss/dOutput, as lens correction's do.
+- **Smoothness:** bicubic (Keys' cubic) and lanczos are C¹ in the position; bilinear kinks at whole pixels.
+- **Not differentiated:** the aspect, the focal length and the crop factor (the generic model ignores all three, and a slot is taken by the four above); the margins, which move the extent; the choices; the input image (a gather's reverse mode is a scatter, `port-module`, Spatial modules).
+- **Non-smooth spots:** Step 10's corner minimum switching corner; the extent's floor, and the clip offset through `W_out` and `H_out`; positions crossing the bounds' edge, where 0 takes over; (−1, 0)'s one-pixel shift; the identity band, where the operation leaves the plan; in the specific model `atan`'s clamp and the compressions' floor.
+- **`--synthetic`:** the sweep, through a one-instance plan whose input is the sweep image.
+- **Results:** none yet (sub-issue 7, #516).
+
+## Test plan
+
+- **Golden cases** (sub-issue 7), each `mire1.cr2` with version 4 params: rotation 1.14, lens shift (vertical) 0.087, lens shift (horizontal) −0.111, shear 0.06, focal length 100, crop factor 1, `orthocorr` 100, aspect 1, generic, crop mode off, margins full:
+  - `ashift`: test 0018-perspective-corr, bicubic, darktable's default;
+  - `ashift-bilinear`, `ashift-lanczos2`, `ashift-lanczos3`: tests 0110 to 0112, whose `CONFIG` sets `plugins/lighttable/export/pixel_interpolator_warp`, which the harness passes to darktable-cli (`--conf`) and to the image context;
+  - edited sidecars for what the tests lack: the specific model with a focal length, crop factor and aspect; stored margins of a largest-area and an original-format crop; a rotation large enough that Step 10's corner changes; vertical and horizontal shifts at their soft ends.
+- **Tolerance:** `Tolerance::DARKTABLE` (mean ΔE2000 ≤ 0.767, max ≤ 2.3) unless the cases argue otherwise.
+- **The exit test:** `apertrust-golden pipeline` still passes 27 of 29, the tool off on a new photo.
+- **CPU tests** (`apertrust_color::perspective`, `crates/op/ashift`): the homography and its inverse against a restatement on a grid of parameters, including the determinant guard; `extent`, `input_region`, `forward` and `backward` against darktable's arithmetic, `forward` and `backward` each other's inverse; the identity runs no pass; the insane-data case runs no pass; `legacy_params` for versions 1 to 4; the crop fit's margins for given controls, every failure path giving full margins and the mode off; the tangents against finite differences.
+- **The kernel:** its positions held to `backward` on a grid (decision 16); a tiled export bit-identical to the untiled one, every tap of every tile inside the bounds, tile grids off the workgroup grid included (decision 25); the (−1, 0) shift and the 0 outside, on positions chosen at the bounds' edges.
+- **Invariants:** a tool that is off is a no-op (decision 32); finite output for very bright, zero and negative input; the tool's rows ([../tools/rotate-and-perspective.md](../tools/rotate-and-perspective.md#invariants)).
+
+## Changes after the reference release
+
+darktable's master changes the code this port reads, after the tag; none is followed until the reference moves (decision 3):
+
+- `79439b5d81` "Fix dt_interpolation_compute_pixel4c() mirror" and `7e49ff48ec` for `dt_interpolation_compute_sample()`: the index from `floorf`, so the (−1, 0) shift goes and positions in (−1, 0) mirror rather than give 0; the OpenCL bilinear gathers its four pixels.
+- `499769e72f` "ashift: match OpenCL and CPU source coordinate computation" and `db680f38c2` "Make OpenCL and CPU scaling interpolators alike".
+- `b0031b6c03` and `9d2c99816e`: the deferred crop's buffer size read under a lock, GUI only.
+
+## Open questions
+
+1. **The crop drag's cursor.** darktable moves the crop area by a left-drag while its module has focus and the mode is original format. Is it Select's mark drag while Show on photo is on, or a cursor of its own? (Sub-issue 15, #524.)
+2. **How the structure cursors' lines are stored.** Proposed: Vertical's and Horizontal's in `last_drawn_lines`, told apart by darktable's angle rule, Rectangle's corners in `last_quad_lines`, all in the original image's coordinates. Still open: an imported darktable edit with more than two drawn lines of a kind (decision 51), and whether Auto's found lines are ever stored.
+3. **A line's drag and history.** darktable adds a history step on each release of a drawn line (`_draw_save_lines_to_params`). Is each drag of a line's end a step of its own, or does it merge into the Apply that follows?
+4. **Whether choosing a structure cursor turns Show on photo on,** and whether turning Show on photo off chooses Select (`docs/cursors.md`, Open questions).
+5. **Loupe's home:** a row of the tool, as the wireframe draws it, or the Geometry group's settings in the well.
+6. **Auto's found lines:** shown on the photo and editable, as darktable's are, with darktable's segment selection (left and right clicks, Shift-drags) and Delete for a focused one, or not shown?
+7. **Apply with lines of both kinds.** The wireframe has Vertical's and Horizontal's Apply fit both directions, with all the lines, where the photo holds lines of both kinds: darktable's Fit both, shear included, or rotation and the lens shifts alone?
+8. **The label swap's source:** the tool reads the turn after it, Orientation's shown orientation, which is another tool's value; a fact Orientation publishes (decision 107, rule 3) or the photo's context?
+9. **Automatic cropping and Crop:** does Largest area write Crop's margins once crop is ported, or crop on its own before Crop, as darktable's does?
+10. **Snapping and partial correction** (the wireframe): snapping a dragged end to the nearest edge, Alt turning it off; an amount slider leaving a little convergence. darktable has neither; not in the first pass.

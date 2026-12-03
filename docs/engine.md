@@ -468,9 +468,12 @@ An operation that moves pixels returns a `Geometry` from its parameters and the 
 
 Its kernel evaluates the same map per pixel in Slang, and a test holds the two together on a grid.
 
-- **`ImageDesc`** carries its stage's `extent`, the buffer's `origin` in that image at the pipe's scale, and that stage at the pipe's scale, `scaled_extent` (decision 15). So `prepare` sees its input region; it is told its output region once regions backward after demosaic are built ([Regions](#regions)). A geometry kernel takes both origins in its own uniforms.
+- **`ImageDesc`** carries its stage's `extent`, the buffer's `origin` in that image at the pipe's scale, and that stage at the pipe's scale, `scaled_extent` (decision 15). So `prepare` sees its input region; planned, it sees the bounds as `ImageDesc::bounds` ([The bounds](#the-bounds), decision 25). A geometry kernel takes both origins in its own uniforms.
 - **The pass header** keeps its 48 bytes, its origin and full size the instance's own: its output region's origin and its stage's extent. So a position-dependent operation after a crop, such as vignette, sees the cropped image, as darktable's does.
-- **`ImageContext`** has the pipe's kind (`ImageContext::pipe`, `PipeKind`; crop aligns an export's size, as darktable's does). Planned: the tool whose Show on photo is on, a view state the session sets for the viewport only, since crop and rotate and perspective show the uncropped image while theirs is on, where darktable's `dt_iop_has_focus` makes them do so while focused; Apertrust has no focused tool, and one tool's Show on photo is on at a time (planned, with Rotate and perspective's port).
+- **`ImageContext`** has the pipe's kind (`ImageContext::pipe`, `PipeKind`; crop aligns an export's size, as darktable's does). Planned:
+  - `ImageContext::output_region`, the instance's output region at the pipe's scale in its stage, darktable's `roi_out`, which a warp's positions start from (decision 25; [The bounds](#the-bounds));
+  - `ImageContext::warp_interpolator`, the warp interpolator setting's choice, which every warp reads ([Interpolation](#interpolation), decision 123);
+  - `ImageContext::on_photo`, the operations of the tool whose Show on photo is on, a view state the session sets in the viewport's plans alone, since crop and rotate and perspective show the uncropped image while theirs is on, where darktable's `dt_iop_has_focus` makes them do so while focused; Apertrust has no focused tool, and one tool's Show on photo is on at a time (decision 124).
 - **A translation** of its input region, crop or any geometry at its identity, returns no passes: its output is its input's buffer, the origin moved.
 
 ### Planning with geometry
@@ -490,7 +493,12 @@ Geometry never runs at full resolution before the downscale, which would be a 61
 
 ### Interpolation
 
-darktable's warp interpolator, bicubic by default ("pixel interpolator (warp)"; bilinear and lanczos2 its other choices), computed in the kernel in fp32 from storage buffers, from a Slang module the warps share.
+darktable's warp interpolators, computed in the kernel in fp32 from storage buffers, from a Slang module of `apertrust-color` the warps share, with its Rust restatement (built, below). darktable chooses one by its preference "pixel interpolator (warp)", bicubic by default, bilinear and lanczos2 its other choices, and its configuration takes lanczos3 by name. Apertrust makes it a setting, `processing.warp_interpolator`, all four listed, bicubic the default, on Settings › Processing (decision 123, planned):
+
+- the session reads it into every plan's `ImageContext::warp_interpolator`, the viewport's, an export's, a thumbnail's and a still's; the CLI from `settings.toml` and `--conf`; the golden harness from each case's darktable settings, never from `settings.toml`;
+- every warp takes it from the context alone, so its `input_region`'s margin and its kernel's taps agree;
+- a change re-plans the viewport and moves every warp's key, so the edit cache restarts at the first warp; a plan with no warp keeps its keys;
+- a photo renders the same on every computer with the same setting, as darktable's does.
 
 **Built:** `crates/color/slang/interpolation.slang` (`import interpolation;`), darktable's CPU path in `src/common/interpolation.c` (decision 65):
 
@@ -516,7 +524,7 @@ Its regions are cut by the export's tiles and, in the viewport, sit after the do
 
 ### The bounds
 
-Decision 25, planned before the first warp's kernel. darktable's warps sample only their input region:
+Decisions 16 and 25, planned before the first warp's kernel (rotate and perspective's sub-issue 4, #513). darktable's warps sample only their input region:
 
 - lens correction's `_process_md` clamps each position to it and mirrors taps at its edges;
 - rotate and perspective's `compute_pixel4c` mirrors at it and writes 0 outside it;
@@ -525,8 +533,8 @@ Decision 25, planned before the first warp's kernel. darktable's warps sample on
 Every pipe does the same at its scale:
 
 - **The untiled requirement.** For each geometry instance the planner works out the region of its output the untiled plan of the same pipe and scale asks for: the whole output, or what a later geometry asks, crop's window. It uses the walk the whole-image passes below need.
-- **The bounds** are its `input_region` of that requirement. `prepare` is told the bounds beside its own regions (proposed: a field of its input's `ImageDesc`, the image's own region where nothing tiles), and the kernel clamps and mirrors at them. Untiled, the instance's input region is the bounds.
-- **A tile's input region** holds every tap its output pixels read once their positions are clamped to the bounds, and lies inside them. darktable's `modify_roi_in` of the tile alone can stop one tap short: sweep extremes 10.9 and 20.1 give a last column of 21, where bicubic's last tap is 22. So a geometry gives a tile's region with the bounds in hand (proposed: a method beside `input_region`, by default `input_region` of the tile clipped to the bounds, right for a map without interpolation).
+- **The bounds** are its `input_region` of that requirement. `prepare` is told them as `ImageDesc::bounds`, a field of its input's description, the image's own region where nothing tiles, beside its output region, `ImageContext::output_region`, and the kernel clamps and mirrors at them. Untiled, the instance's input region is the bounds.
+- **A tile's input region** holds every tap its output pixels read once their positions are clamped to the bounds, and lies inside them. darktable's `modify_roi_in` of the tile alone can stop one tap short: sweep extremes 10.9 and 20.1 give a last column of 21, where bicubic's last tap is 22. So a geometry gives a tile's region with the bounds in hand, `Geometry::tile_region(input, output, bounds)`, by default `input_region` of the tile clipped to the bounds, right for a map without interpolation.
 - Each warp's test holds every tap of every tile inside it, on tile grids off the workgroup grid.
 - The bounds are never the visible region: the 100% view takes the untiled whole output's, as an export does.
 
@@ -538,7 +546,7 @@ A whole-image pass covers the region the untiled whole output needs at the pipe'
 
 A geometry control's drag re-plans, since its extent, and so the scale and the regions upstream, can change. It restarts from demosaic's full-resolution cache point through the downscale.
 
-- While Crop's or Rotate and perspective's Show on photo is on (planned) the viewport shows the uncropped image, so a crop drag never changes the scale.
+- While Crop's or Rotate and perspective's Show on photo is on (decision 124, planned) the viewport shows the uncropped image, so a crop drag never changes the scale.
 - Spike G1 measures a rotation drag on the Sony 7R V on the M4 and WARP. If a step takes longer than a frame, the downscale's region grows by a margin snapped to a grid, so small changes keep it.
 - Editing an operation after the geometry, as Exposure, restarts at its input as now: the warps do not rerun.
 
@@ -565,7 +573,7 @@ Then:
 
 - **Sizes at the scale.** Every stage's size at the viewport's scale is its extent times the fitted scale, rounded as `fit` rounds the output. The planner hands it to `input_region` with the extent, rather than each geometry computing darktable's `buf_in × scale`. Rounded once, a quarter turn swaps the sides exactly, and the viewport of a turned photo is the export downscaled, up to the order of its sums, where the downscale's footprints are whole pixels. Elsewhere a turned box's footprints fall a pixel apart at their edges, since integer division rounds one way, so there the two differ as any downscale does. The header's scale stays the output's width over its extent.
 - **Where the first region comes from.** In an export and its tiles, demosaic makes exactly the region the first operation after the raw stage reads, as it makes a tile's (`ImageContext::region`), and a tile copies that region grown by its operations' radii. In the viewport the downscale still makes the whole developed image at the scale, its cache point, and the engine's `region` copy cuts the first region out of it where that is less, at the viewport's size; an RGBA input is cut the same way.
-- **Each operation's place.** Its output region's corner at the scale is the header's origin and its stage's extent the header's full size (`PlannedOperation::origin` and `extent`), so a position-dependent operation after a geometry sees its own stage. `prepare` sees its input region in its `ImageDesc` but is not yet told its output region, which `prepare`'s signature would need in every operation crate. A geometry returns an image of its output region's size, which the planner checks (`PlanError::Region`) and places. Regions backward after demosaic settle how `prepare` is told its output region, since a spatial operation's output region is its input region less its reach; rotate and perspective uses the same means (decision 16).
+- **Each operation's place.** Its output region's corner at the scale is the header's origin and its stage's extent the header's full size (`PlannedOperation::origin` and `extent`), so a position-dependent operation after a geometry sees its own stage. `prepare` sees its input region in its `ImageDesc` but is not yet told its output region, which `prepare`'s signature would need in every operation crate. A geometry returns an image of its output region's size, which the planner checks (`PlanError::Region`) and places. `prepare` is to be told its output region as `ImageContext::output_region` (decision 25, planned with rotate and perspective's bounds), which regions backward after demosaic use too, a spatial operation's output region being its input region less its reach.
 - **A translation** returns no passes: its output is its input's buffer, the origin moved, the planner checking that it keeps its input region's size. The edit cache never restarts at it, since a restart's copies run in an operation's passes.
 - **Buffers by region:** each operation writes a working buffer of its output region's size, one reused only where the size and format fit.
 - **Tiles** cut the output's extent (`Plan::extent`), each tile's plan working its region back through the geometries. An RGBA input, a tile's after a split past a geometry, starts from its own stage's extent, and its copy finds the tile's region from the input's own origin in that stage.
@@ -583,7 +591,7 @@ Then:
   - an RGBA input whose extent is not set, as one described from a mosaic's description is;
   - whole-image passes before a geometry that keeps only part of their stage, crop's window, which decision 16 has them cover (crop, below).
 - **An identity leaves the plan:** an operation that moves no pixel and runs no pass, keeping its input as it is, is not planned, as darktable's `commit_params` disables a piece with nothing to do. Orientation at no rotation is one, so a photo the right way up plans as it did before orientation. One that also changes only what later operations read, `maximum`, `white_balance` or `late_correction`, in any stage, the raw stage included, is not planned either, its output's description handed on: `temperature` with `enabled` false, White balance off (decision 115); on, at any coefficients, it runs its pass and stays planned, its picker's sampling point.
-- **Not yet:** `Command::MapPoints` and the frame's map, `ImageContext`'s tool with Show on photo on, and every warp. Orientation (`flip`) is the first real geometry; the session reports the output extent with the values (`Values::extent`), which the viewport fits (`Values::viewport_size`).
+- **Not yet:** `Command::MapPoints` and the frame's map, `ImageContext::on_photo`, the bounds (`ImageContext::output_region`, `ImageDesc::bounds`, `Geometry::tile_region`), the interpolator setting, and every warp. Orientation (`flip`) is the first real geometry; the session reports the output extent with the values (`Values::extent`), which the viewport fits (`Values::viewport_size`).
 
 ### Still to build
 
@@ -600,8 +608,8 @@ In this order (decision 16):
    - The viewport's downscale first writes only the first region, with an output origin in its uniforms, on a path taken only with geometry, so plans without one keep their bytes. The output origin is built: the downscale's `main_region` entry point, its uniforms `DownscaleRegionParams` (the whole output's footprints, then the region's corner and its buffer's row length) at a binding of their own, so `main`'s plans keep their bytes and keys; the zoomed view's detail between Fit and 100% starts with it, and crop's first region is to take it. Until then the downscale makes the whole developed image at the fitted scale, which a tight window brings near full resolution: with a half-size window lavapipe refuses a 61 MP viewport, whose developed image at that scale binds more than 128 MiB. The refusal names the viewport by its frame, not by the developed image at its scale.
    - It lifts the refusal of whole-image passes before it, the tone equalizer's (camera RGB 24.0) and haze removal's (14.0), which decision 16 has cover crop's window. Their scratch is laid out as their whole stage, and their kernels place each pixel at the pass header's origin in it, the window's corner, so covering the window alone changes their setups and kernels.
    - An export's first rounds need its geometries. A first round's tile plans hold only the instances up to its operation (`instances_through` in `export.rs`), dropping every geometry after it, while the tiles' regions are in the output's coordinates, after them all. No whole-image operation in a first round has a geometry after it yet, the tone equalizer before a window being refused; once crop lets it run before the window, those plans would read their regions in the wrong stage.
-4. **The bounds** (decision 25), before the first warp's kernel.
-5. **Rotate and perspective,** with spike G1.
+4. **The bounds** (decision 25), before the first warp's kernel: `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region` (rotate and perspective's sub-issue 4, #513).
+5. **Rotate and perspective,** with spike G1, the warp interpolators (decision 123) and an export at a size through it (decision 16; sub-issue 10, #519).
 6. **Lens correction,** its embedded-metadata method first, its data read by `apertrust-raw` (decision 25; `docs/ports/lens.md`), lensfun's later (decision 5).
 
 ### Tests
@@ -1934,18 +1942,18 @@ fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> C
 - **The session** calls it after `SetControl` and `ResetControl` (a reset is a change to the default), and for a view's coordinate once for each control the view wrote. It writes what it gives in the same change and history step, each kept, as the command's own controls are; a write that leaves a control as it is changes nothing.
 - **Failure.** A value outside its control's range, a control the tool lacks or the control the command set is the tool's failure, `EditError::FollowFailed`, and nothing changes.
 - **Holds.** A hold on a view's coordinates ends when a follow write changes the view's controls, as any other change does: choosing an illuminant moves `x` and `y`, so hue and chroma start again from `view`.
-- **Checks.** `crates/tools/tests/builtin.rs` holds every built-in tool's follow writes to their ranges on its image contexts. `check` refuses a tool whose follow writes name a control it lacks.
+- **Checks.** `crates/tools/tests/builtin.rs` holds every built-in tool's follow writes to their ranges on its image contexts. `check` refuses a tool whose follow writes name a control it lacks. Planned (decision 126): `ProcessingDefinition::followed` lists the controls a tool's `follow` writes that have no row, which `check` accepts in place of a row, as Rotate and perspective's margins, and a choice's fallback, the one option a follow write may set it to while following it, which `check::sweep` and `Edit::follow` accept as the only rewrite of the followed control, as its crop mode off after a failed fit; `check::sweep` holds `follow` to write each entry with no row, and a fallback only as its option.
 
 **What is built** (`apertrust-tools`, `apertrust-engine::edit` and `session`):
 
 - `ProcessingTool::follow` as above, and `Controls::iter` to read what it gives.
 - **`Edit::follow(before, tool, set, image)`.** For each control of `set`, the controls the command wrote (`edit::written`: the control, or a coordinate's view's controls, or a preset row's), whose value moved from `before`, in the definition's order, it takes what `follow` gives with every control the edit's over the defaults, a later control's write over an earlier one's.
   - Every write is checked before any is made, then each is written and kept unless it leaves its control as it is. A write of the control's default for the photo resets it, value and mark, so a change and its reset leave the edit untouched.
-  - A write to a control the tool lacks or that `set` holds, a value its control refuses, or a `follow` that panics is `EditError::FollowFailed`, naming the control followed, and the edit is `before` again, so the command changes nothing.
+  - A write to a control the tool lacks or that `set` holds, but a listed fallback (planned, decision 126), a value its control refuses, or a `follow` that panics is `EditError::FollowFailed`, naming the control followed, and the edit is `before` again, so the command changes nothing.
   - A control set to the value it holds moves nothing, so follows nothing, as darktable's widgets call `gui_changed` only for a change.
 - **In the session** it runs after `SetControl` and `ResetControl`, inside the one change each makes, so a change and its follow writes render once and save once. Its `change_holding` prunes the held coordinates whether the change was refused or not.
 - **`ApplyPreset` runs none:** an option's values are the tool's own for every control the row writes, as darktable's `_preset_tune_callback` writes its parameters without `gui_changed`, and White balance's Settings writes `preset` itself, which a follow write may not rewrite.
-- **`check::sweep`** calls `follow` for each control at each value of its sweep, refusing a write to the control itself, to one the tool lacks or outside its range.
+- **`check::sweep`** calls `follow` for each control at each value of its sweep, refusing a write to the control itself, but its listed fallback (planned, decision 126), to one the tool lacks or outside its range.
 - **Tested.** `testing::Following`, Sample with a grain that writes its size, or a write out of range, to a control Sample lacks, to the grain itself, or a panic, drives the engine's tests; Sample itself has none, so the tests that drive it keep their meaning. The session's tests of real follow writes are Colour calibration's, choosing daylight, and White balance's, a coefficient writing user modified while a Settings option writes none (`a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none`).
 - **Not yet:** neither the CLI's `edit`, which reads no image context, nor the app's pending display applies follow writes; the app shows them once the session reports them.
 
@@ -2287,7 +2295,7 @@ As darktable computes it (`src/libs/export.c`, `src/control/jobs/control_jobs.c`
 - **Splits.** A split just before the resample takes it into the operations before the tiles.
 - **First rounds before the resample** run in tiles of the image at full resolution, none larger than the region the largest output tile walks back to less its taps' reach, before the last round's tiles of the output walk back through the resample.
 - **A scale of 1 in float but not in double:** the output's part of the image is cut out, as darktable's resample copies it.
-- **Refused,** each a plan error: an operation that moves pixels at a size. Its stages' sizes at the export's scale are settled with geometry's next step ([Geometry](#geometry), Still to build).
+- **Refused,** each a plan error: an operation that moves pixels at a size but a geometry of whole pixels. Planned with rotate and perspective (decision 16; sub-issue 10, #519): through a geometry that interpolates or crops, without high quality and below 1 the resample works on the stage the geometry's input is in, at that stage's `Extent::scaled`, the geometry's region at the scale comes back through `input_region`, its bounds are those at that scale and each later stage is its extent at the scale; with high quality, or above 1, every geometry runs at full resolution before finalscale's place. Tiles go back through the resample and the geometry; a stage a pixel off darktable's `buf × scale` keeps the planner's rounding, measured against darktable-cli in `docs/ports/ashift.md`.
 
 **Whole-image passes after the resample** (decision 15, built; `docs/ports/finalscale.md`). darktable's export without high quality runs every module after demosaic over the whole image at `processed_width` × `processed_height`, its `buf_in` at full resolution, as Apertrust's operations after the resample see it.
 
@@ -2717,7 +2725,7 @@ Still to do:
 | Choice | Decided | Rejected |
 | --- | --- | --- |
 | Regions | Propagated backwards at planning, as darktable's `modify_roi_in`; export tiles and the 100% view need them (decision 12) | Always the whole image at the pipe's scale |
-| Geometry | A `Geometry` of darktable's region and point maps, pure CPU functions; extents forward, the scale from the output's, regions backward; after the downscale at the pipe's scale; interpolation in the kernel, no hardware filtering; no strips, tiles instead; points mapped by the engine (decision 16) | Geometry as a closed list of transforms; a coordinate map computed on the GPU; warps at full resolution before the downscale; hardware bilinear sampling; strips with computed windows; maps computed in the app |
+| Geometry | A `Geometry` of darktable's region and point maps, pure CPU functions; extents forward, the scale from the output's, regions backward; after the downscale at the pipe's scale; interpolation in the kernel, no hardware filtering; the bounds clamped and mirrored at in every tile and pipe (decision 25); the warp interpolator a setting (decision 123); at an export's size, at its scale without high quality; no strips, tiles instead; points mapped by the engine (decision 16) | Geometry as a closed list of transforms; a coordinate map computed on the GPU; warps at full resolution before the downscale; hardware bilinear sampling; strips with computed windows; maps computed in the app |
 | Geometry's planner | Stage sizes at the viewport's scale rounded once by the planner and given to each geometry; demosaic making an export's or a tile's first region; plans without geometry, and their keys, unchanged; whole-image passes after a geometry reading their stage from `ImageDesc::scaled_extent` through one helper, `ImageContext::whole_image`; a tile's RGBA input in its own stage; the edit cache sized for the largest image after its start, holding any by its bytes (decision 16, [Geometry](#geometry), What is built) | Each geometry rounding `buf_in × scale` itself, which can leave a quarter turn's sides a pixel off the fitted output; `extent` and `origin` hashed in every key, which changes every plan's keys; telling the viewport from an export by a scale of 1, which a viewport whose scale, taken from the width, rounds back to 1 also has; each operation computing its stage at the viewport's scale itself, which can round apart from the planner's; the edit cache compared by width and height, which takes no input after a quarter turn |
 | Viewport demosaic | Full resolution, then downscaled, so the viewport matches export up to demosaic (decision 12), a White balance drag running it again since White balance is darktable's module over `temperature`, its frame time to be measured (decision 27); tile by tile, on the downscale's integer footprints, where full resolution does not fit (decision 14) | Demosaic at reduced size, as darktable's preview pipe does; demosaic in row strips; per-tile pipelines |
 | Pixel format | RGBA `f32` in Phase 1; packed RGB measured before fusion (decision 12) | Packed RGB from the start |

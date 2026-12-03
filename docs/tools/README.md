@@ -82,7 +82,7 @@ What changes the frame and corrects the lens: where the pixels land.
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Crop | crop | `crop`, camera RGB 24.5 | Background only | Planned (Phase 3) | — |
-| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Planned (Phase 2) | — |
+| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Planned (Phase 2), switched; specified, its structure cursors and Auto the 0.2 follow-up | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page; runs on every photo at auto, the photo's own orientation; its guides and presets to come | [page](orientation.md), [port](../ports/flip.md) |
 | Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
 | Chromatic aberrations | chromatic aberrations | `cacorrectrgb`, camera RGB 13.5 | Background only | Planned (Phase 3) | — |
@@ -151,6 +151,7 @@ Port specs, tool pages and code cite these by number.
    - A fixed change of unit is allowed: a percentage for a factor, degrees for radians (decision 30).
    - Sliders are darktable's, soft ranges included (decision 30), and a range darktable moves with other controls moves with them (`ProcessingTool::range`, decision 30).
    - No control sets several parameters.
+   - A control may be the tool's alone, stored with its values and binding no parameter, as Rotate and perspective's Automatic cropping and its structure cursors' lines (decision 126).
 4. **A tool that is off is untouched** (decision 32): it adds nothing of its own, whatever values it holds. Each tool is one of darktable's three kinds ([below](#switched-tools); decision 115):
    - **Always on:** Raw black/white point, Demosaic, Input colour profile and Output colour profile, which darktable gives no on/off button (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). It starts at the photo as first shown, the operation's defaults for it, is untouched there, and is never off.
    - **On by default:** White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does. One exception, darktable's: White balance off still hands colorin the late correction its kept preset asks for, as darktable's disabled `temperature` does, so it is not quite a no-op; `ProcessingTool::off` is the one way a tool says what it still sets while off.
@@ -190,8 +191,9 @@ Port specs, tool pages and code cite these by number.
 13. **Follow writes** (decision 27). Where darktable's GUI writes other parameters with a control, to keep one quantity consistent (colour calibration's illuminant writing `x`, `y` and the temperature; White balance's coefficients writing `preset`), the tool gives those writes (`ProcessingTool::follow`) and the session applies them in the same change.
     - A preset row's option takes none: it writes every control itself (`ProcessingTool::preset`), but for an option that turns a picker on (`PresetRow::pickers`), which writes nothing and leaves the writing to the pick.
     - A range that follows other controls clamps a value it leaves outside in the same change (decision 30).
+    - A control the tool's `follow` writes may have no row, as Rotate and perspective's margins: the definition lists it in `ProcessingDefinition::followed`, which `check` accepts in place of a row and `check::sweep` holds `follow` to. An entry may name a fallback, the one option a follow write may set that choice to while following it, as Rotate and perspective's crop mode set off by a failed fit, darktable's; no other rewrite of the followed control is allowed (decision 126, planned).
     - darktable's session memory, values its GUI keeps but no edit stores, is not mirrored, but for White balance's user-modified coefficients, which its Settings' user modified writes back: the session keeps them for the open photo (`ProcessingTool::remember` and `recall`, decision 27).
-14. **Menus and the toolbar** (decisions 91 and 92; [gui.md](../gui.md#context-menus)). A tool takes no right-click: its header, body and controls open no context menu, a control keeping its own gesture (a slider's fine control, a picker button's area).
+14. **Menus and the toolbar** (decisions 91 and 92; [gui.md](../gui.md#context-menus)). A tool takes no right-click: its header, body and controls open no context menu, a control keeping its own gesture (a slider's fine control, a picker button's area), and a cursor of the tool its own on the photo: while a structure cursor of Rotate and perspective is chosen, a right-click on the photo resets its lines, the photo's menu not opening (decision 107, planned).
     - Its own menu is its header's ⋯, its presets the header's presets button. In a Tools panel tool, ⋯ ends with the app's layout items, which a tool never declares, the Import tool taking none: Pin Tool or Unpin Tool, Move Tool Up and Move Tool Down, Move Tool to Tab ▸ and Remove Tool, or Show Tool in Tab ▸ alone for a hidden tool (decisions 83 and 96); Move Tool Up and Move Tool Down, as Alt+↑ and Alt+↓ on its focused header, move it one place in its list, and so do its custom actions, which are in the accessibility tree and reach screen readers once AccessKit's platform adapters pass custom actions on. Remove Tool takes it out of the workspace's tabs, never out of the edit. Help, last, opens the tool's page in the Apertrust Guide, in a Tools panel tool's ⋯, never the Import tool's, the Import sheet's Help being its footer's button, topic `import`; its topic `tools/processing/<id>` or `tools/utility/<id>`, from its kind and id, unless `ToolDefinition::help` overrides it (decision 97, planned).
     - It may add items to the photo's and a thumbnail's right-click menus, at most two each, and to its own ⋯, at most four, which opens through the menu builder, declared in `ToolDefinition::menus`, each one of its own actions (an `Action` end item, decision 107; a variant, planned), or for a utility a registry action it names, as History's `reset`, or a submenu of up to eight of them, and placed by its `section` (from `EDIT` up to, not including, `LAYOUT`, and in `EDIT` from order 200, after Reset, History's Reset itself alone at `(EDIT, 100)`) and `order`, as the app's own items are. The registry holds each of a processing tool's actions as `tool-<tool>-<action>`, generated as the app starts; a utility names a registry action that already exists. Orientation's Orientation ▸ is the first. A tool with nothing to add declares nothing, its ⋯ then holding the app's layout items alone, which every tool of the Tools panel's ⋯ ends with, and a utility declares its items in `utility::UTILITIES`, in the same `ToolDefinition::menus`, as History's Reset and its ⋯'s four (decision 93). Collections is the one exception for now: its ⋯'s Show in Finder and, for a photo opened alone, Open This Folder are not registry actions yet, so the app hands them to its header itself.
     - Every item it adds is reachable without a right-click, and each one in the photo's or a thumbnail's menu is listed on the tool's page.
@@ -245,7 +247,7 @@ AgX now, Sigmoid and Filmic RGB as they come, each a tool of its own, as in dark
 
 ### Owners by operation
 
-Each operation parameter has at most one owning tool, and gets one as its tool is built (decisions 4 and 28). For the ported operations:
+Each operation parameter has at most one owning tool, and gets one as its tool is built (decisions 4 and 28). For the ported operations, and those specified:
 
 | Operation | Slot | Owner | Fixed, or without an owner |
 | --- | --- | --- | --- |
@@ -253,6 +255,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | temperature | raw 3 | White balance | — (`various` not ported, which Settings writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
+| ashift | camera RGB 15 | Rotate and perspective, specified | `orthocorr`, at 100, its widget never shown (rule 12) |
 | flip | camera RGB 16 | Orientation | — |
 | exposure | camera RGB 21 | Exposure | — |
 | toneequal | camera RGB 24.0 | Tone equalizer | — |
@@ -328,7 +331,7 @@ Every tool also has the CPU tests the `tool-bindings` skill lists under "Testing
 
 ### Row ids
 
-A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
+A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance, J for Rotate and perspective. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
 
 ## Sliders against darktable
 
