@@ -320,6 +320,7 @@ fn flat(rgb: [f32; 3]) -> apertrust_tools::pick::Reading {
         },
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     }
 }
 

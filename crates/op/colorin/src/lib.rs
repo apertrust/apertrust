@@ -27,7 +27,7 @@
 
 use apertrust_color::{
     ADOBE_RGB_PRIMARIES, Mat3d, REC2020_PRIMARIES, SRGB_PRIMARIES, camera_to_xyz_d50, inverse_d,
-    mul_d, profile_rgb_to_xyz_d50,
+    mul_d, profile_rgb_to_xyz_d50, to_f32,
 };
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
@@ -164,7 +164,8 @@ fn matrix_correction_supported(image: &ImageContext) -> bool {
         .is_some_and(|camera| camera.cfa.is_some())
 }
 
-/// The input profile's RGB to XYZ D50.
+/// The input profile's RGB to XYZ D50: what `prepare` reads camera RGB through, and the
+/// pipe's input profile ([`Operation::input_profile`]).
 fn input_profile(name: &str, image: &ImageContext) -> Result<Mat3d, NotPorted> {
     let not_ported = |what| NotPorted {
         operation: "colorin",
@@ -295,6 +296,16 @@ impl Operation for Colorin {
             output.late_correction = false;
         }
         Ok(prepared)
+    }
+
+    /// darktable's `dt_ioppr_set_pipe_input_profile_info`, from `commit_params`: the
+    /// profile `type` names, the camera's matrix for the matrix types (colorin's own
+    /// `cmatrix`), the profile's RGB to XYZ D50 for the others, with or without gamut
+    /// clipping. `None` where colorin renders none: a matrix type on a raw with no matrix,
+    /// and the profiles not ported.
+    fn input_profile(&self, params: &ParamValues, image: &ImageContext) -> Option<[[f32; 3]; 3]> {
+        let to_xyz = input_profile(PROFILES[params.choice("type") as usize], image).ok()?;
+        Some(to_f32(to_xyz))
     }
 }
 

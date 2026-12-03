@@ -109,6 +109,8 @@ Decision 21. The image context carries:
 - planned (decision 111): what the image is, `kind` (`Raw`, `Ldr` or `Hdr`, darktable's flags, the camera's metadata present exactly for a raw), and for an image that is not a raw its file's own colour description, `profile` (its ICC profile, cICP, EXIF colour space or own matrix), from which colorin's `defaults` chooses its input profile as darktable's `reload_defaults` does;
 - the pipe's output profile as matrices to and from XYZ D50 (`output_profile`, decision 26). colorout reports it through `Operation::output_profile(params)`, and the planner collects it before any `prepare`; `None`, without colorout, means the working profile. It is the edit's in the viewport and an export's chosen one in that export, read by filmic rgb's v6 and v7 and AgX's "export profile", never by `defaults` or a binding.
 
+The pipe's input profile is not in the image context, since no `prepare` reads it: colorin reports it through `Operation::input_profile(params, image)`, its `type`'s RGB to XYZ D50, and the session hands it to a tool's pick with its reading (`Reading::input_profile`, decision 26).
+
 ### The camera's names
 
 The camera's identification comes from rawler's camera definitions (decision 23). The image context carries it as darktable's names mean it (decision 24):

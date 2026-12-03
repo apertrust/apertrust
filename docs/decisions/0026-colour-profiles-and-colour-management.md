@@ -18,6 +18,12 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - A plan without colorout gets `None`, the working profile. A profile without a matrix gives sRGB's matrices, as darktable puts sRGB's in place of one.
 - Operations that gamut-map against the output (filmic rgb's v6 and v7, AgX's "export profile") read it; neither `defaults(image)` nor a tool's binding does.
 
+**The pipe's input profile goes to a tool's pick** as its RGB to XYZ D50, f32 by rows, darktable's `matrix_in` of `pipe->input_profile_info`, which colorin sets from its `type` (`dt_ioppr_set_pipe_input_profile_info`).
+
+- colorin reports it through `Operation::input_profile(params, image)`, from the same function its `prepare` reads camera RGB through: the camera's matrix for the matrix types, the profile's RGB to XYZ D50 for the others, with or without gamut clipping. `None` where colorin renders no profile.
+- The session asks the instances the plan plans as a tool picker measures, the last that answers giving the pipe's profile, and hands it to the pick in `Reading::input_profile`; `None` without colorin. Exposure's picker reads its area through it, so a pick follows the profile the edit chose, and does nothing with none, as darktable's returns with no input profile; a colour raw with no matrix, whose profile colorin does not render, gives none too.
+- It stays out of the image context: no operation's `prepare` reads it.
+
 **Which profile each pipe uses:**
 
 - **An export:** the edit's profile, or the export's chosen one, which overrides colorout's `type` for that export only, never the edit (planned with the export dialog's profile and the CLI's). AgX's "export profile" then reads the edit's own profile, as darktable's does.
@@ -40,6 +46,7 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - A colour management library at run time for two matrices and a curve.
 - lcms2 as the default or a shipped fallback.
 - The engine reading colorout's parameters by id, or the client choosing the profile: either can disagree with colorout.
+- For the input profile, Exposure's pick repeating colorin's rule in `apertrust-tools`, or reading Input colour profile's choice as another tool's published fact (decision 107): a second copy of the profiles' matrices, or a fact that is a choice rather than a number.
 - The display profile in the viewport, as darktable's darkroom has it: differs between displays and from the export.
 - The working profile everywhere: up to 10 ΔE2000 from darktable's sRGB export with filmic's gamut mapping.
 - A single display path: no HDR, or no X11.

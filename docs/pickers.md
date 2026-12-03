@@ -420,6 +420,8 @@ pub struct Reading {
     pub output: Option<Stats>,
     /// Each channel of the operation's input where the sensor saturated, the session's.
     pub input_maximum: [f32; 3],
+    /// The pipe's input profile, RGB to XYZ D50, the session's; `None` without colorin.
+    pub input_profile: Option<[[f32; 3]; 3]>,
 }
 
 pub struct Picked {
@@ -460,6 +462,7 @@ Pure, as `bind` and `follow` are, so the tool's tests drive it with readings and
 - **`Row::LastPick { picker }`,** the last pick's readout ([gui.md](gui.md#the-rows)), naming a picker of the tool that writes controls, once (`ProcessingDefinition::check`, `LastPick`); its words are shared (`messages::LAST_PICK`) but for the picker's own on a black moved (`messages::short_black`).
 - **`Shown`** has `last: Option<LastPick { before, after, exposure, patches: [Patch; 2] }>`, the area's L before and after the pick and the change of the control in its unit, and `warnings: PickWarnings { clipped: bool, short: Option<Short { exposure, reached, target, black }> }`, independent, so a pick can give both; `black` says the pick moved the black too, which the short warning's tooltip adds. The app keeps both per tool as it keeps the patch, cleared by the same commands, and for a picker with a `Row::LastPick` the live region says its words, its warnings first, in place of `picker-said-control` (`pickers::LastPickWords`).
 - **`Reading`** has `input_maximum: [f32; 3]`, what each of red, green and blue of the operation's input reaches where the sensor saturated (`ImageDesc::maximum`), which the session fills in from the plan as it measures.
+- **`Reading`** has `input_profile: Option<[[f32; 3]; 3]>`, the pipe's input profile's RGB to XYZ D50, darktable's `matrix_in` of `pipe->input_profile_info`: what colorin reports for the profile the edit chose (`Operation::input_profile`, decision 26), which the session fills in from the plan's instances as it measures; `None` without colorin. Exposure's picker reads its area through it.
 
 ### The first pass's pickers
 

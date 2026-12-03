@@ -2251,6 +2251,72 @@ fn a_reading_carries_its_operation_s_input_maximum() {
     remove(&path);
 }
 
+/// The camera matrix of [`synthetic_with_a_camera_s_matrix`], a Canon's, far from sRGB's,
+/// so each input profile reads an area at a luminance of its own.
+const CAMERA_S_MATRIX: [[f32; 3]; 3] = [
+    [0.4716, 0.0603, -0.0830],
+    [-0.7798, 1.5474, 0.2480],
+    [-0.1496, 0.1937, 0.6651],
+];
+
+/// `testing::image`'s photo with [`CAMERA_S_MATRIX`].
+fn synthetic_with_a_camera_s_matrix(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
+    let (mut metadata, mosaic) = synthetic(path)?;
+    if let Some(camera) = metadata.image.camera.as_mut() {
+        camera.xyz_to_camera = Some(CAMERA_S_MATRIX);
+    }
+    Ok((metadata, mosaic))
+}
+
+/// The photo with [`CAMERA_S_MATRIX`] opened as `path`, Input colour profile set to
+/// `profile`, and Exposure's picker turned on and its reading applied: the session and
+/// the events of the pick.
+fn picked_through(profile: &str, path: &Path) -> (Driven, Vec<Event>) {
+    use apertrust_tools::processing::exposure::Exposure;
+    use apertrust_tools::processing::input_colour_profile::{INPUT_PROFILES, InputColourProfile};
+    let mut driven = Driven::new(&[&InputColourProfile, &Exposure]);
+    driven.engine.load = loading(synthetic_with_a_camera_s_matrix);
+    driven.open(path);
+    let image = &driven.engine.open.as_ref().unwrap().image;
+    assert!(InputColourProfile.options("type", image).contains(&profile));
+    let at = INPUT_PROFILES.iter().position(|o| *o == profile).unwrap();
+    let events = driven.run([Command::SetControl {
+        tool: "colorin".to_owned(),
+        control: "type".to_owned(),
+        value: ControlValue::Choice(at as u32),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{profile}: {events:?}");
+    let mut events = driven.run([on_exposure("exposure", Vec::new())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{profile}: {events:?}");
+    (driven, events)
+}
+
+/// A tool picker's reading carries the pipe's input profile, darktable's
+/// `pipe->input_profile_info`: what colorin reports for the profile the edit chose
+/// (decision 26), for each profile Input colour profile lets the photo choose.
+#[test]
+fn a_reading_carries_the_input_profile_the_edit_chose() {
+    use apertrust_operations::colorin::{Colorin, PROFILES};
+    for profile in ["standard_matrix", "lin_rec709", "lin_rec2020"] {
+        let path = scratch(&format!("picker-reading-input-profile-{profile}"));
+        let (driven, _) = picked_through(profile, &path);
+        let image = &driven.engine.open.as_ref().unwrap().image;
+        let mut values = ParamValues::new();
+        let at = PROFILES.iter().position(|p| *p == profile).unwrap();
+        values.set("type", apertrust_plugin::Value::Choice(at as u32));
+        let params = (Colorin.schema())
+            .resolve_over(&Colorin.defaults(image), &values)
+            .unwrap();
+        let expected = Colorin.input_profile(&params, image);
+        assert!(expected.is_some(), "{profile}");
+        let reading = driven.engine.pickers.latest_reading("exposure").unwrap();
+        assert_eq!(reading.input_profile, expected, "{profile}");
+        remove(&path);
+    }
+}
+
 /// The reference row's picker measures the area and hands its L back as
 /// `reference_lightness`; it writes nothing and makes no history step (E54).
 #[test]

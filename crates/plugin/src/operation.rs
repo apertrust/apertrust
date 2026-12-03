@@ -59,6 +59,16 @@ pub trait Operation: Send + Sync {
         None
     }
 
+    /// The profile `params` read the camera's RGB in on `image`, as its RGB to XYZ D50,
+    /// f32 by rows: darktable's `matrix_in` of the pipe's input profile, which colorin
+    /// sets from its `type` (`dt_ioppr_set_pipe_input_profile_info`, decision 26). The
+    /// session hands it to a tool's pick with its reading, as Exposure's picker reads its
+    /// area through it. `None`, the default, for an operation that does not read the
+    /// input, and where `params` give no profile the operation renders.
+    fn input_profile(&self, _params: &ParamValues, _image: &ImageContext) -> Option<[[f32; 3]; 3]> {
+        None
+    }
+
     /// Whether an export may run the whole-image passes `params` prepare after demosaic
     /// in a first round of tiles (decision 15): every one of them that reads the input
     /// writes only the part of its scratch that the tile it runs in owns, so the tiles

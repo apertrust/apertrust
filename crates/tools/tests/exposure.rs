@@ -623,6 +623,7 @@ fn flat_pick_by(
         input: stats,
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     };
     Exposure
         .pick(

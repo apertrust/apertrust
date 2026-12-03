@@ -103,6 +103,12 @@ pub struct Reading {
     /// balance coefficients after temperature, so each channel's own. The session fills it
     /// in, so a pick can tell an area of clipped pixels, a channel at a time (decision 88).
     pub input_maximum: [f32; 3],
+    /// The pipe's input profile, its RGB to XYZ D50 by rows, darktable's `matrix_in` of
+    /// `pipe->input_profile_info`: what colorin reads the camera's RGB through, for the
+    /// profile the edit chose ([`apertrust_plugin::Operation::input_profile`]; decision
+    /// 26). The session fills it in, so a pick before colorin reads its area as darktable's
+    /// does, as Exposure's; `None` where the pipe has none, as with no colorin.
+    pub input_profile: Option<[[f32; 3]; 3]>,
 }
 
 /// What a tool's pick makes of a reading ([`crate::ProcessingTool::pick`]): darktable's

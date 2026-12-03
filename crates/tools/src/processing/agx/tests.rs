@@ -735,6 +735,7 @@ fn reading(mean: [f32; 3], min: [f32; 3], max: [f32; 3]) -> Reading {
         },
         output: None,
         input_maximum: [1.0; 3],
+        input_profile: None,
     }
 }
 
