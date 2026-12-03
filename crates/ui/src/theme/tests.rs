@@ -291,9 +291,17 @@ fn the_caption_reads_on_every_background_and_a_choice_replaces_the_surround() {
             let colors = theme.clone().with_background(Some(background)).colors;
             let ratio = contrast(colors.text_on_surround(), background.grey());
             assert!(ratio >= TEXT, "{which:?} on {background:?}: {ratio}");
+            // The stars' and Reject's outlines and the labels' rings too.
+            let ratio = contrast(colors.surround_text_secondary, background.grey());
+            assert!(
+                ratio >= CONTROL,
+                "{which:?}'s marks on {background:?}: {ratio}"
+            );
         }
-        // Each built-in theme's own surround is one of the six.
-        assert!(Background::of(theme.colors.photo_surround).is_some());
+        // Each built-in theme's own surround is one of the six, which changes nothing.
+        let own = Background::of(theme.colors.photo_surround);
+        assert!(own.is_some());
+        assert_eq!(theme.clone().with_background(own), theme);
         assert_eq!(theme.clone().with_background(None), theme);
     }
     let dark = Theme::builtin(Builtin::Dark).colors;
@@ -301,6 +309,11 @@ fn the_caption_reads_on_every_background_and_a_choice_replaces_the_surround() {
     let medium = Theme::builtin(Builtin::Dark).with_background(Some(Background::Medium));
     assert_eq!(
         medium.colors.text_on_surround(),
+        dark.surround_text_on_light
+    );
+    // The dark theme's #A0A0A0 reads 1.7:1 on Medium, so its marks take the caption's text.
+    assert_eq!(
+        medium.colors.surround_text_secondary,
         dark.surround_text_on_light
     );
 }
