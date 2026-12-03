@@ -19,7 +19,8 @@
 //! is read before anything is drawn, egui's own move cancelled ([`tab`]); the moves are
 //! made after the panels, among the regions the frame drew.
 
-use eframe::egui::{self, Key};
+use apertrust_ui::components::focus_tab;
+use eframe::egui;
 
 use super::State;
 
@@ -32,17 +33,7 @@ use super::State;
 /// regions keeps Tab for itself; the customise mode's line does, under `state.dialog`.
 /// Called before anything is drawn.
 pub fn tab(ctx: &egui::Context, state: &State) -> Option<bool> {
-    let forward = ctx.input(|i| {
-        i.events.iter().rev().find_map(|event| match event {
-            egui::Event::Key {
-                key: Key::Tab,
-                pressed: true,
-                modifiers,
-                ..
-            } if modifiers.is_none() || modifiers.shift_only() => Some(!modifiers.shift),
-            _ => None,
-        })
-    })?;
+    let forward = ctx.input(|i| i.events.iter().rev().find_map(focus_tab))?;
     let focused = ctx.memory(|m| m.focused());
     let on_window = ctx.viewport(|viewport| {
         focused.is_none_or(|id| {
