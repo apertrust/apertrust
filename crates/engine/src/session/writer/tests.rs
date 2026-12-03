@@ -32,10 +32,7 @@ fn a_file_changed_before_the_live_save_s_rename_is_taken_in() {
     let writer = Writer::start(sent);
     let base = crate::session::history::Base::default;
     writer.watch(Some((&path, Stamp::of(&path), base())));
-    let (looking, writer_looks) = mpsc::channel();
-    let (go, writer_goes) = mpsc::channel();
-    let slow = (path.clone(), looking, writer_goes);
-    SLOW_STAMPS.lock().unwrap().push(slow);
+    let (writer_looks, go) = slowed(&path);
     writer.write(
         path.clone(),
         "<x:xmpmeta>ours</x:xmpmeta>".to_owned(),
@@ -87,10 +84,7 @@ fn a_written_file_s_stamp_is_read_outside_the_lock() {
     let writer = Writer::start(sent);
     let base = crate::session::history::Base::default;
     writer.watch(Some((&path, Stamp::of(&path), base())));
-    let (looking, writer_looks) = mpsc::channel();
-    let (go, writer_goes) = mpsc::channel();
-    let slow = (path.clone(), looking, writer_goes);
-    SLOW_STAMPS.lock().unwrap().push(slow);
+    let (writer_looks, go) = slowed(&path);
     writer.write(path.clone(), XML.to_owned(), 1, false, base());
     writer_looks
         .recv_timeout(Duration::from_secs(10))
@@ -380,5 +374,100 @@ fn a_held_edit_in_place_of_one_still_to_write_is_written() {
         matches!(&of_p[..], [Event::Saved { through: 3, .. }]),
         "{events:?}"
     );
+    remove(&photo);
+}
+
+/// The queue's orders run one at a time in the order handed over, and an edit handed over
+/// while one runs is written before the next: it waits behind the order running alone, as
+/// a batch's next order waits for a live photo's edit. A read handed over after an edit
+/// still finds it.
+#[test]
+fn an_edit_goes_before_the_queue_s_orders_waiting() {
+    let photo = scratch("edit-before-queue");
+    let live = sidecar::path_for(&photo);
+    let queued: Vec<_> = ["a", "b", "c"]
+        .map(|name| photo.with_file_name(format!("{name}.ARW")))
+        .into();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    // What the writer did, in its order; the first classification held as it runs.
+    let (did, done) = mpsc::channel();
+    let (running, runs) = mpsc::channel();
+    let (go, goes) = mpsc::channel::<()>();
+    let held = Mutex::new(Some((running, goes)));
+    let classified = did.clone();
+    writer.on_classified(Arc::new(move || {
+        let _ = classified.send("classified");
+        if let Some((running, goes)) = held.lock().unwrap().take() {
+            let _ = running.send(());
+            let _ = goes.recv();
+        }
+    }));
+    writer.on_saved(Arc::new(move || {
+        let _ = did.send("saved");
+    }));
+    for photo in &queued {
+        writer.classify(photo.clone(), 1);
+    }
+    runs.recv_timeout(TEST_WAIT).expect("the first order runs");
+    let base = crate::session::history::Base::default;
+    writer.write(live.clone(), XML.to_owned(), 1, false, base());
+    drop(go);
+    let order: Vec<_> = (0..4)
+        .map(|_| done.recv_timeout(TEST_WAIT).expect("the writer goes on"))
+        .collect();
+    assert_eq!(order, ["classified", "saved", "classified", "classified"]);
+    let classified: Vec<_> = (writer.take_classified(true).into_iter())
+        .map(|(_, photo, _)| photo)
+        .collect();
+    assert_eq!(classified, queued);
+    // A read after an edit finds it.
+    let later = "<x:xmpmeta>later</x:xmpmeta>";
+    writer.write(live.clone(), later.to_owned(), 2, false, base());
+    let mut read = (writer.read(vec![live.clone()]).recv_timeout(TEST_WAIT)).unwrap();
+    assert_eq!(read.remove(0).xml().unwrap().as_deref(), Some(later));
+    remove(&photo);
+}
+
+/// An edit handed over while the live photo's save is under way, with a queued order taken
+/// with that save, is written before the order starts: edits are written until none is
+/// waiting, so a close never waits for its photo's edit behind a batch's slow write.
+#[test]
+fn an_edit_handed_over_during_a_save_goes_before_the_queue_s_order() {
+    let photo = scratch("edit-during-save");
+    let live = sidecar::path_for(&photo);
+    let other = photo.with_file_name("other.ARW.apxmp");
+    std::fs::write(&live, XML).unwrap();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    let base = crate::session::history::Base::default;
+    writer.watch(Some((&live, Stamp::of(&live), base())));
+    let (save_looks, save_goes) = slowed(&live);
+    let (order_looks, order_goes) = slowed(&other);
+    // The first save and the queued order taken together, the save then held.
+    let permit = writer.hold();
+    writer.write(
+        live.clone(),
+        "<x:xmpmeta>first</x:xmpmeta>".to_owned(),
+        1,
+        false,
+        base(),
+    );
+    let over = writer.write_over(other.clone(), XML.to_owned(), None);
+    drop(permit);
+    save_looks
+        .recv_timeout(TEST_WAIT)
+        .expect("the writer looks at the live file");
+    let second = "<x:xmpmeta>second</x:xmpmeta>";
+    writer.write(live.clone(), second.to_owned(), 2, false, base());
+    drop(save_goes);
+    order_looks
+        .recv_timeout(TEST_WAIT)
+        .expect("the queued order starts");
+    let on_disk = std::fs::read_to_string(&live).unwrap();
+    drop(order_goes);
+    assert_eq!(on_disk, second, "the queued order started before the edit");
+    assert!(matches!(answered(over), Over::Written));
+    writer.flush(None);
     remove(&photo);
 }

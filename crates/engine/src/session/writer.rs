@@ -18,7 +18,7 @@
 //! its sidecar off the engine thread, and reads sidecars for the jobs in order with the
 //! writes.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, mpsc};
@@ -43,6 +43,26 @@ use crate::sidecar::{self, Stamp};
 /// live is written over its sidecar as read, by size, modified time and hash, as
 /// `apertrust-cli edit` writes ([`Writer::write_over`], decision 109). Each file keeps its own
 /// generation, so a write is dropped only for its own file's sake.
+///
+/// It keeps two lanes. The live photo's edits are one, the latest of each file; the queue,
+/// the reads, classifications and writes over a file as read, which a batch on many photos
+/// (decision 109) hands over one after another, is the other, run one order at a time in the
+/// order handed over. The thread writes edits, taking what was handed over meanwhile, until
+/// none is waiting, and only then runs the queue's next order, so an edit waits behind the
+/// order running alone, and a photo's close waits for its own writes alone. Every queued
+/// order still runs after every edit handed over before it; an edit handed over after it
+/// may go first, which is safe:
+///
+/// - edits of a file stay in their order, and the queue's orders in theirs;
+/// - a batch's write of a photo that opens since lands before the open reads the file, the
+///   open's read queued after it, and from the open on the engine thread routes the batch
+///   to the photo as opening, then live, never to the writer; as a backstop, a write of it
+///   still waiting as it becomes live is dropped, its open raising the file's generation;
+/// - a batch's read that finds a newer edit than it would have is answered by the write
+///   over the file as read, made only over the file as that read found it;
+/// - a read of the live photo's sidecar finding a newer edit changes nothing it keeps: an
+///   export takes the live photo's edit from memory, and a rendered thumbnail renders
+///   nothing for a file that no longer holds its edit.
 pub(super) struct Writer {
     jobs: Option<mpsc::Sender<Order>>,
     state: Arc<(Mutex<Writes>, Condvar)>,
@@ -63,32 +83,76 @@ impl Reads {
     pub(crate) fn read(&self, paths: Vec<PathBuf>) -> mpsc::Receiver<Vec<Snapshot>> {
         let (answer, answered) = mpsc::channel();
         if let Some(jobs) = &self.0 {
-            let _ = jobs.send(Order::Read { paths, answer });
+            let _ = jobs.send(Order::Queued(Queued::Read { paths, answer }));
         }
         answered
     }
 }
 
-/// What the writer is asked, in order.
+/// What the writer is asked.
 enum Order {
+    /// An edit of the live photo, written before the queue's next order.
     Write(Job),
-    /// Write a photo that is not live over its sidecar as read, once the writes before are
-    /// done.
+    /// An order of the queue, run in its turn.
+    Queued(Queued),
+    /// Write and run nothing more, from where the writer takes this, until the permit's
+    /// sender drops, for a test.
+    #[cfg(test)]
+    Hold(mpsc::Receiver<()>),
+}
+
+/// An order of the writer's queue: run one at a time in the order handed over, each once
+/// every edit handed over before it is written.
+enum Queued {
+    /// Write a photo that is not live over its sidecar as read.
     WriteOver(WriteOver),
-    /// Read these sidecars, once the writes before are done, and answer with them.
+    /// Read these sidecars and answer with them.
     Read {
         paths: Vec<PathBuf>,
         answer: mpsc::Sender<Vec<Snapshot>>,
     },
-    /// Classify the sidecar of `photo` as a listing does, once the writes before are done,
-    /// for the selection, tagged with the folder's open `open` (decision 37).
-    Classify {
-        photo: PathBuf,
-        open: u64,
-    },
-    /// Write nothing more until the permit's sender drops, for a test.
-    #[cfg(test)]
-    Hold(mpsc::Receiver<()>),
+    /// Classify the sidecar of `photo` as a listing does, for the selection, tagged with the
+    /// folder's open `open` (decision 37).
+    Classify { photo: PathBuf, open: u64 },
+}
+
+/// What the writer's thread has taken and not yet done, in its two lanes.
+#[derive(Default)]
+struct Lanes {
+    /// The latest edit of each file, and how many it stands for.
+    edits: Vec<(Job, usize)>,
+    /// The queue's orders, oldest first.
+    queue: VecDeque<Queued>,
+}
+
+impl Lanes {
+    fn is_empty(&self) -> bool {
+        self.edits.is_empty() && self.queue.is_empty()
+    }
+
+    /// Takes `order` into its lane: an edit in place of its file's still to write, a queued
+    /// order at the queue's end; a hold, for a test, holds the writer here.
+    fn take(&mut self, order: Order) {
+        match order {
+            Order::Write(job) => {
+                let queued = self.edits.iter_mut().find(|(q, _)| q.path == job.path);
+                match queued {
+                    Some((queued, count)) => {
+                        // A held edit in place of one still to write is written.
+                        let held = queued.held && job.held;
+                        *queued = Job { held, ..job };
+                        *count += 1;
+                    }
+                    None => self.edits.push((job, 1)),
+                }
+            }
+            Order::Queued(queued) => self.queue.push_back(queued),
+            #[cfg(test)]
+            Order::Hold(permit) => {
+                let _ = permit.recv();
+            }
+        }
+    }
 }
 
 /// One edit to write: its file, its XMP, and how many commands it includes.
@@ -196,69 +260,7 @@ impl Writer {
         let known = Arc::clone(&files);
         let thread = std::thread::Builder::new()
             .name("edit writer".to_owned())
-            .spawn(move || {
-                while let Ok(first) = received.recv() {
-                    // The latest edit of each file, and how many it stands for, since the
-                    // last read.
-                    let mut writes: Vec<(Job, usize)> = Vec::new();
-                    for order in std::iter::once(first).chain(received.try_iter()) {
-                        let (paths, answer) = match order {
-                            Order::Classify { photo, open } => {
-                                // After the edits handed over before, its last among them.
-                                let pending = std::mem::take(&mut writes);
-                                write_edits(pending, &shared, &known, &outbox);
-                                let state = library::sidecar_state(&sidecar::path_for(&photo));
-                                let told = {
-                                    let (lock, changed) = &*shared;
-                                    let mut writes =
-                                        lock.lock().unwrap_or_else(PoisonError::into_inner);
-                                    writes.classifying = writes.classifying.saturating_sub(1);
-                                    writes.classified.push((open, photo, state));
-                                    changed.notify_all();
-                                    writes.on_classified.clone()
-                                };
-                                if let Some(told) = told {
-                                    told();
-                                }
-                                continue;
-                            }
-                            Order::Write(job) => {
-                                let queued = writes.iter_mut().find(|(q, _)| q.path == job.path);
-                                match queued {
-                                    Some((queued, count)) => {
-                                        // A held edit in place of one still to write is
-                                        // written.
-                                        let held = queued.held && job.held;
-                                        *queued = Job { held, ..job };
-                                        *count += 1;
-                                    }
-                                    None => writes.push((job, 1)),
-                                }
-                                continue;
-                            }
-                            Order::WriteOver(over) => {
-                                // After the edits handed over before.
-                                let pending = std::mem::take(&mut writes);
-                                write_edits(pending, &shared, &known, &outbox);
-                                write_over(over, &shared, &known);
-                                continue;
-                            }
-                            Order::Read { paths, answer } => (paths, answer),
-                            #[cfg(test)]
-                            Order::Hold(permit) => {
-                                let _ = permit.recv();
-                                continue;
-                            }
-                        };
-                        // Every edit handed over before the read is on disk first (D12).
-                        write_edits(std::mem::take(&mut writes), &shared, &known, &outbox);
-                        let read = paths.iter().map(|path| Snapshot::read(path)).collect();
-                        // A job that has gone hears nothing.
-                        let _ = answer.send(read);
-                    }
-                    write_edits(writes, &shared, &known, &outbox);
-                }
-            })
+            .spawn(move || run(&received, &shared, &known, &outbox))
             .expect("the edit writer starts");
         Writer {
             jobs: Some(jobs),
@@ -275,7 +277,8 @@ impl Writer {
     /// Hands over the edit to write to `path`, which `xml` holds, as it stood after the
     /// first `through` commands; `held` where the file holds it already, as the edit a
     /// cancelled gesture puts back, reported saved and written only should the last write
-    /// of `path` have failed by then.
+    /// of `path` have failed by then. Written before the queue's orders still waiting,
+    /// behind the one running alone.
     pub(super) fn write(
         &self,
         path: PathBuf,
@@ -325,7 +328,7 @@ impl Writer {
             generation,
             answer,
         };
-        let _ = jobs.send(Order::WriteOver(over));
+        let _ = jobs.send(Order::Queued(Queued::WriteOver(over)));
         answered
     }
 
@@ -351,7 +354,10 @@ impl Writer {
             return;
         };
         self.lock().classifying += 1;
-        if jobs.send(Order::Classify { photo, open }).is_err() {
+        if jobs
+            .send(Order::Queued(Queued::Classify { photo, open }))
+            .is_err()
+        {
             self.lock().classifying -= 1;
         }
     }
@@ -373,8 +379,8 @@ impl Writer {
         self.lock().on_classified = Some(classified);
     }
 
-    /// Holds the writer, for a test: no edit handed over after this is written until the
-    /// permit it returns drops.
+    /// Holds the writer where it takes this, for a test: nothing handed over after it, nor
+    /// taken with it and not yet done, is written or run until the permit it returns drops.
     #[cfg(test)]
     pub(super) fn hold(&self) -> mpsc::Sender<()> {
         let (permit, permits) = mpsc::channel();
@@ -502,6 +508,64 @@ impl Writer {
     }
 }
 
+/// The writer's thread: takes what is handed over into its lanes, writes edits until none is
+/// waiting, what came meanwhile taken first, then runs the queue's next order; until the
+/// writer drops and both lanes are empty.
+fn run(
+    received: &mpsc::Receiver<Order>,
+    shared: &(Mutex<Writes>, Condvar),
+    files: &Mutex<Files>,
+    outbox: &Outbox,
+) {
+    let mut lanes = Lanes::default();
+    loop {
+        // Waits only with nothing to do.
+        if lanes.is_empty() {
+            let Ok(order) = received.recv() else {
+                return;
+            };
+            lanes.take(order);
+        }
+        for order in received.try_iter() {
+            lanes.take(order);
+        }
+        if !lanes.edits.is_empty() {
+            write_edits(std::mem::take(&mut lanes.edits), shared, files, outbox);
+            // Edits handed over meanwhile go before the queue's next order too.
+            continue;
+        }
+        if let Some(queued) = lanes.queue.pop_front() {
+            run_queued(queued, shared, files);
+        }
+    }
+}
+
+/// Runs an order of the queue, every edit handed over before it written.
+fn run_queued(queued: Queued, shared: &(Mutex<Writes>, Condvar), files: &Mutex<Files>) {
+    match queued {
+        Queued::WriteOver(over) => write_over(over, shared, files),
+        Queued::Read { paths, answer } => {
+            let read = paths.iter().map(|path| Snapshot::read(path)).collect();
+            // A job that has gone hears nothing.
+            let _ = answer.send(read);
+        }
+        Queued::Classify { photo, open } => {
+            let state = library::sidecar_state(&sidecar::path_for(&photo));
+            let told = {
+                let (lock, changed) = shared;
+                let mut writes = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                writes.classifying = writes.classifying.saturating_sub(1);
+                writes.classified.push((open, photo, state));
+                changed.notify_all();
+                writes.on_classified.clone()
+            };
+            if let Some(told) = told {
+                told();
+            }
+        }
+    }
+}
+
 /// Counts `count` edits of `path` as done, and tells the engine, which may wait for them.
 fn done(shared: &(Mutex<Writes>, Condvar), path: &Path, count: usize) {
     let (lock, written) = shared;
@@ -541,6 +605,8 @@ fn write_over(over: WriteOver, shared: &(Mutex<Writes>, Condvar), files: &Mutex<
         tracing::debug!(target: "pipe", "{name}: a write handed over before its photo opened, dropped");
         Over::Dropped
     } else {
+        #[cfg(test)]
+        slow_stamp(&path);
         match still() {
             Err(error) => Over::Failed(error),
             Ok(false) => changed(),
@@ -764,8 +830,21 @@ type SlowStamp = (PathBuf, mpsc::Sender<()>, mpsc::Receiver<()>);
 #[cfg(test)]
 static SLOW_STAMPS: Mutex<Vec<SlowStamp>> = Mutex::new(Vec::new());
 
-/// Holds the writer as it looks at `path` for its stamp, just before a live save's rename or
-/// after a write that read none, where a test asked it to, until the test lets it go.
+/// Makes the writer slow to look at `path` for its stamp, once, for a test, as on a slow
+/// mount: what hears it looking, and what lets it go on as it drops.
+#[cfg(test)]
+pub(super) fn slowed(path: &Path) -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let (looking, looks) = mpsc::channel();
+    let (go, goes) = mpsc::channel();
+    let slow = (path.to_owned(), looking, goes);
+    let mut slowed = SLOW_STAMPS.lock().unwrap_or_else(PoisonError::into_inner);
+    slowed.push(slow);
+    (looks, go)
+}
+
+/// Holds the writer as it looks at `path` for its stamp, just before a live save's rename,
+/// after a write that read none, or as a write over a file as read first looks at it, where a
+/// test asked it to, until the test lets it go.
 #[cfg(test)]
 fn slow_stamp(path: &Path) {
     let mut slow = SLOW_STAMPS.lock().unwrap_or_else(PoisonError::into_inner);

@@ -1077,9 +1077,11 @@ impl Engine {
     fn close(&mut self) {
         // A turn since the view was last placed goes with the view to the next photo.
         self.follow_turn();
-        // What was handed over is written, after a panic too, before the writer forgets the
-        // photo's file.
-        self.writer.flush(None);
+        // What was handed over of the photo is written, after a panic too, before the writer
+        // forgets its file; a batch's writes of other photos go on meanwhile.
+        if let Some(open) = &self.open {
+            self.writer.flush(Some(&open.sidecar.path));
+        }
         // The selection reads the photo as its sidecar now holds it.
         self.settle_closed();
         if let Some(opening) = self.opening.take() {
@@ -1179,6 +1181,8 @@ impl Engine {
             self.save_unsaved();
             self.thumbnails.rendered.cancel_all(&self.jobs.control);
             self.close();
+            // Every write handed over, every photo's, before the jobs end.
+            self.writer.flush(None);
         }));
         // The tree's walk is cancelled first: the shutdown would too, but a walk is never
         // what the session waits for.

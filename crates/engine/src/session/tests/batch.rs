@@ -993,6 +993,61 @@ fn a_photo_opening_as_it_is_handed_over_takes_the_batch_once_live() {
     remove(&active);
 }
 
+/// A photo's close waits for its own writes alone: with a batch's write of another photo
+/// waiting in the writer's queue, then slow as on a share, the open photo's edit handed over
+/// after it is written first, and the close returns while the batch's write is still under
+/// way; the batch's writes all land after.
+#[test]
+fn a_close_waits_for_its_own_photo_s_writes_alone() {
+    let active = scratch("batch-close-own-writes");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 3);
+    driven.run([warm(40.0, &others)]);
+    // The first photo's write handed over while the writer is held, then slow to look at
+    // its file; the open photo edited meanwhile.
+    let route = next_route(&mut driven);
+    let (writer_looks, go) = crate::session::writer::slowed(&sidecar::path_for(&others[0]));
+    let permit = driven.engine.writer.hold();
+    driven.engine.batches.routes.push(route);
+    driven.engine.take_routes();
+    let events = driven.run([Command::SetTool {
+        tool: "soften".to_owned(),
+        values: on("amount", 10.0),
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    drop(permit);
+    writer_looks
+        .recv_timeout(TEST_WAIT)
+        .expect("the writer looks at the batch's file");
+    // Lets the batch's write go on after a while, should the close wait for it.
+    let (release, released) = mpsc::channel::<()>();
+    let watchdog = std::thread::spawn(move || {
+        let waited = released.recv_timeout(Duration::from_secs(20));
+        drop(go);
+        matches!(waited, Err(mpsc::RecvTimeoutError::Timeout))
+    });
+    let events = driven.run([Command::Close]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let landed = grained(&others[0]);
+    drop(release);
+    let waited = watchdog.join().unwrap();
+    assert!(!waited, "the close waited for the batch's write");
+    assert!(
+        !landed,
+        "the batch's write landed before the close returned"
+    );
+    assert!(saved_log(&active).fold().tool("soften").is_some());
+    let heard = until_ended(&mut driven);
+    let Some(BatchEvent::Ended { changed, .. }) = ended(&heard) else {
+        unreachable!()
+    };
+    assert_eq!(changed, &others);
+    driven.writes();
+    assert!(others.iter().all(|photo| grained(photo)));
+    remove(&active);
+}
+
 /// A write over the file as read that the writer drops, as its photo's generation rose
 /// meanwhile, is routed again and lands.
 #[test]
