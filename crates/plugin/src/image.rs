@@ -104,6 +104,16 @@ pub struct ImageDesc {
     /// region `origin`, `width` and `height`. The planner sets it for every RGBA image; a
     /// mosaic's is (0, 0), since `sensor_origin` places it.
     pub origin: [u32; 2],
+    /// The region of its stage at the pipe's scale a warp clamps its positions to and
+    /// mirrors its taps at, x, y, width and height (decision 25). On the input a geometry's
+    /// `prepare` gets, the region the untiled plan of the same pipe and scale gives it as
+    /// its input, [`Geometry::input_region`] of the untiled requirement, the same in every
+    /// tile and pipe; untiled, but for an export at a size, it is the image's own region.
+    /// Every other description carries its own region here, as [`ImageDesc::region`] gives
+    /// it. It is hashed into no key: a geometry that reads it puts it in its uniforms.
+    ///
+    /// [`Geometry::input_region`]: crate::Geometry::input_region
+    pub bounds: [u32; 4],
 }
 
 impl fmt::Display for ImageDesc {
@@ -133,6 +143,7 @@ impl ImageDesc {
             extent,
             scaled_extent: extent,
             origin: [0, 0],
+            bounds: [0, 0, width, height],
         }
     }
 
@@ -221,6 +232,12 @@ pub struct ImageContext {
     /// until an operation asks; an operation that reads it renders without it as it can,
     /// exposure's automatic mode as manual mode.
     pub raw_histogram: Option<RawHistogram>,
+    /// For `prepare` alone, for an instance whose operation returns a
+    /// [`Geometry`](crate::Geometry), the region of its stage at the pipe's scale that it
+    /// writes, x, y, width and height: darktable's `roi_out`, which a warp's positions
+    /// start from (decision 25). The planner sets it per instance; `None` for every other
+    /// instance, and outside a plan.
+    pub output_region: Option<[u32; 4]>,
 }
 
 impl ImageContext {
@@ -236,6 +253,7 @@ impl ImageContext {
             output_profile: None,
             full_resolution: None,
             raw_histogram: None,
+            output_region: None,
         }
     }
 

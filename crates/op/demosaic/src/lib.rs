@@ -676,6 +676,8 @@ mod tests {
             ImageDesc {
                 format: Format::Rgba,
                 sensor_origin: [5, 4],
+                // Its input's: the planner, not the operation, sets the bounds (decision 25).
+                bounds: mosaic().bounds,
                 ..ImageDesc {
                     maximum: [2.0, 1.0, 1.5],
                     ..ImageDesc::new(52, 38, Format::Mosaic)

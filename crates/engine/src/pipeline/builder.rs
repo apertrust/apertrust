@@ -670,7 +670,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: id,
                 made: false,
-                desc: got,
+                desc: Box::new(got),
                 region: staged.input,
             });
         }
@@ -680,7 +680,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: id,
                 made: true,
-                desc: made,
+                desc: Box::new(made),
                 region: staged.region,
             });
         }
@@ -739,7 +739,7 @@ impl Builder {
         if output_desc.width == 0 || output_desc.height == 0 {
             return Err(PlanError::Empty {
                 operation: id,
-                desc: output_desc,
+                desc: Box::new(output_desc),
             });
         }
         // Every RGBA image is a region of its stage's (decision 16), which whole-image
@@ -1035,7 +1035,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: RESAMPLE.name,
                 made: false,
-                desc: input,
+                desc: Box::new(input),
                 region,
             });
         }
@@ -1164,7 +1164,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: REGION.name,
                 made: false,
-                desc: current,
+                desc: Box::new(current),
                 region,
             });
         };
@@ -1306,7 +1306,7 @@ impl Builder {
             {
                 return Err(PlanError::TileRegion {
                     operation: self.plan.operations.last().map_or("", |op| op.id),
-                    desc: made,
+                    desc: Box::new(made),
                     region: tile.source,
                 });
             }

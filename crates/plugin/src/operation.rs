@@ -116,9 +116,11 @@ pub trait Operation: Send + Sync {
     /// How the operation moves pixels with `params` (decision 16); `None`, the default,
     /// for one that leaves every pixel where it is. An operation that returns one runs
     /// after the raw stage, and its `prepare` gets the input region its
-    /// [`Geometry::input_region`] asked for and returns an image of the output region's
-    /// size, or no passes at all when its map is a translation of that region, which then
-    /// is its output, its origin moved. The planner places either in its stage.
+    /// [`Geometry::input_region`] asked for, or in a tile its [`Geometry::tile_region`],
+    /// with the bounds in [`ImageDesc::bounds`] and its output region in
+    /// [`ImageContext::output_region`] (decision 25), and returns an image of the output
+    /// region's size, or no passes at all when its map is a translation of that region,
+    /// which then is its output, its origin moved. The planner places either in its stage.
     fn geometry(&self, _params: &ParamValues, _image: &ImageContext) -> Option<Box<dyn Geometry>> {
         None
     }
@@ -129,6 +131,14 @@ pub trait Operation: Send + Sync {
 /// that sizes match darktable's. The planner sizes the stages and works regions backward
 /// through them; the operation's kernel evaluates the same map per pixel. A region is x,
 /// y, width and height; a point (x, y), pixel (i, j) covering i to i + 1 and j to j + 1.
+///
+/// Its operation's `prepare` is told where it runs (decision 25): its output region as
+/// [`ImageContext::output_region`], and on its input's description the bounds,
+/// [`ImageDesc::bounds`], `input_region` of what the untiled plan of the same pipe and
+/// scale asks of its output, which a warp clamps its positions to and mirrors its taps at
+/// in every tile and pipe alike. Untiled, but for an export at a size, its input is the
+/// bounds; in a tile it is [`Geometry::tile_region`]. No other operation's `prepare` is
+/// told an output region, and every other description's bounds are its own region.
 pub trait Geometry: Send + Sync {
     /// Its output's extent at full resolution, from its input's: darktable's
     /// `modify_roi_out` at scale 1.
@@ -138,6 +148,21 @@ pub trait Geometry: Send + Sync {
     /// at that scale, needs, its interpolator's margin included and clipped to `input`:
     /// darktable's `modify_roi_in`.
     fn input_region(&self, input: &Extent, output: [u32; 4]) -> [u32; 4];
+
+    /// The region of `input` at the pipe's scale that `output`, a tile's region of its
+    /// output at that scale, needs, with `bounds` in hand, the region of `input` the
+    /// untiled plan reads ([`ImageDesc::bounds`], decision 25): it holds every tap of every
+    /// pixel of the tile once the taps are clamped and mirrored at the bounds, and lies
+    /// inside them; the planner refuses one that leaves them. darktable's `modify_roi_in`
+    /// of the tile alone can stop a tap short of that. By default
+    /// [`Geometry::input_region`] of the tile clipped to the bounds, right for a map
+    /// without interpolation, as orientation's; an interpolating geometry overrides it, its
+    /// region reaching as far past each position as its taps do: up to the interpolator's
+    /// width and one more, where darktable's truncated index shifts the taps of a position
+    /// in (−1, 0).
+    fn tile_region(&self, input: &Extent, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
+        clipped(self.input_region(input, output), bounds)
+    }
 
     /// Where a point of its input, at full resolution, lies in its output, or `None`
     /// where it has no image there, as outside a crop: darktable's `distort_transform`.
@@ -155,6 +180,18 @@ pub trait Geometry: Send + Sync {
     fn whole_pixels(&self) -> bool {
         false
     }
+}
+
+/// The part of `region` inside `bounds`, both x, y, width and height: empty, at the
+/// bounds' nearer edge, where they do not meet.
+fn clipped(region: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
+    let [[x, width], [y, height]] = [0, 1].map(|axis| {
+        let (from, to) = (region[axis], region[axis] + region[axis + 2]);
+        let (low, high) = (bounds[axis], bounds[axis] + bounds[axis + 2]);
+        let start = from.clamp(low, high);
+        [start, to.clamp(start, high) - start]
+    });
+    [x, y, width, height]
 }
 
 /// What an operation runs, and what it produces.
@@ -335,4 +372,55 @@ pub struct NotPorted {
     pub operation: Id,
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub what: Id,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A map that reads its output region moved by (-3, 2).
+    struct Shift;
+
+    impl Geometry for Shift {
+        fn extent(&self, input: [u32; 2]) -> [u32; 2] {
+            input
+        }
+
+        fn input_region(&self, _: &Extent, [x, y, width, height]: [u32; 4]) -> [u32; 4] {
+            [x.saturating_sub(3), y + 2, width, height]
+        }
+
+        fn forward(&self, _: [u32; 2], point: [f32; 2]) -> Option<[f32; 2]> {
+            Some(point)
+        }
+
+        fn backward(&self, _: [u32; 2], point: [f32; 2]) -> Option<[f32; 2]> {
+            Some(point)
+        }
+    }
+
+    #[test]
+    fn a_tiles_region_is_by_default_its_input_region_clipped_to_the_bounds() {
+        let input = Extent {
+            full: [40, 30],
+            scaled: [40, 30],
+            scale: 1.0,
+        };
+        let bounds = [2, 4, 30, 20];
+        // Inside the bounds, the input region itself.
+        assert_eq!(
+            Shift.tile_region(&input, [10, 6, 8, 5], bounds),
+            [7, 8, 8, 5]
+        );
+        // Past their left and bottom edges, clipped to them.
+        assert_eq!(
+            Shift.tile_region(&input, [3, 20, 8, 5], bounds),
+            [2, 22, 6, 2]
+        );
+        // Wholly outside them, empty at their nearer edge.
+        assert_eq!(
+            Shift.tile_region(&input, [35, 26, 4, 3], bounds),
+            [32, 24, 0, 0]
+        );
+    }
 }

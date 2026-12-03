@@ -91,6 +91,7 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         // The viewport planner's, for one operation's `prepare` (decision 15).
         full_resolution: None,
         raw_histogram: None,
+        output_region: None,
     }
 }
 

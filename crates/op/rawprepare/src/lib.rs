@@ -298,6 +298,8 @@ mod tests {
                 sensor_origin: [3, 2],
                 raw_black: 1023,
                 raw_white: 13600,
+                // Its input's: the planner, not the operation, sets the bounds (decision 25).
+                bounds: SENSOR.bounds,
                 ..ImageDesc::new(32, 24, Format::Mosaic)
             }
         );
