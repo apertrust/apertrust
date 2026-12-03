@@ -555,7 +555,7 @@ impl Notice {
 const WIDTH: f32 = 480.0;
 
 /// The start notice's layer over the main window, which Tab reaches as the window's own
-/// (`actions::dispatch::window_layer`).
+/// (`actions::focus::window_layer`).
 pub fn notice_layer() -> egui::LayerId {
     egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("start notice"))
 }
