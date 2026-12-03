@@ -313,7 +313,7 @@ fn close(a: f32, b: f32, tolerance: f32) -> bool {
 /// How far the kernel may stray from the CPU model of darktable's process, relative to
 /// the value or absolute below 1. On the M4 the two agree within f32 rounding; CI's
 /// paravirtual Metal device rounds its transcendentals differently, 2.2e-5 at shape
-/// 1.49 (`docs/ports/vignette.md`, Precision).
+/// 1.49, and an RTX 5060 4.5e-5 at shape 3.7 (`docs/ports/vignette.md`, Precision).
 const TOLERANCE: f32 = 5e-5;
 
 #[test]
@@ -700,7 +700,7 @@ fn the_viewport_places_the_vignette_as_darktables_roi_scale_does() {
                     continue;
                 }
                 assert!(
-                    (0..3).all(|c| close(output[c], want[c], 2e-5)),
+                    (0..3).all(|c| close(output[c], want[c], TOLERANCE)),
                     "scale {scale}, pixel {at:?} gave {output:?}, darktable {want:?}, for {settings:?}"
                 );
             }
