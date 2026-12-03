@@ -1161,8 +1161,10 @@ fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
 }
 
 /// A notice over the window is the Viewer's, which Tab reaches after the viewer bar's
-/// controls and the photo, before the Tools panel's first tab: the batch notice's Undo,
-/// and the start notice's Close, drawn at the frame's end.
+/// controls and the Viewer's own stop, before the Tools panel's first tab: the batch
+/// notice's Undo, and the start notice's Close, drawn at the frame's end. At Fit that
+/// stop is the Viewer's unnamed background, the first name, which is not checked; #1056
+/// takes it out of the Tab order, and with it that first name.
 #[test]
 fn tab_reaches_the_notices_over_the_window() {
     for button in ["Undo", "Close"] {
