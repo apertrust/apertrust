@@ -62,8 +62,10 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
             enabled: *enabled,
         })
         .collect();
-    // The app's widths: down to 240, opening at the theme's 320.
-    let widths = 240.0..=page.available_width().clamp(240.0, 600.0);
+    // The app's widths: down to the theme's least, 240, opening at its 320; 360 and 360 in
+    // Touch mode.
+    let least = t.sizes.tools_panel_least;
+    let widths = least..=page.available_width().clamp(least, 600.0);
     let width = demo.panel.width.unwrap_or(t.sizes.tools_panel);
     let name = crate::tr(page.ctx(), "tools-panel-width");
     let edge = PanelEdge::new(&name, width, widths).at_start(true);

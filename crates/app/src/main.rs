@@ -572,12 +572,13 @@ const _: () = assert!(ActionId::PANEL_TABS.len() == workspaces::MOST_TABS);
 /// them: down to 240 and up to 600; it opens at the theme's 320.
 const PANEL_WIDTHS: std::ops::RangeInclusive<f32> = settings::registry::TOOLS_PANEL_WIDTH.range();
 
-/// The widths the Tools panel may take in a window `window` points wide: [`PANEL_WIDTHS`],
+/// The widths the Tools panel may take in a window `window` points wide, down to `least`,
+/// the theme's (`tools_panel_least`, 360 in Touch mode): [`PANEL_WIDTHS`] from `least`,
 /// but never more than half the window, so the photo keeps the other half, and never less
 /// than the narrowest, where half is less: how the shell gives way below 960 points is
 /// still to be designed (decision 39).
-fn panel_widths(window: f32) -> std::ops::RangeInclusive<f32> {
-    let (least, most) = (*PANEL_WIDTHS.start(), *PANEL_WIDTHS.end());
+fn panel_widths(window: f32, least: f32) -> std::ops::RangeInclusive<f32> {
+    let (least, most) = (least.max(*PANEL_WIDTHS.start()), *PANEL_WIDTHS.end());
     least..=most.min((window / 2.0).floor()).max(least)
 }
 

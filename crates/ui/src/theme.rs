@@ -574,6 +574,10 @@ pub struct Sizes {
     /// ([`OLD_SIZES`]).
     #[serde(alias = "side_panel")]
     pub tools_panel: f32,
+    /// The narrowest the Tools panel's edge takes it, within the settings schema's widths:
+    /// 240 points; 360 in Touch mode, so the caption's controls keep 44 beside the
+    /// Browser's column (decision 94).
+    pub tools_panel_least: f32,
     /// The most a list inside a section grows to outside the Tools panel's body, where its
     /// section stops at two thirds of the body's height instead: ten one-line rows
     /// (`panel_line`).

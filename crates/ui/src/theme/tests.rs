@@ -603,10 +603,8 @@ fn touch_mode_has_the_frame_s_sizes_of_its_table() {
         ] {
             assert!(target >= 44.0, "{which:?}: {name} is {target}");
         }
-        // A text field's row and the Tools panel's width, and every other token, stay the
-        // theme's.
-        let (row, panel) = (standard.sizes.row, standard.sizes.tools_panel);
-        assert_eq!((s.row, s.tools_panel), (row, panel), "{which:?}");
+        // A text field's row, and every other token, stay the theme's.
+        assert_eq!(s.row, standard.sizes.row, "{which:?}");
         assert_eq!(
             Theme {
                 sizes: standard.sizes.clone(),
@@ -618,15 +616,19 @@ fn touch_mode_has_the_frame_s_sizes_of_its_table() {
 }
 
 /// Touch mode's sizes for the Tools panel (decision 94, `docs/gui.md`, Touch mode's sizes)
-/// over every built-in theme: as its table says, its targets at least 44 points, and a
+/// over every built-in theme: as its table says, 360 points wide at first and at least
+/// where Standard's are 320 and 240, its targets at least 44 points, and a
 /// slider row tall enough for its top line a target high. Standard's have no least target.
 #[test]
 fn touch_mode_has_the_tools_panel_s_sizes_of_its_table() {
     for which in Builtin::ALL {
         let standard = Theme::builtin(which);
         assert_eq!(standard.sizes.target, 0.0, "{which:?}");
+        let s = &standard.sizes;
+        assert_eq!((s.tools_panel, s.tools_panel_least), (320.0, 240.0));
         let touch = standard.in_mode(Mode::Touch);
         let s = &touch.sizes;
+        assert_eq!((s.tools_panel, s.tools_panel_least), (360.0, 360.0));
         assert_eq!((s.section_header, s.section_slot), (48.0, 44.0));
         assert_eq!((s.slider_row, s.panel_line), (64.0, 48.0));
         assert_eq!((s.switch_width, s.switch_height), (40.0, 24.0));
