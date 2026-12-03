@@ -650,6 +650,44 @@ pub fn draw(ui: &mut egui::Ui, dialog: &mut dyn Dialog) -> Drawn {
     }
 }
 
+/// Settles `dialog` in its context `ctx` as its window goes, where a field had the keyboard
+/// as the last frame ended ([`typing`]), unseen: a frame of the input its window has queued
+/// and not yet drawn, `queued`, where it holds any events, so the field takes the keys typed
+/// last; then a frame with the keyboard taken from the field, the window's focus as
+/// `queued` has it, which commits what it holds as leaving it does, as Return would, a
+/// value it refuses dropped with no error, nothing being left to show one. Returns what
+/// those frames asked of the app; nothing, drawing no frame, where no field had the
+/// keyboard.
+pub fn settle(ctx: &egui::Context, dialog: &mut dyn Dialog, queued: egui::RawInput) -> Vec<Output> {
+    if !typing(ctx) {
+        return Vec::new();
+    }
+    let mut outputs = Vec::new();
+    let mut frame = |input| {
+        let mut drawn = None;
+        let _ = ctx.run_ui(input, |ui| {
+            drawn = Some(gathered(drawn.take(), draw(ui, &mut *dialog)));
+        });
+        outputs.extend(drawn.map(|drawn| drawn.outputs).unwrap_or_default());
+    };
+    let focused = queued.focused;
+    if !queued.events.is_empty() {
+        frame(queued);
+    }
+    ctx.memory_mut(|m| {
+        if let Some(field) = m.focused() {
+            m.surrender_focus(field);
+        }
+    });
+    // No events: the field's commit needs none, and egui keeps the window's size. Whether
+    // the window has the focus stays as it was, so Storage sees no window coming back.
+    frame(egui::RawInput {
+        focused,
+        ..egui::RawInput::default()
+    });
+    outputs
+}
+
 /// The frame the host draws at the top of a dialog's window (`platform::draws_frame`),
 /// in `strip`: the close button at its end, in the main window's caption style
 /// ([`platform::caption_style`]), which closes the dialog as its Cancel, and `title`, if
@@ -1970,9 +2008,12 @@ impl Inner {
     /// is asked for a frame, for the app to give the focus back where it should go back
     /// ([`Closed`]).
     fn gone(&mut self, slot: Slot) {
-        let Some(open) = self.open[slot.index()].take() else {
+        let Some(mut open) = self.open[slot.index()].take() else {
             return;
         };
+        // What winit has queued for the window and no frame has drawn yet, as a close
+        // arrives before the redraw of the keys typed last.
+        let queued = open.input();
         let Open {
             mut dialog,
             form,
@@ -1987,7 +2028,8 @@ impl Inner {
             ..
         } = open;
         // The one place a window goes, however it was closed, but for the loop's end
-        // ([`Host::exiting`]).
+        // ([`Host::exiting`]): what a field typed in holds is kept first ([`settle`]).
+        self.outputs.extend(settle(&ctx, dialog.as_mut(), queued));
         dialog.closing();
         if form == Form::Modeless
             && let Ok(at) = window.outer_position()
@@ -2043,13 +2085,7 @@ impl Open {
         if let Err(e) = apertrust_display::tag_window(&*self.window, ColorSpace::Srgb) {
             tracing::warn!(target: "gpu", "dialog colour space untagged: {e}");
         }
-        let first = !std::mem::replace(&mut self.painted, true);
-        egui_winit::update_viewport_info(&mut self.info, &self.ctx, &self.window, first);
-        let mut input = self.state.take_egui_input(&self.window);
-        if std::mem::take(&mut self.moved) {
-            crate::window::release_after_drag(&self.ctx, &mut input);
-        }
-        input.viewports = std::iter::once((ViewportId::ROOT, self.info.clone())).collect();
+        let mut input = self.input();
         // Where the host draws the frame, a window the person resizes resizes from the
         // bands inside its edges, as the main window does there.
         let banded = self.resizable && platform::draws_frame(self.ctx.os());
@@ -2108,6 +2144,19 @@ impl Open {
         self.size = drawn.size;
         self.gesture(drawn.gesture, output.pixels_per_point);
         drawn
+    }
+
+    /// The input winit has queued for the window since its last frame, for its next: taken,
+    /// with the window's facts, and a release a move through the system kept from it.
+    fn input(&mut self) -> egui::RawInput {
+        let first = !std::mem::replace(&mut self.painted, true);
+        egui_winit::update_viewport_info(&mut self.info, &self.ctx, &self.window, first);
+        let mut input = self.state.take_egui_input(&self.window);
+        if std::mem::take(&mut self.moved) {
+            crate::window::release_after_drag(&self.ctx, &mut input);
+        }
+        input.viewports = std::iter::once((ViewportId::ROOT, self.info.clone())).collect();
+        input
     }
 
     /// Does what a press on the frame the host draws asked of the window: a move through
