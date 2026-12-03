@@ -21,9 +21,9 @@ use apertrust_engine::session::Command;
 use apertrust_ui::{popup, tr};
 use eframe::egui;
 
-use crate::actions::{self, ActionId, Emit, Intent, State};
+use crate::actions::{self, ActionId, Emit, Intent, State, focusable};
 use crate::shell::Ask;
-use crate::{Shell, collections, export, focusable, zoom};
+use crate::{Shell, collections, export, zoom};
 
 impl Shell {
     /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its

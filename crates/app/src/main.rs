@@ -2731,19 +2731,6 @@ fn registry_keys_only(ctx: &egui::Context) {
     });
 }
 
-/// The widgets drawn this frame that can take focus, in the order egui met them.
-fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
-    ctx.viewport(|viewport| {
-        viewport
-            .this_pass
-            .widgets
-            .get_layer(egui::LayerId::background())
-            .filter(|w| w.enabled && w.visible && w.sense.is_focusable())
-            .map(|w| (w.id, w.rect))
-            .collect()
-    })
-}
-
 /// The photo as a focus stop while it overflows the photo area `area`, zoomed in too far
 /// to show whole (`docs/gui.md`, The zoom by keyboard and to screen readers): a group
 /// named `name`, its value `value`, focusable but taking no clicks. It keeps no keys of its own: Alt with the

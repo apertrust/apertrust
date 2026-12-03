@@ -314,6 +314,19 @@ pub fn field_keys(id: ActionId, os: OperatingSystem) -> Option<[egui::Event; 2]>
     Some([key(true), key(false)])
 }
 
+/// The widgets drawn this frame that can take focus, in the order egui met them.
+pub fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
+    ctx.viewport(|viewport| {
+        viewport
+            .this_pass
+            .widgets
+            .get_layer(egui::LayerId::background())
+            .filter(|w| w.enabled && w.visible && w.sense.is_focusable())
+            .map(|w| (w.id, w.rect))
+            .collect()
+    })
+}
+
 /// The widget F6 moves the focus to: the first that takes focus in the region after the
 /// focused widget's, or before it going back, in `regions`' order (the Toolbar, the
 /// viewer bar, the Tools panel, the Browser). With nothing focused, F6 starts at the
