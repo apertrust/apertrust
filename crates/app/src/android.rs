@@ -28,6 +28,10 @@
 //! **The window** is drawn edge to edge, as Android 15 and later have it, its interface laid
 //! out within the system bars and the display cutout ([`insets`], `within_bars`).
 //!
+//! **The type** follows Android's Font size, the design system's type tokens alone, read as
+//! the app starts and again as Android's configuration changes ([`font_size`]; decision 122,
+//! step 5).
+//!
 //! **Typing** reaches egui through GameActivity's text input, which winit 0.30 drops
 //! ([`text`]), installed on the main window's context as it is made (`install`).
 //!
@@ -56,6 +60,8 @@ pub(crate) mod documents;
 pub(crate) mod files;
 #[cfg(target_os = "android")]
 mod folders;
+#[cfg(target_os = "android")]
+pub(crate) mod font_size;
 #[cfg(target_os = "android")]
 mod insets;
 #[cfg(target_os = "android")]

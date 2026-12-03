@@ -109,14 +109,15 @@ pub(crate) fn with_android_app<T>(builder: &mut EventLoopBuilder<T>) {
     }
 }
 
-/// Gives the main window's context `ctx` the soft keyboard's text, and lays it out within
-/// the system bars; reads whether the app has All files access, before the app opens
-/// anything.
+/// Gives the main window's context `ctx` the soft keyboard's text, lays it out within the
+/// system bars and has its type follow Font size; reads whether the app has All files
+/// access, before the app opens anything.
 pub(crate) fn install(ctx: &egui::Context) {
     super::files::check();
     if let Some((app, _)) = STARTED.get() {
         super::text::install(ctx, app.clone());
         super::insets::install(ctx, app.clone());
+        super::font_size::install(ctx, app.clone());
     }
 }
 

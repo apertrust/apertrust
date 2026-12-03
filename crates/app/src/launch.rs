@@ -432,7 +432,7 @@ pub(crate) struct Launch {
 /// the engine can render the change the gesture completed, the app waits a moment for the
 /// session to report it saved, before eframe drops the window; and as winit warns of low
 /// memory the session frees it too (`pausing`); as it reports the app resumed, All files
-/// access is read again (decision 122).
+/// access is read again, and as Android's configuration changes, Font size (decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
@@ -453,6 +453,13 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, window: WindowId, event: WindowEvent) {
         let _held = self.gate.hold();
+        // Android's configuration changed, which winit 0.30 reports only as this: Font size
+        // read again (decision 122). winit sends it on every `ConfigChanged` because it compares
+        // the scale factor with itself; a winit update needs this checked again.
+        #[cfg(target_os = "android")]
+        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+            crate::android::font_size::changed();
+        }
         if self.host.owns(window) {
             self.host.window_event(event_loop, window, &event);
         } else {

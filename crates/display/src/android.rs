@@ -16,14 +16,14 @@
 
 //! Android's platform calls (decision 122), through JNI on the activity android-activity
 //! hands the app: the intent's `args` extra, the app's command line ([`intent_args`]); the
-//! system bars' and the display cutout's insets the window is drawn within ([`insets`]); the
-//! device's memory for the check at start ([`total_memory`]); the app's no-backup folder,
-//! which holds the cache folder ([`no_backup_folder`]); `ANDROID_ID`, which the machine
-//! id is worked out from ([`android_id`]); and All files access, whether the app has it
-//! ([`files_access`]) and the system's screen that allows it ([`ask_files_access`]); and
-//! the system's file and folder pickers ([`pick`]), whose choice comes back as content
-//! URIs; and the storage volumes Android reports, Import's cards and drives
-//! ([`storage_volumes`]).
+//! system bars' and the display cutout's insets the window is drawn within ([`insets`]); what
+//! Font size makes of the type sizes ([`font_sizes`]); the device's memory for the check at
+//! start ([`total_memory`]); the app's no-backup folder, which holds the cache folder
+//! ([`no_backup_folder`]); `ANDROID_ID`, which the machine id is worked out from
+//! ([`android_id`]); and All files access, whether the app has it ([`files_access`]) and
+//! the system's screen that allows it ([`ask_files_access`]); and the system's file and
+//! folder pickers ([`pick`]), whose choice comes back as content URIs; and the storage
+//! volumes Android reports, Import's cards and drives ([`storage_volumes`]).
 //!
 //! An intent the app starts goes through `ApertrustActivity.startForRust`, which starts it
 //! on the activity's own thread ([`start`]); a picker's result comes back through the
@@ -145,6 +145,60 @@ pub fn insets(app: &AndroidApp) -> Result<Insets, jni::errors::Error> {
             right: edge(jni_str!("right"))?,
             bottom: edge(jni_str!("bottom"))?,
         })
+    })
+}
+
+/// `TypedValue.COMPLEX_UNIT_SP`: a size in scaled pixels, which Font size scales.
+const COMPLEX_UNIT_SP: i32 = 2;
+
+/// What each of `sizes`, type sizes in sp, comes to in dp at the Font size the person has
+/// chosen, in `sizes`' order: `TypedValue.applyDimension(COMPLEX_UNIT_SP, size, metrics)`
+/// over the activity's display metrics, divided by their density. From Android 14 (API
+/// level 34) it follows Android's non-linear font scaling, large text growing less than
+/// small, and before it the linear `Configuration.fontScale` (decision 94). One call a size.
+pub fn font_sizes(app: &AndroidApp, sizes: &[f32]) -> Result<Vec<f32>, jni::errors::Error> {
+    let activity = app.activity_as_ptr() as jni::sys::jobject;
+    let vm = jni::JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> jni::errors::Result<Vec<f32>> {
+        // SAFETY: as in `intent_args`.
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+        let resources = env
+            .call_method(
+                &*activity,
+                jni_str!("getResources"),
+                jni_sig!("()Landroid/content/res/Resources;"),
+                &[],
+            )?
+            .l()?;
+        let metrics = env
+            .call_method(
+                &resources,
+                jni_str!("getDisplayMetrics"),
+                jni_sig!("()Landroid/util/DisplayMetrics;"),
+                &[],
+            )?
+            .l()?;
+        let density = env
+            .get_field(&metrics, jni_str!("density"), jni_sig!("F"))?
+            .f()?;
+        let typed_value = env.find_class(jni_str!("android/util/TypedValue"))?;
+        let mut points = Vec::with_capacity(sizes.len());
+        for &size in sizes {
+            let pixels = env
+                .call_static_method(
+                    &typed_value,
+                    jni_str!("applyDimension"),
+                    jni_sig!("(IFLandroid/util/DisplayMetrics;)F"),
+                    &[
+                        JValue::Int(COMPLEX_UNIT_SP),
+                        JValue::Float(size),
+                        JValue::Object(&metrics),
+                    ],
+                )?
+                .f()?;
+            points.push(pixels / density);
+        }
+        Ok(points)
     })
 }
 
