@@ -577,6 +577,10 @@ struct App {
     buttons_failed: bool,
     /// Whether drawing the window's shadow on Wayland failed, reported once.
     shadow_failed: bool,
+    /// A touchpad's pinch read on Wayland, where winit reads none ([`App::follow_pinch`]),
+    /// and whether reading it was tried, once.
+    pinch: Option<apertrust_display::Pinch>,
+    pinch_tried: bool,
     /// Whether the last frame handed a window move to the system, whose release egui
     /// may then never see ([`release_after_drag`]).
     handed_off: bool,
@@ -1383,6 +1387,8 @@ impl App {
             frame_times: frame_times::FrameTimes::default(),
             buttons_failed: false,
             shadow_failed: false,
+            pinch: None,
+            pinch_tried: false,
             handed_off: false,
             resize: None,
             keeper,
@@ -2160,6 +2166,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // The start marker goes once a frame has been drawn into the window (decision 82).
         self.start_marker.frame(ctx);
+        self.follow_pinch(ctx, frame);
         self.take_opened(ctx, frame);
         // Rule 1: the picker on followed before the drain, and again after it, so one the
         // engine refuses before its first reading is seen to turn on and off, and its
@@ -2191,6 +2198,9 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        // A touchpad's pinch on Wayland, where winit reads none, as egui's own: before the
+        // modal filter, which takes it away with the rest.
+        self.pinch_input(raw_input);
         // A modal dialog keeps the main window's input from it, as X11 and Wayland leave
         // to the client, and as macOS does for a sheet's clicks but not its pointer.
         // An alert is a sheet on the window too.
@@ -2264,8 +2274,9 @@ impl eframe::App for App {
                 }
             }
         }
-        // What Wayland's activation and the window's shadow keep over winit's display,
-        // while it is connected.
+        // What Wayland's activation, the window's shadow and the touchpad's pinch keep over
+        // winit's display, while it is connected.
+        self.pinch = None;
         apertrust_display::instance::end_activation();
         apertrust_display::end_window_shadow();
         self.keeper.flush();

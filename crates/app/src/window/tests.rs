@@ -347,6 +347,8 @@ fn under_a_modal_dialog_the_main_window_takes_no_input_and_asks_for_no_frames() 
             click(true),
             click(false),
             egui::Event::Text("a".to_owned()),
+            // A touchpad's pinch on Wayland, added before the filter (`App::pinch_input`).
+            egui::Event::Zoom(1.25),
             // Shift released under the dialog: kept, so it is not down once it closes.
             egui::Event::ModifiersChanged(Modifiers::NONE),
         ],

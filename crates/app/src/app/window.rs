@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The main window's own parts the frame keeps up (decision 39): its buttons placed in the
-//! Toolbar where it is the title bar, its least width, and its shadow on Wayland.
+//! Toolbar where it is the title bar, its least width, and its shadow on Wayland; and a
+//! touchpad's pinch on Wayland, which winit does not read, for the Viewer.
 
 use apertrust_display::WindowButtons;
 use apertrust_ui::components::Toolbar;
@@ -137,6 +138,43 @@ impl App {
                 egui::Stroke::new(t.shape.hairline, t.colors.border),
                 egui::StrokeKind::Inside,
             );
+        }
+    }
+
+    /// A touchpad's pinch on Wayland, which winit does not read, read by `apertrust-display`
+    /// from the window's first frame, its thread waking the app at each step; each frame's
+    /// input takes what it zoomed by ([`App::pinch_input`]).
+    pub(crate) fn follow_pinch(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        if self.pinch_tried {
+            return;
+        }
+        let Some(window) = frame.winit_window() else {
+            return;
+        };
+        self.pinch_tried = true;
+        let wake = ctx.clone();
+        match apertrust_display::Pinch::start(&**window, move || wake.request_repaint()) {
+            Ok(pinch) => {
+                let read = if pinch.is_some() {
+                    "read"
+                } else {
+                    "left to winit"
+                };
+                tracing::debug!(target: "control", "a touchpad's pinch: {read}");
+                self.pinch = pinch;
+            }
+            Err(e) => tracing::warn!(target: "control", "a touchpad's pinch is not read: {e}"),
+        }
+    }
+
+    /// The touchpad's pinch since the last frame, added to `input` as egui's own pinch is,
+    /// so the Viewer zooms by it (`docs/gui.md`, Zooming): before a modal dialog's filter
+    /// ([`crate::window::under_modal`]), which takes it away with the rest, so a pinch
+    /// under the dialog zooms nothing, then or once it closes.
+    pub(crate) fn pinch_input(&self, input: &mut egui::RawInput) {
+        let factor = (self.pinch.as_ref()).map_or(1.0, apertrust_display::Pinch::take);
+        if factor != 1.0 {
+            input.events.push(egui::Event::Zoom(factor));
         }
     }
 }

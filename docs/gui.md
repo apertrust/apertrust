@@ -159,22 +159,23 @@ flowchart LR
 Decision 120. eframe calls `App::logic` before each frame, and alone while the window is minimised, then `App::ui`. `logic` calls one method per step, in this order:
 
 1. the start marker;
-2. the system's opens and the second starts' hand-offs (`take_opened`);
-3. the picker on followed;
-4. the jobs the task windows started noted (`note_started_jobs`);
-5. the drain of the session's events into the mirror (`drain`);
-6. the photo left let go (`let_go_left`);
-7. the picker on followed again;
-8. the recents and the references looked at again, and the Dock's reopen (`look_again`);
-9. an alert answered (`answer_alert`);
-10. the close held while a job runs or the edit is not on disk, the Metadata tool's drafts sent first where a close is asked (`hold_close_asked`);
-11. the dialogs' outputs taken, Settings' changes applied, and what Settings › Storage and the task windows asked (`take_dialog_outputs`);
-12. the menus' choices run (`run_menu_choices`);
-13. a card's Import opened (`import_from_card`);
-14. the dialogs' other outputs: Settings › Storage shown, jobs, the log, presets and styles, and the app's keys pressed in a dialog's window (`other_outputs`);
-15. the start window closed, or Close run for the main window's red button (`close_windows`);
-16. the window's placement settled, and Quit run again (`settle_and_quit`);
-17. the Undo and Redo words for the menus (`name_undo_redo`).
+2. a touchpad's pinch on Wayland read from the window's first frame (`follow_pinch`), each frame's raw input taking what it zoomed by before `logic`;
+3. the system's opens and the second starts' hand-offs (`take_opened`);
+4. the picker on followed;
+5. the jobs the task windows started noted (`note_started_jobs`);
+6. the drain of the session's events into the mirror (`drain`);
+7. the photo left let go (`let_go_left`);
+8. the picker on followed again;
+9. the recents and the references looked at again, and the Dock's reopen (`look_again`);
+10. an alert answered (`answer_alert`);
+11. the close held while a job runs or the edit is not on disk, the Metadata tool's drafts sent first where a close is asked (`hold_close_asked`);
+12. the dialogs' outputs taken, Settings' changes applied, and what Settings › Storage and the task windows asked (`take_dialog_outputs`);
+13. the menus' choices run (`run_menu_choices`);
+14. a card's Import opened (`import_from_card`);
+15. the dialogs' other outputs: Settings › Storage shown, jobs, the log, presets and styles, and the app's keys pressed in a dialog's window (`other_outputs`);
+16. the start window closed, or Close run for the main window's red button (`close_windows`);
+17. the window's placement settled, and Quit run again (`settle_and_quit`);
+18. the Undo and Redo words for the menus (`name_undo_redo`).
 
 Its order rules, each held by a test through the real frame that fails when the two steps it orders swap (`crates/app/src/tests/frame_steps.rs`), but the fourth's and the sixth's halves before the menus' choices, untested as the tests have no native menus, and the fourth's before the dialogs' outputs; steps no rule orders may move:
 
@@ -3931,7 +3932,7 @@ One button at the bar's end, `ViewerBar`'s zoom, showing the scale and a 10-poin
 | Presses Ctrl+0 | Fit |
 | Presses Ctrl+= or Ctrl+− | The next scale of the menu up or down, about the point Z uses; repeats while held |
 | Ctrl+scroll (Cmd+scroll on the Mac) | Zooms keeping the photo's point under the pointer still: a mouse wheel's notch by 1.1 times under 200% and 2 times from 200%; a trackpad's smooth scroll continuously |
-| Pinches | As a smooth Ctrl+scroll, about the pinch's centre |
+| Pinches | As a smooth Ctrl+scroll: a touch screen's about the pinch's centre; a touchpad's about the pointer, on macOS, Windows and Wayland, not yet on X11 |
 | Middle-clicks the photo | darktable's cycle at the pointer: under 100% to 100%, from 100% to 200%, from 200% on to Fit |
 | Holds Shift with any of these | With several photos shown, every cell together ([Photo's cells](#photos-cells)); with one, the same as without Shift |
 
@@ -3940,6 +3941,7 @@ One button at the bar's end, `ViewerBar`'s zoom, showing the scale and a 10-poin
 - **Gestures stop at Fit:** a scroll or a pinch never zooms out past Fit; Small is reached only by its entry and by Zoom out.
 - **The pointer over the surround** anchors a gesture as over the photo, the edges then deciding where the photo stays.
 - **A notch** is a whole line of a mouse wheel. A part of a line, as Windows' precision touchpad sends a pinch or a smooth scroll, zooms continuously, as a trackpad does.
+- **A touchpad's pinch on Wayland,** which winit 0.30 does not read, comes from `apertrust-display` (`Pinch`), through `zwp_pointer_gestures_v1` over winit's display, as egui's own pinch would: `App::follow_pinch` starts reading it, and `App::pinch_input` adds it to each frame's raw input before a modal dialog's filter, which takes it away with the rest. X11's, through XInput 2.4, is not read yet.
 - **A click or a double-click** on the photo zooms nothing.
 
 ##### Panning
