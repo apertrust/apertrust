@@ -48,7 +48,7 @@ impl Engine {
             open.viewport.freed_detail = detail.shown.then_some((detail.region, detail.scale));
             open.viewport.freed_pending = detail.pending;
             let kernels = detail.results.kernels().clone();
-            (kernels, pipeline::detail_bytes(detail.pipeline.plan()))
+            (kernels, detail.bytes())
         });
         // The edited thumbnail the photo owes, which a still makes from the live pipeline:
         // started now, as a departure starts it, before that pipeline goes.

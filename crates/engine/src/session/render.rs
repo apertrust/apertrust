@@ -477,8 +477,11 @@ impl Engine {
         // tiled within the budget less the detail and its other buffers, and the detail
         // starts from the raw stage's output it keeps; what passes the budget still is
         // logged.
-        if let Ok(Some((_, _, planned))) = &detail {
-            let own = pipeline::detail_bytes(planned);
+        if let Ok(Some((_, scale, planned))) = &detail {
+            // With the results its detail keeps parked at that scale, the tools turned off.
+            let parked =
+                (open.viewport.detail.as_ref()).map_or(0, |d| d.results.parked_bytes_at(*scale));
+            let own = pipeline::detail_bytes(planned) + parked;
             let beside = pipeline::fitted_beside(&plan, own, &limits);
             let tiled = beside.and_then(|within| {
                 pipeline::plan(instances, image, open.raw.sensor, pipe, &within).ok()
@@ -503,20 +506,32 @@ impl Engine {
             }
         };
         // At Fit, the detail kept is the first to go where it takes the fitted pipeline past
-        // the budget; going back past Fit builds it again.
+        // the budget, the results it keeps parked before it; going back past Fit builds it
+        // again.
         if placed.is_none()
-            && let Some(kept) = &open.viewport.detail
+            && let Some(kept) = &mut open.viewport.detail
             && plan.bytes() <= limits.budget
-            && plan.bytes() + pipeline::detail_bytes(kept.pipeline.plan()) > limits.budget
         {
-            tracing::debug!(
-                target: "memory",
-                "zoom: the detail pipeline kept at Fit, {:.0} MiB, freed: with the fitted pipeline's {:.0} MiB it passes the {:.0} MiB budget",
-                pipeline::mebibytes(pipeline::detail_bytes(kept.pipeline.plan())),
-                pipeline::mebibytes(plan.bytes()),
-                pipeline::mebibytes(limits.budget)
-            );
-            open.viewport.detail = None;
+            let parked = kept.results.parked_bytes();
+            if parked > 0 && plan.bytes() + kept.bytes() > limits.budget {
+                tracing::debug!(
+                    target: "memory",
+                    "zoom: the results the detail kept at Fit keeps parked, {:.0} MiB, let go",
+                    pipeline::mebibytes(parked)
+                );
+                kept.results.let_parked_go();
+            }
+            let own = kept.bytes();
+            if plan.bytes() + own > limits.budget {
+                tracing::debug!(
+                    target: "memory",
+                    "zoom: the detail pipeline kept at Fit, {:.0} MiB, freed: with the fitted pipeline's {:.0} MiB it passes the {:.0} MiB budget",
+                    pipeline::mebibytes(own),
+                    pipeline::mebibytes(plan.bytes()),
+                    pipeline::mebibytes(limits.budget)
+                );
+                open.viewport.detail = None;
+            }
         }
         // The instances the detail runs over its source, for its whole-image results.
         let after = pipeline::detail_instances(&bound.instances, &plan);
@@ -718,9 +733,15 @@ impl Engine {
             let chunking = self.seams.chunking.unwrap_or(chunking);
             detail.set_chunking(chunking);
             // Both pipelines' buffers as made, the detail's but the source it reads in place and
-            // with its display pair, and the largest round tile's while it runs.
+            // with its display pair and the results it keeps parked, but where the round lets
+            // them go first, and the largest round tile's while it runs.
             let display_pair = 2 * detail.output().desc().buffer_size();
-            let own = detail.bytes() - source.buffer().size() + display_pair;
+            let parked = if rounds.takes_parked {
+                0
+            } else {
+                results.parked_bytes()
+            };
+            let own = detail.bytes() - source.buffer().size() + display_pair + parked;
             let peak = fitted_bytes + own + round_bytes;
             let detail_output = detail.output();
             let detail_desc = detail_output.desc();
@@ -786,6 +807,8 @@ impl Engine {
             } else {
                 #[cfg(test)]
                 self.seams.in_flight_at_rounds.push(flight.len());
+                #[cfg(test)]
+                self.seams.rounds_ran.push(rounds.operations());
                 let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
                 let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));

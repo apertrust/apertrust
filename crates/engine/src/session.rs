@@ -741,8 +741,8 @@ impl Display {
 
 /// The zoomed view's detail pipeline (decision 99; `docs/engine.md`, The zoomed view):
 /// built on the first frame zoomed past Fit, kept while its photo is open, not rendered at
-/// Fit, freed there first where it would take the fitted pipeline past the budget, and
-/// dropped with the photo.
+/// Fit, the first to go there where it would take the fitted pipeline past the budget, the
+/// results it keeps parked before it, and dropped with the photo.
 struct Detail {
     /// Its plan's, `Pipe::Detail`, reading the fitted pipeline's demosaic image in place,
     /// or in a tiled viewport the raw stage's output it keeps.
@@ -761,6 +761,14 @@ struct Detail {
     /// last the fitted one standing in for it (decision 99): the next batch that is not
     /// the gesture's changes alone renders it.
     pending: bool,
+}
+
+impl Detail {
+    /// The memory it takes of its own (decision 99): its plan's buffers but the fitted
+    /// image it reads in place, with its display pair, and the results it keeps parked.
+    fn bytes(&self) -> u64 {
+        crate::pipeline::detail_bytes(self.pipeline.plan()) + self.results.parked_bytes()
+    }
 }
 
 /// What an edit command did: whether the image may have changed, whether it completes a

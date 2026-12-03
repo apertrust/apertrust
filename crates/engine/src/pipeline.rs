@@ -726,8 +726,9 @@ impl Pipeline {
     /// that part binds (decision 15). Keys chain everything upstream, so a kept buffer
     /// holds what the new plan would write there. Every other working and scratch buffer
     /// moves to the same place in the new plan when it is the size the new plan makes
-    /// there, for its memory only; the rest are freed here, before the new pipeline makes
-    /// its own.
+    /// there, for its memory only, but the scratch of an operation with whole-image passes
+    /// that left the plan, whose result a detail may keep parked; the rest are freed here,
+    /// before the new pipeline makes its own.
     #[expect(
         clippy::too_many_lines,
         reason = "what a new plan keeps of the old, kernel by kernel and cache point by cache point (decision 28)"
@@ -879,13 +880,22 @@ impl Pipeline {
         // scratch holds nothing from one render to the next but a whole-image result,
         // which runs again unless it moved by its key above. So what these hold is never
         // read, and the first render after a rebuild does not pay for wgpu clearing new
-        // buffers at their first use.
+        // buffers at their first use. Never the scratch of an operation with whole-image
+        // passes that left the plan, though: a detail may keep its result parked (decision
+        // 99), which another slot would overwrite.
         for (index, (slot, desc)) in kept.iter_mut().zip(&plan.work).enumerate() {
             if slot.is_none() {
                 *slot = work
                     .get_mut(index)
                     .and_then(|old| old.take_if(|image| image.sized_for(desc)));
             }
+        }
+        let results_of = (old.operations.iter())
+            .filter(|op| op.whole_image.is_some())
+            .filter(|op| plan.operations.iter().all(|new| new.id != op.id))
+            .flat_map(|op| op.scratch.iter().copied());
+        for index in results_of {
+            scratch[index] = None;
         }
         for (index, (slot, &bytes)) in kept_scratch.iter_mut().zip(&plan.scratch).enumerate() {
             if slot.is_none() {

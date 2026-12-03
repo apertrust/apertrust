@@ -1543,6 +1543,136 @@ fn a_view_at_100_with_the_tone_equalizer_renders_its_round() {
     remove(&path);
 }
 
+/// A tool with whole-image passes turned off and on again while zoomed keeps its result
+/// (#1079): on again with the same values its round does not run, and the frame is the one
+/// it rendered before; with other values, its round runs.
+#[test]
+fn a_tool_turned_off_and_on_again_while_zoomed_runs_no_round() {
+    let path = scratch("detail-round-off-on");
+    let mut driven = cut(Driven::new(&[
+        &Sample,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+    ]));
+    driven.open(&path);
+    let blending = |value| Command::SetControl {
+        tool: "toneequal".into(),
+        control: "blending".into(),
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    let enable = |on| Command::Enable {
+        tool: "toneequal".into(),
+        on,
+    };
+    driven.run([blending(10.0)]);
+    let events = driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    let before = frame_bytes(&driven.gpu, the_frame(&events));
+    let [("toneequal", Some(mask))] = held(&driven)[..] else {
+        panic!("the mask held: {:?}", held(&driven));
+    };
+    let rounds = |driven: &Driven| driven.engine.seams.rounds_ran.len();
+    let ran = rounds(&driven);
+    let events = driven.run([enable(false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(held(&driven).is_empty(), "nothing the plan runs");
+    let events = driven.run([enable(true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(rounds(&driven), ran, "no round on again");
+    assert_eq!(held(&driven), [("toneequal", Some(mask))]);
+    assert!(frame_bytes(&driven.gpu, the_frame(&events)) == before);
+    // Off, then another value, which turns it on again: its round runs.
+    driven.run([enable(false)]);
+    driven.run([blending(20.0)]);
+    assert_eq!(rounds(&driven), ran + 1, "a round for the new value");
+    let [("toneequal", Some(changed))] = held(&driven)[..] else {
+        panic!("the mask held: {:?}", held(&driven));
+    };
+    assert_ne!(changed, mask);
+    remove(&path);
+}
+
+/// The results parked beside a round that fits beside them stay: the tone equalizer
+/// turned off parks its mask while Soften, after it, runs its round again, and turned on
+/// again it takes the mask back, only Soften's round running.
+#[test]
+fn a_round_that_fits_beside_the_parked_results_keeps_them() {
+    use apertrust_tools::processing::soften::Soften;
+    let path = scratch("detail-round-parked");
+    let mut driven = cut(Driven::new(&[
+        &Sample,
+        &apertrust_tools::processing::tone_equalizer::ToneEqualizer,
+        &Soften,
+    ]));
+    driven.open(&path);
+    let soften = Command::SetControl {
+        tool: "soften".into(),
+        control: "amount".into(),
+        value: ControlValue::Number(40.0),
+        done: true,
+    };
+    let enable = |on| Command::Enable {
+        tool: "toneequal".into(),
+        on,
+    };
+    driven.run([tone_equalizer(), soften]);
+    driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    let ("toneequal", Some(mask)) = held(&driven)[0] else {
+        panic!("the mask held: {:?}", held(&driven));
+    };
+    let parked = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().unwrap();
+        (open.viewport.detail.as_ref())
+            .unwrap()
+            .results
+            .parked_bytes()
+    };
+    let ran = |driven: &mut Driven, command| {
+        driven.engine.seams.rounds_ran.clear();
+        driven.run([command]);
+        std::mem::take(&mut driven.engine.seams.rounds_ran)
+    };
+    assert_eq!(
+        ran(&mut driven, enable(false)),
+        [["soften"]],
+        "Soften's round"
+    );
+    assert!(parked(&driven) > 0, "the mask parked");
+    assert_eq!(
+        ran(&mut driven, enable(true)),
+        [["soften"]],
+        "Soften's round alone"
+    );
+    assert_eq!(
+        held(&driven)[0],
+        ("toneequal", Some(mask)),
+        "the mask taken back"
+    );
+    remove(&path);
+}
+
+/// A result held at one scale is not parked at another: the tone equalizer on at 100%,
+/// back to Fit, turned off there, and then zoomed to 50%, keeps no result of 100%'s.
+#[test]
+fn a_result_of_another_scale_is_not_parked() {
+    let path = scratch("detail-park-scale");
+    let mut driven = cut(Driven::new(&WITH_TONE_EQUALIZER));
+    driven.open(&path);
+    driven.run([tone_equalizer()]);
+    driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    assert!(!held(&driven).is_empty(), "the mask held at 100%");
+    driven.run([zoom(ViewScale::Fit, [0.5, 0.5])]);
+    driven.run([Command::Enable {
+        tool: "toneequal".into(),
+        on: false,
+    }]);
+    let events = driven.run([zoom(ViewScale::Factor(0.5), [0.5, 0.5])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let open = driven.engine.open.as_ref().unwrap();
+    let detail = open.viewport.detail.as_ref().expect("the detail at 50%");
+    assert_eq!(detail.results.parked_bytes(), 0, "100%'s mask let go");
+    remove(&path);
+}
+
 #[test]
 fn going_back_to_100_compiles_nothing() {
     let path = scratch("detail-compiles");
