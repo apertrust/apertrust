@@ -15,15 +15,16 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! An action run by the shell (`docs/gui.md`, Keyboard and actions): its intent applied,
-//! or its command handed back for the session, where it can run as the frame finds it.
+//! or its command handed back for the session, where it can run as the frame finds it;
+//! and Tab's move through the regions, which F6's shares.
 
 use apertrust_engine::session::Command;
 use apertrust_ui::{popup, tr};
 use eframe::egui;
 
-use crate::actions::{self, ActionId, Emit, Intent, State};
+use crate::actions::{self, ActionId, Emit, Intent, State, focusable};
 use crate::shell::Ask;
-use crate::{Shell, collections, export, focusable, zoom};
+use crate::{Shell, collections, export, zoom};
 
 impl Shell {
     /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its
@@ -201,11 +202,7 @@ impl Shell {
                 let forward = intent == Intent::NextRegion;
                 let focused = ctx.memory(|m| m.focused());
                 if let Some(id) = actions::next_region(regions, &focusable(ctx), focused, forward) {
-                    ctx.memory_mut(|m| m.request_focus(id));
-                    // The focus a move asked for earlier in the frame gives way to it.
-                    self.workspace.focus_section = None;
-                    self.workspace.reveal_header = None;
-                    self.workspace.focus_tab = None;
+                    self.give_focus(ctx, id);
                 }
             }
             Intent::FullScreen => {
@@ -265,5 +262,23 @@ impl Shell {
             }
         }
         ctx.request_repaint();
+    }
+
+    /// Moves the focus as this frame's Tab or Shift+Tab asked ([`actions::tab`]): through
+    /// `regions`, the frame's, as F6 goes through them ([`actions::next_widget`]).
+    pub(crate) fn tab(&mut self, ctx: &egui::Context, regions: &[egui::Rect], forward: bool) {
+        let focused = ctx.memory(|m| m.focused());
+        if let Some(id) = actions::next_widget(regions, &focusable(ctx), focused, forward) {
+            self.give_focus(ctx, id);
+        }
+    }
+
+    /// Gives `id` the focus for F6 or Tab, the focus a move asked for earlier in the frame
+    /// giving way to it.
+    fn give_focus(&mut self, ctx: &egui::Context, id: egui::Id) {
+        ctx.memory_mut(|m| m.request_focus(id));
+        self.workspace.focus_section = None;
+        self.workspace.reveal_header = None;
+        self.workspace.focus_tab = None;
     }
 }

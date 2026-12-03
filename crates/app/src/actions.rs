@@ -60,7 +60,9 @@ mod keymap;
 mod registry;
 mod shortcut;
 
-pub use dispatch::{Focus, field_keys, next_region, read, read_from_dialog};
+pub use dispatch::{
+    Focus, field_keys, focusable, next_region, next_widget, read, read_from_dialog, tab,
+};
 pub use intern::intern;
 pub use keymap::{Bound, Keymap};
 pub(crate) use registry::declared;

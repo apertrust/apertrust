@@ -776,6 +776,22 @@ fn inside_the_main_window_the_toolbar_rests_and_the_scrim_takes_every_press() {
     );
 }
 
+/// Decision 114: the sheet of a task inside the main window keeps its own Tab, wrapping
+/// inside it, the window's regions resting under it.
+#[test]
+fn inside_the_main_window_tab_stays_inside_the_sheet() {
+    let stub = StubTask::new(3, &std::rc::Rc::default());
+    let size = egui::vec2(1440.0, 900.0);
+    let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, Box::new(stub));
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        for _ in 0..12 {
+            harness.key_press_modifiers(modifiers, Key::Tab);
+            harness.run();
+            assert!(focus_in_dialog(&harness, "Import, CARD"), "{modifiers:?}");
+        }
+    }
+}
+
 /// Decision 114: under Import inside the main window what the scrim covers, the Tools
 /// panel here, is hidden from screen readers, the Toolbar staying; closed, it is back.
 #[test]

@@ -253,6 +253,27 @@ fn the_actions_run_after_the_panels_are_drawn() {
     assert!(toolbar(&harness).contains(focused.center()), "{focused:?}");
 }
 
+/// Tab moves among the regions this frame drew, after the panels, in place of egui's
+/// move: one Tab in one frame takes the focus one stop, from the Toolbar's last control to
+/// the viewer bar's first.
+#[test]
+fn tab_moves_one_stop_among_the_regions_this_frame_drew() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Guides")
+        .focus();
+    harness.run();
+    let first = harness
+        .get_by_label("Proof margin")
+        .accesskit_node()
+        .locate()
+        .0;
+    press_in_frame(&mut harness, Modifiers::NONE, Key::Tab);
+    let at = focused(&harness).expect("a widget with the focus");
+    assert_eq!(at.accesskit_id(), first);
+}
+
 /// The keys' actions before the clicks' and the menus': in one frame with the pointer
 /// over the photo off its middle, Zoom to Fit's keys run first and the menu's Zoom to 100%
 /// last, about the view's centre.
