@@ -305,7 +305,17 @@ impl App {
     /// they are still the session's (decision 110), before a command that leaves them: a
     /// batch is refused while the next photo opens.
     pub(crate) fn send_drafts(&mut self, ctx: &egui::Context) {
-        for command in self.metadata.drafts(ctx, &translator(ctx)) {
+        self.send_drafts_of(ctx, false);
+    }
+
+    /// [`App::send_drafts`] as the Metadata tab is left, the photo staying: Copy's draft
+    /// stays in its field.
+    pub(crate) fn send_tab_drafts(&mut self, ctx: &egui::Context) {
+        self.send_drafts_of(ctx, true);
+    }
+
+    fn send_drafts_of(&mut self, ctx: &egui::Context, keep_copy: bool) {
+        for command in self.metadata.drafts(ctx, &translator(ctx), keep_copy) {
             let sent = command.clone();
             let number = self.send_edit(command);
             self.metadata.command_sent(&sent, number);

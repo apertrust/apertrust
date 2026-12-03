@@ -63,6 +63,13 @@ impl App {
         reason = "the tab bar and its sections, drawn then applied in egui's order"
     )]
     pub(crate) fn tools_panel(&mut self, ui: &mut egui::Ui, peek: bool) -> Option<ActionId> {
+        // The tab shown changed since the panel was last drawn: a Metadata field still being
+        // edited in the tab left is drawn no more to see its focus leave, so its draft goes
+        // to its photos now, before the tab shown is drawn and a reveal there handled, as a
+        // closed section sends it (decision 110).
+        if self.shell.take_tab_left() {
+            self.send_tab_drafts(ui.ctx());
+        }
         let state = self.state_in_window(ui.ctx());
         self.shell.find_escape(ui.ctx(), &state);
         let changing = self.shell.hidden_changing(self.mirror.edited());

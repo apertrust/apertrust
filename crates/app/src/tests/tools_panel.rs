@@ -496,3 +496,125 @@ fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
         assert_eq!(kept_tab(&shell), Some("adjust"));
     }
 }
+
+/// The Metadata tool's commands the app sent since the test last looked.
+fn metadata_sent(harness: &mut Harness<'_, Bench>) -> Vec<Command> {
+    let commands = harness.state_mut().take_commands().into_iter();
+    commands
+        .filter(|command| matches!(command, Command::SetMetadata { .. }))
+        .collect()
+}
+
+/// The draft [`title_typed`] leaves, as Return would send it to the photo open.
+fn title_sent(typed: &str) -> Command {
+    Command::SetMetadata {
+        photos: vec![PathBuf::from(OPEN_PHOTO)],
+        values: Vec::new(),
+        fields: vec![("dc:title".to_owned(), Some(typed.to_owned()))],
+    }
+}
+
+/// Export moved to Adjust, then Ctrl+E with Title typed and no press to end it: in the
+/// Photos tab, the reveal leaves that tab, whose Metadata section stays open but is drawn
+/// no more to see the field's focus leave; in Find Tool…'s search over Adjust, the reveal
+/// closes the search onto Adjust, its tab unchanged. Either way the draft goes to the photo
+/// it began on (decision 110).
+#[test]
+fn a_draft_is_sent_when_a_reveal_leaves_its_tab() {
+    for searched in [false, true] {
+        let mut harness = metadata_bench();
+        let moved = workspaces::Move::ToTab {
+            tool: export::ID,
+            from: Some("photos".to_owned()),
+            to: "adjust".to_owned(),
+        };
+        assert!(harness.state_mut().shell.workspace.shown.apply(&moved));
+        if searched {
+            harness.state_mut().shell.choose_tab(ADJUST);
+            harness.state_mut().shell.toggle_find();
+            harness.run();
+            let field = harness.get_by_role_and_label(Role::SearchInput, "Find a tool");
+            field.type_text("metadata");
+            harness.run();
+            harness.key_press(Key::Enter);
+        } else {
+            harness.state_mut().shell.reveal(metadata::ID);
+        }
+        harness.run();
+        type_title(&mut harness, "Morning market");
+        assert_eq!(metadata_sent(&mut harness), [], "{searched}");
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+        harness.run();
+        let shell = &harness.state().shell;
+        assert_eq!(shell.workspace.panel_tab, ADJUST, "{searched}");
+        assert!(shell.workspace.find.is_none(), "{searched}");
+        assert!(shell.section_open(&export::definition().tool), "{searched}");
+        assert_eq!(shell.workspace.reveal, None, "the reveal handled");
+        let sent = metadata_sent(&mut harness);
+        assert_eq!(sent, [title_sent("Morning market")], "{searched}");
+    }
+}
+
+/// Title typed in the Photos tab, then Adjust chosen by its key with no press to end it:
+/// the draft goes to the photo it began on, once. A click on the tab needs none of this,
+/// its press ending the field as any press elsewhere does.
+#[test]
+fn a_draft_is_sent_when_a_tab_key_leaves_its_tab() {
+    let mut harness = title_typed("Morning market");
+    assert_eq!(metadata_sent(&mut harness), []);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    harness.run();
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
+    assert_eq!(metadata_sent(&mut harness), [title_sent("Morning market")]);
+    // Back in its tab, nothing goes again.
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    harness.run();
+    assert_eq!(metadata_sent(&mut harness), []);
+}
+
+/// Copy's name typed, the photo one of two copies, and Adjust chosen by its key, then the
+/// Photos tab again, with no press to end the field: the photo stays, so the draft stays in
+/// the field, nothing sent on leaving, and the field, drawn again and finding its focus
+/// lost, sends its `RenameCopy` itself, once (a draft of the photos left, never to the
+/// next, is dropped as the photos leave).
+#[test]
+fn a_copy_draft_stays_in_its_field_when_the_tab_is_left() {
+    use apertrust_engine::session::{CopyState, MetadataState};
+    let mut harness = metadata_bench();
+    harness.state().queue(Event::Metadata(MetadataState {
+        through: 0,
+        photo: PathBuf::from(OPEN_PHOTO),
+        fields: Vec::new(),
+        copy: CopyState {
+            name: String::new(),
+            number: 1,
+            count: 2,
+        },
+        preserved_file_name: None,
+        darktable: false,
+    }));
+    harness.state_mut().shell.reveal(metadata::ID);
+    harness.run();
+    harness.get_by_label("Copy").click();
+    harness.run();
+    harness.get_by_label("Copy").type_text("Black and white");
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    harness.run();
+    assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
+    let renames = |harness: &mut Harness<'_, Bench>| {
+        let commands = harness.state_mut().take_commands().into_iter();
+        commands
+            .filter(|command| matches!(command, Command::RenameCopy { .. }))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(renames(&mut harness), []);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    harness.run();
+    let named = Command::RenameCopy {
+        name: "Black and white".to_owned(),
+    };
+    assert_eq!(renames(&mut harness), [named]);
+    let copy = harness.get_by_label("Copy").accesskit_node().value();
+    assert_eq!(copy.as_deref(), Some("Black and white"));
+}

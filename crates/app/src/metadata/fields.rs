@@ -213,7 +213,7 @@ impl Fields {
         let photos = described(mirror);
         if photos != self.photos {
             // A draft of the photos left goes to them, never to the next (decision 110).
-            commands.extend(self.drafts(ctx, month_first));
+            commands.extend(self.drafts(ctx, month_first, false));
             *self = Fields {
                 photos,
                 pass: Some(pass),
@@ -234,11 +234,26 @@ impl Fields {
 
     /// Every field's draft ended with no press, as the photos it began on leave the tool
     /// (decision 110): what was typed, a date as Return makes one, sent to those photos;
-    /// none for Copy, whose `RenameCopy` names no photo, nor for nothing typed.
-    /// `month_first` reads a date as American English writes it.
-    pub fn drafts(&mut self, ctx: &egui::Context, month_first: bool) -> Vec<Command> {
+    /// none for Copy, whose `RenameCopy` names no photo, nor for nothing typed. Copy's draft
+    /// is dropped with the photos; with `keep_copy`, as the photos stay, it stays in its
+    /// well, untouched, for the field to commit as it is drawn again. `month_first` reads a
+    /// date as American English writes it.
+    pub fn drafts(
+        &mut self,
+        ctx: &egui::Context,
+        month_first: bool,
+        keep_copy: bool,
+    ) -> Vec<Command> {
         let mut commands = Vec::new();
-        for (id, (property, began, start)) in self.editing.drain() {
+        let ended: Vec<_> = if keep_copy {
+            (self
+                .editing
+                .extract_if(|_, (property, ..)| *property != COPY_NAME))
+            .collect()
+        } else {
+            self.editing.drain().collect()
+        };
+        for (id, (property, began, start)) in ended {
             let typed = FieldWell::take(ctx, well_id(id));
             let Some(mut typed) = typed.filter(|_| property != COPY_NAME) else {
                 continue;
