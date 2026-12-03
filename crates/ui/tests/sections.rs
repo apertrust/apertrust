@@ -18,8 +18,8 @@
 //! AccessKit (`docs/gui.md`, Testing).
 
 use apertrust_ui::components::{
-    CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Section, SectionAction, SliderRow, TabBar,
-    TabBarAction, TabMenu, section_body, section_list,
+    CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm, Section, SectionAction,
+    SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body, section_list,
 };
 use apertrust_ui::icons::STROKE;
 use apertrust_ui::popup::{Item, Submenu};
@@ -634,6 +634,72 @@ fn a_focused_header_opens_no_menu_from_the_keys_and_tab_reaches_its_options() {
         .click();
     harness.run();
     assert_eq!(harness.state().1, ["section-reset"]);
+}
+
+/// Tab and screen readers go through a header in the order it is drawn, from its start
+/// to its end: a processing tool's rocker, its title, ↺, presets and ⋯; a utility's
+/// title, its icon no stop, then ↺, ＋, presets and ⋯.
+#[test]
+fn tab_and_screen_readers_go_through_a_header_in_the_order_it_is_drawn() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 200.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, (): &mut ()| {
+                let _ = ui.button("Before");
+                let options = || vec![Item::new("section-reset", "Reset").into()];
+                Section::new("Vignetting", false)
+                    .edits()
+                    .slot(Slot::Rocker(Rocker::new(
+                        RockerForm::On,
+                        "Apply Vignetting",
+                    )))
+                    .presets_menu(options)
+                    .options_menu(options())
+                    .show(ui, |_| {});
+                Section::new("Export", false)
+                    .slot(Slot::Icon(Icon::Export))
+                    .utility_reset("Reset export")
+                    .rows_shown("Rows Shown")
+                    .rows_menu(options())
+                    .utility_presets("Export presets")
+                    .options_menu(options())
+                    .show(ui, |_| {});
+                let _ = ui.button("After");
+            },
+            (),
+        );
+    harness.run();
+    let drawn = [
+        "Apply Vignetting",
+        "Vignetting",
+        "Reset Vignetting",
+        "Vignetting presets",
+        "Vignetting options",
+        "Export",
+        "Reset export",
+        "Rows Shown",
+        "Export presets",
+        "Export options",
+    ];
+    harness
+        .get_by_role_and_label(Role::Button, "Before")
+        .focus();
+    harness.run();
+    let mut stops = Vec::new();
+    while stops.len() < 12 && stops.last().is_none_or(|stop| stop != "After") {
+        harness.key_press(Key::Tab);
+        harness.run();
+        stops.push(focused(&harness));
+    }
+    assert_eq!(stops.pop().as_deref(), Some("After"), "{stops:?}");
+    assert_eq!(stops, drawn);
+    let read: Vec<String> = harness
+        .query_all_by_role(Role::Button)
+        .filter_map(|node| node.accesskit_node().label())
+        .filter(|label| drawn.contains(&label.as_str()))
+        .collect();
+    assert_eq!(read, drawn);
 }
 
 #[test]

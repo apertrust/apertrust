@@ -44,6 +44,9 @@
 //! as a click on a fixed rocker, or one that is no button, is. The rest of the header, but
 //! its buttons, opens and closes the section, with no tint under the pointer. A section
 //! given none keeps the chevron.
+//!
+//! Tab and screen readers go through the header in the order it is drawn: its rocker where
+//! it is a button, its title, then its buttons left to right.
 
 use egui::{
     Align, FontFamily, FontId, Layout, Margin, Rect, Role, Sense, Stroke, Ui, UiBuilder,
@@ -392,121 +395,34 @@ impl<'a> Section<'a> {
         let rows_menu = self.rows_menu;
         let mut rows = None;
 
-        // The buttons, right to left, each `sizes.section_button` wide round its icon and
-        // a control high, `spacing.section_button_gap` apart. The last one's ink, not its
+        // The buttons, at the header's end, each `sizes.section_button` wide round its icon
+        // and a control high, `spacing.section_button_gap` apart. The last one's ink, not its
         // box, ends where the rows do (`body_margin`, 12 points): it is ⋯ on every header,
         // Lucide's ellipsis, whose last dot ends 4 of its 24 units inside the icon's box,
         // less half the line drawn round it (`icons::STROKE`, 1.25 points), so 1.7 points
-        // inside at 14 and the header's end inset 10.3.
+        // inside at 14 and the header's end inset 10.3. Their width is worked out before
+        // anything is made, so the header is made from its start to its end, the order Tab
+        // and screen readers go through it in: the slot, the toggle, then the buttons left
+        // to right.
         let icon = Icon::Options.size();
         let ink = (t.sizes.section_button - icon) / 2.0 + 4.0 / 24.0 * icon - STROKE / 2.0;
         let end = Section::body_margin(&t) - ink;
         let narrow = t.sizes.section_button;
-        let buttons = ui
-            .scope_builder(
-                UiBuilder::new()
-                    .max_rect(Rect::from_min_max(
-                        pos2(header.left() + t.spacing.s, header.top()),
-                        pos2(header.right() - end, header.bottom()),
-                    ))
-                    .layout(Layout::right_to_left(Align::Center)),
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = t.spacing.section_button_gap;
-                    let mut pressed = Vec::new();
-                    let name = say("section-options");
-                    if self.edits {
-                        match menu {
-                            // The tool's own items, where it has any.
-                            Some(entries) => {
-                                let options = IconButton::new(Icon::Options, &name)
-                                    .width(narrow)
-                                    .enabled(self.options)
-                                    .show(ui);
-                                options_id = Some(options.id);
-                                chosen = pull_down(ui, &options, &name, || entries);
-                            }
-                            // Drawn disabled while it holds nothing.
-                            None => {
-                                let none = tr.text("section-options-none");
-                                IconButton::new(Icon::Options, &name)
-                                    .width(narrow)
-                                    .tip(&none)
-                                    .enabled(false)
-                                    .show(ui);
-                            }
-                        }
-                        let name = say("section-presets");
-                        let presets = IconButton::new(Icon::Presets, &name)
-                            .width(narrow)
-                            .enabled(self.presets)
-                            .show(ui);
-                        match presets_menu {
-                            Some(entries) => {
-                                presets_id = Some(presets.id);
-                                preset = pull_down(ui, &presets, &name, entries);
-                            }
-                            None if presets.clicked() => pressed.push(SectionAction::Presets),
-                            None => {}
-                        }
-                        if IconButton::new(Icon::Reset, &say("section-reset"))
-                            .width(narrow)
-                            .enabled(self.reset)
-                            .show(ui)
-                            .clicked()
-                        {
-                            pressed.push(SectionAction::Reset);
-                        }
-                    } else {
-                        let options = IconButton::new(Icon::Options, &name)
-                            .width(narrow)
-                            .enabled(self.options)
-                            .show(ui);
-                        options_id = Some(options.id);
-                        match menu {
-                            Some(entries) => chosen = pull_down(ui, &options, &name, || entries),
-                            None if options.clicked() => pressed.push(SectionAction::Options),
-                            None => {}
-                        }
-                        if let Some(name) = self.utility_presets {
-                            let mut presets = IconButton::new(Icon::Presets, name)
-                                .width(narrow)
-                                .enabled(self.presets);
-                            if let Some(why) = self.presets_later.filter(|_| !self.presets) {
-                                presets = presets.tip(why);
-                            }
-                            let presets = presets.show(ui);
-                            match presets_menu {
-                                Some(entries) => {
-                                    presets_id = Some(presets.id);
-                                    preset = pull_down(ui, &presets, name, entries);
-                                }
-                                None if presets.clicked() => pressed.push(SectionAction::Presets),
-                                None => {}
-                            }
-                        }
-                        // Right to left: ＋ before the presets button, as the header reads.
-                        if let Some(name) = self.rows_shown {
-                            rows = rows_shown(ui, name, rows_menu);
-                        }
-                        if let Some(reset) = self.utility_reset
-                            && IconButton::new(Icon::Reset, reset)
-                                .width(narrow)
-                                .enabled(self.reset)
-                                .show(ui)
-                                .clicked()
-                        {
-                            pressed.push(SectionAction::Reset);
-                        }
-                    }
-                    (pressed, ui.min_rect().left())
-                },
-            )
-            .inner;
-        let (mut pressed, buttons_left) = buttons;
+        let gap = t.spacing.section_button_gap;
+        let count: u8 = if self.edits {
+            3
+        } else {
+            1 + u8::from(self.utility_reset.is_some())
+                + u8::from(self.rows_shown.is_some())
+                + u8::from(self.utility_presets.is_some())
+        };
+        let buttons_left =
+            header.right() - end - f32::from(count) * narrow - f32::from(count - 1) * gap;
+        let mut pressed = Vec::new();
 
-        // The slot, at the header's start, before the toggle in the focus order. A rocker
-        // that is a button is a target of its own, the toggle starting after it; a fixed
-        // rocker, one that is no button and an icon are the toggle's, drawn under it.
+        // The slot, at the header's start, first in the focus order. A rocker that is a
+        // button is a target of its own, the toggle starting after it; a fixed rocker, one
+        // that is no button and an icon are the toggle's, drawn under it.
         let slot_rect = Rect::from_min_size(
             pos2(header.left() + t.spacing.xs, header.top()),
             vec2(t.sizes.section_slot, header.height()),
@@ -580,6 +496,105 @@ impl<'a> Section<'a> {
         if self.found.is_some() {
             super::tools_panel::found_header(ui, &toggle);
         }
+
+        // The buttons, left to right, after the toggle in the focus order.
+        let buttons = Rect::from_min_max(
+            pos2(buttons_left, header.top()),
+            pos2(header.right() - end, header.bottom()),
+        );
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(buttons)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                let name = say("section-options");
+                if self.edits {
+                    if IconButton::new(Icon::Reset, &say("section-reset"))
+                        .width(narrow)
+                        .enabled(self.reset)
+                        .show(ui)
+                        .clicked()
+                    {
+                        pressed.push(SectionAction::Reset);
+                    }
+                    let presets_name = say("section-presets");
+                    let presets = IconButton::new(Icon::Presets, &presets_name)
+                        .width(narrow)
+                        .enabled(self.presets)
+                        .show(ui);
+                    match presets_menu {
+                        Some(entries) => {
+                            presets_id = Some(presets.id);
+                            preset = pull_down(ui, &presets, &presets_name, entries);
+                        }
+                        None if presets.clicked() => pressed.push(SectionAction::Presets),
+                        None => {}
+                    }
+                    match menu {
+                        // The tool's own items, where it has any.
+                        Some(entries) => {
+                            let options = IconButton::new(Icon::Options, &name)
+                                .width(narrow)
+                                .enabled(self.options)
+                                .show(ui);
+                            options_id = Some(options.id);
+                            chosen = pull_down(ui, &options, &name, || entries);
+                        }
+                        // Drawn disabled while it holds nothing.
+                        None => {
+                            let none = tr.text("section-options-none");
+                            IconButton::new(Icon::Options, &name)
+                                .width(narrow)
+                                .tip(&none)
+                                .enabled(false)
+                                .show(ui);
+                        }
+                    }
+                } else {
+                    if let Some(reset) = self.utility_reset
+                        && IconButton::new(Icon::Reset, reset)
+                            .width(narrow)
+                            .enabled(self.reset)
+                            .show(ui)
+                            .clicked()
+                    {
+                        pressed.push(SectionAction::Reset);
+                    }
+                    // ＋ before the presets button, as the header reads.
+                    if let Some(name) = self.rows_shown {
+                        rows = rows_shown(ui, name, rows_menu);
+                    }
+                    if let Some(name) = self.utility_presets {
+                        let mut presets = IconButton::new(Icon::Presets, name)
+                            .width(narrow)
+                            .enabled(self.presets);
+                        if let Some(why) = self.presets_later.filter(|_| !self.presets) {
+                            presets = presets.tip(why);
+                        }
+                        let presets = presets.show(ui);
+                        match presets_menu {
+                            Some(entries) => {
+                                presets_id = Some(presets.id);
+                                preset = pull_down(ui, &presets, name, entries);
+                            }
+                            None if presets.clicked() => pressed.push(SectionAction::Presets),
+                            None => {}
+                        }
+                    }
+                    let options = IconButton::new(Icon::Options, &name)
+                        .width(narrow)
+                        .enabled(self.options)
+                        .show(ui);
+                    options_id = Some(options.id);
+                    match menu {
+                        Some(entries) => chosen = pull_down(ui, &options, &name, || entries),
+                        None if options.clicked() => pressed.push(SectionAction::Options),
+                        None => {}
+                    }
+                }
+            },
+        );
 
         let painter = ui.painter();
         if let Some(icon) = slot_icon {
