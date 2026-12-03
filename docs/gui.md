@@ -5090,7 +5090,7 @@ The widgets drawn with egui's painter rather than built from other components. E
   - a step whose bands no curve fits is undone and ends the drag; so does the pointer leaving the graph, as darktable's `area_enter_leave_notify` commits a drag, and the pointer's last move before the release counts, as darktable's last motion does;
   - the node within 0.45 of the nodes' spacing of the pointer is filled;
   - a double-click resets every band; the tooltip says so, darktable's "Double-click to reset the curve."
-- **Keys:** the graph is one focus stop. Page Up and Page Down choose the previous and the next band, as on the curve, Home and End the first and the last. The arrows move the chosen one by its step (Shift ten, Ctrl a tenth, Option on the Mac), up and right raising it, as a slider's, never by less than the last decimal the bands show (`Equalizer::decimals`). Delete resets it and Shift+Delete resets every band. Other keys with Ctrl are the app's.
+- **Keys:** the graph is one focus stop. Page Up and Page Down choose the previous and the next band, as on the curve, Home and End the first and the last. The arrows move the chosen one by its step (Shift ten, Ctrl a tenth, Option on the Mac), up and right raising it, as a slider's, never by less than the last decimal the bands show (`Equalizer::decimals`), each press with the modifiers it came with and held within the two stops before the next. Delete resets it and Shift+Delete resets every band. Other keys with Ctrl are the app's.
 - **What it reports,** one `EqualizerAction` a frame: `Move { from, to, done }`, the bands from where the gesture found them to where it put them, a drag's every change and once more, done, on release, a key's or a screen reader's step done; `ResetBand(i)`; `Reset`. The renderer sends `SetControl` for each band whose value, rounded to its own slider row's decimals, changes, and on release for each band the gesture moved, several sent together as one `Step { source: You }`, so the drag is one history step; `ResetControl` for a reset, `Reset`'s nine as one `Step`.
 - **No value and no popup on the graph,** as darktable's: each band's own slider row has its value at rest, its field and its popup (decision 42).
 - **Screen readers:** a group named by its full name, whose description says where the mask overflows the bands, as darktable's sign does without words, then what the keys do; each band a slider named by its band's full name, its value with its unit, −2 to +2 EV, its step, and the Increment, Decrement and SetValue actions; the chosen one the active descendant.
@@ -5212,7 +5212,7 @@ Decision 19; engine.md's [Scopes](engine.md#scopes). Built for the histogram, th
 
 | Key | Does |
 | --- | --- |
-| Arrow keys | One step; Shift ten steps, Ctrl a tenth of one, Option on the Mac, as darktable's |
+| Arrow keys | One step; Shift ten steps, Ctrl a tenth of one, Option on the Mac, as darktable's; each press with the modifiers it came with and held in the range before the next, so two in one frame step as two |
 | Page Up, Page Down | Ten steps; with Ctrl, the app's |
 | Home, End | The two ends of the track's span |
 | Delete or double-click on the label or the track | Reset to the default |
@@ -5229,7 +5229,7 @@ The keys inside the field and the popup are in [Slider values and choices](#slid
 | --- | --- |
 | Page Up, Page Down | The previous and the next point |
 | Home, End | The first and the last point |
-| Arrow keys | Move the chosen point one step: a hundredth of the plot unless the tool sets it; Shift ten steps, Ctrl a tenth of one, Option on the Mac |
+| Arrow keys | Move the chosen point one step: a hundredth of the plot unless the tool sets it; Shift ten steps, Ctrl a tenth of one, Option on the Mac; each press with the modifiers it came with, kept within the plot and its neighbours before the next |
 | Insert or + | Add a point on the curve, midway to the next one (to the one before for the last) |
 | Delete or Backspace | Remove the chosen point; the first and last stay unless the handles are the ends |
 | Shift+Delete or Shift+Backspace | Remove them all: reset the curve |

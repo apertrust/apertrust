@@ -42,6 +42,8 @@ struct Graph {
     /// Where a drag's bands settle after each step, as the tool's curve gives them.
     settle: Option<Box<Settle<'static>>>,
     actions: Vec<EqualizerAction>,
+    /// An ↑ was still there for the app after the graph read its keys.
+    shortcut: bool,
 }
 
 impl Graph {
@@ -62,6 +64,7 @@ fn graph_with(bands: [f32; 9], setup: impl FnOnce(&mut Graph)) -> Harness<'stati
         histogram: None,
         settle: None,
         actions: Vec::new(),
+        shortcut: false,
     };
     setup(&mut state);
     let mut harness = Harness::builder()
@@ -87,6 +90,7 @@ fn graph_with(bands: [f32; 9], setup: impl FnOnce(&mut Graph)) -> Harness<'stati
                     equalizer = equalizer.settle(settle.as_ref());
                 }
                 let action = equalizer.show(ui);
+                graph.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowUp));
                 if let Some(action) = action {
                     graph.apply(action);
                 }
@@ -431,6 +435,102 @@ fn keys_choose_a_node_move_it_and_reset() {
         Some(&EqualizerAction::Reset)
     );
     assert_eq!(harness.state().bands, vec![0.0; 9]);
+}
+
+/// The keys in one pass act in the order they came, each with the modifiers it was pressed
+/// with, a band held to its range before the next move. Each case: the first two bands, the
+/// presses with their modifiers, those held as the pass ends, the two bands after, and
+/// whether the app kept an ↑.
+#[test]
+fn the_keys_act_in_order_with_their_own_modifiers() {
+    type Presses<'a> = &'a [(Key, Modifiers)];
+    type Pair = [f32; 2];
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+    // Cmd on the Mac, and on the other systems too, is the app's.
+    let app = Modifiers::MAC_CMD | Modifiers::COMMAND;
+    let cases: [(Pair, Presses, Modifiers, Pair, bool); 6] = [
+        // Shift let go before the pass: the press still had it.
+        (
+            [0.0, 0.0],
+            &[(Key::ArrowRight, shift)],
+            none,
+            [0.1, 0.0],
+            false,
+        ),
+        // At the end, → stays, ← steps down.
+        (
+            [2.0, 0.0],
+            &[(Key::ArrowRight, none), (Key::ArrowLeft, none)],
+            none,
+            [1.99, 0.0],
+            false,
+        ),
+        // Each with its own step: ten, then one.
+        (
+            [0.0, 0.0],
+            &[(Key::ArrowUp, shift), (Key::ArrowDown, none)],
+            none,
+            [0.09, 0.0],
+            false,
+        ),
+        // A node chosen between two moves: the first moves the first, the second the next.
+        (
+            [0.0, 0.0],
+            &[
+                (Key::ArrowUp, none),
+                (Key::PageDown, none),
+                (Key::ArrowUp, none),
+            ],
+            none,
+            [0.01, 0.01],
+            false,
+        ),
+        // The ends, then a move from the one chosen.
+        (
+            [0.5, 0.0],
+            &[
+                (Key::PageDown, none),
+                (Key::Home, none),
+                (Key::ArrowDown, none),
+            ],
+            none,
+            [0.49, 0.0],
+            false,
+        ),
+        // An app's modifier leaves the press to the app's shortcut.
+        ([0.0, 0.0], &[(Key::ArrowUp, app)], none, [0.0, 0.0], true),
+    ];
+    let mut wrong = Vec::new();
+    for (from, presses, held, to, shortcut) in cases {
+        let mut bands = [0.0; 9];
+        bands[..2].copy_from_slice(&from);
+        let mut harness = graph(bands);
+        harness.get_by_role_and_label(Role::Group, NAME).focus();
+        harness.run();
+        let input = harness.input_mut();
+        for &(key, modifiers) in presses {
+            for pressed in [true, false] {
+                input.events.push(Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+            }
+        }
+        input.events.push(Event::ModifiersChanged(held));
+        harness.step();
+        harness.run();
+        let (bands, kept) = (&harness.state().bands, harness.state().shortcut);
+        if !close(&bands[..2], &to) || !close(&bands[2..], &[0.0; 7]) || kept != shortcut {
+            wrong.push(format!(
+                "{from:?}, {presses:?}: {:?}, kept {kept}",
+                &bands[..2]
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

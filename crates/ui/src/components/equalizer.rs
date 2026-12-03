@@ -41,7 +41,8 @@
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
-//!   never by less than the last decimal shown; Delete resets it and Shift with Delete
+//!   never by less than the last decimal shown, each press with the modifiers it came with
+//!   and held within the two stops before the next; Delete resets it and Shift with Delete
 //!   resets them all. Other keys with Ctrl, and the arrows with another of the app's
 //!   modifiers, are left to the app.
 //! - **Screen readers:** the graph is a group named by its full name, described by its
@@ -60,6 +61,7 @@ use egui::{
 };
 
 use super::curve::pressed_once;
+use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, under_pointer};
 use crate::i18n::Args;
@@ -372,45 +374,60 @@ impl<'a> Equalizer<'a> {
             });
             let current = state.selected.unwrap_or(0);
             let os = ui.ctx().os();
-            let keys = ui.input(|i| {
-                let command = i.modifiers.command || i.modifiers.ctrl;
-                let scale = key_scale(os, i.modifiers);
-                let mut rise = 0.0;
-                for (key, steps) in [
-                    (Key::ArrowUp, 1.0),
-                    (Key::ArrowRight, 1.0),
-                    (Key::ArrowDown, -1.0),
-                    (Key::ArrowLeft, -1.0),
-                ] {
-                    if let Some(scale) = scale
-                        && i.key_pressed(key)
-                    {
-                        rise += steps * scale as f32 * self.step;
+            // Each press in order, with its own modifiers: a band's move is held to the
+            // range before the next, and a key that chooses a node chooses it for the moves
+            // after it. Keys with Ctrl but the arrows' tenth, and Alt's elsewhere, are the
+            // app's.
+            let mut chosen = current;
+            let mut moved = bands.clone();
+            let mut taken = false;
+            let keys = [
+                Key::ArrowUp,
+                Key::ArrowRight,
+                Key::ArrowDown,
+                Key::ArrowLeft,
+                Key::Home,
+                Key::End,
+                Key::PageUp,
+                Key::PageDown,
+            ];
+            ui.input_mut(|i| {
+                take_presses(i, &keys, |key, modifiers| {
+                    let steps = match key {
+                        Key::ArrowUp | Key::ArrowRight => 1.0,
+                        Key::ArrowDown | Key::ArrowLeft => -1.0,
+                        _ => 0.0,
+                    };
+                    if steps != 0.0 {
+                        let Some(scale) = key_scale(os, modifiers) else {
+                            return false;
+                        };
+                        let to = moved[chosen] + self.nudge(steps * scale as f32 * self.step);
+                        moved[chosen] = to.clamp(-SPAN, SPAN);
+                    } else if modifiers.command || modifiers.ctrl {
+                        return false;
+                    } else {
+                        chosen = match key {
+                            Key::Home => 0,
+                            Key::End => n - 1,
+                            Key::PageUp => chosen.saturating_sub(1),
+                            _ => (chosen + 1).min(n - 1),
+                        };
                     }
-                }
-                let choose = if command {
-                    None
-                } else if i.key_pressed(Key::Home) {
-                    Some(0)
-                } else if i.key_pressed(Key::End) {
-                    Some(n - 1)
-                } else if i.key_pressed(Key::PageUp) {
-                    Some(current.saturating_sub(1))
-                } else if i.key_pressed(Key::PageDown) {
-                    Some((current + 1).min(n - 1))
-                } else {
-                    None
-                };
-                // Once a press, as the curve resets.
-                let reset =
-                    !command && (pressed_once(i, Key::Delete) || pressed_once(i, Key::Backspace));
-                (choose, rise, reset, i.modifiers.shift)
+                    taken = true;
+                    true
+                });
             });
-            let (choose, rise, reset, shift) = keys;
-            if choose.is_some() || rise != 0.0 || reset {
-                state.selected = Some(choose.unwrap_or(current));
+            // Once a press, as the curve resets.
+            let (reset, shift) = ui.input(|i| {
+                let command = i.modifiers.command || i.modifiers.ctrl;
+                let delete =
+                    !command && (pressed_once(i, Key::Delete) || pressed_once(i, Key::Backspace));
+                (delete, i.modifiers.shift)
+            });
+            if taken || reset {
+                state.selected = Some(chosen);
             }
-            let chosen = state.selected.unwrap_or(current);
             if reset {
                 state.drag = None;
                 actions.push(if shift {
@@ -418,9 +435,12 @@ impl<'a> Equalizer<'a> {
                 } else {
                     EqualizerAction::ResetBand(chosen)
                 });
-            } else if let Some(action) = set_band(&bands, chosen, bands[chosen] + self.nudge(rise))
-            {
-                actions.push(action);
+            } else if moved != bands {
+                actions.push(EqualizerAction::Move {
+                    from: bands.clone(),
+                    to: moved,
+                    done: true,
+                });
             }
         }
 

@@ -31,10 +31,11 @@
 //! - **Keys:** Tab focuses the plot. Page Up and Page Down choose the previous and the next
 //!   point, Home and End the first and the last. The arrow keys move the chosen point, by a
 //!   hundredth of the plot unless the caller sets the step (Shift ten steps, Ctrl a tenth,
-//!   Option on the Mac). Insert or + adds a point midway to the next one, Delete removes
-//!   the chosen one, and Shift with Delete removes them all: it resets the curve. Other
-//!   keys with Ctrl, and the arrows with another of the app's modifiers, are left to the
-//!   app, and only moves repeat while a key is held.
+//!   Option on the Mac), each press with the modifiers it came with and kept within the
+//!   plot and its neighbours before the next. Insert or + adds a point midway to the next
+//!   one, Delete removes the chosen one, and Shift with Delete removes them all: it resets
+//!   the curve. Other keys with Ctrl, and the arrows with another of the app's modifiers,
+//!   are left to the app, and only moves repeat while a key is held.
 //! - **Handles:** black and white points under the plot, either levels that move on their
 //!   own ([`Curve::levels`]) or the curve's own ends ([`Curve::ends`]). Each is a slider of
 //!   its own, after the plot in the focus order, with the slider row's keys; a double-click
@@ -52,6 +53,7 @@ use egui::{
     Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, marker, under_pointer};
 use crate::i18n::Args;
@@ -428,78 +430,94 @@ impl<'a> Curve<'a> {
             });
             let current = state.selected.or((n > 0).then_some(0));
             let os = ui.ctx().os();
-            let keys = ui.input(|i| {
-                let command = i.modifiers.command || i.modifiers.ctrl;
-                let scale = key_scale(os, i.modifiers);
-                let mut nudge = Vec2::ZERO;
-                for (key, direction) in [
-                    (Key::ArrowRight, vec2(1.0, 0.0)),
-                    (Key::ArrowLeft, vec2(-1.0, 0.0)),
-                    (Key::ArrowUp, vec2(0.0, 1.0)),
-                    (Key::ArrowDown, vec2(0.0, -1.0)),
-                ] {
-                    if let Some(scale) = scale
-                        && i.key_pressed(key)
-                    {
-                        nudge += direction * scale as f32 * self.step;
+            // Each press in order, with its own modifiers: a move is held to the plot and
+            // the neighbours before the next, and a key that chooses a point chooses it for
+            // the moves after it. The curve reports one action a frame, so a point chosen
+            // after another moved takes the moves after it alone. Keys with Ctrl but the
+            // arrows' tenth, and Alt's elsewhere, are the app's.
+            let mut selected = current;
+            let mut at = current.map(|c| self.points[c]);
+            let keys = [
+                Key::ArrowRight,
+                Key::ArrowLeft,
+                Key::ArrowUp,
+                Key::ArrowDown,
+                Key::Home,
+                Key::End,
+                Key::PageUp,
+                Key::PageDown,
+            ];
+            ui.input_mut(|i| {
+                take_presses(i, &keys, |key, modifiers| {
+                    let direction = match key {
+                        Key::ArrowRight => vec2(1.0, 0.0),
+                        Key::ArrowLeft => vec2(-1.0, 0.0),
+                        Key::ArrowUp => vec2(0.0, 1.0),
+                        Key::ArrowDown => vec2(0.0, -1.0),
+                        _ => Vec2::ZERO,
+                    };
+                    if direction != Vec2::ZERO {
+                        let Some(scale) = key_scale(os, modifiers) else {
+                            return false;
+                        };
+                        if let (Some(index), Some((x, y))) = (selected, at) {
+                            // Only the axis the key moves along changes, whatever its scale.
+                            let nudge = direction * scale as f32 * self.step;
+                            at = Some(self.clamped(
+                                index,
+                                (plot.x.nudge(x, nudge.x), plot.y.nudge(y, nudge.y)),
+                            ));
+                        }
+                    } else if modifiers.command || modifiers.ctrl {
+                        return false;
+                    } else if let Some(c) = selected {
+                        let index = match key {
+                            Key::Home => 0,
+                            Key::End => n - 1,
+                            Key::PageUp => c.saturating_sub(1),
+                            _ => (c + 1).min(n - 1),
+                        };
+                        // The point kept keeps its moves; another starts from where it is.
+                        if selected != Some(index) {
+                            selected = Some(index);
+                            at = Some(self.points[index]);
+                        }
                     }
-                }
-                let choose = if command {
-                    None
-                } else if i.key_pressed(Key::Home) {
-                    current.map(|_| 0)
-                } else if i.key_pressed(Key::End) {
-                    current.map(|_| n - 1)
-                } else if i.key_pressed(Key::PageUp) {
-                    current.map(|c| c.saturating_sub(1))
-                } else if i.key_pressed(Key::PageDown) {
-                    current.map(|c| (c + 1).min(n - 1))
-                } else {
-                    None
-                };
+                    true
+                });
+            });
+            // Adding, removing and resetting happen once a press.
+            let (add, remove, reset) = ui.input(|i| {
+                let command = i.modifiers.command || i.modifiers.ctrl;
                 let add = !command && (pressed_once(i, Key::Insert) || pressed_once(i, Key::Plus));
                 let delete =
                     !command && (pressed_once(i, Key::Delete) || pressed_once(i, Key::Backspace));
-                Keys {
-                    choose,
-                    nudge,
+                (
                     add,
-                    remove: delete && !i.modifiers.shift,
-                    reset: delete && i.modifiers.shift,
-                }
+                    delete && !i.modifiers.shift,
+                    delete && i.modifiers.shift,
+                )
             });
-            state.selected = keys.choose.or(current);
-            if let Some(index) = state.selected
-                && keys.nudge != Vec2::ZERO
+            state.selected = selected;
+            if let (Some(index), Some((x, y))) = (selected, at)
+                && (x, y) != self.points[index]
             {
-                // Only the axis the key moves along changes, whatever its scale.
-                let (x, y) = self.points[index];
-                let moved = self.clamped(
+                actions.push(CurveAction::Move {
                     index,
-                    (plot.x.nudge(x, keys.nudge.x), plot.y.nudge(y, keys.nudge.y)),
-                );
-                if moved != (x, y) {
-                    actions.push(CurveAction::Move {
-                        index,
-                        x: moved.0,
-                        y: moved.1,
-                        done: true,
-                    });
-                }
+                    x,
+                    y,
+                    done: true,
+                });
             }
-            if keys.add
-                && let Some((x, y)) = self.midway(&plot, state.selected)
-            {
+            if add && let Some((x, y)) = self.midway(&plot, state.selected) {
                 actions.push(CurveAction::Add { x, y });
                 state.added = Some((x, ADDED_FRAMES));
             }
-            if keys.reset {
+            if reset {
                 state.drag = None;
                 state.added = None;
                 actions.push(CurveAction::Reset);
-            } else if keys.remove
-                && let Some(index) = state.selected.filter(|&i| self.removable(i))
-            {
+            } else if remove && let Some(index) = state.selected.filter(|&i| self.removable(i)) {
                 state.drag = None;
                 state.added = None;
                 actions.push(CurveAction::Remove(index));
@@ -947,15 +965,6 @@ struct Drag {
     offset: Vec2,
 }
 
-/// What the keys asked for this frame.
-struct Keys {
-    choose: Option<usize>,
-    nudge: Vec2,
-    add: bool,
-    remove: bool,
-    reset: bool,
-}
-
 /// A handle's value, limits and key step.
 #[derive(Clone, Copy)]
 struct Level {
@@ -1029,39 +1038,51 @@ fn level_handle(
             );
         });
         let os = ui.ctx().os();
-        let keyed = ui.input(|i| {
-            // A modifier of the app's leaves the steps to it, and so does Ctrl with Page Up
-            // and Page Down: only the arrows take its tenth.
-            let scale = key_scale(os, i.modifiers).unwrap_or(0.0) as f32;
-            let command = i.modifiers.command || i.modifiers.ctrl;
-            let mut delta = 0.0;
-            for (key, steps) in [
-                (Key::ArrowRight, 1.0),
-                (Key::ArrowUp, 1.0),
-                (Key::ArrowLeft, -1.0),
-                (Key::ArrowDown, -1.0),
-                (Key::PageUp, PAGE),
-                (Key::PageDown, -PAGE),
-            ] {
+        // Each press in order, with its own modifiers, held in the range before the next. A
+        // modifier of the app's leaves the steps to it, and so does Ctrl with Page Up and
+        // Page Down and with the other keys: only the arrows take its tenth.
+        let mut keyed = None;
+        let keys = [
+            Key::ArrowRight,
+            Key::ArrowUp,
+            Key::ArrowLeft,
+            Key::ArrowDown,
+            Key::PageUp,
+            Key::PageDown,
+            Key::Home,
+            Key::End,
+            Key::Delete,
+            Key::Backspace,
+        ];
+        ui.input_mut(|i| {
+            take_presses(i, &keys, |key, modifiers| {
+                let command = modifiers.command || modifiers.ctrl;
                 let page = matches!(key, Key::PageUp | Key::PageDown);
-                if i.key_pressed(key) && !(page && command) {
-                    delta += steps * scale * level.step;
+                let steps = match key {
+                    Key::ArrowRight | Key::ArrowUp => 1.0,
+                    Key::ArrowLeft | Key::ArrowDown => -1.0,
+                    Key::PageUp => PAGE,
+                    Key::PageDown => -PAGE,
+                    _ => 0.0,
+                };
+                if steps != 0.0 {
+                    let Some(scale) = key_scale(os, modifiers).filter(|_| !(page && command))
+                    else {
+                        return false;
+                    };
+                    let at = plot.x.place(keyed.unwrap_or(level.value));
+                    keyed = Some(along(at + steps * scale as f32 * level.step));
+                } else if command {
+                    return false;
+                } else {
+                    keyed = Some(match key {
+                        Key::Home => level.settle(level.low),
+                        Key::End => level.settle(level.high),
+                        _ => level.settle(level.default),
+                    });
                 }
-            }
-            if delta != 0.0 {
-                Some(along(place + delta))
-            } else if i.modifiers.command || i.modifiers.ctrl {
-                // Other keys with Ctrl are the app's.
-                None
-            } else if i.key_pressed(Key::Home) {
-                Some(level.settle(level.low))
-            } else if i.key_pressed(Key::End) {
-                Some(level.settle(level.high))
-            } else if i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace) {
-                Some(level.settle(level.default))
-            } else {
-                None
-            }
+                true
+            });
         });
         if let Some(value) = keyed {
             set = Some((value, true));
