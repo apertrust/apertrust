@@ -57,6 +57,7 @@ use super::wheel::{Wheel, key_scale, notches};
 use super::{focus_ring, focus_shows, keep_keys, under_pointer};
 use crate::Tip as _;
 use crate::i18n::Args;
+use crate::touch;
 use crate::{theme, translator};
 
 /// The graph's height over its width.
@@ -255,6 +256,7 @@ impl<'a> HueCurve<'a> {
             Sense::hover()
         };
         let response = ui.interact(plot.area, id, sense);
+        touch::disabled(&response, !self.enabled);
         let down = response.is_pointer_button_down_on();
         let pressed = down && ui.input(|i| i.pointer.primary_pressed());
         let mut actions = Vec::new();

@@ -75,6 +75,7 @@ use super::{
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
+use crate::touch::{self, Secondary};
 use crate::{Icon, Mode, mode, theme, tr, translator};
 
 /// One photo in the panel.
@@ -962,7 +963,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     fn options(&self, ui: &Ui, toolbar: &Response) -> Option<BrowserBarAction> {
         let ctx = ui.ctx();
         let id = toolbar.id.with("options");
-        if toolbar.secondary_clicked()
+        if touch::secondary_clicked(toolbar, Secondary::Menu)
             && let Some(at) = toolbar.interact_pointer_pos()
         {
             let entries = BrowserBarAction::OPTIONS

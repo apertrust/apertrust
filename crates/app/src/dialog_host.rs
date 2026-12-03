@@ -90,6 +90,7 @@ use apertrust_ui::alert;
 use apertrust_ui::components::{ActivityAction, Button, Job, caption_button};
 use apertrust_ui::icons::Icon;
 use apertrust_ui::theme;
+use apertrust_ui::touch::{self, Secondary};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Key, Modifiers, UiBuilder, ViewportId, WidgetInfo, accesskit::Role};
 use eframe::egui_wgpu::{self, RenderState, WgpuSetup, WgpuSetupExisting};
@@ -722,7 +723,7 @@ fn frame(ui: &mut egui::Ui, strip: egui::Rect, title: Option<&str>) -> (Option<G
     }
     let gesture = if empty.drag_started_by(egui::PointerButton::Primary) {
         Some(Gesture::Move)
-    } else if empty.secondary_clicked() {
+    } else if touch::secondary_clicked(&empty, Secondary::Menu) {
         empty.interact_pointer_pos().map(Gesture::Menu)
     } else {
         None

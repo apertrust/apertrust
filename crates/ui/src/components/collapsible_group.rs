@@ -60,6 +60,7 @@ use super::{focus_ring, pull_down};
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::Entry;
+use crate::touch;
 use crate::{Icon, theme, translator};
 
 /// The dot after the title of a closed group with controls set.
@@ -178,6 +179,7 @@ impl<'a> CollapsibleGroup<'a> {
             Sense::hover()
         };
         let response = ui.interact(row, id, sense);
+        touch::disabled(&response, !enabled);
 
         let title = self.title;
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, title));

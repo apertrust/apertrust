@@ -61,7 +61,8 @@ use crate::Tip as _;
 use crate::i18n::Args;
 use crate::icons::STROKE;
 use crate::popup::Entry;
-use crate::{Icon, fonts, theme, translator};
+use crate::touch::{self, Rank};
+use crate::{Icon, Mode, fonts, theme, translator};
 
 /// What the user did to a section's frame this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -699,8 +700,11 @@ impl<'a> Section<'a> {
         }
         if let Some(about) = &self.about {
             // Its own tooltip, beside the panel, and its words for screen readers; the
-            // pointer's claim over the focus's, as only one shows at a time.
-            let asked = if toggle.hovered() {
+            // pointer's claim over the focus's, as only one shows at a time. In Touch mode
+            // no hover asks: a long press holds it until the next touch (decision 94).
+            let by_touch = crate::mode(ui.ctx()) == Mode::Touch;
+            let held = touch::offer(&toggle, Rank::Tip).is_some();
+            let asked = if toggle.hovered() && !by_touch {
                 Asked::Pointer
             } else if focused && focus_shows(ui.ctx()) {
                 Asked::Focus {
@@ -710,7 +714,7 @@ impl<'a> Section<'a> {
                 Asked::No
             };
             let dismiss = about::dismissed(ui, self.peek);
-            if about::shows(ui, id, asked, dismiss) {
+            if about::shows(ui, id, asked, dismiss) || held {
                 about::paint(ui, id, about, cut.then_some(self.title), header);
             }
             // Worded only while a screen reader listens: the builder runs only then.

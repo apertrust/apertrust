@@ -57,6 +57,7 @@ use egui::{
 use super::{field_inset, focus_ring, keep_keys, pull_down, truncated, under_pointer};
 use crate::Tip as _;
 use crate::popup::{self, Entry, Item, Request};
+use crate::touch;
 use crate::{Icon, theme};
 
 /// The lines a well shows at rest, and the most it grows to while edited.
@@ -522,6 +523,7 @@ impl<'a> FieldWell<'a> {
             Sense::hover()
         };
         let response = ui.interact(well, self.id, sense);
+        touch::disabled(&response, !self.enabled);
         // Different, where the photos hold it apart: no option is theirs.
         let different = self.different.filter(|_| self.text.is_empty());
         let current = match different {

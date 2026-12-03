@@ -36,7 +36,7 @@ use super::{IconButton, focus_ring, icon_colour, icon_lit, pull_down};
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Entry, Item};
-use crate::{Icon, theme, tr, translator};
+use crate::{Icon, theme, touch, tr, translator};
 
 /// A view toggle's state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -382,6 +382,7 @@ impl<'a> ViewerBar<'a> {
         };
         let (rect, response) =
             ui.allocate_exact_size(vec2(width.max(ZOOM_LEAST), t.sizes.bar_button), sense);
+        touch::disabled(&response, !enabled);
         let open = popup::is_open(&ctx, popup::button_menu(response.id));
         if enabled && (response.hovered() || open) {
             ui.painter()
@@ -534,6 +535,7 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    touch::disabled(&response, !enabled);
     if enabled && response.hovered() {
         ui.painter()
             .rect_filled(rect, t.shape.radius, t.colors.hover);

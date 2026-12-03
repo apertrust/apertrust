@@ -62,6 +62,7 @@ use super::super::grid_cell::paint_labels;
 use super::super::{ColourLabel, ColourLabels, context_menu, paint_keep_marker};
 use crate::Tip as _;
 use crate::popup::{Entry, Item};
+use crate::touch;
 use crate::{Icon, theme, translator};
 
 /// One setting's row.
@@ -292,6 +293,7 @@ impl<'a> SettingRow<'a> {
             Sense::click()
         };
         let target = ui.interact(target_rect, self.id.with("label"), sense);
+        touch::disabled(&target, !enabled);
         // Delete and the menu key act on the focused label, so it shows the ring.
         if target.has_focus() {
             let label_rect = Rect::from_min_size(label_at, label.size());
@@ -384,8 +386,9 @@ impl<'a> SettingRow<'a> {
         // A dimmed row says why over its control too, which takes no pointer while disabled.
         if let Some(why) = self.disabled {
             let over = Rect::from_min_max(pos2(column.left(), top.y), pos2(column.right(), bottom));
-            ui.interact(over, self.id.with("why"), Sense::hover())
-                .tip(why);
+            let over = ui.interact(over, self.id.with("why"), Sense::hover());
+            touch::disabled(&over, true);
+            over.tip(why);
         }
         // The target's words, help and resets.
         let resets = marked;

@@ -55,6 +55,7 @@ use super::{
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
+use crate::touch;
 use crate::{Icon, theme, tr, translator};
 
 /// One of the Tools panel's tabs.
@@ -218,6 +219,7 @@ impl<'a> TabBar<'a> {
                 Sense::hover()
             };
             let response = ui.interact(rect, list.id.with(i), sense);
+            touch::disabled(&response, !tab.enabled);
             tiles.push((i, rect));
             let keys = menu_asked(ui.ctx(), &response);
             let asked = keys || context_click(ui.ctx(), &response);

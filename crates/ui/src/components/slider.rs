@@ -94,6 +94,7 @@ use super::{
     focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
 use crate::Tip as _;
+use crate::touch;
 use crate::{Icon, Mode, Theme, theme, translator};
 
 /// Where a focused slider notes its id, so a digit typed on it starts a value and the
@@ -789,6 +790,7 @@ impl<'a> SliderRow<'a> {
                 Sense::hover()
             },
         );
+        touch::disabled(&marker, !self.enabled);
         if self.enabled && marker.clicked() {
             actions.push(SliderAction::ToggleKeep);
         }
@@ -889,6 +891,7 @@ impl<'a> SliderRow<'a> {
             Sense::hover()
         };
         let track = ui.interact(places.track, id, sense);
+        touch::disabled(&track, !self.enabled);
         track.widget_info(|| WidgetInfo::slider(self.enabled, shown, self.name));
         let heard = written(&tr, shown, self.decimals, signed, self.unit);
         let mac = ui.ctx().os() == OperatingSystem::Mac;

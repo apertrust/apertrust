@@ -49,6 +49,7 @@ use super::super::steps::Press;
 use super::super::value_field::ValueField;
 use super::super::{FieldLook, field_inset};
 use super::{body, dimmed, field_look};
+use crate::touch;
 use crate::{Translator, theme, translator};
 
 /// The thumb, a capsule.
@@ -237,6 +238,7 @@ impl<'a> Slider<'a> {
             Sense::hover()
         };
         let response = ui.interact(track, id, sense);
+        touch::disabled(&response, !enabled);
         let mut shown = self.value;
         // Where the pointer holds the thumb: shown while the button is down, and set only as
         // it is let go, so a setting that applies at once, as Interface size, applies once.

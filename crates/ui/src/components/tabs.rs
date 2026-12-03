@@ -24,6 +24,7 @@ use egui::{Color32, FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2,
 
 use super::{focus_ring, truncated};
 use crate::Tip as _;
+use crate::touch;
 use crate::{fonts, theme};
 
 pub struct Tabs<'a> {
@@ -131,6 +132,7 @@ impl<'a> Tabs<'a> {
                 Sense::hover()
             };
             let response = ui.interact(rect, list.id.with(i), sense);
+            touch::disabled(&response, !enabled);
             let on = i == self.selected;
             let colour = if !enabled {
                 t.colors.text_disabled

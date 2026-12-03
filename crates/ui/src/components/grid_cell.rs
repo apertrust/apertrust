@@ -663,10 +663,12 @@ impl<'a> GridCell<'a> {
         let clicked =
             response.clicked() && (!pointer || released.is_some_and(|at| picture.contains(at)));
         // Anywhere else, but on the first line and the name, is the cell's empty space, for
-        // either button: a right-click there asks for the Browser's menu, not the photo's.
+        // either button: a right-click there asks for the Browser's menu, not the photo's,
+        // and so does a finger's long press, where it is held.
         let secondary = response.clicked_by(PointerButton::Secondary);
-        let landed =
-            released.or_else(|| released_at(ui, PointerButton::Secondary).filter(|_| secondary));
+        let landed = released
+            .or_else(|| released_at(ui, PointerButton::Secondary).filter(|_| secondary))
+            .or_else(|| (response.interact_pointer_pos()).filter(|_| response.long_touched()));
         let empty =
             landed.is_some_and(|at| !picture.contains(at) && !taken.iter().any(|r| r.contains(at)));
 

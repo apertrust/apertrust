@@ -43,6 +43,7 @@ use std::path::{Path, PathBuf};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Button, caption_button, focus_ring_centred, keep_keys, middle_cut};
 use apertrust_ui::i18n::Args;
+use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Icon, fonts, theme, tr, translator};
 use eframe::egui::{
     self, Align, Key, Layout, Modifiers, Rect, Sense, UiBuilder, accesskit::Role, pos2, vec2,
@@ -269,7 +270,7 @@ pub fn show(
     );
     if empty.drag_started_by(egui::PointerButton::Primary) {
         asked.push(Asked::Move);
-    } else if empty.secondary_clicked() {
+    } else if touch::secondary_clicked(&empty, Secondary::Menu) {
         asked.push(Asked::Menu);
     }
 

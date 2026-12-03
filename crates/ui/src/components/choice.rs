@@ -76,6 +76,7 @@ use super::{
 };
 use crate::Tip as _;
 use crate::popup::{self, Answer, Item, Request};
+use crate::touch;
 use crate::{Icon, Theme, theme, translator};
 
 /// How a dropdown row looks (decision 42). Not the definitions'
@@ -420,6 +421,7 @@ impl<'a> Choice<'a> {
             Sense::hover()
         };
         let response = ui.interact(row, id, sense);
+        touch::disabled(&response, !self.enabled);
         let current = match self.selected {
             Some(i) => self.options.get(i).copied(),
             None => self.none_chosen,
@@ -524,6 +526,7 @@ impl<'a> Choice<'a> {
                     Sense::hover()
                 },
             );
+            touch::disabled(&marker, !self.enabled);
             if self.enabled && marker.clicked() {
                 action = Some(ChoiceAction::ToggleKeep);
             }
@@ -684,6 +687,7 @@ impl<'a> ChoiceBox<'a> {
         let high = t.sizes.target_of(t.sizes.field);
         let (target, response) = ui.allocate_exact_size(vec2(width, high), sense);
         let rect = Rect::from_center_size(target.center(), vec2(width, t.sizes.field));
+        touch::disabled(&response, !self.enabled);
         let small = FontId::proportional(t.text.small);
         let icon_room = self.icon.map_or(0.0, |_| icon_side(&t) + t.spacing.xs);
         let room = (rect.width() - box_padding(&t) - icon_room).max(0.0);

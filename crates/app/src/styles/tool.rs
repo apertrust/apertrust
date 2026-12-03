@@ -53,6 +53,7 @@ use apertrust_ui::components::settings::Search;
 use apertrust_ui::components::{context_click, menu_asked, menu_of};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::popup::{Entry, Item, Submenu};
+use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Icon, Translator, theme};
 use eframe::egui::{self, Rect, Sense, UiBuilder, vec2};
 
@@ -752,7 +753,7 @@ impl StylesTool<'_> {
             actions.push(Pressed::Delete(style.file()));
         }
         let keys = menu_asked(ui.ctx(), &response);
-        let asked = response.secondary_clicked() || mac_menu || keys;
+        let asked = touch::secondary_clicked(&response, Secondary::Menu) || mac_menu || keys;
         let menu = row_menu_name(&name, words);
         let entries = || {
             let first = if applied {
@@ -852,7 +853,9 @@ impl StylesTool<'_> {
                     }
                     .show(ui);
                     let keys = menu_asked(ui.ctx(), &response);
-                    let asked = response.clicked() || response.secondary_clicked() || keys;
+                    let asked = response.clicked()
+                        || touch::secondary_clicked(&response, Secondary::Menu)
+                        || keys;
                     let menu = row_menu_name(name, words);
                     let entries = || {
                         let clear = Item::new(CLEAR, words.text("styles-clear")).enabled(clearable);

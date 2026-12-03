@@ -39,7 +39,7 @@ use egui::{Color32, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 use super::focus_ring;
 use super::plate::paint_chosen_edge;
 use crate::Tip as _;
-use crate::theme;
+use crate::{theme, touch};
 
 pub struct Segmented<'a> {
     name: &'a str,
@@ -161,6 +161,7 @@ impl<'a> Segmented<'a> {
             };
             let target = Rect::from_center_size(rect.center(), vec2(rect.width(), reach));
             let response = ui.interact(target, group_id.with(i), sense);
+            touch::disabled(&response, !enabled);
             let on = i == self.selected;
             if on {
                 ui.painter()

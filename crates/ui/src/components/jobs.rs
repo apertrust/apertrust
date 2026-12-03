@@ -59,6 +59,7 @@ use super::plate::{Plate, Touch, paint_focus, paint_plate};
 use super::{Button, IconButton, context_click, focus_ring_centred, menu_asked, quiet_scroll};
 use crate::Tip as _;
 use crate::i18n::{Args, Translator};
+use crate::touch::{self, Secondary};
 use crate::{Icon, fonts, theme, translator};
 
 /// A job, as the session names it.
@@ -774,14 +775,22 @@ impl<'a> Jobs<'a> {
 
 /// Where a row's menu hangs from, if it was asked for this frame: at the pointer for a
 /// right-click anywhere on the row, its buttons and failure line included, or the Mac's
-/// Control-click off them, which they take as their own click; under the row for the menu
+/// Control-click off them, which they take as their own click; where a finger's long press
+/// is held on it in Touch mode, the long press then the menu's; under the row for the menu
 /// key, Shift+F10 or a screen reader's ShowContextMenu.
 fn menu_at(ui: &Ui, row: &Response) -> Option<Pos2> {
     if menu_asked(ui.ctx(), row) {
         return Some(row.rect.left_bottom());
     }
+    // Where the row shows under the pointer, the finger for a long press, still down: inside
+    // the list's clip and under no other layer, not under the footer as a row scrolled out.
+    let on_row = ui.rect_contains_pointer(row.rect);
+    if let Some(at) = touch::long_press(ui.ctx()).filter(|_| on_row) {
+        touch::take(ui.ctx(), Secondary::Menu);
+        return Some(at);
+    }
     let pointer = ui.input(|i| i.pointer.interact_pos());
-    let right = ui.input(|i| i.pointer.secondary_clicked()) && ui.rect_contains_pointer(row.rect);
+    let right = ui.input(|i| i.pointer.secondary_clicked()) && on_row;
     (right || context_click(ui.ctx(), row)).then(|| pointer.unwrap_or(row.rect.left_bottom()))
 }
 
