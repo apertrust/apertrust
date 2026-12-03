@@ -130,7 +130,8 @@ For an operation that returns a `Geometry` (decision 16):
 - extents go forward, the scale comes from the output's, and regions go backward through it;
 - buffers are allocated by region, and each instance's origin and stage extent are in the pass header;
 - a translation runs with no pass, and export tiles are tiles of the output image;
-- it is tested on two test-only operations; a plan without geometry is unchanged, with its keys;
+- its `prepare` is told its output region (`ImageContext::output_region`) and its bounds (`ImageDesc::bounds`), the input region of what the untiled plan of the same pipe and scale asks of it, the same in every tile and pipe; a tile reads `Geometry::tile_region`, refused where it leaves the bounds (decision 25);
+- it is tested on three test-only operations, a window, a quarter turn and a small rotation; a plan without geometry is unchanged, with its keys;
 - an operation that moves no pixel and runs no pass, keeping its input as it is, leaves the plan, as darktable's `commit_params` disables its piece: orientation at no rotation, so a photo the right way up plans as before;
 - `pipeline::extent`, the image an edit's instances make at full resolution, which the session reports as `Values::extent` and a client fits with `Values::viewport_size`.
 
@@ -1577,13 +1578,13 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 - **The stage at the pipe's scale:** `ImageDesc::scaled_extent` (decision 15), set by the planner for every RGBA image and returned by `ImageContext::whole_image` in every pipe, so after an export's resample a whole-image pass covers the export's size.
 - **Statistics of the raw** (decision 87): `RawHistogram`, the raw's histogram with darktable's percentile search, its conversion to EV and the exposure that puts a percentile at a target, given as `ImageContext::raw_histogram` to an operation that asks (`Operation::reads_raw_histogram`); `ImageDesc::raw_black` and `raw_white`, rawprepare's levels as darktable's `dsc.rawprepare`; `Operation::computed`, a number its setup computes for its tool's readout row.
 - **Geometry:** `Operation::geometry` and `Geometry`, darktable's region and point maps for operations that move pixels, with `ImageDesc`'s extent and origin and `Extent` (decision 16). Orientation's `flip` is the first built-in operation that returns one.
+- **The bounds** (decisions 16 and 25), set by the planner: `ImageContext::output_region`, a geometry's output region at the pipe's scale in its stage, `None` for every other instance; `ImageDesc::bounds`, on a geometry's input the untiled input region a warp clamps and mirrors at, on every other description its own region; `Geometry::tile_region(input, output, bounds)`, a tile's input region, by default `input_region` of the tile clipped to the bounds.
 - **For kernels:** `pass.slang` and `components.slang` (`add_at`, `set_at`).
 
 **Planned:**
 
 - Readouts (decision 19): `Manifest::readouts`, `Prepared::readouts` (`ReadoutPass`, its counts buffer bound as `Resource::Readout`, outside `Prepared::passes`), `Operation::readout`, and the counts decoded on the CPU into `ReadoutValue::Histogram`.
 - White balance presets (decision 27): `WhiteBalancePreset` and `Camera::white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order.
-- The bounds (decisions 16 and 25): `ImageContext::output_region`, the instance's output region at the pipe's scale in its stage; `ImageDesc::bounds`, the untiled input region a warp clamps and mirrors at; `Geometry::tile_region(input, output, bounds)`, by default `input_region` of the tile clipped to the bounds.
 - `ImageContext::warp_interpolator`, the warp interpolator setting's choice (decision 123), and `ImageContext::on_photo`, the operations of the tool whose Show on photo is on, in the viewport's plans alone (decision 124).
 
 ## apertrust-color

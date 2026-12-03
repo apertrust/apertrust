@@ -20,7 +20,7 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 
 **Interpolation in the kernel, never hardware filtering:** darktable's warp interpolators, bilinear, bicubic, lanczos2 and lanczos3, in a shared Slang module of `apertrust-color`, fp32 from storage buffers, the one chosen by the setting `processing.warp_interpolator`, bicubic by default, which every warp reads from `ImageContext::warp_interpolator` ([0123](0123-the-warp-interpolator-a-setting.md)). Hardware filtering's weights differ between GPUs (Vulkan guarantees 4 bits of sub-texel precision, Direct3D 12 requires 8), it gives only bilinear, and WebGPU filters `rgba32float` only with `float32-filterable`.
 
-**Bounds:** darktable's lens correction clamps each position to its input region and mirrors taps at its edges, and rotate and perspective mirrors there too, the region taken from the untiled output's requirement. The geometry interface gives each instance those bounds, the same in every tile and pipe, and a tile's region holds every tap clamped to them (planned, before the first warp's kernel, rotate and perspective's sub-issue 4, #513; [0025](0025-lens-correction.md)):
+**Bounds:** darktable's lens correction clamps each position to its input region and mirrors taps at its edges, and rotate and perspective mirrors there too, the region taken from the untiled output's requirement. The geometry interface gives each instance those bounds, the same in every tile and pipe, and a tile's region holds every tap clamped to them (built before the first warp's kernel; [0025](0025-lens-correction.md)):
 
 - `ImageContext::output_region`: the instance's output region at the pipe's scale in its stage, darktable's `roi_out`, which a warp's positions start from;
 - `ImageDesc::bounds`: on the input's description, the untiled input region of the same pipe and scale, the whole output's requirement or a later crop's window, which the kernel clamps and mirrors at; the image's own region where nothing tiles;
@@ -30,7 +30,7 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 
 **Order of work**, smallest first: the engine's geometry with test-only operations (built); orientation, on by default from the EXIF orientation as darktable's flip is; crop, with no pass; rotate and perspective; lens correction. Each deferral goes to the first card that needs it:
 
-- `prepare` told its output region: with the reach ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
+- `prepare` told its output region: a geometry's with the bounds, every other operation's with the reach ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
 - A whole-image pass before a geometry that keeps part of its stage (crop's window) is refused until crop's card makes it cover only that window.
 - The downscale makes the whole developed image at the scale, and a copy cuts the region, until crop's card makes it write only the region.
 
@@ -48,6 +48,6 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 
 ## Consequences
 
-- `apertrust-plugin` holds `Geometry`, `Extent` and `ImageDesc`'s extent, origin and scaled extent ([0015](0015-whole-image-passes.md)); planned, `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region`.
+- `apertrust-plugin` holds `Geometry`, `Extent` and `ImageDesc`'s extent, origin and scaled extent ([0015](0015-whole-image-passes.md)), and `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region` ([0025](0025-lens-correction.md)).
 - Plans without geometry, and their keys, are unchanged.
 - Open: spike G1.

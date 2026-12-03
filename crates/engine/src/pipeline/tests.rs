@@ -655,6 +655,8 @@ fn the_viewport_pipe_downscales_once_where_the_raw_stage_ends() {
         // stage at the viewport's scale (decision 15).
         extent: [12, 8],
         scaled_extent: [6, 4],
+        // As every description the planner makes, its own region (decision 25).
+        bounds: [0, 0, 6, 4],
         ..ImageDesc::new(12, 8, Format::Mosaic)
     };
     assert_eq!(viewport.operations[2].output_desc, small);
