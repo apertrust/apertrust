@@ -29,10 +29,14 @@
 //!
 //! The chosen option is filled `button` with `text_strong` and no border, on the `sunken`
 //! track.
+//!
+//! In the high-contrast theme, where both are black, the chosen option is outlined with
+//! `button_edge`.
 
 use egui::{Color32, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::focus_ring;
+use super::plate::paint_chosen_edge;
 use crate::theme;
 
 pub struct Segmented<'a> {
@@ -153,6 +157,9 @@ impl<'a> Segmented<'a> {
             } else if enabled && response.hovered() {
                 ui.painter()
                     .rect_filled(rect, t.shape.radius, t.colors.hover);
+            }
+            if on {
+                paint_chosen_edge(ui.painter(), rect, t.shape.radius, &t);
             }
             let colour = if !enabled {
                 t.colors.text_disabled
