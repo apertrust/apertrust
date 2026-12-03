@@ -338,6 +338,11 @@ dependencies = [
 [[package]]
 name = "apertrust-color"
 version = "0.0.0"
+dependencies = [
+ "apertrust-engine",
+ "apertrust-plugin",
+ "pollster",
+]
 
 [[package]]
 name = "apertrust-display"
