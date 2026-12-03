@@ -44,6 +44,11 @@ name = "Values"
 reason = "One concept: darktable's dt_variables_params_t and the image's fields its _init_expansion reads, field for field"
 
 [[struct]]
+path = "crates/engine/src/session.rs"
+name = "Engine"
+reason = "The engine thread's state: each concept with state of its own a part (the view, the batches, the folders, the thumbnails, the import, the selection, the pickers, the scopes); the rest the session's shared resources and the settings every plan reads (limits, warp_interpolator), those the next to gather"
+
+[[struct]]
 path = "crates/op/colorbalancergb/src/setup.rs"
 name = "Settings"
 reason = "One concept: darktable's params version 5, field for field"

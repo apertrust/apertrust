@@ -198,7 +198,7 @@ With the interpolator's width w (taps `2w` per axis), the bounds' width and heig
 | bicubic | 2 | Keys' cubic with a = −0.5 (`_maketaps_bicubic`, 193): `((3t² − 5 abs(t)) · abs(t) + 2) · 0.5` for `abs(t) ≤ 1`, else `(abs(t) · (5 abs(t) − 8 − t²) + 4) · 0.5`; norm 1 |
 | lanczos2, lanczos3 | 2, 3 | `(w · sign · sin̂(π r) · sin̂(π t / w) + ε) / (π² t² + ε)` (`_maketaps_lanczos`, 304), `a = (int)t`, `r = t − a`, `sign` −1 where `a` is odd, `ε = 1e-9`, and `sin̂` darktable's `dt_vector_sin` (`math.h:765`): `y = (4 / π²) · x · (π − abs(x))`, then `y · (0.225 · (abs(y) − 1) + 1)`; the norm is the taps' sum |
 
-Apertrust reads the interpolator from the warp interpolator setting, `processing.warp_interpolator`, all four listed, bicubic the default, through `ImageContext::warp_interpolator`, read by the session, the CLI and the golden harness alike, so every warping tool reads one value (decision 123; sub-issues 5 and 16, #514 and #525). The interpolators are shared with lens correction in `apertrust-color` (decisions 65 and 123).
+Apertrust reads the interpolator from the warp interpolator setting, `processing.warp_interpolator`, all four listed, bicubic the default, through `ImageContext::warp_interpolator`, which the session and the CLI set from the setting and the golden harness per case, so every warping tool reads one value (decision 123; sub-issues 5 and 16, #514 and #525). The interpolators are shared with lens correction in `apertrust-color` (decisions 65 and 123).
 
 ## Neighbourhood and scale
 

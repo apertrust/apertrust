@@ -21,6 +21,7 @@ use apertrust_export::png;
 use apertrust_export::settings::OnConflict;
 use apertrust_operations::OPERATIONS;
 use apertrust_tools::ControlValue;
+use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
 use apertrust_tools::testing::{self as tools, Sample};
 
 use super::*;
@@ -28,7 +29,7 @@ use crate::export::export_at;
 use crate::gpu::GpuOptions;
 use crate::jobs::{JobEvent, JobId, Progress, Queue, State};
 use crate::session::open::{self, Metadata, Mosaic};
-use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand};
+use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
 use crate::testing::{darktable_title, path_in, sidecar_title};
 
 /// The build the tests' sessions record.
@@ -36,6 +37,9 @@ const BUILD: &str = "0.4.0+12~g1a2b3c4";
 
 /// The tools the tests edit with: `Sample`'s brightness moves exposure.
 const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
+
+/// The tools a warp's test edits with: Rotate and perspective's rotation warps.
+const WARPING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
 
 fn gpu() -> GpuContext {
     pollster::block_on(GpuContext::new(&GpuOptions::default()))
@@ -152,16 +156,51 @@ fn expected(gpu: &GpuContext, value: Option<f32>) -> Vec<u8> {
 /// [`expected`] for the synthetic photo the loader gives for `path`: rendered whole
 /// where the budget allows it, as `apertrust-cli export --runs` renders it.
 fn expected_of(gpu: &GpuContext, path: &Path, value: Option<f32>) -> Vec<u8> {
-    let (image, [width, height], mosaic) = photo(path);
-    let edit = edit_at(value);
-    let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+    let (image, size, mosaic) = photo(path);
+    encoded(gpu, &edit_at(value), TOOLS, &image, size, &mosaic, path)
+}
+
+/// The synthetic photo's edit rotated 3°, which warps it.
+fn rotated() -> Edit {
+    let mut edit = Edit::default();
+    let number = ControlValue::Number(3.0);
+    let image = tools::image();
+    edit.set_control(&RotateAndPerspective, "rotation", number, &image)
+        .unwrap();
+    edit
+}
+
+/// The PNG an export of the synthetic photo [`rotated`] writes, its warp sampling with
+/// `choice`.
+fn expected_rotated(gpu: &GpuContext, choice: WarpInterpolator) -> Vec<u8> {
+    let path = Path::new("a.ARW");
+    let (image, size, mosaic) = photo(path);
+    let image = ImageContext {
+        warp_interpolator: choice,
+        ..image
+    };
+    encoded(gpu, &rotated(), WARPING, &image, size, &mosaic, path)
+}
+
+/// `edit` with `tools` on `mosaic`, rendered whole as an export alone renders it and
+/// encoded as an 8-bit PNG in memory.
+fn encoded(
+    gpu: &GpuContext,
+    edit: &Edit,
+    tools: &[&dyn ProcessingTool],
+    image: &ImageContext,
+    [width, height]: [u32; 2],
+    mosaic: &[u16],
+    path: &Path,
+) -> Vec<u8> {
+    let instances = edit::instances(edit, OPERATIONS, tools, image)
         .all()
         .unwrap();
-    let input = GpuImage::upload_mosaic(gpu, width, height, &mosaic).unwrap();
+    let input = GpuImage::upload_mosaic(gpu, width, height, mosaic).unwrap();
     let tiling = Tiling::Auto {
         budget: pipeline::BUDGET,
     };
-    let exported = export_at(gpu, &instances, &image, input, tiling, None);
+    let exported = export_at(gpu, &instances, image, input, tiling, None);
     let exported = pollster::block_on(exported).unwrap();
     assert_eq!(
         exported.tiles,
@@ -187,6 +226,15 @@ struct Client {
 
 impl Client {
     fn start(gpu: &GpuContext) -> Self {
+        Client::with(gpu, TOOLS, ViewOptions::default())
+    }
+
+    /// A session editing with `tools` that renders as `view` says.
+    fn with(
+        gpu: &GpuContext,
+        tools: &'static [&'static dyn ProcessingTool],
+        view: ViewOptions,
+    ) -> Self {
         let (woken, wakes) = mpsc::channel();
         let wake = move || {
             let _ = woken.send(());
@@ -194,9 +242,9 @@ impl Client {
         let session = Session::spawn(
             gpu.clone(),
             OPERATIONS,
-            TOOLS,
+            tools,
             BUILD,
-            crate::session::ViewOptions::default(),
+            view,
             None,
             Arc::new(wake),
             open::testing::loading(synthetic),
@@ -1309,4 +1357,38 @@ fn a_job_s_destination_is_the_folder_its_path_names_without_a_variable() {
     assert_eq!(named("$(FILE_NAME)"), None);
     let nowhere = typed_folder("~/out/x").and_then(|folder| destination(folder, None));
     assert_eq!(nowhere, folder("~/out"));
+}
+
+/// A photo the job decodes itself, none open, takes the session's warp interpolator: its
+/// rotation samples with Lanczos3, not the decode's bicubic.
+#[test]
+fn a_photo_the_job_decodes_warps_with_the_session_s_interpolator() {
+    let gpu = gpu();
+    let folder = scratch("warp");
+    let photo = folder.join("a.ARW");
+    let saved = rotated();
+    sidecar::write(
+        &sidecar::path_for(&photo),
+        &saved,
+        OPERATIONS,
+        WARPING,
+        BUILD,
+    )
+    .unwrap();
+    let view = ViewOptions {
+        warp_interpolator: WarpInterpolator::Lanczos3,
+        ..ViewOptions::default()
+    };
+    let mut client = Client::with(&gpu, WARPING, view);
+    let out = folder.join("out");
+    let command = client.send(export(&[&photo], &out));
+    let job = client.job(command);
+    client.ended(job);
+    let lanczos3 = expected_rotated(&gpu, WarpInterpolator::Lanczos3);
+    let bicubic = expected_rotated(&gpu, WarpInterpolator::Bicubic);
+    assert!(lanczos3 != bicubic, "the interpolators write the same file");
+    let bytes = std::fs::read(out.join("a.png")).unwrap();
+    assert!(bytes == lanczos3, "not Lanczos3's");
+    drop(client);
+    let _ = std::fs::remove_dir_all(&folder);
 }

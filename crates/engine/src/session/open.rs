@@ -923,7 +923,7 @@ impl Engine {
     /// says of it.
     fn install(&mut self, read: open::Read, open: u64) -> Photo {
         let open::Read {
-            metadata,
+            mut metadata,
             hash,
             edit,
             view_only,
@@ -933,6 +933,8 @@ impl Engine {
             stamp,
             file_stamp,
         } = read;
+        // Planned with the warp interpolator setting's choice (decision 123).
+        metadata.image.warp_interpolator = self.warp_interpolator;
         let fields = (file.copies.first()).map_or_else(Vec::new, |copy| copy.fields.clone());
         let opened = file_stamp.map(|stamp| (stamp, fields));
         // What the file holds, which the first write compares: the default steps a photo
@@ -1059,7 +1061,9 @@ impl Engine {
         name: &str,
         events: &mut Vec<Event>,
     ) -> Result<(), SessionError> {
-        let (metadata, mosaic) = decoded;
+        let (mut metadata, mosaic) = decoded;
+        // As the metadata's was, so the two differ only in what the decode reads.
+        metadata.image.warp_interpolator = self.warp_interpolator;
         let start = Instant::now();
         let input = mosaic.upload(&self.gpu)?;
         drop(mosaic);

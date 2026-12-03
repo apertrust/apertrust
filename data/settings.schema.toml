@@ -811,6 +811,20 @@ unit = "mib"
 default = 2048
 applies = "after-restart"
 
+# The interpolator every warp samples its input with (decision 123): darktable's preference
+# "pixel interpolator (warp)", its three listed and lanczos3, which its configuration
+# takes by name; bicubic by default, as darktable's. The session puts it in every plan's
+# image context, the viewport's, an export's, a thumbnail's and a still's, re-planning the
+# viewport as it changes; the CLI reads it from this file and --conf; the golden harness
+# never reads this file. A photo renders the same on every computer
+# with the same setting; the edit does not store it.
+[processing.warp_interpolator]
+owner = "engine"
+kind = "choice"
+type = "apertrust_plugin::WarpInterpolator"
+default = "bicubic"
+applies = "at-once"
+
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is
 # removed by size, and the sizes and Clear stay.

@@ -280,6 +280,7 @@ pub(super) fn every_command() -> Vec<Command> {
             vectorscope: true,
         })),
         Command::Scopes(None),
+        Command::WarpInterpolator(WarpInterpolator::Lanczos3),
         Command::Picker(PickerCommand::On {
             picker: PickerRef::ColourPicker,
             area: true,
@@ -418,7 +419,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 41;
+pub(super) const COMMAND_VARIANTS: usize = 42;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -465,6 +466,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::ApplyEdit { .. } => 38,
         Command::Enable { .. } => 39,
         Command::FreeMemory => 40,
+        Command::WarpInterpolator(_) => 41,
         Command::Test(_) => return None,
     })
 }
@@ -2044,6 +2046,10 @@ fn every_command_states_its_access() {
         (Command::RetrySave, Access::EditOpenPhoto),
         (Command::FreeMemory, Access::Person),
         (Command::Scopes(None), Access::Person),
+        (
+            Command::WarpInterpolator(WarpInterpolator::Bilinear),
+            Access::Organise,
+        ),
         (
             Command::Picker(PickerCommand::On {
                 picker: PickerRef::ColourPicker,

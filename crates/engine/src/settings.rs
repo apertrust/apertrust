@@ -31,7 +31,8 @@
 use std::fmt;
 
 use apertrust_base::cache::Limit;
-use apertrust_base::settings::{CONF_FLAG, Declared, Store};
+use apertrust_base::settings::{CONF_FLAG, Choice, Declared, Store};
+use apertrust_plugin::WarpInterpolator;
 
 use crate::gpu::{self, AdapterChoice, Backend, GpuContext, GpuError, GpuOptions};
 use crate::memory;
@@ -46,7 +47,7 @@ pub mod registry {
 
 use registry::{
     CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_MEMORY_BUDGET,
-    VIEWER_ANTICIPATE_MOVE,
+    PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
 };
 
 /// A gigabyte of `cache.limit`, as disks count it.
@@ -139,13 +140,16 @@ pub struct Options {
     /// `viewer.anticipate_move`: how much larger than the visible rectangle, on each side,
     /// the zoomed view's detail renders, 1.0 to 2.0 (decision 99), kept to one decimal.
     pub anticipate_move: f64,
+    /// `processing.warp_interpolator`: the interpolator every warp samples with (decision
+    /// 123), for every plan's image context.
+    pub warp_interpolator: WarpInterpolator,
     /// Where each came from: the adapter's, the budget's, then the backend's.
     pub sources: [Source; 3],
 }
 
 impl Options {
     /// What a session on `gpu` renders its photo within ([`Session::start`]): the budget,
-    /// [`Options::budget`], and the zoomed view's margin.
+    /// [`Options::budget`], the zoomed view's margin and the warp interpolator.
     ///
     /// [`Session::start`]: crate::session::Session::start
     pub fn view(&self, gpu: &GpuContext) -> ViewOptions {
@@ -154,6 +158,7 @@ impl Options {
             budget: memory.budget,
             ceiling: memory.ceiling,
             anticipate_move: self.anticipate_move,
+            warp_interpolator: self.warp_interpolator,
         }
     }
 
@@ -255,6 +260,10 @@ impl Options {
             None => (VIEWER_ANTICIPATE_MOVE.default(), Source::Default),
         };
         let anticipate_move = (f64::from(anticipate) * 10.0).round() / 10.0;
+        let (warp_interpolator, warp_from) = match store.kept(&PROCESSING_WARP_INTERPOLATOR) {
+            Some(value) => (value, Source::kept(store, &PROCESSING_WARP_INTERPOLATOR)),
+            None => (PROCESSING_WARP_INTERPOLATOR.default(), Source::Default),
+        };
         let by = instead.map(|instead| (instead.backend, instead.by));
         let (backend, backend_from, backend_shown) = backend(store, flags, by, variable, finds);
         let (adapter_id, budget_id) = (ENGINE_ADAPTER.id, ENGINE_MEMORY_BUDGET.id);
@@ -264,6 +273,8 @@ impl Options {
         tracing::debug!(target: "settings", "{budget_id}: {budget_shown}, from: {budget_from}");
         let anticipate_id = VIEWER_ANTICIPATE_MOVE.id;
         tracing::debug!(target: "settings", "{anticipate_id}: {anticipate_move}, from: {anticipate_from}");
+        let (warp_id, warp) = (PROCESSING_WARP_INTERPOLATOR.id, warp_interpolator.id());
+        tracing::debug!(target: "settings", "{warp_id}: {warp}, from: {warp_from}");
         Options {
             gpu: GpuOptions {
                 backend,
@@ -272,6 +283,7 @@ impl Options {
             },
             budget: given.map(|mib| mib << 20),
             anticipate_move,
+            warp_interpolator,
             sources: [adapter_from, budget_from, backend_from],
         }
     }

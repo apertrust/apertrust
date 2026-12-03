@@ -261,6 +261,7 @@ pub(crate) async fn preview(
     let gpu = GpuContext::new(&engine.gpu).await?;
     println!("GPU: {}", gpu.adapter.get_info().name);
     let mut image = raw::image_context(&raw);
+    image.warp_interpolator = engine.warp_interpolator;
     // Measured before the upload, which the plan counts as its input.
     let limits = Limits {
         budget: engine.budget(&gpu),

@@ -237,6 +237,43 @@ fn a_conf_comes_after_a_flag_of_its_own_and_before_the_file() {
     );
 }
 
+/// `processing.warp_interpolator` (decision 123): the file's, `--conf`'s over it for the
+/// run, bicubic where neither gives one; each of darktable's four taken by its name, any
+/// other refused as a `--conf` the CLI cannot take is.
+#[test]
+fn the_warp_interpolator_comes_from_conf_then_the_file_then_bicubic() {
+    let folder = Folder::holding(
+        "warp",
+        "version = 1\n[processing]\nwarp_interpolator = \"lanczos2\"\n",
+    );
+    let elsewhere = Folder::new("warp-elsewhere");
+    let dir = folder.0.display().to_string();
+    let export = export(&elsewhere);
+    let export: Vec<&str> = export.iter().map(String::as_str).collect();
+
+    let (stderr, _) = run(&export, &elsewhere.0, None);
+    let line = "processing.warp_interpolator: bicubic, from: default";
+    assert!(logged(&stderr, line), "{stderr}");
+    let from_file = [&["--user-data-dir", &dir][..], &export].concat();
+    let (stderr, _) = run(&from_file, &elsewhere.0, None);
+    let line = "processing.warp_interpolator: lanczos2, from: file";
+    assert!(logged(&stderr, line), "{stderr}");
+    for name in ["bilinear", "bicubic", "lanczos2", "lanczos3"] {
+        let conf = format!("processing.warp_interpolator={name}");
+        let args = [&["--user-data-dir", &dir, "--conf", &conf][..], &export].concat();
+        let (stderr, _) = run(&args, &elsewhere.0, None);
+        let line = format!("processing.warp_interpolator: {name}, from: --conf");
+        assert!(logged(&stderr, &line), "{stderr}");
+    }
+
+    let conf = "processing.warp_interpolator=nearest";
+    let args = [&["--conf", conf][..], &export].concat();
+    let (stderr, status) = run_status(&args, Some(&elsewhere.0), None);
+    assert_eq!(status, Some(2), "{stderr}");
+    let line = "apertrust-cli: --conf processing.warp_interpolator: cannot be \"nearest\"\n";
+    assert!(stderr.ends_with(line), "{stderr}");
+}
+
 const EXPORT: &str = "version = 1\n[export]\nformat = \"jpeg\"\n\n\
                       [export.jpeg]\nquality = 80\nsubsample = \"420\"\n\n\
                       [export.png]\nbit_depth = \"16\"\n\n\

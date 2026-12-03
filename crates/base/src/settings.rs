@@ -422,6 +422,16 @@ pub trait Choice: Copy + 'static {
             .find(|(_, option)| *option == id)
             .map(|(value, _)| *value)
     }
+
+    /// Its id, as `settings.toml`, `--conf` and `-d settings` write it; empty for a value
+    /// `OPTIONS` does not list.
+    fn id(self) -> &'static str
+    where
+        Self: PartialEq,
+    {
+        let found = Self::OPTIONS.iter().find(|(option, _)| *option == self);
+        found.map_or("", |(_, id)| id)
+    }
 }
 
 /// The option of `T` whose id is `id`; for a choice's default in generated code, where a

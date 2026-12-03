@@ -852,9 +852,9 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let (sort, size) = (self.sort, self.size);
         let words = translator(&ctx);
         let mut args = Args::new();
-        args.set("key", id_of(sort.key));
+        args.set("key", sort.key.id());
         args.set("descending", if sort.descending { "yes" } else { "no" });
-        args.set("size", id_of(size));
+        args.set("size", size.id());
         let text = |id: &str| words.text_with(id, Some(&args));
         let (inner, layout) = if stacked {
             let inner = header.shrink2(vec2(0.0, t.spacing.xs));
@@ -1225,14 +1225,6 @@ pub fn browser_lines(
         lines += 1;
     }
     lines
-}
-
-/// `value`'s id as settings keep it, which the browser bar's messages select on.
-fn id_of<T: Choice + PartialEq>(value: T) -> &'static str {
-    T::OPTIONS
-        .iter()
-        .find(|(option, _)| *option == value)
-        .map_or("", |(_, id)| id)
 }
 
 /// The photo a key sends the focus to from cell `i`, taking the keys it uses: along the

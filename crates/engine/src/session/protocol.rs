@@ -32,7 +32,7 @@ use apertrust_export::{ExportSettings, Places};
 use apertrust_library::Rating;
 use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{ImageContext, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
 use apertrust_tools::{ControlValue, LabelValue, Mark, Range, Setting, ToolValues};
 use serde::{Deserialize, Serialize};
@@ -412,6 +412,14 @@ pub enum Command {
     /// until a client first asks, count nothing. Asking for what the frame shown was not
     /// counted for counts that frame again, without rendering.
     Scopes(Option<Graphs>),
+    /// The interpolator every warp samples with, as `processing.warp_interpolator` now
+    /// gives it (decision 123), for a setting that applies at once: every plan's image
+    /// context takes it from then on, the viewport's, an export's asked for after it, a
+    /// thumbnail's and a still's. A change renders the open photo's frame again, its plan
+    /// with it, the edit cache starting again at the first warp, whose key moves; the
+    /// same, nothing. Thumbnails and stills made with another stay until they are made
+    /// again. Never a command on the edit: the edit does not store it.
+    WarpInterpolator(WarpInterpolator),
     /// The active colour picker (decision 79; `docs/pickers.md`): turned on, its point or
     /// area moved, switched between them, reset or turned off, a tool's or the Colour
     /// picker's, and a tool's pickers' settings and channel. View state,
@@ -594,6 +602,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::View(_)
         | Command::FreeMemory
         | Command::Scopes(_)
+        | Command::WarpInterpolator(_)
         | Command::Hide { .. }
         | Command::Picker(_)
         | Command::CancelJob { .. }
@@ -746,6 +755,8 @@ impl Command {
                 CacheCommand::Sizes => Access::View,
                 CacheCommand::Limit(_) | CacheCommand::Clear { .. } => Access::Organise,
             },
+            // The person's setting `processing.warp_interpolator`, which every export renders by.
+            Command::WarpInterpolator(_) => Access::Organise,
             // The tests' own start jobs; the top scope, so never the loosest case.
             Command::Test(_) => Access::Organise,
         }

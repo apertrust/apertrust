@@ -19,6 +19,7 @@
 
 use std::fmt;
 
+use apertrust_base::settings::Choice;
 use serde::{Deserialize, Serialize};
 
 use crate::RawHistogram;
@@ -238,10 +239,11 @@ pub struct ImageContext {
     /// start from (decision 25). The planner sets it per instance; `None` for every other
     /// instance, and outside a plan.
     pub output_region: Option<[u32; 4]>,
-    /// The warp interpolator setting's choice, darktable's "pixel interpolator (warp)",
-    /// which every operation that warps samples its input with and widens its input region
-    /// by (decision 123): one value for every warp of the plan. Bicubic, darktable's
-    /// default, until the session, the CLI and the golden harness set it.
+    /// The warp interpolator setting's choice, `processing.warp_interpolator`, darktable's
+    /// "pixel interpolator (warp)", which every operation that warps samples its input with
+    /// and widens its input region by (decision 123): one value for every warp of the
+    /// plan, which the session and the CLI set from the setting. Bicubic, darktable's
+    /// default, where nothing sets it.
     pub warp_interpolator: WarpInterpolator,
     /// For `prepare` alone, the region of its input's stage at the pipe's scale that the
     /// pipe's whole output, untiled, needs, x, y, width and height, where that is less
@@ -256,7 +258,8 @@ pub struct ImageContext {
 }
 
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
-/// plain data here, `apertrust_color::interpolation::Interpolator` in a warp's setup.
+/// plain data here, `apertrust_color::interpolation::Interpolator` in a warp's setup, and
+/// the options of the setting `processing.warp_interpolator` by darktable's names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WarpInterpolator {
     Bilinear,
@@ -265,6 +268,15 @@ pub enum WarpInterpolator {
     Bicubic,
     Lanczos2,
     Lanczos3,
+}
+
+impl Choice for WarpInterpolator {
+    const OPTIONS: &'static [(WarpInterpolator, &'static str)] = &[
+        (WarpInterpolator::Bilinear, "bilinear"),
+        (WarpInterpolator::Bicubic, "bicubic"),
+        (WarpInterpolator::Lanczos2, "lanczos2"),
+        (WarpInterpolator::Lanczos3, "lanczos3"),
+    ];
 }
 
 impl ImageContext {

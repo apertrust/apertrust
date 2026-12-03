@@ -263,20 +263,20 @@ impl Values {
     pub fn get(&self, key: &str) -> Option<Kept> {
         Some(match key {
             "export.disk.path" => Kept::Text(self.path.clone()),
-            "export.disk.on_conflict" => Kept::Choice(id_of(self.on_conflict)),
-            "export.format" => Kept::Choice(id_of(self.format)),
+            "export.disk.on_conflict" => Kept::Choice(self.on_conflict.id()),
+            "export.format" => Kept::Choice(self.format.id()),
             "export.jpeg.quality" => Kept::Number(f32::from(self.jpeg_quality)),
-            "export.jpeg.subsample" => Kept::Choice(id_of(self.jpeg_subsample)),
-            "export.png.bit_depth" => Kept::Choice(id_of(self.png_bit_depth)),
+            "export.jpeg.subsample" => Kept::Choice(self.jpeg_subsample.id()),
+            "export.png.bit_depth" => Kept::Choice(self.png_bit_depth.id()),
             "export.png.compression" => Kept::Number(f32::from(self.png_compression)),
-            "export.size.mode" => Kept::Choice(id_of(self.size_mode)),
+            "export.size.mode" => Kept::Choice(self.size_mode.id()),
             "export.size.width" => Kept::Number(self.width as f32),
             "export.size.height" => Kept::Number(self.height as f32),
             "export.size.dpi" => Kept::Number(self.dpi as f32),
             "export.size.scale" => Kept::Text(self.scale.clone()),
             "export.size.upscale" => Kept::Bool(self.upscale),
             "export.size.high_quality" => Kept::Bool(self.high_quality),
-            "export.profile" => Kept::Choice(id_of(self.profile)),
+            "export.profile" => Kept::Choice(self.profile.id()),
             "export.metadata.notes" => Kept::Bool(self.notes),
             _ => return None,
         })
@@ -359,12 +359,6 @@ pub enum Kept {
     Number(f32),
     Bool(bool),
     Text(String),
-}
-
-/// `value`'s id in the settings.
-fn id_of<C: Stored + PartialEq>(value: C) -> &'static str {
-    let found = C::OPTIONS.iter().find(|(option, _)| *option == value);
-    found.map_or("", |(_, id)| id)
 }
 
 /// The option of `C` the settings call `id`, if one is.
@@ -936,7 +930,7 @@ impl UtilityTool for Export {
         };
         let key = row.key?;
         if key == "export.disk.on_conflict" && !self.alerts {
-            let overwrite = id_of(OnConflict::Overwrite);
+            let overwrite = OnConflict::Overwrite.id();
             let at = options.iter().position(|option| *option == overwrite);
             let why = words.text("export-conflict-overwrite-no-alert");
             return Some((at.into_iter().collect(), why));

@@ -65,7 +65,7 @@ use apertrust_export::disk::{self, Disk, Prepared, Skipped, Stored, Target};
 use apertrust_export::size::{self, Request};
 use apertrust_export::variables::{DateTime, Size};
 use apertrust_export::{ExportSettings, Format, Image, Places};
-use apertrust_plugin::{ImageContext, ImageDesc, Operation};
+use apertrust_plugin::{ImageContext, ImageDesc, Operation, WarpInterpolator};
 use apertrust_tools::ProcessingTool;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -443,6 +443,9 @@ pub(crate) struct Run {
     pub tools: Vec<&'static dyn ProcessingTool>,
     pub retired: &'static [&'static str],
     pub limits: Limits,
+    /// The warp interpolator setting's choice as Export was pressed, which every photo's
+    /// image context takes (decision 123).
+    pub warp_interpolator: WarpInterpolator,
     pub load: Load,
     pub photos: Vec<PathBuf>,
     /// The photos' places in the export first asked for, which a retry keeps.
@@ -844,6 +847,11 @@ impl Run {
                 } = decoded;
                 (edit, newer, image, input, shot, copy, snapshot.changed)
             }
+        };
+        // The live photo's holds it already; a photo decoded here takes it (decision 123).
+        let image = ImageContext {
+            warp_interpolator: self.warp_interpolator,
+            ..image
         };
         // As the session reads an edit: a number outside its range clamped, a newer
         // Apertrust's edit exported as this build shows it (decisions 30 and 43).
