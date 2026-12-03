@@ -36,6 +36,8 @@ pub mod i18n;
 pub mod icons;
 pub mod overlay;
 pub mod popup;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod theme;
 
 use std::sync::Arc;

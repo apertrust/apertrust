@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use apertrust_engine::session::library;
 use apertrust_ui::popup::Entry;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -365,7 +366,7 @@ fn bench_of(
         folder_start: None,
         column: apertrust_ui::components::COLUMN_WIDTH,
     };
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));

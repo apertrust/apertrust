@@ -20,6 +20,7 @@
 //! readers and in its tooltip.
 
 use apertrust_ui::components::{Browser, BrowserBarAction, BrowserPosition, Thumb};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Locale, Theme};
 use egui::accesskit::{Action, Live, Role};
 use egui::{Rect, Shape};
@@ -53,7 +54,7 @@ fn counted_in(
     total: usize,
     locale: Locale,
 ) -> Harness<'static, Counted> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 300.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());

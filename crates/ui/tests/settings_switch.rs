@@ -19,6 +19,7 @@
 
 use apertrust_ui::components::ButtonState;
 use apertrust_ui::components::settings::Switch;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::{Color32, Key, Rect, Shape};
@@ -45,7 +46,7 @@ fn shapes(harness: &Harness<'_, impl Sized>) -> Vec<Shape> {
 
 /// The switch alone in a column, `on` and pinned in `state`.
 fn alone(which: Builtin, on: bool, state: Option<ButtonState>) -> Harness<'static, bool> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(COLUMN + 20.0, 40.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(

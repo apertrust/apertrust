@@ -26,6 +26,7 @@ mod common;
 
 use apertrust_ui::components::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
 use egui::Key;
 use egui::accesskit::{HasPopup, Role, Toggled};
@@ -61,7 +62,7 @@ impl Default for State {
 /// with a setting, between a button before it and one after, as the Toolbar's actions and
 /// status slots stand round it.
 fn well(state: State, which: Builtin) -> Harness<'static, State> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(360.0, 220.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))

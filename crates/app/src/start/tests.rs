@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::collections;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -77,7 +78,7 @@ fn localised(
     close: bool,
 ) -> Harness<'static, Shown> {
     // A frame's time as a display's, so two clicks a frame apart are a double-click.
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(SIZE)
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {

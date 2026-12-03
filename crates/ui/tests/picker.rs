@@ -29,6 +29,7 @@ use apertrust_ui::components::{
 mod common;
 
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Translator};
 use egui::accesskit::{Role, Toggled};
 use egui::os::OperatingSystem;
@@ -76,7 +77,7 @@ fn quad(os: OperatingSystem, on: bool) -> Harness<'static, Picker> {
 }
 
 fn built(os: OperatingSystem, picker: Picker) -> Harness<'static, Picker> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 40.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
@@ -326,7 +327,7 @@ fn a_picker_of_one_kind_has_its_words_alone_and_the_mac_says_cmd() {
         .description();
     assert_eq!(description.as_deref(), Some("Pick colour from the photo"));
 
-    let mut harness = Harness::builder()
+    let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(120.0, 40.0))
         .with_os(OperatingSystem::Mac)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
@@ -368,7 +369,7 @@ fn a_disabled_button_ignores_presses_and_says_why() {
 fn the_tooltip_s_words_are_translated() {
     for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
         let words = Translator::new(locale);
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(120.0, 40.0))
             .with_os(OperatingSystem::Nix)
             .with_context_setup(move |ctx| {
@@ -402,7 +403,7 @@ struct Quad {
 }
 
 fn slider_quad(on: bool, enabled: bool) -> Harness<'static, Quad> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(360.0, 60.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
@@ -480,7 +481,7 @@ fn the_pickers_in_the_light_theme() {
 
 /// Exposure's patches after a pick, or disabled before their picker is drawn.
 fn patches(enabled: bool) -> Harness<'static> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(300.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(move |ui| {
@@ -525,7 +526,7 @@ struct ReferenceState {
 
 /// A reference row with a reference set or none, and what it reported.
 fn reference_row(set: bool) -> Harness<'static, ReferenceState> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(360.0, 160.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

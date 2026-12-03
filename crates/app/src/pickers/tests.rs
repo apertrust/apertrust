@@ -22,6 +22,7 @@ use apertrust_engine::session::{
 };
 use apertrust_tools::testing::Sample;
 use apertrust_tools::{ControlValue, ProcessingTool};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Action, ActionData, ActionRequest, Live, Role, Toggled, TreeId};
 use egui::os::OperatingSystem;
@@ -142,7 +143,7 @@ fn values() -> Values {
 
 /// The scene on `os`.
 fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(760.0, 400.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
@@ -797,7 +798,7 @@ fn alone(
     region: Region,
     os: OperatingSystem,
 ) -> Harness<'static, Vec<PickerCommand>> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(760.0, 400.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -1559,7 +1560,7 @@ fn the_live_region_says_the_last_pick_row_s_words() {
 /// whole photo's rectangle that much larger. The state keeps every command sent, the
 /// last frame's pan and the last box a key asked the view to show.
 fn zoomed(zoom: f32, region: Region) -> Harness<'static, (Region, PhotoPicked)> {
-    Harness::builder()
+    harness()
         .with_size(vec2(760.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1610,7 +1611,7 @@ type Pointing = (bool, Vec<PickerCommand>, Region);
 /// nothing (`docs/cursors.md`, On the photo).
 #[test]
 fn the_crosshair_shows_and_a_held_gives_the_pointer_to_the_pan() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(760.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1911,7 +1912,7 @@ fn the_marks_are_clipped_to_the_photo_area() {
 /// photo area [`PHOTO`] and the photo at Fit as large.
 fn clicked_over(photo: Rect, press: Pos2) -> [f32; 4] {
     let zoom = photo.width() / PHOTO.width();
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(760.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

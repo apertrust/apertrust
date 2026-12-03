@@ -19,6 +19,7 @@
 //! 256 to 2048 MiB in steps of 256.
 
 use apertrust_ui::components::settings::Number;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Shape, vec2};
@@ -30,7 +31,7 @@ const FIELD: &str = "Memory budget, in MiB";
 
 /// The box in a column 260 points wide, at `value`.
 fn number(value: f64) -> Harness<'static, f64> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 70.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -189,7 +190,7 @@ fn typing_sets_it_and_a_number_out_of_range_is_said_and_refused() {
 #[test]
 fn the_wheel_over_the_box_scrolls_the_page_and_changes_nothing() {
     for target in [FIELD, "Increase Memory budget"] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(280.0, 80.0))
             .with_step_dt(1.0 / 60.0)
             .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -246,7 +247,7 @@ fn above(
     value: f64,
 ) -> Harness<'static, (f64, usize)> {
     let range = min.unwrap_or(f64::from(f32::MIN))..=max.unwrap_or(f64::from(f32::MAX));
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 70.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -388,7 +389,7 @@ fn centre_of(harness: &Harness<'_, (f64, usize)>, label: &str) -> Pos2 {
 
 /// A box over a wide range, 0 to 100000 in steps of 1, at `value`.
 fn wide(value: f64) -> Harness<'static, f64> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 70.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))

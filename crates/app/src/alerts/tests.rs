@@ -317,7 +317,7 @@ fn the_discard_question_is_photographed() {
         let ctx = context(Locale::EnGb);
         let request = discard_request(&ctx, false, unreadable, "IMG_2041.ARW.apxmp");
         let mut ticked = false;
-        let mut harness = egui_kittest::Harness::builder()
+        let mut harness = apertrust_ui::testing::harness()
             .with_size(egui::vec2(480.0, 240.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui(move |ui| {

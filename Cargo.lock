@@ -711,6 +711,7 @@ name = "apertrust-ui"
 version = "0.0.0"
 dependencies = [
  "apertrust-base",
+ "apertrust-ui",
  "chrono",
  "eframe",
  "egui",

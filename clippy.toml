@@ -4,3 +4,17 @@
 # A function over 150 lines is a prompt to look again, never a limit: one past it carries
 # #[expect(clippy::too_many_lines, reason = "…")] (decision 119).
 too-many-lines-threshold = 150
+
+# A test makes its egui_kittest harness with `apertrust_ui::testing::harness`, whose
+# snapshots draw on the one GPU device its test binary opens; egui_kittest's own opens a
+# device for each harness that renders, on several threads at once, which crashed
+# Vulkan's loader.
+disallowed-methods = [
+    { path = "egui_kittest::Harness::builder", reason = "use apertrust_ui::testing::harness()" },
+    { path = "egui_kittest::Harness::new_ui", reason = "use apertrust_ui::testing::harness().build_ui(…)" },
+    { path = "egui_kittest::Harness::new_ui_state", reason = "use apertrust_ui::testing::harness().build_ui_state(…)" },
+    # Only with egui_kittest's eframe feature, which the app's tests alone turn on.
+    { path = "egui_kittest::Harness::new_eframe", reason = "use apertrust_ui::testing::harness().build_eframe(…)", allow-invalid = true },
+    { path = "egui_kittest::HarnessBuilder::wgpu", reason = "apertrust_ui::testing::harness() renders on the binary's one device" },
+    { path = "egui_kittest::HarnessBuilder::wgpu_setup", reason = "apertrust_ui::testing::harness() renders on the binary's one device" },
+]

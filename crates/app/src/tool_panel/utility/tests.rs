@@ -16,6 +16,7 @@
 
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{ControlKind, Group, Reset, TOOLS, Tab, Track, Word};
+use apertrust_ui::testing::harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -90,7 +91,7 @@ fn every_utility_names_an_icon_the_design_system_has() {
 /// the chevron (decision 115): a texture painted there, hidden from screen readers.
 #[test]
 fn a_utility_s_header_shows_its_icon_in_its_slot() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
         .build_ui(|ui| {
@@ -204,7 +205,7 @@ fn the_page_drawer_draws_a_utility_s_rows_and_its_custom_rows_by_its_body() {
     let mut settings = Settings::default();
     let open = [("more".to_owned(), true)].into_iter().collect();
     settings.edit.groups.insert("sample".to_owned(), open);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 300.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
         .build_ui_state(
@@ -406,6 +407,7 @@ impl UtilityTool for Keeper {
 /// its key, for the app to route to the utility (decision 93).
 #[test]
 fn a_utility_s_settings_are_drawn_by_their_keys_with_its_words_tips_and_notes() {
+    use apertrust_ui::testing::harness;
     use egui::accesskit::Role;
     use egui_kittest::kittest::NodeT as _;
     struct Scene {
@@ -413,7 +415,7 @@ fn a_utility_s_settings_are_drawn_by_their_keys_with_its_words_tips_and_notes() 
         keeper: Keeper,
         changes: Vec<Change>,
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
         .build_ui_state(
@@ -640,10 +642,11 @@ impl UtilityTool for Sizer {
 /// gives one, else the setting's promise; a field `--conf` gives says so instead.
 #[test]
 fn a_line_of_fields_says_what_its_settings_rows_would() {
+    use apertrust_ui::testing::harness;
     use egui::accesskit::Role;
     use egui_kittest::kittest::NodeT as _;
     let sizer = |given: Option<&'static str>| {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(320.0, 200.0))
             .with_context_setup(|ctx| {
                 apertrust_ui::install(ctx, apertrust_ui::Theme::default());

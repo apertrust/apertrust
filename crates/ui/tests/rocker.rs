@@ -23,6 +23,7 @@ use apertrust_ui::components::{
     ButtonState, IconButton, Rocker, RockerForm, Section, SectionAction, SectionOutput, Slot,
 };
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::epaint::TextShape;
@@ -47,7 +48,7 @@ fn shapes(harness: &Harness<'_, impl Sized>) -> Vec<Shape> {
 
 /// A rocker alone, in `form`, and how many clicks it reported.
 fn alone(theme: Theme, form: RockerForm, enabled: bool) -> Harness<'static, usize> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 60.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
         .build_ui_state(
@@ -278,7 +279,7 @@ fn two(form: RockerForm) -> Harness<'static, Two> {
 }
 
 fn two_with(form: RockerForm, inert: bool) -> Harness<'static, Two> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -326,7 +327,7 @@ fn the_rocker_never_opens_the_section_and_the_header_never_toggles_the_tool() {
 #[test]
 fn the_rocker_keeps_its_id_as_a_section_above_opens() {
     // Whether the section above is open, and the rocker's id each frame.
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -456,7 +457,7 @@ fn the_pinned_states_draw_no_plate_and_the_ring_round_the_slot() {
     let t = Theme::default();
     let c = &t.colors;
     let pinned = |state: ButtonState| {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(120.0, 60.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui(move |ui| {
@@ -489,7 +490,7 @@ fn the_pinned_states_draw_no_plate_and_the_ring_round_the_slot() {
 
 /// The colour an icon button's icon is drawn in, in `state`: its image's tint.
 fn icon_colour(theme: Theme, state: ButtonState) -> Color32 {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 60.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
         .build_ui(move |ui| {
@@ -518,7 +519,7 @@ fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
         for form in [RockerForm::Off, RockerForm::On] {
             for state in ButtonState::ALL {
                 let theme = t.clone();
-                let mut harness = Harness::builder()
+                let mut harness = harness()
                     .with_size(egui::vec2(120.0, 60.0))
                     .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
                     .build_ui(move |ui| {
@@ -550,7 +551,7 @@ fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
 
 /// A rocker's section alone, and what it reported.
 fn alone_in_a_header() -> Harness<'static, Vec<SectionAction>> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -640,7 +641,7 @@ fn the_header_is_never_tinted_under_the_pointer_nor_the_rocker_plated() {
 fn a_rocker_with_its_own_id_takes_the_slot_s_height_alone() {
     let t = Theme::default();
     for enabled in [true, false] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(120.0, 120.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui_state(

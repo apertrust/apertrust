@@ -22,6 +22,7 @@ use apertrust_ui::components::{
     Channel, Clipped, Histogram, HistogramAction, HistogramBins, Scale, Scope, ScopeView,
     VectorscopeBins, WaveformBins,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Rect, vec2};
@@ -91,7 +92,7 @@ fn data() -> Data {
 
 fn scopes_in(view: ScopeView, locale: Locale, theme: Builtin) -> Harness<'static, Scopes> {
     let data = data();
-    Harness::builder()
+    harness()
         .with_size(vec2(360.0, 160.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(theme));
@@ -443,7 +444,7 @@ fn screen_readers_hear_the_graph_and_what_clips() {
 /// pseudo-locale.
 #[test]
 fn the_scopes_in_use_in_the_pseudo_locale() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(600.0, 320.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));

@@ -1105,11 +1105,11 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use egui::{Rangef, Rect, Shape, vec2};
-    use egui_kittest::Harness;
 
     use super::{SliderRow, fill_ends, fraction_at, x_at};
     use crate::Theme;
     use crate::components::Marker;
+    use crate::testing::harness;
 
     /// A 300-point track, as a 320-point Tools panel's rows have.
     const TRACK: Rangef = Rangef {
@@ -1198,7 +1198,7 @@ mod tests {
 
     /// [`painted`] on a row of the range `range`.
     fn painted_on(value: f64, range: RangeInclusive<f64>, fill: bool) -> (Vec<Rect>, Rect) {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(320.0, 60.0))
             .with_context_setup(|ctx| crate::install(ctx, Theme::default()))
             .build_ui(move |ui| {

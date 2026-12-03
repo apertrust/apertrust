@@ -35,6 +35,9 @@ cache = ["fs"]
 # darktable's variables and the person's folders they read (decision 85), for the export's
 # path and the import's patterns: the export and the library.
 variables = ["dep:thiserror"]
+# `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device:
+# the design system's, for its tests and the app's alone, never a shipped build.
+testing = []
 
 [dependencies]
 # The safe write's hidden temporary file.

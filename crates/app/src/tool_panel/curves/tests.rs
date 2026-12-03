@@ -27,6 +27,7 @@ use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::tone_curve::{self, ToneCurve};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::{ProcessingDefinition, ProcessingTool};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, theme};
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, pos2};
@@ -506,7 +507,7 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
         tab: 5,
     });
     let states = [luma.clone(), luma];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 520.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));

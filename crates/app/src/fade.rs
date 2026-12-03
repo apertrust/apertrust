@@ -109,6 +109,7 @@ impl Fade {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_ui::testing::harness;
     use egui_kittest::Harness;
 
     use super::*;
@@ -165,7 +166,7 @@ mod tests {
     }
 
     fn scene(step: f32) -> Harness<'static, Scene> {
-        Harness::builder()
+        harness()
             .with_size(egui::vec2(400.0, 300.0))
             .with_step_dt(step)
             .build_ui_state(

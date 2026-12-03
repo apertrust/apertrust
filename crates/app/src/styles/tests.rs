@@ -19,6 +19,7 @@ use std::fs;
 use apertrust_engine::session::{ControlValue, Entry, Event, Mark, ToolState, tool_values};
 use apertrust_engine::sidecar;
 use apertrust_tools::{RETIRED, TOOLS};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui::os::OperatingSystem;
@@ -259,7 +260,7 @@ fn dialog(
 ) -> Harness<'static, (crate::presets::Sheet<StyleDialog>, Vec<Output>)> {
     let taken = taken.iter().map(|name| (*name).to_owned()).collect();
     let dialog = StyleDialog::new(taken, lines);
-    let builder = Harness::builder()
+    let builder = harness()
         .with_size(egui::vec2(352.0, 344.0))
         .with_os(os)
         .with_context_setup(move |ctx| {

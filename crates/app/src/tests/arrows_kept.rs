@@ -17,6 +17,8 @@
 //! An arrow in the frame right after Tab gave a widget that keeps its arrows the focus is
 //! the widget's, as in any frame after (`docs/gui.md`, Keyboard and actions).
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 
 /// How the widget is given the focus again: by Tab from the widget before it, or by
@@ -185,7 +187,7 @@ fn an_arrow_right_after_tab_stays_with_the_widget() {
 #[test]
 fn an_arrow_right_after_tab_moves_the_picker_s_mark() {
     use apertrust_engine::session::{PickerRef, Region};
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

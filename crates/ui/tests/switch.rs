@@ -18,6 +18,7 @@
 //! what they paint and by what screen readers hear.
 
 use apertrust_ui::components::{ButtonState, Switch, ToggleRow};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::{Color32, Key, Rect, Shape, pos2};
@@ -61,7 +62,7 @@ fn track_and_knob(harness: &Harness<'_, impl Sized>, t: &Theme) -> (Rect, Color3
 }
 
 fn alone(which: Builtin, on: bool, state: ButtonState) -> Harness<'static, bool> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 40.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
@@ -168,7 +169,7 @@ fn every_state_of_a_switch_paints_its_tokens() {
 
 #[test]
 fn a_switch_is_a_switch_with_its_checked_state_and_space_toggles_it() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -191,7 +192,7 @@ fn a_switch_is_a_switch_with_its_checked_state_and_space_toggles_it() {
 
 /// A row with a value, in `locale` at `width` points, over `on`.
 fn row(locale: Locale, width: f32, label: &'static str, on: bool) -> Harness<'static, bool> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(width, 40.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -334,7 +335,7 @@ fn rings(harness: &Harness<'_, impl Sized>, t: &Theme) -> Vec<Rect> {
 fn a_bare_switch_rings_its_track_and_a_row_rings_the_whole_row() {
     let t = Theme::default();
     // A bare switch: the ring is round the track, a gap off it.
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(200.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

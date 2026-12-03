@@ -22,6 +22,7 @@
 use apertrust_ui::alert::{Request, Role};
 use apertrust_ui::components::{AlertBody, ButtonOrder};
 use apertrust_ui::i18n::Args;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Locale, Theme, Translator};
 use egui::accesskit::Role as Access;
 use egui::vec2;
@@ -53,7 +54,7 @@ struct Run {
 }
 
 fn body(request: Request, order: ButtonOrder) -> Harness<'static, Run> {
-    Harness::builder()
+    harness()
         .with_size(vec2(480.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -90,7 +91,7 @@ fn the_body_is_an_alert_dialog_named_by_its_title_with_the_message_and_the_butto
 fn in_an_alert_window_the_body_leaves_the_node_to_the_window() {
     let request = overwrite();
     let mut ticked = false;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(480.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -156,7 +157,7 @@ fn a_focused_control_after_the_body_takes_return_itself() {
         answers: Vec<usize>,
         clicked: usize,
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(480.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

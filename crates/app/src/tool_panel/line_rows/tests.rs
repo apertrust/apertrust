@@ -27,6 +27,7 @@ use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::testing;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, PublishedValues};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, theme};
 use egui::Key;
 use egui::accesskit::Role;
@@ -241,7 +242,7 @@ fn set_from_above_is_sent_as_one_gesture() {
 
 /// AgX's Primaries tab in `which`, its changes shown as the app's mirror shows them.
 fn primaried(which: Builtin) -> Harness<'static, Toned> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 620.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(

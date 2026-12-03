@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_ui::Theme;
+use apertrust_ui::testing::harness;
 use eframe::egui::os::OperatingSystem;
 use egui_kittest::Harness;
 
@@ -96,7 +97,7 @@ fn window() -> Harness<'static, Inside> {
 }
 
 fn window_of(size: egui::Vec2) -> Harness<'static, Inside> {
-    Harness::builder()
+    harness()
         .with_size(size)
         .with_os(OperatingSystem::Android)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))

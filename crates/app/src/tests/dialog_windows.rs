@@ -16,6 +16,8 @@
 
 //! The jobs window, task windows and Settings' window beside the main window.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::testing::actions::registry;
 
@@ -118,7 +120,7 @@ fn the_spinner_opens_the_jobs_window_or_brings_it_to_the_front() {
 /// five seconds, on the Mac without the focus and with no pointer over it, so nothing
 /// the person does keeps it open.
 fn closes_itself(window: jobs::Window) -> bool {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_os(OperatingSystem::Mac)
         .with_step_dt(0.5)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -431,7 +433,7 @@ fn task_window(
     os: OperatingSystem,
     task: Task,
 ) -> Harness<'static, (Task, Vec<dialog_host::Drawn>)> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(480.0, 240.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -637,7 +639,7 @@ fn the_jobs_spinner_asks_for_the_window_and_is_there_only_while_there_are_jobs()
     let shown = |jobs: Vec<Job>| {
         let shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
         let asked = std::cell::RefCell::new(Vec::new());
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(1200.0, 200.0))
             .with_os(OperatingSystem::Mac)
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))

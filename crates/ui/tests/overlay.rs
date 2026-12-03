@@ -42,7 +42,7 @@ fn the_overlays_in_the_dark_theme() {
 #[test]
 fn the_guides_are_photographed() {
     use apertrust_ui::guides::{self, Guide, GuideFlip};
-    use egui_kittest::Harness;
+    use apertrust_ui::testing::harness;
     let photo = egui::vec2(280.0, 180.0);
     let mut cells: Vec<(Guide, GuideFlip)> = Guide::ALL
         .into_iter()
@@ -52,7 +52,7 @@ fn the_guides_are_photographed() {
     cells.push((Guide::GoldenSpiral, GuideFlip::Both));
     let rows = cells.len().div_ceil(2) as f32;
     let size = egui::vec2(2.0 * photo.x + 36.0, rows * (photo.y + 12.0) + 12.0);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_pixels_per_point(2.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))

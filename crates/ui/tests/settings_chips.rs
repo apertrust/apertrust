@@ -19,6 +19,7 @@
 //! the keys and read through AccessKit.
 
 use apertrust_ui::components::settings::Chips;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, vec2};
@@ -39,7 +40,7 @@ const OPTIONS: [&str; 9] = [
 
 /// The chips in a column `width` points wide, over `on`.
 fn chips(width: f32, on: [bool; 9]) -> Harness<'static, [bool; 9]> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(width + 20.0, 160.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(

@@ -21,6 +21,7 @@
 
 use apertrust_ui::components::{Marker, set_marker};
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::Role;
 use egui::pos2;
@@ -31,7 +32,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 const WIDTH: f32 = 296.0;
 
 fn markers(which: Builtin, marker: Marker) -> Harness<'static, Gallery> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(WIDTH + 24.0, 200.0))
         // Twice the size, so a review sees each shape's outline and border.
         .with_pixels_per_point(2.0)

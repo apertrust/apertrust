@@ -349,7 +349,7 @@ fn notice_held(
     notice: Notice,
     held: bool,
 ) -> egui_kittest::Harness<'static, (Notice, Vec<Pressed>)> {
-    egui_kittest::Harness::builder()
+    apertrust_ui::testing::harness()
         .with_size(egui::vec2(820.0, 240.0))
         .with_os(OperatingSystem::Windows)
         .with_context_setup(|ctx| {
@@ -458,7 +458,7 @@ fn the_marker_goes_once_a_frame_is_drawn() {
     let (mut marker, _) = mine(&path);
     assert!(marker.write(&tried(RADEON, Backend::Dx12)));
     // `frame` as `logic` calls it before each frame, then `mark` in its drawing.
-    let mut harness = egui_kittest::Harness::builder().wgpu().build_ui_state(
+    let mut harness = apertrust_ui::testing::harness().build_ui_state(
         |ui, pending: &mut Pending| {
             pending.frame(ui.ctx());
             pending.mark(ui.ctx());
@@ -488,8 +488,7 @@ fn the_marker_goes_at_the_smallest_scale() {
     let path = folder.0.join("starting.toml");
     let (mut marker, _) = mine(&path);
     assert!(marker.write(&tried(RADEON, Backend::Dx12)));
-    let mut harness = egui_kittest::Harness::builder()
-        .wgpu()
+    let mut harness = apertrust_ui::testing::harness()
         .with_pixels_per_point(0.5 * 0.75)
         .build_ui_state(
             |ui, pending: &mut Pending| {

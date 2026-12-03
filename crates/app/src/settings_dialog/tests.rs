@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_ui::Translator;
+use apertrust_ui::testing::harness;
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, PointerButton};
 use egui_kittest::Harness;
@@ -110,7 +111,7 @@ fn dialog_with(
             row.value = Some("en-GB".into());
         }
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(WIDTH, BODY) + vec2(16.0, 104.0))
         .with_os(os)
         // Each event is a frame of its own: a 60th of a second apart, two clicks are one

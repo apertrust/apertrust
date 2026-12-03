@@ -21,6 +21,7 @@ mod common;
 
 use apertrust_ui::components::FieldWell;
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
@@ -38,7 +39,7 @@ struct Reported {
 /// Title, one line, and Notes, which takes line breaks, above a button, each showing what
 /// its last commit left.
 fn fields() -> Harness<'static, Reported> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -194,7 +195,7 @@ fn field_rows_are_photographed_at_600() {
 fn a_pull_down_shows_its_warning_button() {
     use apertrust_ui::popup::{Entry, Item};
     const OPTIONS: [(&str, &str); 2] = [("", "Unknown"), ("True", "Copyrighted")];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -264,7 +265,7 @@ struct Several {
 /// Title over twelve photos holding two titles: Different, its ⌄ listing them and Clear.
 fn different() -> Harness<'static, Several> {
     use apertrust_ui::popup::{Entry, Item};
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -333,7 +334,7 @@ fn the_values_list_opens_from_its_button_and_alt_down() {
 #[test]
 fn a_pull_down_over_different_reads_different_and_reports_any_choice() {
     const OPTIONS: [(&str, &str); 2] = [("", "Unknown"), ("True", "Copyrighted")];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

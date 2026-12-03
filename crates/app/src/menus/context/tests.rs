@@ -963,7 +963,7 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
 
     use apertrust_ui::Theme;
     use apertrust_ui::components::{Browser, BrowserPosition, Thumb};
-    use egui_kittest::Harness;
+    use apertrust_ui::testing::harness;
     use egui_kittest::kittest::Queryable as _;
 
     /// A popup service that takes every request, keeping them.
@@ -990,7 +990,7 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
     let recording = Arc::new(Recording(Mutex::new(Vec::new())));
     let service = recording.clone();
     let browser = state.browser;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(900.0, 360.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(move |ctx| {

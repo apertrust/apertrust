@@ -21,6 +21,7 @@
 use apertrust_ui::components::{
     Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Action, ActionRequest, Role};
 use egui::{Event, Key, Modifiers, Pos2, Rect, Shape, pos2, vec2};
@@ -67,7 +68,7 @@ fn graph_with(bands: [f32; 9], setup: impl FnOnce(&mut Graph)) -> Harness<'stati
         shortcut: false,
     };
     setup(&mut state);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(320.0, 240.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)
@@ -615,7 +616,7 @@ fn under_the_pointer_the_ring_shows_the_reach() {
 #[test]
 fn a_slider_dragged_over_the_graph_lights_no_node() {
     let text = Theme::builtin(Builtin::Dark).colors.text;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(320.0, 280.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(

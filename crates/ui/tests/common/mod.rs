@@ -20,8 +20,9 @@
 #![allow(dead_code)]
 
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
-use egui_kittest::{Harness, SnapshotResults};
+use egui_kittest::SnapshotResults;
 
 /// Photographs as `name` the gallery's section `show` draws, in the theme `which`, at twice
 /// the size in a window `size` points large, on the panel's colour inside a 12-point margin.
@@ -46,7 +47,7 @@ pub fn photograph_section_at(
     name: &str,
     show: fn(&mut Gallery, &mut egui::Ui),
 ) -> SnapshotResults {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_pixels_per_point(scale)
         .with_context_setup(move |ctx| {

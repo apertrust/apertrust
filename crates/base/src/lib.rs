@@ -71,6 +71,8 @@ pub mod jobs;
 #[cfg(feature = "log")]
 pub mod log;
 pub mod settings;
+#[cfg(feature = "testing")]
+pub mod testing;
 #[cfg(any(feature = "variables", test))]
 pub mod variables;
 pub mod wire;

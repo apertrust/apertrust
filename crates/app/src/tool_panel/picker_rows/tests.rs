@@ -33,6 +33,7 @@ use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::testing::Sample;
 use apertrust_tools::{PickerKind, ProcessingTool};
 use apertrust_ui::i18n::Args;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, theme, translator};
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, pos2};
@@ -102,7 +103,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
         picker: "brightness",
     };
     let state = untouched(&Sample);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(720.0, 300.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
@@ -220,7 +221,7 @@ fn targeted_with(
     which: Builtin,
     settings: ToolSettings,
 ) -> Harness<'static, Targeted> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 600.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
@@ -492,7 +493,7 @@ fn calibrated(
     which: Builtin,
     settings: ToolSettings,
 ) -> Harness<'static, Calibrated> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 900.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
@@ -762,7 +763,7 @@ struct Balanced {
 
 /// Colour balance RGB's section in `which` on its tab `tab`.
 fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 670.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(

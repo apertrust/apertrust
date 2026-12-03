@@ -25,6 +25,7 @@ use apertrust_ui::components::{
     Fix, PathChoice, PathRow, Problem, TEXT_FIELD_WIDTH, TextFieldRow, Variable,
 };
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::{Event, Id, Key, Modifiers, vec2};
@@ -92,7 +93,7 @@ fn rows(path: &str) -> Harness<'static, State> {
         width: 296.0,
         ..State::default()
     };
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(480.0, 320.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -316,7 +317,7 @@ fn photograph(
     width: f32,
     then: fn(&mut Harness<'_, Gallery>),
 ) -> SnapshotResults {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(width + 24.0, 400.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(move |ctx| {

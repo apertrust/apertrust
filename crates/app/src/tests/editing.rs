@@ -22,10 +22,10 @@ use super::*;
 /// history, is a status screen readers hear, its words the panel's.
 #[test]
 fn the_viewer_s_words_are_a_status_screen_readers_hear() {
-    use egui_kittest::Harness;
+    use apertrust_ui::testing::harness;
     use egui_kittest::kittest::Queryable as _;
     let said = "Another program changed the history of IMG.ARW";
-    let harness = Harness::builder()
+    let harness = harness()
         .with_size(egui::vec2(400.0, 300.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {

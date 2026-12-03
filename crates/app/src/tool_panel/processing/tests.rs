@@ -42,6 +42,7 @@ use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
 use apertrust_tools::{ControlKind, ProcessingDefinition, ProcessingTool, Row, Slider};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, translator};
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
@@ -2036,7 +2037,7 @@ fn input_colour_profile_draws_darktable_s_three_lists() {
 fn input_colour_profile_in_the_dark_theme() {
     let mut results = egui_kittest::SnapshotResults::new();
     let state = untouched(&InputColourProfile);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 560.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(move |ui| {
@@ -2218,7 +2219,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                 .map(|(tool, _)| sliders(tool.definition()).len())
                 .sum();
             let height = rows as f32 * t.sizes.slider_row + 40.0;
-            let mut harness = Harness::builder()
+            let mut harness = harness()
                 .with_size(egui::vec2(content, height))
                 .with_context_setup(move |ctx| {
                     apertrust_ui::install(ctx, Theme::default());
@@ -2567,7 +2568,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
     let panels = [Panels::default(), Panels::default(), Panels::default()];
 
     let states = [kept.clone(), black, kept];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 620.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
@@ -2645,7 +2646,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
         value: Some(0.514),
     }];
     let states = [raw, not_a_raw(0), not_a_raw(1)];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 740.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui(move |ui| {

@@ -19,6 +19,7 @@
 
 use apertrust_ui::components::{Fact, FactCut, FactEnd, FactList, FactListOutput, Section};
 use apertrust_ui::popup::{Item, Submenu};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Icon, Theme};
 use egui::Key;
 use egui::accesskit::Role;
@@ -53,7 +54,7 @@ const FACTS: [Fact<'static>; 4] = [
 
 /// A list of [`FACTS`] above a button, at `width` points, keeping what each frame reported.
 fn list(width: f32) -> Harness<'static, Vec<FactListOutput>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -153,7 +154,7 @@ fn enter_or_a_click_presses_the_end_item() {
 /// The labels' column is as wide as the widest label, at most 40% of the row.
 #[test]
 fn the_labels_column_is_the_widest_at_most_two_fifths() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(240.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -174,7 +175,7 @@ fn the_labels_column_is_the_widest_at_most_two_fifths() {
 /// submenu it was chosen in, so several rows are shown or hidden in a row.
 #[test]
 fn rows_shown_reports_the_row_chosen_and_stays_open() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 300.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

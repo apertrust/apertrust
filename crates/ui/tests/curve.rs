@@ -18,6 +18,7 @@
 //! through AccessKit (`docs/gui.md`, Testing), and photographs of it in use.
 
 use apertrust_ui::components::{Axis, Curve, CurveAction};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
@@ -88,7 +89,7 @@ fn tone_in(
         shortcut: false,
     };
     setup(&mut state);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(320.0, 360.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)

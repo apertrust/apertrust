@@ -19,6 +19,7 @@ use std::rc::Rc;
 
 use apertrust_engine::session::LibraryCommand;
 use apertrust_ui::Theme;
+use apertrust_ui::testing::harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
@@ -105,7 +106,7 @@ fn window(first: Shown) -> (TaskWindow, Rc<RefCell<Seen>>) {
 
 /// `window` drawn on `os` as the host draws it each frame, with what each frame asked.
 fn drawn(os: OperatingSystem, window: TaskWindow) -> Harness<'static, (TaskWindow, Vec<Drawn>)> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1024.0, 720.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -343,7 +344,7 @@ fn a_task_inside_draws_on_its_inset_panel_and_asks_what_it_asks_in_a_window() {
     let ctx = egui::Context::default();
     let (inside, seen) = inside(first, &ctx);
     let below = egui::Rect::from_min_max(egui::pos2(0.0, 62.0), egui::pos2(1024.0, 720.0));
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1024.0, 720.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

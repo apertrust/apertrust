@@ -21,6 +21,7 @@
 
 use apertrust_ui::components::{Choice, ChoiceAction, ChoiceStyle};
 use apertrust_ui::fonts::SEMIBOLD;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, install};
 use egui::accesskit::Role;
 use egui::{Color32, Event, FontFamily, Key, vec2};
@@ -51,7 +52,7 @@ fn row(style: ChoiceStyle) -> Harness<'static, State> {
 }
 
 fn row_in(theme: Theme, style: ChoiceStyle) -> Harness<'static, State> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(400.0, 260.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
@@ -606,7 +607,7 @@ fn the_arrows_pass_over_a_separator() {
 /// answers.
 fn alternates() -> Harness<'static, (bool, Vec<apertrust_ui::popup::Answer>)> {
     use apertrust_ui::popup::{self, Item, Request};
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(400.0, 260.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(

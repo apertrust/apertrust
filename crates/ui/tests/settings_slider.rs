@@ -19,6 +19,7 @@
 //! 10.
 
 use apertrust_ui::components::settings::Slider;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2, vec2};
@@ -29,7 +30,7 @@ const NAME: &str = "Interface size";
 
 /// The slider in a column 260 points wide, at `value` per cent.
 fn slider(value: f64) -> Harness<'static, f64> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -188,7 +189,7 @@ fn screen_readers_hear_a_slider_with_its_value_and_range() {
 /// does.
 #[test]
 fn the_pointer_reaches_the_end_of_a_range_of_no_whole_steps() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 60.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(
@@ -226,7 +227,7 @@ fn the_pointer_reaches_the_end_of_a_range_of_no_whole_steps() {
 fn the_pointer_at_either_end_sets_it_exactly() {
     for (range, step, start) in [(0.26..=1.24, 0.1, 0.6), (-1.0..=0.2, 0.5, -0.5)] {
         let (min, max) = (*range.start(), *range.end());
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(280.0, 60.0))
             .with_context_setup(|ctx| install(ctx, Theme::default()))
             .build_ui_state(
@@ -293,7 +294,7 @@ fn a_drag_ends_where_it_is_let_go() {
 
 /// The slider in a page that scrolls, 60 points of it shown, at 110 %.
 fn in_a_page() -> Harness<'static, f64> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 80.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -414,7 +415,7 @@ fn a_press_held_still_then_dragged_still_drags() {
 /// go where it started changes nothing.
 #[test]
 fn a_drag_sets_the_value_once_as_it_is_let_go() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -481,7 +482,7 @@ fn a_drag_sets_the_value_once_as_it_is_let_go() {
 #[test]
 fn a_value_typed_is_rounded_to_its_grid() {
     for (typed, kept) in [("0.6", 0.8), ("0.5", 0.4), ("0.4", 0.4), ("1.0", 1.2)] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(280.0, 60.0))
             .with_step_dt(1.0 / 60.0)
             .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -516,7 +517,7 @@ fn a_value_typed_is_rounded_to_its_grid() {
 /// focus where it was.
 #[test]
 fn a_click_on_the_value_left_undrawn_opens_nothing_later() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -703,7 +704,7 @@ fn the_arrows_step_in_order_with_their_own_modifiers() {
 #[test]
 fn a_track_with_no_room_to_travel_takes_no_pointer() {
     for (width, moves) in [(260.0, true), (84.0, false)] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(width + 20.0, 60.0))
             .with_step_dt(1.0 / 60.0)
             .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -775,7 +776,7 @@ fn a_flick_let_go_in_the_next_pass_sets_the_value() {
 /// sets nothing at a later release that draws it again, as a click back on its page.
 #[test]
 fn a_press_left_undrawn_sets_nothing_later() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(280.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))

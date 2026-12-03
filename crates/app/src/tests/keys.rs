@@ -16,6 +16,8 @@
 
 //! Keys: what each reaches, and in which order.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::testing::actions::registry;
 
@@ -78,7 +80,7 @@ fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
         ..Settings::default()
     };
     for kind in [PickerKind::PointArea, PickerKind::Point] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(800.0, 600.0))
             .with_context_setup(|ctx| {
                 apertrust_ui::install(ctx, Theme::default());
@@ -626,7 +628,7 @@ struct Peeking {
 
 #[test]
 fn holding_h_still_peeks_but_not_while_typing_nor_in_a_dialog() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 300.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());

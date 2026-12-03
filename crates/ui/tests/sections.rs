@@ -23,6 +23,7 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::icons::STROKE;
 use apertrust_ui::popup::{Item, Submenu};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Icon, Locale, Theme};
 use egui::Key;
 use egui::accesskit::{HasPopup, Role, Toggled};
@@ -42,7 +43,7 @@ struct Tool {
 }
 
 fn tool(open: bool) -> Harness<'static, Tool> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 260.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -104,7 +105,7 @@ enum First {
 /// An open section, with tabs or none, whose body's first row is `first`; its state is
 /// where the body's rows start.
 fn first_row(first: First, tabs: bool) -> Harness<'static, f32> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -200,7 +201,7 @@ struct Moves {
 
 /// Two sections, Exposure movable and Scopes not, and what they reported.
 fn movable_and_not() -> Harness<'static, Moves> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -290,7 +291,7 @@ fn only_alt_alone_moves_a_header_each_press_in_its_order() {
 /// A tool's section and a utility's, closed, one under the other, presets and options
 /// asked of both, enabled or not, and what they reported.
 fn editing_tool_and_utility(enabled: bool) -> Harness<'static, Vec<SectionAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -353,7 +354,7 @@ fn an_editing_tool_s_options_are_disabled_and_a_utility_s_run() {
 #[test]
 fn a_utility_s_reset_sits_before_its_options() {
     let utility = |enabled: bool| {
-        Harness::builder()
+        harness()
             .with_size(egui::vec2(400.0, 60.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui_state(
@@ -396,7 +397,7 @@ fn a_utility_s_reset_sits_before_its_options() {
 #[test]
 fn a_utility_s_presets_button_sits_between_its_reset_and_its_options() {
     let utility = |enabled: bool| {
-        Harness::builder()
+        harness()
             .with_size(egui::vec2(400.0, 60.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui_state(
@@ -442,7 +443,7 @@ fn a_utility_s_presets_button_sits_between_its_reset_and_its_options() {
 /// chosen in place of `Presets`.
 #[test]
 fn a_utility_s_presets_menu_opens_and_reports_the_item_chosen() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -478,7 +479,7 @@ fn a_utility_s_presets_menu_opens_and_reports_the_item_chosen() {
 /// line, which the icon's own test holds.
 #[test]
 fn the_header_s_ink_ends_where_the_rows_do() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -505,7 +506,7 @@ fn the_header_s_ink_ends_where_the_rows_do() {
 /// nothing of it.
 #[test]
 fn a_tool_not_applied_says_so_to_screen_readers_alone() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -563,7 +564,7 @@ fn presets_and_options_drawn_disabled_do_not_run() {
 /// A tool's header with ⋯ holding a menu, and what it reported: its actions and the item
 /// chosen in ⋯.
 fn with_options() -> Harness<'static, (Vec<SectionAction>, Vec<String>)> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -641,7 +642,7 @@ fn a_focused_header_opens_no_menu_from_the_keys_and_tab_reaches_its_options() {
 /// title, its icon no stop, then ↺, ＋, presets and ⋯.
 #[test]
 fn tab_and_screen_readers_go_through_a_header_in_the_order_it_is_drawn() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -714,7 +715,7 @@ fn the_tabs_switch() {
 
 #[test]
 fn a_tab_with_nothing_behind_it_is_disabled_and_says_so() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -745,7 +746,7 @@ fn a_tab_with_nothing_behind_it_is_disabled_and_says_so() {
 
 /// A tool section with `tabs`, at `width` in the Tools panel's body, and the tab chosen.
 fn tabbed(tabs: Vec<String>, width: f32, locale: Locale) -> Harness<'static, usize> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width + 40.0, 160.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -1012,7 +1013,7 @@ fn the_section_peeks_while_the_peek_keys_are_held_over_it_or_its_header_has_focu
 
 #[test]
 fn only_the_section_under_the_pointer_peeks() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1052,7 +1053,7 @@ fn only_the_section_under_the_pointer_peeks() {
 /// Six tabs, as a workspace of darktable's four groups has them (decision 38), Photos and
 /// History drawn disabled as tabs with nothing behind them, each with its key.
 fn tab_bar(width: f32) -> Harness<'static, (usize, bool, Vec<TabBarAction>)> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 240.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -1219,7 +1220,7 @@ fn a_tab_with_nothing_behind_it_cannot_be_chosen_and_says_it_is_to_come() {
 #[test]
 fn without_names_the_tab_bar_is_as_deep_as_the_viewer_bar() {
     for (names, expected) in [(false, None), (true, Some(52.0 + 4.0))] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(320.0, 120.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui_state(
@@ -1250,7 +1251,7 @@ fn without_names_the_tab_bar_is_as_deep_as_the_viewer_bar() {
 /// one drawn disabled gives it to ⋮, and one folded under » to ».
 #[test]
 fn a_tab_given_the_focus_takes_it() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1322,7 +1323,7 @@ fn the_options_menu_hides_tab_names_and_opens_customise() {
 /// reason; a choice inside it is reported by its id (decision 96).
 #[test]
 fn the_options_menu_holds_the_app_s_items_first_and_reports_the_one_chosen() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(440.0, 320.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1477,7 +1478,7 @@ fn the_options_menu_is_a_popup_list_with_a_checked_item() {
 
 #[test]
 fn customise_tabs_is_a_disabled_item_while_it_cannot_run() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(440.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1519,7 +1520,7 @@ const TAB_IDS: [(Icon, &str); 7] = [
 /// disabled tab's name is measured and drawn as any other's, so every tab here can be
 /// chosen.
 fn named_tabs(locale: Locale) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(520.0, 120.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -1598,7 +1599,7 @@ fn long_tab_names_fit_their_tiles_and_keep_their_full_names() {
 #[test]
 fn a_name_too_long_to_shrink_into_its_tile_ends_in_an_ellipsis() {
     let name = "A tab whose name no tile could hold";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -1654,7 +1655,7 @@ fn a_long_title_is_cut_before_the_header_s_buttons_at_the_narrowest_tools_panel(
     let words = apertrust_ui::Translator::new(Locale::Uk);
     let title = words.text("tool-highlights-title");
     let shown = title.clone();
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(280.0, 120.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -1719,7 +1720,7 @@ fn ukrainian_and_polish_names_shrink_no_further_than_they_need() {
 
 /// An open tool of one toggle, with the tabs asked for, in a 400-point window.
 fn rhythm(tabs: &'static [&'static str]) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -1811,7 +1812,7 @@ type Listed = (egui::Rect, f32, f32);
 /// in the Tools panel's body where `panel`, recording the section body's rectangle, the
 /// panel's height and where the section starts.
 fn listed(lines: usize, list: bool, panel: bool) -> Harness<'static, Listed> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 700.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -1937,7 +1938,7 @@ fn a_long_section_list_stops_at_its_cap_scrolls_and_floats_its_bar_in_the_end_ma
 /// A section of `lines` labels in the Tools panel's body, its header drawn apart and kept
 /// over the scrolling body where `apart`, else as any section.
 fn utility(lines: usize, apart: bool) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(300.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {

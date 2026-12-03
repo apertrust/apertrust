@@ -347,7 +347,7 @@ impl FakeHost {
     /// ([`FakeHost::gone`]).
     pub(crate) fn draw(&self, os: OperatingSystem) -> egui_kittest::Harness<'static> {
         let host = self.clone();
-        let mut harness = egui_kittest::Harness::builder()
+        let mut harness = apertrust_ui::testing::harness()
             .with_size(egui::vec2(1000.0, 760.0))
             .with_os(os)
             .with_context_setup(|ctx| {

@@ -22,6 +22,7 @@ use apertrust_ui::Theme;
 use apertrust_ui::components::{
     Choice, ChoiceAction, ChoiceStyle, SliderAction, SliderRow, Wheel, set_wheel_scrolls_panel,
 };
+use apertrust_ui::testing::harness;
 use egui::accesskit::Role;
 use egui::os::OperatingSystem;
 use egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase, vec2};
@@ -45,7 +46,7 @@ struct Rows {
 /// third option disabled), Locked (disabled), Quality (the wheel only while focused, as
 /// Export's) and Plain (no wheel, as the Settings dialog's), then a long gap.
 fn panel(os: OperatingSystem, scrolls: bool) -> Harness<'static, Rows> {
-    Harness::builder()
+    harness()
         .with_size(vec2(400.0, 300.0))
         .with_os(os)
         .with_context_setup(move |ctx| {
@@ -521,7 +522,7 @@ fn ctrl_scroll_over_the_photo_reaches_it_and_changes_no_row() {
         (OperatingSystem::Mac, true),
         (OperatingSystem::Mac, false),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(600.0, 200.0))
             .with_os(os)
             .with_context_setup(move |ctx| {
@@ -601,7 +602,7 @@ fn each_notch_in_a_frame_steps_by_its_own_modifiers() {
 
 /// A slider by 0.01 with two decimals, the wheel over it changing it plain, its value.
 fn fine_slider() -> Harness<'static, f64> {
-    Harness::builder()
+    harness()
         .with_size(vec2(400.0, 120.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| {

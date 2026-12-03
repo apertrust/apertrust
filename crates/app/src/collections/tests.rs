@@ -99,6 +99,7 @@ fn the_empty_state_follows_the_folder() {
 
 use crate::settings::Settings;
 use apertrust_ui::components::{PanelBody, Section};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -141,7 +142,7 @@ fn themed(
     size: egui::Vec2,
     draw: impl Fn(&mut egui::Ui, &mut Vec<Asked>) + 'static,
 ) -> Harness<'static, Vec<Asked>> {
-    Harness::builder()
+    harness()
         .with_size(size)
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, theme.clone());
@@ -509,7 +510,7 @@ fn collections_grows_with_its_tree_up_to_its_cap_and_keeps_its_top_line_as_it_sc
     assert!(under < 2.0 * t.spacing.l, "{under}");
     // The top line's box, centred in its one-line row, starts where a tool's first
     // row starts, under its header and in from the panel's start.
-    let mut tool = Harness::builder()
+    let mut tool = harness()
         .with_size(egui::vec2(320.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

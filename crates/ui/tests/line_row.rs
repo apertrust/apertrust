@@ -29,6 +29,7 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::popup::{Entry, Item};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
 use egui::Key;
 use egui::accesskit::Role;
@@ -47,7 +48,7 @@ struct Lines {
 }
 
 fn lines(label: &'static str, width: f32) -> Harness<'static, Lines> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(width, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(
@@ -253,7 +254,7 @@ fn the_slider_warnings_in_the_dark_and_the_light_theme() {
 /// focus stop: Tab goes from the marker to the track, as on a row without one.
 #[test]
 fn a_slider_s_warning_is_its_description_and_no_focus_stop() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 100.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -286,7 +287,7 @@ fn a_slider_s_warning_is_its_description_and_no_focus_stop() {
     }
     assert!(!met.contains(&Role::Image), "{met:?}");
     // Heard first, before the promise.
-    let mut harness = Harness::builder()
+    let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -306,7 +307,7 @@ fn a_slider_s_warning_is_its_description_and_no_focus_stop() {
 /// The gallery's menu button with its menu open, in the dark theme.
 #[test]
 fn the_line_row_s_menu_open() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(330.0, 300.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))

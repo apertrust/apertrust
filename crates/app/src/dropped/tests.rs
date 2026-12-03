@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_ui::Theme;
+use apertrust_ui::testing::harness;
 use egui_kittest::Harness;
 
 use super::*;
@@ -409,7 +410,7 @@ fn a_refusal_s_reason_on_stderr_names_the_path() {
 /// panel's colour in a strip at its right, with a folder dragged over it where
 /// `hovered`, and the target drawn while something is.
 fn window(hovered: bool) -> Harness<'static> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(360.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -451,7 +452,7 @@ fn a_drop_is_taken_unless_a_modal_dialog_is_up_and_opens_once_looked_at() {
     let folder = crate::testing::settings::Folder::new("drop-take");
     let raw = folder.0.join("IMG_1.CR3");
     std::fs::write(&raw, b"").expect("a raw");
-    let mut harness = Harness::builder().build_ui_state(
+    let mut harness = harness().build_ui_state(
         |ui, drops: &mut (Drops, bool)| drops.0.take(ui.ctx(), drops.1),
         (Drops::default(), true),
     );

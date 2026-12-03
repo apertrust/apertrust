@@ -20,6 +20,7 @@
 
 use apertrust_ui::Theme;
 use apertrust_ui::components::ValueField;
+use apertrust_ui::testing::harness;
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
@@ -41,7 +42,7 @@ fn fields() -> Harness<'static, State> {
         values: [1365.0, 2048.0],
         reported: Vec::new(),
     };
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

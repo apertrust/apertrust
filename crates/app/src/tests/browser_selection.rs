@@ -16,6 +16,8 @@
 
 //! The Browser's selection: Previous Selection and its empty space's menu.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 
 /// The shell with the Browser of the folder `/photos`, `a.ARW` to `e.ARW`, drawn from
@@ -37,7 +39,7 @@ fn browsing() -> Harness<'static, Browsing> {
     mirror.apply(folder_opened(1, &folder));
     let names = ["a.ARW", "b.ARW", "c.ARW", "d.ARW", "e.ARW"];
     mirror.apply(listed(1, &names, true));
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1000.0, 300.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| {

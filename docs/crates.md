@@ -1087,7 +1087,7 @@ The session's events enter the app in one place (decision 59, `src/mirror.rs`): 
 
 ## apertrust-ui
 
-The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts, icons and components, with no engine or tool types. It uses `apertrust-base` for `settings::Choice` alone (decision 43).
+The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts, icons and components, with no engine or tool types. It uses `apertrust-base` for `settings::Choice` alone (decision 43), and its tests for `testing::gpu_lock`.
 
 ### Settings choices
 
@@ -1100,6 +1100,7 @@ The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts
 - IBM Plex Sans, and IBM Plex Mono Regular for the log window's lines.
 - SVG icons rendered by resvg, their lines 1.25 points wide at every size (`STROKE`): Apertrust's own files, derived from Lucide's (release 1.70.0, each naming its source, `LICENSE-Lucide` beside them) or drawn in Lucide's style where it has none, mapped by `Icon::file`; and `Picture`, an SVG in its own colours, as About's logo.
 - The gallery, photographed in every theme and in the pseudo-locale by `egui_kittest`.
+- `testing::harness`, behind the `testing` feature: the harness every test of the interface makes, here and in the app, its snapshots drawn on one GPU device a test binary, opened under `apertrust_base::testing::gpu_lock` ([docs/gui.md](gui.md#testing)).
 
 ### Translation
 
@@ -1431,6 +1432,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
+| `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
 ### Logging

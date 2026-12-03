@@ -22,6 +22,7 @@ use apertrust_ui::components::{
     CaptionCentre, CaptionFit, CaptionMark, CaptionName, CaptionTips, CellAction, CellRating,
     ColourLabel, ColourLabels, Margin, PhotoCaption, PhotoFrame, RatingNotes, set_rating_notes,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::{Color32, Rect, Sense, pos2, vec2};
@@ -36,7 +37,7 @@ fn values() -> Vec<String> {
 
 /// What a caption of `width` points shows, measured by egui.
 fn shown(width: f32, view_only: bool) -> CaptionFit {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(width.max(100.0), 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(
@@ -118,7 +119,7 @@ fn a_photo_without_a_mark_drops_only_what_it_has() {
 /// The caption in a slot `width` points wide, high enough for a 3:2 photo to fill its width.
 fn framed(width: f32, margin: Margin) -> Harness<'static> {
     let height = ((width - 20.0) / 1.5 + 44.0).ceil();
-    Harness::builder()
+    harness()
         .with_size(vec2(width, height))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(move |ui| {
@@ -211,7 +212,7 @@ fn rated_named(
     rating: CellRating,
     notes: RatingNotes,
 ) -> Harness<'static, Option<CellAction>> {
-    Harness::builder()
+    harness()
         .with_size(vec2(width, 32.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(theme));

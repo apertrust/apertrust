@@ -19,6 +19,7 @@
 //! and the column wide, in their states.
 
 use apertrust_ui::components::settings::{Combo, Folder, Segmented, Text, TextArea};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::{Role, Toggled};
 use egui::{Rect, vec2};
@@ -44,7 +45,7 @@ const THEMES: [&str; 4] = ["Dark", "Grey", "Light", "High contrast"];
 const SHAPES: [&str; 3] = ["Triangle", "Circle", "Square"];
 
 fn boxes(note: &str, enabled: bool) -> Harness<'static, State> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(COLUMN + 20.0, 400.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(
@@ -298,7 +299,7 @@ fn each_box_takes_its_input_and_none_while_disabled() {
 #[test]
 fn find_a_setting_reports_its_text_and_escape_clears_it() {
     use apertrust_ui::components::settings::Search;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(COLUMN + 20.0, 80.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(
@@ -336,7 +337,7 @@ fn find_a_setting_reports_its_text_and_escape_clears_it() {
 fn the_wheel_over_a_text_area_reaches_the_page_at_its_end() {
     use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
     for (note, notches) in [("One line", 1), (&*"A line\n".repeat(12), 30)] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(COLUMN + 20.0, 160.0))
             .with_step_dt(1.0 / 60.0)
             .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -389,7 +390,7 @@ fn the_wheel_over_a_text_area_reaches_the_page_at_its_end() {
 /// are listed, is said disabled and takes no focus from Tab.
 #[test]
 fn a_disabled_combo_takes_no_focus() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(COLUMN + 20.0, 120.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui(|ui| {
