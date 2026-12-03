@@ -27,7 +27,7 @@ pub(crate) mod definition;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, End, Group, GroupKind, LineStart, Picker,
+    ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Group, GroupKind, LineStart, Picker,
     PickerKind, PresetRow, ProcessingDefinition, Range, Row, SettingRow, Slider, Space, Tab,
     ToolDefinition, Unit, View, slider_step,
 };
@@ -900,6 +900,9 @@ pub struct DarktableSlider {
     /// `dt_bauhaus_slider_from_params` gives an int; `None` for a float, whose step
     /// `dt_bauhaus_slider_get_step` computes.
     pub own_step: Option<f32>,
+    /// Its curve along the track: `dt_bauhaus_slider_set_log_curve`'s, or the module's own
+    /// that `dt_bauhaus_slider_set_curve` gives; linear where `gui_init` sets none.
+    pub curve: Curve,
 }
 
 impl DarktableSlider {
@@ -913,6 +916,7 @@ impl DarktableSlider {
             offset: 0.0,
             digits,
             own_step: None,
+            curve: Curve::Linear,
         }
     }
 
@@ -931,6 +935,11 @@ impl DarktableSlider {
     pub const fn shown_as(mut self, factor: f32, offset: f32) -> Self {
         self.factor = factor;
         self.offset = offset;
+        self
+    }
+
+    pub const fn curve(mut self, curve: Curve) -> Self {
+        self.curve = curve;
         self
     }
 
@@ -971,7 +980,7 @@ impl DarktableSlider {
 /// How a tool's sliders differ from darktable's while its controls hold `values`, a
 /// line each: every slider row and every number setting against its row of
 /// `darktable`, by id, in the units shown: the range a value may hold, what the track
-/// spans at rest, the decimals and the key step; then each of darktable's sliders that no
+/// spans at rest, the decimals, the key step and the track's curve; then each of darktable's sliders that no
 /// row shows. A control's range, track and step are the tool's for `values`
 /// ([`ProcessingTool::range`], decision 30), the tool's defaults for every tool's own test,
 /// and other values where its range moves, as AgX's pivot's does with the input range.
@@ -986,7 +995,7 @@ pub fn slider_differences(
     let mut differences = Vec::new();
     let mut shown = Vec::new();
     for row in definition.rows() {
-        let (id, range, step, decimals, soft) = match *row {
+        let (id, range, step, decimals, soft, curve) = match *row {
             Row::Slider(slider) => {
                 let id = slider.control;
                 // A row's own soft range stands while the tool's range is the
@@ -1001,6 +1010,7 @@ pub fn slider_differences(
                         moved.step,
                         slider.decimals,
                         soft,
+                        slider.curve,
                     )
                 } else {
                     let (range, step) = match definition.control(id).map(|c| c.kind) {
@@ -1013,7 +1023,7 @@ pub fn slider_differences(
                             None => continue,
                         },
                     };
-                    (id, range, step, slider.decimals, slider.soft)
+                    (id, range, step, slider.decimals, slider.soft, slider.curve)
                 }
             }
             Row::Setting(SettingRow {
@@ -1021,7 +1031,7 @@ pub fn slider_differences(
                 kind: ControlKind::Number { min, max, step, .. },
                 decimals,
                 ..
-            }) => (id, (min, max), step, decimals, None),
+            }) => (id, (min, max), step, decimals, None, Curve::Linear),
             _ => continue,
         };
         shown.push(id);
@@ -1057,6 +1067,13 @@ pub fn slider_differences(
                 theirs.step()
             ));
         }
+        if curve != theirs.curve {
+            differences.push(format!(
+                "{id}: its track is {}, darktable's {}",
+                curve_name(curve),
+                curve_name(theirs.curve)
+            ));
+        }
     }
     for theirs in darktable {
         if !shown.contains(&theirs.id) {
@@ -1064,6 +1081,15 @@ pub fn slider_differences(
         }
     }
     differences
+}
+
+/// A curve as [`slider_differences`] names it.
+fn curve_name(curve: Curve) -> &'static str {
+    match curve {
+        Curve::Linear => "linear",
+        Curve::Log10 => "logarithmic",
+        Curve::Custom { .. } => "on a curve of its own",
+    }
 }
 
 /// The mosaic [`image`] describes: a colour gradient with a corner that clips.

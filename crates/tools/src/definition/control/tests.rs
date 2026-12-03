@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use crate::definition::{Control, ControlError, ControlKind, MAX_POINTS};
+use crate::definition::{Control, ControlError, ControlKind, Curve, MAX_POINTS};
 use crate::testing::definition::{DEFINITION, PAGE};
 use crate::values::ControlValue;
 
@@ -167,4 +167,78 @@ fn a_saved_value_out_of_range_is_clamped() {
             .is_err()
     );
     assert!(control("mode").clamp(ControlValue::Choice(5)).is_err());
+}
+
+/// Rotate and perspective's `log2_curve` (`ashift.c`), as its tool restates it for its
+/// aspect adjust: SET `log2(p · 1.5 + 0.5) / 2 + 0.5`, GET `(2^(2p − 1) − 0.5) / 1.5`, its
+/// exponent in double.
+fn log2_set(p: f32) -> f32 {
+    (p * 1.5 + 0.5).log2() / 2.0 + 0.5
+}
+
+fn log2_get(p: f32) -> f32 {
+    (((f64::from(p) * 2.0 - 1.0) as f32).exp2() - 0.5) / 1.5
+}
+
+const LOG2: Curve = Curve::Custom {
+    set: log2_set,
+    get: log2_get,
+};
+
+/// A curve's SET or GET as darktable writes it, in double.
+type Restated = dyn Fn(f64) -> f64;
+
+/// 0 to 1 by hundredths.
+fn along() -> impl Iterator<Item = f32> {
+    (0..=100u8).map(|i| f32::from(i) / 100.0)
+}
+
+#[test]
+fn each_curve_is_darktable_s_and_its_own_inverse() {
+    // darktable's `_curve_log10`: SET `log10(p · 999 + 1) / 3`, GET `(10^(3p) − 1) / 999`.
+    let log_set = |p: f64| (p * 999.0 + 1.0).log10() / 3.0;
+    let log_get = |p: f64| (10f64.powf(3.0 * p) - 1.0) / 999.0;
+    let log2_set = |p: f64| (p * 1.5 + 0.5).log2() / 2.0 + 0.5;
+    let log2_get = |p: f64| (2f64.powf(2.0 * p - 1.0) - 0.5) / 1.5;
+    let linear = |p: f64| p;
+    let curves: [(Curve, &Restated, &Restated); 3] = [
+        (Curve::Linear, &linear, &linear),
+        (Curve::Log10, &log_set, &log_get),
+        (LOG2, &log2_set, &log2_get),
+    ];
+    let close = |a: f32, b: f64| (f64::from(a) - b).abs() < 1e-6;
+    for (curve, set, get) in curves {
+        for p in along() {
+            let at = f64::from(p);
+            assert!(close(curve.set(p), set(at)), "{curve:?} SET {p}");
+            assert!(close(curve.get(p), get(at)), "{curve:?} GET {p}");
+            assert!(close(curve.get(curve.set(p)), at), "{curve:?} at {p}");
+            assert!(close(curve.set(curve.get(p)), at), "{curve:?} at {p}");
+        }
+        // The track's ends are the span's.
+        assert_eq!((curve.set(0.0), curve.set(1.0)), (0.0, 1.0), "{curve:?}");
+    }
+    // A quarter of the log track is darktable's (10^0.75 − 1) / 999 of the span, its
+    // middle (10^1.5 − 1) / 999.
+    assert!(close(Curve::Log10.get(0.25), 0.004_628_04));
+    assert!(close(Curve::Log10.get(0.5), 0.030_653_43));
+}
+
+#[test]
+fn curves_are_equal_where_they_place_every_value_alike() {
+    assert_eq!(Curve::Log10, Curve::Log10);
+    assert_ne!(Curve::Log10, Curve::Linear);
+    assert_ne!(LOG2, Curve::Log10);
+    // The same functions, wherever they were taken from.
+    let again = Curve::Custom {
+        set: log2_set,
+        get: log2_get,
+    };
+    assert_eq!(LOG2, again);
+    // A tool's own that places values as the linear one does is the linear one.
+    let identity = Curve::Custom {
+        set: |p| p,
+        get: |p| p,
+    };
+    assert_eq!(identity, Curve::Linear);
 }

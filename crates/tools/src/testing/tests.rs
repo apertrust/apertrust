@@ -54,7 +54,8 @@ fn a_definition_s_sliders_are_held_to_darktable_s_each_difference_named() {
         DarktableSlider::whole("coarseness", (50.0, 200.0)),
         DarktableSlider::new("bias", (0.0, 50.0), 1),
         DarktableSlider::new("sum", (0.0, 200.0), 0).soft(50.0, 150.0),
-        DarktableSlider::new("difference", (-100.0, 100.0), 0),
+        // darktable's log curve, where the row's track is linear.
+        DarktableSlider::new("difference", (-100.0, 100.0), 0).curve(Curve::Log10),
         DarktableSlider::new("missing", (0.0, 1.0), 2),
     ];
     assert_eq!(
@@ -65,6 +66,7 @@ fn a_definition_s_sliders_are_held_to_darktable_s_each_difference_named() {
             "bias: its track spans 0 to 100, darktable's 0 to 50",
             "bias: shows 0 decimals, darktable's 1",
             "bias: steps by 1, darktable's 0.5",
+            "difference: its track is linear, darktable's logarithmic",
             "missing: no row shows darktable's slider",
         ]
     );

@@ -15,7 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::{ActionEnd, ChoiceStyle, Computed, End, Face, Group, SettingRow, Slider, Track, Word};
+use crate::{
+    ActionEnd, ChoiceStyle, Computed, Curve, End, Face, Group, SettingRow, Slider, Track, Word,
+};
 
 /// A row that edits nothing, Scopes' graph.
 const GRAPH_ROW: Row = Row::Custom {
@@ -70,6 +72,7 @@ const SLIDER: Slider = Slider {
     fill: false,
     end: None,
     label: None,
+    curve: Curve::Linear,
 };
 
 const COMPUTED: Computed = Computed {

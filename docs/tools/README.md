@@ -332,7 +332,7 @@ A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Dem
 
 ## Sliders against darktable
 
-A first-pass tool's sliders are darktable's (rule 3, decision 30). Each tool's page records them, audited against darktable's params and `gui_init`, and a test in the tool's source holds its definition to that table through `testing::slider_differences`. It compares every slider row and number setting with darktable's (`testing::DarktableSlider`: the hard range, the soft range, the factor and offset it shows by, its digits). What is compared, in the units shown:
+A first-pass tool's sliders are darktable's (rule 3, decision 30). Each tool's page records them, audited against darktable's params and `gui_init`, and a test in the tool's source holds its definition to that table through `testing::slider_differences`. It compares every slider row and number setting with darktable's (`testing::DarktableSlider`: the hard range, the soft range, the factor and offset it shows by, its digits, its curve). What is compared, in the units shown:
 
 - **The range** a value may hold, the control's: darktable's hard range, the params' `$MIN` and `$MAX`, times the factor plus the offset. A typed value, a script or a preset may reach it. Where darktable's `gui_changed` moves it with other controls, as AgX's pivot's spans black to white relative exposure, the range, the track and the step are compared for given values through `ProcessingTool::range`, at the tool's defaults and, in the tool's own test, at others; the definition's range is then the widest any values give (decision 30).
 - **The track's span at rest:** darktable's soft range (`dt_bauhaus_slider_set_soft_range`), `Slider::soft`, else the range. The track widens to show a value beyond it, and keeps that span until the row is reset, as darktable's `dt_bauhaus_slider_set` widens its visible range; a drag and the keys stay inside the span shown (`docs/gui.md`, How the rows are laid out).
@@ -343,6 +343,7 @@ A first-pass tool's sliders are darktable's (rule 3, decision 30). Each tool's p
   - Once the track widens, the step is darktable's for the span shown, as its zoom step (`bauhaus/zoom_step`, on by default) makes it, never less than the step at rest.
   - A key's move, Ctrl's tenth included (Option's on the Mac), is never less than the last decimal shown, darktable's `min_visible`. A drag or a typed value rounds to the decimals shown instead, as darktable's `_slider_set_normalized` rounds to its digits.
   - A whole number from params, an int, steps by the 1 `dt_bauhaus_slider_from_params` gives it (`testing::DarktableSlider::whole`), as the tone equalizer's Filter diffusion does.
+- **The curve:** where a value sits along the track, `Slider::curve`, linear unless darktable's `gui_init` gives another: `Curve::Log10` for `dt_bauhaus_slider_set_log_curve`, `Curve::Custom` for a module's own through `dt_bauhaus_slider_set_curve`, restated in the tool's source (`testing::DarktableSlider::curve`; `docs/gui.md`, How the rows are laid out). Two curves are the same where they place every value alike, bit for bit, so a tool's own curve and its restatement in the table are written identically.
 
 ## Test images
 

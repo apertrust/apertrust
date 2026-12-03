@@ -137,11 +137,14 @@ pub struct Slider {
     /// The row's own words, by an id, where darktable labels the control otherwise in
     /// the mode the row shows for; `None` for the control's own.
     pub label: Option<&'static str>,
+    /// Where a value sits along the track, darktable's slider curve
+    /// (`dt_bauhaus_slider_set_curve`): linear unless darktable gives the slider another.
+    pub curve: Curve,
 }
 
 impl Slider {
     /// Two decimals, the track over the whole range, plain, with its fill, no end item, the
-    /// control's own words.
+    /// control's own words, linear.
     pub const fn new(control: &'static str) -> Self {
         Self {
             control,
@@ -151,6 +154,7 @@ impl Slider {
             fill: true,
             end: None,
             label: None,
+            curve: Curve::Linear,
         }
     }
 
@@ -188,6 +192,74 @@ impl Slider {
     pub const fn end(mut self, end: End) -> Self {
         self.end = Some(end);
         self
+    }
+
+    /// darktable's curve for the track ([`Self::curve`]).
+    pub const fn curve(mut self, curve: Curve) -> Self {
+        self.curve = curve;
+        self
+    }
+}
+
+/// darktable's slider curve (`dt_bauhaus_slider_set_curve`, `bauhaus.c`): how a value's
+/// position in the span the track shows, 0 at its start to 1 at its end, maps to the
+/// handle's place along the track, 0 to 1, and back. The handle, a drag's and a click's
+/// value, the fill and the track's widening follow it; the value shown, typed and stored
+/// never changes, only where it sits. Two curves are equal where they place every value
+/// alike, bit for bit at 33 places along the track, since a function's address says
+/// nothing of what it does: a tool's own curve and its restatement in the tool's
+/// `DarktableSlider` table must be written identically to compare equal.
+#[derive(Debug, Clone, Copy)]
+pub enum Curve {
+    /// The place is the position, darktable's `_default_linear_curve`.
+    Linear,
+    /// darktable's log curve (`_curve_log10`, `dt_bauhaus_slider_set_log_curve`): three
+    /// decades along the track, its first tenth the span's first thousandth. A key's step
+    /// on it is a ratio of the value, darktable's `_slider_add_step`.
+    Log10,
+    /// A tool's own, as rotate and perspective's `log2_curve` for its aspect adjust,
+    /// restated in the tool's source: `set` from a position to a place, `get` back, each
+    /// the other's inverse on 0 to 1.
+    Custom {
+        set: fn(f32) -> f32,
+        get: fn(f32) -> f32,
+    },
+}
+
+impl Curve {
+    /// The place along the track of a value at `position` in its span, darktable's
+    /// `curve(position, DT_BAUHAUS_SET)`.
+    pub fn set(self, position: f32) -> f32 {
+        match self {
+            Curve::Linear => position,
+            // `apertrust_ui::components::SliderCurve::set` writes it too; neither crate may
+            // use the other.
+            Curve::Log10 => (position * 999.0 + 1.0).log10() / 3.0,
+            Curve::Custom { set, .. } => set(position),
+        }
+    }
+
+    /// The position in the span of a value at `place` along the track, darktable's
+    /// `curve(place, DT_BAUHAUS_GET)`: the inverse of [`Self::set`].
+    pub fn get(self, place: f32) -> f32 {
+        match self {
+            Curve::Linear => place,
+            // darktable's `expf(M_LN10 * inval * 3.0f)`, its exponent in double, as
+            // `apertrust_ui::components::SliderCurve::get` writes it too.
+            Curve::Log10 => {
+                (((std::f64::consts::LN_10 * f64::from(place) * 3.0) as f32).exp() - 1.0) / 999.0
+            }
+            Curve::Custom { get, .. } => get(place),
+        }
+    }
+}
+
+impl PartialEq for Curve {
+    fn eq(&self, other: &Self) -> bool {
+        (0..=32u8).map(|i| f32::from(i) / 32.0).all(|at| {
+            self.set(at).to_bits() == other.set(at).to_bits()
+                && self.get(at).to_bits() == other.get(at).to_bits()
+        })
     }
 }
 
