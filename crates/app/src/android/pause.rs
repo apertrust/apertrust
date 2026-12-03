@@ -23,25 +23,40 @@
 //!
 //! - **A gesture under way** ends as a cancelled touch, as a lifted finger would end it
 //!   (`touch`): one more frame, the window still there, in which egui sees the press
-//!   released, so the change completes, one history step, and the session saves it.
+//!   released, so the change completes, one history step, and the session saves it. The
+//!   app then waits, at most [`SAVE_WAIT`] and with the submit gate let go, so the engine
+//!   can render the change, for the session to report it saved ([`Pausing::wait_saved`]),
+//!   the signal Quit waits for, since Android may end the process once `Suspended`
+//!   returns.
 //! - **What the app keeps,** its settings and `state.toml`, is written, as the desktop
 //!   writes it on exit, since Android may end a process in the background with no exit,
 //!   through the same `App::write_kept`, which waits for its writers.
+//! - **Memory:** the session frees what the engine can render again,
+//!   `Command::FreeMemory`; the frame shown stays, drawn again with no render as the app
+//!   comes back. It is sent on winit's memory warning too, android-activity's `LowMemory`,
+//!   which GameActivity gives for each `onTrimMemory`, best effort: Android 14 and later
+//!   call it only once the app has left the screen.
+//!
+//! The surface comes and goes with the window, eframe dropping it and making a new one on
+//! `Resumed`; the engine's device, session and buffers are the app's, which live on.
 //!
 //! eframe owns the app and gives the event loop no way to it, and runs no frame once the
 //! window has gone, so the app is shared ([`Pausing::share`]): eframe runs its frames
 //! through [`Shared`], and the event loop's handler, `launch::Gated`, reaches it through
-//! [`Pausing::pause`].
+//! [`Pausing::pause`], [`Pausing::wait_saved`] and [`Pausing::low_memory`].
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Instant;
 
+use apertrust_engine::session::Command;
 use eframe::egui;
 use egui_winit::winit::application::ApplicationHandler;
 use egui_winit::winit::event::WindowEvent;
 use egui_winit::winit::event_loop::ActiveEventLoop;
 use egui_winit::winit::window::WindowId;
 
+use super::{SAVE_WAIT, SaveWait};
 use crate::App;
 
 /// The app, once eframe has made it, for the event loop's handler to reach when winit
@@ -70,9 +85,9 @@ impl Pausing {
     }
 
     /// When winit reports `Suspended`, as the app leaves the screen: a gesture under way
-    /// ended in one more frame of eframe's `app`, and what the app keeps written, its writers
-    /// going on. Called from the event loop's handler before eframe drops the window, never
-    /// inside one of eframe's calls into the app.
+    /// ended in one more frame of eframe's `app`, what the app keeps written, its writers
+    /// going on, and the session's memory freed. Called from the event loop's handler before
+    /// eframe drops the window, never inside one of eframe's calls into the app.
     pub(crate) fn pause(
         &self,
         app: &mut eframe::EframeWinitApplication<'_>,
@@ -87,7 +102,49 @@ impl Pausing {
             // Android's one window.
             app.window_event(event_loop, WindowId::dummy(), WindowEvent::RedrawRequested);
         }
-        running.app.borrow_mut().write_kept(false);
+        let mut kept = running.app.borrow_mut();
+        kept.write_kept(false);
+        tracing::debug!(target: "control", "pausing: the session frees memory");
+        kept.session.send(Command::FreeMemory);
+    }
+
+    /// After [`Self::pause`], without the submit gate, which the engine takes to render the
+    /// change the pause completed before it saves it: waits, at most [`SAVE_WAIT`], until
+    /// the session reports every change the app sent saved, the signal Quit waits for
+    /// (`Saving::writing`), so Android ending the process once `Suspended` returns loses no
+    /// edit. A write that failed is told apart from one saved by the mirror's failure, as
+    /// Quit's alert tells it, and logged with its reason, as is a wait that runs out.
+    pub(crate) fn wait_saved(&self) {
+        let Some(running) = self.running() else {
+            return;
+        };
+        let started = Instant::now();
+        let ended = super::wait_for_save(SAVE_WAIT, || {
+            let mut app = running.app.borrow_mut();
+            app.drain(&running.ctx);
+            let saving = &app.mirror.saving;
+            (saving.writing(), saving.failed().map(str::to_owned))
+        });
+        let waited = started.elapsed().as_secs_f64() * 1e3;
+        match ended {
+            SaveWait::Saved => {
+                tracing::debug!(target: "control", "pausing: the edit saved after {waited:.0} ms");
+            }
+            SaveWait::Failed(why) => {
+                tracing::warn!(target: "control", "pausing: the edit not saved: {why}");
+            }
+            SaveWait::Unconfirmed => {
+                tracing::warn!(target: "control", "pausing: the edit not reported saved after {waited:.0} ms; going on");
+            }
+        }
+    }
+
+    /// As Android says memory runs low: the session's memory freed.
+    pub(crate) fn low_memory(&self) {
+        if let Some(running) = self.running() {
+            tracing::debug!(target: "control", "memory low: the session frees memory");
+            running.app.borrow().session.send(Command::FreeMemory);
+        }
     }
 
     /// The app, once eframe has made it.

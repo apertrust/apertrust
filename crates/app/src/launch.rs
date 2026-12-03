@@ -427,9 +427,12 @@ pub(crate) struct Launch {
 /// AccessKit requests and repaints go to the host, never to eframe, and after each of
 /// eframe's callbacks the host makes or closes a dialog asked for, all with the gate held.
 ///
-/// On Android, as winit reports the app suspended, a gesture under way ends and what the
-/// app keeps is written before eframe drops the window (`pausing`), and as it reports it
-/// resumed, All files access is read again (decision 122).
+/// On Android, as winit reports the app suspended, a gesture under way ends, what the app
+/// keeps is written and the session frees memory, with the gate held; then, without it, so
+/// the engine can render the change the gesture completed, the app waits a moment for the
+/// session to report it saved, before eframe drops the window; and as winit warns of low
+/// memory the session frees it too (`pausing`); as it reports the app resumed, All files
+/// access is read again (decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
@@ -489,9 +492,15 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     }
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
-        let _held = self.gate.hold();
         #[cfg(target_os = "android")]
-        self.pausing.pause(&mut self.app, event_loop);
+        {
+            let held = self.gate.hold();
+            self.pausing.pause(&mut self.app, event_loop);
+            drop(held);
+            // Without the gate, which the engine takes to render the completed change.
+            self.pausing.wait_saved();
+        }
+        let _held = self.gate.hold();
         self.app.suspended(event_loop);
     }
 
@@ -503,6 +512,8 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
+        #[cfg(target_os = "android")]
+        self.pausing.low_memory();
         self.app.memory_warning(event_loop);
     }
 }

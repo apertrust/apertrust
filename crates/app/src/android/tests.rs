@@ -86,3 +86,31 @@ fn a_phone_or_a_device_with_too_little_memory_is_refused() {
     };
     assert_eq!(check(unread), Ok(()));
 }
+
+/// The wait as the app leaves the screen: over as soon as the edit is reported saved,
+/// looking again until it is; bounded where it never is.
+#[test]
+fn the_wait_for_the_save_ends_once_saved_or_at_its_limit() {
+    let mut looks = 0;
+    let ended = wait_for_save(SAVE_WAIT, || {
+        looks += 1;
+        (looks < 3, None)
+    });
+    assert_eq!(ended, SaveWait::Saved);
+    assert_eq!(looks, 3);
+    let started = Instant::now();
+    let limit = Duration::from_millis(50);
+    assert_eq!(wait_for_save(limit, || (true, None)), SaveWait::Unconfirmed);
+    assert!(started.elapsed() >= limit && started.elapsed() < SAVE_WAIT);
+}
+
+/// A write that failed ends the wait too, as the mirror clears what it awaited, but is
+/// told apart from one saved, with the failure's reason.
+#[test]
+fn the_wait_tells_a_failed_write_from_a_saved_one() {
+    let failed = || (false, Some("No space left on device".to_owned()));
+    assert_eq!(
+        wait_for_save(SAVE_WAIT, failed),
+        SaveWait::Failed("No space left on device".to_owned())
+    );
+}
