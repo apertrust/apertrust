@@ -82,7 +82,7 @@ What changes the frame and corrects the lens: where the pixels land.
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Crop | crop | `crop`, camera RGB 24.5 | Background only | Planned (Phase 3) | — |
-| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Planned (Phase 2) | — |
+| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Planned (Phase 2), switched; specified, its structure cursors and Auto the 0.2 follow-up | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page; runs on every photo at auto, the photo's own orientation; its guides and presets to come | [page](orientation.md), [port](../ports/flip.md) |
 | Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
 | Chromatic aberrations | chromatic aberrations | `cacorrectrgb`, camera RGB 13.5 | Background only | Planned (Phase 3) | — |
@@ -245,7 +245,7 @@ AgX now, Sigmoid and Filmic RGB as they come, each a tool of its own, as in dark
 
 ### Owners by operation
 
-Each operation parameter has at most one owning tool, and gets one as its tool is built (decisions 4 and 28). For the ported operations:
+Each operation parameter has at most one owning tool, and gets one as its tool is built (decisions 4 and 28). For the ported operations, and those specified:
 
 | Operation | Slot | Owner | Fixed, or without an owner |
 | --- | --- | --- | --- |
@@ -253,6 +253,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | temperature | raw 3 | White balance | — (`various` not ported, which Settings writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
+| ashift | camera RGB 15 | Rotate and perspective, specified | `orthocorr`, at 100, its widget never shown (rule 12) |
 | flip | camera RGB 16 | Orientation | — |
 | exposure | camera RGB 21 | Exposure | — |
 | toneequal | camera RGB 24.0 | Tone equalizer | — |
@@ -328,7 +329,7 @@ Every tool also has the CPU tests the `tool-bindings` skill lists under "Testing
 
 ### Row ids
 
-A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
+A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance, J for Rotate and perspective. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
 
 ## Sliders against darktable
 

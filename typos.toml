@@ -66,3 +66,5 @@ monochrom = "monochrom"
 unparented = "unparented"
 # Creative Commons' French title, in a darktable sidecar's licence.
 initiales = "initiales"
+# Polish, darktable's translation quoted on a tool's page: "obu metod", of both methods.
+metod = "metod"
