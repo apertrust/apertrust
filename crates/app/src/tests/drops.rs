@@ -148,6 +148,55 @@ fn open_with_s_files_open_as_a_drop_and_wait_for_a_modal_dialog() {
     assert_eq!(harness.state().mirror.folder.alone_paths(), [three, two]);
 }
 
+/// One Finder selection may reach the app as several open-documents events: the files of
+/// an event that comes while the look at an earlier one's is under way join it, each once,
+/// and open together; an event after that look is done opens over it as a new open does.
+/// About up holds the look, as a slow disk would.
+#[test]
+fn open_with_s_files_that_come_in_several_events_open_together() {
+    let folder = crate::testing::settings::Folder::new("open-with-events");
+    let [one, two, three] = ["IMG_1.CR3", "IMG_2.CR3", "IMG_3.CR3"].map(|name| {
+        let raw = folder.0.join(name);
+        std::fs::write(&raw, b"").expect("a raw");
+        raw
+    });
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    harness.state_mut().forget_sent();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.about.open(&ctx);
+    harness.run();
+    for event in [
+        vec![one.clone()],
+        vec![two.clone(), one.clone(), three.clone()],
+    ] {
+        harness.state().stand.open_files(event);
+        harness.step();
+    }
+    assert!(harness.state().commands().is_empty());
+    harness.state_mut().opened.wait();
+    harness.state_mut().shell.about = about::About::default();
+    harness.run();
+    let together = [one.clone(), two.clone(), three.clone()];
+    let first = Command::Open(one.clone());
+    assert_eq!(
+        harness.state().commands(),
+        [told_alone(&together), fitted(), first]
+    );
+    // Once opened, the next event opens over them.
+    harness.state_mut().forget_sent();
+    harness.state().stand.open_files(vec![three.clone()]);
+    harness.step();
+    harness.state_mut().opened.wait();
+    harness.run();
+    let first = Command::Open(three.clone());
+    assert_eq!(
+        harness.state().commands(),
+        [told_alone(std::slice::from_ref(&three)), fitted(), first]
+    );
+    assert_eq!(harness.state().mirror.folder.alone_paths(), [three]);
+}
+
 #[test]
 fn open_opens_the_first_raw_chosen_and_cancelling_opens_nothing() {
     for (os, command) in [

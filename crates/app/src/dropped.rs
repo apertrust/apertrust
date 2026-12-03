@@ -292,6 +292,9 @@ pub fn resolved(path: &Path, folder: bool) -> PathBuf {
 #[derive(Default)]
 pub struct Drops {
     looking: Option<Receiver<Option<Dropped>>>,
+    /// The paths of the look under way that [`Drops::look_joining`] started or joined,
+    /// which later ones join; none where a drop or the command line's paths started it.
+    joining: Vec<PathBuf>,
 }
 
 impl Drops {
@@ -312,7 +315,23 @@ impl Drops {
     /// looked at, so a share that hangs never holds a frame; `ctx` is asked for a frame
     /// once they have been.
     pub fn look(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context) {
+        self.joining.clear();
         self.spawn(vec![paths], false, ctx);
+    }
+
+    /// Looks at what `paths` open as [`Drops::look`] does, but joined with the paths of a
+    /// look of this kind still under way, each path once, in the order they came, so
+    /// files the system hands over in several events open together.
+    pub fn look_joining(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context) {
+        if self.looking.is_none() {
+            self.joining.clear();
+        }
+        for path in paths {
+            if !self.joining.contains(&path) {
+                self.joining.push(path);
+            }
+        }
+        self.spawn(vec![self.joining.clone()], false, ctx);
     }
 
     /// Looks at the paths the app's command line and the hand-offs joined with it gave,
@@ -320,6 +339,7 @@ impl Drops {
     /// reason also on stderr, a folder never taking the place of raws handed in after it
     /// ([`joined`]).
     pub fn look_given(&mut self, groups: Vec<Vec<PathBuf>>, ctx: &egui::Context) {
+        self.joining.clear();
         self.spawn(groups, true, ctx);
     }
 
@@ -350,10 +370,12 @@ impl Drops {
             Err(TryRecvError::Empty) => None,
             Ok(dropped) => {
                 self.looking = None;
+                self.joining.clear();
                 dropped
             }
             Err(TryRecvError::Disconnected) => {
                 self.looking = None;
+                self.joining.clear();
                 None
             }
         }

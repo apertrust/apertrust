@@ -355,6 +355,7 @@ dependencies = [
  "raw-window-handle",
  "rustix 1.1.6",
  "thiserror 2.0.21",
+ "tracing",
  "wayland-client",
  "wayland-protocols",
  "windows-sys 0.61.2",
