@@ -347,6 +347,32 @@ pub fn copy_asked(ui: &egui::Ui) -> bool {
     })
 }
 
+/// Keeps the keys `filter` names, its arrows among them, with the focused widget `id`,
+/// never egui's to move the focus with, from the frame it is called in. egui reads a
+/// frame's arrows for its own move as the frame starts, with the filter the last frame
+/// left, so in the frame right after F6, Tab or a click gave `id` the focus it has none
+/// yet: a plain arrow `filter` keeps would move the focus on at that frame's end, though
+/// the widget took the arrow. That move is cancelled; a Tab is left to move it.
+pub fn keep_keys(ctx: &egui::Context, id: egui::Id, filter: egui::EventFilter) {
+    ctx.memory_mut(|m| m.set_focus_lock_filter(id, filter));
+    let arrow = ctx.input(|i| {
+        i.raw.events.iter().any(|event| {
+            matches!(
+                event,
+                egui::Event::Key {
+                    key: Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if !modifiers.any()
+            ) && filter.matches(event)
+        })
+    });
+    if arrow && ctx.memory(|m| m.has_focus(id)) {
+        ctx.memory_mut(|m| m.move_focus(FocusDirection::None));
+    }
+}
+
 /// `text` on one line at most `width` wide, cut at its end with … when longer.
 pub fn truncated(text: &str, font: FontId, width: f32, colour: Color32) -> LayoutJob {
     let mut job = LayoutJob::simple_singleline(text.to_owned(), font, colour);

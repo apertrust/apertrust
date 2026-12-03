@@ -37,7 +37,7 @@ use egui::{
 };
 
 use super::super::plate::undimmed_painter;
-use super::super::{IconButton, PathField, TextField, Variable, field_inset};
+use super::super::{IconButton, PathField, TextField, Variable, field_inset, keep_keys};
 use super::{body, field_look, paint_well};
 use crate::{Icon, theme};
 
@@ -162,22 +162,21 @@ impl<'a> TextArea<'a> {
         let visuals = area.visuals_mut();
         visuals.selection.bg_fill = t.colors.field_selection;
         visuals.text_cursor.stroke.color = t.colors.text;
+        let edit = TextEdit::multiline(&mut text)
+            .id(self.id)
+            .frame(Frame::NONE.inner_margin(Margin::same(pad as i8)))
+            .font(font)
+            .text_color(colour)
+            .desired_width(f32::INFINITY)
+            .desired_rows(AREA_LINES.0 as usize);
+        let keeps = edit.get_event_filter();
         let response = ScrollArea::vertical()
             .id_salt(self.id.with("scroll"))
             .max_height(rect.height())
             .auto_shrink([false, false])
-            .show(&mut area, |ui| {
-                ui.add(
-                    TextEdit::multiline(&mut text)
-                        .id(self.id)
-                        .frame(Frame::NONE.inner_margin(Margin::same(pad as i8)))
-                        .font(font)
-                        .text_color(colour)
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(AREA_LINES.0 as usize),
-                )
-            })
+            .show(&mut area, |ui| ui.add(edit))
             .inner;
+        keep_keys(ui.ctx(), self.id, keeps);
         if response.has_focus() {
             super::ring(&painter, rect, &t);
         }

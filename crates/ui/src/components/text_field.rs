@@ -39,7 +39,7 @@ use egui::{
     TextEdit, Ui, UiBuilder, WidgetInfo, vec2,
 };
 
-use super::{FieldLook, field_inset, focus_ring, truncated};
+use super::{FieldLook, field_inset, focus_ring, keep_keys, truncated};
 use crate::{Theme, theme, translator};
 
 /// The most variables the path field's list shows at once.
@@ -203,7 +203,9 @@ impl<'a> TextField<'a> {
                         .set_char_range(Some(CCursorRange::one(CCursor::new(CharIndex(at)))));
                     state.store(ui.ctx(), self.id);
                 }
+                let keeps = edit.get_event_filter();
                 let output = edit.show(ui);
+                keep_keys(ui.ctx(), self.id, keeps);
                 ui.data_mut(|d| d.insert_temp(self.id.with("caret"), output.cursor_range));
                 output.response.response
             })

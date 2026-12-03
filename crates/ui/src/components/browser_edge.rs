@@ -27,6 +27,7 @@ use egui::{
 
 use super::browser::{BrowserPosition, GAP, ThumbnailSize};
 use super::focus_ring;
+use super::keep_keys;
 use crate::i18n::Args;
 use crate::{theme, tr, translator};
 
@@ -143,16 +144,15 @@ impl BrowserEdge {
         let mut reset = response.double_clicked();
         let mut lines = self.dragged(ui.ctx(), &response).unwrap_or(shown);
         if response.has_focus() {
-            ui.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    self.id,
-                    EventFilter {
-                        horizontal_arrows: column,
-                        vertical_arrows: !column,
-                        ..Default::default()
-                    },
-                );
-            });
+            keep_keys(
+                ui.ctx(),
+                self.id,
+                EventFilter {
+                    horizontal_arrows: column,
+                    vertical_arrows: !column,
+                    ..Default::default()
+                },
+            );
             // The arrow towards the Viewer adds a line.
             let (more, fewer) = match self.position {
                 BrowserPosition::Bottom => (Key::ArrowUp, Key::ArrowDown),

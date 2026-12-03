@@ -103,7 +103,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     PanelBody, Rail, RailLine, RailNode, Rocker, RockerForm, context_click, focus_ring_centred,
-    menu_asked, section_body, under_pointer,
+    keep_keys, menu_asked, section_body, under_pointer,
 };
 use apertrust_ui::i18n::{Args, local_day};
 use apertrust_ui::{Icon, Translator, fonts, theme, translator};
@@ -1222,7 +1222,7 @@ fn keyed(
         vertical_arrows: true,
         ..Default::default()
     };
-    ui.memory_mut(|m| m.set_focus_lock_filter(response.id, filter));
+    keep_keys(ui.ctx(), response.id, filter);
     let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
     let shown = order[index];
     if pressed(Key::ArrowUp) {

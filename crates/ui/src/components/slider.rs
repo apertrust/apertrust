@@ -75,6 +75,7 @@ use egui::{
     Rangef, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::keep_keys;
 use super::steps::take_presses;
 use super::value_field::number_char;
 use super::wheel::{key_scale, notches};
@@ -445,16 +446,15 @@ impl<'a> SliderRow<'a> {
             if ui.memory(|m| m.has_focus(id)) {
                 // A digit typed here starts a value, never the app's rating key.
                 ui.data_mut(|d| d.insert_temp(egui::Id::unique(TAKES_DIGITS), id));
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        id,
-                        EventFilter {
-                            horizontal_arrows: true,
-                            vertical_arrows: true,
-                            ..Default::default()
-                        },
-                    );
-                });
+                keep_keys(
+                    ui.ctx(),
+                    id,
+                    EventFilter {
+                        horizontal_arrows: true,
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                );
                 let os = ui.ctx().os();
                 // Each press in order, with its own modifiers, held in the range before the
                 // next. Keys with a modifier of the app's are the app's, and so are Page Up

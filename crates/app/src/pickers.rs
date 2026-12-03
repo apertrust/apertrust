@@ -53,7 +53,7 @@ use apertrust_tools::pick::{LastPick, PRESSED, Patch, PickWarnings, Shown};
 use apertrust_tools::{
     ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, messages,
 };
-use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow};
+use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
 use apertrust_ui::{Icon, Translator};
@@ -1101,7 +1101,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
         escape: true,
         ..Default::default()
     };
-    ctx.memory_mut(|m| m.set_focus_lock_filter(id, keeps));
+    keep_keys(&ctx, id, keeps);
     let size = on.photo.size();
     let pixel = [
         1.0 / on.pixels[0].max(1) as f32,

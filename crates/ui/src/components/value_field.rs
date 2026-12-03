@@ -44,7 +44,7 @@ use egui::{
     TextEdit, Ui, UiBuilder, vec2,
 };
 
-use super::{FieldLook, field_inset};
+use super::{FieldLook, field_inset, keep_keys};
 use crate::{Theme, Translator, theme, translator};
 
 pub struct ValueField<'a> {
@@ -302,7 +302,9 @@ impl<'a> ValueField<'a> {
         let visuals = field.visuals_mut();
         visuals.selection.bg_fill = t.colors.field_selection;
         visuals.text_cursor.stroke.color = t.colors.text;
+        let keeps = edit.get_event_filter();
         let response = field.put(rect, edit);
+        keep_keys(ui.ctx(), self.id, keeps);
         if replayed > 0 {
             ui.input_mut(|i| {
                 i.events.drain(..replayed);

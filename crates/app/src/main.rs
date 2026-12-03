@@ -140,7 +140,7 @@ use apertrust_engine::view::Placement;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
-    Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
+    Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, keep_keys,
 };
 use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
@@ -2764,12 +2764,6 @@ fn photo_stop(
         return None;
     };
     let response = ui.interact(area, id, sense);
-    // Given the focus by F6 or Tab after the last frame, it had no filter yet as this
-    // frame's input was read, so an arrow in it would move egui's focus off the photo at
-    // the frame's end: that move is cancelled.
-    if response.has_focus() {
-        ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-    }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Group, true, name));
     ctx.accesskit_node_builder(id, |node| node.set_value(value));
     let keeps = egui::EventFilter {
@@ -2777,7 +2771,7 @@ fn photo_stop(
         vertical_arrows: true,
         ..Default::default()
     };
-    ctx.memory_mut(|m| m.set_focus_lock_filter(id, keeps));
+    keep_keys(ctx, id, keeps);
     Some(response)
 }
 

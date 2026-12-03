@@ -54,7 +54,7 @@ use egui::{
     Stroke, StrokeKind, TextBuffer, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::{field_inset, focus_ring, pull_down, truncated, under_pointer};
+use super::{field_inset, focus_ring, keep_keys, pull_down, truncated, under_pointer};
 use crate::popup::{self, Entry, Item, Request};
 use crate::{Icon, theme};
 
@@ -384,6 +384,7 @@ impl<'a> FieldWell<'a> {
             .desired_rows(1)
             .return_key(return_key)
             .layouter(&mut layouter);
+        let keeps = edit.get_event_filter();
         let response = child
             .add_enabled_ui(self.enabled, |ui| {
                 ScrollArea::vertical()
@@ -394,6 +395,7 @@ impl<'a> FieldWell<'a> {
                     .inner
             })
             .inner;
+        keep_keys(&ctx, self.id, keeps);
         if response.hovered() && self.enabled {
             ctx.set_cursor_icon(CursorIcon::Text);
         }

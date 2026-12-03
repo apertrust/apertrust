@@ -37,8 +37,8 @@ use egui::{FontId, Key, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo,
 
 use super::grid_cell::paint_labels;
 use super::{
-    ColourLabel, ColourLabels, IconButton, RatingNotes, copy_asked, focus_ring_centred, middle_cut,
-    rating_notes, truncated,
+    ColourLabel, ColourLabels, IconButton, RatingNotes, copy_asked, focus_ring_centred, keep_keys,
+    middle_cut, rating_notes, truncated,
 };
 use crate::{Icon, theme, translator};
 
@@ -153,7 +153,7 @@ impl<'a> FactList<'a> {
                 vertical_arrows: true,
                 ..Default::default()
             };
-            ui.memory_mut(|m| m.set_focus_lock_filter(ids[at], filter));
+            keep_keys(ui.ctx(), ids[at], filter);
             let to = keyed(ui, at, self.facts.len());
             if let Some(to) = to.filter(|to| *to != at) {
                 current = to;

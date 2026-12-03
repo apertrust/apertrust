@@ -64,7 +64,7 @@ use egui::{
 use super::tools_panel::{restore, scroll_area};
 use super::{
     CellAction, CellPicture, CellRating, CellStatus, GridCell, IconButton, ViewerBar,
-    context_click, menu_asked, pull_down,
+    context_click, keep_keys, menu_asked, pull_down,
 };
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
@@ -1142,16 +1142,15 @@ pub(super) fn keyed(
     cells: &Cells,
     modifiers: Modifiers,
 ) -> Option<usize> {
-    ui.memory_mut(|m| {
-        m.set_focus_lock_filter(
-            id,
-            EventFilter {
-                horizontal_arrows: true,
-                vertical_arrows: true,
-                ..Default::default()
-            },
-        );
-    });
+    keep_keys(
+        ui.ctx(),
+        id,
+        EventFilter {
+            horizontal_arrows: true,
+            vertical_arrows: true,
+            ..Default::default()
+        },
+    );
     let (count, lines) = (cells.count, cells.lines);
     let last = count - 1;
     let line = i % lines;
