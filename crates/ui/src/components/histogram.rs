@@ -46,7 +46,7 @@ use egui::{
     vec2,
 };
 
-use super::{focus_ring, icon_colour, icon_lit};
+use super::{focus_ring, icon_colour, icon_lit, under_pointer};
 use crate::i18n::Args;
 use crate::{Icon, Theme, Translator, theme, translator};
 
@@ -580,7 +580,7 @@ impl<'a> Histogram<'a> {
         }
 
         let shown = self.always
-            || ui.rect_contains_pointer(frame)
+            || under_pointer(ui, frame, Some(id))
             || controls.iter().any(|c| c.response.has_focus());
 
         // Drawing.

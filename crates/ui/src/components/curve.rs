@@ -53,7 +53,7 @@ use egui::{
 };
 
 use super::wheel::key_scale;
-use super::{focus_ring, focus_shows, marker};
+use super::{focus_ring, focus_shows, marker, under_pointer};
 use crate::i18n::Args;
 use crate::{Translator, theme, translator};
 
@@ -659,8 +659,7 @@ impl<'a> Curve<'a> {
             // The readout, under the points so it never hides one: the point dragged or
             // under the pointer, else the pointer, else the chosen point while focused. Its
             // backing is translucent, so the curve and histogram show through.
-            let pointer = ui
-                .rect_contains_pointer(frame)
+            let pointer = under_pointer(ui, frame, Some(id))
                 .then(|| ui.input(|i| i.pointer.hover_pos()))
                 .flatten()
                 .filter(|_| self.enabled);

@@ -54,7 +54,7 @@ use egui::{
     Stroke, StrokeKind, TextBuffer, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::{field_inset, focus_ring, pull_down, truncated};
+use super::{field_inset, focus_ring, pull_down, truncated, under_pointer};
 use crate::popup::{self, Entry, Item, Request};
 use crate::{Icon, theme};
 
@@ -306,7 +306,7 @@ impl<'a> FieldWell<'a> {
             commit = true;
         }
 
-        let hovered = self.enabled && ui.rect_contains_pointer(well) && editing.is_none();
+        let hovered = self.enabled && under_pointer(ui, well, Some(self.id)) && editing.is_none();
         let fill = if hovered {
             t.colors.sunken_hover
         } else {

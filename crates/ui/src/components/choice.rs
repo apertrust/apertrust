@@ -70,8 +70,8 @@ use egui::{
 
 use super::wheel::notches;
 use super::{
-    IconButton, Mark, Quad, Wheel, field_inset, focus_ring, focus_ring_centred, paint_keep_marker,
-    truncated,
+    IconButton, Mark, Quad, Wheel, dragging_other, field_inset, focus_ring, focus_ring_centred,
+    paint_keep_marker, truncated, under_pointer,
 };
 use crate::popup::{self, Answer, Item, Request};
 use crate::{Icon, Theme, theme, translator};
@@ -435,7 +435,8 @@ impl<'a> Choice<'a> {
             let painter = ui.painter();
             // A Blended row's band stays under its marker and quad, as the row's. A Boxed
             // row has none: its box is the control, and hovering it changes nothing.
-            if self.enabled && blended && response.contains_pointer() {
+            let over = response.contains_pointer() && !dragging_other(ui.ctx(), Some(id));
+            if self.enabled && blended && over {
                 painter.rect_filled(
                     row.expand2(vec2(t.spacing.xs, 0.0)),
                     t.shape.radius,
@@ -531,7 +532,7 @@ impl<'a> Choice<'a> {
                 .widget_info(|| WidgetInfo::selected(Role::Button, self.enabled, kept, &keep_name));
             if ui.is_rect_visible(marker_at) {
                 let near =
-                    ui.rect_contains_pointer(row) || response.has_focus() || marker.has_focus();
+                    under_pointer(ui, row, Some(id)) || response.has_focus() || marker.has_focus();
                 let fade = |c: Color32| {
                     if self.enabled {
                         c

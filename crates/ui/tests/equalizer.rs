@@ -18,10 +18,12 @@
 //! a person or a screen reader would and found through AccessKit (`docs/gui.md`, Testing),
 //! and a photograph of it under the pointer.
 
-use apertrust_ui::components::{Equalizer, EqualizerAction, MaskHistogram, Settle};
+use apertrust_ui::components::{
+    Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow,
+};
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Action, ActionRequest, Role};
-use egui::{Event, Key, Modifiers, Pos2, Rect, pos2, vec2};
+use egui::{Event, Key, Modifiers, Pos2, Rect, Shape, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -506,4 +508,53 @@ fn under_the_pointer_the_ring_shows_the_reach() {
     harness.hover_at(at(plot, -3.8, 0.0));
     harness.step();
     harness.snapshot("equalizer-hovered");
+}
+
+/// A slider dragged over the graph fills no node and draws no reach ring there, which the
+/// pointer alone shows once the drag is over (`docs/gui.md`, Components).
+#[test]
+fn a_slider_dragged_over_the_graph_lights_no_node() {
+    let text = Theme::builtin(Builtin::Dark).colors.text;
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 280.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui_state(
+            |ui, value: &mut f64| {
+                ui.set_width(296.0);
+                if let Some(SliderAction::Set { value: set, .. }) =
+                    SliderRow::new("Exposure", *value, -4.0..=4.0).show(ui)
+                {
+                    *value = set;
+                }
+                Equalizer::new(NAME, &[0.0; 9], &BANDS).show(ui);
+            },
+            0.0,
+        );
+    harness.run();
+    // A node filled, or the ring of radius σ/√2, 1.5 wide, round the pointer's place.
+    let lit = |harness: &Harness<'_, f64>| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::Circle(circle) => circle.fill == text || circle.stroke.width == 1.5,
+                _ => false,
+            })
+    };
+    let track = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect();
+    let node = harness.get_by_role_and_label(Role::Slider, BANDS[4]).rect();
+    harness.hover_at(track.center());
+    harness.drag_at(track.center());
+    harness.run();
+    harness.hover_at(node.center());
+    harness.run();
+    assert!(!lit(&harness));
+    harness.drop_at(node.center());
+    harness.run();
+    harness.hover_at(node.center());
+    harness.run();
+    assert!(lit(&harness));
 }

@@ -469,6 +469,23 @@ pub(crate) fn focus_shows(ctx: &egui::Context) -> bool {
         .unwrap_or(true)
 }
 
+/// Whether `rect` is under the pointer as a hover state reads it: the pointer over it, in
+/// `ui`'s layer and clip, while no other control is being dragged ([`dragging_other`]).
+/// `id` is the control's own, which keeps its hover while it is the one dragged; `None`
+/// where no drag starts. A widget whose hover a rectangle, or a place inside it, decides
+/// asks this, never the pointer's position alone (`Ui::rect_contains_pointer`, the hover
+/// position), which lights whatever a drag passes over; egui's `Response::hovered`
+/// already reads a drag so.
+pub fn under_pointer(ui: &egui::Ui, rect: Rect, id: Option<egui::Id>) -> bool {
+    ui.rect_contains_pointer(rect) && !dragging_other(ui.ctx(), id)
+}
+
+/// Whether a control other than `id` is being dragged, under which nothing else shows its
+/// hover state ([`under_pointer`]): for a hover read from a response's `contains_pointer`.
+pub fn dragging_other(ctx: &egui::Context, id: Option<egui::Id>) -> bool {
+    ctx.dragged_id().is_some_and(|dragged| Some(dragged) != id)
+}
+
 /// The ring around a focused control, while focus rings show.
 fn focus_ring(painter: &Painter, rect: Rect, t: &Theme) {
     ring(painter, rect, t, StrokeKind::Outside);
