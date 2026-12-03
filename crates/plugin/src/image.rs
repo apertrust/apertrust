@@ -332,6 +332,14 @@ pub struct Camera {
     /// (`ORIENTATION_FLIP_X`) and 4 swapping the axes after them
     /// (`ORIENTATION_SWAP_XY`); 0 where the raw records none.
     pub orientation: u8,
+    /// The focal length the photo was taken at, in mm, as darktable's `exif_focal_length`
+    /// (`src/common/exif.cc`); 0 where the raw records none.
+    pub focal_length: f32,
+    /// The crop factor of the camera's sensor, as darktable's `exif_crop`, from the
+    /// 35 mm equivalent focal length, the focal plane's resolution, Olympus's sensor
+    /// diagonal or darktable's table by model (`src/common/exif.cc`); 0 where none is
+    /// found.
+    pub crop_factor: f32,
 }
 
 /// A lens's corrections as the raw records them: darktable's `dt_image_correction_data_t`

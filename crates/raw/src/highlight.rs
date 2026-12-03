@@ -147,14 +147,7 @@ pub(crate) fn mode(source: &RawSource, make: &str) -> Option<Mode> {
     } else if data.starts_with(b"OLYMPUS\0") || data.starts_with(b"OM SYSTEM\0") {
         olympus(&mut reader, exif, data)
     } else if make.starts_with("Canon") {
-        if data.len() < HEADERLESS_LEAST {
-            return None;
-        }
-        canon(
-            &exif
-                .parse_makernote(&mut reader, OffsetMode::Absolute, &[])
-                .ok()??,
-        )
+        canon(&canon_maker_note(&mut reader, exif, data)?)
     } else {
         None
     }
@@ -166,6 +159,20 @@ const HEADERLESS_LEAST: usize = 9;
 
 /// What it reads of a Nikon note: the byte order after its 10-byte header.
 const NIKON_LEAST: usize = 12;
+
+/// The Exif IFD `exif`'s Canon maker note, `data`, a headerless directory; `None` where
+/// it does not parse.
+pub(crate) fn canon_maker_note<R: Read + Seek>(
+    reader: &mut R,
+    exif: &IFD,
+    data: &[u8],
+) -> Option<IFD> {
+    if data.len() < HEADERLESS_LEAST {
+        return None;
+    }
+    exif.parse_makernote(reader, OffsetMode::Absolute, &[])
+        .ok()?
+}
 
 /// A CR3's Canon maker note, the TIFF in its CMT3 box; `None` for a raw that is not one.
 fn cr3_maker_note(source: &RawSource) -> Option<IFD> {

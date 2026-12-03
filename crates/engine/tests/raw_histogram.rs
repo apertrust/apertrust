@@ -145,6 +145,8 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
             linear_response_limit: 1.0,
             lens_correction: None,
             highlight_preservation: 0.0,
+            focal_length: 0.0,
+            crop_factor: 0.0,
             orientation: 0,
         }),
         ..ImageContext::full(1990, 390)

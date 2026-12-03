@@ -87,3 +87,16 @@ fn gpu_says_what_was_asked_for_and_marks_automatic_and_the_cpu() {
         "Adapters:\n"
     );
 }
+
+/// `info` shows the focal length and the crop factor, or that the raw gives none.
+#[test]
+fn info_shows_the_focal_length_and_crop_factor_or_none() {
+    assert_eq!(
+        lens_lines(18.3, 28.0 / 18.3),
+        "Focal length: 18.3 mm\nCrop factor: 1.53\n"
+    );
+    assert_eq!(
+        lens_lines(0.0, 0.0),
+        "Focal length: none recorded\nCrop factor: none\n"
+    );
+}

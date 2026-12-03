@@ -95,7 +95,8 @@ pub(crate) fn crop_factor(inputs: &Inputs<'_>) -> f32 {
         && n != 0
         && d != 0
     {
-        crop = full_frame() / (f64::from(n) / f64::from(d)) as f32;
+        // In double, as darktable divides its float diagonal by a double.
+        crop = (f64::from(full_frame()) / (f64::from(n) / f64::from(d))) as f32;
     }
     CROP_FACTORS
         .iter()
