@@ -1579,13 +1579,14 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 - **Statistics of the raw** (decision 87): `RawHistogram`, the raw's histogram with darktable's percentile search, its conversion to EV and the exposure that puts a percentile at a target, given as `ImageContext::raw_histogram` to an operation that asks (`Operation::reads_raw_histogram`); `ImageDesc::raw_black` and `raw_white`, rawprepare's levels as darktable's `dsc.rawprepare`; `Operation::computed`, a number its setup computes for its tool's readout row.
 - **Geometry:** `Operation::geometry` and `Geometry`, darktable's region and point maps for operations that move pixels, with `ImageDesc`'s extent and origin and `Extent` (decision 16). Orientation's `flip` is the first built-in operation that returns one.
 - **The bounds** (decisions 16 and 25), set by the planner: `ImageContext::output_region`, a geometry's output region at the pipe's scale in its stage, `None` for every other instance; `ImageDesc::bounds`, on a geometry's input the untiled input region a warp clamps and mirrors at, on every other description its own region; `Geometry::tile_region(input, output, bounds)`, a tile's input region, by default `input_region` of the tile clipped to the bounds.
+- **The warp interpolator** (decision 123): `ImageContext::warp_interpolator`, a `WarpInterpolator`, darktable's four in its order, bicubic by default, which every warp samples with and widens its region by; plain data, `apertrust_color::interpolation::Interpolator` in a warp's setup. The session, the CLI and the golden harness are to set it from the setting.
 - **For kernels:** `pass.slang` and `components.slang` (`add_at`, `set_at`).
 
 **Planned:**
 
 - Readouts (decision 19): `Manifest::readouts`, `Prepared::readouts` (`ReadoutPass`, its counts buffer bound as `Resource::Readout`, outside `Prepared::passes`), `Operation::readout`, and the counts decoded on the CPU into `ReadoutValue::Histogram`.
 - White balance presets (decision 27): `WhiteBalancePreset` and `Camera::white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order.
-- `ImageContext::warp_interpolator`, the warp interpolator setting's choice (decision 123), and `ImageContext::on_photo`, the operations of the tool whose Show on photo is on, in the viewport's plans alone (decision 124).
+- `ImageContext::on_photo`, the operations of the tool whose Show on photo is on, in the viewport's plans alone (decision 124).
 
 ## apertrust-color
 

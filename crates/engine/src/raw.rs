@@ -20,7 +20,7 @@
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    Pattern, PipeKind, SonyCorrection,
+    Pattern, PipeKind, SonyCorrection, WarpInterpolator,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -94,6 +94,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         full_resolution: None,
         raw_histogram: None,
         output_region: None,
+        // The setting reaches the session and the CLI later (decision 123).
+        warp_interpolator: WarpInterpolator::default(),
     }
 }
 
