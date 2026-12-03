@@ -64,7 +64,7 @@ Planned, as the wireframe's Tablet page draws them:
 
 Planned. No hover reaches them, so:
 
-- **Names are always shown:** the Toolbar's labels and the Tools panel's tab names are on in Touch mode, whatever Toolbar Labels and Show tab names say.
+- **Names are always shown** (built): the Toolbar's labels and the Tools panel's tab names are on in Touch mode, whatever Toolbar Labels and Show tab names say.
 - **A tap on a disabled control** shows its tooltip, its reason first; the tap does nothing else.
 - **A long press** shows a tooltip where nothing comes before it in the rule above.
 - **A tip appears above the finger** and stays until the next touch.
@@ -126,6 +126,6 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Decision 122:** Android's Font size is read through JNI in `apertrust-display`'s Android module with Touch mode, step 5.
 - **Where the engine runs** on a tablet: on the tablet's own GPU, in the app on Android ([0122](0122-apertrust-on-android.md), planned), its session in-process as on the desktop.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled; Touch's sizes for the window's frame, the Toolbar, the cursors' well, the viewer bar and the browser bar, the caption's controls and the menus' lines, one file of token values over every theme (`data/themes/touch.toml`, `Theme::in_mode`).
+- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled; Touch's sizes for the window's frame, the Toolbar, the cursors' well, the viewer bar and the browser bar, the caption's controls and the menus' lines, one file of token values over every theme (`data/themes/touch.toml`, `Theme::in_mode`); and the names always shown, Toolbar labels and Show tab names drawn disabled in Touch mode, keeping their values.
 - **Planned:** the Tools panel's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
 - **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [pickers.md](../pickers.md#on-the-photo) the picker's Done and its long press; [cursors.md](../cursors.md#on-the-photo) the double-tap; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.

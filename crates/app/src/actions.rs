@@ -706,6 +706,9 @@ pub struct State {
     pub hidden_tab: Option<bool>,
     /// The interface's scale: egui's zoom factor.
     pub scale: f32,
+    /// The interface's mode: Touch mode always shows the Toolbar's labels, so Toolbar
+    /// Labels rests in it (decision 94).
+    pub mode: apertrust_ui::Mode,
     /// Whether the photo is zoomed past Fit, so it overflows the room and its view can move:
     /// the pan actions' state (`docs/gui.md`, Panning).
     pub zoomed: bool,

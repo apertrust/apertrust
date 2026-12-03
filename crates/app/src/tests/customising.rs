@@ -39,11 +39,20 @@ fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
 /// The bench with a person's own Default workspace written into `folder`, Undo's place
 /// right-clicked and Customise Toolbar… chosen: the mode on, Undo selected.
 fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'static, Bench> {
+    customising_after(folder, |_| {})
+}
+
+/// [`customising_bench`], `before` run on the bench before Undo's place is right-clicked.
+fn customising_after(
+    folder: &crate::testing::settings::Folder,
+    before: impl FnOnce(&mut Harness<'static, Bench>),
+) -> Harness<'static, Bench> {
     let files = folder.0.join("workspaces");
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().shell.caption_buttons = true;
     harness.state_mut().shell.workspace.files = workspaces::Files::new(files);
     harness.run();
+    before(&mut harness);
     let undo = harness
         .get_by_role_and_label(Role::Button, "Undo")
         .rect()
@@ -180,6 +189,28 @@ fn the_labels_are_the_draft_s_until_done() {
     customise(&mut harness, ActionId::TOOLBAR_DONE);
     assert!(!harness.state().shell.toolbar_labels);
     assert_eq!(written(&mut harness, &folder), None);
+}
+
+/// Decision 94: in Touch mode the customise menu's Toolbar labels shows the labels on, as
+/// the Toolbar draws them, though Toolbar labels is off.
+#[test]
+fn in_touch_mode_the_customise_menu_shows_the_labels_on() {
+    let folder = crate::testing::settings::Folder::new("customise-touch-labels");
+    let mut harness = customising_after(&folder, |harness| {
+        press_action(harness, ActionId::TOOLBAR_LABELS);
+        harness.run();
+        press_action(harness, ActionId::TOUCH_MODE);
+        harness.run();
+    });
+    assert!(!harness.state().shell.toolbar_labels);
+    assert!(harness.state().shell.labels_shown());
+    let undo = harness
+        .get_by_role_and_label(Role::ListBoxOption, "Undo")
+        .rect()
+        .center();
+    right_click_bench(&mut harness, undo);
+    let (_, _, checked) = menu_line(&harness, Role::MenuItemCheckBox, "Toolbar labels");
+    assert_eq!(checked, Some(Toggled::True));
 }
 
 /// Decision 92: the window under the scrim takes no input in the mode: a click on the

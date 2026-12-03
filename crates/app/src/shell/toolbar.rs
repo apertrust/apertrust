@@ -216,7 +216,7 @@ impl Shell {
         let (entries, items): (Vec<ToolbarEntry>, Vec<Option<&'static str>>) = entries.unzip();
         let mut bar = Toolbar::new()
             .entries(entries)
-            .labels(self.toolbar_labels)
+            .labels(self.labels_shown())
             .menu_button(self.drawn_menus)
             .menu_button_style(self.menu_button)
             .jobs(Jobs::new(jobs).file_manager(reveal::FILE_MANAGER))
@@ -389,7 +389,7 @@ impl Shell {
             .keep_focus(true);
         let mut bar = Toolbar::new()
             .entries(entries)
-            .labels(draft.labels())
+            .labels(self.labels_shown())
             .menu_button(self.drawn_menus)
             .menu_button_style(self.menu_button)
             .jobs(Jobs::new(jobs).file_manager(reveal::FILE_MANAGER))
@@ -415,9 +415,12 @@ impl Shell {
         }
     }
 
-    /// The labels the Toolbar shows: the draft's while customising, else `toolbar.labels`.
+    /// The labels the Toolbar shows: the draft's while customising, else `toolbar.labels`;
+    /// always in Touch mode, whatever either says (decision 94).
     pub(crate) fn labels_shown(&self) -> bool {
-        (self.customising.draft.as_ref()).map_or(self.toolbar_labels, |draft| draft.labels())
+        let labels =
+            (self.customising.draft.as_ref()).map_or(self.toolbar_labels, |draft| draft.labels());
+        self.mode.names_shown(labels)
     }
 
     /// Puts the main window into the Toolbar's customise mode (decision 92), `item` the one
@@ -519,6 +522,7 @@ impl Shell {
         menu: apertrust_ui::components::EditMenu,
         state: &State,
     ) {
+        let labels = self.labels_shown();
         let Some(draft) = &mut self.customising.draft else {
             return;
         };
@@ -539,7 +543,7 @@ impl Shell {
             ..*state
         };
         state.can.set(ActionId::RESET_TOOLBAR, draft.resettable());
-        state.checked.set(ActionId::TOOLBAR_LABELS, draft.labels());
+        state.checked.set(ActionId::TOOLBAR_LABELS, labels);
         let words = translator(ctx);
         let anchor = egui::Rect::from_min_size(menu.pos, egui::Vec2::ZERO);
         let bound = actions::Bound {

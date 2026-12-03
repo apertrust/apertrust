@@ -28,7 +28,8 @@
 //! cannot be chosen, and its tooltip says it is to come (decision 38).
 //!
 //! ⋮ holds the app's items first, registry actions such as Show Hidden Tools and
-//! Workspace ▸, a line, then the tab bar's own, Show tab names and Customise tabs…. It may
+//! Workspace ▸, a line, then the tab bar's own, Show tab names, disabled in Touch mode,
+//! which always shows the names (decision 94), and Customise tabs…. It may
 //! carry a dot, `accent` and 6 points, at its top end, saying why in its tooltip, to screen
 //! readers as its description and once, politely, as the dot appears (decision 96).
 //!
@@ -379,11 +380,15 @@ impl<'a> TabBar<'a> {
             if !entries.is_empty() {
                 entries.push(Entry::Separator);
             }
-            entries.push(
-                Item::new(NAMES, tr(ui.ctx(), "panel-show-tab-names"))
-                    .checked(self.names)
-                    .into(),
-            );
+            // Touch mode always shows the names, whatever the setting says (decision 94).
+            let mut names =
+                Item::new(NAMES, tr(ui.ctx(), "panel-show-tab-names")).checked(self.names);
+            if crate::mode(ui.ctx()).names_always_shown() {
+                names = names
+                    .enabled(false)
+                    .tip(tr(ui.ctx(), "setting-tools-panel-tab-names-touch"));
+            }
+            entries.push(names.into());
             entries.push(
                 Item::new(CUSTOMISE, tr(ui.ctx(), "panel-customise-tabs"))
                     .enabled(self.customise)

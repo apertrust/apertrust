@@ -36,8 +36,8 @@
 //!   its right-click menu, puts the default back too.
 //! - A row `--conf` sets for this run is dimmed, its tooltip saying so (decision 43), and
 //!   so is one whose required boolean (the schema's `requires`) is off, as the cache's
-//!   limit while it is unlimited, and Open Import while the Interface row says Touch
-//!   (decision 94); none has a mark.
+//!   limit while it is unlimited, and Open Import, Toolbar labels and Show tab names while
+//!   the Interface row says Touch (decision 94); none has a mark.
 //! - A row whose `platforms` leave out the platform the dialog runs on, as the context's
 //!   operating system says, is not drawn: the graphics API's off Windows.
 //! - "· after a restart" follows the label of a setting that applies then.
@@ -84,7 +84,9 @@ use apertrust_engine::settings::registry::{ENGINE_ADAPTER, ENGINE_BACKEND};
 
 use crate::dialog_host::{Asks, Dialog, Form, Handed, KeptWindow, Keys, Look, Output};
 use crate::hardware::{self, Hardware};
-use crate::settings::registry::{IMPORT_WINDOW, INTERFACE_MODE};
+use crate::settings::registry::{
+    IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
+};
 use crate::settings::{self, Keeper, Position};
 use crate::{storage, task};
 
@@ -428,17 +430,22 @@ impl Settings {
 
     /// Why `row` cannot be changed now, in `words`, or none where it can: `--conf` sets
     /// it, Open Import in Touch mode, which always opens Import inside the main window
-    /// (decision 114), or the row it requires is off.
+    /// (decision 114), Toolbar labels and Show tab names in Touch mode, which always shows
+    /// the names (decision 94; [`names_touch`]), or the row it requires is off.
     fn disabled(&self, row: &Row, words: &Translator) -> Option<String> {
         let mut args = apertrust_ui::i18n::Args::new();
         if row.overridden {
             args.set("flag", CONF_FLAG);
             return Some(words.text_with("settings-overridden", Some(&args)));
         }
-        if row.id == IMPORT_WINDOW.id
-            && Mode::from_id(self.text(INTERFACE_MODE.id)).is_some_and(task::always_inside)
-        {
+        let mode = Mode::from_id(self.text(INTERFACE_MODE.id));
+        if row.id == IMPORT_WINDOW.id && mode.is_some_and(task::always_inside) {
             return Some(words.text("setting-import-window-touch"));
+        }
+        if let Some(why) = names_touch(row.id)
+            && mode.is_some_and(Mode::names_always_shown)
+        {
+            return Some(words.text(why));
         }
         let required = row.requires?;
         let other = self.rows.iter().find(|other| other.id == required);
@@ -927,6 +934,21 @@ fn page_icon(page: Page) -> Icon {
         Page::Presets => Icon::Presets,
         Page::Ai => Icon::Sparkles,
     }
+}
+
+/// The message saying why the row of the setting `id` is disabled where the names are
+/// always shown, in Touch mode (decision 94): Toolbar labels' and Show tab names', each
+/// keeping its value; none for any other row.
+fn names_touch(id: &str) -> Option<&'static str> {
+    [
+        (TOOLBAR_LABELS.id, "setting-toolbar-labels-touch"),
+        (
+            TOOLS_PANEL_TAB_NAMES.id,
+            "setting-tools-panel-tab-names-touch",
+        ),
+    ]
+    .into_iter()
+    .find_map(|(row, why)| (row == id).then_some(why))
 }
 
 /// The words of `row`'s label.

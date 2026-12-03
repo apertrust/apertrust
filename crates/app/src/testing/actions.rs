@@ -87,6 +87,7 @@ pub(crate) fn everything() -> State {
         tabs: first_tabs(7),
         hidden_tab: Some(false),
         scale: 1.5,
+        mode: apertrust_ui::Mode::Standard,
         zoomed: true,
         dialog: false,
         modal: false,
