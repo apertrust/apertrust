@@ -44,7 +44,7 @@ use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
 use super::picker_rows::{Pickers, last_pick_row, patches_row, pickers_row, reference_row};
-use super::{Change, Panels, mark, shown_as, track, widen};
+use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
 /// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
 /// as `head` has it ([`header`]), each of its collapsible groups open as `groups` says by
@@ -652,6 +652,7 @@ pub(super) fn slider_row(
             slider.track,
             shown.soft.or(slider.soft).unwrap_or((min, max)),
         ))
+        .curve(curve(slider.curve))
         .wheel(page.wheel())
         .enabled(shown.available);
     if !slider.fill {

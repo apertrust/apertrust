@@ -50,6 +50,10 @@
 //!   other controls does (decision 30), when it starts again from the new one, as
 //!   darktable's `dt_bauhaus_slider_set_soft_min` resets its visible range. A drag and the
 //!   keys stay inside the span the track shows.
+//! - A value sits along the span on darktable's curve ([`SliderCurve`]), linear unless one
+//!   is given: the handle, the fill's end, the Match tick and a drag's or a click's value
+//!   follow it, the fill starting where 0 sits on a linear track, as darktable's; on the
+//!   log curve a key's step is a ratio of the value, rounded to the decimals shown.
 //!
 //! Dragging sends a value on every change and once more, marked done, on release, so the
 //! history can merge a drag into one step. A dragged or typed value is rounded to the
@@ -146,6 +150,70 @@ impl Track {
     }
 }
 
+/// darktable's slider curve (`dt_bauhaus_slider_set_curve`): where a value at a position
+/// in the span the track shows, 0 at its start to 1 at its end, sits along the track, 0 to
+/// 1, and back. The handle, a drag's and a click's value, the fill's end and the Match
+/// tick follow it; the value shown, typed and stored never changes. The design system's own,
+/// plain functions with no tool types: the app converts a tool definition's.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum SliderCurve {
+    /// The place is the position, darktable's `_default_linear_curve`.
+    #[default]
+    Linear,
+    /// darktable's log curve (`_curve_log10`): three decades along the track. A key's
+    /// step on it is a ratio of the value, as darktable's `_slider_add_step` makes it.
+    Log10,
+    /// A curve of the caller's own: `set` from a position to a place, `get` back, each the
+    /// other's inverse on 0 to 1, and 0 and 1 their own.
+    Custom {
+        set: fn(f32) -> f32,
+        get: fn(f32) -> f32,
+    },
+}
+
+impl SliderCurve {
+    /// The place along the track of a value at `position` in its span, darktable's
+    /// `curve(position, DT_BAUHAUS_SET)`, held to the track.
+    pub fn set(self, position: f32) -> f32 {
+        let place = match self {
+            SliderCurve::Linear => position,
+            // `apertrust_tools::Curve::set` writes it too; neither crate may use the other.
+            SliderCurve::Log10 => (position * 999.0 + 1.0).log10() / 3.0,
+            SliderCurve::Custom { set, .. } => set(position),
+        };
+        place.clamp(0.0, 1.0)
+    }
+
+    /// The position in the span of a value at `place` along the track, darktable's
+    /// `curve(place, DT_BAUHAUS_GET)`, held to the span.
+    pub fn get(self, place: f32) -> f32 {
+        let position = match self {
+            SliderCurve::Linear => place,
+            // darktable's `expf(M_LN10 * inval * 3.0f)`, its exponent in double, as
+            // `apertrust_tools::Curve::get` writes it too.
+            SliderCurve::Log10 => {
+                (((std::f64::consts::LN_10 * f64::from(place) * 3.0) as f32).exp() - 1.0) / 999.0
+            }
+            SliderCurve::Custom { get, .. } => get(place),
+        };
+        position.clamp(0.0, 1.0)
+    }
+
+    /// What `steps` key steps, signed and scaled by the modifiers held, move `value` by:
+    /// `step` each, or on the log curve darktable's ratio of the value, `value ·
+    /// (0.97^(−steps) − 1)` in f32 as `_slider_add_step` computes it, so a step up from 10
+    /// moves as far in proportion as one from 1000, and a value of 0 never moves.
+    fn moved(self, value: f64, steps: f64, step: f64) -> f64 {
+        match self {
+            SliderCurve::Log10 => {
+                let ratio = 0.97f32.powf(-(steps as f32)) - 1.0;
+                f64::from(value as f32 * ratio)
+            }
+            SliderCurve::Linear | SliderCurve::Custom { .. } => steps * step,
+        }
+    }
+}
+
 /// What the marker shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mark {
@@ -193,6 +261,7 @@ pub struct SliderRow<'a> {
     decimals: usize,
     fill: bool,
     track: Track,
+    curve: SliderCurve,
     mark: Mark,
     before_match: Option<f64>,
     quad: Option<Quad<'a>>,
@@ -219,6 +288,7 @@ impl<'a> SliderRow<'a> {
             decimals: 0,
             fill: true,
             track: Track::Plain,
+            curve: SliderCurve::Linear,
             mark: Mark::None,
             before_match: None,
             quad: None,
@@ -278,6 +348,12 @@ impl<'a> SliderRow<'a> {
 
     pub fn track(mut self, track: Track) -> Self {
         self.track = track;
+        self
+    }
+
+    /// darktable's curve along the track ([`SliderCurve`]): linear unless given.
+    pub fn curve(mut self, curve: SliderCurve) -> Self {
+        self.curve = curve;
         self
     }
 
@@ -405,6 +481,15 @@ impl<'a> SliderRow<'a> {
                 delta
             }
         };
+        // What `steps` key steps move `value` by, on the track's curve.
+        let moved = |value: f64, steps: f64| nudge(self.curve.moved(value, steps, step));
+        // A stepped value on the log curve, rounded to the decimals shown, as darktable's
+        // `_slider_add_step` sets it through `_slider_set_normalized`, so a ratio's step
+        // lands on the values the row shows.
+        let settle = |value: f64| match self.curve {
+            SliderCurve::Log10 => round(value),
+            SliderCurve::Linear | SliderCurve::Custom { .. } => value,
+        };
 
         let mut actions: Vec<SliderAction> = Vec::new();
         let mut shown = self.value;
@@ -429,7 +514,7 @@ impl<'a> SliderRow<'a> {
                 } else if let Some(at) = pointer.interact_pointer_pos() {
                     let done = pointer.drag_stopped() || pointer.clicked();
                     if pointer.is_pointer_button_down_on() || done {
-                        let x = fraction_at(travel, at.x);
+                        let x = self.curve.get(fraction_at(travel, at.x));
                         let value = round(low + f64::from(x) * span).clamp(low, high);
                         if value != self.value || done {
                             shown = value;
@@ -493,7 +578,7 @@ impl<'a> SliderRow<'a> {
                             return false;
                         };
                         let value = keyed.unwrap_or(self.value);
-                        keyed = Some((value + nudge(steps * scale * step)).clamp(low, high));
+                        keyed = Some(settle(value + moved(value, steps * scale)).clamp(low, high));
                         true
                     });
                 });
@@ -521,8 +606,17 @@ impl<'a> SliderRow<'a> {
                 // Each notch by its own steps and in the order it came, held to the range
                 // after each run, so notches in one frame move it as far as the same notches
                 // in frames of their own.
+                // On the log curve the notches move by darktable's ratio all at once, as
+                // `_widget_scroll` hands `_slider_add_step` them.
                 let value = (turned.steps.iter()).fold(shown, |value, &(notches, steps)| {
-                    (value + f64::from(notches) * nudge(steps * step)).clamp(low, high)
+                    let notches = f64::from(notches);
+                    let by = match self.curve {
+                        SliderCurve::Log10 => moved(value, notches * steps),
+                        SliderCurve::Linear | SliderCurve::Custom { .. } => {
+                            notches * moved(value, steps)
+                        }
+                    };
+                    settle(value + by).clamp(low, high)
                 });
                 if value != shown {
                     // One value a frame: a key's in the same frame is taken in, not lost.
@@ -548,8 +642,8 @@ impl<'a> SliderRow<'a> {
             // track's span, as a key's does.
             let requested = set.map(|v| round(v).clamp(min, max)).or_else(|| {
                 (more != less).then(|| {
-                    let delta = nudge((more as f64 - less as f64) * step);
-                    (self.value + delta).clamp(low, high)
+                    let delta = moved(self.value, more as f64 - less as f64);
+                    settle(self.value + delta).clamp(low, high)
                 })
             });
             if let Some(value) = requested {
@@ -742,7 +836,8 @@ impl<'a> SliderRow<'a> {
                 d.insert_temp(span_id, (rest, (low, high)));
             }
         });
-        let x_of = |v: f64| x_at(travel, fraction_of(v, low, high));
+        // Where a value sits along the track, on its curve.
+        let x_of = |v: f64| x_at(travel, self.curve.set(fraction_of(v, low, high)));
 
         // The track, last in the row's focus order. Screen readers hear the value as the
         // row writes it, with its unit, and the key that opens its field.
@@ -833,7 +928,10 @@ impl<'a> SliderRow<'a> {
                 }
             }
             if self.fill {
+                // From 0's place on a linear track, darktable's origin, to the value's on the
+                // curve (`_draw_baseline`).
                 let (origin, value) = fill_ends(low, high, shown);
+                let value = self.curve.set(value);
                 // From the track's very end where 0 is held there, rounded as the track is:
                 // the marker's travel stops short of the end, which would leave it unfilled.
                 let r = (t.shape.track / 2.0).round() as u8;
@@ -1106,7 +1204,7 @@ mod tests {
 
     use egui::{Rangef, Rect, Shape, vec2};
 
-    use super::{SliderRow, fill_ends, fraction_at, x_at};
+    use super::{SliderCurve, SliderRow, fill_ends, fraction_at, x_at};
     use crate::Theme;
     use crate::components::Marker;
     use crate::testing::harness;
@@ -1250,5 +1348,24 @@ mod tests {
         assert_eq!(fills, []);
         let (fills, _) = painted(4.0, false);
         assert_eq!(fills, []);
+    }
+
+    #[test]
+    fn a_key_s_step_on_the_log_curve_is_darktable_s_ratio() {
+        // darktable's `_slider_add_step` on `_curve_log10`: `value · (0.97^(−steps) − 1)`,
+        // in f32, whatever the step given; a step, Shift's ten and Ctrl's tenth.
+        for value in [10.0f32, 100.0, 1000.0] {
+            for steps in [1.0f32, -1.0, 10.0, 0.1] {
+                let darktable = value * (0.97f32.powf(-steps) - 1.0);
+                let moved = SliderCurve::Log10.moved(f64::from(value), f64::from(steps), 0.5);
+                assert_eq!(moved, f64::from(darktable), "{value} by {steps}");
+            }
+        }
+        // As far in proportion from 10 as from 1000: about 3.1% a step.
+        assert!((SliderCurve::Log10.moved(10.0, 1.0, 0.5) - 0.309).abs() < 1e-3);
+        // 0 never moves, as darktable's.
+        assert_eq!(SliderCurve::Log10.moved(0.0, 1.0, 0.5), 0.0);
+        // Elsewhere the step given, whatever the value.
+        assert_eq!(SliderCurve::Linear.moved(1000.0, -2.0, 0.5), -1.0);
     }
 }

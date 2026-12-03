@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The controls: buttons, the rocker and the header slots, sliders with their markers and
-//! warnings, choices and collapsible groups.
+//! The controls: buttons, the rocker and the header slots, sliders with their markers,
+//! warnings and curves, choices and collapsible groups.
 
 use std::ops::RangeInclusive;
 
@@ -25,8 +25,8 @@ use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
     IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section, SectionAction,
-    Segmented, SliderAction, SliderRow, Slot, Swatch, SwatchFill, Swatches, Switch, ToggleRow,
-    ToolButton, Track,
+    Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill, Swatches, Switch,
+    ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -250,6 +250,52 @@ pub(super) fn slider_markers(ui: &mut Ui, demo: &mut ControlsDemo) {
             }
         }
     });
+}
+
+/// Rotate and perspective's sliders on darktable's curves: Focal length on its log curve,
+/// 1 to 2000 mm, its track over 10 to 1000, and Aspect adjust on the tool's own
+/// `log2_curve`, 0.5 to 2, each at its default, so 1 sits at the track's middle.
+pub(super) fn slider_curves(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
+    ui.push_id("slider curves", |ui| {
+        ui.set_width(296.0);
+        let [focal, aspect] = &mut demo.curves;
+        let action = SliderRow::new("Focal length", *focal, 1.0..=2000.0)
+            .soft_range(10.0..=1000.0)
+            .decimals(0)
+            .curve(SliderCurve::Log10)
+            .show(ui);
+        if let Some(SliderAction::Set { value, .. }) = action {
+            *focal = value;
+        }
+        let action = SliderRow::new("Aspect adjust", *aspect, 0.5..=2.0)
+            .decimals(2)
+            .curve(SliderCurve::Custom {
+                set: log2_set,
+                get: log2_get,
+            })
+            .show(ui);
+        if let Some(SliderAction::Set { value, .. }) = action {
+            *aspect = value;
+        }
+    });
+    ui.label(
+        RichText::new(
+            "A log track spends its first tenth on the span's first thousandth; a key steps \
+             it by about 3% of its value.",
+        )
+        .color(t.colors.text_secondary),
+    );
+}
+
+/// darktable's rotate and perspective's `log2_curve` (`ashift.c`), SET, as its tool
+/// restates it.
+fn log2_set(position: f32) -> f32 {
+    (position * 1.5 + 0.5).log2() / 2.0 + 0.5
+}
+
+/// Its GET, the exponent in double as darktable's.
+fn log2_get(place: f32) -> f32 {
+    (((f64::from(place) * 2.0 - 1.0) as f32).exp2() - 0.5) / 1.5
 }
 
 /// A slider's warning end item (decision 107), as AgX's toe and shoulder power have them:
@@ -813,6 +859,8 @@ pub(super) struct ControlsDemo {
     /// The slider markers' rows: Exposure at its minimum, its default, its maximum, and
     /// one for the snapshot tests to drag.
     markers: [f64; 4],
+    /// The slider curves' rows: Focal length and Aspect adjust.
+    curves: [f64; 2],
     /// The header slots' tool, on or off by its rocker, and the two sections, open or not.
     rocker_on: bool,
     slot_open: [bool; 2],
@@ -851,6 +899,7 @@ impl Default for ControlsDemo {
             ],
             range: 0,
             markers: [-4.0, 0.0, 4.0, 1.28],
+            curves: [28.0, 1.0],
             rocker_on: true,
             slot_open: [false; 2],
         }

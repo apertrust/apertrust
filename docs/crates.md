@@ -1118,6 +1118,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 **`SliderRow`**, in two lines, the track under the label and the value:
 
 - The track spans darktable's soft range when given (`soft_range`), and widens to show a value beyond it until reset.
+- A value sits along the track on darktable's curve (`curve`, a `SliderCurve`: linear, darktable's log curve or one of the caller's own): the handle, the fill and a drag's or a click's value follow it, and on the log curve a key's step is darktable's ratio of the value.
 - A dragged or typed value is rounded to the decimals shown. A key's step grows with a widened span and is never under the last decimal shown; the arrows move a step, ten with Shift and a tenth with Ctrl, Option on the Mac, and with Alt on Windows and Linux, or Cmd or Ctrl on the Mac, leave it to the app (`wheel::key_scale`).
 - At rest the value is read-only, with its unit as darktable's `dt_bauhaus_slider_get_text` writes it, signed while the range spans zero, zero as "+0.00" (`format_number`'s signed zero). It is 12 points and never cut; the label is cut instead.
 - Under the pointer: the hover band and an I-beam.

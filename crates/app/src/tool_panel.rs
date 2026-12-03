@@ -71,7 +71,7 @@
 use std::collections::BTreeMap;
 
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
-use apertrust_tools::{Controls, Track, messages};
+use apertrust_tools::{Controls, Curve, Track, messages};
 use apertrust_ui::Translator;
 use apertrust_ui::components::{self as parts, PickerAction};
 use eframe::egui;
@@ -271,6 +271,15 @@ fn track(track: Track, (min, max): (f32, f32)) -> parts::Track {
         Track::Hue => parts::Track::hue(),
         Track::Lightness => lightness_ramp(min, max),
         Track::Plain | Track::Saturation | Track::Luminance => parts::Track::Plain,
+    }
+}
+
+/// The design system's curve along the track for a definition's, darktable's.
+fn curve(curve: Curve) -> parts::SliderCurve {
+    match curve {
+        Curve::Linear => parts::SliderCurve::Linear,
+        Curve::Log10 => parts::SliderCurve::Log10,
+        Curve::Custom { set, get } => parts::SliderCurve::Custom { set, get },
     }
 }
 
