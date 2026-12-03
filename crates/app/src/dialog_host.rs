@@ -2388,10 +2388,10 @@ fn ask_drawn(
 }
 
 impl Open {
-    /// Follows the main window's theme and language, for the windows that stay open while
-    /// Settings changes them (the jobs and the log window); a dialog's own context is
-    /// changed by the dialog itself, which the main window then follows, so it is left
-    /// alone.
+    /// Follows the main window's theme, mode and language, for the windows that stay open
+    /// while Settings or View › Touch Mode changes them (the jobs and the log window); a
+    /// dialog's own context is changed by the dialog itself, which the main window then
+    /// follows, so it is left alone.
     fn follow_look(&mut self) {
         if self.slot == Slot::Dialog {
             return;
@@ -2407,6 +2407,11 @@ impl Open {
                 self.window.request_redraw();
             }
             self.theme = Some(theme);
+        }
+        let mode = apertrust_ui::mode(&self.main);
+        if mode != apertrust_ui::mode(&self.ctx) {
+            apertrust_ui::set_mode(&self.ctx, mode);
+            self.window.request_redraw();
         }
         let locale = apertrust_ui::translator(&self.main).locale();
         if locale != apertrust_ui::translator(&self.ctx).locale() {
@@ -2465,8 +2470,8 @@ fn wake(proxy: &Mutex<EventLoopProxy<eframe::UserEvent>>, viewport: ViewportId) 
     let _ = proxy.send_event(repaint);
 }
 
-/// A dialog's egui context, as the main window's, `from`: its fonts, theme, language and
-/// interface scale, the registry's keys left alone as the main window leaves them, its
+/// A dialog's egui context, as the main window's, `from`: its fonts, theme, mode, language
+/// and interface scale, the registry's keys left alone as the main window leaves them, its
 /// popups the Mac's menus over its own window, and its repaints asked under `viewport`
 /// through `proxy`.
 fn context(
@@ -2476,6 +2481,7 @@ fn context(
 ) -> egui::Context {
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, (*apertrust_ui::theme(from)).clone());
+    apertrust_ui::set_mode(&ctx, apertrust_ui::mode(from));
     apertrust_ui::components::set_marker(&ctx, apertrust_ui::components::marker(from));
     apertrust_ui::set_locale(&ctx, apertrust_ui::translator(from).locale());
     ctx.options_mut(|o| {

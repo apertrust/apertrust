@@ -51,6 +51,9 @@
 //! size = [960, 466]
 //! folder = "/Users/you/Downloads"
 //!
+//! [interface]
+//! mode = "touch"
+//!
 //! [sliders]
 //! marker = "triangle"
 //!
@@ -161,7 +164,7 @@ use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, Channel, ImportWindow, Marker, MenuButtonStyle, RatingNotes,
     ScopeView, Sort, ThumbnailSize, ToolsPanelPosition,
 };
-use apertrust_ui::{Builtin, Locale};
+use apertrust_ui::{Builtin, Locale, Mode};
 
 use apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
 
@@ -183,11 +186,17 @@ pub mod registry {
 
     /// The defaults the schema marks computed, each under its setting's name.
     mod computed {
-        use apertrust_ui::{Background, Locale, Theme};
+        use apertrust_ui::{Background, Locale, Mode, Theme};
+        use eframe::egui::os::OperatingSystem;
 
         /// The system's language, the interface's until the user chooses one.
         pub fn locale() -> Locale {
             crate::system_locale()
+        }
+
+        /// The platform's mode, Touch on Android, until the user chooses one (decision 94).
+        pub fn interface_mode() -> Mode {
+            Mode::default_on(OperatingSystem::from_target_os())
         }
 
         /// The theme's width, the default theme's here; the shell takes the width of the
@@ -213,6 +222,8 @@ pub struct Settings {
     pub locale: Option<Locale>,
     /// The interface's scale, egui's zoom factor on top of the system's.
     pub scale: f32,
+    /// Standard or Touch, `interface.mode` (decision 94).
+    pub mode: Mode,
     /// The marker on the sliders' tracks and the curve's handles (decision 75).
     pub marker: Marker,
     /// How the Toolbar's menu button is drawn on Windows and Linux, `toolbar.menu_button`.
@@ -394,13 +405,15 @@ impl Import {
 impl Default for Settings {
     /// The schema's defaults. What it computes, the language and the Tools panel's width,
     /// and what is kept only once the window or the user sets it, the window's size and
-    /// place and Edit's tab, start unkept, as do the tables of sections, groups and keys.
+    /// place and Edit's tab, start unkept, as do the tables of sections, groups and keys;
+    /// the interface's mode, computed too, is the platform's.
     fn default() -> Self {
         let channels = SCOPES_CHANNELS.default();
         Settings {
             theme: THEME.default(),
             locale: None,
             scale: SCALE.default(),
+            mode: INTERFACE_MODE.default(),
             marker: SLIDERS_MARKER.default(),
             menu_button: TOOLBAR_MENU_BUTTON.default(),
             system_title_bar: WINDOW_SYSTEM_TITLE_BAR.default(),
@@ -458,6 +471,7 @@ impl Settings {
             theme: store.get(&THEME),
             locale: store.kept(&LOCALE),
             scale: store.get(&SCALE),
+            mode: store.get(&INTERFACE_MODE),
             marker: store.get(&SLIDERS_MARKER),
             menu_button: store.get(&TOOLBAR_MENU_BUTTON),
             system_title_bar: store.get(&WINDOW_SYSTEM_TITLE_BAR),
@@ -552,6 +566,9 @@ impl Settings {
         }
         if s.scale != was.scale {
             store.set(&SCALE, s.scale);
+        }
+        if s.mode != was.mode {
+            store.set(&INTERFACE_MODE, s.mode);
         }
         if s.marker != was.marker {
             store.set(&SLIDERS_MARKER, s.marker);

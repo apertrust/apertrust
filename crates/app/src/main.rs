@@ -142,7 +142,7 @@ use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
     Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, keep_keys,
 };
-use apertrust_ui::{Builtin, Locale, Theme, Translator, theme, tr, translator};
+use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
 use app::start::{in_start, opened, reveals_for, shows_start};
 use closing::{
@@ -925,6 +925,9 @@ struct Shell {
     /// next frame's input ([`actions::field_keys`], the app's `raw_input_hook`).
     field_keys: Vec<egui::Event>,
     theme: Builtin,
+    /// Standard or Touch, as `interface.mode` says, set on the context for the components
+    /// to ask (decision 94).
+    mode: Mode,
     /// The marker on the sliders' tracks and the curve's handles (decision 75).
     marker: Marker,
     /// How the Toolbar's menu button is drawn where the menus are drawn, on Windows and
@@ -1054,6 +1057,7 @@ impl Shell {
             steps: menus::Steps::default(),
             field_keys: Vec::new(),
             theme: settings.theme,
+            mode: settings.mode,
             marker: settings.marker,
             menu_button: settings.menu_button,
             system_title_bar: settings.system_title_bar,
@@ -2697,6 +2701,7 @@ fn declaration(id: &str) -> Option<&'static ToolDefinition> {
 /// would be laid out at the wrong scale.
 fn prepare(ctx: &egui::Context, shell: &Shell, scale: f32) {
     apertrust_ui::install(ctx, shell.look());
+    apertrust_ui::set_mode(ctx, shell.mode);
     apertrust_ui::components::set_marker(ctx, shell.marker);
     apertrust_ui::components::set_wheel_scrolls_panel(ctx, shell.wheel_scrolls_panel);
     apertrust_ui::components::set_rating_notes(ctx, shell.rating_notes.clone());

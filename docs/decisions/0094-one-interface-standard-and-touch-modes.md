@@ -14,12 +14,12 @@ What constrains it:
 
 ## Decision
 
-**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both, so a script sees nothing of the mode. Touch mode changes sizes, spacing and gestures, and makes three named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, Select mode with its batch bar, and every dialog inside the main window ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)). The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built; Touch mode is planned, its design on the wireframe's Tablet page, its board "Touch mode · the desktop's parts, and what replaces each" among them.
+**One interface with two modes, Standard and Touch.** The tabs, the tools and their sections, the rows, the actions registry, the selection model and the session's commands are the same in both, so a script sees nothing of the mode. Touch mode changes sizes, spacing and gestures, and makes three named layout adaptations that present the same parts: the Tools panel as a bottom sheet in portrait, Select mode with its batch bar, and every dialog inside the main window ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)). The dividing line is the input model, not the platform. Touch mode is the tablet's interface; a phone's layout is a later, separate design. Standard is built, and so are the setting and View › Touch Mode below; the rest of Touch mode is planned, its design on the wireframe's Tablet page, its board "Touch mode · the desktop's parts, and what replaces each" among them.
 
 ### The setting
 
-- **Settings › General › Interface:** Interface, a choice of Standard and Touch (`interface.mode`, planned: `standard`, `touch`, applied at once).
-- **View › Touch Mode,** checked while on, is the quick switch (`touch-mode`, planned). It sets the setting to Touch, or to Standard when Touch is on.
+- **Settings › General › Interface:** Interface, a choice of Standard and Touch (`interface.mode`: `standard`, `touch`, applied at once).
+- **View › Touch Mode,** checked while on, is the quick switch (`touch-mode`). It sets the setting to Touch, or to Standard when Touch is on.
 - **The defaults:** Standard on Windows, macOS and Linux; Touch on Android. The mode follows the setting alone, never the hardware.
 
 ### Touch mode's sizes
@@ -126,5 +126,6 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Decision 122:** Android's Font size is read through JNI in `apertrust-display`'s Android module with Touch mode, step 5.
 - **Where the engine runs** on a tablet: on the tablet's own GPU, in the app on Android ([0122](0122-apertrust-on-android.md), planned), its session in-process as on the desktop.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Planned:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, Touch's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
+- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, and the mode the components ask (`apertrust_ui::Mode`).
+- **Planned:** Touch's token values, its gestures and tooltips in the components, the touch slider popup, the bottom sheet, Select mode's toggle and batch bar, the dialogs inside the main window and the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
 - **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [pickers.md](../pickers.md#on-the-photo) the picker's Done and its long press; [cursors.md](../cursors.md#on-the-photo) the double-tap; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.

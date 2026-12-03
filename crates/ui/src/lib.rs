@@ -34,6 +34,7 @@ pub mod gallery;
 pub mod guides;
 pub mod i18n;
 pub mod icons;
+mod mode;
 pub mod overlay;
 pub mod popup;
 #[cfg(feature = "testing")]
@@ -44,6 +45,7 @@ use std::sync::Arc;
 
 pub use i18n::{Locale, Translator};
 pub use icons::{Icon, Picture};
+pub use mode::{Mode, mode, set_mode};
 pub use theme::{Background, Builtin, FontSizes, Theme, set_font_sizes, set_theme, theme};
 
 /// Prepares a context for Apertrust's interface: the fonts, `theme`, and focus rings

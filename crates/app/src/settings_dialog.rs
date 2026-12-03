@@ -623,8 +623,8 @@ impl Settings {
         asked
     }
 
-    /// Takes in `change`: its row shows it, and a theme or a language shows in this
-    /// dialog's own window at once.
+    /// Takes in `change`: its row shows it, and a theme, a language or the interface's mode
+    /// shows in this dialog's own window at once.
     fn take(&mut self, change: &Change, ctx: &egui::Context) {
         let (id, value) = change.parts();
         let Some(row) = self.rows.iter_mut().find(|row| row.id == id) else {
@@ -641,6 +641,11 @@ impl Settings {
             && let Some(locale) = chosen.and_then(Locale::from_id)
         {
             apertrust_ui::set_locale(ctx, locale);
+        }
+        if id == settings::registry::INTERFACE_MODE.id
+            && let Some(mode) = chosen.and_then(apertrust_ui::Mode::from_id)
+        {
+            apertrust_ui::set_mode(ctx, mode);
         }
     }
 

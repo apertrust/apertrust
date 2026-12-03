@@ -1025,7 +1025,7 @@ The actions registry and the default keyboard map:
 
 - the app's `Settings` (`settings.rs`) is set where it differs from the app's reading of the store, the tools' settings in it a `ToolSettings` (`settings/tool.rs`);
 - it is read before the window opens, and written a second after a change on a writer thread, which merges only what changed into the file as it is;
-- it holds the theme, the language once chosen, the scale, key overrides in a portable text form (clashing and clipboard ones refused), the workspace shown, tab names, the Tools panel's side and width, which sections and collapsible groups are open, the window's placement (restored on its monitor), whether it uses the system's title bar, and the other windows' places, each a `WindowPlace` read and written once under the keys its window keeps (`WindowKeys`): Settings' and the jobs window's position, the log window's position and size, and the Import window's size alone;
+- it holds the theme, the language once chosen, the scale, the interface's mode (`interface.mode`, computed from the platform until chosen, followed by `Shell::set_mode`, which sets it on the context, as View › Touch Mode does), key overrides in a portable text form (clashing and clipboard ones refused), the workspace shown, tab names, the Tools panel's side and width, which sections and collapsible groups are open, the window's placement (restored on its monitor), whether it uses the system's title bar, and the other windows' places, each a `WindowPlace` read and written once under the keys its window keeps (`WindowKeys`): Settings' and the jobs window's position, the log window's position and size, and the Import window's size alone;
 - a damaged file is kept as `.bak`, and a newer one is never overwritten.
 
 ### The Export tool
@@ -1094,7 +1094,9 @@ The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts
 
 ### Settings choices
 
-`settings::Choice` for its theme (`Builtin`), its language (`Locale`) and the scopes' graph, scale and channels (`Scope`, `Scale`, `Channel`). Each value has its id as settings keep it, which `id()` reads.
+`settings::Choice` for its theme (`Builtin`), its language (`Locale`), the interface's mode (`Mode`) and the scopes' graph, scale and channels (`Scope`, `Scale`, `Channel`). Each value has its id as settings keep it, which `id()` reads.
+
+**The interface's mode** (`mode.rs`, decision 94): `Mode`, `Standard` or `Touch`, `interface.mode`'s choice, `Mode::default_on` the one a platform starts in (Touch on Android, Standard elsewhere) and `Mode::toggled` the other, which View › Touch Mode switches to. `set_mode` holds it in the context, as `set_marker` the marker, and a component asks it with `mode`, Standard until one is set; none changes with it yet. Tested: the default on each platform, and the context giving the mode set.
 
 ### Tokens, themes, fonts and icons
 

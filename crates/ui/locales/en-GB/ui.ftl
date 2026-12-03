@@ -1250,6 +1250,13 @@ setting-locale-label = Language
 # "Reset to" these words.
 setting-locale-default = the system's language
 setting-scale-label = Interface size
+# The interface's mode (decision 94), Standard or Touch; its default is the platform's,
+# Touch on Android, which the changed mark's "Reset to" names.
+setting-interface-mode-label = Interface
+setting-interface-mode-help = Standard is for a mouse or a trackpad and a keyboard, Touch for a touch screen.
+setting-interface-mode-option-standard = Standard
+setting-interface-mode-option-touch = Touch
+setting-interface-mode-default = this platform's default
 setting-sliders-marker-label = Slider marker
 setting-sliders-marker-option-triangle = Triangle
 setting-sliders-marker-option-circle = Circle
@@ -1581,6 +1588,9 @@ action-section-paste-settings = Paste Settings
 action-scale-up = Larger interface
 action-scale-down = Smaller interface
 action-scale-reset = Normal interface size
+# View › Touch Mode, checked while on: the Interface setting switched between Touch and
+# Standard.
+action-touch-mode = Touch mode
 # F6 moves the focus between the Toolbar, the viewer bar, the Tools panel and the Browser.
 action-next-region = Next pane
 action-previous-region = Previous pane

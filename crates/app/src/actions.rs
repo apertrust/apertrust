@@ -229,6 +229,8 @@ impl ActionId {
     pub const SCALE_UP: ActionId = ActionId("scale-up");
     pub const SCALE_DOWN: ActionId = ActionId("scale-down");
     pub const SCALE_RESET: ActionId = ActionId("scale-reset");
+    /// View › Touch Mode: `interface.mode` switched between Touch and Standard (decision 94).
+    pub const TOUCH_MODE: ActionId = ActionId("touch-mode");
     pub const NEXT_REGION: ActionId = ActionId("next-region");
     pub const PREVIOUS_REGION: ActionId = ActionId("previous-region");
     /// The menu button's menu, where the menus are drawn (decision 39).
@@ -477,6 +479,8 @@ pub enum Intent {
     ScaleUp,
     ScaleDown,
     ScaleReset,
+    /// `interface.mode` switched between Touch and Standard, at once (decision 94).
+    TouchMode,
     NextRegion,
     PreviousRegion,
     /// The menu button's menu, opened at its top, or closed where it is open.
@@ -766,7 +770,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 25] = [
+const FACTS: [ActionId; 26] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -792,6 +796,7 @@ const FACTS: [ActionId; 25] = [
     ActionId::FULL_SCREEN,
     ActionId::TOOLBAR_LABELS,
     ActionId::GUIDES,
+    ActionId::TOUCH_MODE,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);
