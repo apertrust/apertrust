@@ -124,6 +124,10 @@ jpeg-decoder = { version = "0.3.2", default-features = false }
 # forward DCT the Independent JPEG Group's, whose licence is allowed for it
 # (decision 56); CREDITS.md acknowledges it, as the licence asks.
 jpeg-encoder = "0.7.1"
+# Musl's maths in pure Rust (MIT), the same on every platform: rotate and perspective's
+# homography and crop fit in apertrust-color, so their uniforms and the margins written
+# into an edit agree bit for bit between computers (decision 125).
+libm = "0.2.16"
 # The system's machine id, which apertrust-library's machine id hashes with the user
 # (decision 47): /var/lib/dbus/machine-id, else /etc/machine-id, on Linux, gethostuuid
 # on macOS, the registry's MachineGuid on Windows, with no `unsafe` of Apertrust's.

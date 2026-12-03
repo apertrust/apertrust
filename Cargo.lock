@@ -341,6 +341,7 @@ version = "0.0.0"
 dependencies = [
  "apertrust-engine",
  "apertrust-plugin",
+ "libm",
  "pollster",
 ]
 
