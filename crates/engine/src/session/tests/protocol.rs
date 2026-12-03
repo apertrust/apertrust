@@ -1138,6 +1138,15 @@ fn every_event() -> Vec<Event> {
             size: 256,
             image: None,
         }),
+        Event::Library(LibraryEvent::PhotoRating {
+            open: 4,
+            path: photo(),
+            rating: Rating {
+                stars: 3,
+                rejected: false,
+                labels: 0b101,
+            },
+        }),
         Event::Library(LibraryEvent::Walked {
             open: 4,
             folders: vec![WalkedFolder {
@@ -1659,7 +1668,7 @@ fn imported() -> Vec<ImportedPhoto> {
         .collect()
 }
 
-const LIBRARY_EVENT_VARIANTS: usize = 19;
+const LIBRARY_EVENT_VARIANTS: usize = 20;
 
 /// Each library event's variant; a new one takes the next index and raises the count.
 fn library_event_variant(event: &LibraryEvent) -> usize {
@@ -1683,6 +1692,7 @@ fn library_event_variant(event: &LibraryEvent) -> usize {
         LibraryEvent::Imported { .. } => 16,
         LibraryEvent::CardIn { .. } => 17,
         LibraryEvent::CardOut { .. } => 18,
+        LibraryEvent::PhotoRating { .. } => 19,
     }
 }
 

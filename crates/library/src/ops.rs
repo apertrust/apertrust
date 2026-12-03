@@ -82,8 +82,9 @@ pub enum Source {
     /// A folder, in folder mode (decision 47): its photos, not its subfolders'.
     Folder(PathBuf),
     /// Photos opened alone, together, from any folders (`docs/library.md`, One photo), in
-    /// the order opened: the collection in place of a folder's. No folder is read, so
-    /// nothing is told of them; the folder open is closed.
+    /// the order opened: the collection in place of a folder's. No folder is read, only
+    /// each one's sidecar, its rating told as it is read ([`LibraryEvent::PhotoRating`]);
+    /// the folder open is closed.
     Photos(Vec<PathBuf>),
 }
 
@@ -285,6 +286,15 @@ pub enum LibraryEvent {
         size: u32,
         image: Option<Thumbnail>,
     },
+    /// The rating of a photo opened alone, its stars, reject and colour labels, as the
+    /// session reads its sidecar once [`Source::Photos`] opens it, in that open's number,
+    /// named by its path as given: its `.apxmp`'s, else darktable's `.xmp`'s beside it,
+    /// else none, what [`LibraryEvent::Listed`] carries of a folder's photo (decision 110).
+    PhotoRating {
+        open: u64,
+        path: PathBuf,
+        rating: Rating,
+    },
     /// More folders of the tree under the folder opened, walked breadth first after the
     /// folder's own listing ([`walk`]): each with its raws counted and its subfolders
     /// named, or why it could not be read. `open` is the number of the open that made the
@@ -375,6 +385,7 @@ impl LibraryEvent {
             | LibraryEvent::Closed { open }
             | LibraryEvent::Thumbnail { open, .. }
             | LibraryEvent::PhotoThumbnail { open, .. }
+            | LibraryEvent::PhotoRating { open, .. }
             | LibraryEvent::Walked { open, .. }
             | LibraryEvent::SourceListed { open, .. }
             | LibraryEvent::SourceTaken { open, .. }
@@ -827,19 +838,18 @@ pub fn sidecar_state(path: &Path) -> EditState {
     edit_state(crate::index::read_one(path))
 }
 
-/// The edit state and the fields of `photo`, its sidecar read now, as a listing of its
-/// folder would read them: its `.apxmp`'s, else, with none, darktable's `.xmp`'s fields
-/// beside it (decision 110).
-pub fn photo_state(photo: &Path) -> (EditState, Arc<Fields>) {
+/// The edit state, the rating and the fields of `photo`, its sidecar read now, as a
+/// listing of its folder would read them: its `.apxmp`'s, else, with none, darktable's
+/// `.xmp`'s beside it (decision 110).
+pub fn photo_state(photo: &Path) -> (EditState, Rating, Arc<Fields>) {
     let sidecar = crate::index::read_one(&crate::sidecar::path_for(photo));
-    let fields = match &sidecar {
-        Sidecar::Read(edit) => Arc::clone(&edit.fields),
-        Sidecar::None => (crate::darktable::read_fields(photo).ok().flatten())
-            .map(|read| Arc::new(Fields::held(&read.fields, &read.name, 1)))
-            .unwrap_or_default(),
-        _ => Arc::default(),
+    let darktable = match &sidecar {
+        Sidecar::None => crate::darktable::read_fields(photo).ok().flatten(),
+        _ => None,
     };
-    (edit_state(sidecar), fields)
+    let darktable = darktable.as_ref().map(crate::index::darktable);
+    let (rating, fields) = crate::index::held(&sidecar, darktable.as_ref());
+    (edit_state(sidecar), rating, fields)
 }
 
 /// A photo of the index as a client sees it.

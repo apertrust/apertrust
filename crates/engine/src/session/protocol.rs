@@ -479,6 +479,10 @@ pub enum Command {
     /// alone's, asked for by its path ([`LibraryCommand::PhotoThumbnails`]), is read the
     /// same way from its own file, whatever is open, and comes as
     /// [`LibraryEvent::PhotoThumbnail`], naming the latest open or close.
+    ///
+    /// Photos opened alone are read by a job of their own with no progress, each one's
+    /// sidecar as a listing reads it, its rating coming as [`LibraryEvent::PhotoRating`]
+    /// in the open's number; the next open or close cancels it.
     Library(LibraryCommand),
     /// A command on the selection (decision 37; [`SelectionCommand`]): the photos set, one
     /// added or removed, a range, all, none, the selection inverted, the unedited photos,

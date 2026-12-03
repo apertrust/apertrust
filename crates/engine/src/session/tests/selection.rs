@@ -318,6 +318,66 @@ fn photos_opened_alone_are_the_collection() {
     remove(&a);
 }
 
+/// Photos opened alone are told each one's rating as their job reads its sidecar, in the
+/// open's number, as a listing's chunk carries a folder's photos': A's from its `.apxmp`,
+/// B's from darktable's `.xmp`, which it has alone, and none for C, which has neither.
+#[test]
+fn photos_alone_are_told_their_ratings_as_their_sidecars_are_read() {
+    use apertrust_library::clock::{Clock, MachineId};
+    use apertrust_library::fields::{self, FieldValue};
+
+    let gpu = gpu();
+    let folder = three_photos("selection-alone-ratings");
+    let (a, b, c) = (
+        folder.join("A.ARW"),
+        folder.join("B.ARW"),
+        folder.join("C.ARW"),
+    );
+    // A: four stars and rejected, the purple label, in its `.apxmp`.
+    let mut file = sidecar::Edits::new("test");
+    let copy = crate::session::fields::copy_mut(&mut file);
+    let clock = Clock::at(1, None, MachineId::UNKNOWN);
+    let set = [
+        (fields::RATING, FieldValue::Stars(4)),
+        (fields::REJECTED, FieldValue::Marked(true)),
+        (fields::COLOUR_LABELS, FieldValue::Labels(0b1_0000)),
+    ];
+    for (field, value) in set {
+        fields::set(&mut copy.fields, field, Some(value), clock);
+    }
+    copy.clocks.push(clock);
+    std::fs::write(sidecar::path_for(&a), file.to_xml()).unwrap();
+    // B: two stars and the red label, in darktable's `.xmp` alone.
+    let xmp = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description
+        xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:darktable="http://darktable.sf.net/"
+        xmp:Rating="2"><darktable:colorlabels><rdf:Seq><rdf:li>0</rdf:li></rdf:Seq>
+        </darktable:colorlabels></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    std::fs::write(apertrust_library::darktable::path_for(&b), xmp).unwrap();
+    let (session, wakes) = start_with(&gpu, &[], synthetic);
+    let open = session.send(alone(&[a.clone(), b.clone(), c.clone()]));
+    let told = |event: &Event| match event {
+        Event::Library(LibraryEvent::PhotoRating {
+            open: o,
+            path,
+            rating,
+        }) if *o == open => Some((path.clone(), *rating)),
+        _ => None,
+    };
+    let events = until(&session, &wakes, |event| {
+        told(event).is_some_and(|(path, _)| path == c)
+    });
+    let ratings: Vec<(PathBuf, Rating)> = events.iter().filter_map(told).collect();
+    let expected = [
+        (a.clone(), rated(4, true, 0b1_0000)),
+        (b, rated(2, false, 0b1)),
+        (c, Rating::default()),
+    ];
+    assert_eq!(ratings, expected);
+    drop(session);
+    remove(&a);
+}
+
 /// A photo opened alone whose sidecar's read is stuck leaves the others read: each state
 /// comes as it is read, so `Unedited` selects the unedited photo before it, the stuck one
 /// not known yet and left out.

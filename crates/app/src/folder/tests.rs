@@ -592,6 +592,48 @@ fn photos_opened_alone_are_held_together_the_first_active() {
     assert_eq!(state.photos()[0].edit, EditState::None);
 }
 
+/// Photos opened alone take each one's rating as the session read its sidecar, its
+/// `PhotoRating` in their open's number, unrated until then; one of an earlier open, or
+/// of a path not among them, changes nothing.
+#[test]
+fn photos_alone_take_their_ratings_as_their_sidecars_are_read() {
+    let absolute = |path: &str| std::path::absolute(path).unwrap();
+    let (x, y) = (absolute("/photos/a/x.ARW"), absolute("/photos/b/y.ARW"));
+    let mut state = FolderState::default();
+    state.alone(2, vec![x.clone(), y.clone()]);
+    let told = |open: u64, path: &Path, stars: u8, rejected: bool| {
+        Event::Library(LibraryEvent::PhotoRating {
+            open,
+            path: path.to_owned(),
+            rating: Rating {
+                stars,
+                rejected,
+                labels: 0b1,
+            },
+        })
+    };
+    let ratings = |state: &FolderState| -> Vec<(u8, bool, u8)> {
+        let rating = |photo: &Photo| {
+            (
+                photo.rating.stars,
+                photo.rating.rejected,
+                photo.rating.labels,
+            )
+        };
+        state.photos().iter().map(rating).collect()
+    };
+    assert_eq!(ratings(&state), [(0, false, 0), (0, false, 0)]);
+    let generation = state.generation();
+    state.apply(&told(2, &y, 3, false));
+    assert_eq!(ratings(&state), [(0, false, 0), (3, false, 1)]);
+    assert!(state.generation() > generation);
+    state.apply(&told(1, &x, 5, false));
+    state.apply(&told(2, &absolute("/photos/a/w.ARW"), 4, true));
+    assert_eq!(ratings(&state), [(0, false, 0), (3, false, 1)]);
+    state.apply(&told(2, &x, 2, true));
+    assert_eq!(ratings(&state), [(2, true, 1), (3, false, 1)]);
+}
+
 /// The thumbnail of the photo alone at `path` at 256, of 4 by 3, in the number `open`.
 fn alone_thumbnail(open: u64, path: &Path) -> Event {
     Event::Library(LibraryEvent::PhotoThumbnail {

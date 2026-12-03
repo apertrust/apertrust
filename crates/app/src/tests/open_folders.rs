@@ -18,6 +18,7 @@
 
 use super::*;
 use crate::testing::actions::registry;
+use apertrust_engine::session::Rating;
 
 /// The Browser's cells as the app builds them (`cell_thumb`), at 256 pixels, of the
 /// folder its state holds, the textures brought in line with it each frame.
@@ -96,6 +97,49 @@ fn a_photo_answered_without_a_picture_shows_no_preview() {
     harness.run();
     assert!(!cell_says(&harness, "c.ORF").contains("No preview yet"));
     assert!(cell_says(&harness, "d.ORF").starts_with("No preview yet"));
+}
+
+/// Photos opened alone show each one's rating, reject and labels as the session reads
+/// their sidecars, before any of them is active: each cell says so to screen readers as
+/// its `PhotoRating` comes, in the open's number, and the cell of one not read yet
+/// stays unrated.
+#[test]
+fn photos_opened_alone_show_their_ratings_before_they_are_active() {
+    let mut harness = bench(OperatingSystem::Nix);
+    let absolute = |path: &str| std::path::absolute(path).expect("absolute");
+    let raws = ["/trips/x.ARW", "/trips/y.ARW", "/trips/z.ARW"].map(absolute);
+    harness.state().stand.person().answer = Some(Some(raws.to_vec()));
+    harness.state_mut().shell.ask(Ask::Open);
+    harness.run();
+    assert_eq!(harness.state().mirror.folder.alone_paths(), raws);
+    let sent = harness.state().record.sent();
+    let alone = |command: &Command| {
+        matches!(
+            command,
+            Command::Library(LibraryCommand::Open(Source::Photos(_)))
+        )
+    };
+    let open = sent.iter().rposition(alone).expect("the photos told") as u64 + 1;
+    let told = |path: &PathBuf, stars: u8, rejected: bool, labels: u8| {
+        Event::Library(LibraryEvent::PhotoRating {
+            open,
+            path: path.clone(),
+            rating: Rating {
+                stars,
+                rejected,
+                labels,
+            },
+        })
+    };
+    harness.state().queue(told(&raws[1], 3, false, 0b1001));
+    harness.state().queue(told(&raws[2], 2, true, 0));
+    harness.run();
+    assert_eq!(cell_says(&harness, "x.ARW"), "No stars");
+    assert_eq!(
+        cell_says(&harness, "y.ARW"),
+        "3 stars. Colour labels: Red, Blue"
+    );
+    assert_eq!(cell_says(&harness, "z.ARW"), "Rejected");
 }
 
 /// A photo whose thumbnail has not come keeps the name's box: nothing says No preview
