@@ -56,7 +56,11 @@
 //!   log curve a key's step is a ratio of the value, rounded to the decimals shown.
 //!
 //! Dragging sends a value on every change and once more, marked done, on release, so the
-//! history can merge a drag into one step. A dragged or typed value is rounded to the
+//! history can merge a drag into one step. In Touch mode a finger drags the whole row
+//! instead (decision 94, `docs/gui.md`, Touch mode's gestures): sideways it moves the value
+//! from where it is by the finger's travel along the track, on its curve, never to the
+//! finger; a tap sets nothing, a double-tap on the track resets as a double-click does, and
+//! a drag that starts vertical scrolls the panel. A dragged or typed value is rounded to the
 //! decimals shown, as darktable rounds it to its digits; the step is what a key moves,
 //! growing with the track's span as darktable's does, and never less than the last decimal
 //! shown. Arrow keys step (Shift ten steps, Ctrl a tenth, Option on the Mac), Home and End
@@ -74,9 +78,11 @@ use std::ops::RangeInclusive;
 use egui::accesskit::{Action, ActionData};
 use egui::epaint::Mesh;
 use egui::os::OperatingSystem;
+use egui::style::ScrollAnimation;
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, Event, EventFilter, FontId, Key, Modifiers, Pos2,
-    Rangef, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align2, Color32, CornerRadius, CursorIcon, Event, EventFilter, FontId, Key, Modifiers,
+    PointerButton, Pos2, Rangef, Rect, Response, Role, Sense, Stroke, TouchPhase, Ui, UiBuilder,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::keep_keys;
@@ -87,7 +93,7 @@ use super::{
     ButtonState, IconButton, PickerAction, PickerButton, ValueField, Wheel, field_inset,
     focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
-use crate::{Icon, Theme, theme, translator};
+use crate::{Icon, Mode, Theme, theme, translator};
 
 /// Where a focused slider notes its id, so a digit typed on it starts a value and the
 /// app's digits rest ([`takes_digits`]).
@@ -503,28 +509,56 @@ impl<'a> SliderRow<'a> {
         let starts_number = |c: char| number_char(c, separator);
         let mut keyed_open = false;
 
+        // In Touch mode a finger drags the whole row, under the top line's parts, which so
+        // still take its taps (decision 94): sideways it moves the value from where it is,
+        // never to the finger; a tap changes nothing, a double-tap on the track resets, and a
+        // vertical move scrolls the panel. The track then takes no pointer of its own.
+        // A value a finger or the pointer drags the row to, the track taking the focus.
+        let mut dragged_to = |value: f64, done: bool| {
+            if value != self.value || done {
+                shown = value;
+                actions.push(SliderAction::Set { value, done });
+            }
+            ui.memory_mut(|m| {
+                if !m.has_focus(id) {
+                    m.request_focus(id);
+                }
+            });
+        };
+        let touch = self.enabled && crate::mode(ui.ctx()) == Mode::Touch;
+        // A double-tap on the track, which resets as the track's double-click does.
+        let mut double_tapped = false;
+        if touch {
+            // No focus stop and no node for screen readers: the track is both.
+            let finger = ui.interact(row, id.with("finger"), Sense::DRAG);
+            // The finger's travel moves the handle as far along the track, on its curve.
+            let moved = |from: f64, by: f32| {
+                let place = self.curve.set(fraction_of(from, low, high));
+                let x = self.curve.get(place + by / travel.span().max(1.0));
+                round(low + f64::from(x) * span).clamp(low, high)
+            };
+            if let Some((value, done)) = finger_drag(ui, &finger, self.value, moved) {
+                dragged_to(value, done);
+            }
+            // Each tap ends the row's drag; egui counts the taps as clicks wherever they land.
+            double_tapped = finger.drag_stopped()
+                && (finger.interact_pointer_pos()).is_some_and(|at| strip.contains(at))
+                && ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary));
+        }
+
         // The track: drag, click, double-click, keys, and a screen reader's actions. It is
         // added after the top line's parts, so that Tab reaches it last, as it reads; egui
         // decides what the pointer did to it as the frame begins, so that is read here.
         let pointer = ui.ctx().read_response(id);
         if self.enabled {
             if let Some(pointer) = &pointer {
-                if pointer.double_clicked() {
+                if pointer.double_clicked() || double_tapped {
                     actions.push(SliderAction::Reset);
                 } else if let Some(at) = pointer.interact_pointer_pos() {
                     let done = pointer.drag_stopped() || pointer.clicked();
                     if pointer.is_pointer_button_down_on() || done {
                         let x = self.curve.get(fraction_at(travel, at.x));
-                        let value = round(low + f64::from(x) * span).clamp(low, high);
-                        if value != self.value || done {
-                            shown = value;
-                            actions.push(SliderAction::Set { value, done });
-                        }
-                        ui.memory_mut(|m| {
-                            if !m.has_focus(id) {
-                                m.request_focus(id);
-                            }
-                        });
+                        dragged_to(round(low + f64::from(x) * span).clamp(low, high), done);
                     }
                 }
             }
@@ -845,7 +879,9 @@ impl<'a> SliderRow<'a> {
 
         // The track, last in the row's focus order. Screen readers hear the value as the
         // row writes it, with its unit, and the key that opens its field.
-        let sense = if self.enabled {
+        let sense = if touch {
+            Sense::focusable_noninteractive()
+        } else if self.enabled {
             Sense::click_and_drag()
         } else {
             Sense::hover()
@@ -1044,6 +1080,106 @@ impl<'a> SliderRow<'a> {
 enum Field {
     Clicked,
     Open,
+}
+
+/// What a finger's drag on a row in Touch mode has become, kept while it lasts: until it
+/// moves further than a tap may, it is neither.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Finger {
+    /// Moving the value from `from`, the value as the finger pressed, by the finger's
+    /// travel from `x`, where it pressed.
+    Sideways { from: f64, x: f32 },
+    /// Scrolling the panel, the value left alone.
+    Scrolling,
+}
+
+/// A finger's drag on a row in Touch mode, `finger` the row's response, `value` the row's
+/// value now: the value it moves to and whether the drag has ended, `moved` making it from
+/// the value the finger pressed on and how far it has gone sideways. Its first move further
+/// than a tap may decides it: more sideways than vertical moves the value, otherwise it
+/// scrolls the panel the row is in up and down, by the finger's whole travel, and sets
+/// nothing. A tap sets nothing either.
+///
+/// A touch the system cancels, as Android's back swipe does, ends the drag as a lifted
+/// finger does, keeping the value it reached, `value`, sent done (decision 122): egui-winit
+/// makes it no release, only the pointer gone, so egui would hold the drag until the next
+/// touch. Where the app has given egui that release already, as its Android hook does, the
+/// drag has stopped and ends as a lift; either way it is sent done once.
+fn finger_drag(
+    ui: &Ui,
+    finger: &Response,
+    value: f64,
+    moved: impl Fn(f64, f32) -> f64,
+) -> Option<(f64, bool)> {
+    let id = finger.id;
+    let held = ui.data(|d| d.get_temp::<Finger>(id));
+    let cancelled = ui.input(|i| {
+        (i.events.iter()).any(|e| {
+            matches!(
+                e,
+                Event::Touch {
+                    phase: TouchPhase::Cancel,
+                    ..
+                }
+            )
+        })
+    });
+    if cancelled && finger.dragged() {
+        ui.data_mut(|d| d.remove::<Finger>(id));
+        ui.ctx().stop_dragging();
+        return match held {
+            Some(Finger::Sideways { .. }) => Some((value, true)),
+            Some(Finger::Scrolling) | None => None,
+        };
+    }
+    if !finger.dragged() {
+        ui.data_mut(|d| d.remove::<Finger>(id));
+        return match (held, finger.interact_pointer_pos()) {
+            (Some(Finger::Sideways { from, x }), Some(at)) if finger.drag_stopped() => {
+                Some((moved(from, at.x - x), true))
+            }
+            _ => None,
+        };
+    }
+    // Up and down alone: the panel scrolls no other way, and what it leaves would scroll the
+    // next area drawn that does, the Browser's row. At once, as the finger moves.
+    let scroll =
+        |by: Vec2| ui.scroll_with_delta_animation(vec2(0.0, by.y), ScrollAnimation::none());
+    let held = match held {
+        Some(held) => {
+            if held == Finger::Scrolling {
+                scroll(finger.drag_delta());
+            }
+            held
+        }
+        None => {
+            let slop = ui.ctx().options(|o| o.input_options.max_click_dist);
+            let (origin, total) =
+                ui.input(|i| (i.pointer.press_origin(), i.pointer.total_drag_delta()));
+            let (origin, total) = (origin?, total?);
+            if total.length() <= slop {
+                return None;
+            }
+            let held = if total.x.abs() > total.y.abs() {
+                Finger::Sideways {
+                    from: value,
+                    x: origin.x,
+                }
+            } else {
+                scroll(total);
+                Finger::Scrolling
+            };
+            ui.data_mut(|d| d.insert_temp(id, held));
+            held
+        }
+    };
+    match held {
+        Finger::Sideways { from, x } => {
+            let at = finger.interact_pointer_pos()?;
+            Some((moved(from, at.x - x), false))
+        }
+        Finger::Scrolling => None,
+    }
 }
 
 /// The key that opens the value field on the focused track, as screen readers are told it
