@@ -18,7 +18,8 @@
 //! In a bar each option is as wide as the widest; in a tool the options share the full
 //! width of one row, with no label (`docs/gui.md`, How the rows are laid out): a segmented
 //! choice only ever switches a mode, which its options say, and screen readers hear its
-//! name.
+//! name. There each option is at least a target high ([`crate::theme::Sizes::target_of`]),
+//! its plate drawn in the middle of a row as high.
 //!
 //! An option can be drawn disabled with its reason as its tooltip, as Exposure's Automatic
 //! on an image that is not a raw (decision 88): dimmed, it takes no click and no focus,
@@ -117,9 +118,17 @@ impl<'a> Segmented<'a> {
             .collect();
         let count = self.options.len() as f32;
         let height = t.sizes.control - 2.0;
+        // In a tool each option is a target high at least, centred on its plate, in a row
+        // that holds it; in a bar it is its plate.
+        let reach = if self.full_width {
+            t.sizes.target_of(height)
+        } else {
+            height
+        };
         let (outer, group) = if self.full_width {
+            let high = t.sizes.target_of(t.sizes.row);
             let (row, group) =
-                ui.allocate_exact_size(vec2(ui.available_width(), t.sizes.row), Sense::hover());
+                ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
             let outer = Rect::from_center_size(row.center(), vec2(row.width(), height + 2.0 * pad));
             (outer, group)
         } else {
@@ -149,7 +158,8 @@ impl<'a> Segmented<'a> {
             } else {
                 Sense::hover()
             };
-            let response = ui.interact(rect, group_id.with(i), sense);
+            let target = Rect::from_center_size(rect.center(), vec2(rect.width(), reach));
+            let response = ui.interact(target, group_id.with(i), sense);
             let on = i == self.selected;
             if on {
                 ui.painter()

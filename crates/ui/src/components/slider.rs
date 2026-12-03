@@ -787,7 +787,7 @@ impl<'a> SliderRow<'a> {
             }
         } else if let Some(quad) = self.quad {
             let pressed = IconButton::new(quad.icon, quad.name)
-                .size(t.sizes.field)
+                .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
                 .enabled(self.enabled)
                 .show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)))
@@ -799,9 +799,13 @@ impl<'a> SliderRow<'a> {
         // The value: the field while it is open, a focus stop only then; at rest text,
         // which a click opens, no focus stop, since the track tells screen readers the
         // value as it reads.
+        // The field a field high, in the middle of the top line, where the value at rest is;
+        // its hover band the same.
+        let above = (places.value.height() - t.sizes.field) / 2.0;
+        let field_rect = places.value.shrink2(vec2(0.0, above));
         let value = if open {
-            let (response, typed) =
-                field.show(&mut ui.new_child(UiBuilder::new().max_rect(places.value)));
+            let inside = UiBuilder::new().max_rect(field_rect);
+            let (response, typed) = field.show(&mut ui.new_child(inside));
             if let Some(value) = typed {
                 shown = value;
                 actions.push(SliderAction::Set { value, done: true });
@@ -908,7 +912,7 @@ impl<'a> SliderRow<'a> {
             // sits, so nothing moves as the field opens.
             if let Some(value) = &value {
                 if self.enabled && value.hovered() {
-                    painter.rect_filled(places.value, t.shape.radius_small, t.colors.hover);
+                    painter.rect_filled(field_rect, t.shape.radius_small, t.colors.hover);
                 }
                 let end = pos2(
                     places.value.right() - field_inset(&t),
@@ -1070,11 +1074,6 @@ fn written(
     }
 }
 
-/// How far the track's line starts under its 16-point strip's top, as the wireframe draws
-/// it (`docs/gui.md`, How the rows are laid out): the marker, 5.5 points each way of the
-/// line's middle with its outline, then stays inside the strip.
-const TRACK_TOP: f32 = 6.0;
-
 /// The fraction of the track's span, from `low` to `high`, that `value` lies at, held to
 /// its ends.
 fn fraction_of(value: f64, low: f64, high: f64) -> f32 {
@@ -1103,10 +1102,10 @@ fn fraction_at(travel: Rangef, x: f32) -> f32 {
     ((x - travel.min) / travel.span()).clamp(0.0, 1.0)
 }
 
-/// Where the row's parts go, from the theme's sizes. The top line, a field high, holds
-/// the label and its marker at the start and the quad and the value at the end; under it
-/// the track's strip runs the row's full width, with `spacing.xxs` under it, and what the
-/// row has left is over the top line.
+/// Where the row's parts go, from the theme's sizes. The top line, a field high and at
+/// least a target, holds the label and its marker at the start and the quad and the value
+/// at the end; under it the track's strip runs the row's full width, with `spacing.xxs`
+/// under it, and what the row has left is over the top line.
 struct Places {
     label: Rect,
     marker: Rect,
@@ -1127,14 +1126,17 @@ impl Places {
         let gap = t.spacing.xs;
         let s = &t.sizes;
         let track = Places::strip(row, t);
-        let line = Rect::from_x_y_ranges(
-            row.x_range(),
-            track.top() + TRACK_TOP..=track.top() + TRACK_TOP + t.shape.track,
-        );
-        let top = Rect::from_x_y_ranges(row.x_range(), track.top() - s.field..=track.top());
+        // The line in the strip's middle, 6 points under its top in a 16-point strip, as the
+        // wireframe draws it (`docs/gui.md`, How the rows are laid out): the marker, 5.5
+        // points each way of the line's middle with its outline, then stays inside it.
+        let line_top = track.top() + (track.height() - t.shape.track) / 2.0;
+        let line = Rect::from_x_y_ranges(row.x_range(), line_top..=line_top + t.shape.track);
+        // The top line and the quad, a field high and at least a target.
+        let side = s.target_of(s.field);
+        let top = Rect::from_x_y_ranges(row.x_range(), track.top() - side..=track.top());
         let value = Rect::from_x_y_ranges(top.right() - value..=top.right(), top.y_range());
         let quad_rect = Rect::from_x_y_ranges(
-            value.left() - gap - s.field..=value.left() - gap,
+            value.left() - gap - side..=value.left() - gap,
             top.y_range(),
         );
         let end = if quad { quad_rect.left() } else { value.left() } - gap;

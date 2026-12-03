@@ -208,6 +208,32 @@ fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
     }
 }
 
+/// Decision 94: in Touch mode a line of pickers leaves its 44-point buttons their room, so
+/// Colour calibration's CAT tab, whose illuminant's swatch fills its line up to its picker,
+/// is laid inside the Tools panel: nothing past the panel's end, and the Viewer ending
+/// where the panel starts, never over it.
+#[test]
+fn in_touch_mode_a_line_of_pickers_stays_inside_the_tools_panel() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    harness.state_mut().shell.reveal("channelmixerrgb");
+    harness.run();
+    let panel = harness
+        .get_by_role_and_label(Role::TabList, "Tools panel tabs")
+        .rect();
+    let picker = harness
+        .get_by_role_and_label(Role::Button, "Illuminant from an image area")
+        .rect();
+    let viewer = harness
+        .get_by_role_and_label(Role::Toolbar, "Viewer bar")
+        .rect();
+    assert!(picker.right() <= panel.right(), "{picker:?} in {panel:?}");
+    assert!(viewer.right() <= panel.left(), "{viewer:?} over {panel:?}");
+}
+
 /// Decision 94: in Touch mode Toolbar Labels rests, for its keys, and the toolbar menu's
 /// item and View › Panels' are drawn disabled saying why, and the tab bar's Show tab names is drawn disabled saying why, so
 /// neither setting changes from where the frame offers it.

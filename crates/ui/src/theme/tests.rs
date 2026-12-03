@@ -447,14 +447,14 @@ fn a_slider_row_too_short_for_its_parts_is_named_with_them() {
     let issue = Issue::TooSmall {
         token: "sizes.slider_row",
         size: 35.0,
-        parts: "sizes.field + sizes.track_strip + spacing.xxs",
+        parts: "sizes.field (sizes.target where larger) + sizes.track_strip + spacing.xxs",
         minimum: 36.0,
     };
     assert_eq!(theme.check(), vec![issue.clone()]);
     assert_eq!(
         issue.to_string(),
-        "sizes.slider_row is 35 points, less than sizes.field + sizes.track_strip + \
-         spacing.xxs (36 points), which it holds"
+        "sizes.slider_row is 35 points, less than sizes.field (sizes.target where larger) + \
+         sizes.track_strip + spacing.xxs (36 points), which it holds"
     );
     // Exactly the parts' height is enough, with no padding above; the built-in themes
     // leave a point there.

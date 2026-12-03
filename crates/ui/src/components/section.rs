@@ -396,18 +396,19 @@ impl<'a> Section<'a> {
         let mut rows = None;
 
         // The buttons, at the header's end, each `sizes.section_button` wide round its icon
-        // and a control high, `spacing.section_button_gap` apart. The last one's ink, not its
-        // box, ends where the rows do (`body_margin`, 12 points): it is ⋯ on every header,
-        // Lucide's ellipsis, whose last dot ends 4 of its 24 units inside the icon's box,
-        // less half the line drawn round it (`icons::STROKE`, 1.25 points), so 1.7 points
-        // inside at 14 and the header's end inset 10.3. Their width is worked out before
-        // anything is made, so the header is made from its start to its end, the order Tab
-        // and screen readers go through it in: the slot, the toggle, then the buttons left
-        // to right.
+        // and a control high, at least a target each way (`header_button`), and
+        // `spacing.section_button_gap` apart. The last one's ink, not its box, ends where
+        // the rows do (`body_margin`, 12 points): it is ⋯ on every header, Lucide's
+        // ellipsis, whose last dot ends 4 of its 24 units inside the icon's box, less half
+        // the line drawn round it (`icons::STROKE`, 1.25 points), so 1.7 points inside at
+        // 14 and the header's end inset 10.3; a target wider than that ends at the header's
+        // end. Their width is worked out before anything is made, so the header is made
+        // from its start to its end, the order Tab and screen readers go through it in: the
+        // slot, the toggle, then the buttons left to right.
         let icon = Icon::Options.size();
-        let ink = (t.sizes.section_button - icon) / 2.0 + 4.0 / 24.0 * icon - STROKE / 2.0;
-        let end = Section::body_margin(&t) - ink;
-        let narrow = t.sizes.section_button;
+        let narrow = t.sizes.target_of(t.sizes.section_button);
+        let ink = (narrow - icon) / 2.0 + 4.0 / 24.0 * icon - STROKE / 2.0;
+        let end = (Section::body_margin(&t) - ink).max(0.0);
         let gap = t.spacing.section_button_gap;
         let count: u8 = if self.edits {
             3
@@ -510,8 +511,7 @@ impl<'a> Section<'a> {
                 ui.spacing_mut().item_spacing.x = gap;
                 let name = say("section-options");
                 if self.edits {
-                    if IconButton::new(Icon::Reset, &say("section-reset"))
-                        .width(narrow)
+                    if header_button(Icon::Reset, &say("section-reset"), &t)
                         .enabled(self.reset)
                         .show(ui)
                         .clicked()
@@ -519,8 +519,7 @@ impl<'a> Section<'a> {
                         pressed.push(SectionAction::Reset);
                     }
                     let presets_name = say("section-presets");
-                    let presets = IconButton::new(Icon::Presets, &presets_name)
-                        .width(narrow)
+                    let presets = header_button(Icon::Presets, &presets_name, &t)
                         .enabled(self.presets)
                         .show(ui);
                     match presets_menu {
@@ -534,8 +533,7 @@ impl<'a> Section<'a> {
                     match menu {
                         // The tool's own items, where it has any.
                         Some(entries) => {
-                            let options = IconButton::new(Icon::Options, &name)
-                                .width(narrow)
+                            let options = header_button(Icon::Options, &name, &t)
                                 .enabled(self.options)
                                 .show(ui);
                             options_id = Some(options.id);
@@ -544,8 +542,7 @@ impl<'a> Section<'a> {
                         // Drawn disabled while it holds nothing.
                         None => {
                             let none = tr.text("section-options-none");
-                            IconButton::new(Icon::Options, &name)
-                                .width(narrow)
+                            header_button(Icon::Options, &name, &t)
                                 .tip(&none)
                                 .enabled(false)
                                 .show(ui);
@@ -553,8 +550,7 @@ impl<'a> Section<'a> {
                     }
                 } else {
                     if let Some(reset) = self.utility_reset
-                        && IconButton::new(Icon::Reset, reset)
-                            .width(narrow)
+                        && header_button(Icon::Reset, reset, &t)
                             .enabled(self.reset)
                             .show(ui)
                             .clicked()
@@ -566,9 +562,8 @@ impl<'a> Section<'a> {
                         rows = rows_shown(ui, name, rows_menu);
                     }
                     if let Some(name) = self.utility_presets {
-                        let mut presets = IconButton::new(Icon::Presets, name)
-                            .width(narrow)
-                            .enabled(self.presets);
+                        let mut presets =
+                            header_button(Icon::Presets, name, &t).enabled(self.presets);
                         if let Some(why) = self.presets_later.filter(|_| !self.presets) {
                             presets = presets.tip(why);
                         }
@@ -582,8 +577,7 @@ impl<'a> Section<'a> {
                             None => {}
                         }
                     }
-                    let options = IconButton::new(Icon::Options, &name)
-                        .width(narrow)
+                    let options = header_button(Icon::Options, &name, &t)
                         .enabled(self.options)
                         .show(ui);
                     options_id = Some(options.id);
@@ -847,6 +841,15 @@ impl<'a> Section<'a> {
     }
 }
 
+/// A header's button for `icon`, `name`: `sizes.section_button` wide round its icon and a
+/// control high, and at least a target each way.
+fn header_button<'a>(icon: Icon, name: &'a str, t: &crate::Theme) -> IconButton<'a> {
+    let s = &t.sizes;
+    IconButton::new(icon, name)
+        .width(s.target_of(s.section_button))
+        .size(s.target_of(s.control))
+}
+
 /// A utility's ＋, `name`, opening `entries` as a pull-down, and the item chosen in it this
 /// frame. Drawn here, a choice opens it again at the submenu it was chosen in, the next
 /// frame, from the entries that frame gives, so a row shown or hidden is checked or not as
@@ -854,8 +857,7 @@ impl<'a> Section<'a> {
 /// closes on a choice, as any native menu does.
 fn rows_shown(ui: &mut Ui, name: &str, entries: Option<Vec<Entry>>) -> Option<String> {
     let t = theme(ui.ctx());
-    let button = IconButton::new(Icon::Plus, name)
-        .width(t.sizes.section_button)
+    let button = header_button(Icon::Plus, name, &t)
         .enabled(entries.is_some())
         .show(ui);
     let entries = entries?;

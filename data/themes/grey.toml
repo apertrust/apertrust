@@ -112,6 +112,7 @@ menu_line = 26.0
 panel_line = 24.0
 control = 22.0
 field = 18.0
+target = 0.0
 icon = 14.0
 icon_large = 16.0
 section_header = 30.0

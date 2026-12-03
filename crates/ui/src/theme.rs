@@ -491,6 +491,12 @@ pub struct Sizes {
     /// The height of a tool row's parts: the value field, the row's own buttons (Auto,
     /// the picker), the kept marker and a dropdown row's box.
     pub field: f32,
+    /// The least side of a target in the Tools panel ([`Sizes::target_of`]): a row's end
+    /// items, a choice's kept marker, a segmented choice's options, a slider's top line, a
+    /// section header's buttons, the tab bar's » and ⋮ and a tool's own buttons, each no
+    /// smaller: an icon keeps its size, a text button's plate grows to the target's height.
+    /// None in Standard, 0; 44 in Touch mode (decision 94).
+    pub target: f32,
     pub icon: f32,
     pub icon_large: f32,
     /// A section's header, whose title and buttons are centred in it; the whole height is
@@ -1169,15 +1175,16 @@ impl Theme {
             });
         }
         // The slider row is built upwards from its bottom: its padding under the track, the
-        // track's strip, then the top line, a field high. What is left is its padding above,
-        // which a shorter row would make negative, pushing the top line out of it.
+        // track's strip, then the top line, a field high and at least a target. What is left
+        // is its padding above, which a shorter row would make negative, pushing the top
+        // line out of it.
         let s = &self.sizes;
-        let minimum = s.field + s.track_strip + self.spacing.xxs;
+        let minimum = s.target_of(s.field) + s.track_strip + self.spacing.xxs;
         if s.slider_row < minimum {
             issues.push(Issue::TooSmall {
                 token: "sizes.slider_row",
                 size: s.slider_row,
-                parts: "sizes.field + sizes.track_strip + spacing.xxs",
+                parts: "sizes.field (sizes.target where larger) + sizes.track_strip + spacing.xxs",
                 minimum,
             });
         }
@@ -1449,6 +1456,13 @@ impl Theme {
 }
 
 impl Sizes {
+    /// A target `side` points across, or [`target`](Self::target)'s where that is more:
+    /// what a part of the Tools panel a finger presses takes. An icon is drawn at its own
+    /// size in it; a text button's plate fills it.
+    pub fn target_of(&self, side: f32) -> f32 {
+        side.max(self.target)
+    }
+
     /// These sizes with Touch mode's in place of those it names.
     fn touch(&self) -> Sizes {
         let mut sizes = toml::Table::try_from(self).expect("sizes are numbers");

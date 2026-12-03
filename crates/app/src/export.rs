@@ -1402,7 +1402,7 @@ impl Export {
         let given = self.path_given();
         // As high as the field and centred on its line, a square beside it.
         let folder = IconButton::new(Icon::ChooseFolder, &choose)
-            .size(t.sizes.field)
+            .size(t.sizes.target_of(t.sizes.field))
             .enabled(!given);
         let mut chosen = false;
         // The field's width is the row's less the button and the gap, never the text's. The

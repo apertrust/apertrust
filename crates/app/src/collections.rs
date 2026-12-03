@@ -434,6 +434,9 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
         ui.spacing_mut().item_spacing.x = t.spacing.xs;
         let plus_name = words.text("collections-plus");
         let plus = IconButton::new(Icon::Plus, &plus_name);
+        // Its icon's side, and at least a target.
+        let side = t.sizes.target_of(plus.side(ui));
+        let plus = plus.size(side);
         let plus_side = plus.side(ui);
         // Import… after ＋, a default text button, unless it would leave the box under
         // IMPORT_FOLDS_UNDER: then it is ＋'s first item.
@@ -441,7 +444,7 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
         let why_not = words.text("action-import-modal");
         // The Toolbar's dot and words while a card with new photos is in (decision 85).
         let mut import = Button::new(&import_words)
-            .height(t.sizes.control)
+            .height(t.sizes.target_of(t.sizes.control))
             .enabled(collections.import)
             .dot(collections.card.is_some());
         if !collections.import {

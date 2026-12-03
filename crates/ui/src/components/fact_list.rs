@@ -263,9 +263,11 @@ impl Row<'_> {
             value_right = at.left() - t.spacing.xs;
             let button = ui
                 .scope_builder(UiBuilder::new().max_rect(at), |ui| {
-                    let mut button = IconButton::new(end.icon, end.name)
-                        .width(size)
-                        .enabled(end.enabled && fact.enabled);
+                    let button = IconButton::new(end.icon, end.name);
+                    // Its icon's side high, and at least a target.
+                    let high = t.sizes.target_of(button.side(ui));
+                    let mut button =
+                        (button.size(high).width(size)).enabled(end.enabled && fact.enabled);
                     if let Some(tip) = end.tip {
                         button = button.tip(tip);
                     }

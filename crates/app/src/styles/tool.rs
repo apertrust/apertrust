@@ -582,7 +582,7 @@ impl StylesTool<'_> {
         }
         if !self.kept.find.is_empty() {
             let rect = field.response.rect;
-            let side = t.sizes.icon + t.spacing.xs;
+            let side = t.sizes.target_of(t.sizes.icon + t.spacing.xs);
             let at = Rect::from_center_size(
                 egui::pos2(rect.right() - side / 2.0 - t.spacing.xxs, rect.center().y),
                 vec2(side, side),

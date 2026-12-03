@@ -99,7 +99,7 @@ impl<'a> ButtonsRow<'a> {
                 action = Some(ButtonsAction::Reset);
             }
             // At the row's end, left to right, so readers and Tab meet them in order.
-            let side = t.sizes.control;
+            let side = t.sizes.target_of(t.sizes.control);
             let count = self.buttons.len() as f32;
             let width = count * side + (count - 1.0).max(0.0) * ui.spacing().item_spacing.x;
             ui.add_space((ui.available_width() - width).max(0.0));
