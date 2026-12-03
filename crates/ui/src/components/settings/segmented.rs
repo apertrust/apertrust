@@ -19,10 +19,13 @@
 //! width. The chosen one is filled `button` in `text_strong`, the others in
 //! `text_secondary`, with no plate under the pointer. To screen readers a radio group named by
 //! the row's label, each option a radio button.
+//!
+//! In the high-contrast theme, where `button` and the well are both black, the chosen one is
+//! outlined with `button_edge`.
 
 use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
-use super::super::plate::undimmed_painter;
+use super::super::plate::{paint_chosen_edge, undimmed_painter};
 use super::{body, dimmed, paint_well, ring};
 use crate::theme;
 
@@ -76,6 +79,7 @@ impl<'a> Segmented<'a> {
             let on = self.selected == Some(i);
             if on {
                 painter.rect_filled(rect, t.shape.radius_small, t.colors.button);
+                paint_chosen_edge(&painter, rect, t.shape.radius_small, &t);
             }
             let colour = dimmed(
                 &t,

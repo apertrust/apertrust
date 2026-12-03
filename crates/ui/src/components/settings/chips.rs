@@ -21,10 +21,13 @@
 //! pointer too. A chip's words are cut at their end where the well cannot hold them, whole
 //! in its tooltip. A click or Space turns one on or off. To screen readers the well is a
 //! group named by the row's label, each chip a toggle button with its state.
+//!
+//! In the high-contrast theme, where an on chip and the well are both black, an on chip is
+//! outlined with `button_edge`.
 
 use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
-use super::super::plate::undimmed_painter;
+use super::super::plate::{paint_chosen_edge, undimmed_painter};
 use super::super::truncated;
 use super::{body, dimmed, paint_well, ring};
 use crate::theme;
@@ -101,6 +104,7 @@ impl<'a> Chips<'a> {
             let on = self.on.get(i).copied().unwrap_or(false);
             if on {
                 painter.rect_filled(rect, t.shape.radius_small, t.colors.button);
+                paint_chosen_edge(&painter, rect, t.shape.radius_small, &t);
             }
             let colour = dimmed(
                 &t,

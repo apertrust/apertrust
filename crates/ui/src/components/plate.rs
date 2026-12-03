@@ -110,6 +110,20 @@ pub(crate) fn allocate(ui: &mut Ui, size: Vec2, enabled: bool) -> (Rect, Respons
     .inner
 }
 
+/// A hairline of `button_edge` round `rect`, in a theme whose plates have one, the
+/// high-contrast theme, where the chosen option of a segmented choice is as black as its
+/// track; nothing in the others, whose `button_edge` is transparent.
+pub(crate) fn paint_chosen_edge(painter: &Painter, rect: Rect, radius: f32, t: &Theme) {
+    if t.colors.button_edge.a() > 0 {
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new(t.shape.hairline, t.colors.button_edge),
+            StrokeKind::Inside,
+        );
+    }
+}
+
 /// `ui`'s painter at the strength its own fades give it, but a disabled parent's: egui fades
 /// everything in a disabled `Ui` by `disabled_alpha`, and these controls dim by their tokens
 /// instead, so a disabled one looks the same whether it or its parent is disabled.
