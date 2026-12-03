@@ -331,7 +331,7 @@ impl Engine {
         // Zoomed past Fit, nothing until the view is back at Fit or the photo leaves: the
         // detail and its whole-image rounds hold most of the budget, and the fitted pipeline,
         // tiled beside them, lends the still no full-resolution image, so the still makes
-        // its own, 2.5 GB on a 61 MP photo, which the budget never counted. Past Fit as the
+        // its own, 2.5 GB on a 61 MP photo, which only a measured ceiling counts. Past Fit as the
         // detail renders it, so a factor below Fit is Fit.
         let zoomed = open.viewport.detail.is_some()
             && (self.size).is_some_and(|bounds| {
@@ -439,6 +439,31 @@ impl Engine {
             }
         }
         self.start_thumbnail(path, hash);
+    }
+
+    /// The most a still of `open` may make of its own: the budget, and where the GPU's
+    /// free memory was measured, no more than the ceiling leaves beside the live pipelines
+    /// as made, the detail's but the fitted image it reads in place and with its display
+    /// pair (decision 117). Where the fitted pipeline is tiled, the still makes its own
+    /// full-resolution raw stage, 2.5 GB on a 61 MP photo, which the ceiling keeps within
+    /// the GPU's free memory beside them.
+    fn still_budget(&self, open: &Open) -> u64 {
+        let Some(ceiling) = self.view.ceiling else {
+            return self.limits.budget;
+        };
+        let fitted = open.viewport.pipeline.as_ref();
+        let source = fitted.and_then(Pipeline::detail_source);
+        let detail = open.viewport.detail.as_ref().map_or(0, |detail| {
+            let display = 2 * detail.pipeline.output().desc().buffer_size();
+            // The fitted image it reads in place, but not one an edit at Fit has moved the
+            // fitted pipeline's away from, which the detail then holds alone.
+            let shared = (source.as_ref())
+                .filter(|(source, _)| detail.pipeline.reads(source))
+                .map_or(0, |(source, _)| source.buffer().size());
+            detail.pipeline.bytes() - shared + display
+        });
+        let held = fitted.map_or(0, Pipeline::bytes) + detail;
+        ceiling.saturating_sub(held).min(self.limits.budget)
     }
 
     /// Whether `instances`, bound from `open`'s edit, render as a photo with no edit does:
@@ -621,6 +646,7 @@ impl Engine {
             phase_one: open.raw.phase_one,
         };
         let stamp = open.raw.stamp;
+        let budget = self.still_budget(open);
         let state = &mut self.thumbnails.rendered;
         let retry = Instant::now() + RETRY_AFTER;
         // None after a failed render: tried again later, never every turn.
@@ -632,10 +658,17 @@ impl Engine {
         {
             state.stills += 1;
         }
-        let prepared = pollster::block_on(pipeline.still(&self.gpu, plan, self.limits.budget));
+        let prepared = pollster::block_on(pipeline.still(&self.gpu, plan, budget));
         let still = match prepared {
             Ok(still) => Some(still),
-            Err(StillError::Refused(why)) => {
+            // Past what the ceiling leaves beside the live pipelines, which give memory back
+            // as the detail goes or the photo leaves: tried again later, never marked done.
+            Err(error @ StillError::PastBudget { .. }) if budget < self.limits.budget => {
+                tracing::debug!(target: "pipe", "no thumbnail of {photo} yet: {error}");
+                state.not_before.insert(path, (hash, retry));
+                return;
+            }
+            Err(why @ (StillError::Refused(_) | StillError::PastBudget { .. })) => {
                 tracing::warn!(target: "pipe", "no thumbnail of {photo}: {why}");
                 // A photo with no edit gets its embedded picture in place of a render left
                 // from before.

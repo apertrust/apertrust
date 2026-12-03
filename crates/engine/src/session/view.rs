@@ -35,8 +35,8 @@ pub(super) struct State {
     pub(super) zoom: View,
     /// `viewer.anticipate_move`: the zoomed view's margin.
     pub(super) anticipate_move: f64,
-    /// The most GPU memory both pipelines and a zoomed round take together, measured from
-    /// the GPU (decision 117; [`ViewOptions::ceiling`]).
+    /// The most GPU memory both pipelines and a zoomed round, or a still, take together,
+    /// measured from the GPU (decision 117; [`ViewOptions::ceiling`]).
     ///
     /// [`ViewOptions::ceiling`]: super::ViewOptions::ceiling
     pub(super) ceiling: Option<u64>,

@@ -128,9 +128,17 @@ impl Sources {
 #[derive(Debug, Error)]
 pub(crate) enum StillError {
     /// It never can be for this plan and live pipe: no cache point holds the edit's raw
-    /// stage, a binding or a buffer is too large, or its own buffers are past the budget.
+    /// stage, or a binding or a buffer is too large for the GPU.
     #[error("{0}")]
     Refused(String),
+    /// Its own buffers, `bytes`, are past the `budget` it was given, which the live
+    /// pipelines' memory may leave larger later.
+    #[error(
+        "its buffers take {:.1} MiB, over the budget's {:.1}",
+        *.bytes as f64 / 1048576.0,
+        *.budget as f64 / 1048576.0
+    )]
+    PastBudget { bytes: u64, budget: u64 },
     /// Compiling a kernel failed, which may not happen again.
     #[error(transparent)]
     Compute(#[from] ComputeError),
@@ -280,11 +288,7 @@ impl Pipeline {
                 .sum::<u64>();
         let mib = |bytes: u64| bytes as f64 / 1048576.0;
         if bytes > budget {
-            return Err(StillError::Refused(format!(
-                "its buffers take {:.1} MiB, over the budget's {:.1}",
-                mib(bytes),
-                mib(budget)
-            )));
+            return Err(StillError::PastBudget { bytes, budget });
         }
         tracing::debug!(
             target: "memory",
