@@ -87,7 +87,8 @@ fn migrate(table: &mut Table, version: i64, migrations: &[Migration]) {
 /// the file again and changes only the settings that changed since the last write, a
 /// table's entries one by one, so a value this build cannot read, a key it does not know
 /// and what another running Apertrust or a person changed meanwhile all stay; two that
-/// change one setting leave the later's. A file damaged since the last write is set aside
+/// change one setting leave the later's; settings that mean something only together are
+/// declared a [`group`](Store::group) and written whole. A file damaged since the last write is set aside
 /// and written as that write left it. [`FileStorage`](super::FileStorage) writes a
 /// temporary file of its own with the file's permissions, syncs it and renames it into
 /// place, following a symbolic link. A write that fails is tried again with the next
@@ -110,6 +111,8 @@ pub struct Store {
     location: Option<String>,
     /// What reading could not use, and why.
     warnings: Vec<String>,
+    /// Groups of settings written whole ([`group`](Store::group)), each by its ids.
+    groups: Vec<Vec<&'static str>>,
     /// Whether a value changed since the last [`poll`](Store::poll).
     dirty: bool,
     /// Since when the values have changed unwritten.
@@ -149,6 +152,7 @@ impl Store {
             entries: loaded.entries,
             location: Some(location),
             warnings: loaded.warnings,
+            groups: Vec::new(),
             dirty: false,
             changed: None,
             writer,
@@ -175,6 +179,7 @@ impl Store {
             entries: loaded.entries,
             location: Some(location),
             warnings: loaded.warnings,
+            groups: Vec::new(),
             dirty: false,
             changed: None,
             writer: None,
@@ -188,6 +193,7 @@ impl Store {
             entries: entries(registry, |_| None),
             location: None,
             warnings: Vec::new(),
+            groups: Vec::new(),
             dirty: false,
             changed: None,
             writer: None,
@@ -352,6 +358,30 @@ impl Store {
             .is_some_and(|value| self.set_value(setting, &value))
     }
 
+    /// Declares `settings` a group written whole: once any of them has changed, the next
+    /// write hands every one of them to the writer, changed or not, and the merge sets all
+    /// of them in the file as this store holds them, so two Apertrusts that change
+    /// different halves of a group leave the file one's whole group, never half of each
+    /// (a reference's two settings, decision 88). A setting `--conf` gives is never
+    /// written, so left out of its group's write. Declaring a group again changes nothing.
+    ///
+    /// Each must be one of the store's settings and a plain value: a table's entries are
+    /// merged one by one, so a table is no member of a group.
+    pub fn group(&mut self, settings: &[&'static dyn Declared]) {
+        let ids: Vec<&'static str> = settings.iter().map(|setting| setting.id()).collect();
+        for (&id, setting) in ids.iter().zip(settings) {
+            if !self.entries.contains_key(id) {
+                unregistered(id);
+            }
+            if matches!(setting.kind(), Kind::Table { .. }) {
+                panic!("settings: {id} is a table, which no group holds");
+            }
+        }
+        if !self.groups.contains(&ids) {
+            self.groups.push(ids);
+        }
+    }
+
     /// Looks at the settings at `now`: hands what changed to the writer once they have
     /// stood still for [`DELAY`], and otherwise says how long until they will have, for a
     /// look then. A client calls it after each frame's sets.
@@ -378,6 +408,7 @@ impl Store {
     fn take(&mut self) {
         self.changed = None;
         let mut job = Job::default();
+        let mut changed = BTreeSet::new();
         // `--conf`'s values are never written, and the file keeps its own.
         let entries = self.entries.iter_mut();
         for (id, entry) in entries.filter(|(_, entry)| entry.overridden.is_none()) {
@@ -396,6 +427,18 @@ impl Store {
                     &mut job,
                 );
                 entry.written = now;
+                changed.insert(*id);
+            }
+        }
+        // A group with a change is written whole, its unchanged members as they are.
+        for group in &self.groups {
+            if group.iter().any(|id| changed.contains(id)) {
+                for id in group {
+                    let entry = &self.entries[id];
+                    if entry.overridden.is_none() {
+                        job.whole(id, entry.written.as_ref());
+                    }
+                }
             }
         }
         if let Some(writer) = &self.writer
@@ -481,6 +524,19 @@ struct TableChange {
 }
 
 impl Job {
+    /// Sets the value at `id`, a setting's dotted id, to be written as it is whatever the
+    /// file holds, though unchanged: a group's (`Store::group`).
+    fn whole(&mut self, id: &str, value: Option<&Value>) {
+        let path = id.split('.').map(str::to_owned).collect();
+        let before = self.values.get(&path).map(|change| change.before.clone());
+        let change = Change {
+            before: before.unwrap_or_else(|| value.cloned()),
+            after: value.cloned(),
+            whole: true,
+        };
+        self.values.insert(path, change);
+    }
+
     fn is_empty(&self) -> bool {
         self.values.is_empty()
             && self
@@ -494,6 +550,8 @@ impl Job {
 struct Change {
     before: Option<Value>,
     after: Option<Value>,
+    /// Written though `before` is `after`: a group's setting (`Store::group`).
+    whole: bool,
 }
 
 /// Puts in `job` the changes of a setting at `path`, of `kind`, from `before` to `after`:
@@ -530,13 +588,15 @@ fn diff(
         let change = Change {
             before: before.cloned(),
             after: after.cloned(),
+            whole: false,
         };
         job.values.insert(path.clone(), change);
     }
 }
 
 /// `newer`'s changes after `older`'s: everything either changed, but what changed and
-/// changed back since the last write, which then leaves the file as it is.
+/// changed back since the last write, which then leaves the file as it is, unless it is a
+/// group's, written whole.
 fn join(older: Option<Job>, newer: Job) -> Job {
     let Some(mut job) = older else {
         return newer;
@@ -545,8 +605,10 @@ fn join(older: Option<Job>, newer: Job) -> Job {
         match job.values.entry(path) {
             btree_map::Entry::Vacant(entry) => _ = entry.insert(change),
             btree_map::Entry::Occupied(mut entry) => {
-                entry.get_mut().after = change.after;
-                if entry.get().before == entry.get().after {
+                let held = entry.get_mut();
+                held.after = change.after;
+                held.whole |= change.whole;
+                if !held.whole && held.before == held.after {
                     entry.remove();
                 }
             }

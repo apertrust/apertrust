@@ -84,6 +84,7 @@ A setting holds:
 - A missing key is its default. A value that cannot be read gets its default with a warning, and stays in the file until the user changes that setting; a number out of range is read as the nearer end. Unknown keys stay.
 - A damaged file is set aside as `.bak`, and a newer version's is never overwritten, nor a read-only one.
 - The file is written on a thread of its own a second after the last change and on exit, merging only the ids changed since the last write into the file as it is.
+- **A group of settings** that mean something only together, as a reference's L and its photo (`Store::group`, declared by the one that writes them), is written whole: once any of them has changed, every one goes to the writer, changed or not, so the merge takes the group from one running Apertrust and never leaves one's L beside another's photo. A group's members are plain values, never a table, and one `--conf` gives is left out.
 - Adding a setting never changes the version. A key that changes meaning or moves does, migrated on the TOML table before it is read.
 
 **The migrations,** `MIGRATIONS` in `crates/base/src/settings/migrations.rs`, each from one version to the next, run on the file's table before it is read and before each write merges into it. The file is version 2. The one migration so far, from version 1, came with the window's parts named by their role (decision 95):

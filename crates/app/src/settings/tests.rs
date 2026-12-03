@@ -1473,6 +1473,64 @@ fn a_reference_is_kept_across_a_restart_and_cleared_whole() {
     assert_eq!(cleared.tool_settings, ToolSettings::default());
 }
 
+/// Two running Apertrusts change different halves of the same reference, one its L and
+/// the other its photo: whichever writes last, the file holds its pair whole, never one's
+/// L beside the other's photo (decision 88).
+#[test]
+fn two_keepers_changing_a_reference_s_halves_leave_one_pair() {
+    let keys = ("reference_lightness", "reference_photo");
+    let (a, b) = ("/photos/A.CR3", "/photos/B.CR3");
+    for one_last in [false, true] {
+        let folder = Folder::new(&format!("reference-two-{one_last}"));
+        let (mut seed, mut settings) = Keeper::open(folder.storage());
+        let number = ControlValue::Number(40.0);
+        settings
+            .tool_settings
+            .set_reference("exposure", keys, number, Some(a.to_owned()));
+        seed.frame(Instant::now(), &settings);
+        seed.flush();
+        drop(seed);
+        let (mut one, mut ones) = Keeper::open(folder.storage());
+        let (mut two, mut twos) = Keeper::open(folder.storage());
+        // One measures a new L on the same photo; two keeps that L and turns to another.
+        let number = ControlValue::Number(62.0);
+        let kept = &mut ones.tool_settings;
+        kept.set_reference("exposure", keys, number, Some(a.to_owned()));
+        let kept = &mut twos.tool_settings;
+        kept.set_reference(
+            "exposure",
+            keys,
+            ControlValue::Number(40.0),
+            Some(b.to_owned()),
+        );
+        one.frame(Instant::now(), &ones);
+        two.frame(Instant::now(), &twos);
+        let (first, second) = if one_last {
+            (&mut two, &mut one)
+        } else {
+            (&mut one, &mut two)
+        };
+        first.flush();
+        second.flush();
+        let (_, written) = Keeper::open(folder.storage());
+        let kept = written.tool_settings;
+        let pair = (
+            kept.get("exposure", keys.0).cloned(),
+            kept.text("exposure", keys.1),
+        );
+        let last = if one_last {
+            (ControlValue::Number(62.0), a)
+        } else {
+            (ControlValue::Number(40.0), b)
+        };
+        assert_eq!(
+            pair,
+            (Some(last.0), Some(last.1)),
+            "one writes last: {one_last}"
+        );
+    }
+}
+
 #[test]
 fn the_background_follows_the_theme_until_one_is_chosen() {
     use apertrust_ui::Background;

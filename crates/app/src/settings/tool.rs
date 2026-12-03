@@ -117,8 +117,16 @@ impl ToolSettings {
     }
 
     /// Sets in `store` each value that differs from `was`, and removes a reference's that
-    /// was cleared.
+    /// was cleared. Each reference's two settings are a group the store writes whole
+    /// (`Store::group`), so another running Apertrust never leaves a pair of one's L and
+    /// the other's photo.
     pub(super) fn write(&self, store: &mut Store, was: &ToolSettings) {
+        for (tool, lightness, photo) in references() {
+            let setting = |id| apertrust_tools::settings::setting(tool, id);
+            if let (Some(lightness), Some(photo)) = (setting(lightness), setting(photo)) {
+                store.group(&[lightness, photo]);
+            }
+        }
         for (tool, id, kind, declared) in kept() {
             let value = match kind {
                 Kept::Row(row) => {

@@ -128,6 +128,7 @@ fn joined_table_changes_preserve_resets_and_unrelated_entries() {
         Change {
             before: Some(Value::Integer(1)),
             after: Some(Value::Integer(2)),
+            whole: false,
         },
     );
     let mut table: Table = "scale = 1\n[options]\n".parse().unwrap();
@@ -1465,6 +1466,106 @@ fn two_stores_on_one_file_merge_setting_by_setting() {
         ["settings.toml"],
         "no temporary file is left"
     );
+}
+
+/// Two stores change different halves of a group, as the app's reference is its L and its
+/// photo: the file keeps the pair of the store that wrote last, whichever half it changed.
+#[test]
+fn two_stores_changing_different_halves_of_a_group_leave_one_store_s_whole() {
+    let group: [&'static dyn Declared; 2] = [&SCALE, &TAB];
+    for one_last in [false, true] {
+        let folder = Folder::new(&format!("group-{one_last}"));
+        let (mut one, mut two) = (folder.open(), folder.open());
+        one.group(&group);
+        two.group(&group);
+        // Declared again, changing nothing.
+        two.group(&group);
+        one.set(&SCALE, 2.0);
+        two.set(&TAB, "detail".to_owned());
+        if one_last {
+            two.flush();
+            one.flush();
+        } else {
+            one.flush();
+            two.flush();
+        }
+        let written = folder.open();
+        let pair = (written.get(&SCALE), written.get(&TAB));
+        // The store that wrote last holds the half it did not change as it read it.
+        let last = if one_last {
+            (2.0, "adjust")
+        } else {
+            (1.0, "detail")
+        };
+        assert_eq!(
+            pair,
+            (last.0, last.1.to_owned()),
+            "one writes last: {one_last}"
+        );
+    }
+}
+
+/// Without a group the same two stores leave half of each, as every other setting does.
+#[test]
+fn settings_outside_a_group_are_written_by_what_changed() {
+    let folder = Folder::new("no-group");
+    let (mut one, mut two) = (folder.open(), folder.open());
+    one.set(&SCALE, 2.0);
+    one.flush();
+    two.set(&TAB, "detail".to_owned());
+    two.flush();
+    let written = folder.open();
+    let pair = (written.get(&SCALE), written.get(&TAB));
+    assert_eq!(pair, (2.0, "detail".to_owned()));
+}
+
+/// A group is written only where one of its settings changed: a change outside it leaves
+/// what another Apertrust wrote to it, and one of `--conf`'s is left out.
+#[test]
+fn a_group_is_written_only_where_one_of_its_settings_changed() {
+    let folder = Folder::holding(
+        "group-quiet",
+        "version = 1
+scale = 2.0
+",
+    );
+    let group: [&'static dyn Declared; 2] = [&SCALE, &TAB];
+    let mut one = folder.open();
+    one.group(&group);
+    let mut other = folder.open();
+    other.set(&SCALE, 3.0);
+    other.flush();
+    one.set(&MAXIMIZED, true);
+    one.flush();
+    assert_eq!(folder.open().get(&SCALE), 3.0);
+
+    let overrides = conf(&["scale=1.25"]).expect("read");
+    let mut two = folder.open().with_overrides(&overrides);
+    two.group(&group);
+    two.set(&TAB, "detail".to_owned());
+    two.flush();
+    let written = folder.open();
+    let pair = (written.get(&SCALE), written.get(&TAB));
+    assert_eq!(pair, (3.0, "detail".to_owned()));
+}
+
+/// A group's setting is written whole when a failed write's changes are joined with the
+/// next's, though its value is as the file held it.
+#[test]
+fn a_group_s_settings_survive_being_joined_unchanged() {
+    let whole = |value: i64| {
+        let mut job = Job::default();
+        job.whole("scale", Some(&Value::Integer(value)));
+        job
+    };
+    let job = join(Some(whole(1)), whole(1));
+    assert!(!job.is_empty());
+    let mut table: Table = "scale = 5
+"
+    .parse()
+    .unwrap();
+    merge(&mut table, &job);
+    assert_eq!(table["scale"].as_integer(), Some(1));
 }
 
 #[cfg(unix)]
