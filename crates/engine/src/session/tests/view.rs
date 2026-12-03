@@ -1430,6 +1430,82 @@ fn a_small_budget_drops_the_full_resolution_image_and_keeps_the_detail_exact() {
     }
 }
 
+/// A tool with whole-image passes turned off while zoomed leaves the fitted pipeline as it
+/// was beside the detail, its parked result counted at what it takes with the tool on
+/// (#1106): tiled beside the tone equalizer at a budget just under both pipelines, it
+/// stays tiled with the tool off, where its kept mask alone would let it go whole, and
+/// turning the tool on again renders no fitted frame from the raw stage.
+#[test]
+fn a_tool_turned_off_while_zoomed_leaves_the_fitted_pipeline_as_it_was() {
+    // The large synthetic photo, where tiling the fitted pipeline frees its full-resolution
+    // image, far more than the detail over the raw stage's output adds, as on a camera's.
+    let path = scratch("detail-off-fitted").with_file_name("thumbnail-large.ARW");
+    std::fs::write(&path, b"synthetic raw, large").unwrap();
+    let view = zoom(ViewScale::Factor(1.0), [0.4, 0.6]);
+    let mut untiled = whole(Driven::new(&WITH_TONE_EQUALIZER));
+    open_large(&mut untiled, &path);
+    untiled.run([tone_equalizer()]);
+    untiled.run([view.clone()]);
+    follow(&mut untiled);
+    let (fitted, Some(detail), reserved) = taken(&untiled) else {
+        panic!("a detail");
+    };
+    drop(untiled);
+    let mut small = cut(Driven::within(
+        &WITH_TONE_EQUALIZER,
+        reserved + fitted + detail - 1,
+    ));
+    open_large(&mut small, &path);
+    small.run([tone_equalizer()]);
+    small.run([view]);
+    follow(&mut small);
+    let tiled = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().unwrap();
+        (open.viewport.pipeline.as_ref().unwrap().plan().tiled).is_some()
+    };
+    assert!(tiled(&small), "tiled beside the tone equalizer");
+    // The tool turned off, then on, each with the turn after it, which renders the fitted
+    // frame the detail's went out without: the fitted pipeline stays tiled, rendering from
+    // the raw stage's output it keeps, so no pass of the raw stage runs.
+    for on in [false, true] {
+        let mut events = small.run([Command::Enable {
+            tool: "toneequal".into(),
+            on,
+        }]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        events.extend(follow(&mut small));
+        assert!(
+            tiled(&small),
+            "tiled with the tool {}",
+            if on { "on" } else { "off" }
+        );
+        let passes: Vec<&str> = (events.iter())
+            .filter_map(|event| match event {
+                Event::Frame(frame) => Some(ran(frame)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert!(!passes.is_empty(), "renders");
+        let raw_stage = |pass: &&str| ["rawprepare", "temperature"].contains(pass);
+        assert!(!passes.iter().any(raw_stage), "{passes:?}");
+    }
+    remove(&path);
+}
+
+/// The large synthetic photo at `path` opened, its viewport 40 pixels square.
+fn open_large(driven: &mut Driven, path: &Path) {
+    driven.run([
+        Command::Open(path.to_owned()),
+        Command::Resize {
+            width: 40,
+            height: 40,
+        },
+    ]);
+    let events = driven.settle();
+    assert!(failures(&events).is_empty(), "{events:?}");
+}
+
 /// Every combination of `a`, `b` and `c`, in order.
 fn every<'a, A, B, C>(
     a: &'a [A],
