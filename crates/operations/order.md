@@ -11,6 +11,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | highlights | raw 4 | yes | 4 | Highlight reconstruction |
 | demosaic | raw 8 | yes | 8 | Demosaic |
 | hazeremoval | camera RGB 14 | no | 14.0, after lens correction and chromatic aberrations, before rotate and perspective | Haze removal |
+| ashift (rotate and perspective) | camera RGB 15 | no | 15.0, after haze removal, before orientation; at no correction it runs no pass and leaves the plan, as darktable copies its input | Rotate and perspective |
 | flip (orientation) | camera RGB 16 | yes | 16; at no rotation it runs no pass and leaves the plan, as darktable disables its piece | Orientation |
 | exposure | camera RGB 21 | yes | 21 | Exposure |
 | toneequal | camera RGB 24 | no | 24.0, before crop and colorin | Tone equalizer |

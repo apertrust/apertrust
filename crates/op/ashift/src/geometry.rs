@@ -69,14 +69,16 @@ impl AshiftGeometry {
             .then_some([width as u32, height as u32])
     }
 
-    /// The clip offset, `(scale · (W_out / (cr − cl))) · cl` and the same down, in
-    /// darktable's order: at scale 1 for the point maps, at the pipe's for regions and the
-    /// kernel.
+    /// The clip offset, darktable's `scale · (W_out / (cr − cl)) · cl` and the same down,
+    /// in the order its macOS arm64 build computes it in `process` and `modify_roi_in`,
+    /// `((cl · scale) · W_out) / (cr − cl)`: at scale 1 for the point maps, at the pipe's
+    /// for regions and the kernel.
     pub fn clip(&self, output: [u32; 2], scale: f32) -> [f32; 2] {
         let m = self.committed.margins;
-        let full_width = output[0] as f32 / (m.cr - m.cl);
-        let full_height = output[1] as f32 / (m.cb - m.ct);
-        [scale * full_width * m.cl, scale * full_height * m.ct]
+        [
+            m.cl * scale * output[0] as f32 / (m.cr - m.cl),
+            m.ct * scale * output[1] as f32 / (m.cb - m.ct),
+        ]
     }
 
     /// The position in the input stage at the pipe's scale that output pixel `pixel`
@@ -169,7 +171,9 @@ impl Geometry for AshiftGeometry {
     /// pipe's scale, its size the planner's `Extent::scaled` where darktable's is
     /// `scale · buf_in` (a deliberate difference). darktable's clamp can leave a width of
     /// 4 past the input's edge; such a region is cut at the edge, since the planner gives
-    /// no pixel there.
+    /// no pixel there. A region wholly past the right or bottom edge, which darktable
+    /// starts at the edge with no width, keeps the edge's last pixel, which the kernel
+    /// never reads, since the planner refuses an empty region.
     fn input_region(&self, input: &Extent, output: [u32; 4]) -> [u32; 4] {
         if self.cropped_extent(input.full).is_none() {
             return output;
@@ -182,16 +186,16 @@ impl Geometry for AshiftGeometry {
         let width = (x_max + iw2 - xm + 1.0) as i64;
         let height = (y_max + iw2 - ym + 1.0) as i64;
         let [orig_w, orig_h] = input.scaled.map(i64::from);
-        let x = glib_clamp(x, 0, orig_w);
-        let y = glib_clamp(y, 0, orig_h);
+        let x = glib_clamp(x, 0, orig_w - 1);
+        let y = glib_clamp(y, 0, orig_h - 1);
         let width = glib_clamp(width, 4, orig_w - x).min(orig_w - x);
         let height = glib_clamp(height, 4, orig_h - y).min(orig_h - y);
         [x, y, width, height].map(|side| side as u32)
     }
 
     /// Every pixel the tile's taps read, mirrored at `bounds`, inside them: the box of the
-    /// four corners' positions, a pixel wider on each side for the kernel's division,
-    /// which WGSL rounds within 2.5 ULP where the CPU rounds exactly, then the pixels
+    /// four corners' positions, a pixel wider on each side for the kernel's fused sums,
+    /// which differ in the last bits from this box's plain f32 sums, then the pixels
     /// `AshiftGeometry::taps` reads on each axis. A tile whose every position lies
     /// outside the bounds reads none; it gets one pixel of them, which it never reads.
     fn tile_region(&self, input: &Extent, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {

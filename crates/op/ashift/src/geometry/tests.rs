@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_color::interpolation::Pixel4c;
+use apertrust_color::perspective::Correction;
 
 use super::*;
 use crate::Margins;
@@ -88,10 +89,9 @@ fn dt_modify_roi_in(
     let scale = input.scale;
     let orig_w = input.scaled[0] as f32;
     let orig_h = input.scaled[1] as f32;
-    let fullwidth = buf_out[0] as f32 / (m.cr - m.cl);
-    let fullheight = buf_out[1] as f32 / (m.cb - m.ct);
-    let cx = scale * fullwidth * m.cl;
-    let cy = scale * fullheight * m.ct;
+    // The clip offset as darktable's build computes it, ((cl · s) · W_out) / (cr − cl).
+    let cx = m.cl * scale * buf_out[0] as f32 / (m.cr - m.cl);
+    let cy = m.ct * scale * buf_out[1] as f32 / (m.cb - m.ct);
     let (mut xm, mut x_max, mut ym, mut y_max) = (f32::MAX, -f32::MAX, f32::MAX, -f32::MAX);
     let (width, height) = (ow as i32, oh as i32);
     let mut y = 0;
@@ -203,13 +203,16 @@ fn input_region_is_modify_roi_in() {
                 for region in regions(&g, scale) {
                     let ours = g.input_region(&input, region);
                     let theirs = dt_modify_roi_in(&g, &input, region, interpolator.width());
-                    // darktable's, cut where its clamp leaves the input.
+                    // darktable's, cut where its clamp leaves the input, and where it
+                    // starts at the input's edge with no width, the edge's last pixel.
                     let [x, y, width, height] = theirs;
+                    let x = x.min(input.scaled[0] as i32 - 1);
+                    let y = y.min(input.scaled[1] as i32 - 1);
                     let cut = [
                         x,
                         y,
-                        width.min(input.scaled[0] as i32 - x),
-                        height.min(input.scaled[1] as i32 - y),
+                        width.min(input.scaled[0] as i32 - x).max(1),
+                        height.min(input.scaled[1] as i32 - y).max(1),
                     ]
                     .map(|side| side as u32);
                     assert_eq!(ours, cut, "{interpolator:?} at {scale}, {region:?}");
@@ -236,6 +239,43 @@ fn a_negative_bound_truncates_toward_zero_then_clamps() {
     assert!(region[0] == 0 || region[1] == 0, "{region:?}");
     let whole = [0, 0, extent[0], extent[1]];
     assert_eq!(g.input_region(&input, whole), [0, 0, SIZE[0], SIZE[1]]);
+}
+
+/// A 45° rotation of a 1000 × 1000 photo: a 16 × 16 region at the output's lower-right
+/// corner maps wholly past the photo's bottom edge, where darktable's region starts at
+/// the edge with no height. Ours keeps the edge's last row, so the planner, which refuses
+/// an empty region, plans it; every position lies outside it, so the kernel reads none.
+#[test]
+fn a_region_wholly_past_the_edge_keeps_a_pixel_of_it() {
+    let g = AshiftGeometry {
+        committed: Committed {
+            correction: Correction {
+                rotation: 45.0,
+                lensshift_v: 0.0,
+                lensshift_h: 0.0,
+                shear: 0.0,
+                ..TEST_0018
+            },
+            margins: Margins::FULL,
+        },
+        interpolator: Interpolator::Bicubic,
+    };
+    let size = [1000, 1000];
+    let input = Extent {
+        full: size,
+        scaled: size,
+        scale: 1.0,
+    };
+    let [width, height] = g.extent(size);
+    let corner = [width - 16, height - 16, 16, 16];
+    let [_, _, ym, _] = g.source_box(&input, corner);
+    let reach = Interpolator::Bicubic.width() as f32;
+    assert!(ym - reach >= 1000.0, "{ym}");
+    let theirs = dt_modify_roi_in(&g, &input, corner, 2);
+    assert!(theirs[3] <= 0, "{theirs:?}");
+    let [x, y, w, h] = g.input_region(&input, corner);
+    assert_eq!([y, h], [999, 1], "{:?}", [x, y, w, h]);
+    assert!(w >= 1 && x + w <= size[0], "{:?}", [x, y, w, h]);
 }
 
 /// Every pixel of the input stage, at the pipe's scale, the taps of output pixel

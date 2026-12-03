@@ -20,12 +20,13 @@
 //! shear, two lens shifts with their compressions and an aspect, whose inverse maps every
 //! output pixel to the input the warp interpolator samples, and four margins that crop.
 //!
-//! This is its setup and geometry, on the CPU: the manifest and schema, the defaults
-//! from the photo's focal length and crop factor, `commit_params`, the identity test, the
-//! [`AshiftGeometry`] of darktable's four region and point maps, and `prepare`'s uniforms
-//! and tangents. The kernel and its registration come next (sub-issue 7, #516), with the
-//! `Operation` implementation, whose `defaults`, `prepare` and `geometry` are this
-//! crate's functions of those names.
+//! On the CPU: the manifest and schema, the defaults from the photo's focal length and
+//! crop factor, `commit_params`, the identity test, the [`AshiftGeometry`] of
+//! darktable's four region and point maps, and `prepare`'s uniforms and tangents; on the
+//! GPU, its kernel, `slang/ashift.slang`, darktable's `process` per pixel through
+//! `apertrust-color`'s warp interpolators, with its derivative entry points. [`Ashift`]
+//! is the operation, whose `defaults`, `prepare` and `geometry` are this crate's
+//! functions of those names.
 
 mod dual;
 mod geometry;
@@ -36,12 +37,54 @@ pub(crate) mod testing;
 use apertrust_color::interpolation::Interpolator;
 use apertrust_color::perspective::Correction;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kind, Manifest, NotPorted, Param, ParamValues, Pass, Prepared,
-    Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
+    Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
+    ParamValues, Pass, Prepared, Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
 };
 pub use dual::{Dual, SLOTS};
 pub use geometry::AshiftGeometry;
-pub use setup::{Uniforms, tangent_table, tangents};
+pub use setup::{Uniforms, tangents};
+
+/// Generated from `slang/ashift.slang`, with its derivative entry points, which take four
+/// parameters: rotation, the vertical and the horizontal lens shift and the shear.
+pub const KERNEL: Kernel = Kernel {
+    name: "ashift",
+    wgsl: include_str!("../generated/ashift.wgsl"),
+    derivatives: true,
+};
+
+/// Rotate and perspective's operation.
+pub struct Ashift;
+
+impl Operation for Ashift {
+    fn manifest(&self) -> &'static Manifest {
+        &MANIFEST
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &SCHEMA
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &KERNEL
+    }
+
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        defaults(image)
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        prepare(params, image, input)
+    }
+
+    fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
+    }
+}
 
 pub static MANIFEST: Manifest = Manifest {
     id: "ashift",
@@ -241,7 +284,7 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<AshiftGeom
 }
 
 /// One per-pixel pass writing the output region from the input region, its uniforms
-/// [`Uniforms`] and its table the tangents, or none at the identity and with darktable's
+/// [`Uniforms`], the tangents among them, or none at the identity and with darktable's
 /// insane data, its output then its input as it is. The output region is
 /// `ImageContext::output_region`, which the planner sets; outside a plan the whole
 /// output at full resolution.
@@ -276,15 +319,15 @@ pub fn prepare(
         input_size: [input.width, input.height],
         interpolator: geometry.interpolator as u32,
         bounds: input.bounds,
+        tangents: tangents(&geometry.committed.correction, input.extent),
     };
-    let table = tangent_table(&tangents(&geometry.committed.correction, input.extent));
     Ok(Prepared {
         output: ImageDesc {
             width,
             height,
             ..*input
         },
-        passes: vec![Pass::per_pixel(uniforms.bytes(), vec![table])],
+        passes: vec![Pass::per_pixel(uniforms.bytes(), Vec::new())],
         scratch: Vec::new(),
     })
 }

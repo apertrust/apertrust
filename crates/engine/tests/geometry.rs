@@ -33,11 +33,13 @@ use apertrust_engine::compute::GpuImage;
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::export::{Tiling, export, export_at};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
+use apertrust_engine::picker::{Geometries, Place, Region};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline, Plan, PlanError};
 use apertrust_operations::OPERATIONS;
+use apertrust_operations::ashift::{self, Ashift};
 use apertrust_operations::bloom::Bloom;
 use apertrust_operations::colorequal::ColorEqual;
-use apertrust_operations::flip::Flip;
+use apertrust_operations::flip::{Flip, FlipGeometry};
 use apertrust_operations::soften::Soften;
 use apertrust_operations::toneequal::{self, ToneEqual};
 use apertrust_operations::vignette::Vignette;
@@ -2505,5 +2507,160 @@ fn a_tile_region_outside_the_bounds_is_refused() {
             "rotation: its tile's region leaves its bounds"
         ),
         other => panic!("{:?}", other.map(|plan| plan.operations.len())),
+    }
+}
+
+/// Rotate and perspective at test 0018's shifts and shear, rotated 3°, its margins
+/// those of a largest-area crop, so its output is cropped and offset by the clip.
+fn ashift_values() -> ParamValues {
+    let mut values = ParamValues::new();
+    for (name, value) in [
+        ("rotation", 3.0),
+        ("lensshift_v", 0.087),
+        ("lensshift_h", -0.111),
+        ("shear", 0.06),
+        ("cl", 0.05),
+        ("cr", 0.93),
+        ("ct", 0.04),
+        ("cb", 0.97),
+    ] {
+        values.set(name, Value::Float(value));
+    }
+    values
+}
+
+/// `instances` with rotate and perspective at [`ashift_values`].
+fn with_ashift(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'static>> {
+    instances.push(Instance {
+        operation: &Ashift,
+        params: ashift_values(),
+    });
+    instances
+}
+
+#[test]
+fn a_tiled_ashift_export_equals_the_untiled_one() {
+    // Bayer and X-Trans, tiles off the workgroup's 16-pixel grid and one as tall as the
+    // photo: each tile's taps, mirrored at the bounds, read what the untiled warp reads.
+    let gpu = gpu();
+    for raw in [
+        photo(),
+        Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
+    ] {
+        let instances = with_ashift(raw.instances());
+        let whole = raw.export(&gpu, &instances, Tiling::Whole);
+        let [.., width, height] = raw.declared;
+        let size = [whole.desc.width, whole.desc.height];
+        // Cropped by the margins, so smaller than the photo.
+        assert!(size[0] < width && size[1] < height, "{size:?}");
+        for tiles in [[24, 20], [37, 29], [64, 1000]] {
+            let tiled = raw.export(&gpu, &instances, Tiling::Tiles(tiles));
+            assert!(tiled.tiles > 1, "{tiles:?}");
+            if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
+                panic!(
+                    "{:?}, tiles of {tiles:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                    raw.declared,
+                    i % size[0] as usize,
+                    i / size[0] as usize,
+                    tiled.pixels[i],
+                    whole.pixels[i]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn ashift_then_orientation() {
+    // Orientation after rotate and perspective turns its output as darktable turns its
+    // buffer, bit for bit, every operation after it per pixel.
+    let gpu = gpu();
+    let raw = photo();
+    let rotated = raw.export(&gpu, &with_ashift(oriented(&raw, 1)), Tiling::Whole);
+    let size = [rotated.desc.width, rotated.desc.height];
+    for bits in [3, 5, 6] {
+        let turned = raw.export(&gpu, &with_ashift(oriented(&raw, bits + 1)), Tiling::Whole);
+        let expected = flipped(&rotated.pixels, size, bits);
+        assert_eq!(first_difference(&turned.pixels, &expected), None, "{bits}");
+        let sides = if bits & 4 != 0 {
+            [size[1], size[0]]
+        } else {
+            size
+        };
+        assert_eq!([turned.desc.width, turned.desc.height], sides, "{bits}");
+    }
+}
+
+#[test]
+fn a_window_wholly_off_the_warped_photo_is_the_exports_corner() {
+    // Rotate and perspective at 45°, then a window of its output's lower-right corner,
+    // which lies off the photo: the window's region maps wholly past the warp's input,
+    // where the warp keeps one pixel of it, so the plan holds. It renders the corner of
+    // the export without the window, bit for bit, every pixel the photo's 0 developed.
+    let gpu = gpu();
+    let raw = photo();
+    let mut rotated = ParamValues::new();
+    rotated.set("rotation", Value::Float(45.0));
+    let mut instances = raw.instances();
+    instances.push(Instance {
+        operation: &Ashift,
+        params: rotated,
+    });
+    let whole = raw.export(&gpu, &instances, Tiling::Whole);
+    let [width, height] = [whole.desc.width, whole.desc.height];
+    let corner = [width - 8, height - 8, 8, 8];
+    instances.push(instance(Box::leak(Box::new(Window(corner)))));
+    let off = raw.export(&gpu, &instances, Tiling::Whole);
+    assert_eq!([off.desc.width, off.desc.height], [8, 8]);
+    let expected = windowed(&whole.pixels, width, corner);
+    assert_eq!(first_difference(&off.pixels, &expected), None);
+    let first = expected[0];
+    assert!(expected.iter().all(|p| *p == first), "{expected:?}");
+}
+
+#[test]
+fn a_picker_area_maps_through_ashift() {
+    // A colour picker's area in the photo's coordinates, back through orientation and
+    // rotate and perspective to the original image: each corner through both maps'
+    // `backward` at full resolution, last first, and forward again to the area.
+    let developed = [98, 76];
+    let image = ImageContext::full(developed[0], developed[1]);
+    let params = Ashift.schema().resolve(&ashift_values()).unwrap();
+    let ashift = ashift::geometry(&params, &image).unwrap();
+    let rotated = ashift.extent(developed);
+    let turn = FlipGeometry(6);
+    let photo = turn.extent(rotated);
+    let geometries = Geometries::new(
+        developed,
+        vec![
+            (developed, Box::new(ashift) as Box<dyn Geometry>),
+            (rotated, Box::new(turn)),
+        ],
+    );
+    assert_eq!(geometries.aspect(), photo[0] as f32 / photo[1] as f32);
+    let back = |[x, y]: [f32; 2]| {
+        let at = turn.backward(rotated, [x * photo[0] as f32, y * photo[1] as f32]);
+        let [x, y] = ashift.backward(developed, at.unwrap()).unwrap();
+        [x / developed[0] as f32, y / developed[1] as f32]
+    };
+    let area = [0.3, 0.2, 0.7, 0.6];
+    let Place::Area(corners) = Place::of(Region::Area(area), &geometries) else {
+        panic!("an area");
+    };
+    let [left, top, right, bottom] = area;
+    for (corner, at) in
+        corners
+            .iter()
+            .zip([[left, top], [right, bottom], [right, top], [left, bottom]])
+    {
+        assert_eq!(*corner, back(at), "{at:?}");
+    }
+    // Not the area's own corners: the warp moved them.
+    assert_ne!(corners[0], [left, top]);
+    let Region::Area(again) = Place::Area(corners).region(&geometries) else {
+        panic!("an area");
+    };
+    for (a, b) in again.iter().zip(area) {
+        assert!((a - b).abs() < 1e-3, "{again:?} against {area:?}");
     }
 }

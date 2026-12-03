@@ -23,7 +23,9 @@ use apertrust_color::perspective::{Correction, Matrix, inverse_homography};
 
 use crate::dual::{Dual, SLOTS};
 
-/// The kernel's uniforms after the pass header, `AshiftParams` in the kernel: 112 bytes.
+/// The kernel's uniforms after the pass header, `AshiftParams` in the kernel: 304 bytes.
+/// The tangents are uniforms rather than a table, since `main` reads none of them and
+/// every binding of a pass is one its entry point uses.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Uniforms {
     /// The inverse homography on the input stage at full resolution, by rows.
@@ -44,19 +46,25 @@ pub struct Uniforms {
     /// The region positions are clamped to and taps mirrored at, x, y, width, height
     /// (decision 25).
     pub bounds: [u32; 4],
+    /// The inverse homography's derivative by each slot ([`tangents`]).
+    pub tangents: [Matrix<f32>; SLOTS],
+}
+
+/// A matrix's rows as four little-endian floats each, the fourth 0.
+fn rows(matrix: &Matrix<f32>) -> impl Iterator<Item = u8> + '_ {
+    matrix
+        .iter()
+        .flat_map(|row| [row[0], row[1], row[2], 0.0])
+        .flat_map(f32::to_le_bytes)
 }
 
 impl Uniforms {
     /// The bytes, little-endian: three rows of four floats, the fourth 0; the clip
     /// offset and the two scales; both origins; the input's size, the interpolator and a
-    /// word of padding; the bounds.
+    /// word of padding; the bounds; then each slot's tangent, three rows of four floats.
     pub fn bytes(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(112);
-        for row in self.inverse {
-            for value in [row[0], row[1], row[2], 0.0] {
-                bytes.extend_from_slice(&value.to_le_bytes());
-            }
-        }
+        let mut bytes = Vec::with_capacity(304);
+        bytes.extend(rows(&self.inverse));
         for value in [self.clip[0], self.clip[1], self.scale_in, self.scale_out] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
@@ -72,6 +80,9 @@ impl Uniforms {
         ];
         for word in words.into_iter().chain(self.bounds) {
             bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        for tangent in &self.tangents {
+            bytes.extend(rows(tangent));
         }
         bytes
     }
@@ -89,14 +100,4 @@ pub fn tangents(correction: &Correction<f32>, input: [u32; 2]) -> [Matrix<f32>; 
     lifted.shear = Dual::slot(correction.shear, 3);
     let inverse = inverse_homography(&lifted, input[0], input[1]);
     std::array::from_fn(|slot| inverse.map(|row| row.map(|entry| entry.tangent[slot])))
-}
-
-/// Table 0: each slot's tangent matrix in turn, by rows of four floats, the fourth 0.
-pub fn tangent_table(tangents: &[Matrix<f32>; SLOTS]) -> Vec<u8> {
-    tangents
-        .iter()
-        .flatten()
-        .flat_map(|row| [row[0], row[1], row[2], 0.0])
-        .flat_map(f32::to_le_bytes)
-        .collect()
 }

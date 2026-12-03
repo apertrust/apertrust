@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 apertrust-op-agx.workspace = true
+apertrust-op-ashift.workspace = true
 apertrust-op-bilat.workspace = true
 apertrust-op-bloom.workspace = true
 apertrust-op-channelmixerrgb.workspace = true
