@@ -428,7 +428,7 @@ From decision 25:
 2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until lensfun's port (decision 5). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed opcode list or tag gives no correction, or what was read before it, where darktable can read past its buffer.
-5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices, bilinear and the lanczos ones, already in the shared module (`apertrust_color::interpolation`), come with rotate and perspective's port (decision 16). This is not a departure from any reference.
+5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices, bilinear and lanczos2, already in the shared module (`apertrust_color::interpolation`), come with rotate and perspective's port (decision 16). This is not a departure from any reference.
 
 None departs from what darktable-cli exports reproducibly for the cases, so no setting only the harness reaches is needed (decision 15).
 
