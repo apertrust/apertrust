@@ -1164,6 +1164,10 @@ pub struct History {
     /// What Undo and Redo would do now, so a menu names it; `None` when nothing.
     pub undo: Option<Move>,
     pub redo: Option<Move>,
+    /// The steps `redo` puts back where the log does not hold them, as after an Undo took
+    /// a change's steps out of it: oldest first, described as they will stand, so a client
+    /// names them as it names the log's; empty where Redo moves steps of the log, or none.
+    pub held: Vec<Arc<HistoryStep>>,
 }
 
 /// A step as a client shows it.
@@ -1349,38 +1353,76 @@ impl Described {
             .count();
         self.steps.truncate(kept);
         self.source.truncate(kept);
-        if kept < log.steps().len() {
-            // Each key's last entry before the first step described anew: its before.
-            let mut last: BTreeMap<Key<'_>, &Entry> = BTreeMap::new();
-            for entry in (log.steps()[..kept].iter()).flat_map(|step| step.change.entries()) {
+        let (before, after) = log.steps().split_at(kept);
+        let described = self.describe(log, before, after, tools, operations, image);
+        self.steps.extend(described);
+        self.source.extend_from_slice(after);
+        self.steps.clone()
+    }
+
+    /// The steps `held`, which Redo puts back after the first `at` steps of `log` where the
+    /// log does not hold them, described as they will stand there on the photo `image`,
+    /// never remembered as the log's. `log` holds a default step where it would with them
+    /// put back, since the steps a change dropped, which Undo put back, hold the default
+    /// steps it kept, so it leaves the same tools not applied.
+    pub fn held(
+        &mut self,
+        log: &Log,
+        at: usize,
+        held: &[Step],
+        tools: &[&'static dyn ProcessingTool],
+        operations: &[&'static dyn Operation],
+        image: &ImageContext,
+    ) -> Vec<Arc<HistoryStep>> {
+        let before = &log.steps()[..at.min(log.steps().len())];
+        self.describe(log, before, held, tools, operations, image)
+    }
+
+    /// `steps`, described as they stand after `before` on the photo `image`: each entry's
+    /// before the key's last entry among them, a tool `log` leaves not applied with none
+    /// reading off.
+    fn describe(
+        &mut self,
+        log: &Log,
+        before: &[Step],
+        steps: &[Step],
+        tools: &[&'static dyn ProcessingTool],
+        operations: &[&'static dyn Operation],
+        image: &ImageContext,
+    ) -> Vec<Arc<HistoryStep>> {
+        if steps.is_empty() {
+            return Vec::new();
+        }
+        // Each key's last entry before the first step described: its before.
+        let mut last: BTreeMap<Key<'_>, &Entry> = BTreeMap::new();
+        for entry in before.iter().flat_map(|step| step.change.entries()) {
+            last.insert(entry.key(), entry);
+        }
+        // A tool the log leaves not applied with no step before it reads off before.
+        let unapplied = log.unapplied(0);
+        let mut described = Vec::with_capacity(steps.len());
+        for step in steps {
+            let changes = (step.change.entries().iter())
+                .map(|entry| {
+                    let before = last.get(&entry.key()).copied();
+                    let applied = before.is_some()
+                        || !matches!(entry, Entry::Tool { tool, .. } if unapplied.contains(tool));
+                    self.change(before, applied, entry, tools, operations, image)
+                })
+                .collect();
+            described.push(Arc::new(HistoryStep {
+                id: step.id,
+                clock: step.clock,
+                source: step.source,
+                note: step.note.clone(),
+                batch: step.batch,
+                changes,
+            }));
+            for entry in step.change.entries() {
                 last.insert(entry.key(), entry);
             }
-            // A tool the log leaves not applied with no step before it reads off before.
-            let unapplied = log.unapplied(0);
-            for step in &log.steps()[kept..] {
-                let changes = (step.change.entries().iter())
-                    .map(|entry| {
-                        let before = last.get(&entry.key()).copied();
-                        let applied = before.is_some()
-                            || !matches!(entry, Entry::Tool { tool, .. } if unapplied.contains(tool));
-                        self.change(before, applied, entry, tools, operations, image)
-                    })
-                    .collect();
-                self.steps.push(Arc::new(HistoryStep {
-                    id: step.id,
-                    clock: step.clock,
-                    source: step.source,
-                    note: step.note.clone(),
-                    batch: step.batch,
-                    changes,
-                }));
-                self.source.push(step.clone());
-                for entry in step.change.entries() {
-                    last.insert(entry.key(), entry);
-                }
-            }
         }
-        self.steps.clone()
+        described
     }
 
     /// What `entry` changed over `before`, the key's previous entry, none being its
