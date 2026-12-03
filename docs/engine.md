@@ -491,7 +491,7 @@ Geometry never runs at full resolution before the downscale, which would be a 61
 
 ### Interpolation
 
-darktable's warp interpolators, computed in the kernel in fp32 from storage buffers, from a Slang module of `apertrust-color` the warps share, with its Rust restatement (built, below). darktable chooses one by its preference "pixel interpolator (warp)", bicubic by default, bilinear and lanczos2 its other choices, and its configuration takes lanczos3 by name. Apertrust makes it a setting, `processing.warp_interpolator`, all four listed, bicubic the default (decision 123; its row on Settings › Processing planned):
+darktable's warp interpolators, computed in the kernel in fp32 from storage buffers, from a Slang module of `apertrust-color` the warps share, with its Rust restatement (built, below). darktable chooses one by its preference "pixel interpolator (warp)", bicubic by default, bilinear and lanczos2 its other choices, and its configuration takes lanczos3 by name. Apertrust makes it a setting, `processing.warp_interpolator`, all four listed, bicubic the default, on Settings › Processing (decision 123):
 
 - the session reads it into every plan's `ImageContext::warp_interpolator`: the client hands it over at the start (`ViewOptions::warp_interpolator`, from `settings::Options`), and the open photo's context takes it as its metadata and its decode arrive, which its viewport, its exports, its rendered thumbnail and its stills plan with, and an export job's for each photo it decodes itself (`session/warp.rs`);
 - the CLI reads it from `settings.toml` and `--conf`; the golden harness, with rotate and perspective's cases, from each case's darktable settings, never from `settings.toml`;

@@ -824,6 +824,8 @@ kind = "choice"
 type = "apertrust_plugin::WarpInterpolator"
 default = "bicubic"
 applies = "at-once"
+page = "processing"
+group = "warps"
 
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is

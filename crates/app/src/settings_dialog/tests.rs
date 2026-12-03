@@ -934,6 +934,62 @@ fn the_log_categories_are_chips() {
     assert!(shown.iter().any(|text| text == help), "{shown:?}");
 }
 
+/// Processing's Warps group, after Hardware acceleration: Pixel interpolator (warp), a
+/// combo box at Bicubic, darktable's four as its options, its help naming the warps that
+/// read it and Lanczos3's halos as its label's tooltip; each choice set at once
+/// (decision 123). Set by `--conf`, it is dimmed and says so.
+#[test]
+fn the_processing_page_shows_the_warp_interpolator_under_warps() {
+    const ROW: &str = "Pixel interpolator (warp)";
+    let mut harness = dialog();
+    processing(&mut harness);
+    let title = harness.get_by_label("Warps").rect();
+    let hardware = harness.get_by_label("Hardware acceleration").rect();
+    assert!(hardware.top() < title.top());
+    let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+    assert!(title.top() < combo.rect().top());
+    let value = combo.accesskit_node().value();
+    assert_eq!(value.as_deref(), Some("Bicubic"));
+    harness.get_by_role_and_label(Role::Label, ROW).hover();
+    harness.run_steps(30);
+    harness.get_by_label(
+        "How Rotate and perspective and Lens correction sample the photo as they move its \
+         pixels: Bilinear is the softest, Bicubic the default, Lanczos2 and Lanczos3 the \
+         sharpest, and Lanczos3 can ring, light and dark halos at hard edges. A photo \
+         renders the same on every computer with the same choice.",
+    );
+    harness.event(Event::PointerGone);
+    harness.get_by_role_and_label(Role::ComboBox, ROW).click();
+    harness.run();
+    for option in ["Bilinear", "Bicubic", "Lanczos2", "Lanczos3"] {
+        harness.get_by_role_and_label(Role::MenuItemCheckBox, option);
+    }
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Lanczos3")).click();
+    harness.run();
+    let set = Change::Set("processing.warp_interpolator", "lanczos3".into());
+    assert_eq!(harness.state().changes.last(), Some(&set));
+    for (option, id) in [
+        ("Bilinear", "bilinear"),
+        ("Lanczos2", "lanczos2"),
+        ("Bicubic", "bicubic"),
+    ] {
+        choose(&mut harness, ROW, option);
+        let set = Change::Set("processing.warp_interpolator", id.into());
+        assert_eq!(harness.state().changes.last(), Some(&set), "{option}");
+    }
+
+    let conf = ["processing.warp_interpolator=lanczos3".to_owned()];
+    let (keeper, _) = Keeper::open_in(None, &settings::overrides(&conf).expect("read"));
+    let mut harness = dialog_of(&keeper, Builtin::Dark);
+    processing(&mut harness);
+    let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+    assert!(combo.accesskit_node().is_disabled());
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Lanczos3"));
+    let label = harness.get_by_role_and_label(Role::Label, ROW);
+    let said = label.accesskit_node().description();
+    assert_eq!(said.as_deref(), Some("Set by --conf for this run"));
+}
+
 /// A row `--conf` sets is dimmed, its control disabled, with no mark though it is off
 /// its default; its label says why and resets nothing. A setting that applies after a
 /// restart says so after its label.
@@ -1013,8 +1069,8 @@ fn the_graphics_api_is_drawn_on_windows_alone() {
 }
 
 /// Android, with one graphics card and one API, draws neither row, their `platforms`
-/// leaving it out, and Processing holds nothing there; the values are still read
-/// (decision 122). A row that names Android is drawn there, and only there.
+/// leaving it out, Processing holding only the warp interpolator there (decision 123);
+/// the values are still read (decision 122). A row that names Android is drawn there, and only there.
 #[test]
 fn the_graphics_rows_are_not_drawn_on_android() {
     let keeper = Keeper::nowhere().0;
@@ -1024,7 +1080,12 @@ fn the_graphics_rows_are_not_drawn_on_android() {
         assert!(row.value.is_some(), "{id}");
         assert!(!row.drawn_on(OperatingSystem::Android), "{id}");
     }
-    assert!(!settings.holds(Page::Processing, OperatingSystem::Android));
+    let mut without_warp = Settings::new(&keeper, false);
+    without_warp
+        .rows
+        .retain(|row| row.id != "processing.warp_interpolator");
+    assert!(!without_warp.holds(Page::Processing, OperatingSystem::Android));
+    assert!(settings.holds(Page::Processing, OperatingSystem::Android));
     let mut android = settings.row("engine.adapter").expect("a row").clone();
     android.platforms = Some(&[Platform::Android]);
     assert!(android.drawn_on(OperatingSystem::Android));

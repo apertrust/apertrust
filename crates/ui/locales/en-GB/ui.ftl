@@ -1257,6 +1257,7 @@ settings-group-diagnostics = Diagnostics
 settings-group-cache = Cache
 settings-group-cards = Cards
 settings-group-window = Window
+settings-group-warps = Warps
 # Each setting's row, by the setting's id, its dots and underscores as hyphens; a row's
 # -help, where it has one, is its label's tooltip.
 setting-theme-label = Theme
@@ -1382,6 +1383,12 @@ setting-engine-backend-label = Graphics API
 setting-engine-backend-option-auto = Automatic
 setting-engine-backend-option-dx12 = Direct3D 12
 setting-engine-backend-option-vulkan = Vulkan
+setting-processing-warp-interpolator-label = Pixel interpolator (warp)
+setting-processing-warp-interpolator-help = How Rotate and perspective and Lens correction sample the photo as they move its pixels: Bilinear is the softest, Bicubic the default, Lanczos2 and Lanczos3 the sharpest, and Lanczos3 can ring, light and dark halos at hard edges. A photo renders the same on every computer with the same choice.
+setting-processing-warp-interpolator-option-bilinear = Bilinear
+setting-processing-warp-interpolator-option-bicubic = Bicubic
+setting-processing-warp-interpolator-option-lanczos2 = Lanczos2
+setting-processing-warp-interpolator-option-lanczos3 = Lanczos3
 # Processing's Hardware acceleration group (decision 82). The graphics card's list:
 # Automatic first; the In use line says what it runs. $card is an adapter's name and $api
 # a graphics API's, never translated.

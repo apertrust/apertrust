@@ -202,6 +202,14 @@ impl Keeper {
             .get(&engine::registry::LIBRARY_RAW_THUMBNAILS_FROM)
     }
 
+    /// The interpolator every warp samples with, as `processing.warp_interpolator` gives
+    /// it now, which the session takes as it starts and again each time it changes
+    /// (decision 123).
+    pub fn warp_interpolator(&self) -> apertrust_plugin::WarpInterpolator {
+        self.store
+            .get(&engine::registry::PROCESSING_WARP_INTERPOLATOR)
+    }
+
     /// Takes in a frame's settings at `now`, which the store writes once they have stood
     /// still for a second. Returns how long until they will have, for a frame then.
     pub fn frame(&mut self, now: Instant, settings: &Settings) -> Option<Duration> {
