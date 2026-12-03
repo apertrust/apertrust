@@ -289,3 +289,30 @@ fn in_touch_mode_the_names_items_change_nothing() {
     assert_eq!(kept(&harness), on);
     assert!(harness.state().shell.to_settings(&harness.ctx).tab_names);
 }
+
+/// Decision 94: in Touch mode the Tools panel's own buttons are targets at least 44 points
+/// each way, as the design system's are: Collections' ＋ and Import…, and the Export tool's
+/// Choose folder.
+#[test]
+fn in_touch_mode_the_tools_panel_s_own_buttons_are_44_points_at_least() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run();
+    let size = |harness: &Harness<'_, Bench>, name: &str| {
+        let rect = harness.get_by_role_and_label(Role::Button, name).rect();
+        (rect.width(), rect.height())
+    };
+    assert_eq!(size(&harness, "New or open"), (44.0, 44.0));
+    // The Toolbar's Import… is 56 high; Collections' a text button 44 high.
+    let imports = harness.get_all_by_role_and_label(Role::Button, "Import…");
+    let heights: Vec<f32> = imports.map(|node| node.rect().height()).collect();
+    assert_eq!(heights, [56.0, 44.0]);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+    harness.run_steps(4);
+    assert_eq!(size(&harness, "Choose folder"), (44.0, 44.0));
+}

@@ -558,7 +558,18 @@ impl StylesTool<'_> {
         // Whether the field had the keys before this frame's Return: a single line lets go
         // of the focus on Return, as Find Tool…'s does.
         let had_focus = ui.memory(|m| m.has_focus(id));
+        // The clear button's side, a target at least: the row is as high where the field,
+        // `setting_control` high, is lower, with the field in its middle, so the button
+        // runs over neither the field's neighbours nor the tree below.
+        let side = t.sizes.target_of(t.sizes.icon + t.spacing.xs);
+        let pad = ((side - t.sizes.setting_control) / 2.0).max(0.0);
+        if pad > 0.0 {
+            ui.add_space(pad);
+        }
         let field = ui.scope(|ui| Search::new("styles find", &name, &self.kept.find).show(ui));
+        if pad > 0.0 {
+            ui.add_space(pad);
+        }
         // Its text now, changed this frame where it was, as a paste and Return together.
         let find = field.inner.as_deref().unwrap_or(&self.kept.find);
         if let Some(text) = &field.inner {
@@ -582,7 +593,6 @@ impl StylesTool<'_> {
         }
         if !self.kept.find.is_empty() {
             let rect = field.response.rect;
-            let side = t.sizes.target_of(t.sizes.icon + t.spacing.xs);
             let at = Rect::from_center_size(
                 egui::pos2(rect.right() - side / 2.0 - t.spacing.xxs, rect.center().y),
                 vec2(side, side),

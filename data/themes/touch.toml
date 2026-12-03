@@ -17,3 +17,14 @@ cursor_face = 44.0
 cursor_face_alone = 44.0
 cursor_face_height = 44.0
 cursor_chevron = 44.0
+# The Tools panel: a section's header and its rocker's slot, a slider row, a one-line row
+# and a switch; every end item, a slider's top line, a header's buttons and the tab bar's
+# » and ⋮ at least a target.
+section_header = 48.0
+section_slot = 44.0
+slider_row = 64.0
+panel_line = 48.0
+switch_width = 40.0
+switch_height = 24.0
+switch_knob = 18.0
+target = 44.0

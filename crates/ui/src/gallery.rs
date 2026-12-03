@@ -50,7 +50,7 @@ use rows::{
 use scopes::{ScopesDemo, scopes_in_use};
 use shell::{ShellDemo, cursor_wells, jobs_section, shell, toolbar_customising};
 use tokens::{checks, colours, icons, spacing, translation, typography};
-use tools_panel::{PanelDemo, tools_panel};
+use tools_panel::{PanelDemo, tool_section, tools_panel};
 
 pub use shell::{customising, toolbar_entries};
 
@@ -89,6 +89,13 @@ impl Gallery {
         let t = theme::theme(ui.ctx());
         self.demo.panel.width = Some(width);
         tools_panel(ui, &t, &mut self.demo);
+    }
+
+    /// Draws a tool's section alone, open, at the width `ui` gives, as the snapshot tests
+    /// photograph it in Touch mode: its header with a rocker, sliders, a choice, a switch,
+    /// a collapsible group and end items.
+    pub fn show_tool_section(&mut self, ui: &mut Ui) {
+        tool_section(ui);
     }
 
     /// Draws the Slider markers section alone, as the snapshot tests photograph each shape:

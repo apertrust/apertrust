@@ -1083,7 +1083,13 @@ pub fn waiting(ui: &mut Ui, t: &Theme, content: f32, failed: Option<&str>) -> bo
     let inset = t.spacing.s;
     let start = top.x + inset;
     let room = (content - 2.0 * inset).max(0.0);
-    let line = t.sizes.panel_line.max(t.sizes.control);
+    // A panel line high, never more than the settings rows around it, as Touch mode's
+    // panel line would be.
+    let line = t
+        .sizes
+        .panel_line
+        .max(t.sizes.control)
+        .min(t.sizes.setting_row);
     let body = egui::FontId::proportional(t.text.body);
     let painter = ui.painter().clone();
     // The words, wrapped within the room, centred on the line.
