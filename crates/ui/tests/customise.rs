@@ -202,13 +202,13 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
             "Redo",
             "Flexible space",
             "Cursors",
+            "Jobs",
+            "Save state",
             "Flexible space",
             "Guides",
             "Space",
             "Copy edit",
             "Apply edit",
-            "Jobs",
-            "Save state",
         ]
     );
     let undo = option(&harness, "Undo");
@@ -423,7 +423,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     harness.run();
     let undo = option(&harness, "Undo").rect();
     let guides = option(&harness, "Guides").rect();
-    // Let go just before Guides' centre: the gap before Guides, place 8.
+    // Let go just before Guides' centre: the gap before Guides, place 10.
     drag(
         &mut harness,
         undo.center(),
@@ -431,7 +431,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     );
     assert_eq!(
         harness.state().edits(),
-        [ToolbarEdit::Move { from: 3, to: 7 }]
+        [ToolbarEdit::Move { from: 3, to: 9 }]
     );
     harness.state_mut().actions.clear();
     drag(
