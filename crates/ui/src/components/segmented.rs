@@ -27,7 +27,7 @@
 //! every other option disabled, the chosen one is drawn as it is anywhere, not dimmed, and
 //! only the others show disabled with their reasons.
 //!
-//! The chosen option is filled `raised` with `text_strong` and no border, on the `sunken`
+//! The chosen option is filled `button` with `text_strong` and no border, on the `sunken`
 //! track.
 
 use egui::{Color32, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
@@ -149,7 +149,7 @@ impl<'a> Segmented<'a> {
             let on = i == self.selected;
             if on {
                 ui.painter()
-                    .rect_filled(rect, t.shape.radius, t.colors.raised);
+                    .rect_filled(rect, t.shape.radius, t.colors.button);
             } else if enabled && response.hovered() {
                 ui.painter()
                     .rect_filled(rect, t.shape.radius, t.colors.hover);

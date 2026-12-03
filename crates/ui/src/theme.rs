@@ -868,11 +868,13 @@ impl Theme {
                 CONTROL,
             ),
             // The Settings dialog's controls (`docs/gui.md`, The Settings dialog): a
-            // combo's option, a chosen segment and an on chip on `raised`; a field's text,
-            // a number's unit, an off segment and an off chip in their `sunken` wells; a
-            // row's label and its changed mark under the pointer's band; a slider's thumb
-            // on its track; a number out of range outlined on its well.
+            // combo's option on `raised`; a chosen segment and an on chip on `button`, as a
+            // bar's chosen segment is; a field's text, a number's unit, an off segment and an
+            // off chip in their `sunken` wells; a row's label and its changed mark under the
+            // pointer's band; a slider's thumb on its track; a number out of range outlined
+            // on its well.
             ("text_strong", c.text_strong, "raised", c.raised, TEXT),
+            ("text_strong", c.text_strong, "button", c.button, TEXT),
             ("text_strong", c.text_strong, "sunken", c.sunken, TEXT),
             ("text_secondary", c.text_secondary, "sunken", c.sunken, TEXT),
             ("text", c.text, "hover", c.hover, TEXT),
