@@ -22,7 +22,8 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - It is measured by distance alone, however long the press is held, and never by egui's 0.8 s click time.
    - It applies to every picker from either door, to a corner's or a point's drag, and to the cursors' Click and Area gestures ([cursors.md](../cursors.md#on-the-photo)).
    - Until the press passes it, nothing follows the pointer: the click's area or point stays as the press sent it.
-   - A press held still never resets the area. The picker ignores egui's long-press secondary click on a touch screen until Touch mode ([0094](0094-one-interface-standard-and-touch-modes.md)) settles touch.
+   - A press held still with a mouse or a trackpad never resets the area, and in Standard mode egui's long-press secondary click on a touch screen is no right-click either.
+   - In Touch mode a long press, a touch held still within the 6 points, is the secondary press ([0094](0094-one-interface-standard-and-touch-modes.md)): with a picker on it does what the right-click does, resetting the area (planned).
 2. **The kinds decide what a gesture makes** (`PickerKind`):
    - **An area picker** (White balance, Exposure's two, Colour calibration, Colour balance RGB, AgX, RGB curve's create curve):
      - a click makes the click's area round the press (rule 3);
@@ -48,16 +49,16 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - `Switch` keeps its meaning for a picker that takes both kinds.
    - `Once` is unchanged: it reads one region once and moves no picker's kind.
 6. **A stray click on a picker that writes** replaces the area, and the area is redrawn by hand. Undo takes back the values only, as now, and turns the picker off as any change of its tool does ([0078](0078-undo-redo-and-the-edits-history.md)).
-7. **The viewer bar's words follow the kinds,** in British English:
+7. **The viewer bar's words follow the kinds and the mode,** in British English, Touch mode's ([0094](0094-one-interface-standard-and-touch-modes.md), planned) each the Standard message's id with `-touch`:
 
-   | Picker | Message | Words |
-   | --- | --- | --- |
-   | An area picker | `picker-bar-area` | "Click for a small area, or drag one. Drag a corner to resize. Right-click resets the area. Esc ends." |
-   | A point picker | `picker-bar-point` | "{ $what } Esc ends." |
-   | Both kinds, measuring a point | `picker-bar-both-point` | "Click for a point, drag for an area. Esc ends." |
-   | Both kinds, measuring an area | `picker-bar-both-area` | "Click for a point, drag for an area. Drag a corner to resize. Right-click resets the area. Esc ends." |
+   | Picker | Message | Standard | Touch mode |
+   | --- | --- | --- | --- |
+   | An area picker | `picker-bar-area` | "Click for a small area, or drag one. Drag a corner to resize. Right-click resets the area. Esc ends." | "Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the area. Done ends." |
+   | A point picker | `picker-bar-point` | "{ $what } Esc ends." | "{ $what } Done ends.", its sentence the picker's `-what-touch` message ("Tap or drag the point on a neutral grey.") |
+   | Both kinds, measuring a point | `picker-bar-both-point` | "Click for a point, drag for an area. Esc ends." | "Tap for a point, drag for an area. Done ends." |
+   | Both kinds, measuring an area | `picker-bar-both-area` | "Click for a point, drag for an area. Drag a corner to resize. Right-click resets the area. Esc ends." | "Tap for a point, drag for an area. Drag a corner to resize. Long-press resets the area. Done ends." |
 
-   `picker-bar-point-what` goes, since no area picker is ever a point.
+   `picker-bar-point-what` goes, since no area picker is ever a point. After the words, in both modes, a Done button is the visible Esc, turning the picker off as Esc does ([0094](0094-one-interface-standard-and-touch-modes.md), planned).
 
 ## Options considered
 
@@ -65,6 +66,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 - **A switch that reads a point on an area picker as `Region::pressed`:** no trap, but Ctrl-click would then do almost nothing on most pickers.
 - **Ctrl-click and Space kept as the switch on pickers that take both kinds:** brings back a lost area. It keeps a hidden modifier beside a gesture that already says which kind it wants, and these pickers write nothing, so nothing is lost to the edit.
 - **darktable's sticky kind on pickers that take both:** area sampling, the right sample for skin, stays behind a modifier.
+- **A long press ignored in Touch mode too:** the area's reset would have no touch gesture, Delete being a key a tablet may lack.
 - **egui's own click rule, distance or 0.8 s:** a slow, careful click held still for longer than 0.8 s would be neither a click nor a drag.
 - **No threshold, darktable's any-motion drag:** keeps today's fault, a click's area silently shrunk to a pixel or two by jitter.
 - **darktable's 2 % of the photo at every zoom:** at 800 % on a photo 6000 pixels wide the area runs about 1900 points each way, far past the patch pointed at.
@@ -80,7 +82,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 - **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)'s gestures** are darktable's under these rules. `Switch` is for a picker that takes both kinds, and the app's press makes its click's area from the view rather than `Region::pressed`.
 - **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)'s Colour picker cursor** has no Ctrl-click switch. The cursors' Click and Area gestures share the threshold.
 - **The app** (`crates/app/src/pickers.rs`, `on_photo` and `pressed_on`):
-  - the threshold and the long-press rule;
+  - the threshold and the long-press rule, in Touch mode the long press resetting the area (planned, with Touch mode);
   - the kinds' tables;
   - no `Switch` for a picker that takes one kind;
   - the click's area from the view;

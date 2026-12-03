@@ -123,6 +123,9 @@ The refusals left are accepted on a tablet as on a software GPU:
 - **Touch mode by default** (decision 94), over the whole window.
   - The Toolbar sits below the status bar, and the content stays within the system bars' insets, drawn edge to edge as Android 15 and later ask.
   - Standard stays a choice, for a tablet with a keyboard cover and a trackpad.
+- **Android's sizes are followed** (decision 94):
+  - Display size through the density, which winit reads as the scale, a point a dp;
+  - Font size, each of the design system's type tokens converted from sp through `TypedValue.applyDimension(COMPLEX_UNIT_SP, size, displayMetrics)`, which applies Android 14's non-linear curve from API level 34 and the linear `Configuration.fontScale` before it, read through JNI as the app starts and again as Android's configuration changes (android-activity's `ConfigChanged`), scaling the type tokens alone, layout sizes staying in dp and rows and controls growing with their text; the layouts tested at its largest step, 200% (planned, step 5).
 - **What the desktop has natively is drawn or left out:**
   - no native menu bar: the menu button, as on Windows and Linux ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md));
   - popups drawn ([0040](0040-popup-menus-native-on-the-mac-drawn-elsewhere.md));
@@ -131,7 +134,7 @@ The refusals left are accepted on a tablet as on a software GPU:
   - the file dialogs replaced by the system's pickers, and Import's sources by the volumes Android reports (above).
 - **A hardware keyboard and a trackpad** work through winit's key and pointer events, the shortcuts included. A pen acts as a finger at first; its pressure and hover come later.
 - **Settings › Processing › Hardware acceleration** hides its graphics card and API rows on Android, where there is one GPU and one API.
-- **Android's platform calls live in `apertrust-display`,** a module of its own reached through JNI (the `jni` crate): `ANDROID_ID`, the memory for the check at start, the volumes Android reports, the pickers, All files access's state and screen, and the insets. No new crate is needed, since `apertrust-display` is already the app's platform FFI crate ([0065](0065-names-and-crates.md)).
+- **Android's platform calls live in `apertrust-display`,** a module of its own reached through JNI (the `jni` crate): `ANDROID_ID`, the memory for the check at start, the volumes Android reports, the pickers, All files access's state and screen, the insets and, planned, the text sizes Font size gives. No new crate is needed, since `apertrust-display` is already the app's platform FFI crate ([0065](0065-names-and-crates.md)).
 
 ### Packaging
 
@@ -156,7 +159,7 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
 | 2 | Folders, settings, the cache folder, backup and device transfer off, `ANDROID_ID` as the machine id, settings written as the app leaves the screen (winit's `Suspended`) | M |
 | 3 | All files access, explained and asked for; the system's folder and file pickers for Open Folder… and Open…, their choices mapped to paths; the volumes Android reports as Import's sources, `DCIM` read from a card and a USB drive | M |
 | 4 | The lifecycle: the surface dropped and made again with the engine kept, the save as the app leaves the screen (winit's `Suspended`), the command that frees memory as the app leaves the screen and, best effort, on `LowMemory`, jobs across the background | M |
-| 5 | Touch mode, decision 94's whole design, which the desktop's touch screens share | L |
+| 5 | Touch mode, decision 94's whole design, which the desktop's touch screens share; Android's Font size scaling the type tokens | L |
 | 6 | Packaging: a release APK signed with the maintainer's key, labelled experimental, `versionCode`, Apertrust Nightly, the licences, opening a photo from another app | M |
 
 ## Options considered

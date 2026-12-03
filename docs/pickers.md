@@ -550,14 +550,15 @@ The Viewer draws the active picker over the frame, and the stored samples once t
 
 **The viewer bar's words,** Fluent messages in `ui.ftl`, Ctrl written Cmd on the Mac by the app's modifier rule:
 
-| Part | Message | British English |
-| --- | --- | --- |
-| Its start: the tool and the control or picker | `picker-bar-name` | "{ $tool } · { $picker }": "Colour calibration · Illuminant", "RGB levels · Grey point" |
-| An area picker | `picker-bar-area` | "Click for a small area, or drag one. Drag a corner to resize. Right-click resets the area. Esc ends." |
-| A point picker, after its own sentence | `picker-bar-point` | "{ $what } Esc ends." |
-| A picker with both kinds, measuring a point | `picker-bar-both-point` | "Click for a point, drag for an area. Esc ends." |
-| A picker with both kinds, measuring an area | `picker-bar-both-area` | "Click for a point, drag for an area. Drag a corner to resize. Right-click resets the area. Esc ends." |
+| Part | Message | British English | In Touch mode, the message's id with `-touch` (planned, decision 94) |
+| --- | --- | --- | --- |
+| Its start: the tool and the control or picker | `picker-bar-name` | "{ $tool } · { $picker }": "Colour calibration · Illuminant", "RGB levels · Grey point" | The same, with no `-touch` |
+| An area picker | `picker-bar-area` | "Click for a small area, or drag one. Drag a corner to resize. Right-click resets the area. Esc ends." | "Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the area. Done ends." |
+| A point picker, after its own sentence | `picker-bar-point` | "{ $what } Esc ends." | "{ $what } Done ends.", its sentence the picker's `-what-touch` message ("Tap or drag the point on a neutral grey.") |
+| A picker with both kinds, measuring a point | `picker-bar-both-point` | "Click for a point, drag for an area. Esc ends." | "Tap for a point, drag for an area. Done ends." |
+| A picker with both kinds, measuring an area | `picker-bar-both-area` | "Click for a point, drag for an area. Drag a corner to resize. Right-click resets the area. Esc ends." | "Tap for a point, drag for an area. Drag a corner to resize. Long-press resets the area. Done ends." |
 
+- **Done,** a text button after the words, in both modes, is the visible Esc, which Touch mode's words name: it sends `Off` as Esc does, choosing Select in the well, the focus going back to the picker's button, or to the well's face where the well turned it on (planned, decision 94). It is a pull request of its own and needs nothing of Touch mode.
 - **The words follow the picker's declared kinds** (decision 105): built with 105.2, an area picker's and a point picker's as the table has them, `picker-bar-point-what` gone, since no area picker is ever a point; until 105.5, a picker with both kinds says how to switch, measuring an area `picker-bar-both-area` "Drag an area on the photo. Ctrl-click switches to a point. Right-click resets the area. Esc ends.", measuring a point `picker-bar-both-point` "{ $what } Ctrl-click switches to an area. Esc ends.".
 
 - **The picker's own sentence** names what to pick, as its row's tooltip does, as Colour calibration's "Pick the illuminant from a neutral area of the photo": a point picker's `tool-<tool>-picker-<picker>-what` message, as RGB levels' black, grey and white (`DT_COLOR_PICKER_POINT`, `rgblevels.c:1069`); the example is RGB levels' grey picker, "RGB levels · Grey point" with "Click or drag the point on a neutral grey." A picker with both kinds, as RGB curve's show picker and the Colour picker, says the both kinds' words, with no sentence of its own.
@@ -578,7 +579,8 @@ The Viewer draws the active picker over the frame, and the stored samples once t
 | Ctrl-clicks (Cmd-click on the Mac) | A click, `command` in its keys, read by the pick as darktable reads the modifier: Colour balance RGB's hue picker takes the colour itself, RGB curve's create curve makes a positive curve | A click, `command` in its keys | A click, `command` in its keys: no switch |
 | Right-clicks, with Show samples on the photo on, on a stored sample of a kind the picker takes | `Load { id }`, within `max(26, round(3 × zoom))` points of a point sample, `zoom` the points a frame pixel spans, so the reach grows with the zoom (`darkroom.c:4108-4113`), or inside an area sample | The same | The same |
 | Right-clicks otherwise | `Reset` | Nothing | `Reset` while it measures an area; nothing on a point |
-| Holds a press still | Nothing more: egui's long press on a touch screen, a secondary click, is not taken as a right-click, so it never resets the area, until Touch mode settles touch (decision 94) | The same | The same |
+| Holds a press still | With a mouse or a trackpad, nothing more; in Standard mode egui's long press on a touch screen, a secondary click, is no right-click either, so it never resets the area | The same | The same |
+| Long-presses in Touch mode, a touch held still within the threshold | As a right-click: `Load` on a stored sample, else `Reset` (planned, decision 94) | As a right-click: `Load` on a stored sample, else nothing | As a right-click |
 
 - **A picker never changes kind on the photo:** an area picker is never a point and a point picker never an area, so White balance never reads one photosite; a picker with both kinds goes from one to the other by the gesture alone. Its button still chooses the kind it starts as ([The picker button](#the-picker-button)).
 - **A stray click replaces the area** on a picker that writes, as in darktable: the area is drawn again by hand, and Undo takes back the values only, turning the picker off as any change of its tool does. A click moving the area and keeping its size is an [open question](#open-questions).
@@ -649,7 +651,7 @@ darktable's color picker utility (`src/libs/colorpicker.c`, in the darkroom's le
 | No keys on the photo for a picker | With its point or area focused: arrows move it, Alt+arrows resize an area, Delete resets it, Esc turns it off; the region a node for screen readers | The quality bar: everything can be reached by keyboard |
 | Ctrl-click on the photo switches every picker between point and area, whatever kinds it declares (`darkroom.c:4017-4034`) | No switch on the photo (decision 105): a picker that takes one kind keeps it, a Ctrl-click a plain click carrying `command`, and the session refuses `Switch`, and a `Point` or `Area` of the other kind, for it | darktable's manual limits the switch to "modules where both modes are available"; a point on an area picker reads one photosite of the mosaic, or one pixel's noise |
 | On a picker with both kinds, the kind kept until a Ctrl-click switches it | A click picks a point and a drag draws an area (decision 105, planned, with 79.16); the Colour picker tool's Point \| Area choice the keyboard's way | An area, the right sample for skin, needs no hidden modifier; these pickers write nothing |
-| Any motion after a press drags (`mouse_moved`, `darkroom.c:3843-3858`) | A click while the pointer stays within 6 points, by distance alone; egui's long press is no right-click (decision 105) | A click's jitter no longer replaces its area with one a pixel wide, nor a still finger resets it |
+| Any motion after a press drags (`mouse_moved`, `darkroom.c:3843-3858`) | A click while the pointer stays within 6 points, by distance alone; egui's long press is no right-click in Standard mode, and the right-click in Touch mode (decisions 105 and 94) | A click's jitter no longer replaces its area with one a pixel wide; a still finger resets it only in Touch mode, where a long press is the secondary press |
 | A click's area 2 % of the photo's width each way, at every zoom (`darkroom.c:4064-4073`) | The same at Fit, and that size on screen at every zoom (decision 105, planned); `Once` keeps darktable's | Zoomed in, a click picks the patch pointed at, not a share of the photo past the view |
 | The utility in the darkroom's left panel, with the history | A utility tool of the Tools panel, hidden by default, its place to be decided | One Tools panel (decision 38) |
 | A picked value stored as its tool's rule gives it, past a parameter's `$MIN` or `$MAX` where the rule has no bound | Held at the nearer hard limit | Every stored value within its parameter's range (decisions 21 and 30) |
@@ -762,6 +764,8 @@ Phase 2 ([roadmap.md](roadmap.md#pickers)), one pull request each, each reviewed
 | 105.5 | A picker with both kinds: a click a point, a drag an area, a press on the point's mark moving it, no switch on the photo; its viewer bar words; with the Colour picker tool (79.16), its Point and Area choice, and RGB curve's show colour following with 79.12 | app, ui's locales | the section's other rows |
 
 105.1 comes first; 105.2 and 105.4 follow it, 105.3 after 105.2, so the app never sends what the session refuses; 105.5 with 79.16.
+
+The viewer bar's Done (decision 94) is a pull request of its own, needing nothing else; the long press's reset comes with Touch mode ([#859](https://github.com/apertrust/apertrust/issues/859)).
 
 **Later, with their tools:** Filmic RGB's pickers (Phase 3); the colour equalizer's, with `Space::Jzczhz`, after its tool (Phase 3); Colour calibration's colour checker, many boxes in one reading (Phase 3); masks' overlays on 79.4's primitives and blending's pickers, with `Space::Lch` and `Space::Hsl` and a layer's instance in `PickerRef` (Phase 4); picking by coordinates through MCP (Phase 6).
 

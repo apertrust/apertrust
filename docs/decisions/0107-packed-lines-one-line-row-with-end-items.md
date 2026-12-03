@@ -55,7 +55,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
    - Each compute comes with its tool's port.
 5. **Modifier variants are actions of their own.** Each variant has its own id, as `tool-ashift-fit_vertical_rotation` beside `tool-ashift-fit_vertical`.
    - A click on the button runs its plain action. Ctrl (Cmd on the Mac) or Shift runs the variant, as darktable's modifiers do (`ashift.c:5334-5341`, `:5482-5492`). The button's tooltip lists the keys.
-   - Every variant is reachable without a modifier: on touch ([0094](0094-one-interface-standard-and-touch-modes.md) settles where), by shortcuts, by scripts and through the MCP. Each is listed among [0098](0098-actions-and-shortcuts-after-darktable.md)'s actions, as History's Compress and Truncate already are, separately.
+   - Every variant is reachable without a modifier: on touch, where Touch mode's design puts them, still to draw ([0094](0094-one-interface-standard-and-touch-modes.md)), by shortcuts, by scripts and through the MCP. Each is listed among [0098](0098-actions-and-shortcuts-after-darktable.md)'s actions, as History's Compress and Truncate already are, separately.
    - A gesture's keys on the photo stay the gesture's, as RGB curve's create-curve drag reads Ctrl and Shift through `PickKeys` (`rgbcurve.c:1513-1517`).
 6. **One view across the edit.** A `View` is view state, as `Hide` is ([0078](0078-undo-redo-and-the-edits-history.md)): never stored, no history step, never exported.
    - Turning one on turns any other off.
