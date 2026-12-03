@@ -428,7 +428,7 @@ From decision 25:
 2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until lensfun's port (decision 5). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed opcode list or tag gives no correction, or what was read before it, where darktable can read past its buffer.
-5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. Bilinear and lanczos2 come with the preference, through rotate and perspective's port (decision 16). This is not a departure from any reference.
+5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices, bilinear and the lanczos ones, already in the shared module (`apertrust_color::interpolation`), come with rotate and perspective's port (decision 16). This is not a departure from any reference.
 
 None departs from what darktable-cli exports reproducibly for the cases, so no setting only the harness reaches is needed (decision 15).
 
@@ -526,13 +526,13 @@ Dependencies on other work:
 
 - the engine's geometry (decision 16), built, comes before task 2's `Geometry`;
 - the engine's bounds (decision 25; `docs/engine.md`, Geometry), planned, come before task 4's kernel;
-- task 3's interpolator comes from rotate and perspective's port if that lands first.
+- task 3's interpolator is built, shared with rotate and perspective.
 
 ```mermaid
 flowchart TD
     t1["1. Fujifilm in the image context (built)"] --> t2["2. Setup for Fujifilm"]
     t2 --> t4["4. Kernel and registration"]
-    t3["3. Warp interpolator"] --> t4
+    t3["3. Warp interpolator (built)"] --> t4
     bounds["Engine: the bounds"] --> t4
     t4 --> t5["5. Fujifilm golden cases"]
     t5 --> t6["6. Harness: corpus cases"]
@@ -558,7 +558,7 @@ flowchart TD
    - unit tests restating darktable's arithmetic.
 
    Files: `crates/op/lens/{Cargo.toml, src/lib.rs, src/setup.rs, src/geometry.rs}`, the root `Cargo.toml` (`members`). Out of scope: the kernel.
-3. **The warp interpolator** (if rotate and perspective's port has not built it): darktable's bicubic, `_compute_upsampling_kernel` and `dt_interpolation_compute_sample`'s mirror, as a Slang module with its Rust reference. It goes in `apertrust-color` from the start, since rotate and perspective, its second user, is scheduled (decision 65), and its documentation names it. Bilinear and lanczos2 come with the preference. Files: `crates/color/slang/interpolation.slang`, `crates/color/src/interpolation.rs`, `crates/color/src/lib.rs`. Out of scope: lens.
+3. **The warp interpolator** (built): darktable's bilinear, bicubic, lanczos2 and lanczos3, `_compute_upsampling_kernel`'s taps and `_mirror`, as a Slang module with its Rust reference, in `apertrust-color` (decision 65; `docs/engine.md`, Geometry, Interpolation). `dt_interpolation_compute_sample`, one channel at a stride, comes with task 4. Files: `crates/color/slang/interpolation.slang`, `crates/color/src/interpolation.rs`, `crates/color/src/lib.rs`.
 4. **The kernel and registration.**
    - `main` in one pass (Per pixel): step 1's gain when strength is above 0 and step 3's at each tap, step 4 per channel through the interpolator, clamped to and mirrored at the bounds from the uniforms; the four slots' `lens_forward_diff` and `lens_backward`; the generated WGSL.
    - `OPERATIONS` and `KERNELS`; order.md's row; AGENTS.md's crate table.

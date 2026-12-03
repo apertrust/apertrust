@@ -16,8 +16,9 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 # Compiles every Slang kernel to WGSL: each operation's, in crates/op/*/slang/,
-# and the engine's own, in crates/engine/slang/, each into the generated/
-# directory beside its slang/. Kernels import the shared libraries in
+# the engine's own, in crates/engine/slang/, and the test kernels of the shared
+# libraries, in crates/color/tests/slang/, each into the generated/ directory
+# beside its slang/. Kernels import the shared libraries in
 # crates/color/slang/ (colour maths) and crates/plugin/slang/ (the
 # pass header, and the component writes that stand in for run-time indices).
 # Commit the output: builds and CI use the generated WGSL and never need slangc.
@@ -38,7 +39,7 @@ fi
 (($# == 0)) || { echo "usage: tools/build-kernels.sh [--check]" >&2; exit 2; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-crates=("$root"/crates/op/* "$root/crates/engine")
+crates=("$root"/crates/op/* "$root/crates/engine" "$root/crates/color/tests")
 
 bin="$("$root/tools/fetch-slang.sh")"
 libs=(-I "$root/crates/color/slang" -I "$root/crates/plugin/slang")

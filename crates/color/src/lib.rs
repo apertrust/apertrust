@@ -27,9 +27,12 @@
 //! share: the curve interpolation (`curve`), the box mean (`box_filter`, the Rust twin
 //! of `slang/box_filter.slang`), the recursive Gaussian (`gaussian`, of
 //! `slang/gaussian.slang`), the bilinear resampling between grids (`bilinear`, of
-//! `slang/bilinear.slang`), the tone equalizer's correction curve (`tone_equalizer`),
-//! which its operation's setup and its tool's band graph share, and AgX's tone curve
-//! (`agx_curve`), which its operation's setup uses and its tool's pickers are to.
+//! `slang/bilinear.slang`), darktable's warp interpolators (`interpolation`, of
+//! `slang/interpolation.slang`), which rotate and perspective and lens correction are
+//! to sample through and the engine's resample takes lanczos's taps from, the tone
+//! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
+//! tool's band graph share, and AgX's tone curve (`agx_curve`), which its operation's
+//! setup uses and its tool's pickers are to.
 
 #![allow(
     clippy::excessive_precision,
@@ -47,6 +50,7 @@ pub mod curve;
 mod dng;
 pub mod gaussian;
 pub mod illuminants;
+pub mod interpolation;
 pub mod tone_equalizer;
 pub mod ucs;
 pub mod white_balance;

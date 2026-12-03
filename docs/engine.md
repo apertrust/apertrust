@@ -492,6 +492,14 @@ Geometry never runs at full resolution before the downscale, which would be a 61
 
 darktable's warp interpolator, bicubic by default ("pixel interpolator (warp)"; bilinear and lanczos2 its other choices), computed in the kernel in fp32 from storage buffers, from a Slang module the warps share.
 
+**Built:** `crates/color/slang/interpolation.slang` (`import interpolation;`), darktable's CPU path in `src/common/interpolation.c` (decision 65):
+
+- the four interpolators, bilinear, bicubic, lanczos2 and lanczos3 (`Interpolator`), each tap in darktable's order of arithmetic, lanczos with darktable's fast sine;
+- `taps`, `_compute_upsampling_kernel`'s taps and norm on one axis, the first pixel from `floorf`;
+- `pixel4c`, where `dt_interpolation_compute_pixel4c` reads for a position, its columns and rows from the position truncated toward zero and mirrored at the edges (`_mirror`), none where the truncation falls outside the image, and its weights; and `interpolate`, its sum in darktable's order, the kernel reading its own input binding through `IPixels4c`. A position between −1 and 0 reads a pixel to the right of, or below, its taps, as darktable's does.
+
+It is differentiable in the position and writes no local at a run-time index (decision 10). `apertrust_color::interpolation` restates it on the CPU, the reference a test kernel holds it to on the GPU (`crates/color/tests/interpolation.rs`). Rotate and perspective's and lens correction's kernels are to sample through it; `dt_interpolation_compute_sample`, lens correction's one channel at a time, comes with lens correction.
+
 Never hardware filtering:
 
 - its weights are the implementation's: Vulkan guarantees 4 bits of sub-texel precision, Direct3D 12 requires 8;
@@ -575,7 +583,7 @@ Then:
   - an RGBA input whose extent is not set, as one described from a mosaic's description is;
   - whole-image passes before a geometry that keeps only part of their stage, crop's window, which decision 16 has them cover (crop, below).
 - **An identity leaves the plan:** an operation that moves no pixel and runs no pass, keeping its input as it is, is not planned, as darktable's `commit_params` disables a piece with nothing to do. Orientation at no rotation is one, so a photo the right way up plans as it did before orientation. One that also changes only what later operations read, `maximum`, `white_balance` or `late_correction`, in any stage, the raw stage included, is not planned either, its output's description handed on: `temperature` with `enabled` false, White balance off (decision 115); on, at any coefficients, it runs its pass and stays planned, its picker's sampling point.
-- **Not yet:** `Command::MapPoints` and the frame's map, `ImageContext`'s tool with Show on photo on, the interpolators, and every warp. Orientation (`flip`) is the first real geometry; the session reports the output extent with the values (`Values::extent`), which the viewport fits (`Values::viewport_size`).
+- **Not yet:** `Command::MapPoints` and the frame's map, `ImageContext`'s tool with Show on photo on, and every warp. Orientation (`flip`) is the first real geometry; the session reports the output extent with the values (`Values::extent`), which the viewport fits (`Values::viewport_size`).
 
 ### Still to build
 

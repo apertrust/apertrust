@@ -54,7 +54,10 @@ fn every_engine_kernel_validates() {
 /// `crates/plugin/slang/components.slang` write a component without indexing.
 #[test]
 fn no_kernel_writes_a_local_at_a_run_time_index() {
-    let kernels = apertrust_operations::KERNELS.iter().chain(engine_kernels());
+    let kernels = apertrust_operations::KERNELS
+        .iter()
+        .chain(engine_kernels())
+        .chain(SHARED_MODULE_TESTS);
     let mut found = Vec::new();
     for kernel in kernels {
         let (module, info) = validate(kernel);
@@ -172,6 +175,15 @@ fn the_check_finds_a_run_time_index_and_allows_the_rest() {
 fn engine_kernels() -> Vec<&'static Kernel> {
     pipeline::KERNELS.iter().collect()
 }
+
+/// The test kernels of `apertrust-color`'s shared Slang modules, which run them on the
+/// GPU in that crate's tests: a module's code a kernel compiles in only once an operation
+/// imports it is checked here before then.
+const SHARED_MODULE_TESTS: &[Kernel] = &[Kernel {
+    name: "interpolation_test",
+    wgsl: include_str!("../../color/tests/generated/interpolation_test.wgsl"),
+    derivatives: false,
+}];
 
 /// A kernel's module and naga's analysis of it, or a panic with naga's message.
 fn validate(kernel: &Kernel) -> (Module, ModuleInfo) {
