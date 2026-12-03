@@ -15,21 +15,22 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The shell around the photo: the Toolbar and its customising, the cursor well, the
-//! menu button's menu, the viewer bar, the Browser and jobs.
+//! menu button's menu, the viewer bar, the Browser, in Touch mode Select mode's batch bar,
+//! and jobs.
 
 use egui::{Frame, RichText, Sense, Ui, vec2};
 
-use crate::Icon;
 use crate::components::{
-    Browser, BrowserAction, ButtonState, CaptionStyle, CellRating, CellStatus, ColourLabel,
-    ColourLabels, CursorWell, CursorWellAction, Customising, FileManager, Job, JobFailure,
-    JobMessage, JobPhase, Jobs, Margin, MenuButtonStyle, PhotoCaption, PhotoFrame, SaveState,
-    Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ViewerBar, ViewerBarAction,
-    WellCursor, WellGroup, WellSetting, Zoom,
+    BatchBar, Browser, BrowserAction, ButtonState, CaptionStyle, CellRating, CellStatus,
+    ColourLabel, ColourLabels, CursorWell, CursorWellAction, Customising, FileManager, Job,
+    JobFailure, JobMessage, JobPhase, Jobs, Margin, MenuButtonStyle, PhotoCaption, PhotoFrame,
+    SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ViewerBar,
+    ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
 };
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
 use crate::theme::Theme;
+use crate::{Icon, Mode, mode};
 
 use super::Demo;
 
@@ -612,6 +613,28 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     if let Some(action) = caption.action {
         demo.last = format!("Caption: {action:?}");
     }
+    // In Touch mode, Select mode on: the batch bar along the Viewer's bottom, for the
+    // Browser's selection, with the items a thumbnail's menu offers for several photos.
+    if demo.shell.select_mode && mode(&ctx) == Mode::Touch {
+        let item = |id: &str, text: &str| Entry::Item(Item::new(id, text));
+        let stars = (0..=5).map(|n| item(&format!("rating-{n}"), &"★".repeat(n)));
+        let labels = ["Red", "Yellow", "Green", "Blue", "Purple"]
+            .map(|label| item(&format!("label-{}", label.to_lowercase()), label));
+        let selected = demo.shell.selected.len();
+        let entries = [
+            Submenu::new("rating", "Rating", stars.collect()).into(),
+            Submenu::new("colour-label", "Colour Label", labels.to_vec()).into(),
+            Entry::Separator,
+            item("export", &format!("Export {selected} Photos…")),
+        ];
+        let output = BatchBar::new(selected, &entries).show(ui);
+        if let Some(id) = output.chosen {
+            demo.last = format!("Batch bar: {id}");
+        }
+        if output.done {
+            demo.shell.select_mode = false;
+        }
+    }
     let names: Vec<String> = (0..40)
         .map(|i| format!("IMG_{:04}.ARW", 2036 + i))
         .collect();
@@ -628,7 +651,12 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         no_preview: false,
         rating: None,
     };
-    let panel = Browser::new(names.len(), demo.shell.active, thumb).show(ui);
+    let panel = Browser::new(names.len(), demo.shell.active, thumb)
+        .select_mode(demo.shell.select_mode)
+        .show(ui);
+    if let Some(on) = panel.select_mode {
+        demo.shell.select_mode = on;
+    }
     if let Some(action) = panel.action {
         match action {
             BrowserAction::Open(i) => {
@@ -650,13 +678,20 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 demo.shell.active = None;
                 demo.shell.selected.clear();
             }
+            BrowserAction::Slide { from, to } => {
+                for i in from.min(to)..=from.max(to) {
+                    if !demo.shell.selected.contains(&i) {
+                        demo.shell.selected.push(i);
+                    }
+                }
+            }
         }
     }
 }
 
 /// The shell's sample state: whether the menu button's menu is to open by itself
 /// ([`Gallery::with_menu_open`](super::Gallery::with_menu_open)), the viewer bar's toggles
-/// and scale, the Browser, and the cursors' well.
+/// and scale, the Browser and its Select mode, and the cursors' well.
 #[derive(Clone, Debug)]
 pub(super) struct ShellDemo {
     pub(super) open_menu: bool,
@@ -664,6 +699,9 @@ pub(super) struct ShellDemo {
     zoom: Zoom,
     active: Option<usize>,
     selected: Vec<usize>,
+    /// Select mode, on at first so Touch mode's photographs show the batch bar; its toggle
+    /// and the batch bar are drawn in Touch mode alone.
+    select_mode: bool,
     /// The cursors' well's state, as the app keeps it.
     pub(super) cursors: CursorsDemo,
 }
@@ -676,6 +714,7 @@ impl Default for ShellDemo {
             zoom: Zoom::Percent(400.0),
             active: Some(5),
             selected: vec![5, 6],
+            select_mode: true,
             cursors: CursorsDemo::default(),
         }
     }

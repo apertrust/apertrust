@@ -28,6 +28,9 @@
 //!   the active photo staying.
 //! - **A click on the Browser's empty space** selects nothing, as Select None does, closing
 //!   the active photo and opening none; with the active photo alone selected too.
+//! - **In Select mode,** Touch mode's (decision 94), a tap is Ctrl-click's toggle, and a
+//!   slide across the thumbnails adds the run from the one it began on to the one under
+//!   the finger, each photo of it not yet selected.
 //!
 //! Each command is shown at once in the mirror's selection, by the session's rules, until
 //! the session tells one that includes it ([`Mirror::selecting`]), so a gesture before that
@@ -79,6 +82,13 @@ pub(crate) fn browse(
             clear(waiting, mirror, send);
             return;
         }
+        BrowserAction::Slide { from, to } => {
+            if !alone {
+                let run = order.iter().take(from.max(to) + 1).skip(from.min(to));
+                slide(run, mirror, send);
+            }
+            return;
+        }
     };
     let Some(path) = order.get(i).cloned() else {
         return;
@@ -119,8 +129,22 @@ pub(crate) fn browse(
             // Added to the selection; the active photo stays as it is.
             select(SelectionCommand::Add(path), mirror, send);
         }
-        // Done above, with no photo of its own.
-        BrowserAction::ClearSelection => {}
+        // Done above, with no photo of its own or with several.
+        BrowserAction::ClearSelection | BrowserAction::Slide { .. } => {}
+    }
+}
+
+/// A slide in Select mode across `run`, the photos it has crossed: each not yet selected
+/// added, the active photo staying as it is.
+fn slide<'a>(
+    run: impl Iterator<Item = &'a PathBuf>,
+    mirror: &mut Mirror,
+    send: &mut SendCommand<'_>,
+) {
+    for path in run {
+        if !mirror.is_selected(path) {
+            select(SelectionCommand::Add(path.clone()), mirror, send);
+        }
     }
 }
 

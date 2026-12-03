@@ -1051,6 +1051,15 @@ browser-photo-count =
         [one] { $total } photo
        *[other] { $total } photos
     }
+# Select mode's toggle on the browser bar, in Touch mode, after Sort: while it is on, a tap
+# selects a photo or takes it out and a slide selects several.
+browser-select = Select
+# The batch bar along the Viewer's bottom while Select mode is on, as screen readers name
+# it; how many photos are selected, $selected, at its start; and Done at its end, which
+# leaves Select mode, keeping the selection.
+batch-bar = Batch bar
+batch-bar-count = { $selected } selected
+batch-bar-done = Done
 
 ## Open kinds: what a window holds, named wherever a recent or what is open is
 

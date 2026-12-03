@@ -857,6 +857,10 @@ browser-photo-count =
         [many] { $total } знімків
        *[other] { $total } знімка
     }
+browser-select = Вибрати
+batch-bar = Смуга дій над вибраними
+batch-bar-count = Вибрано: { $selected }
+batch-bar-done = Готово
 
 ## Що відкрито, за видом
 
