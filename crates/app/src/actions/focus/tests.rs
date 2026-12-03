@@ -98,3 +98,30 @@ fn tab_goes_region_by_region_skipping_one_with_nothing_to_focus() {
     assert_eq!(f6, Some(id(3)));
     assert_eq!(next_widget(&regions, &[], None, true), None);
 }
+
+/// A widget scrolled wholly out of its list has a part in sight that egui makes inverted,
+/// its clip's edge past its own, whose centre can lie in another region: a Tools panel
+/// section scrolled up past the panel's tab bar, its centre over the Toolbar. It goes with
+/// the widget before it, the panel's tab, not with the Toolbar's, so Tab from the
+/// Toolbar's last control reaches the tab first.
+#[test]
+fn a_widget_scrolled_out_of_sight_stays_with_the_one_before_it() {
+    let rect = |x0, y0, x1, y1| egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
+    let (toolbar, panel) = (rect(0.0, 0.0, 1000.0, 40.0), rect(0.0, 40.0, 300.0, 800.0));
+    // The panel's sections, clipped under its tab bar; one scrolled 160 points above it.
+    let sections = rect(0.0, 100.0, 300.0, 800.0);
+    let scrolled = sections.intersect(rect(10.0, -80.0, 290.0, -60.0));
+    assert!(!scrolled.is_positive() && toolbar.contains(scrolled.center()));
+    let id = egui::Id::unique;
+    let widgets = [
+        (id(1), rect(10.0, 10.0, 30.0, 30.0)),
+        (id(2), rect(10.0, 50.0, 60.0, 80.0)),
+        (id(3), scrolled),
+        (id(4), rect(10.0, 120.0, 290.0, 140.0)),
+    ];
+    let regions = [toolbar, panel];
+    let tab = |focused, forward| next_widget(&regions, &widgets, Some(id(focused)), forward);
+    assert_eq!(tab(1, true), Some(id(2)));
+    assert_eq!(tab(2, true), Some(id(3)));
+    assert_eq!(tab(2, false), Some(id(1)));
+}
