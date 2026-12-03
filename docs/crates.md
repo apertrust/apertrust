@@ -1417,6 +1417,8 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 
 Sigmoid and filmic rgb are planned for an edit that chooses either as its tone mapper (decision 2).
 
+**Setup and geometry built, kernel still to come:** `apertrust-op-ashift`, rotate and perspective (`docs/ports/ashift.md`): its manifest and schema, `defaults` from the photo's focal length and crop factor, `commit`, darktable's `commit_params`, and its identity test, `AshiftGeometry` with darktable's region and point maps and a tile's region holding every mirrored tap, and `prepare`'s uniforms with the inverse homography's tangents by dual numbers (`Dual`), as functions of the crate; its kernel, its `Operation` implementation and its place in `OPERATIONS` come with its golden cases (sub-issue 7).
+
 ## apertrust-operations
 
 The list of built-in operations, `OPERATIONS`: all twenty-four in darktable's v5.0 order (decision 22), and their kernels. Decision 22's eight, colour calibration (decision 27) and orientation, which darktable enables on every image at auto, are `default_enabled`. Tests hold the enabled set to those ten, and every slot to [crates/operations/order.md](../crates/operations/order.md)'s table.

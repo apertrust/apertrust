@@ -466,6 +466,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-op-ashift"
+version = "0.0.0"
+dependencies = [
+ "apertrust-color",
+ "apertrust-plugin",
+ "tracing",
+]
+
+[[package]]
 name = "apertrust-op-bilat"
 version = "0.0.0"
 dependencies = [

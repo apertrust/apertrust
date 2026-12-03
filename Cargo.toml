@@ -39,6 +39,7 @@ apertrust-golden = { path = "crates/golden" }
 apertrust-gpu-memory = { path = "crates/gpu-memory" }
 apertrust-library = { path = "crates/library" }
 apertrust-op-agx = { path = "crates/op/agx" }
+apertrust-op-ashift = { path = "crates/op/ashift" }
 apertrust-op-bilat = { path = "crates/op/bilat" }
 apertrust-op-bloom = { path = "crates/op/bloom" }
 apertrust-op-channelmixerrgb = { path = "crates/op/channelmixerrgb" }

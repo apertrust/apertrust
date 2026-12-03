@@ -1,0 +1,345 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_color::interpolation::Pixel4c;
+
+use super::*;
+use crate::Margins;
+use crate::testing::{SIZE, TEST_0018};
+
+fn geometry(margins: Margins, interpolator: Interpolator) -> AshiftGeometry {
+    AshiftGeometry {
+        committed: Committed {
+            correction: TEST_0018,
+            margins,
+        },
+        interpolator,
+    }
+}
+
+const CROPPED: Margins = Margins {
+    cl: 0.05,
+    cr: 0.93,
+    ct: 0.04,
+    cb: 0.97,
+};
+
+/// The input stage at `scale`, its size rounded as the planner rounds it.
+fn stage(scale: f32) -> Extent {
+    Extent {
+        full: SIZE,
+        scaled: SIZE.map(|side| (side as f32 * scale).round() as u32),
+        scale,
+    }
+}
+
+/// darktable's `modify_roi_out` at scale 1, restated from `ashift.c:1141-1210` over the
+/// forward matrix: `None` for the insane-data bypass.
+fn dt_modify_roi_out(h: &Matrix<f32>, [w, ht]: [u32; 2], m: Margins) -> Option<[i32; 2]> {
+    let (mut xm, mut x_max, mut ym, mut y_max) = (f32::MAX, -f32::MAX, f32::MAX, -f32::MAX);
+    let (width, height) = (w as i32, ht as i32);
+    let mut y = 0;
+    while y < height {
+        let mut x = 0;
+        while x < width {
+            let pin = [x as f32 / 1.0, y as f32 / 1.0, 1.0];
+            let mut pout = mat3mulv(h, pin);
+            pout[0] /= pout[2];
+            pout[1] /= pout[2];
+            pout[0] *= 1.0;
+            pout[1] *= 1.0;
+            xm = if xm < pout[0] { xm } else { pout[0] };
+            x_max = if x_max > pout[0] { x_max } else { pout[0] };
+            ym = if ym < pout[1] { ym } else { pout[1] };
+            y_max = if y_max > pout[1] { y_max } else { pout[1] };
+            x += width - 1;
+        }
+        y += height - 1;
+    }
+    let out_w = ((x_max - xm + 1.0) * (m.cr - m.cl)).floor() as i32;
+    let out_h = ((y_max - ym + 1.0) * (m.cb - m.ct)).floor() as i32;
+    (out_w >= 4 && out_h >= 4).then_some([out_w, out_h])
+}
+
+/// darktable's `modify_roi_in`, restated from `ashift.c:1212-1287`, `orig_w` the
+/// planner's scaled size, without Apertrust's final cut at the input's edge.
+fn dt_modify_roi_in(
+    g: &AshiftGeometry,
+    input: &Extent,
+    [ox, oy, ow, oh]: [u32; 4],
+    itor_width: i32,
+) -> [i32; 4] {
+    let ih = g.inverse_matrix(input.full);
+    let m = g.committed.margins;
+    let buf_out = g.extent(input.full);
+    let scale = input.scale;
+    let orig_w = input.scaled[0] as f32;
+    let orig_h = input.scaled[1] as f32;
+    let fullwidth = buf_out[0] as f32 / (m.cr - m.cl);
+    let fullheight = buf_out[1] as f32 / (m.cb - m.ct);
+    let cx = scale * fullwidth * m.cl;
+    let cy = scale * fullheight * m.ct;
+    let (mut xm, mut x_max, mut ym, mut y_max) = (f32::MAX, -f32::MAX, f32::MAX, -f32::MAX);
+    let (width, height) = (ow as i32, oh as i32);
+    let mut y = 0;
+    while y < height {
+        let mut x = 0;
+        while x < width {
+            let mut pout = [
+                (ox as i32 + x) as f32 + cx,
+                (oy as i32 + y) as f32 + cy,
+                1.0,
+            ];
+            pout[0] /= scale;
+            pout[1] /= scale;
+            let mut pin = mat3mulv(&ih, pout);
+            pin[0] /= pin[2];
+            pin[1] /= pin[2];
+            pin[0] *= scale;
+            pin[1] *= scale;
+            xm = if xm < pin[0] { xm } else { pin[0] };
+            x_max = if x_max > pin[0] { x_max } else { pin[0] };
+            ym = if ym < pin[1] { ym } else { pin[1] };
+            y_max = if y_max > pin[1] { y_max } else { pin[1] };
+            if width == 1 {
+                break;
+            }
+            x += width - 1;
+        }
+        if height == 1 {
+            break;
+        }
+        y += height - 1;
+    }
+    let iw1 = itor_width as f32;
+    let iw2 = 2.0 * iw1;
+    let mut rx = (xm - iw1) as i32;
+    let mut ry = (ym - iw1) as i32;
+    let mut rw = (x_max + iw2 - xm + 1.0) as i32;
+    let mut rh = (y_max + iw2 - ym + 1.0) as i32;
+    let clamp = |x: i32, low: i32, high: i32| {
+        if x > high {
+            high
+        } else if x < low {
+            low
+        } else {
+            x
+        }
+    };
+    rx = clamp(rx, 0, orig_w.floor() as i32);
+    ry = clamp(ry, 0, orig_h.floor() as i32);
+    rw = clamp(rw, 4, orig_w.floor() as i32 - rx);
+    rh = clamp(rh, 4, orig_h.floor() as i32 - ry);
+    [rx, ry, rw, rh]
+}
+
+#[test]
+fn extent_is_modify_roi_out() {
+    for margins in [Margins::FULL, CROPPED] {
+        let g = geometry(margins, Interpolator::Bicubic);
+        let expected = dt_modify_roi_out(&g.forward_matrix(SIZE), SIZE, margins)
+            .map(|side| side.map(|s| s as u32));
+        assert_eq!(g.cropped_extent(SIZE), expected, "{margins:?}");
+        assert_eq!(Some(g.extent(SIZE)), expected, "{margins:?}");
+    }
+    let full = geometry(Margins::FULL, Interpolator::Bicubic).extent(SIZE);
+    // The rotation and shifts grow the box past the input.
+    assert!(full[0] > SIZE[0] && full[1] > SIZE[1], "{full:?}");
+    // Under 4 pixels on a side the output is the input, and every map the identity.
+    let thin = geometry(
+        Margins {
+            cl: 0.5,
+            cr: 0.5005,
+            ..Margins::FULL
+        },
+        Interpolator::Bicubic,
+    );
+    assert_eq!(thin.cropped_extent(SIZE), None);
+    assert_eq!(thin.extent(SIZE), SIZE);
+    let region = [10, 20, 300, 200];
+    assert_eq!(thin.input_region(&stage(1.0), region), region);
+    assert_eq!(thin.forward(SIZE, [12.5, 7.0]), Some([12.5, 7.0]));
+    assert_eq!(thin.backward(SIZE, [12.5, 7.0]), Some([12.5, 7.0]));
+}
+
+/// The output regions the tests take: the whole output, tiles across it and at its
+/// corners, a single row and column, at `scale`.
+fn regions(g: &AshiftGeometry, scale: f32) -> Vec<[u32; 4]> {
+    let extent = g.extent(SIZE);
+    let [w, h] = extent.map(|side| (side as f32 * scale).round() as u32);
+    let mut all = vec![[0, 0, w, h]];
+    for tile in [64, 100, 333] {
+        for ty in (0..h).step_by(tile as usize * 3) {
+            for tx in (0..w).step_by(tile as usize * 2) {
+                all.push([tx, ty, tile.min(w - tx), tile.min(h - ty)]);
+            }
+        }
+    }
+    all.push([w - 1, 0, 1, h]);
+    all.push([0, h - 1, w, 1]);
+    all
+}
+
+#[test]
+fn input_region_is_modify_roi_in() {
+    for margins in [Margins::FULL, CROPPED] {
+        for interpolator in Interpolator::ALL {
+            let g = geometry(margins, interpolator);
+            for scale in [1.0, 0.5, 0.3127] {
+                let input = stage(scale);
+                for region in regions(&g, scale) {
+                    let ours = g.input_region(&input, region);
+                    let theirs = dt_modify_roi_in(&g, &input, region, interpolator.width());
+                    // darktable's, cut where its clamp leaves the input.
+                    let [x, y, width, height] = theirs;
+                    let cut = [
+                        x,
+                        y,
+                        width.min(input.scaled[0] as i32 - x),
+                        height.min(input.scaled[1] as i32 - y),
+                    ]
+                    .map(|side| side as u32);
+                    assert_eq!(ours, cut, "{interpolator:?} at {scale}, {region:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A rotation large enough that a corner's taps start left of and above the input: the
+/// truncation toward zero of a negative bound, then the clamp to 0.
+#[test]
+fn a_negative_bound_truncates_toward_zero_then_clamps() {
+    let mut g = geometry(Margins::FULL, Interpolator::Lanczos3);
+    g.committed.correction.rotation = 30.0;
+    let input = stage(1.0);
+    let extent = g.extent(SIZE);
+    let corner = [0, 0, 16, 16];
+    let [xm, _, ym, _] = g.source_box(&input, corner);
+    assert!(xm - 3.0 < 0.0 || ym - 3.0 < 0.0, "{xm}, {ym}");
+    let region = g.input_region(&input, corner);
+    let theirs = dt_modify_roi_in(&g, &input, corner, 3).map(|side| side as u32);
+    assert_eq!(region, theirs);
+    assert!(region[0] == 0 || region[1] == 0, "{region:?}");
+    let whole = [0, 0, extent[0], extent[1]];
+    assert_eq!(g.input_region(&input, whole), [0, 0, SIZE[0], SIZE[1]]);
+}
+
+/// Every pixel of the input stage, at the pipe's scale, the taps of output pixel
+/// `pixel` read, mirrored at `bounds`, as the kernel is to read them.
+fn reads(g: &AshiftGeometry, input: &Extent, bounds: [u32; 4], pixel: [i64; 2]) -> Vec<[u32; 2]> {
+    let extent = g.extent(input.full);
+    let inverse = g.inverse_matrix(input.full);
+    let clip = g.clip(extent, input.scale);
+    let [px, py] = AshiftGeometry::source(&inverse, clip, input.scale, pixel);
+    let at = [px - bounds[0] as f32, py - bounds[1] as f32];
+    let sample = Pixel4c::new(g.interpolator, at, [bounds[2] as usize, bounds[3] as usize]);
+    if sample.outside {
+        return Vec::new();
+    }
+    let mut all = Vec::new();
+    for i in 0..sample.count {
+        for j in 0..sample.count {
+            all.push([
+                bounds[0] + sample.column(j) as u32,
+                bounds[1] + sample.row(i) as u32,
+            ]);
+        }
+    }
+    all
+}
+
+#[test]
+fn tile_region_holds_every_mirrored_tap() {
+    // A small stage, so every pixel of every tile is checked.
+    let full = [360, 240];
+    for margins in [Margins::FULL, CROPPED] {
+        for interpolator in Interpolator::ALL {
+            let g = geometry(margins, interpolator);
+            for scale in [1.0, 0.5, 0.3127] {
+                let input = Extent {
+                    full,
+                    scaled: full.map(|side| (side as f32 * scale).round() as u32),
+                    scale,
+                };
+                let [w, h] = g
+                    .extent(full)
+                    .map(|side| (side as f32 * scale).round() as u32);
+                let bounds = g.input_region(&input, [0, 0, w, h]);
+                // Tiles off any workgroup grid, the last cut at the edge.
+                for tile in [37u32, 101] {
+                    for ty in (0..h).step_by(tile as usize) {
+                        for tx in (0..w).step_by(tile as usize) {
+                            let output = [tx, ty, tile.min(w - tx), tile.min(h - ty)];
+                            let region = g.tile_region(&input, output, bounds);
+                            let [rx, ry, rw, rh] = region;
+                            assert!(
+                                rx >= bounds[0]
+                                    && ry >= bounds[1]
+                                    && rx + rw <= bounds[0] + bounds[2]
+                                    && ry + rh <= bounds[1] + bounds[3]
+                                    && rw > 0
+                                    && rh > 0,
+                                "{region:?} outside {bounds:?}"
+                            );
+                            for j in ty..ty + output[3] {
+                                for i in tx..tx + output[2] {
+                                    let pixel = [i64::from(i), i64::from(j)];
+                                    for [x, y] in reads(&g, &input, bounds, pixel) {
+                                        assert!(
+                                            (rx..rx + rw).contains(&x)
+                                                && (ry..ry + rh).contains(&y),
+                                            "{interpolator:?} at {scale}: {output:?} reads \
+                                             ({x}, {y}) outside {region:?}"
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn forward_and_backward_are_inverse() {
+    for margins in [Margins::FULL, CROPPED] {
+        let g = geometry(margins, Interpolator::Bicubic);
+        for y in (0..SIZE[1]).step_by(347) {
+            for x in (0..SIZE[0]).step_by(411) {
+                let point = [x as f32 + 0.25, y as f32 + 0.75];
+                let there = g.forward(SIZE, point).unwrap();
+                let back = g.backward(SIZE, there).unwrap();
+                for axis in 0..2 {
+                    assert!(
+                        (back[axis] - point[axis]).abs() < 1e-3,
+                        "{margins:?}: {point:?} -> {there:?} -> {back:?}"
+                    );
+                }
+            }
+        }
+    }
+    // The clip offset moves the output by the margins kept.
+    let full = geometry(Margins::FULL, Interpolator::Bicubic);
+    let cropped = geometry(CROPPED, Interpolator::Bicubic);
+    let a = full.forward(SIZE, [100.0, 100.0]).unwrap();
+    let b = cropped.forward(SIZE, [100.0, 100.0]).unwrap();
+    let clip = cropped.clip(cropped.extent(SIZE), 1.0);
+    assert!(clip[0] > 0.0 && clip[1] > 0.0);
+    assert_eq!([a[0] - clip[0], a[1] - clip[1]], b);
+}
