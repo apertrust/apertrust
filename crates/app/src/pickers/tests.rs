@@ -37,6 +37,9 @@ use crate::tool_panel::{self, Change, Panels};
 
 static TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
+/// The viewer bar's words in Standard mode, a pointer's, off the Mac.
+const POINTER: Hands = Hands::Pointer { mac: false };
+
 /// `testing::Sample`'s pickers: brightness's quad, an area; and the row's spread and
 /// show, each a point or an area.
 const BRIGHTNESS: PickerRef = PickerRef::Tool {
@@ -1308,8 +1311,18 @@ impl ProcessingTool for PointSample {
 fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
     let words = Translator::new(Locale::EnGb);
     let settings = ToolSettings::default();
-    let bar =
-        |picker, area, mac| bar_words(&words, TOOLS, &settings, None, picker, area, mac).unwrap();
+    let bar = |picker, area, mac| {
+        bar_words(
+            &words,
+            TOOLS,
+            &settings,
+            None,
+            picker,
+            area,
+            Hands::Pointer { mac },
+        )
+        .unwrap()
+    };
     let area = "Click for a small area, or drag one. Drag a corner to resize. Right-click \
                 resets the area. Esc ends.";
     assert_eq!(
@@ -1323,7 +1336,7 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
     assert_eq!(bar(BRIGHTNESS, false, true).1, area);
     let point: &[&dyn ProcessingTool] = &[&PointSample];
     assert_eq!(
-        bar_words(&words, point, &settings, None, SPREAD, false, false)
+        bar_words(&words, point, &settings, None, SPREAD, false, POINTER)
             .unwrap()
             .1,
         "tool-sample-picker-spread-what Esc ends."
@@ -1348,9 +1361,51 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
             None,
             PickerRef::ColourPicker,
             true,
-            false
+            POINTER
         ),
         None
+    );
+}
+
+/// In Touch mode the viewer bar says a finger's words, each Standard message's `-touch`
+/// (decisions 94 and 105): tap and long-press where Standard's say click and right-click,
+/// Done where they say Esc, a point picker's own sentence its `-what-touch`, and no
+/// modifier for a picker with both kinds; in British English, Ukrainian and Polish.
+#[test]
+fn in_touch_mode_the_viewer_bar_says_a_finger_s_words() {
+    let settings = ToolSettings::default();
+    let bar = |locale, tools: &[&dyn ProcessingTool], picker, area| {
+        let words = Translator::new(locale);
+        let said = bar_words(&words, tools, &settings, None, picker, area, Hands::Finger);
+        said.unwrap().1
+    };
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, BRIGHTNESS, true),
+        "Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the \
+         area. Done ends."
+    );
+    assert_eq!(
+        bar(Locale::Uk, TOOLS, BRIGHTNESS, true),
+        "Торкніться, щоб узяти малу область, або перетягніть її. Перетягніть кут, щоб змінити \
+         розмір. Довге натискання скидає область. Готово завершує."
+    );
+    assert_eq!(
+        bar(Locale::Pl, TOOLS, BRIGHTNESS, true),
+        "Dotknij, aby wybrać mały obszar, lub przeciągnij go. Przeciągnij róg, aby zmienić \
+         rozmiar. Długie naciśnięcie resetuje obszar. Gotowe kończy."
+    );
+    let point: &[&dyn ProcessingTool] = &[&PointSample];
+    assert_eq!(
+        bar(Locale::EnGb, point, SPREAD, false),
+        "tool-sample-picker-spread-what-touch Done ends."
+    );
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, SPREAD, false),
+        "tool-sample-picker-spread-what-touch Done ends."
+    );
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, SPREAD, true),
+        "Drag an area on the photo. Long-press resets the area. Done ends."
     );
 }
 
@@ -1368,7 +1423,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     let mut settings = ToolSettings::default();
     let bar = |settings: &ToolSettings, locale| {
         let words = Translator::new(locale);
-        bar_words(&words, tools, settings, None, exposure, true, false)
+        bar_words(&words, tools, settings, None, exposure, true, POINTER)
             .unwrap()
             .0
     };
@@ -1414,9 +1469,17 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     let words = Translator::new(Locale::EnGb);
     let here = |locale| {
         let words = Translator::new(locale);
-        bar_words(&words, tools, &settings, Some(open), exposure, true, false)
-            .unwrap()
-            .0
+        bar_words(
+            &words,
+            tools,
+            &settings,
+            Some(open),
+            exposure,
+            true,
+            POINTER,
+        )
+        .unwrap()
+        .0
     };
     assert_eq!(
         here(Locale::EnGb),
@@ -1438,7 +1501,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
         Some(elsewhere),
         exposure,
         true,
-        false,
+        POINTER,
     )
     .unwrap();
     assert_eq!(name, "Exposure · Match an area to IMG_2041 (L 62 %)");
@@ -1446,7 +1509,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
         tool: "exposure",
         picker: "reference",
     };
-    let (name, _) = bar_words(&words, tools, &settings, None, reference, true, false).unwrap();
+    let (name, _) = bar_words(&words, tools, &settings, None, reference, true, POINTER).unwrap();
     assert_eq!(
         name,
         "Exposure · Drag over the area to keep as the reference"

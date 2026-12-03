@@ -196,7 +196,7 @@ impl App {
                     self.mirror.photo.asked(),
                     picker,
                     area,
-                    mac,
+                    pickers::Hands::of(apertrust_ui::mode(ui.ctx()), mac),
                 )
             });
         // Every scale of the menu, the steps in order of scale for this photo and room.

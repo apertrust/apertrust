@@ -2092,6 +2092,12 @@ picker-bar-point = { $what } Esc ends.
 picker-bar-both-area = Drag an area on the photo. { $command }-click switches to a point. Right-click resets the area. Esc ends.
 # How to use a picker that takes both kinds, measuring a point, after its own sentence.
 picker-bar-both-point = { $what } { $command }-click switches to an area. Esc ends.
+# The same in Touch mode (decision 94), a finger's words: tap and long-press for click and
+# right-click, Done for Esc.
+picker-bar-area-touch = Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the area. Done ends.
+picker-bar-point-touch = { $what } Done ends.
+picker-bar-both-area-touch = Drag an area on the photo. Long-press resets the area. Done ends.
+picker-bar-both-point-touch = { $what } Done ends.
 # The picker on the photo, as screen readers hear it, and its value in percent of the photo.
 picker-photo-area = Picker area, { $picker }
 picker-photo-point = Picker point, { $picker }

@@ -56,7 +56,7 @@ use apertrust_tools::{
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
-use apertrust_ui::{Icon, Translator};
+use apertrust_ui::{Icon, Mode, Translator};
 use eframe::egui::{
     self, Color32, CursorIcon, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2,
     vec2,
@@ -886,12 +886,32 @@ impl ReferencePhotos {
     }
 }
 
+/// What the viewer bar's words say to use a picker with: a pointer, in Standard, its
+/// switch's modifier as the Mac (`mac`) or another system spells it, or a finger, in Touch
+/// mode, tap, long-press and Done, with no modifier (decision 94).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hands {
+    Pointer { mac: bool },
+    Finger,
+}
+
+impl Hands {
+    /// The hands of the interface's `mode`, on the Mac where `mac` says.
+    pub fn of(mode: Mode, mac: bool) -> Hands {
+        match mode {
+            Mode::Standard => Hands::Pointer { mac },
+            Mode::Touch => Hands::Finger,
+        }
+    }
+}
+
 /// The viewer bar's words while `picker` is on, measuring an area where `area` says
 /// (`docs/pickers.md`, On the photo): which picker it is, the tool's title and the
 /// picker's name, or what a pick will do where its words follow a setting ([`by_setting`],
-/// "Exposure · Make an area middle grey"), and how to use it by the kinds it declares, a
-/// switch's modifier, for a picker with both, as `mac` spells it. `open` is the photo that is open, which a reference measured on it names as this
-/// photo. `None` for the Colour picker's, whose words come with its tool.
+/// "Exposure · Make an area middle grey"), and how to use it by the kinds it declares, in
+/// `hands`' words, a pointer's with a switch's modifier for a picker with both, or a
+/// finger's. `open` is the photo that is open, which a reference measured on it names as
+/// this photo. `None` for the Colour picker's, whose words come with its tool.
 pub fn bar_words(
     words: &Translator,
     tools: &[&dyn ProcessingTool],
@@ -899,7 +919,7 @@ pub fn bar_words(
     open: Option<&std::path::Path>,
     picker: PickerRef,
     area: bool,
-    mac: bool,
+    hands: Hands,
 ) -> Option<(String, String)> {
     let (definition, declared) = declared(tools, picker)?;
     let mut args = Args::new();
@@ -917,19 +937,34 @@ pub fn bar_words(
     );
     let name = words.text_with("picker-bar-name", Some(&args));
     let mut args = Args::new();
-    args.set("command", if mac { "Cmd" } else { "Ctrl" });
-    let what = || words.text(&messages::picker(definition.tool.id, declared.id)[3]);
+    if let Hands::Pointer { mac } = hands {
+        args.set("command", if mac { "Cmd" } else { "Ctrl" });
+    }
+    // Touch mode's words are each Standard message's with `-touch`, the picker's own
+    // sentence its `-what-touch` (decision 105).
+    let touch = hands == Hands::Finger;
+    let id = |standard: &str| {
+        if touch {
+            format!("{standard}-touch")
+        } else {
+            standard.to_owned()
+        }
+    };
+    let what = || {
+        let [.., what, what_touch] = messages::picker(definition.tool.id, declared.id);
+        words.text(if touch { &what_touch } else { &what })
+    };
     // A picker that takes one kind keeps it; one with both switches until 105.5.
     let how = match declared.kind {
-        PickerKind::Area => words.text("picker-bar-area"),
+        PickerKind::Area => words.text(&id("picker-bar-area")),
         PickerKind::Point => {
             args.set("what", what());
-            words.text_with("picker-bar-point", Some(&args))
+            words.text_with(&id("picker-bar-point"), Some(&args))
         }
-        PickerKind::PointArea if area => words.text_with("picker-bar-both-area", Some(&args)),
+        PickerKind::PointArea if area => words.text_with(&id("picker-bar-both-area"), Some(&args)),
         PickerKind::PointArea => {
             args.set("what", what());
-            words.text_with("picker-bar-both-point", Some(&args))
+            words.text_with(&id("picker-bar-both-point"), Some(&args))
         }
     };
     Some((name, how))
