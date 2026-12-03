@@ -208,6 +208,43 @@ fn a_view_only_photo_is_skipped_and_named() {
     remove(&active);
 }
 
+/// A rating of photos on a camera card skips each of them, the card named, and writes
+/// nothing on it (decision 85).
+#[test]
+fn photos_on_a_camera_card_are_skipped_and_named() {
+    let active = scratch("batch-card-active");
+    let card = Card::new("batch-card");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&card.photo, "other", 2);
+    let before = card.files();
+    let rate = Command::Rate {
+        photos: others.clone(),
+        change: RatingChange::Stars(2),
+    };
+    let events = driven.run([rate]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let heard = until_ended(&mut driven);
+    let Some(BatchEvent::Ended {
+        changed, skipped, ..
+    }) = ended(&heard)
+    else {
+        unreachable!()
+    };
+    assert!(changed.is_empty(), "{changed:?}");
+    let card_named = |skip: &Skip| {
+        matches!(skip, Skip::ViewOnly(view_only)
+            if view_only.reason == sidecar::Reason::Card("EOS_DIGITAL".to_owned()))
+    };
+    let named: Vec<&PathBuf> = (skipped.iter())
+        .filter(|(_, skip)| card_named(skip))
+        .map(|(photo, _)| photo)
+        .collect();
+    assert_eq!(named, others.iter().collect::<Vec<_>>(), "{skipped:?}");
+    assert_eq!(card.files(), before);
+    remove(&active);
+}
+
 /// 200 photos, the job's progress counting them, cancelled midway: the ten handed over keep
 /// the batch, all in one, and the rest are untouched, the eleventh's route among them.
 #[test]

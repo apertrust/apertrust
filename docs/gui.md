@@ -1915,7 +1915,7 @@ sequenceDiagram
 
 - **The Photos tab's last section,** id `export`, after Collections, Filters, Keywords, Metadata and Styles (decision 73). A person moves, pins and floats it as any section (decision 83), but **every workspace keeps it, never hidden:** the visual editor, a drag and Move Tool to Tab may move it to another tab, where it then is, but none leaves it in no tab: ⋯ › Remove Tool is disabled for it, and the editor removes no tab while it is Export's only one; a workspace's file that leaves it out, `export` in its `hidden` included, gets it back at the end of the Photos tab where the Photos tab is among the tabs shown, else of the first tab shown that holds tools, else of the first tab (decision 96). So Ctrl+E always has a place to reveal it.
 - **A utility:** no rocker, its own icon in the header's slot (decision 115), no kept markers, no history step; a change is a setting written at once, Cmd+Z in a field undoing typing only.
-- **It exports the window's selection, else the active photo** (built): with several selected, every one in the Browser's order, the folder's or the photos opened alone in the order opened, the selection staying as it was. A view-only photo, whose edit a newer Apertrust wrote or whose history cannot be read, is left out and counted in a warning: the photo open by its own state, a folder's other photos by their pencils. The other photos opened alone have no pencils, their edits unknown to the app, so none of them is left out: the export job exports one that is view-only as this build reads its edit, its result saying so, or fails it where the edit cannot be read ([engine.md](engine.md), Export jobs).
+- **It exports the window's selection, else the active photo** (built): with several selected, every one in the Browser's order, the folder's or the photos opened alone in the order opened, the selection staying as it was. A view-only photo, whose edit a newer Apertrust wrote or whose history cannot be read, is left out and counted in a warning, but not one on a camera card, whose edit this build reads as any other: the photo open by its own state, a folder's other photos by their pencils. The other photos opened alone have no pencils, their edits unknown to the app, so none of them is left out: the export job exports one that is view-only as this build reads its edit, its result saying so, or fails it where the edit cannot be read ([engine.md](engine.md), Export jobs).
 - **No per-photo marks** on the Browser: the warning gives the counts. Marks are revisited in the usability pass after Phase 3.
 
 ### The tool's layout
@@ -2530,7 +2530,10 @@ Each is a warning button on its row, its tooltip saying what is wrong and its me
 
 ### A card opened as a folder
 
-Planned ahead of Import, on its own. A card, a volume with a `DCIM` folder at its top, opened with Open Folder…, a drop or Collections, or any folder inside one, opens view-only: no rating, label, edit or sidecar is written, so a card browsed as a folder is never written to, not only in Import. A banner says "EOS_DIGITAL is a camera card: shown for viewing only. To work on these photos, import them." Its **Import…**, which opens the sheet with the card chosen, comes with Import's first slice, 20a1; until then the banner has no button.
+Built ahead of Import, on its own, but for its banner (#674). A card, a volume with a `DCIM` folder at its top, opened with Open Folder…, a drop or Collections, or any folder inside one, opens view-only: no rating, label, edit or sidecar is written, so a card browsed as a folder is never written to, not only in Import. A photo of a card opened alone opens view-only too.
+
+- **Built:** each of its photos opens for viewing only, as one a newer Apertrust edited does: its controls and rating disabled, the caption's view-only mark and its tooltip saying "EOS_DIGITAL is a camera card: shown for viewing only. To work on these photos, import them.", and each cell's lock. Viewing, zooming, the scopes, the Colour picker and exporting still work: an export takes a card's photos as any other's.
+- **Planned:** a banner over the Browser saying the same, with its **Import…**, which opens the sheet with the card chosen.
 
 ### States
 
@@ -3277,7 +3280,7 @@ Decided with the library (decisions 46, 52, 53 and 101; [library.md](library.md#
 - **Away:** a photo on a drive that is not connected, and its folder in Folders, for a folder kept offline or in a Library. The thumbnail stays, with an away mark, never darktable's skulls. Its rating, reject, labels, keywords and metadata can still change, and are written once the drive returns; editing says the drive is not connected. Locate… points a folder or a photo to its new place. A folder with neither shows nothing of a drive that is not there.
 - **In the cloud:** a photo in a cloud folder that is not on the disk. It shows its name, its size and a cloud mark, and no thumbnail until it is local: opening it, or Make Available Offline, downloads it; nothing downloads one in the background. A folder not yet on the disk shows as In the cloud (after spike L3).
 - **Missing:** a photo an album names that is not found, not synced yet or deleted elsewhere; it stays in the album with a missing mark until it arrives or is removed. A sidecar whose photo is gone, and which no renamed photo matches, shows under **Edits without a photo**.
-- **View only:** a photo whose edit a newer Apertrust wrote (decision 43, built); an album, smart album or Library of a newer format opens view-only, saying which version wrote it; a camera card, or a folder inside one, opened as a folder, its banner offering Import… (decision 85, planned; [A card opened as a folder](#a-card-opened-as-a-folder)).
+- **View only:** a photo whose edit a newer Apertrust wrote (decision 43, built); an album, smart album or Library of a newer format opens view-only, saying which version wrote it; a camera card, or a folder inside one, opened as a folder, its photos with the card's name (decision 85, built), its banner offering Import… planned ([A card opened as a folder](#a-card-opened-as-a-folder)).
 - **A diverged photo:** where two computers changed one edit, the second virtual copy's name says where it came from, "From another computer, 5 Nov 14:02", and a result notice says so (decision 118, [Notices and states](#notices-and-states)).
 - **A slow share:** the folder says "Waiting for Main-Storage…" after 2 s and "Not responding" after 30 s, and the interface never waits (decision 53).
 - **For screen readers** each mark is in the thumbnail's or the folder's description: "away", "in the cloud", "missing", "view only".
@@ -3720,7 +3723,7 @@ Eleven collapsible groups, after EXIF's directories and IPTC Core's panels, each
 | The sidecar write fails | The value stays; a warning button on the field, its menu the reason and Try Again; the Viewer's failed-edit message until a write succeeds |
 | Every selected photo view-only, the active one alone among them | Every field disabled, the copy's name among them, its tooltip saying why; the facts as usual |
 | Some selected photos view-only | A warning button on Content's title row, "3 of 12 photos are view-only and keep their fields", its menu Select Only Editable Photos; writes skip them, the notice counting what was written |
-| A card opened as a folder | Fields disabled: "A card is read-only. Import it to edit." |
+| The active photo on a camera card (decision 85), with one photo selected | Every field disabled, as for any view-only photo, its tooltip the caption's view-only words naming the card: "EOS_DIGITAL is a camera card: shown for viewing only. To work on these photos, import them."; the facts as usual |
 
 #### Presets and Rows Shown
 

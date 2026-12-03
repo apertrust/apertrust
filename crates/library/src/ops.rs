@@ -19,8 +19,9 @@
 //! engine's session serves (`Command::Library`, `Event::Library`), the long ones as jobs
 //! of its control (decision 57). Plain data, so they can move into the protocol.
 //!
-//! Built so far: opening a folder ([`open`]), which reports the folder, its subfolders and
-//! its photos, each with what its sidecar says, then their capture times, closing it,
+//! Built so far: opening a folder ([`open`]), which reports the folder, the camera card it
+//! is on, if any, which opens it view-only (decision 85), its subfolders and its photos,
+//! each with what its sidecar says, then their capture times, closing it,
 //! walking the whole tree under the folder opened for each folder's raw count and
 //! subfolders ([`walk`]), listing a subfolder's own subfolders for Collections' tree
 //! ([`subfolders`]), and its photos' thumbnails, or those of photos opened alone
@@ -213,11 +214,17 @@ pub enum LibraryCommand {
 #[serde(tag = "type", content = "data")]
 pub enum LibraryEvent {
     /// The folder was listed and its sidecars read: its name, the last part of its path,
-    /// and the path as asked for.
+    /// and the path as asked for. `card` names the camera card it is on, its root or any
+    /// folder inside it ([`Card::name`]): such a folder opens view-only, nothing written on
+    /// it outside Import (decision 85).
+    ///
+    /// [`Card::name`]: crate::import::source::Card::name
     Opened {
         open: u64,
         name: String,
         folder: PathBuf,
+        #[serde(default)]
+        card: Option<String>,
     },
     /// The folder's subfolders, hidden ones left out, as the system's file browser sorts
     /// them; sent once, before the photos, empty where there is none.
@@ -664,10 +671,18 @@ fn open_in_chunks(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| folder.display().to_string());
+    let card = crate::import::source::card(folder).map(|card| card.name());
+    if let Some(card) = &card {
+        tracing::debug!(
+            "{}: on the camera card {card}, open for viewing only",
+            folder.display()
+        );
+    }
     let opened = LibraryEvent::Opened {
         open,
         name,
         folder: folder.clone(),
+        card,
     };
     let subfolders = LibraryEvent::Subfolders {
         open,

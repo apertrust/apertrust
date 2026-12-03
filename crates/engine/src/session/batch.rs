@@ -126,8 +126,8 @@ pub enum Skip {
     NotOnDisk,
     /// Its raw, or its sidecar, cannot be read, or the raw is no 16-bit mosaic.
     Unreadable(String),
-    /// Its edit opens for viewing only: a newer Apertrust's, or one part of whose history
-    /// cannot be read.
+    /// Its edit opens for viewing only: a newer Apertrust's, one part of whose history
+    /// cannot be read, or one on a camera card.
     ViewOnly(sidecar::ViewOnly),
     /// It refuses a value of the style, as an option it does not list.
     Refused(String),
@@ -1461,10 +1461,13 @@ fn body(run: &Run, context: &Context<'_>) -> Result<(), Failure> {
 type Read = (Edits, Log, Vec<Clock>, Option<sidecar::FileStamp>);
 
 /// A photo's sidecar read through the edit writer after the writes handed over before, or
-/// why it is skipped: unreadable, or open for viewing only. A photo with none has the
-/// fields of darktable's `.xmp` beside it, if any, which its first write copies in
-/// (decision 51).
+/// why it is skipped: unreadable, or open for viewing only, as one on a camera card is,
+/// whose sidecar is not read (decision 85). A photo with none has the fields of
+/// darktable's `.xmp` beside it, if any, which its first write copies in (decision 51).
 fn read(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Result<Read, Skip>, Interrupted> {
+    if let Some(card) = sidecar::ViewOnly::on_card(photo) {
+        return Ok(Err(Skip::ViewOnly(card)));
+    }
     let path = sidecar::path_for(photo);
     let snapshot = context.wait(&run.reads.read(vec![path]))?.pop();
     let Some(snapshot) = snapshot else {

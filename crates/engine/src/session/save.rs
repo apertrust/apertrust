@@ -327,7 +327,10 @@ impl Engine {
             return events;
         }
         let before = open.edit.clone();
-        if let Some(view_only) = loaded.view_only() {
+        // A photo on a camera card stays one, whatever the file now holds (decision 85).
+        let card =
+            (open.view_only.clone()).filter(|v| matches!(v.reason, sidecar::Reason::Card(_)));
+        if let Some(view_only) = card.or_else(|| loaded.view_only()) {
             tracing::warn!(target: "pipe", "{name} changed, now for viewing only: {view_only}");
             let unsaved = (open.history.base() != *base
                 && (!open.history.unwritten() || open.history.cleared()))

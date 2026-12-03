@@ -291,6 +291,7 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
                 open: 1,
                 name: "topics".to_owned(),
                 folder,
+                card: None,
             },
             LibraryEvent::Subfolders {
                 open: 1,

@@ -757,3 +757,26 @@ fn the_listing_says_what_each_step_changed_newest_first() {
         "IMG.ARW: no history\n> 0  Original\n"
     );
 }
+
+/// A photo on a camera card takes no move, `--discard` among them, saying so, and nothing
+/// is written beside it; its listing says why (decision 85).
+#[test]
+fn a_move_on_a_photo_on_a_camera_card_is_refused() {
+    let card = crate::testing::Card::new("history");
+    let before = card.files();
+    for chosen in [Move::Undo, Move::Discard, Move::Compress] {
+        let Err(refused) = prepare(&card.photo(), chosen, OPERATIONS, TOOLS) else {
+            panic!("{chosen:?} refused");
+        };
+        assert!(
+            format!("{refused:#}").contains("EOS_DIGITAL is a camera card"),
+            "{refused:#}"
+        );
+    }
+    assert_eq!(card.files(), before);
+    let view_only = ViewOnly::on_card(&card.photo()).expect("on a card");
+    assert_eq!(
+        viewing_only(&view_only),
+        "EOS_DIGITAL is a camera card: open for viewing only; import its photos to edit them"
+    );
+}

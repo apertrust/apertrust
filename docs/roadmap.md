@@ -311,6 +311,7 @@ Folders first, before any library: a folder of raws opens as it is, with nothing
 - [x] Open With and a double-click from the system, on macOS through its open-documents event and on Windows and Linux through the registrations, which pass the files alone (decision 46).
 - [x] Every photo opened, by any route, opening alone (decision 46): Open With, a double-click on a raw or its edit, File › Open…, raws dropped and `apertrust FILE`, never in the recents and with no folder tree, Open This Folder the one way to its folder; several opened together held together, from any folders, Windows' among them, where Open With takes one file and several come through Send To, one start with every file, or through Open where Apertrust is the type's default, one start per file, each handing off to the instance above, which joins the starts (step 9d).
 - [x] The start window: what was open last reopened at the start, File › Close, and the recent folders with the ways to open one, Libraries joining it in Phase 5 (step 24; [gui.md](gui.md#the-start-window)).
+- [x] A camera card opened as a folder view-only, nothing written on it, ahead of Import: its photos open for viewing only, the card named (#674, decision 85; [gui.md](gui.md#a-card-opened-as-a-folder)).
 
 ### The jobs window and the job API
 
@@ -410,7 +411,7 @@ The library's steps 10 to 20, 15b, 19b, 19c and 19d, [listed below](#the-library
 
 - [x] Ratings, a reject and colour labels, set from the caption under the photo and its keys and written to the `.apxmp`, so photos can be culled in folder mode before the Library ([gui.md](gui.md#the-caption-under-the-photo)).
 - [x] A note of the person's own for each rating and colour label, in Settings › Photos, shown after it in tooltips, menus and to screen readers, never written to a photo ([settings.md](settings.md#the-settings-dialog)).
-- [ ] A camera card opened as a folder view-only, nothing written on it, with its banner, ahead of Import (#674, decision 85; [gui.md](gui.md#a-card-opened-as-a-folder)); the banner's Import… comes with Import's 20a1.
+- [ ] A camera card opened as a folder: its banner, with its Import… (decision 85; [gui.md](gui.md#a-card-opened-as-a-folder)).
 - [ ] Keywords, in the Keywords tool; darktable's ratings, labels, keywords and metadata fields read from its XMP files.
 - [ ] The Metadata tool (decision 110; [gui.md](gui.md#the-metadata-tool)), darktable's image information and metadata editor in one, in eleven groups after EXIF and IPTC Core, one slice at a time:
   - [x] 1: read-only for one photo, the active one: Basic but the copy's name, Camera, Exposure, Lens and GPS from the session's `Photo` and `apertrust-raw`'s EXIF, the IPTC groups closed and disabled, ＋'s Rows Shown, Ctrl+C, Copy Information and Copy Coordinates, and the presets, Default settings, Essentials, Everything and IPTC for agencies; needing none of the library's steps;

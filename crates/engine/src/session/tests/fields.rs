@@ -284,6 +284,49 @@ fn a_view_only_photo_refuses_a_rating_and_naming_the_active_photo_rates_it() {
     remove(&path);
 }
 
+/// A photo on a camera card opens for viewing only, the card named, and refuses a rating,
+/// a colour label and an edit, nothing written beside it (decision 85).
+#[test]
+fn a_photo_on_a_camera_card_refuses_a_rating_a_label_and_an_edit() {
+    let card = Card::new("rate-card");
+    let before = card.files();
+    let mut driven = Driven::new(&[&Sample]);
+    let opened = driven.open(&card.photo);
+    let Some(Event::Opened(photo)) = opened.iter().find(|e| matches!(e, Event::Opened(_))) else {
+        panic!("{opened:?}");
+    };
+    let reason = photo.view_only.as_ref().map(|view_only| &view_only.reason);
+    assert_eq!(
+        reason,
+        Some(&sidecar::Reason::Card("EOS_DIGITAL".to_owned()))
+    );
+    for command in [
+        rate(RatingChange::Stars(3)),
+        rate(RatingChange::Label { label: 0, on: true }),
+        set("grain", ControlValue::Number(10.0), true),
+    ] {
+        let refused = driven.run([command]);
+        assert!(
+            matches!(failures(&refused)[..], [SessionError::ViewOnly(_)]),
+            "{refused:?}"
+        );
+    }
+    driven.run([Command::Close]);
+    driven.settle();
+    assert_eq!(card.files(), before);
+}
+
+/// An export of the open photo on a camera card takes its edit as this build's, never as
+/// a newer Apertrust's: the card makes it view-only, not its edit (decision 85).
+#[test]
+fn a_photo_on_a_camera_card_exports_as_this_build_s_edit() {
+    let card = Card::new("export-card");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&card.photo);
+    let live = driven.engine.live_among(std::slice::from_ref(&card.photo));
+    assert!(live.is_some_and(|live| !live.newer));
+}
+
 /// A photo with no `.apxmp` shows darktable's rating and labels from its `.xmp`, which its
 /// first write copies in, each with that write's clock; darktable's file stays as it was.
 #[test]

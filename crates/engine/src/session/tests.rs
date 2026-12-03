@@ -67,10 +67,10 @@ use crate::testing::{remove, scratch};
 use open::testing::loading;
 use open::{Metadata, Mosaic};
 use support::{
-    BUILD, CAMERA, COPIED_FROM, DEFAULTS, Driven, Heard, TOOLS, Touchy, apply, beside_a_viewport,
-    bits, brightened, brightened_log, cancel, control, coordinate, corpus_raw, direct, edit, ended,
-    failures, file, follow, frame, frame_after, frame_pixels, frame_through, gpu, grain_and_bias,
-    hide, history, job_of, library_of, live, look, of_job, on, open_folder, open_live, pair,
-    photo_folder, pixels, rated, refusal, reset, set, slot_of, spawned, start, start_with,
-    synthetic, undo, until, unviewed, values, viewed, written,
+    BUILD, CAMERA, COPIED_FROM, Card, DEFAULTS, Driven, Heard, TOOLS, Touchy, apply,
+    beside_a_viewport, bits, brightened, brightened_log, cancel, control, coordinate, corpus_raw,
+    direct, edit, ended, failures, file, follow, frame, frame_after, frame_pixels, frame_through,
+    gpu, grain_and_bias, hide, history, job_of, library_of, live, look, of_job, on, open_folder,
+    open_live, pair, photo_folder, pixels, rated, refusal, reset, set, slot_of, spawned, start,
+    start_with, synthetic, undo, until, unviewed, values, viewed, written,
 };

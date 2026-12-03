@@ -74,7 +74,12 @@ impl Folder {
         let folder = PathBuf::from("/photos");
         self.m.folder.opening(folder.clone(), open);
         let name = "photos".to_owned();
-        let opened = LibraryEvent::Opened { open, name, folder };
+        let opened = LibraryEvent::Opened {
+            open,
+            name,
+            folder,
+            card: None,
+        };
         self.m.apply(Event::Library(opened));
         let photos = ["a", "b", "c", "d", "e"]
             .map(|name| Photo {
@@ -943,6 +948,29 @@ fn an_export_of_one_photo_takes_the_photo_open() {
     assert!(!exportable(&f.m));
 }
 
+/// A photo on a camera card, open for viewing only, still exports, as its edit reads as
+/// any other's (decision 85).
+#[test]
+fn an_export_takes_a_photo_on_a_camera_card() {
+    use apertrust_engine::sidecar::{Reason, ViewOnly};
+    let mut f = Folder::new("a");
+    f.listed(&[], false);
+    f.told(&["a"], Some("a"));
+    let mut photo = crate::testing::mirror::photo(1);
+    photo.view_only = Some(ViewOnly {
+        build: None,
+        reason: Reason::Card("EOS_DIGITAL".to_owned()),
+    });
+    f.m.apply(Event::Opened(photo));
+    let one = Exported {
+        photos: vec![at("a")],
+        left_out: 0,
+        open_left_out: false,
+    };
+    assert_eq!(exported(&f.m), one);
+    assert!(exportable(&f.m));
+}
+
 /// With several selected an export takes every one in the Browser's order, whatever is
 /// open, leaving out those open for viewing only, the open one by its own state and the
 /// rest by their listed edit; the selection stays as it was.
@@ -972,6 +1000,7 @@ fn an_export_of_several_takes_every_selected_photo_in_the_browser_s_order() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let newer = EditState::Unreadable("not an .apxmp".to_owned());
     let photos = [
@@ -1020,6 +1049,7 @@ fn a_batch_s_change_marks_the_photo_edited_and_its_end_is_told() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let photos = ["a", "c"]
         .map(|name| Photo {
@@ -1080,6 +1110,7 @@ fn while_the_folder_is_listed_the_count_is_what_the_export_takes() {
         open: 100,
         name,
         folder,
+        card: None,
     }));
     let a = Photo {
         name: "a.ARW".to_owned(),

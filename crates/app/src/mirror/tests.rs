@@ -565,6 +565,35 @@ fn an_edit_not_saved_over_another_program_s_file_is_a_failed_write() {
     assert_eq!(m.saving.left, Some((edit, "can't read it".to_owned())));
 }
 
+/// A photo on a camera card takes no rating, its rating's actions and the caption's stars
+/// resting; one of an ordinary folder takes it (decision 85).
+#[test]
+fn a_photo_on_a_camera_card_takes_no_rating() {
+    let a = PathBuf::from("/photos/a.ARW");
+    let rating = Rating {
+        stars: 2,
+        rejected: false,
+        labels: 0,
+    };
+    for card in [true, false] {
+        let mut m = mirror();
+        m.opening(a.clone(), 1, Instant::now());
+        let mut opened = photo(1);
+        opened.view_only = card.then(|| sidecar::ViewOnly {
+            build: None,
+            reason: sidecar::Reason::Card("EOS_DIGITAL".to_owned()),
+        });
+        m.apply(Event::Opened(opened));
+        m.apply(Event::Rating(RatingState {
+            through: 1,
+            photo: a.clone(),
+            rating,
+        }));
+        let rateable = m.rateable();
+        assert_eq!(rateable, (!card).then_some(rating), "card: {card}");
+    }
+}
+
 /// A photo open for viewing only takes no rating alone; with several selected it still
 /// decides which way a toggle goes, the batch skipping and naming it (decision 110).
 #[test]
@@ -1366,6 +1395,7 @@ fn folder_opened(open: u64, folder: &str) -> Event {
         open,
         name: "Wedding".to_owned(),
         folder: PathBuf::from(folder),
+        card: None,
     })
 }
 

@@ -1055,6 +1055,7 @@ fn every_event() -> Vec<Event> {
             open: 4,
             name: "photos".to_owned(),
             folder: folder.clone(),
+            card: None,
         }),
         Event::Library(LibraryEvent::Subfolders {
             open: 4,

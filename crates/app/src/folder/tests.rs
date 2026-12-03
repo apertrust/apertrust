@@ -34,6 +34,7 @@ fn opened(open: u64, folder: &str) -> Event {
         open,
         name: folder.rsplit('/').next().unwrap_or(folder).to_owned(),
         folder: PathBuf::from(folder),
+        card: None,
     })
 }
 
@@ -666,9 +667,32 @@ fn photos_alone_keep_their_own_thumbnails_until_they_leave_or_a_folder_opens() {
 
 #[test]
 fn only_a_view_only_or_unreadable_edit_has_a_status_mark() {
-    assert_eq!(status(&EditState::None), None);
-    assert_eq!(status(&EditState::Edited), None);
-    assert!(status(&EditState::Unreadable("bad".to_owned())).is_some());
+    assert_eq!(status(&EditState::None, false), None);
+    assert_eq!(status(&EditState::Edited, false), None);
+    assert!(status(&EditState::Unreadable("bad".to_owned()), false).is_some());
+}
+
+/// A folder on a camera card is told so, and each of its photos carries the view-only
+/// lock, whatever its edit; an ordinary folder's carry none (decision 85).
+#[test]
+fn a_camera_card_s_photos_carry_the_view_only_mark() {
+    use apertrust_ui::components::CellStatus;
+    let mut state = FolderState::default();
+    state.opening(PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON"), 1);
+    state.apply(&Event::Library(LibraryEvent::Opened {
+        open: 1,
+        name: "100CANON".to_owned(),
+        folder: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON"),
+        card: Some("EOS_DIGITAL".to_owned()),
+    }));
+    assert_eq!(state.card(), Some("EOS_DIGITAL"));
+    for edit in [EditState::None, EditState::Edited] {
+        let card = state.card().is_some();
+        assert_eq!(status(&edit, card), Some(CellStatus::Card), "{edit:?}");
+    }
+    state.opening(PathBuf::from("/photos/a"), 2);
+    state.apply(&opened(2, "/photos/a"));
+    assert_eq!(state.card(), None);
 }
 
 /// A photo modified `seconds` after the epoch, with `edit`.

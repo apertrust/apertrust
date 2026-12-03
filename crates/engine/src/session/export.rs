@@ -97,7 +97,9 @@ impl Engine {
         exported.then(|| Live {
             sidecar: open.sidecar.path.clone(),
             edit: open.saved_edit(),
-            newer: open.view_only.is_some(),
+            // A card's photo is view-only for the card alone, its edit this build's.
+            newer: (open.view_only.as_ref())
+                .is_some_and(|view_only| !matches!(view_only.reason, sidecar::Reason::Card(_))),
             image: open.image.clone(),
             input,
             shot: open.raw.shot.clone(),

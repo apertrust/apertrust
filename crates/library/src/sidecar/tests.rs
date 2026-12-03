@@ -158,6 +158,26 @@ fn entries_are_read_as_text_in_the_file_s_order() {
     );
 }
 
+/// A photo on a camera card, its folder `DCIM` or any other, opens for viewing only, the
+/// card named; one whose `DCIM` is not at its volume's root does not (decision 85).
+#[test]
+fn a_photo_on_a_camera_card_is_view_only() {
+    let card = crate::testing::Volume::new("EOS_DIGITAL", &["DCIM/100CANON", "MISC"]);
+    for folder in ["DCIM/100CANON", "MISC"] {
+        let photo = card.root.join(folder).join("IMG_0001.CR3");
+        let view_only = ViewOnly::on_card(&photo).expect("view-only");
+        assert_eq!(view_only.build, None);
+        assert_eq!(view_only.reason, Reason::Card("EOS_DIGITAL".to_owned()));
+        assert_eq!(
+            view_only.to_string(),
+            "EOS_DIGITAL is a camera card: open for viewing only; import its photos to edit them"
+        );
+    }
+    let drive = crate::testing::Volume::new("Backup", &["Old card/DCIM/100CANON"]);
+    let photo = drive.root.join("Old card/DCIM/100CANON/IMG_0001.CR3");
+    assert_eq!(ViewOnly::on_card(&photo), None);
+}
+
 /// A newer file version is read as this version lays it out, and told newer.
 #[test]
 fn a_newer_file_version_is_newer() {

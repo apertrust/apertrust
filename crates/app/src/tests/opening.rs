@@ -37,6 +37,36 @@ fn a_newer_apertrust_s_edit_says_which_version_wrote_it() {
     );
 }
 
+/// A photo on a camera card names the card and says to import it, in each language
+/// (decision 85).
+#[test]
+fn a_photo_on_a_camera_card_names_the_card() {
+    let view_only = ViewOnly {
+        build: None,
+        reason: Reason::Card("EOS_DIGITAL".to_owned()),
+    };
+    for (locale, words) in [
+        (
+            Locale::EnGb,
+            "EOS_DIGITAL is a camera card: shown for viewing only. To work on these photos, \
+             import them.",
+        ),
+        (
+            Locale::Uk,
+            "EOS_DIGITAL — карта пам’яті камери: лише для перегляду. Щоб працювати з цими \
+             фото, імпортуйте їх.",
+        ),
+        (
+            Locale::Pl,
+            "EOS_DIGITAL to karta pamięci aparatu: tylko do podglądu. Aby pracować z tymi \
+             zdjęciami, zaimportuj je.",
+        ),
+    ] {
+        let notice = view_only_notice(&Translator::new(locale), &view_only);
+        assert_eq!(notice, words, "{locale:?}");
+    }
+}
+
 /// An edit part of whose history cannot be read says so, not that a newer build wrote
 /// it, whichever build did, in each language.
 #[test]

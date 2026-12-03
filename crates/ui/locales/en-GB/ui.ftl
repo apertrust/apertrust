@@ -870,6 +870,10 @@ photo-view-only-unreadable = Some of this edit’s history can’t be read: open
 # The same where part of the history holds what this build would drop by saving it, as a
 # newer build's field.
 photo-view-only-unkept = Some of this edit’s history can’t be kept: open for viewing only
+# In the same tooltip, and on the line under the photo, for a photo on a camera card opened
+# as a folder: nothing but Import writes on a card, so its photos open for viewing only.
+# $card is the card's name as the system mounts it ("EOS_DIGITAL").
+photo-view-only-card = { $card } is a camera card: shown for viewing only. To work on these photos, import them.
 # Why an edit was not saved, after "The edit of … was not saved:" and in the save state's
 # tooltip: another program changed its file, which this one can't read, so it is not written
 # over.
@@ -906,6 +910,7 @@ browser = Browser
 grid-cell-edited = Edited
 # The status mark of a photo whose edit a newer Apertrust wrote: it opens for viewing only.
 grid-cell-view-only = View only: a newer Apertrust wrote its edit
+grid-cell-card = View only: on a camera card
 # The status mark of a photo whose sidecar could not be read; $reason is the library's.
 grid-cell-unreadable = Its edit could not be read: { $reason }
 # The caption under a thumbnail, for screen readers: the photo's rating ($count stars, 0

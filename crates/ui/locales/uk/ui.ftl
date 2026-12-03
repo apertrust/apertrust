@@ -709,6 +709,7 @@ photo-view-only = Оброблено в новішому Apertrust, { $version }
 photo-view-only-unknown = Оброблено в новішому Apertrust: відкрито лише для перегляду
 photo-view-only-unreadable = Частину історії цієї обробки неможливо прочитати: відкрито лише для перегляду
 photo-view-only-unkept = Частину історії цієї обробки неможливо зберегти: відкрито лише для перегляду
+photo-view-only-card = { $card } — карта пам’яті камери: лише для перегляду. Щоб працювати з цими фото, імпортуйте їх.
 edit-not-saved-unreadable = інша програма змінила її файл, і цей Apertrust не може його прочитати
 edit-not-saved-view-only = інша програма змінила її файл, і тепер він відкритий лише для перегляду
 edit-not-saved-still-changing = інша програма змінювала її файл, поки фото закривалося
@@ -728,6 +729,7 @@ open-filter = Raw-знімки
 browser = Оглядач
 grid-cell-edited = Оброблено
 grid-cell-view-only = Лише перегляд: редагування записала новіша версія Apertrust
+grid-cell-card = Лише перегляд: на карті пам’яті камери
 grid-cell-unreadable = Не вдалося прочитати редагування: { $reason }
 grid-cell-rating =
     { $count ->

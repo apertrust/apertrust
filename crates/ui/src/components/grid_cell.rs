@@ -86,6 +86,8 @@ use crate::{Icon, Theme, fonts, theme, tr, translator};
 pub enum CellStatus<'a> {
     /// A newer Apertrust wrote its edit: the photo opens for viewing only (decision 43).
     ViewOnly,
+    /// The photo is on a camera card: it opens for viewing only (decision 85).
+    Card,
     /// The edit's sidecar could not be read or is no edit of Apertrust's, and why, in the
     /// library's words.
     Unreadable(&'a str),
@@ -578,7 +580,9 @@ impl<'a> GridCell<'a> {
         let marks = [
             (self.mark).map(|mark| (mark.icon, t.colors.text_on_thumb_scrim)),
             self.status.map(|status| match status {
-                CellStatus::ViewOnly => (Icon::Lock, t.colors.text_on_thumb_scrim),
+                CellStatus::ViewOnly | CellStatus::Card => {
+                    (Icon::Lock, t.colors.text_on_thumb_scrim)
+                }
                 CellStatus::Unreadable(_) => (Icon::Warning, t.colors.warning_on_thumb_scrim),
             }),
             self.edited
@@ -856,6 +860,7 @@ impl<'a> GridCell<'a> {
         }
         match self.status {
             Some(CellStatus::ViewOnly) => notes.push(tr.text("grid-cell-view-only")),
+            Some(CellStatus::Card) => notes.push(tr.text("grid-cell-card")),
             Some(CellStatus::Unreadable(reason)) => {
                 let mut args = Args::new();
                 args.set("reason", reason);

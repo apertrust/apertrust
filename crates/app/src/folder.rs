@@ -110,6 +110,8 @@ pub struct Listing {
     pub name: String,
     /// Its path, as it was asked for.
     pub path: PathBuf,
+    /// The camera card it is on, by its name, which opens it view-only (decision 85).
+    pub card: Option<String>,
     /// Its subfolders, as the file browser sorts them.
     pub subfolders: Vec<String>,
     /// The photos so far, in the listing's order.
@@ -399,6 +401,16 @@ impl FolderState {
             .filter(|_| matches!(self.folder, Folder::Open(_) | Folder::Alone { .. }))
     }
 
+    /// The camera card the open folder is on, by its name, which opens it and every photo
+    /// of it view-only (decision 85); none for photos opened alone, each of which the
+    /// session tells as it opens.
+    pub fn card(&self) -> Option<&str> {
+        match &self.folder {
+            Folder::Open(listing) => listing.card.as_deref(),
+            _ => None,
+        }
+    }
+
     /// The photos the Browser holds, in the listing's order: the open folder's, or the
     /// photo alone.
     pub fn photos(&self) -> &[Photo] {
@@ -600,10 +612,13 @@ impl FolderState {
             self.generation += 1;
         }
         match event {
-            LibraryEvent::Opened { name, folder, .. } => {
+            LibraryEvent::Opened {
+                name, folder, card, ..
+            } => {
                 self.folder = Folder::Open(Listing {
                     name: name.clone(),
                     path: folder.clone(),
+                    card: card.clone(),
                     subfolders: Vec::new(),
                     photos: Vec::new(),
                     done: false,
@@ -879,10 +894,15 @@ fn clock(time: DateTime) -> u128 {
     seconds * 1000 + u128::from(time.millisecond)
 }
 
-/// What a photo's edit says, for its cell's marks.
-pub fn status(edit: &library::EditState) -> Option<apertrust_ui::components::CellStatus<'_>> {
+/// What a photo's edit says, for its cell's marks; any photo of a folder on a camera card,
+/// `card`, is the card's (decision 85).
+pub fn status(
+    edit: &library::EditState,
+    card: bool,
+) -> Option<apertrust_ui::components::CellStatus<'_>> {
     use apertrust_ui::components::CellStatus;
     match edit {
+        _ if card => Some(CellStatus::Card),
         library::EditState::ViewOnly(_) => Some(CellStatus::ViewOnly),
         library::EditState::Unreadable(reason) => Some(CellStatus::Unreadable(reason)),
         library::EditState::None | library::EditState::Edited => None,

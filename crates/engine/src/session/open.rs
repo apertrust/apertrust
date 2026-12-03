@@ -679,7 +679,8 @@ fn rendered(cache: &Upkeep, fingerprint: &str, copy: Option<&str>) -> Option<(Ve
 /// it was handed of it, clamped as an opened edit is, with its history, whether it opens for
 /// viewing only, its bytes' hash and the file's stamp, and the photo's name and fingerprint
 /// for the file, the fingerprint the one step 1 read: no edit, history, hash or stamp for a
-/// photo never edited. `metadata`, the raw's, is what the edit is clamped on.
+/// photo never edited. `metadata`, the raw's, is what the edit is clamped on. A photo on a
+/// camera card opens for viewing only, whatever its edit holds (decision 85).
 fn edit(
     run: &Run,
     context: &Context<'_>,
@@ -694,11 +695,15 @@ fn edit(
     let modified = snapshot.as_ref().and_then(Snapshot::changed);
     let stamp = snapshot.as_ref().and_then(Snapshot::stamp);
     let file_stamp = snapshot.as_ref().and_then(Snapshot::file_stamp);
+    let card = ViewOnly::on_card(&run.path);
+    if let Some(card) = &card {
+        tracing::debug!(target: "pipe", "view only: {}, {card}", file_name(&run.path));
+    }
     let mut read = Read {
         metadata,
         edit: Edit::default(),
         hash: None,
-        view_only: None,
+        view_only: card.clone(),
         log: Log::default(),
         clocks: Vec::new(),
         file: Edits::new(""),
@@ -745,6 +750,8 @@ fn edit(
         let (name, by) = (file_name(&sidecar), sidecar::writer(&view_only.build));
         tracing::warn!(target: "pipe", "view only: {name}, by {by}");
     }
+    // A card's first: nothing but Import is written on it, a Discard History included.
+    let view_only = card.or(view_only);
     read.clocks = loaded.clocks().to_vec();
     let sidecar::Loaded {
         mut edit,

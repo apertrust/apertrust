@@ -29,7 +29,7 @@ use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::{Mark, ProcessingTool, ToolValues};
 
 use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params};
-use crate::sidecar_edit::{clamp_read, saved, stamp, write_history};
+use crate::sidecar_edit::{clamp_read, refuse_on_card, saved, stamp, write_history};
 
 /// `edit FILE` and the changes its flags make.
 #[derive(Debug, clap::Args)]
@@ -235,7 +235,7 @@ impl FlagOrder {
 /// no history is given its default steps first, as the app's first change gives them. The
 /// file is written as version 2. An edit open for viewing only, a newer Apertrust's or one part of
 /// whose history cannot be read, is refused whatever the flags, `--clear` included, and
-/// left as it is (decisions 43 and 48).
+/// left as it is (decisions 43 and 48), as is any photo on a camera card (decision 85).
 pub(crate) fn edit(
     photo: &Path,
     args: EditArgs,
@@ -245,6 +245,7 @@ pub(crate) fn edit(
     if !photo.is_file() {
         bail!("no file {}", photo.display());
     }
+    refuse_on_card(photo)?;
     let path = sidecar::path_for(photo);
     // Another program's write between the read and the write, as the app's, is read again
     // and the change made on it, once; a second is refused.

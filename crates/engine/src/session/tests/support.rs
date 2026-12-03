@@ -979,3 +979,41 @@ pub(super) const TOOLS: &[&dyn ProcessingTool] = &[&Grain, &Soften, &Vignetting]
 
 /// The photo the tests' copied edits come from, by its file name.
 pub(super) const COPIED_FROM: &str = "IMG_2041.ARW";
+
+/// A camera card of a test's own, `EOS_DIGITAL`, its folder taken for a volume's mount point
+/// (`apertrust_library::testing::mount`), with `DCIM/100CANON`, where the synthetic photo
+/// opens as `photo`. Removed, and taken for one no more, as it is dropped.
+pub(super) struct Card {
+    root: PathBuf,
+    pub(super) photo: PathBuf,
+}
+
+impl Card {
+    pub(super) fn new(name: &str) -> Card {
+        let root = scratch(name).with_file_name("EOS_DIGITAL");
+        let folder = root.join("DCIM/100CANON");
+        std::fs::create_dir_all(&folder).unwrap();
+        apertrust_library::testing::mount(&root);
+        Card {
+            root,
+            photo: folder.join("synthetic.ARW"),
+        }
+    }
+
+    /// The names of the files in the folder of photos, in order.
+    pub(super) fn files(&self) -> Vec<String> {
+        let folder = self.photo.parent().unwrap();
+        let mut names: Vec<String> = (std::fs::read_dir(folder).unwrap())
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        apertrust_library::testing::unmount(&self.root);
+        remove(&self.root);
+    }
+}

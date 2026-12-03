@@ -47,6 +47,15 @@ pub(crate) fn saved(
     Ok(Some(loaded))
 }
 
+/// Refuses a change of the edit beside `photo`, writing nothing, where the photo is on a
+/// camera card, which opens for viewing only whatever its edit holds (decision 85).
+pub(crate) fn refuse_on_card(photo: &Path) -> Result<()> {
+    match sidecar::ViewOnly::on_card(photo) {
+        Some(card) => Err(card).with_context(|| format!("not changing {}", photo.display())),
+        None => Ok(()),
+    }
+}
+
 /// The edit `export` and `preview` render: what this build reads of the one saved beside
 /// the photo, the warnings logged, or none; and whether a newer Apertrust wrote it, which
 /// is rendered as it was (decision 43).

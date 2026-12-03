@@ -270,6 +270,7 @@ mod tests {
                 open: 1,
                 name: "photos".to_owned(),
                 folder: PathBuf::from("/photos"),
+                card: None,
             },
             LibraryEvent::Listed {
                 open: 1,

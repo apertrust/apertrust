@@ -65,8 +65,8 @@
 //! also names the three things only the tool definitions can tell, a tool version above
 //! its definition's, a tool the build neither has nor has retired, and a tool turned on
 //! that the build does not switch, which the engine finds. [`ViewOnly`] is the error an
-//! edit opened for viewing only carries, its [`Reason`] what a newer build wrote or a
-//! [`Problem`], what of a version 2 file cannot be read.
+//! edit opened for viewing only carries, its [`Reason`] what a newer build wrote, a
+//! [`Problem`], what of a version 2 file cannot be read, or the camera card the photo is on.
 //!
 //! The namespaces are on `apertrust.org` (decision 48).
 
@@ -224,15 +224,48 @@ impl fmt::Display for Newer {
 }
 
 /// An edit this build opens for viewing only (decisions 43 and 48): one a newer Apertrust
-/// wrote, or one part of whose history this build cannot read. It renders what it reads,
-/// refuses every change and never writes the file, so nothing the file holds is lost.
-#[derive(Debug, Clone, PartialEq, Eq, Error, Serialize, Deserialize)]
-#[error("the edit {} wrote {reason}: open for viewing only", writer(build))]
+/// wrote, or one part of whose history this build cannot read; or any photo on a camera
+/// card (decision 85). It renders what it reads, refuses every change and never writes the
+/// file, so nothing the file holds is lost and nothing is written on a card.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ViewOnly {
-    /// The build that wrote it, as the file records it; `None` where it records none.
+    /// The build that wrote it, as the file records it; `None` where it records none, and
+    /// for a photo on a card.
     pub build: Option<String>,
     pub reason: Reason,
 }
+
+impl ViewOnly {
+    /// The photo at `photo` as one on a camera card opens, for viewing only whatever its
+    /// edit holds, where it is on one ([`card`](crate::import::source::card)): a card, or
+    /// any folder inside one, is never written to outside Import (decision 85). A blocking
+    /// call: it reads the metadata of the photo's folders up to its volume's mount point.
+    pub fn on_card(photo: &Path) -> Option<ViewOnly> {
+        let card = crate::import::source::card(photo)?;
+        Some(ViewOnly {
+            build: None,
+            reason: Reason::Card(card.name()),
+        })
+    }
+}
+
+impl fmt::Display for ViewOnly {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.reason {
+            Reason::Card(card) => write!(
+                f,
+                "{card} is a camera card: open for viewing only; import its photos to edit them"
+            ),
+            reason => write!(
+                f,
+                "the edit {} wrote {reason}: open for viewing only",
+                writer(&self.build)
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ViewOnly {}
 
 /// Why an edit opens for viewing only: the first thing that tells it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,6 +276,11 @@ pub enum Reason {
     /// What of a version 2 file cannot be read as written, so a save would change it: the
     /// first of [`Edits::problems`].
     Unreadable(Problem),
+    /// The photo is on the camera card of this name ([`Card::name`]), which nothing but
+    /// Import reads and nothing writes on (decision 85).
+    ///
+    /// [`Card::name`]: crate::import::source::Card::name
+    Card(String),
 }
 
 impl fmt::Display for Reason {
@@ -255,6 +293,7 @@ impl fmt::Display for Reason {
             Reason::Unreadable(problem) => {
                 write!(f, "holds history this build cannot read ({problem})")
             }
+            Reason::Card(card) => write!(f, "is on the camera card {card}"),
         }
     }
 }

@@ -16,8 +16,10 @@
 
 //! A test's hooks, for the library's tests and, through the `testing` feature, its
 //! clients': a raw marked as not on the disk ([`evict`]), as a cloud provider leaves a file
-//! it has freed, so a test needs no cloud provider; and a count of the library's reads of
-//! each raw's bytes ([`reads`]): its fingerprint, its embedded picture and its EXIF.
+//! it has freed, so a test needs no cloud provider; a count of the library's reads of
+//! each raw's bytes ([`reads`]): its fingerprint, its embedded picture and its EXIF; and a
+//! folder taken for a volume's mount point ([`mount`]), so a temporary tree stands in for
+//! a camera card without a mount.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
@@ -27,6 +29,9 @@ static EVICTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Each read of a raw's bytes, by its path.
 static READS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// The folders taken for volumes' mount points.
+static MOUNTS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Marks the raw at `path` as not on the disk: [`crate::thumbnails::raw_state`] says so until
 /// [`restore`].
@@ -60,15 +65,39 @@ pub fn reads(path: &Path) -> usize {
     reads.iter().filter(|read| *read == path).count()
 }
 
+/// Takes the folder at `root` for a volume's mount point:
+/// [`crate::import::source::mount_point`] gives it for `root` and every path inside it
+/// until [`unmount`], so a tree with `DCIM` at `root` is a camera card.
+pub fn mount(root: &Path) {
+    let mut mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
+    mounts.push(root.to_owned());
+}
+
+/// Takes the folder at `root` for a volume's mount point no more.
+pub fn unmount(root: &Path) {
+    let mut mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
+    mounts.retain(|mount| mount != root);
+}
+
+/// The folder taken for the mount point of the volume `path` is on, the innermost where
+/// several hold it; `None` where none does.
+pub(crate) fn mount_of(path: &Path) -> Option<PathBuf> {
+    let mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
+    (mounts.iter())
+        .filter(|mount| path.starts_with(mount))
+        .max_by_key(|mount| mount.components().count())
+        .cloned()
+}
+
 #[cfg(test)]
-pub(crate) use fixtures::{before_1970, folder, preserved};
+pub(crate) use fixtures::{Volume, before_1970, folder, preserved};
 
 /// The fixtures two modules' tests share: the operations' and the thumbnails', Import's and
-/// its check's.
+/// its check's, the operations' and the sidecar's.
 #[cfg(test)]
 mod fixtures {
     use std::fs;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::time::{Duration, UNIX_EPOCH};
 
     use tempfile::TempDir;
@@ -106,6 +135,33 @@ mod fixtures {
             fs::create_dir(dir.path().join(sub)).unwrap();
         }
         dir
+    }
+
+    /// A volume standing in for a mount, its mount point `root` taken for one
+    /// ([`super::mount`]), with `folders` and a raw, `IMG_0001.CR3`, in each; a camera card
+    /// where `DCIM` is among them. Taken for one no more as it is dropped.
+    pub(crate) struct Volume {
+        _dir: TempDir,
+        pub(crate) root: PathBuf,
+    }
+
+    impl Volume {
+        pub(crate) fn new(name: &str, folders: &[&str]) -> Volume {
+            let dir = TempDir::new().unwrap();
+            let root = dir.path().join(name);
+            for folder in folders {
+                fs::create_dir_all(root.join(folder)).unwrap();
+                fs::write(root.join(folder).join("IMG_0001.CR3"), [0u8; 4]).unwrap();
+            }
+            super::mount(&root);
+            Volume { _dir: dir, root }
+        }
+    }
+
+    impl Drop for Volume {
+        fn drop(&mut self) {
+            super::unmount(&self.root);
+        }
     }
 
     /// Dates the file at `path` a day before 1970.

@@ -56,6 +56,7 @@ fn listing(photos: usize, done: bool) -> Folder {
     Folder::Open(Listing {
         name: "Wedding".to_owned(),
         path: PathBuf::from("/photos/Wedding"),
+        card: None,
         subfolders: Vec::new(),
         photos: (0..photos).map(photo).collect(),
         done,

@@ -34,6 +34,8 @@ apertrust-base = { workspace = true, features = ["build"] }
 [dev-dependencies]
 # Its `testing::Sample` tool, for the flags' tests.
 apertrust-tools = { workspace = true, features = ["testing"] }
+# Its `testing::mount`, a folder taken for a volume's mount point, for a camera card's tests.
+apertrust-library = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true
