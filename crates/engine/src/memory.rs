@@ -17,8 +17,9 @@
 //! The memory budget measured from the GPU (decision 117): what the engine plans within
 //! where `engine.memory_budget` gives none, from the GPU's heaps as its driver reports
 //! them (`apertrust-gpu-memory`), less a margin; [`BUDGET`] where nothing can be read.
-//! Beside it the ceiling, the free memory less `MARGIN_FLOOR`, which a zoomed view's
-//! whole-image round may take the pipelines to where no tile fits the budget.
+//! Beside it the ceiling, the free memory less `MARGIN_FLOOR`, never under the budget,
+//! which a zoomed view's whole-image round may take the pipelines to where no tile fits
+//! the budget.
 
 use apertrust_gpu_memory::Heap;
 
@@ -28,7 +29,8 @@ use crate::pipeline::{BUDGET, mebibytes};
 /// The share of the free memory kept free, a fifth, for other programs, which may take
 /// memory at any time, and for the estimate's error.
 const MARGIN_SHARE: u64 = 5;
-/// The least kept free, on a GPU with little memory, and under the ceiling.
+/// The least kept free, on a GPU with little memory, and under the ceiling, but where
+/// less than it and `LEAST` together is free.
 const MARGIN_FLOOR: u64 = 512 << 20;
 /// The least budget, `engine.memory_budget`'s least.
 const LEAST: u64 = 256 << 20;
@@ -57,7 +59,8 @@ pub struct Memory {
 ///
 /// Then the larger of a fifth and `MARGIN_FLOOR` stays free, but the budget is never
 /// under `LEAST`, which leaves less free where less than both together is free; the
-/// ceiling keeps `MARGIN_FLOOR` alone free.
+/// ceiling keeps `MARGIN_FLOOR` alone free, never under the budget, so there it leaves
+/// as little.
 pub fn from_heaps(heaps: &[Heap], integrated: bool) -> Option<Memory> {
     if heaps
         .iter()
@@ -228,7 +231,8 @@ mod tests {
 
     /// The ceiling keeps 512 MiB alone free: on the Radeon 780M's heaps 8.33 GiB less the
     /// 204 MiB in use and 512 MiB, past the budget's fifth; never under the budget, as on
-    /// a small GPU whose margin is the floor already.
+    /// a small GPU whose margin is the floor already, and on one with 600 MiB free, where
+    /// the budget's 256 MiB least leaves 344 MiB free.
     #[test]
     fn the_ceiling_keeps_512_mib_free() {
         let heaps = [
@@ -240,5 +244,7 @@ mod tests {
         assert!(memory.ceiling.unwrap() > memory.budget);
         let small = from_heaps(&[heap(2 * GIB, GIB, 0, true)], false).unwrap();
         assert_eq!(small.ceiling, Some(small.budget));
+        let tiny = from_heaps(&[heap(GIB, 600 * MIB, 0, true)], false).unwrap();
+        assert_eq!(tiny.ceiling, Some(LEAST));
     }
 }
