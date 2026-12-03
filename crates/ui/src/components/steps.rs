@@ -38,9 +38,14 @@ pub(crate) enum Press {
     End,
 }
 
-/// The presses of → and ←, Home and End in this pass, in order, each consumed and handed
-/// to `press`; one with an app's modifiers is left for the app's shortcut.
-pub(crate) fn presses(i: &mut InputState, os: OperatingSystem, mut press: impl FnMut(Press)) {
+/// The presses of `keys` in this pass, in order, each with the modifiers it was pressed
+/// with, handed to `take`; one it takes (returns true) is consumed, one it leaves stays for
+/// the app's shortcut. A held key's repeats are presses too.
+pub(crate) fn take_presses(
+    i: &mut InputState,
+    keys: &[Key],
+    mut take: impl FnMut(Key, Modifiers) -> bool,
+) {
     i.events.retain(|event| {
         let Event::Key {
             key,
@@ -51,18 +56,25 @@ pub(crate) fn presses(i: &mut InputState, os: OperatingSystem, mut press: impl F
         else {
             return true;
         };
-        let Some(scale) = key_scale(os, *modifiers) else {
-            return true;
+        !keys.contains(key) || !take(*key, *modifiers)
+    });
+}
+
+/// The presses of → and ←, Home and End in this pass, in order, each consumed and handed
+/// to `press`; one with an app's modifiers is left for the app's shortcut.
+pub(crate) fn presses(i: &mut InputState, os: OperatingSystem, mut press: impl FnMut(Press)) {
+    let keys = [Key::ArrowRight, Key::ArrowLeft, Key::Home, Key::End];
+    take_presses(i, &keys, |key, modifiers| {
+        let Some(scale) = key_scale(os, modifiers) else {
+            return false;
         };
-        let asked = match key {
+        press(match key {
             Key::ArrowRight => Press::Step(scale),
             Key::ArrowLeft => Press::Step(-scale),
             Key::Home => Press::Start,
-            Key::End => Press::End,
-            _ => return true,
-        };
-        press(asked);
-        false
+            _ => Press::End,
+        });
+        true
     });
 }
 

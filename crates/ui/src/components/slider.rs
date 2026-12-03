@@ -75,6 +75,7 @@ use egui::{
     Rangef, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::steps::take_presses;
 use super::value_field::number_char;
 use super::wheel::{key_scale, notches};
 use super::{
@@ -455,34 +456,46 @@ impl<'a> SliderRow<'a> {
                     );
                 });
                 let os = ui.ctx().os();
-                let keyed = ui.input(|i| {
-                    // Keys with a modifier of the app's are the app's, and so are Page Up
-                    // and Page Down with Ctrl: only the arrows take its tenth.
-                    let scale = key_scale(os, i.modifiers).unwrap_or(0.0);
-                    let command = i.modifiers.command || i.modifiers.ctrl;
-                    let mut delta = 0.0;
-                    for (key, sign) in [
-                        (Key::ArrowRight, 1.0),
-                        (Key::ArrowUp, 1.0),
-                        (Key::ArrowLeft, -1.0),
-                        (Key::ArrowDown, -1.0),
-                        (Key::PageUp, 10.0),
-                        (Key::PageDown, -10.0),
-                    ] {
+                // Each press in order, with its own modifiers, held in the range before the
+                // next. Keys with a modifier of the app's are the app's, and so are Page Up
+                // and Page Down with Ctrl: only the arrows take its tenth.
+                let mut keyed = None;
+                ui.input_mut(|i| {
+                    let keys = [
+                        Key::ArrowRight,
+                        Key::ArrowUp,
+                        Key::ArrowLeft,
+                        Key::ArrowDown,
+                        Key::PageUp,
+                        Key::PageDown,
+                        Key::Home,
+                        Key::End,
+                    ];
+                    take_presses(i, &keys, |key, modifiers| {
+                        let steps = match key {
+                            Key::Home => {
+                                keyed = Some(low);
+                                return true;
+                            }
+                            Key::End => {
+                                keyed = Some(high);
+                                return true;
+                            }
+                            Key::ArrowRight | Key::ArrowUp => 1.0,
+                            Key::ArrowLeft | Key::ArrowDown => -1.0,
+                            Key::PageUp => 10.0,
+                            _ => -10.0,
+                        };
                         let page = matches!(key, Key::PageUp | Key::PageDown);
-                        if i.key_pressed(key) && !(page && command) {
-                            delta += sign * scale * step;
-                        }
-                    }
-                    if i.key_pressed(Key::Home) {
-                        Some(low)
-                    } else if i.key_pressed(Key::End) {
-                        Some(high)
-                    } else if delta != 0.0 {
-                        Some((self.value + nudge(delta)).clamp(low, high))
-                    } else {
-                        None
-                    }
+                        let Some(scale) = key_scale(os, modifiers)
+                            .filter(|_| !(page && (modifiers.command || modifiers.ctrl)))
+                        else {
+                            return false;
+                        };
+                        let value = keyed.unwrap_or(self.value);
+                        keyed = Some((value + nudge(steps * scale * step)).clamp(low, high));
+                        true
+                    });
                 });
                 if let Some(value) = keyed {
                     shown = value;

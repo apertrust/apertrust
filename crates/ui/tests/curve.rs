@@ -20,7 +20,7 @@
 use apertrust_ui::components::{Axis, Curve, CurveAction};
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
-use egui::{Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, Node};
 
@@ -38,6 +38,8 @@ struct Tone {
     enabled: bool,
     histogram: Option<Vec<f32>>,
     actions: Vec<CurveAction>,
+    /// A → was still there for the app after the curve read its keys.
+    shortcut: bool,
 }
 
 impl Tone {
@@ -83,6 +85,7 @@ fn tone_in(
         enabled: true,
         histogram: None,
         actions: Vec::new(),
+        shortcut: false,
     };
     setup(&mut state);
     let mut harness = Harness::builder()
@@ -109,7 +112,9 @@ fn tone_in(
                 if let Some(bins) = &state.histogram {
                     curve = curve.histogram(bins);
                 }
-                if let Some(action) = curve.show(ui) {
+                let action = curve.show(ui);
+                state.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowRight));
+                if let Some(action) = action {
                     state.apply(action);
                 }
             },
@@ -214,6 +219,26 @@ fn focus(harness: &mut Harness<'_, Tone>, role: Role, name: &str) {
 
 fn press(harness: &mut Harness<'_, Tone>, modifiers: Modifiers, key: Key) {
     harness.key_press_modifiers(modifiers, key);
+    harness.run();
+}
+
+/// `presses` in one pass, each with its own modifiers, `held` being those held as the pass
+/// ends.
+fn press_together(harness: &mut Harness<'_, Tone>, presses: &[(Key, Modifiers)], held: Modifiers) {
+    let input = harness.input_mut();
+    for &(key, modifiers) in presses {
+        for pressed in [true, false] {
+            input.events.push(Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            });
+        }
+    }
+    input.events.push(Event::ModifiersChanged(held));
+    harness.step();
     harness.run();
 }
 
@@ -404,6 +429,154 @@ fn keys_choose_a_point_and_move_it() {
         Some(CurveAction::Move { index: 0, .. })
     ));
     assert!((harness.state().points[0].0 - 0.01).abs() < 1e-5);
+}
+
+/// The keys in one pass act in the order they came, each with the modifiers it was pressed
+/// with, a point held to its neighbours before the next move. Each case: the presses with
+/// their modifiers, those held as the pass ends, the three points after, and whether the
+/// app kept a →.
+#[test]
+fn the_keys_act_in_order_with_their_own_modifiers() {
+    type Presses<'a> = &'a [(Key, Modifiers)];
+    type Points = [(f32, f32); 3];
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+    // Cmd on the Mac, and on the other systems too, is the app's.
+    let app = Modifiers::MAC_CMD | Modifiers::COMMAND;
+    let cases: [(Presses, Modifiers, Points, bool); 7] = [
+        // A key that keeps the point chosen keeps its move.
+        (
+            &[(Key::ArrowUp, none), (Key::Home, none)],
+            none,
+            [(0.0, 0.01), (0.5, 0.5), (1.0, 1.0)],
+            false,
+        ),
+        // Shift let go before the pass: the press still had it.
+        (
+            &[(Key::PageDown, none), (Key::ArrowUp, shift)],
+            none,
+            [(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)],
+            false,
+        ),
+        // At the end, ↑ stays, ↓ steps down.
+        (
+            &[
+                (Key::End, none),
+                (Key::ArrowUp, none),
+                (Key::ArrowDown, none),
+            ],
+            none,
+            [(0.0, 0.0), (0.5, 0.5), (1.0, 0.99)],
+            false,
+        ),
+        // Each with its own step: ten, then one.
+        (
+            &[
+                (Key::PageDown, none),
+                (Key::ArrowUp, shift),
+                (Key::ArrowDown, none),
+            ],
+            none,
+            [(0.0, 0.0), (0.5, 0.59), (1.0, 1.0)],
+            false,
+        ),
+        // Two moves of the point chosen.
+        (
+            &[
+                (Key::PageDown, none),
+                (Key::ArrowUp, none),
+                (Key::ArrowUp, none),
+            ],
+            none,
+            [(0.0, 0.0), (0.5, 0.52), (1.0, 1.0)],
+            false,
+        ),
+        // Shift held at the pass's end that the press did not have.
+        (
+            &[(Key::PageDown, none), (Key::ArrowUp, none)],
+            shift,
+            [(0.0, 0.0), (0.5, 0.51), (1.0, 1.0)],
+            false,
+        ),
+        // An app's modifier leaves the press to the app's shortcut.
+        (
+            &[(Key::PageDown, none), (Key::ArrowRight, app)],
+            none,
+            THREE,
+            true,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (presses, held, to, shortcut) in cases {
+        let mut harness = tone(&THREE);
+        focus(&mut harness, Role::ListBox, "Tone curve");
+        press_together(&mut harness, presses, held);
+        let (points, kept) = (&harness.state().points, harness.state().shortcut);
+        let near =
+            |a: &(f32, f32), b: &(f32, f32)| (a.0 - b.0).abs() < 1e-5 && (a.1 - b.1).abs() < 1e-5;
+        if !points.iter().zip(&to).all(|(a, b)| near(a, b)) || kept != shortcut {
+            wrong.push(format!("{presses:?}: {points:?}, kept {kept}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The same for a level handle: each key with its own modifiers, held in the range before
+/// the next. Each case: the white point, the presses with their modifiers, those held as the
+/// pass ends, the white point after, and whether the app kept a →.
+#[test]
+fn a_handle_s_keys_act_in_order_with_their_own_modifiers() {
+    type Presses<'a> = &'a [(Key, Modifiers)];
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+    let app = Modifiers::MAC_CMD | Modifiers::COMMAND;
+    let cases: [(f32, Presses, Modifiers, f32, bool); 6] = [
+        // Shift let go before the pass: the press still had it.
+        (0.5, &[(Key::ArrowLeft, shift)], none, 0.4, false),
+        // At the end, → stays, ← steps down.
+        (
+            1.0,
+            &[(Key::ArrowRight, none), (Key::ArrowLeft, none)],
+            none,
+            0.99,
+            false,
+        ),
+        // Each with its own step: ten, then one.
+        (
+            0.5,
+            &[(Key::ArrowLeft, shift), (Key::ArrowRight, none)],
+            none,
+            0.41,
+            false,
+        ),
+        // Home, then → from it, in the order they came.
+        (
+            0.5,
+            &[(Key::Home, none), (Key::ArrowRight, none)],
+            none,
+            0.06,
+            false,
+        ),
+        // Delete puts it at its end, then ← steps from there.
+        (
+            0.5,
+            &[(Key::Delete, none), (Key::ArrowLeft, none)],
+            none,
+            0.99,
+            false,
+        ),
+        // An app's modifier leaves the press to the app's shortcut.
+        (0.5, &[(Key::ArrowRight, app)], none, 0.5, true),
+    ];
+    let mut wrong = Vec::new();
+    for (from, presses, held, to, shortcut) in cases {
+        let mut harness = tone_with(&IDENTITY, |tone| tone.white = from);
+        focus(&mut harness, Role::Slider, "Tone curve: white point");
+        press_together(&mut harness, presses, held);
+        let (white, kept) = (harness.state().white, harness.state().shortcut);
+        if (white - to).abs() > 1e-5 || kept != shortcut {
+            wrong.push(format!("{from}, {presses:?}: {white}, kept {kept}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

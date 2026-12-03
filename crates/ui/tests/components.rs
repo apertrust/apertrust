@@ -26,7 +26,7 @@ use apertrust_ui::components::{
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
 use egui::accesskit::{Live, Role};
 use egui::os::OperatingSystem;
-use egui::{Color32, ImeEvent, Key, Modifiers, pos2};
+use egui::{Color32, Event, ImeEvent, Key, Modifiers, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -40,6 +40,8 @@ struct Exposure {
     value: f64,
     mark: Mark,
     last: Option<SliderAction>,
+    /// A → was still there for the app after the slider read its keys.
+    shortcut: bool,
 }
 
 fn exposure(locale: Locale) -> Harness<'static, Exposure> {
@@ -67,6 +69,7 @@ fn slider(
                     row = row.soft_range(soft);
                 }
                 let action = row.show(ui);
+                state.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowRight));
                 if let Some(action) = action {
                     match action {
                         SliderAction::Set { value, .. } => state.value = value,
@@ -87,6 +90,7 @@ fn slider(
                 value: 0.0,
                 mark: Mark::None,
                 last: None,
+                shortcut: false,
             },
         )
 }
@@ -289,6 +293,86 @@ fn press(harness: &mut Harness<'_, Exposure>, modifiers: Modifiers, key: Key) ->
     harness.state().value
 }
 
+/// The keys in one pass step in the order they came, each with the modifiers it was pressed
+/// with and held in the range before the next. Each case: the value, the presses with their
+/// modifiers, those held as the pass ends, the value after, and whether the app kept a →.
+#[test]
+fn the_keys_step_in_order_with_their_own_modifiers() {
+    type Presses<'a> = &'a [(Key, Modifiers)];
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+    // Cmd on the Mac, and on the other systems too, is the app's.
+    let app = Modifiers::MAC_CMD | Modifiers::COMMAND;
+    let cases: [(f64, Presses, Modifiers, f64, bool); 7] = [
+        // Shift let go before the pass: the press still had it.
+        (0.0, &[(Key::ArrowRight, shift)], none, 0.1, false),
+        // Shift held at the pass's end that the press did not have.
+        (0.0, &[(Key::ArrowRight, none)], shift, 0.01, false),
+        // At the end, → stays, ← steps down.
+        (
+            4.0,
+            &[(Key::ArrowRight, none), (Key::ArrowLeft, none)],
+            none,
+            3.99,
+            false,
+        ),
+        // Each with its own step: ten, then one.
+        (
+            0.0,
+            &[(Key::ArrowRight, shift), (Key::ArrowLeft, none)],
+            none,
+            0.09,
+            false,
+        ),
+        // Home, then → from it, in the order they came.
+        (
+            1.0,
+            &[(Key::Home, none), (Key::ArrowRight, none)],
+            none,
+            -3.99,
+            false,
+        ),
+        (
+            0.0,
+            &[(Key::ArrowUp, none), (Key::PageDown, none)],
+            none,
+            -0.09,
+            false,
+        ),
+        // An app's modifier leaves the press to the app's shortcut.
+        (1.0, &[(Key::ArrowRight, app)], none, 1.0, true),
+    ];
+    let mut wrong = Vec::new();
+    for (from, presses, held, to, shortcut) in cases {
+        let mut harness = exposure(Locale::EnGb);
+        harness.state_mut().value = from;
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Slider, "Exposure")
+            .focus();
+        harness.run();
+        let input = harness.input_mut();
+        for &(key, modifiers) in presses {
+            for pressed in [true, false] {
+                input.events.push(Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+            }
+        }
+        input.events.push(Event::ModifiersChanged(held));
+        harness.step();
+        harness.run();
+        let (value, kept) = (harness.state().value, harness.state().shortcut);
+        if !near(value, to) || kept != shortcut {
+            wrong.push(format!("{from}, {presses:?}: {value}, kept {kept}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_key_s_step_grows_with_the_track_s_span_as_darktable_s_zoom_step() {
     // −4 to 4, the track over −1 to 1, stepping by 0.01 there: darktable's step for a top
@@ -400,6 +484,7 @@ fn a_dragged_or_typed_value_is_rounded_to_the_decimals_shown_not_to_the_step() {
                 value: 0.0,
                 mark: Mark::None,
                 last: None,
+                shortcut: false,
             },
         );
     harness.run();
