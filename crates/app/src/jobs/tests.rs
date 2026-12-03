@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use apertrust_engine::session::{CACHE_READ, CACHE_REMOVE, Cause};
 use apertrust_ui::components::JobPhase;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -902,7 +903,7 @@ struct Bench {
 }
 
 fn window(jobs: Vec<Job>) -> Harness<'static, Bench> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(480.0, 900.0))
         .with_os(egui::os::OperatingSystem::Mac)
         .with_context_setup(|ctx| {
@@ -1184,7 +1185,7 @@ fn job_in(id: u64, phase: JobPhase) -> Job {
 /// The window as an export the person started opens it, for jobs 1 and 2, drawn every half
 /// second, on the Mac without the focus as the host shows it there.
 fn opened(jobs: Vec<Job>) -> Harness<'static, Bench> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(480.0, 900.0))
         .with_os(egui::os::OperatingSystem::Mac)
         .with_step_dt(0.5)

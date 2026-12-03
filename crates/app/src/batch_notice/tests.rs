@@ -16,9 +16,9 @@
 
 use std::path::PathBuf;
 
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Translator, theme};
 use egui::accesskit::Role;
-use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
@@ -214,7 +214,7 @@ fn an_applied_edit_s_notice_says_edit_applied() {
 #[test]
 fn a_batch_s_notice_shows_its_words_and_undo() {
     let said = "Warm film applied to 11 of 12 photos; IMG_2051.ARW is view-only";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(640.0, 200.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));

@@ -19,6 +19,7 @@
 use super::*;
 use crate::testing::actions::registry;
 use apertrust_ui::Background;
+use apertrust_ui::testing::harness;
 
 /// A frame as the app's: the Viewer's menus read over the whole window, the
 /// photo at `photo` if any, a picker on while `picking`, and the frame's popups drawn
@@ -32,7 +33,7 @@ struct Surround {
 
 /// [`Surround`] in a window of 600 × 400 points.
 fn surround(photo: Option<egui::Rect>, picking: bool) -> Harness<'static, Surround> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(600.0, 400.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| {

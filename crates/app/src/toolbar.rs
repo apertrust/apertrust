@@ -251,9 +251,9 @@ fn button_icon(tool: &ProcessingDefinition, action: &str) -> Option<Icon> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use apertrust_ui::testing::harness;
     use apertrust_ui::{Locale, Theme, Translator};
     use eframe::egui;
-    use egui_kittest::Harness;
 
     use super::*;
     use crate::actions::Trigger;
@@ -497,7 +497,7 @@ mod tests {
                 })
             })
             .collect();
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui_state(
                 |ui, widths: &mut Vec<f32>| {

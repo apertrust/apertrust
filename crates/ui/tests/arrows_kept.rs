@@ -22,6 +22,7 @@ use apertrust_ui::components::settings::Slider;
 use apertrust_ui::components::{
     Curve, Equalizer, Fact, FactCut, FactList, HueCurve, SliderRow, TextField, ValueField,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Key, Modifiers};
@@ -194,7 +195,7 @@ const CASES: [Case; 11] = [
 /// `case`'s control in a column 300 points wide, with a button on each side of it for
 /// egui's move of the focus by an arrow to go to, and whether it has reported anything.
 fn around(case: &'static Case) -> Harness<'static, bool> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(560.0, 520.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))

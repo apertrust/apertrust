@@ -26,6 +26,7 @@
 use std::path::Path;
 
 use apertrust_ui::components::SliderRow;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::Color32;
 use egui_kittest::{Harness, SnapshotError, SnapshotOptions, SnapshotResult};
@@ -48,7 +49,7 @@ const REFERENCE: Panel = Panel {
 };
 
 fn photograph(panel: Panel) -> Harness<'static> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(360.0, 120.0))
         .with_context_setup(move |ctx| {
             let mut theme = Theme::builtin(Builtin::Dark);

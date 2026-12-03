@@ -13,7 +13,7 @@ publish.workspace = true
 
 [dependencies]
 # For `settings::Choice` alone, which its theme, language and scopes' choices implement
-# (decision 43); never the base crate's logging.
+# (decision 43), and, in the tests, `testing::gpu_lock`; never the base crate's logging.
 apertrust-base.workspace = true
 # The time a job ended, and a history step's, on the local clock.
 chrono.workspace = true
@@ -31,8 +31,18 @@ serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 unic-langid.workspace = true
+# `testing::harness`, for the tests here and the app's.
+eframe = { workspace = true, optional = true }
+egui_kittest = { workspace = true, optional = true }
+
+[features]
+# `testing::harness`, the harness every test of the interface makes, here and in the app,
+# its device opened under the base crate's `testing::gpu_lock`.
+testing = ["dep:eframe", "dep:egui_kittest", "apertrust-base/testing"]
 
 [dev-dependencies]
+# Itself with `testing`, for its integration tests.
+apertrust-ui = { workspace = true, features = ["testing"] }
 eframe.workspace = true
 egui_kittest.workspace = true
 

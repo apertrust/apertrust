@@ -16,6 +16,7 @@
 
 use apertrust_library::sidecar::Entry;
 use apertrust_tools::TOOLS;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -327,7 +328,7 @@ fn drawn(which: Builtin, state: Drawn) -> Harness<'static, Drawn> {
 
 /// [`drawn`], `alerts` whether the platform shows the alert Delete Style… asks first with.
 fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Drawn> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 540.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));

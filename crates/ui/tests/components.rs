@@ -23,6 +23,7 @@ use apertrust_ui::components::{
     IconButton, Mark, Marker, PlainGroup, Quad, ReadoutRow, Segmented, SliderAction, SliderRow,
     Swatch, SwatchFill, Swatches, ToggleRow, WarningRow, announce,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
 use egui::accesskit::{Live, Role};
 use egui::os::OperatingSystem;
@@ -53,7 +54,7 @@ fn slider(
     locale: Locale,
     soft: Option<std::ops::RangeInclusive<f64>>,
 ) -> Harness<'static, Exposure> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(560.0, 60.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -188,7 +189,7 @@ fn drag_to(harness: &mut Harness<'_, Exposure>, at: f32) {
 /// `dt_bauhaus_slider_set_soft_min` resets its visible range.
 #[test]
 fn a_moved_soft_range_starts_the_track_s_span_again() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(560.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -467,7 +468,7 @@ fn a_reset_from_outside_keeps_the_widened_span_as_darktable_s_gui_update_does() 
 #[test]
 fn a_dragged_or_typed_value_is_rounded_to_the_decimals_shown_not_to_the_step() {
     // darktable rounds a dragged or typed value to its digits; the step is a key's.
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(560.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -553,7 +554,7 @@ fn at_rest(
     decimals: usize,
     unit: Option<&'static str>,
 ) -> AtRest {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -737,7 +738,7 @@ fn a_slider_writes_its_value_at_rest_as_darktable_does_in_every_language() {
 
 #[test]
 fn a_toggle_row_reports_its_full_name_and_ignores_input_while_disabled() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(560.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -771,7 +772,7 @@ fn a_toggle_row_reports_its_full_name_and_ignores_input_while_disabled() {
 /// name, and a click on it toggles the row, as one on the label does.
 #[test]
 fn a_toggle_row_s_value_follows_its_label_and_is_heard_with_its_name() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -805,7 +806,7 @@ fn a_toggle_row_s_value_follows_its_label_and_is_heard_with_its_name() {
 fn a_toggle_row_cuts_a_long_label_before_its_value() {
     let label = "Skompensuj ekspozycję aparatu zapisaną przez aparat w metadanych";
     let promise = "Cofa korektę ekspozycji ustawioną w aparacie.";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(240.0, 40.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -838,7 +839,7 @@ fn a_toggle_row_cuts_a_long_label_before_its_value() {
 /// A row with room for its label has the promise alone as its tooltip.
 #[test]
 fn a_toggle_row_with_room_has_its_promise_alone_as_its_tooltip() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 80.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -866,7 +867,7 @@ fn a_toggle_row_with_room_has_its_promise_alone_as_its_tooltip() {
 fn a_slider_s_promise_is_its_description_enabled_or_not() {
     let promise = "Adjusts the brightness of the photo.";
     for enabled in [true, false] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(560.0, 60.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui(move |ui| {
@@ -888,7 +889,7 @@ fn a_slider_s_promise_is_its_description_enabled_or_not() {
 
 #[test]
 fn a_readout_row_says_its_label_and_value_in_the_language_s_format() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -916,7 +917,7 @@ fn a_readout_row_says_its_label_and_value_in_the_language_s_format() {
 #[test]
 fn a_readout_row_cuts_a_long_label_before_its_value() {
     let label = "Korekcja ekspozycji wyliczona dla tego zdjęcia z jego histogramu surowego";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(240.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -934,7 +935,7 @@ fn a_readout_row_cuts_a_long_label_before_its_value() {
 
 #[test]
 fn an_action_row_reports_its_full_name_and_ignores_input_while_disabled() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -966,7 +967,7 @@ fn an_action_row_reports_its_full_name_and_ignores_input_while_disabled() {
 
 #[test]
 fn clicking_beside_a_toggle_row_s_switch_toggles_it() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -1348,7 +1349,7 @@ fn the_open_field_is_named_with_the_slider_s_unit() {
         (Locale::Pl, Some("unit-ev-value"), "Exposure, w EV"),
         (Locale::EnGb, None, "Exposure: exact value"),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(560.0, 60.0))
             .with_context_setup(move |ctx| {
                 apertrust_ui::install(ctx, Theme::default());
@@ -1626,7 +1627,7 @@ fn enter_on_the_track_opens_the_value_field_ready_to_type() {
 /// Tools panel's narrowest content, the first with a picker.
 fn two_rows() -> Harness<'static> {
     let content = narrowest_content(&Theme::default());
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(360.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -1751,7 +1752,7 @@ fn value_text<State>(harness: &Harness<'_, State>, field: egui::Rect) -> (egui::
 /// at the Tools panel's narrowest, its label long: `value`, with two decimals.
 fn feathering(value: f64) -> Harness<'static, f64> {
     let content = narrowest_content(&Theme::default());
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(260.0, 60.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -1972,7 +1973,7 @@ struct Rows {
 const ROWS: [&str; 2] = ["Exposure", "Contrast"];
 
 fn rows(os: OperatingSystem) -> Harness<'static, Rows> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 100.0))
         .with_os(os)
         .with_context_setup(|ctx| {
@@ -2271,7 +2272,7 @@ fn nothing_in_a_value_field_turns_the_accent_while_its_value_is_edited() {
 /// a stop only while it is open.
 #[test]
 fn tab_follows_the_slider_rows_reading_order() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(560.0, 180.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -2343,7 +2344,7 @@ fn tab_follows_the_slider_rows_reading_order() {
 #[test]
 fn a_segmented_control_reports_the_chosen_option() {
     let mut chosen = None;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
             if let Some(i) = Segmented::new("Scale", &["Linear", "Log"], 0).show(ui) {
@@ -2361,7 +2362,7 @@ fn a_segmented_control_reports_the_chosen_option() {
 /// option chosen and Automatic disabled with its reason, as on an image that is not a raw
 /// (decision 88); what it last reported in the state.
 fn mode_switch(held: usize) -> Harness<'static, (usize, Option<usize>)> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, 64.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -2459,7 +2460,7 @@ fn a_segmented_control_with_nothing_else_to_choose_dims_only_the_unlisted_option
 #[test]
 fn a_segmented_control_disabled_whole_dims_every_option() {
     let mut chosen = None;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
             if let Some(i) = Segmented::new("Scale", &["Linear", "Log"], 0)
@@ -2516,7 +2517,7 @@ const ILLUMINANT_TIPS: [&str; 4] = [
 /// A dropdown row of the illuminants in a window `width` points wide, Boxed, with a picker
 /// before its box when `quad`.
 fn dropdown(width: f32, quad: bool) -> Harness<'static, Dropdown> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -2654,7 +2655,7 @@ fn a_dropdown_row_s_quad_does_not_open_it_and_its_box_takes_the_keys() {
 
 #[test]
 fn down_on_a_focused_dropdown_row_opens_its_list() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -2757,7 +2758,7 @@ fn a_long_label_and_long_options_share_one_line_at_the_narrowest_tools_panel() {
     ];
     let t = Theme::default();
     let content = narrowest_content(&t);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(280.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -3009,7 +3010,7 @@ fn chevron<State>(harness: &Harness<'_, State>, within: egui::Rect) -> (egui::Re
 /// A slider row over a Blended dropdown row, as a tool panel stacks them, `width` points
 /// wide.
 fn slider_over_choice(width: f32) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width + 40.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(move |ui| {
@@ -3059,7 +3060,7 @@ fn a_blended_chevron_ends_where_a_slider_s_value_at_rest_ends() {
 #[test]
 fn a_blended_row_has_no_box_and_no_minimum_width() {
     let t = Theme::default();
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(300.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3298,7 +3299,7 @@ fn swatches_report_the_chosen_colour() {
             fill: SwatchFill::Spectrum,
         },
     ];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(300.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3316,7 +3317,7 @@ fn swatches_report_the_chosen_colour() {
 #[test]
 fn a_disabled_icon_button_does_not_click() {
     let (mut undo, mut redo) = (0, 0);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
             if IconButton::new(Icon::Undo, "Undo").show(ui).clicked() {
@@ -3345,7 +3346,7 @@ fn a_disabled_icon_button_does_not_click() {
 #[test]
 fn a_held_off_button_is_disabled_yet_a_stop_for_the_keyboard() {
     let mut pressed = [0; 3];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(300.0, 160.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3394,7 +3395,7 @@ fn a_held_off_button_is_disabled_yet_a_stop_for_the_keyboard() {
     harness.run();
     drop(harness);
     assert_eq!(pressed, [0, 0, 0]);
-    let mut harness = Harness::builder()
+    let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(300.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3408,7 +3409,7 @@ fn a_held_off_button_is_disabled_yet_a_stop_for_the_keyboard() {
     harness.get_by_label("Both").focus();
     harness.run();
     assert!(!harness.get_by_label("Both").is_focused());
-    let mut harness = Harness::builder()
+    let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(300.0, 60.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3436,7 +3437,7 @@ struct Groups {
 }
 
 fn groups(locale: Locale) -> Harness<'static, Groups> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(344.0, 220.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
@@ -3522,7 +3523,7 @@ fn a_collapsible_group_is_four_above_a_panel_line_and_four_after_its_rows() {
 /// reported.
 #[test]
 fn a_disabled_collapsible_group_stays_closed_and_reports_nothing() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(344.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -3696,7 +3697,7 @@ fn a_long_title_is_cut_before_the_shortest_hairline_at_the_narrowest_tools_panel
     let t = Theme::builtin(Builtin::Dark);
     let content = narrowest_content(&t);
     for set in [0, 1] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(360.0, 80.0))
             .with_context_setup(|ctx| {
                 apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
@@ -3777,7 +3778,7 @@ fn collapsible_groups_focused_and_under_the_pointer() {
 /// collapsible and open, after it, as a tool panel stacks them: what is drawn between them
 /// is the second group's own space.
 fn after_a_row(collapsible: bool) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(344.0, 160.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(move |ui| {
@@ -3827,7 +3828,7 @@ fn a_group_after_other_rows_keeps_its_separation() {
 /// it is open.
 #[test]
 fn both_kinds_are_groups_to_screen_readers() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(344.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -3872,7 +3873,7 @@ fn both_kinds_are_groups_to_screen_readers() {
 /// `text_disabled` rules at full strength, not faded as egui fades a disabled `Ui`.
 #[test]
 fn controls_in_a_disabled_parent_draw_as_disabled() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3916,7 +3917,7 @@ fn controls_in_a_disabled_parent_draw_as_disabled() {
 /// where the box cuts it, and disabled where it cannot open.
 #[test]
 fn a_choice_box_is_a_named_combo_box_whose_tooltip_holds_what_it_cuts() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 120.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -3969,7 +3970,7 @@ fn a_choice_box_is_a_named_combo_box_whose_tooltip_holds_what_it_cuts() {
 /// and its explanation the description and the tooltip, drawn in the warning colour.
 #[test]
 fn a_last_pick_readout_and_a_warning_row_say_what_they_show() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(360.0, 80.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());
@@ -4037,7 +4038,7 @@ fn a_last_pick_readout_and_a_warning_row_say_what_they_show() {
 fn a_group_s_warning_button_opens_its_menu_and_not_the_group() {
     use apertrust_ui::popup::{Entry, Item};
     const NAME: &str = "3 of 12 photos are view-only and keep their fields";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(344.0, 160.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -4071,7 +4072,7 @@ fn a_group_s_warning_button_opens_its_menu_and_not_the_group() {
 #[test]
 fn a_button_s_access_key_is_underlined_while_alt_is_held_off_the_mac() {
     let buttons = |os| {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(220.0, 40.0))
             .with_os(os)
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -4107,7 +4108,7 @@ fn a_button_s_access_key_is_underlined_while_alt_is_held_off_the_mac() {
 
 #[test]
 fn an_announcement_is_a_polite_status_that_takes_no_room() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(200.0, 100.0))
         .build_ui(|ui| {
             announce(

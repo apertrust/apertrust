@@ -20,6 +20,7 @@
 use std::path::Path;
 
 use apertrust_engine::jobs::{Queue, State};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Event as Input, vec2};
@@ -45,7 +46,7 @@ fn page(view: View) -> Harness<'static, Bench> {
     let (keeper, _) = Keeper::nowhere();
     let mut content = Settings::new(&keeper, false).with_storage(view);
     content.page = apertrust_base::settings::Page::Storage;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(settings_dialog::WIDTH, 700.0))
         .with_os(OperatingSystem::Mac)
         .with_step_dt(1.0 / 60.0)

@@ -16,6 +16,8 @@
 
 //! A photo opening: its values disabled and its picture until it is live.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::testing::actions::registry;
 
@@ -122,7 +124,7 @@ fn opening_scene(folder: &crate::testing::settings::Folder) -> Harness<'static, 
         extent: [600, 600],
         ..photo_values(1.5, 3)
     }));
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1000.0, 640.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -248,7 +250,7 @@ fn places_scene_at(
         }),
         source: apertrust_engine::session::PreviewSource::Embedded,
     }));
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(964.0, 1000.0))
         .with_pixels_per_point(2.0)
         .build_ui_state(
@@ -432,7 +434,7 @@ fn the_zoom_button_is_disabled_until_live_showing_the_carried_scale() {
             let (mut shell, ctx) = zoomed_shell(carried);
             // As `App::viewer` keeps the room: the live photo's alone.
             shell.zoom.room = live.then_some(ZOOM_ROOM);
-            let mut harness = Harness::builder()
+            let mut harness = harness()
                 .with_size(egui::vec2(800.0, 40.0))
                 .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
                 .build_ui_state(

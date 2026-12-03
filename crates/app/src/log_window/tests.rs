@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Wake;
 
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale};
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, OutputCommand};
@@ -62,7 +63,7 @@ fn window_of(kept: &Kept) -> Harness<'static, Bench> {
 
 /// The window over `kept` as [`window_of`] draws it, its content `size` points.
 fn window_at(kept: &Kept, size: egui::Vec2) -> Harness<'static, Bench> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size + vec2(2.0 * MARGIN, 2.0 * MARGIN))
         .with_os(OperatingSystem::Mac)
         .with_step_dt(1.0 / 60.0)

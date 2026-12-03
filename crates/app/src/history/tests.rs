@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use apertrust_engine::history::{Clock, MachineId};
 use apertrust_engine::session::{BatchId, StepId, StepSource, ToolChange};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Role as AccessRole, Toggled};
 use egui_kittest::Harness;
@@ -784,7 +785,7 @@ fn scene_on(
     history: Option<History>,
     os: Option<egui::os::OperatingSystem>,
 ) -> Harness<'static, Scene> {
-    let builder = Harness::builder().with_size(size);
+    let builder = harness().with_size(size);
     let builder = match os {
         Some(os) => builder.with_os(os),
         None => builder,
@@ -1997,7 +1998,7 @@ fn the_numbers_are_centred_in_a_column_as_wide_as_the_widest() {
         listed_in(Some(&history), Locale::EnGb)
     };
     let lines = [with(9), with(99), with(150), with(12_345), batched_at(104)];
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
             move |ui, measured: &mut Vec<(Columns, Vec<f32>)>| {

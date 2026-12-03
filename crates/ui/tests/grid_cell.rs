@@ -23,6 +23,7 @@ use apertrust_ui::components::{
     Browser, BrowserAction, CellAction, CellPicture, CellRating, CellStatus, ColourLabel,
     ColourLabels, GridCell, RatingNotes, Thumb, set_rating_notes,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::{Key, Shape};
@@ -88,7 +89,7 @@ fn cell(state: Cell) -> Harness<'static, Vec<CellAction>> {
 
 /// [`cell`] with the person's `notes` for the ratings and labels.
 fn named_cell(state: Cell, notes: RatingNotes) -> Harness<'static, Vec<CellAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(160.0, 200.0))
         .with_context_setup(move |ctx| {
             install(ctx);
@@ -234,7 +235,7 @@ fn pictured(
 ) -> (Harness<'static, ()>, egui::TextureId) {
     let texture = std::sync::Arc::new(std::sync::OnceLock::<egui::TextureHandle>::new());
     let made = std::sync::Arc::clone(&texture);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(160.0, 200.0))
         .with_context_setup(install)
         .build_ui(move |ui| {
@@ -362,7 +363,7 @@ fn a_picture_is_fitted_at_its_square_s_bottom_centre_with_no_frame_round_it() {
 /// 10 points in, its tooltip shown at once, and whether each frame's click picked the
 /// photo or was on its empty space.
 fn plated(which: Builtin, name: &'static str, state: Cell) -> Harness<'static, Vec<(bool, bool)>> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(state.side + 40.0, state.side + 80.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
@@ -823,7 +824,7 @@ fn the_caption_shows_the_name_under_the_square_at_medium_and_the_name_alone_at_s
 
 #[test]
 fn a_long_name_is_cut_in_its_middle_keeping_its_extension() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(160.0, 200.0))
         .with_context_setup(install)
         .build_ui(|ui| {
@@ -1051,7 +1052,7 @@ fn a_cell_is_a_list_item_named_by_its_file_with_its_marks_in_its_description() {
 
 /// The panel with `count` photos, the one at `active` open, and what it reported.
 fn panel(count: usize, active: Option<usize>) -> Harness<'static, Vec<BrowserAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(700.0, 200.0))
         .with_context_setup(install)
         .build_ui_state(
@@ -1110,7 +1111,7 @@ fn the_arrow_keys_move_between_cells_and_enter_opens_the_one_focused() {
 /// with no thumbnail yet, IMG_0000 active and selected, and what it reported.
 fn pictured_panel() -> Harness<'static, Vec<BrowserAction>> {
     let textures = std::sync::Arc::new(std::sync::OnceLock::<[egui::TextureHandle; 2]>::new());
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(700.0, 200.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)
@@ -1303,7 +1304,7 @@ fn the_active_photo_is_scrolled_into_view() {
 #[test]
 fn the_panel_reports_the_photos_whose_cells_it_drew() {
     let shown = |count: usize, active: Option<usize>| {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(700.0, 200.0))
             .with_context_setup(install)
             .build_ui_state(
@@ -1340,7 +1341,7 @@ fn the_panel_reports_the_photos_whose_cells_it_drew() {
 
 #[test]
 fn an_empty_panel_says_why_and_a_filled_one_has_no_such_text() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(700.0, 200.0))
         .with_context_setup(install)
         .build_ui(|ui| {
@@ -1369,7 +1370,7 @@ fn the_cell_s_states_are_photographed_in_the_light_and_dark_themes() {
         (Builtin::Light, "grid-cell-states-light"),
         (Builtin::Dark, "grid-cell-states-dark"),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(700.0, 200.0))
             .with_context_setup(move |ctx| {
                 apertrust_ui::install(ctx, Theme::builtin(which));

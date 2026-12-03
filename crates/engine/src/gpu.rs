@@ -393,10 +393,16 @@ pub enum GpuError {
 /// finds a `dxcompiler.dll`, a compiler CI never runs. wgpu's environment variables still
 /// choose others, before the options, for experiments: `WGPU_BACKEND` (GL among them) and
 /// `WGPU_DX12_COMPILER`.
+///
+/// The tests' instances, the engine's own and its clients' through `testing`, leave out
+/// wgpu's debug labels, which a debug build names every object with: Vulkan's loader
+/// crashed naming an object for one test while another listed a new instance's adapters.
 pub fn instance_descriptor(options: &GpuOptions) -> wgpu::InstanceDescriptor {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
     descriptor.backends = loaded(wgpu::Backends::from_env(), options.backend);
     descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc.with_env();
+    #[cfg(feature = "testing")]
+    descriptor.flags.remove(wgpu::InstanceFlags::DEBUG);
     descriptor
 }
 
@@ -443,8 +449,10 @@ pub async fn adapters(instance: &wgpu::Instance) -> Vec<wgpu::Adapter> {
 /// Every adapter an instance that loads `backend` lists, software ones included, in
 /// wgpu's order, as Settings' list of graphics cards takes them from a helper process
 /// (decision 82). `WGPU_BACKEND`, where set, chooses the backends in its place, as for the
-/// engine's own instance.
+/// engine's own instance. The tests list them under the lock [`GpuContext::new`] takes.
 pub fn listed(backend: Backend) -> Vec<wgpu::AdapterInfo> {
+    #[cfg(feature = "testing")]
+    let _listing = apertrust_base::testing::gpu_lock();
     let options = GpuOptions {
         backend,
         ..GpuOptions::default()
@@ -705,7 +713,19 @@ pub fn log_adapters(all: &[wgpu::Adapter], chosen: &wgpu::Adapter) {
 }
 
 impl GpuContext {
+    #[cfg_attr(
+        feature = "testing",
+        expect(
+            clippy::await_holding_lock,
+            reason = "the tests block on it, one context made at a time"
+        )
+    )]
     pub async fn new(options: &GpuOptions) -> Result<Self, GpuError> {
+        // The tests', the engine's own and its clients', make their contexts one at a time,
+        // under the one lock the design system's harness takes too: Vulkan's loader crashed
+        // where two threads made instances together.
+        #[cfg(feature = "testing")]
+        let _making = apertrust_base::testing::gpu_lock();
         check_backend(options)?;
         let instance = instance(options);
         // Every adapter, to look one up by name or to list them under `-d gpu`.

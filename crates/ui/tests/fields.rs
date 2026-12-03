@@ -25,6 +25,7 @@ mod common;
 
 use apertrust_ui::components::{FieldsRow, RowField};
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::Role;
 use egui::{Event, Key};
@@ -50,7 +51,7 @@ fn row(width: f32, given: bool) -> Harness<'static, State> {
         least: 0.0,
         reported: Vec::new(),
     };
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(640.0, 120.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

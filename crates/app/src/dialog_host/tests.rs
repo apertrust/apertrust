@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::settings::{self, Keeper};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -58,7 +59,7 @@ fn a_drawn_alert_s_window_is_one_alert_dialog_named_once_by_its_title() {
         .button("Cancel", alert::Role::Cancel);
     let wake = egui::Context::default();
     let dialog = alert_dialog::AlertDialog::new(&request, Rc::clone(&answer), &wake);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(480.0, 240.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -136,7 +137,7 @@ fn a_window_s_content_s_least_and_kept_sizes_leave_out_its_frame_and_margins() {
         (OperatingSystem::Nix, false),
         (OperatingSystem::Nix, true),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(600.0, 400.0))
             .with_os(os)
             .with_context_setup(move |ctx| {
@@ -280,7 +281,7 @@ fn the_window_an_alert_rose_from_is_drawn_but_takes_no_input_and_a_press_raises_
 
 #[test]
 fn a_dialog_s_buttons_sit_at_its_end_in_the_order_given_for_readers_and_tab() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -341,7 +342,7 @@ fn settings_on(os: OperatingSystem, conf: &[&str]) -> Harness<'static, Bench> {
     let overrides = settings::overrides(&conf).expect("read");
     let (keeper, _) = Keeper::open_in(None, &overrides);
     let settings = settings_dialog::Settings::new(&keeper, os != OperatingSystem::Mac);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1000.0, 760.0))
         .with_os(os)
         .with_context_setup(|ctx| {
@@ -560,7 +561,7 @@ fn a_title_too_long_for_the_strip_is_cut_short_of_the_close() {
             Asks::default()
         }
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 200.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -592,7 +593,7 @@ fn on_linux_an_alert_s_strip_shows_no_title_since_its_body_starts_with_it() {
         .button("Cancel", alert::Role::Cancel);
     let wake = egui::Context::default();
     let dialog = alert_dialog::AlertDialog::new(&request, Rc::clone(&answer), &wake);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(480.0, 240.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))

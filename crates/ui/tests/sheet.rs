@@ -30,6 +30,7 @@ use apertrust_ui::components::{
     ButtonOrder, COLUMN_LEAST, Checks, PanelEdgeAction, Sheet, SheetCell, ThumbnailSize,
 };
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::Role;
 use egui::os::OperatingSystem;
@@ -93,7 +94,7 @@ fn drawn(
         close: 0,
         widths: Vec::new(),
     };
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_os(os)
         .with_context_setup(move |ctx| {
@@ -167,7 +168,7 @@ fn a_grid_empty_as_the_sheet_opens_takes_the_focus_once_its_photos_come() {
         count: usize,
         checks: Checks,
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(1280.0, 720.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(
@@ -777,7 +778,7 @@ fn the_column_follows_its_edge_within_its_widths() {
 /// A sheet of one photo, `size` points large edge to edge, at `zoom`, its column empty,
 /// and the widths its edge reported.
 fn one_photo(size: egui::Vec2, zoom: ThumbnailSize) -> Harness<'static, Vec<f32>> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(
@@ -934,7 +935,7 @@ fn in_a_window_the_active_cell_takes_the_focus_and_the_keys_are_the_same() {
 #[test]
 fn in_a_window_nothing_lets_go_of_the_focus_as_the_sheet_opens() {
     for in_window in [false, true] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(1280.0, 720.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
             .build_ui_state(

@@ -16,6 +16,8 @@
 
 //! Reset, Undo and Redo, and a text field's own.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 
 #[test]
@@ -194,7 +196,7 @@ struct Field {
 }
 
 fn field(os: OperatingSystem) -> Harness<'static, Field> {
-    Harness::builder()
+    harness()
         .with_os(os)
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::default());

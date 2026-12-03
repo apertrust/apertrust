@@ -16,6 +16,8 @@
 
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 
 /// The Default workspace's tabs by place, as the tests choose them: Photos first, which
@@ -200,7 +202,7 @@ pub(super) fn tools_opened(mut shell: Shell) -> Shell {
 
 pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'static, Editing> {
     let (_, settings) = Keeper::open(folder.storage());
-    Harness::builder()
+    harness()
         // Tall enough for every section of a tab to be laid out.
         .with_size(egui::vec2(360.0, 6000.0))
         // egui's warning of two widgets with one id, drawn in a glyph the theme's fonts
@@ -437,7 +439,7 @@ pub(super) struct Thumbnail {
 
 /// [`Thumbnail`] in a window of 600 × 400 points, its photo `a.ARW`, `live` or not.
 pub(super) fn thumbnail(live: bool) -> Harness<'static, Thumbnail> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(600.0, 400.0))
         .with_os(OperatingSystem::Nix)
         .with_context_setup(|ctx| {
@@ -855,7 +857,7 @@ pub(super) fn quick_bench(
     size: egui::Vec2,
 ) -> Harness<'static, Bench> {
     let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let builder = Harness::builder().with_step_dt(1.0 / 60.0);
+    let builder = harness().with_step_dt(1.0 / 60.0);
     bench_from(builder, os, settings, size, 1.0, FakeHost::on(os), restart)
 }
 
@@ -868,7 +870,7 @@ pub(super) fn bench_on(
     host: FakeHost,
     restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
 ) -> Harness<'static, Bench> {
-    bench_from(Harness::builder(), os, settings, size, scale, host, restart)
+    bench_from(harness(), os, settings, size, scale, host, restart)
 }
 
 /// [`bench_on`], built from `builder`.
@@ -998,7 +1000,7 @@ pub(super) fn tools_panel_in(
     };
     let os = OperatingSystem::Mac;
     let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_os(os)
         .with_context_setup(move |ctx| ctx.set_os(os))

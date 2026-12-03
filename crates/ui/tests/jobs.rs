@@ -25,6 +25,7 @@ use apertrust_ui::components::{
     ToolbarAction, kind_icon,
 };
 use apertrust_ui::gallery::toolbar_entries;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Icon, Locale, Theme, Translator};
 use egui::accesskit::{Live, Role};
 use egui::{Key, vec2};
@@ -112,7 +113,7 @@ struct Run {
 }
 
 fn panel_in(locale: Locale, width: f32, jobs: Vec<Job>) -> Harness<'static, Run> {
-    Harness::builder()
+    harness()
         .with_size(vec2(width, 400.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
@@ -406,7 +407,7 @@ fn the_spinner_stops_turning_and_leaves_nothing_or_the_warning_when_jobs_end() {
         jobs: Vec<Job>,
     }
     let warning = Theme::default().colors.warning;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(120.0, 60.0))
         .with_step_dt(0.1)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -610,7 +611,7 @@ fn the_spinner_has_no_words_so_it_never_folds_and_leaves_room_to_move_the_window
 fn reduced_motion_holds_the_spinner_still() {
     // The theme's motion tokens zero egui's animation time; the spinner turns otherwise.
     for (animation, turns) in [(0.12, true), (0.0, false)] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(400.0, 60.0))
             .with_step_dt(0.1)
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -636,7 +637,7 @@ struct Win {
 }
 
 fn window_in(locale: Locale, width: f32, jobs: Vec<Job>) -> Harness<'static, Win> {
-    Harness::builder()
+    harness()
         .with_size(vec2(width, 700.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
@@ -828,7 +829,7 @@ fn a_job_with_no_total_has_a_bar_with_no_value_that_holds_still_without_motion()
     assert_eq!(bar.accesskit_node().numeric_value(), None);
     // Its segment moves while the theme has motion, and holds still where it has none.
     for (animation, moves) in [(0.12, true), (0.0, false)] {
-        let mut harness = Harness::builder()
+        let mut harness = apertrust_ui::testing::harness()
             .with_size(vec2(420.0, 200.0))
             .with_step_dt(0.1)
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))

@@ -23,6 +23,7 @@ use apertrust_ui::components::{
     ToolbarEntry, ToolbarSpot, WellCursor, WellGroup,
 };
 use apertrust_ui::gallery::{customising, toolbar_entries};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
 use egui::accesskit::{Action, ActionData, ActionRequest, Role};
 use egui::{Key, Modifiers, PointerButton, Pos2};
@@ -84,7 +85,7 @@ fn with_well<R>(draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
 /// The default list in its edit state, `width` points wide, in theme `which`.
 fn edit_in(which: Builtin, width: f32, bench: Bench) -> Harness<'static, Bench> {
     let height = Toolbar::height(&Theme::builtin(which), true) + 40.0;
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, height))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
@@ -732,7 +733,7 @@ fn an_entry_s_tooltip_says_how_to_move_it() {
 /// the fold mark however wide the bar; one between two entries drawn does not.
 #[test]
 fn a_space_the_toolbar_at_rest_skips_is_marked() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1440.0, 100.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {

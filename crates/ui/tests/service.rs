@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 
 use apertrust_ui::components::{Choice, ChoiceAction, Section};
 use apertrust_ui::popup::{self, Answer, Item, Kind, Request, Service, Submenu};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Id, Rect, vec2};
@@ -79,7 +80,7 @@ struct State {
 
 /// A choice row, with `service` installed.
 fn row(service: Arc<Recording>) -> Harness<'static, State> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(400.0, 200.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
@@ -247,7 +248,7 @@ fn closing_a_service_popup_answers_at_once_and_tells_the_service() {
     let request = Request::pull_down(Rect::NOTHING, "More actions", Vec::new());
     let ctx_service = service.clone();
     let opening = request.clone();
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_context_setup(move |ctx| {
             install(ctx, Theme::default());
             popup::install(ctx, ctx_service.clone());
@@ -287,7 +288,7 @@ fn closing_a_service_popup_answers_at_once_and_tells_the_service() {
 fn rows_shown_closes_on_a_native_choice() {
     let service = Recording::new(true);
     let ctx_service = service.clone();
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(400.0, 300.0))
         .with_context_setup(move |ctx| {
             install(ctx, Theme::default());

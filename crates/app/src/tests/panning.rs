@@ -17,6 +17,8 @@
 //! The zoomed photo: panning, pinches, the wheel, the pointer, the marks and the view while it
 //! renders.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::actions::Focus;
 use crate::testing::actions::registry;
@@ -36,7 +38,7 @@ const FITTED: FramePlace = FramePlace {
 /// a Tools panel's row that takes the wheel ([`PAN_ROW`]), its value in the data too.
 fn panning(zoomed: zoom::Zoomed) -> Harness<'static, zoom::Zoomed> {
     let clock = Instant::now();
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1300.0, 940.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -502,7 +504,7 @@ fn pointing(zoomed: zoom::Zoomed, chosen: cursors::Cursor) -> Harness<'static, P
     if chosen == SPOT {
         mode.follow(Some(SPOT_PICKER), Some(1), None);
     }
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1300.0, 940.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -899,7 +901,7 @@ fn f6_reaches_the_photo_only_while_zoomed() {
 
 #[test]
 fn the_photo_s_value_reads_the_scale_and_the_span() {
-    let harness = Harness::builder()
+    let harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -952,7 +954,7 @@ fn the_live_region_says_the_new_scale_after_z_but_not_after_the_menu() {
     assert_eq!(shell.zoom.zoomed.scale, zoom::Scale::Fit);
     assert_eq!(shell.zoom.said, "Fit");
     // A polite region, saying it.
-    let mut harness = Harness::new_ui(|ui| {
+    let mut harness = harness().build_ui(|ui| {
         zoom_live_region(ui, egui::pos2(10.0, 10.0), "Fit");
     });
     harness.run();
@@ -971,7 +973,7 @@ struct Marked {
 }
 
 fn marked(still: bool) -> Harness<'static, Marked> {
-    Harness::builder()
+    harness()
         .with_step_dt(0.05)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

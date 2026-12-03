@@ -390,6 +390,7 @@ enum Step {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_ui::testing::harness;
     use apertrust_ui::{Builtin, Theme};
     use eframe::egui::OutputCommand;
     use eframe::egui::accesskit::Role;
@@ -407,7 +408,7 @@ mod tests {
             version: "0.1.0+197~g9201df0".to_owned(),
             ..About::default()
         };
-        Harness::builder()
+        harness()
             .with_size(size)
             .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
             .build_ui_state(

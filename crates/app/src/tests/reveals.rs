@@ -16,6 +16,8 @@
 
 //! Reveals: View › Collections, Export… and the sections they close.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::testing::actions::registry;
 
@@ -342,7 +344,7 @@ struct Photos {
 /// Export, all drawn by [`utility_section`], Export on a photo ready; the reveal ended as
 /// the app ends it, and Export's header opening or closing it.
 fn photos_panel(height: f32) -> Harness<'static, Photos> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(320.0, height))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

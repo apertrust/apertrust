@@ -19,6 +19,7 @@
 //! Testing). The Colour equalizer's own tests drive it on the tool.
 
 use apertrust_ui::components::{HueCurve, HueCurveAction, Wheel, set_wheel_scrolls_panel};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Action, ActionRequest, Role};
 use egui::{
@@ -68,7 +69,7 @@ fn graph_with(nodes: [f32; 8], setup: impl FnOnce(&mut Graph)) -> Harness<'stati
         actions: Vec::new(),
     };
     setup(&mut state);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(320.0, 240.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| {

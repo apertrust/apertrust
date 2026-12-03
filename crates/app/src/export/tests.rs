@@ -22,6 +22,7 @@
 use apertrust_engine::export_preview::{ActiveSize, FolderCheck, OutputSize, PhotoName};
 use apertrust_export::disk::Action;
 use apertrust_ui::components::PanelBody;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -147,7 +148,7 @@ fn tool_on(
     let photo = PathBuf::from("/Users/anna/Pictures/IMG_2041.ARW");
     let mut previews = Previews::default();
     previews.next(Some(&photo), true, export.values(), 0);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(width, 1600.0))
         .with_os(os)
         .with_context_setup(move |ctx| {

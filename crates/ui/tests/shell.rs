@@ -25,6 +25,7 @@ use apertrust_ui::components::{
     ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
 };
 use apertrust_ui::gallery::toolbar_entries;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
 use egui::accesskit::{Action, Role};
 use egui::{Color32, CursorIcon, Key, Modifiers, PointerButton, Pos2, Sense, vec2};
@@ -62,7 +63,7 @@ fn toolbar(
     disabled: &'static [&'static str],
     labels: bool,
 ) -> Harness<'static, Vec<ToolbarAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1200.0, 60.0))
         .with_context_setup(install)
         .build_ui_state(
@@ -129,7 +130,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
 /// A Toolbar of one button, Import…, at rest where `at_rest` says, with its label where
 /// `labels`; no tooltip comes and no pointer is drawn, so a picture shows the button alone.
 fn one_button(at_rest: bool, labels: bool) -> Harness<'static, Vec<ToolbarAction>> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 80.0))
         .with_context_setup(|ctx| {
             install(ctx);
@@ -398,7 +399,7 @@ fn narrow_in(
     inset: f32,
     caption: bool,
 ) -> Harness<'static, Vec<ToolbarAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 120.0))
         .with_context_setup(move |ctx| {
             install(ctx);
@@ -697,7 +698,7 @@ fn a_folded_button_with_a_menu_of_its_own_is_a_submenu_under_more() {
             .collect()
     };
     let bar = move |width: f32| {
-        Harness::builder()
+        harness()
             .with_size(egui::vec2(width, 300.0))
             .with_context_setup(|ctx| {
                 install(ctx);
@@ -841,7 +842,7 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
 /// narrowed, the fixed space gone, the first action under », every action but Undo and
 /// Redo under », the status words folded, and Undo and Redo under ».
 fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [u32; 6] {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1600.0, 120.0))
         .with_context_setup(move |ctx| {
             install(ctx);
@@ -955,7 +956,7 @@ fn every_part_bar(
     zoom: f32,
     width: f32,
 ) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 120.0))
         .with_context_setup(move |ctx| {
             install(ctx);
@@ -1127,7 +1128,7 @@ fn a_guard_never_changes_the_least_width() {
         entries
     };
     let menu = Some(MenuButtonStyle::Icon);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1400.0, 120.0))
         .with_context_setup(install)
         .build_ui_state(
@@ -1185,7 +1186,7 @@ const SAVE_STATES: [SaveState<'static>; 4] = [
 
 #[test]
 fn saving_never_moves_the_fold() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(900.0, 120.0))
         .with_context_setup(install)
         .build_ui_state(
@@ -1225,7 +1226,7 @@ type Saving = (SaveState<'static>, Vec<ToolbarAction>);
 
 /// The save state as the app draws it, in a panel `width` points wide that is the title bar.
 fn saving(width: f32) -> Harness<'static, Saving> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 120.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -1338,7 +1339,7 @@ fn said<T>(harness: &Harness<'_, T>) -> String {
 fn screen_readers_hear_a_failed_write_and_saving_working_again_and_nothing_else() {
     for locale in Locale::ALL {
         let words = Translator::new(locale);
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(1200.0, 120.0))
             .with_context_setup(move |ctx| {
                 install(ctx);
@@ -1387,7 +1388,7 @@ fn screen_readers_hear_a_failed_write_and_saving_working_again_and_nothing_else(
 /// The save warning, then Saving…, in the middle of a Toolbar in the dark theme.
 #[test]
 fn the_save_warning_and_saving() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(700.0, 136.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -1441,7 +1442,7 @@ fn a_widening_toolbar_unfolds_only_with_room_to_spare() {
 fn a_dotted_button_says_why_in_its_tooltip_and_description() {
     let says = "EOS_DIGITAL: 214 new photos";
     for labels in [true, false] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(1200.0, 120.0))
             .with_context_setup(|ctx| {
                 install(ctx);
@@ -1495,7 +1496,7 @@ fn a_dotted_button_says_why_in_its_tooltip_and_description() {
 
 #[test]
 fn tooltips_carry_the_keys_and_screen_readers_hear_them() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1200.0, 120.0))
         .with_context_setup(|ctx| {
             install(ctx);
@@ -1541,7 +1542,7 @@ fn title_bar_with(
     start: f32,
     disabled: &'static [&'static str],
 ) -> Harness<'static, Vec<ToolbarAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1200.0, 120.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -1695,7 +1696,7 @@ fn a_new_press_moves_the_window_again_when_the_last_release_never_came() {
 
 /// The title bar with Phase 2's cursors' well, Select chosen, `width` points wide.
 fn title_bar_with_well(width: f32) -> Harness<'static, Vec<ToolbarAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 120.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -1777,7 +1778,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
 /// The well). The picture is the panel and 8 points round it.
 fn photograph_the_well(which: Builtin, labels: bool, name: &'static str) {
     let height = Toolbar::height(&Theme::builtin(which), labels) + 16.0;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1000.0, height))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui(move |ui| {
@@ -1907,7 +1908,7 @@ fn the_menu_keys_on_a_focused_button_ask_for_the_toolbar_menu_on_it() {
 /// right-click does, and presses nothing.
 #[test]
 fn a_control_click_on_the_mac_asks_for_the_toolbar_menu() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1200.0, 120.0))
         .with_os(egui::os::OperatingSystem::Mac)
         .with_context_setup(install)
@@ -1945,7 +1946,7 @@ fn caption_buttons(
     labels: bool,
     maximised: bool,
 ) -> Harness<'static, Vec<ToolbarAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1200.0, 120.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -2096,7 +2097,7 @@ fn without_the_option_there_are_no_caption_buttons() {
 /// The end of a Toolbar with caption buttons, in the dark theme, for its snapshots, with
 /// room under it for a tooltip.
 fn caption_snapshot() -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(700.0, 108.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -2141,7 +2142,7 @@ struct Covered {
 
 #[test]
 fn a_popup_over_the_bar_takes_its_presses() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1200.0, 120.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -2224,7 +2225,7 @@ fn listed_on(
     width: f32,
     os: egui::os::OperatingSystem,
 ) -> Harness<'static, Listed> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, 120.0))
         .with_os(os)
         .with_step_dt(1.0 / 60.0)
@@ -2645,7 +2646,7 @@ fn viewer_bar() -> Harness<'static, Photo> {
 }
 
 fn viewer_bar_in(theme: Theme, size: egui::Vec2) -> Harness<'static, Photo> {
-    Harness::builder()
+    harness()
         .with_size(size)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
         .build_ui_state(
@@ -2872,7 +2873,7 @@ fn every_zoom_entry_is_enabled_once_the_view_zooms() {
 
 #[test]
 fn rendering_shows_beside_a_picker_s_words() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1000.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -3024,7 +3025,7 @@ fn the_zoom_at_small_is_photographed_in_high_contrast() {
 /// The Browser with `count` photos, wide enough to show the first six cells whole, and what
 /// was done to them.
 fn browser(count: usize) -> Harness<'static, Vec<BrowserAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(900.0, 200.0))
         .with_context_setup(install)
         .build_ui_state(
@@ -3092,7 +3093,7 @@ const OWN: f32 = 400.0;
 /// A panel `width` wide at the window's end, or its start, beside the photo, laid out as
 /// the app lays out the Tools panel: at the width its edge gives, the edge shown last.
 fn panel(width: f32, at_start: bool) -> Harness<'static, Panel> {
-    Harness::builder()
+    harness()
         .with_size(vec2(1000.0, 300.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)
@@ -3314,7 +3315,7 @@ fn the_focused_panel_edge_moves_with_the_arrows_and_takes_the_ends_and_reset_key
 
 #[test]
 fn the_shell_at_full_width() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1280.0, 300.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| {
@@ -3364,7 +3365,7 @@ fn a_picker_s_words_take_the_values_place() {
     const NAME: &str = "Exposure · Exposure";
     const HOW: &str = "Drag an area on the photo. Ctrl-click switches to a point. Esc ends.";
     for (width, how) in [(1000.0, true), (520.0, false)] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(width, 60.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui(|ui| {

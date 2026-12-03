@@ -42,6 +42,7 @@ pub mod tool_panel;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use apertrust_base::log::{Domain, Kept};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use eframe::egui;
 use egui_kittest::Harness;
@@ -55,7 +56,7 @@ pub fn drawn<S>(
     state: S,
     draw: impl FnMut(&mut egui::Ui, &mut S) + 'static,
 ) -> Harness<'static, S> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(width, height))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));

@@ -258,7 +258,7 @@ why = "nothing that decodes images, nothing of colour, the GPU or the UI (decisi
 
 [workspace.metadata.crate-deps.apertrust-ui]
 may = ["apertrust-base"]
-why = "the design system has no engine or tool types, and uses apertrust-base for settings::Choice alone (decision 36)"
+why = "the design system has no engine or tool types, and uses apertrust-base for settings::Choice alone, and its tests' GPU lock (decision 36)"
 
 [workspace.metadata.crate-deps.apertrust-display]
 may = ["apertrust-base"]

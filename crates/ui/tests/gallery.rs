@@ -24,6 +24,7 @@
 
 use apertrust_ui::components::{CaptionStyle, GridCell, Toolbar};
 use apertrust_ui::gallery::Gallery;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Translator};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -86,7 +87,7 @@ fn part(which: Builtin, locale: Locale, from: f32, height: f32, menu: bool) -> H
         gallery = gallery.with_menu_open();
     }
     gallery.locale = locale;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(WIDTH, height))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
@@ -143,7 +144,7 @@ fn the_gallery_in_the_pseudo_locale() {
 fn the_tools_panel_at_its_narrowest_in_the_pseudo_locale() {
     let mut gallery = Gallery::new(Builtin::Dark);
     gallery.locale = Locale::Pseudo;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(280.0, 600.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
@@ -182,7 +183,7 @@ fn the_no_preview_plate_in_every_theme() {
         (Builtin::Light, "grid-cell-no-preview-light"),
         (Builtin::HighContrast, "grid-cell-no-preview-high-contrast"),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(700.0, 590.0))
             .with_context_setup(move |ctx| {
                 apertrust_ui::install(ctx, Theme::builtin(which));
@@ -253,7 +254,7 @@ fn the_settings_controls_in_every_theme() {
         (Builtin::HighContrast, "settings-controls-high-contrast"),
     ] {
         let mut gallery = Gallery::new(which);
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(600.0, 800.0))
             .with_context_setup(move |ctx| {
                 apertrust_ui::install(ctx, Theme::builtin(which));
@@ -279,10 +280,11 @@ fn the_settings_controls_in_every_theme() {
 /// its buttons and its value, none a part the keys have nothing to do with.
 #[test]
 fn every_focus_stop_of_the_settings_controls_is_named() {
+    use apertrust_ui::testing::harness;
     use egui::accesskit::Action;
     use egui_kittest::kittest::By;
     let mut gallery = Gallery::new(Builtin::Dark);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(600.0, 800.0))
         .with_context_setup(|ctx| {
             apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
@@ -322,7 +324,7 @@ const CAPTION_STRIP: egui::Vec2 = egui::vec2(180.0, 62.0);
 /// in theme `which`, the window `maximised` or not; tooltips never show, so each state is
 /// the buttons' own.
 fn linux_caption(which: Builtin, maximised: bool) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(CAPTION_STRIP)
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
@@ -391,7 +393,7 @@ fn linux_s_caption_buttons_in_every_theme() {
 
         // One picture, the states one under another, on a canvas rendered as tall as them.
         let rows = states.len() as f32;
-        let mut canvas = Harness::builder()
+        let mut canvas = harness()
             .with_size(egui::vec2(CAPTION_STRIP.x, CAPTION_STRIP.y * rows))
             .build_ui(|_| {});
         let mut picture = canvas.render().unwrap();
@@ -409,7 +411,7 @@ fn linux_s_caption_buttons_in_every_theme() {
 #[test]
 fn the_theme_switcher_changes_the_theme() {
     let mut gallery = Gallery::new(Builtin::Dark);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(820.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(|ui| gallery.show(ui));

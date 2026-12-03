@@ -1823,6 +1823,7 @@ fn a_real_session_s_reopened_photo_shows_its_steps_in_the_history_tab() {
 #[test]
 fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
     use apertrust_engine::session::Command;
+    use apertrust_ui::testing::harness;
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -1864,7 +1865,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
         actions: Vec<crate::history::Pressed>,
         commands: Vec<Command>,
     }
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(eframe::egui::vec2(320.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
         .build_ui_state(

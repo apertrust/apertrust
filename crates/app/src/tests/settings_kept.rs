@@ -19,6 +19,7 @@
 use super::*;
 use crate::testing::actions::registry;
 use apertrust_base::settings::CONF_FLAG;
+use apertrust_ui::testing::harness;
 
 /// What Settings changes reaches the shell, which keeps it, and the main window, which
 /// shows it at once; the dialog's own drawing is the dialog's (`settings_dialog::tests`)
@@ -91,7 +92,7 @@ fn the_theme_and_the_language_survive_a_new_shell() {
     let windows = OperatingSystem::Windows;
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, windows);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -142,7 +143,7 @@ fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
     let folder = crate::testing::settings::Folder::new("import-folders");
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -196,7 +197,7 @@ fn open_import_from_settings_reaches_the_file_and_the_next_import() {
     let folder = crate::testing::settings::Folder::new("import-window");
     let (keeper, settings) = Keeper::open(folder.storage());
     let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -277,7 +278,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
         tool: "sample",
         tab: 1,
     });
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 300.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

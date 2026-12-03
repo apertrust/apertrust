@@ -33,7 +33,7 @@ const DRAGGED: Rect = Rect::from_min_max(pos2(10.0, 10.0), pos2(110.0, 30.0));
 const ROW: Rect = Rect::from_min_max(pos2(10.0, 50.0), pos2(110.0, 70.0));
 
 fn harness() -> Harness<'static, Under> {
-    Harness::builder()
+    apertrust_ui::testing::harness()
         .with_size(vec2(120.0, 80.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

@@ -20,6 +20,7 @@
 //! accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test about`.
 
 use apertrust_ui::components::{About, Place, Section};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, Translator};
 use egui::accesskit::Role;
 use egui::epaint::TextShape;
@@ -158,7 +159,7 @@ fn scene(
     start: bool,
     ids: &[&'static str],
 ) -> Harness<'static, Scene> {
-    Harness::builder()
+    harness()
         .with_size(size)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(

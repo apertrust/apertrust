@@ -16,6 +16,8 @@
 
 //! Folders opened: the Browser's cells, the tree, the recents and the photo shown.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::testing::actions::registry;
 use apertrust_engine::session::Rating;
@@ -23,7 +25,7 @@ use apertrust_engine::session::Rating;
 /// The Browser's cells as the app builds them (`cell_thumb`), at 256 pixels, of the
 /// folder its state holds, the textures brought in line with it each frame.
 fn cells() -> Harness<'static, (folder::FolderState, thumbnails::Textures)> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(700.0, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -338,7 +340,7 @@ fn locate_s_answer_points_the_recent_elsewhere_and_opens_it() {
 #[test]
 fn a_click_on_folders_closes_it_and_keeps_it_closed() {
     let shell = opened_on("photos");
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(320.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(

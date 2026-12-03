@@ -22,6 +22,7 @@ use apertrust_ui::components::{
     CellAction, CellMenu, CellPicture, CellRating, Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize,
     browser_height, browser_width,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Icon, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui_kittest::Harness;
@@ -53,7 +54,7 @@ fn browser(count: usize) -> Harness<'static, BrowserState> {
 
 /// [`browser`] on `os`.
 fn browser_on(count: usize, os: egui::os::OperatingSystem) -> Harness<'static, BrowserState> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(900.0, 360.0))
         .with_os(os)
         .with_context_setup(install)
@@ -308,7 +309,7 @@ fn zoom_s_menu_checks_the_size_and_a_choice_sizes_the_cells_and_the_panel() {
 
 #[test]
 fn the_browser_bar_is_photographed() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(
             640.0,
             browser_height(&egui::Context::default(), ThumbnailSize::Small, true, 1) + 40.0,
@@ -348,7 +349,7 @@ struct Bottom {
 }
 
 fn bottom(rows: usize, most: usize, count: usize) -> Harness<'static, Bottom> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(900.0, 700.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)
@@ -900,7 +901,7 @@ struct Column {
 }
 
 fn column(position: BrowserPosition, columns: usize, count: usize) -> Harness<'static, Column> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1000.0, 600.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(install)
@@ -1198,7 +1199,7 @@ fn an_empty_panel_says_why_under_its_icon_in_a_row_and_a_column() {
         (BrowserPosition::Bottom, "browser-empty"),
         (BrowserPosition::Left, "browser-empty-left"),
     ] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(640.0, 300.0))
             .with_context_setup(install)
             .build_ui(move |ui| {
@@ -1301,7 +1302,7 @@ fn pictured(count: usize) -> Harness<'static, Clicked> {
 /// [`pictured`] on `os`.
 fn pictured_on(count: usize, os: egui::os::OperatingSystem) -> Harness<'static, Clicked> {
     let texture = std::sync::Arc::new(std::sync::OnceLock::<egui::TextureHandle>::new());
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(900.0, 360.0))
         .with_os(os)
         .with_context_setup(install)

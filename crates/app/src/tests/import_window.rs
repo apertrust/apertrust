@@ -16,6 +16,7 @@
 
 //! Import's window, and Import inside the main window.
 
+use apertrust_ui::testing::harness;
 use std::collections::BTreeSet;
 
 use super::*;
@@ -119,7 +120,7 @@ fn hosted_window(
     os: OperatingSystem,
     size: egui::Vec2,
 ) -> Harness<'static, FakeHost> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(size)
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))

@@ -39,6 +39,7 @@ use apertrust_tools::{
     ToolDefinition, check,
 };
 use apertrust_ui::components::Marker;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, popup, theme};
 use eframe::egui;
 use egui::accesskit::Role;
@@ -264,7 +265,7 @@ pub(crate) fn panel(
     tool: &'static dyn ProcessingTool,
     state: ToolState,
 ) -> Harness<'static, Panel> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 300.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click.
         .with_step_dt(1.0 / 60.0)
@@ -427,7 +428,7 @@ pub(crate) struct Toned {
 
 /// AgX's section in `which`, open on Settings.
 pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(400.0, 620.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(

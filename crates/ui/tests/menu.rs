@@ -21,6 +21,7 @@
 use apertrust_ui::components::{CaptionStyle, MenuButtonStyle, Toolbar, ToolbarAction};
 use apertrust_ui::gallery::toolbar_entries;
 use apertrust_ui::popup::{self, Answer, Entry, Item, Request, Submenu};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::{Event, Key, vec2};
@@ -117,7 +118,7 @@ fn app(menu_button: bool) -> Harness<'static, App> {
 }
 
 fn app_in(locale: Locale, menu_button: bool) -> Harness<'static, App> {
-    Harness::builder()
+    harness()
         .with_size(vec2(1000.0, 400.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
@@ -906,7 +907,7 @@ fn an_answer_is_read_once() {
 /// app's icon over one drawn as ☰, and after it what a 320-point Toolbar with labels keeps,
 /// Undo and Redo with their words, and ».
 fn menu_buttons(which: Builtin) -> Harness<'static> {
-    Harness::builder()
+    harness()
         .with_size(vec2(320.0, 128.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui(|ui| {

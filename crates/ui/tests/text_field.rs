@@ -18,6 +18,7 @@
 //! dialog, States), driven by the keys and read through AccessKit.
 
 use apertrust_ui::components::{PathField, TextField, Variable};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Event, Id, Key, Modifiers, vec2};
@@ -52,7 +53,7 @@ struct State {
 }
 
 fn path(text: &str) -> Harness<'static, State> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(420.0, 260.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(
@@ -89,7 +90,7 @@ fn typed(harness: &mut Harness<'_, State>, text: &str) {
 
 #[test]
 fn a_text_field_reports_the_whole_text_at_every_edit_and_shows_its_hint_while_empty() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(300.0, 60.0))
         .with_context_setup(|ctx| install(ctx, Theme::default()))
         .build_ui_state(

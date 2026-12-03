@@ -18,6 +18,7 @@ use std::fs;
 
 use apertrust_engine::session::{ControlValue, Mark};
 use apertrust_tools::processing::exposure::Exposure;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
@@ -97,7 +98,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
         chosen: None,
         alerts: true,
     };
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(400.0, 340.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
@@ -194,7 +195,7 @@ fn save_as_preset_writes_the_tool_s_values() {
     let name = free_name("Exposure", 1, &taken, &words);
     assert_eq!(name, "Exposure 1");
     let dialog = NameDialog::save("exposure", "Exposure".to_owned(), taken, name);
-    let builder = Harness::builder()
+    let builder = harness()
         .with_size(egui::vec2(400.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()));
     let mut harness = drawn(builder, Sheet(dialog));
@@ -245,7 +246,7 @@ fn a_name_taken_or_empty_disables_save_and_says_why() {
         taken,
         "Bright".to_owned(),
     );
-    let builder = Harness::builder()
+    let builder = harness()
         .with_size(egui::vec2(400.0, 240.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()));
     let mut harness = drawn(builder, Sheet(dialog));

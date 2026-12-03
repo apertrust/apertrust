@@ -31,6 +31,8 @@ apertrust-tools.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Its tests' GPU contexts, made one at a time, which the kernels' tests open.
+apertrust-engine = { workspace = true, features = ["testing"] }
 # Its `testing::image`, the small Bayer raw the colorin GPU tests start from.
 apertrust-tools = { workspace = true, features = ["testing"] }
 

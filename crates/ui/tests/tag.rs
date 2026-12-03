@@ -18,6 +18,7 @@
 //! readers hear.
 
 use apertrust_ui::components::Tag;
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::Shape;
 use egui::accesskit::Role;
@@ -25,7 +26,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 fn drawn(tip: Option<&'static str>) -> Harness<'static> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(120.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui(move |ui| {

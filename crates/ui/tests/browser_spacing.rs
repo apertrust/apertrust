@@ -22,6 +22,7 @@
 use apertrust_ui::components::{
     Browser, BrowserPosition, Thumb, ThumbnailSize, browser_height, browser_width,
 };
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::Role;
 use egui::{Color32, Rect, pos2, vec2};
@@ -53,7 +54,7 @@ fn strip(
     } else {
         vec2(900.0, 300.0)
     };
-    Harness::builder()
+    harness()
         .with_size(window)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(theme)))
         .build_ui_state(

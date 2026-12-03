@@ -16,6 +16,8 @@
 
 //! The tools' layout: hidden tools, moves, the tools' options and Add Tool.
 
+use apertrust_ui::testing::harness;
+
 use super::*;
 use crate::shell::hidden_change;
 use crate::testing::actions::registry;
@@ -414,7 +416,7 @@ fn the_hidden_tab_and_the_dot() {
             if show_hidden {
                 shell.choose_hidden();
             }
-            let mut harness = Harness::builder()
+            let mut harness = harness()
                 .with_size(egui::vec2(320.0, 64.0))
                 .with_context_setup(move |ctx| {
                     apertrust_ui::install(ctx, Theme::builtin(which));

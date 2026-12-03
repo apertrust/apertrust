@@ -19,6 +19,7 @@
 //! through AccessKit.
 
 use apertrust_ui::components::settings::{Combo, SettingRow};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2, vec2};
@@ -37,7 +38,7 @@ struct Row {
 }
 
 fn row(changed: bool, disabled: bool, after: bool) -> Harness<'static, Row> {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(640.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| {
@@ -228,7 +229,7 @@ fn the_restart_note_follows_the_label_and_its_mark() {
 fn a_whole_row_reaches_a_wrapped_label_s_last_line() {
     use apertrust_ui::components::settings::Switch;
     const LONG: &str = "Ask before overwriting an exported file when its name is already taken";
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(420.0, 160.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -273,7 +274,7 @@ struct Toggle {
 
 fn toggle_row(on: bool) -> Harness<'static, Toggle> {
     use apertrust_ui::components::settings::Switch;
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(vec2(640.0, 60.0))
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -429,7 +430,7 @@ fn a_double_click_is_two_clicks_on_one_row() {
         (&[1, 0, 0], [(false, 1, 1), (false, 1, 0)]),
     ];
     for (clicked, after) in cases {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(640.0, 100.0))
             .with_step_dt(1.0 / 60.0)
             .with_context_setup(|ctx| install(ctx, Theme::default()))
@@ -502,7 +503,7 @@ fn a_narrow_row_keeps_its_label_out_of_the_control() {
     let column = Theme::default().sizes.setting_column;
     let inset = Theme::default().spacing.s;
     for width in [640.0, column + 2.0 * inset + 80.0, column + 2.0 * inset] {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(vec2(width + 20.0, 140.0))
             .with_context_setup(|ctx| install(ctx, Theme::default()))
             .build_ui(move |ui| {

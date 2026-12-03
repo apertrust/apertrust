@@ -66,6 +66,8 @@ apertrust-base = { workspace = true, features = ["codegen", "build"] }
 winresource.workspace = true
 
 [dev-dependencies]
+# `testing::harness`, the harness every test of the interface makes.
+apertrust-ui = { workspace = true, features = ["testing"] }
 # A real session on synthetic raws (`session::testing`), whose events the mirror's tests take in.
 apertrust-engine = { workspace = true, features = ["testing"] }
 # The jobs' control, which gives the jobs mirror's tests real job numbers.

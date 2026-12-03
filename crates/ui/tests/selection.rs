@@ -19,6 +19,7 @@
 //! browser bar's count, photographed in every theme.
 
 use apertrust_ui::components::{Browser, BrowserAction, CellRating, Thumb, ViewerBar, Zoom};
+use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{AriaCurrent, Role};
 use egui::os::OperatingSystem;
@@ -29,7 +30,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 /// The Browser with eight photos, IMG_0001 to IMG_0003 selected and IMG_0002 active, on
 /// `os`, and what the user did to them.
 fn selecting(os: OperatingSystem) -> Harness<'static, Vec<BrowserAction>> {
-    Harness::builder()
+    harness()
         .with_size(egui::vec2(1000.0, 220.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
@@ -99,7 +100,7 @@ fn the_list_is_multi_selectable_and_each_cell_says_whether_it_is_selected() {
     let list = harness.get_by_role_and_label(Role::List, "Browser");
     assert!(list.accesskit_node().is_multiselectable());
     // Where several cannot be, it says nothing of it.
-    let mut one = Harness::new_ui(|ui| {
+    let mut one = apertrust_ui::testing::harness().build_ui(|ui| {
         apertrust_ui::install(ui.ctx(), Theme::default());
         let thumb = |_: usize| Thumb {
             name: "IMG_0000.ARW",
@@ -136,7 +137,7 @@ fn the_list_is_multi_selectable_and_each_cell_says_whether_it_is_selected() {
 /// A disabled Browser takes no Ctrl+Space, though a cell kept the focus from before.
 #[test]
 fn a_disabled_browser_takes_no_ctrl_space() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(1000.0, 220.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
@@ -170,7 +171,7 @@ fn a_disabled_browser_takes_no_ctrl_space() {
 /// The viewer bar counts no photos: the browser bar does (`docs/gui.md`, The browser bar).
 #[test]
 fn the_viewer_bar_shows_no_count() {
-    let mut harness = Harness::builder()
+    let mut harness = harness()
         .with_size(egui::vec2(760.0, 40.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui(|ui| {
@@ -196,7 +197,7 @@ fn the_viewer_bar_shows_no_count() {
 fn a_selection_is_photographed_in_every_theme() {
     let mut results = egui_kittest::SnapshotResults::new();
     for which in Builtin::ALL {
-        let mut harness = Harness::builder()
+        let mut harness = harness()
             .with_size(egui::vec2(760.0, 250.0))
             .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
             .build_ui(|ui| {
