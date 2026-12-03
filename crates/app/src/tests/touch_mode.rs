@@ -16,7 +16,7 @@
 
 //! Touch mode (decision 94): the Interface setting, View › Touch Mode, the mode the
 //! components ask, the names always shown, and Import inside the main window in Touch mode
-//! (decision 114).
+//! (decision 114), About centred below the Toolbar.
 
 use apertrust_ui::Mode;
 use apertrust_ui::components::ImportWindow;
@@ -315,4 +315,39 @@ fn in_touch_mode_the_tools_panel_s_own_buttons_are_44_points_at_least() {
     harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
     harness.run_steps(4);
     assert_eq!(size(&harness, "Choose folder"), (44.0, 44.0));
+}
+
+/// The bench on `os` in the mode `touch` says, drawn once.
+fn in_mode(os: OperatingSystem, touch: bool) -> Harness<'static, Bench> {
+    let mode = if touch { Mode::Touch } else { Mode::Standard };
+    let settings = Settings {
+        mode,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(os, &settings);
+    harness.run();
+    harness
+}
+
+/// Decisions 94 and 114: About in Touch mode is centred in the window below the Toolbar;
+/// in Standard in the whole window, as before.
+#[test]
+fn in_touch_mode_about_is_centred_below_the_toolbar() {
+    for touch in [false, true] {
+        let mut harness = in_mode(OperatingSystem::Nix, touch);
+        press_action(&mut harness, ActionId::ABOUT);
+        harness.run();
+        let about = harness.get_by_role_and_label(Role::Dialog, "About Apertrust");
+        let window = harness.ctx.content_rect();
+        let mut below = window;
+        below.min.y = toolbar(&harness).bottom();
+        let centre = if touch {
+            below.center()
+        } else {
+            window.center()
+        };
+        let shown = about.rect().center();
+        assert!((shown - centre).length() < 1.0, "{touch}: {shown:?}");
+        assert!(harness.state().host.0.borrow().dialog.is_none());
+    }
 }

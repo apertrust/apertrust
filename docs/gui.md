@@ -1609,7 +1609,7 @@ The confirmations: Export's overwrite question, the quit alert, the failed-save 
 
 ### The exceptions: About and the splash screen
 
-- **About** stays Apertrust's own modal over the window on the `scrim` token, closed by a click anywhere ([Help](#help)).
+- **About** stays Apertrust's own modal over the window on the `scrim` token, closed by a click anywhere ([Help](#help)); in Touch mode over the dimmed view below the Toolbar, centred there ([Touch mode's layout](#touch-modes-layout)).
 - **A splash screen** while the app loads is Apertrust's own too, drawn as About is; its design waits until one is wanted.
 - The same `scrim` token colours the drop shadow round hosted windows on Wayland, and round the main window there (decision 39).
 

@@ -198,20 +198,17 @@ impl Shell {
     }
 
     /// Draws the task inside the main window, if one is, over the window below the
-    /// Toolbar, `toolbar` (decision 114), doing what it asked as it asks, the job it
-    /// started noted in this frame, and closing it as it asks.
+    /// Toolbar, `below` ([`task::below`]; decision 114), doing what it asked as it asks, the
+    /// job it started noted in this frame, and closing it as it asks.
     pub(crate) fn show_inside(
         &mut self,
         ctx: &egui::Context,
-        toolbar: egui::Rect,
+        below: egui::Rect,
         jobs: &mut jobs::Mirror,
     ) {
         let Some(inside) = self.inside.as_mut() else {
             return;
         };
-        let window = ctx.content_rect();
-        let below =
-            egui::Rect::from_min_max(egui::pos2(window.left(), toolbar.bottom()), window.max);
         let id = inside.id();
         let (asked, closed) = inside.show(ctx, below);
         for asked in asked {

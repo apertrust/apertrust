@@ -1758,7 +1758,7 @@ impl App {
             }
         }
         self.carry_out(library, &ctx);
-        self.shell.about.show(&ctx);
+        self.shell.about.show(&ctx, None);
         run.extend(self.shell.popups(&ctx));
         self.run_actions(run, &ctx, &[]);
         self.finish_frame(&ctx, frame, ui.max_rect(), gesture);
@@ -2150,9 +2150,11 @@ impl eframe::App for App {
         self.shell.scrim(&ctx, toolbar.response.rect);
         // A task inside the main window over the dimmed view below the Toolbar, the job it
         // starts noted as it asks, before any drain of events could hold its `Added`.
+        let below = task::below(&ctx, toolbar.response.rect);
         let jobs = &mut self.mirror.jobs;
-        self.shell.show_inside(&ctx, toolbar.response.rect, jobs);
-        self.shell.about.show(&ctx);
+        self.shell.show_inside(&ctx, below, jobs);
+        let about = task::always_inside(self.shell.mode).then_some(below);
+        self.shell.about.show(&ctx, about);
         run.extend(self.shell.popups(&ctx));
 
         // F6 and Tab go through the regions in reading order, the photo after the viewer

@@ -344,6 +344,13 @@ pub fn always_inside(mode: Mode) -> bool {
     mode == Mode::Touch
 }
 
+/// The main window of `ctx` below its Toolbar, `toolbar`: the room a task inside the main
+/// window is drawn over (decision 114), and About in Touch mode.
+pub fn below(ctx: &egui::Context, toolbar: egui::Rect) -> egui::Rect {
+    let window = ctx.content_rect();
+    egui::Rect::from_min_max(egui::pos2(window.left(), toolbar.bottom()), window.max)
+}
+
 /// The most margin round a task inside the main window, on each axis, in points.
 const INSET: f32 = 24.0;
 
