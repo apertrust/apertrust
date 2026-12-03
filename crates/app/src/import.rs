@@ -1149,6 +1149,10 @@ impl task::Content for ImportSheet {
         given: &task::Given<'_>,
         send: &mut SendCommand<'_>,
     ) -> Shown {
+        // On Android, Source's volumes as they come, read on a thread of their own.
+        if let Some(source) = self.tool.poll(ui.ctx()) {
+            self.set_source(source);
+        }
         self.sync(send);
         self.tool.problems(self.preview.as_ref());
         let ctx = ui.ctx().clone();

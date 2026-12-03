@@ -16,11 +16,33 @@
 
 package org.apertrust.Apertrust;
 
+import android.content.Intent;
 import com.google.androidgamesdk.GameActivity;
 
 /**
  * The app's activity: GameActivity, which loads libapertrust.so and runs its android_main
- * (decision 122). Empty for now; it is where what native code cannot receive, a system
- * picker's result and a new intent, will be forwarded to Rust, and it holds no other logic.
+ * (decision 122). It only forwards: it starts on its own thread an intent Rust built, and
+ * hands Rust what native code cannot receive, a system picker's result; a new intent will
+ * follow. It holds no other logic.
  */
-public class ApertrustActivity extends GameActivity {}
+public class ApertrustActivity extends GameActivity {
+    /** Starts intent, which Rust built, on the activity's thread; its result comes back
+     * under requestCode, or none with -1. */
+    public void startForRust(Intent intent, int requestCode) {
+        runOnUiThread(() -> startActivityForResult(intent, requestCode));
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        try {
+            picked(requestCode, resultCode, data);
+        } catch (UnsatisfiedLinkError e) {
+            // A result coming before Rust has given picked its code, the process ended
+            // and started again while the picker was open: nobody waits for it.
+        }
+    }
+
+    /** A system picker's result, handed to Rust (apertrust-display's android.rs). */
+    private native void picked(int requestCode, int resultCode, Intent data);
+}

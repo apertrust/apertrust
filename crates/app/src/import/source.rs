@@ -19,8 +19,11 @@
 //! or a volume's tree.
 //!
 //! - **Places** ([`Places`]): the volumes `ListVolumes` listed as the sheet opened, cards
-//!   first, each by its name, then Pictures and Home. darktable's ＋, − and ↺ by the list's
-//!   label are drawn disabled until the person's own places come (20a2).
+//!   first, each by its name, then Pictures and Home. On Android, the volumes Android
+//!   reports in their place, read on a thread of their own as the sheet opens and taken in
+//!   on the frame they come, never waited for (`android::volumes`; decision 122).
+//!   darktable's ＋, − and ↺ by the list's label are drawn disabled until the person's own
+//!   places come (20a2).
 //! - **Folders:** Collections' tree of the place chosen, at most 8 rows tall, each level
 //!   asked for with `SourceSubfolders` as it opens, a level that cannot be read saying why
 //!   in its row; a card's shows its `DCIM` chosen.
@@ -121,6 +124,10 @@ pub struct Places {
     preferred: Option<PathBuf>,
     /// What to send the session, sent as the sheet draws.
     commands: Vec<Command>,
+    /// The volumes Android reports, read on a thread of their own as the sheet opens,
+    /// which take the place of the session's (decision 122).
+    #[cfg(target_os = "android")]
+    android: Option<std::sync::mpsc::Receiver<Vec<Volume>>>,
 }
 
 impl Places {
@@ -133,6 +140,8 @@ impl Places {
             place: path(place),
             folder: path(folder),
             commands: vec![Command::Library(LibraryCommand::ListVolumes)],
+            #[cfg(target_os = "android")]
+            android: Some(crate::android::volumes::listed()),
             ..Places::default()
         };
         // The tree opens from the place down to the folder's parent, the folder's row in
@@ -235,23 +244,10 @@ impl Places {
     /// them chosen, else the place kept, now known for a card or not.
     pub fn receive(&mut self, event: &LibraryEvent) -> Option<Source> {
         match event {
-            LibraryEvent::Volumes { volumes } => {
-                self.volumes = Some(volumes.clone());
-                if std::mem::replace(&mut self.opened, true) {
-                    return None;
-                }
-                // The card preferred, else the first card, is chosen, unless it is the
-                // place kept; then, as every place kept, it is told now for what it is, a
-                // card by its name.
-                let preferred = (self.preferred.as_ref()).and_then(|root| {
-                    (volumes.iter()).find(|volume| volume.card && volume.mount_point == *root)
-                });
-                let card = preferred.or_else(|| volumes.iter().find(|volume| volume.card));
-                match card.map(|card| card.mount_point.clone()) {
-                    Some(root) if self.place.as_ref() != Some(&root) => self.choose(&root),
-                    _ => self.source(),
-                }
-            }
+            // On Android, those Android reports take the session's place as they come
+            // ([`Places::poll`]): it reads every mount the system has.
+            LibraryEvent::Volumes { .. } if cfg!(target_os = "android") => None,
+            LibraryEvent::Volumes { volumes } => self.came(volumes),
             LibraryEvent::SubfoldersOf {
                 folder,
                 names,
@@ -266,6 +262,49 @@ impl Places {
                 None
             }
             _ => None,
+        }
+    }
+
+    /// On Android, takes in the volumes Android reports once they have been read, never
+    /// waiting for them, another frame asked of `ctx` while they are read. Returns the
+    /// source as they come, as [`Places::receive`] does the session's on the desktop.
+    #[cfg(target_os = "android")]
+    pub fn poll(&mut self, ctx: &egui::Context) -> Option<Source> {
+        use std::sync::mpsc::TryRecvError;
+        let volumes = match self.android.as_ref()?.try_recv() {
+            Ok(volumes) => volumes,
+            Err(TryRecvError::Empty) => {
+                ctx.request_repaint();
+                return None;
+            }
+            Err(TryRecvError::Disconnected) => Vec::new(),
+        };
+        self.android = None;
+        self.came(&volumes)
+    }
+
+    /// The session's volumes are taken in as they come, on the desktop.
+    #[cfg(not(target_os = "android"))]
+    pub fn poll(&mut self, _ctx: &egui::Context) -> Option<Source> {
+        None
+    }
+
+    /// Takes in the volumes listed. Returns the source as the first come, as
+    /// [`Places::receive`] says.
+    fn came(&mut self, volumes: &[Volume]) -> Option<Source> {
+        self.volumes = Some(volumes.to_vec());
+        if std::mem::replace(&mut self.opened, true) {
+            return None;
+        }
+        // The card preferred, else the first card, is chosen, unless it is the place kept;
+        // then, as every place kept, it is told now for what it is, a card by its name.
+        let preferred = (self.preferred.as_ref()).and_then(|root| {
+            (volumes.iter()).find(|volume| volume.card && volume.mount_point == *root)
+        });
+        let card = preferred.or_else(|| volumes.iter().find(|volume| volume.card));
+        match card.map(|card| card.mount_point.clone()) {
+            Some(root) if self.place.as_ref() != Some(&root) => self.choose(&root),
+            _ => self.source(),
         }
     }
 

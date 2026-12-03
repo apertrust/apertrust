@@ -19,7 +19,9 @@
 //! Export tool's folder button's, which asks for the folder its files go to; and the log
 //! window's save dialog ([`Saving`]).
 //!
-//! Open… shows the raws the decoder reads and nothing else.
+//! Open… shows the raws the decoder reads and nothing else; on Android the system's file
+//! picker shows every file, `*/*`, and a chosen file that is not a raw is refused as a
+//! dropped one is.
 //!
 //! They are rfd's asynchronous dialogs, so the window keeps drawing and the engine keeps
 //! rendering while one is open: a blocking dialog would run its modal loop inside an
@@ -30,8 +32,10 @@
 //! desktop portal on a thread of rfd's, never GTK (decision 5). Where no portal
 //! answers, rfd runs zenity, a program of its own, instead; with neither, the dialog cannot
 //! be shown, and that reads as a cancel. The app polls the answer each frame, and a repaint
-//! brings that frame when the answer comes. Android has no rfd: every dialog there answers
-//! as a cancel until the system's pickers take their place (decision 122, step 3).
+//! brings that frame when the answer comes. On Android the system's pickers take their
+//! place, the file picker for Open… and the folder picker for every folder, their choices
+//! mapped to paths (`android::documents`; decision 122); the save dialog answers there as a
+//! cancel.
 //!
 //! [`OpenDialog`] stands between, so the tests answer the dialog as a person would.
 
@@ -225,11 +229,11 @@ fn asked(
     })
 }
 
-/// No dialog on Android yet: a cancel, as where rfd finds none (decision 122, step 3).
+/// The system's picker for `pick` on Android, which starts where it last was (decision
+/// 122).
 #[cfg(target_os = "android")]
-fn asked(_: &dyn Parent, _: &egui::Context, _: &Pick, _: Option<&Path>) -> Answer<Vec<PathBuf>> {
-    tracing::debug!(target: "control", "no file dialog on Android yet: read as a cancel");
-    Box::pin(std::future::ready(None))
+fn asked(_: &dyn Parent, _: &egui::Context, pick: &Pick, _: Option<&Path>) -> Answer<Vec<PathBuf>> {
+    crate::android::documents::asked(pick)
 }
 
 /// The log window's Save to file… (`docs/gui.md`, The log window): the platform's save
@@ -276,7 +280,8 @@ fn save_asked(ctx: &egui::Context, name: &str, folder: Option<&Path>) -> Answer<
     Box::pin(async move { answer.await.map(|file| file.path().to_owned()) })
 }
 
-/// No save dialog on Android yet: a cancel (decision 122, step 3).
+/// No save dialog on Android: a cancel, the system's creating a document with no path to
+/// write to (decision 122).
 #[cfg(target_os = "android")]
 fn save_asked(_: &egui::Context, _: &str, _: Option<&Path>) -> Answer<PathBuf> {
     Box::pin(std::future::ready(None))

@@ -1502,7 +1502,8 @@ impl App {
             let session = &app.session;
             let send = &mut |command| session.send(command);
             let last = app.shell.recents.last();
-            app.reopening = reopen(last, reopen_last, &mut app.mirror, send);
+            // Nothing reopens without the person's files: Android's All files access.
+            app.reopening = reopen(last, reopen_last && actions::files(), &mut app.mirror, send);
         }
         // With nothing to open, the start window in place of the main window.
         let looking = app.opened.looking() || app.join.pending();
@@ -1725,6 +1726,7 @@ impl App {
             close: self.shell.caption(room, false).is_some(),
             keys: !state.modal,
             version: apertrust_base::program!().version,
+            files: actions::files(),
         };
         let asked = start::show(ui, &recents, &mut self.start.list, shown);
         // A picker turning off as the photo closes, said here too (decision 104).
@@ -1737,6 +1739,8 @@ impl App {
         let mut library = Vec::new();
         for asked in asked {
             match asked {
+                // Asked only on Android, where the files may not be read (decision 122).
+                start::Asked::AllowFiles => actions::ask_files(),
                 start::Asked::Close => {
                     self.start.close = true;
                     ctx.request_repaint();
@@ -1826,6 +1830,9 @@ impl App {
             None => dialogs::folder(shown, photo.path(), pictures),
         };
         let chosen = self.platform.open(asked, folder, window, ctx);
+        // A picker's choice another app's provider gave, refused, said (decision 122).
+        #[cfg(target_os = "android")]
+        android::documents::say_refused(&mut self.alerts, &mut self.dialogs, ctx);
         // A chooser that closed this frame frees the requests that waited for it, taken
         // the next frame, which nothing else may ask for.
         if !free && !self.platform.asking() {

@@ -46,6 +46,7 @@ crates/app/src/launch.rs
 crates/app/src/launch/**
 crates/app/src/dialogs.rs
 crates/app/src/export/folder.rs
+crates/app/src/import/source.rs
 crates/app/src/dialog_host.rs
 crates/app/src/dialog_host/**
 crates/app/src/paths.rs

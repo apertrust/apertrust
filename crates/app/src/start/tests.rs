@@ -29,11 +29,13 @@ enum Mark {
 }
 
 /// The start window as a test holds it: the recents, as paths with their marks, the list,
-/// whether the close button is drawn, and what was asked.
+/// whether the close button is drawn, whether the person's files can be read, and what was
+/// asked.
 struct Shown {
     recents: Vec<(PathBuf, Option<Mark>)>,
     list: List,
     close: bool,
+    files: bool,
     asked: Vec<Asked>,
 }
 
@@ -102,6 +104,7 @@ fn localised(
                     close: shown.close,
                     keys: true,
                     version: VERSION,
+                    files: shown.files,
                 };
                 let asked = show(ui, &recents, &mut shown.list, window);
                 shown.asked.extend(asked);
@@ -110,6 +113,7 @@ fn localised(
                 recents,
                 list: List::shown(),
                 close,
+                files: true,
                 asked: Vec::new(),
             },
         );
@@ -380,6 +384,47 @@ fn a_missing_recent_offers_locate_and_remove_and_never_opens() {
     assert!(open.accesskit_node().is_disabled());
     press(&mut harness, egui::Key::Enter);
     assert!(harness.state().asked.is_empty());
+}
+
+/// Without the person's files nothing opens: Open, Open Folder… and a missing recent's
+/// Locate… are disabled, saying why, and a click, Enter or a double-click asks nothing; the
+/// button that allows them asks for All files access.
+#[test]
+fn without_the_person_s_files_nothing_opens_and_the_allow_button_asks_for_them() {
+    let mut harness = window(sample());
+    harness.state_mut().files = false;
+    harness.run();
+    for name in ["Open Folder…", "Locate…"] {
+        harness.get_by_role_and_label(Role::Button, name).hover();
+        harness.run();
+        harness.get_by_label("Allow access to all files first, in the start window");
+    }
+    // Two clicks a frame apart first, so no click before them makes them a triple-click.
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::ListBoxOption, "Family")
+            .click();
+        harness.step();
+    }
+    harness.run();
+    assert_eq!(chosen(&harness), "Family");
+    press(&mut harness, egui::Key::Enter);
+    for name in ["Open", "Open Folder…", "Locate…"] {
+        let button = harness.get_by_role_and_label(Role::Button, name);
+        assert!(button.accesskit_node().is_disabled(), "{name}");
+        button.click();
+        harness.run();
+    }
+    assert!(
+        harness.state().asked.is_empty(),
+        "{:?}",
+        harness.state().asked
+    );
+    harness
+        .get_by_role_and_label(Role::Button, "Allow Access to All Files…")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().asked, [Asked::AllowFiles]);
 }
 
 /// Libraries come later: New Library… is there, disabled, saying so; with nothing opened
