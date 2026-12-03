@@ -41,6 +41,15 @@ fn corpus_names() -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether the decoder's expectations record the raw as one rawler cannot decode: its
+/// line in `expected.txt` is `<name> | error: …`.
+fn undecodable(name: &str) -> bool {
+    include_str!("../../../raw/tests/corpus/expected.txt")
+        .lines()
+        .filter_map(|line| line.split_once(" | "))
+        .any(|(line_name, rest)| line_name == name && rest.starts_with("error:"))
+}
+
 /// A raw decoded and uploaded, with its context; `None` for one that is not a colour
 /// mosaic of integers, which the pipeline does not take yet; an error for one that does
 /// not decode or upload.
@@ -67,7 +76,7 @@ pub fn decoded(path: &Path) -> (apertrust_raw::RawImage, ImageContext, GpuImage)
 
 /// Each corpus raw the pipeline takes, decoded and uploaded, with what is printed of it.
 /// A raw that fails to decode or upload is reported apart from one the pipeline does not
-/// take.
+/// take; one `expected.txt` records as an error is skipped, any other failure panics.
 pub fn each_corpus_raw(mut check: impl FnMut(&str, ImageContext, GpuImage)) {
     let dir = corpus().expect("APERTRUST_RAW_CORPUS names the raw.pixls.us corpus");
     for name in corpus_names() {
@@ -75,6 +84,10 @@ pub fn each_corpus_raw(mut check: impl FnMut(&str, ImageContext, GpuImage)) {
             Ok(Some(decoded)) => decoded,
             Ok(None) => {
                 println!("{name}: skipped, not a colour mosaic the pipeline takes");
+                continue;
+            }
+            Err(_) if undecodable(name) => {
+                println!("{name}: skipped, rawler cannot decode it (expected.txt)");
                 continue;
             }
             Err(error) => panic!("{name}: corpus decode or upload failed: {error}"),
