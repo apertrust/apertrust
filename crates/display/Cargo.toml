@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-display"
-description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, the memory, the no-backup folder and ANDROID_ID"
+description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -33,7 +33,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-graphics"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-# The activity's intent, its folders and ANDROID_ID read through JNI (`android.rs`): the
+# The activity's intent, its folders, Font size's type sizes and ANDROID_ID read through JNI (`android.rs`): the
 # activity android-activity hands the app, on GameActivity as winit's is (decision 122), and
 # the virtual machine it sets up, in the version it brings. Pinned: its C glue and
 # GameActivity's Java side in the APK (packaging/android) are one version's.
