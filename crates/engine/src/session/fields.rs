@@ -46,10 +46,12 @@ use std::time::Instant;
 
 use apertrust_base::fs::file_name;
 use apertrust_library::clock::Clock;
+pub(super) use apertrust_library::darktable::stamp_darktable;
 use apertrust_library::fields::{
     self as library_fields, COPY_NAME, FieldChange, FieldEntry, FieldValue, Rating, TypedError,
 };
-use apertrust_library::sidecar::{Edits, FIRST_COPY, VirtualCopy};
+use apertrust_library::sidecar::{Edits, VirtualCopy};
+pub(super) use apertrust_library::sidecar::{copy_mut, new_copy};
 
 use super::styles::Batch;
 use super::{
@@ -197,30 +199,6 @@ fn clock_in(copy: &VirtualCopy, field: &str) -> Option<Clock> {
     }
 }
 
-/// A first copy, [`FIRST_COPY`], with nothing in it, as [`crate::sidecar::log_xml`] makes
-/// one for a file with none.
-pub(super) fn new_copy() -> VirtualCopy {
-    VirtualCopy {
-        id: FIRST_COPY.to_owned(),
-        number: "0".to_owned(),
-        name: String::new(),
-        name_clock: None,
-        end: String::new(),
-        clocks: Vec::new(),
-        fields: Vec::new(),
-        history: Vec::new(),
-    }
-}
-
-/// `file`'s first copy, the one the session opens, made where the file has none, as
-/// [`crate::sidecar::log_xml`] would make it.
-pub(super) fn copy_mut(file: &mut Edits) -> &mut VirtualCopy {
-    if file.copies.is_empty() {
-        file.copies.push(new_copy());
-    }
-    &mut file.copies[0]
-}
-
 /// The fields of `file`'s first copy ([`copy_mut`]).
 pub(super) fn first_mut(file: &mut Edits) -> &mut Vec<FieldEntry> {
     &mut copy_mut(file).fields
@@ -307,27 +285,6 @@ impl Open {
             darktable,
         }
     }
-}
-
-/// Gives `clock` to each field of `file`'s first copy read from darktable's `.xmp`, which
-/// has none yet, and to its name where darktable's version name gave it one, as the first
-/// write copies them in (decision 51); whether there was any.
-pub(super) fn stamp_darktable(file: &mut Edits, clock: impl FnOnce() -> Clock) -> bool {
-    let Some(copy) = file.copies.first_mut() else {
-        return false;
-    };
-    let name = !copy.name.is_empty() && copy.name_clock.is_none();
-    if !name && copy.fields.iter().all(|entry| entry.clock.is_some()) {
-        return false;
-    }
-    let clock = clock();
-    for entry in copy.fields.iter_mut().filter(|entry| entry.clock.is_none()) {
-        entry.clock = Some(clock);
-    }
-    if name {
-        copy.name_clock = Some(clock);
-    }
-    true
 }
 
 /// What a change of fields wants: each field by its property, its value now and after.

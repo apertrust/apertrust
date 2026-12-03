@@ -25,9 +25,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::clock::Clock;
 use crate::fields::{
     self, DARKTABLE_NAMESPACE, DC_NAMESPACE, FieldEntry, FieldKind, FieldValue, XMP_NAMESPACE,
 };
+use crate::sidecar::Edits;
 use crate::xmp::{DEFAULT_LANGUAGE, Node, Value, Xmp};
 
 /// What darktable's sidecar's name adds to its photo's.
@@ -64,6 +66,43 @@ pub fn read_fields(photo: &Path) -> io::Result<Option<DarktableFields>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+/// Copies the fields of darktable's sidecar beside `photo`, and its version name, into
+/// `file`'s first copy, made where it has none, for a photo with no `.apxmp` (decisions 51
+/// and 110): each with no clock until the first write gives it one ([`stamp_darktable`]).
+/// Nothing where there is no darktable sidecar, it is no XMP or it holds none; an error
+/// where it cannot be read.
+pub fn copy_in(photo: &Path, file: &mut Edits) -> io::Result<()> {
+    match read_fields(photo)? {
+        Some(read) if !read.fields.is_empty() || !read.name.is_empty() => {
+            let copy = crate::sidecar::copy_mut(file);
+            (copy.fields, copy.name) = (read.fields, read.name);
+        }
+        Some(_) | None => {}
+    }
+    Ok(())
+}
+
+/// Gives `clock` to each field of `file`'s first copy read from darktable's `.xmp`, which
+/// has none yet, and to its name where darktable's version name gave it one, as the first
+/// write copies them in (decision 51); whether there was any.
+pub fn stamp_darktable(file: &mut Edits, clock: impl FnOnce() -> Clock) -> bool {
+    let Some(copy) = file.copies.first_mut() else {
+        return false;
+    };
+    let name = !copy.name.is_empty() && copy.name_clock.is_none();
+    if !name && copy.fields.iter().all(|entry| entry.clock.is_some()) {
+        return false;
+    }
+    let clock = clock();
+    for entry in copy.fields.iter_mut().filter(|entry| entry.clock.is_none()) {
+        entry.clock = Some(clock);
+    }
+    if name {
+        copy.name_clock = Some(clock);
+    }
+    true
 }
 
 /// The fields darktable's sidecar at `path` holds as `bytes`, `None` where they are no XMP.

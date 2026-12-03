@@ -520,3 +520,66 @@ fn the_edit_command_refuses_a_newer_apertrust_s_edit_and_leaves_it_as_it_is() {
     assert!(newer);
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// The first `edit` of a photo with no `.apxmp` copies in darktable's rating and colour
+/// labels from its `.xmp`, each with a clock, as the app's first write does (decisions 51
+/// and 110); once the photo has an `.apxmp`, the `.xmp` is never read again.
+#[test]
+fn the_edit_command_s_first_write_copies_darktable_s_rating_and_labels_in() {
+    use apertrust_library::Rating;
+    let directory =
+        std::env::temp_dir().join(format!("apertrust-cli-darktable-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let photo = directory.join("IMG.ARW");
+    std::fs::write(&photo, b"not read").unwrap();
+    // darktable's own sidecar, its rating and its labels by darktable's numbers.
+    let darktable = |rating: i32, labels: &[u8]| {
+        let items: String = (labels.iter())
+            .map(|label| format!("<rdf:li>{label}</rdf:li>"))
+            .collect();
+        format!(
+            r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:darktable="http://darktable.sf.net/" xmp:Rating="{rating}"><darktable:colorlabels><rdf:Seq>{items}</rdf:Seq></darktable:colorlabels></rdf:Description></rdf:RDF></x:xmpmeta>"#
+        )
+    };
+    let xmp = apertrust_library::darktable::path_for(&photo);
+    // Three stars, red and blue.
+    std::fs::write(&xmp, darktable(3, &[0, 3])).unwrap();
+    let run = |set: &str| {
+        edit(
+            &photo,
+            EditArgs {
+                flags: &flags(&[set], &[]),
+                note: None,
+                resets: &[],
+                param_resets: &[],
+                enables: &[],
+                disables: &[],
+                clear: false,
+                order: FlagOrder::default(),
+            },
+            OPERATIONS,
+            WITH_SAMPLE,
+        )
+        .unwrap();
+    };
+    let fields = || {
+        let path = sidecar::path_for(&photo);
+        let loaded = sidecar::read(&path, OPERATIONS, WITH_SAMPLE, &[]).unwrap();
+        loaded.file.copies.first().unwrap().fields.clone()
+    };
+    run("sample.grain=40");
+    let first = fields();
+    let three_red_and_blue = Rating {
+        stars: 3,
+        rejected: false,
+        labels: 0b1001,
+    };
+    assert_eq!(Rating::of(&first), three_red_and_blue);
+    assert!(first.iter().all(|entry| entry.clock.is_some()), "{first:?}");
+    // darktable's sidecar changed since, a reject in yellow: the next write keeps the
+    // `.apxmp`'s own.
+    std::fs::write(&xmp, darktable(-1, &[1])).unwrap();
+    run("sample.grain=50");
+    assert_eq!(fields(), first);
+    std::fs::remove_dir_all(&directory).unwrap();
+}

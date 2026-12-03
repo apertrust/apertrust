@@ -718,18 +718,9 @@ fn edit(
             identify(&mut read.file);
             // darktable's rating, labels, metadata fields and version name, while the photo
             // has no `.apxmp` (decision 110), copied in at its first write.
-            match apertrust_library::darktable::read_fields(&run.path) {
-                Ok(Some(darktable))
-                    if !darktable.fields.is_empty() || !darktable.name.is_empty() =>
-                {
-                    let copy = super::fields::copy_mut(&mut read.file);
-                    (copy.fields, copy.name) = (darktable.fields, darktable.name);
-                }
-                Ok(_) => {}
-                Err(error) => {
-                    let name = apertrust_library::darktable::path_for(&run.path);
-                    tracing::warn!(target: "pipe", "cannot read {}: {error}", name.display());
-                }
+            if let Err(error) = apertrust_library::darktable::copy_in(&run.path, &mut read.file) {
+                let name = apertrust_library::darktable::path_for(&run.path);
+                tracing::warn!(target: "pipe", "cannot read {}: {error}", name.display());
             }
             return Ok(read);
         }
