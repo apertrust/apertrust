@@ -24,7 +24,7 @@ use apertrust_ui::components::{
     ActivityAction, FileManager, Job, JobFailure, JobMessage, JobPhase, Jobs, SaveState, Toolbar,
     ToolbarAction, kind_icon,
 };
-use apertrust_ui::gallery::toolbar_entries;
+use apertrust_ui::gallery::{customising, toolbar_entries};
 use apertrust_ui::testing::{harness, long_press, touch};
 use apertrust_ui::{Icon, Locale, Mode, Theme, Translator};
 use egui::accesskit::{Live, Role};
@@ -462,6 +462,58 @@ fn saving_never_moves_the_spinner() {
         harness.run();
         assert_eq!(spinner(&harness).rect(), at, "{saved:?}");
     }
+}
+
+/// The jobs anchor is the spinner's slot, the spinner at its end, and stays where it was as
+/// the jobs go and the spinner with them; a panel with no spinner's slot leaves none, and
+/// nor does a customised one.
+#[test]
+fn the_jobs_anchor_is_the_spinners_slot_with_or_without_jobs() {
+    let mut harness = panel(vec![export(1, JobPhase::Running)]);
+    harness.run();
+    let spinner = spinner(&harness).rect();
+    let anchor = Toolbar::jobs_anchor(&harness.ctx).expect("drawn");
+    assert!(anchor.contains_rect(spinner), "{anchor:?} {spinner:?}");
+    assert_eq!(anchor.right(), spinner.right());
+    harness.state_mut().jobs = Vec::new();
+    harness.run();
+    assert_eq!(spinners(&harness), 0);
+    assert_eq!(Toolbar::jobs_anchor(&harness.ctx), Some(anchor));
+
+    let mut bare = apertrust_ui::testing::harness()
+        .with_size(vec2(1200.0, 400.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            Toolbar::new()
+                .entries(toolbar_entries(ui.ctx(), &["redo", "apply-edit"]))
+                .show(ui);
+        });
+    bare.run();
+    assert_eq!(Toolbar::jobs_anchor(&bare.ctx), None);
+
+    // Customised, it stands nowhere: the anchor drawn at rest goes.
+    let jobs = vec![export(1, JobPhase::Running)];
+    let mut edited = apertrust_ui::testing::harness()
+        .with_size(vec2(1200.0, 400.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, customised: &mut bool| {
+                let entries = toolbar_entries(ui.ctx(), &[]);
+                let mut bar = Toolbar::new()
+                    .entries(entries.clone())
+                    .jobs(Jobs::new(&jobs));
+                if *customised {
+                    bar = bar.customising(customising(ui.ctx(), &entries, None));
+                }
+                bar.show(ui);
+            },
+            false,
+        );
+    edited.run();
+    assert!(Toolbar::jobs_anchor(&edited.ctx).is_some());
+    *edited.state_mut() = true;
+    edited.run();
+    assert_eq!(Toolbar::jobs_anchor(&edited.ctx), None);
 }
 
 /// What the panel shows of the status items and everything else: the spinner's rectangle,
