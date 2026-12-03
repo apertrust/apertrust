@@ -25,8 +25,8 @@
 //!
 //! Its two users are rotate and perspective's operation, whose setup packs the inverse
 //! and whose geometry maps regions and points by it, and its tool, whose automatic crop
-//! fits the margins through it (planned). The tool cannot depend on the operation's
-//! crate, so the maths lives here (decision 65).
+//! fits the margins through it ([`crop()`], with darktable's Nelder–Mead, [`simplex`]). The
+//! tool cannot depend on the operation's crate, so the maths lives here (decision 65).
 //!
 //! Every function is generic over [`Real`], so the operation computes the matrices'
 //! tangents through the same arithmetic with dual numbers; for `f32` it is darktable's.
@@ -34,6 +34,12 @@
 //! platform, so the uniforms and the margins the tool writes are too.
 
 use std::ops::{Add, Div, Mul, Neg, Sub};
+
+mod crop;
+mod nelder_mead;
+
+pub use crop::{Fit, Margins, crop};
+pub use nelder_mead::simplex;
 
 /// A 3 × 3 matrix by rows, as darktable's `float[3][3]`.
 pub type Matrix<T> = [[T; 3]; 3];

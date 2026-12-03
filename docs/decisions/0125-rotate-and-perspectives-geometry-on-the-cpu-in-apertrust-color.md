@@ -8,7 +8,7 @@ darktable's simplex runs in double, and its trigonometry calls the C library's, 
 
 ## Decision
 
-**`apertrust_color::perspective` holds the homography and, for the automatic crop's follow writes, the crop fit and Nelder–Mead,** shared by the operation crate and the tool (planned, rotate and perspective's sub-issues 6 and 13, #515 and #522). This extends [0065](0065-names-and-crates.md)'s shared helpers, which two ports share, to geometry an operation and its own tool share, since the tool cannot depend on the operation's crate.
+**`apertrust_color::perspective` holds the homography and, for the automatic crop's follow writes, the crop fit and Nelder–Mead,** shared by the operation crate and the tool (rotate and perspective's sub-issues 6 and 13, #515 and #522). This extends [0065](0065-names-and-crates.md)'s shared helpers, which two ports share, to geometry an operation and its own tool share, since the tool cannot depend on the operation's crate.
 
 - **The homography** in f32 in the order of arithmetic darktable's macOS arm64 build compiles it to, fused multiply-adds included, darktable's x86-64 builds rounding a few positions on the photo's edge otherwise, which the golden cases allow ([0127](0127-a-golden-case-may-allow-a-few-pixels-over-its-max.md)), with its inverse through darktable's `mat3inv`, its determinant guard 1e-7: the operation's setup packs it, its `Geometry` maps regions and points by it, and the tool's crop fit and Straighten read it.
 - **The crop fit:** `crop_fitness` in f32, `crop_constraint` and the simplex in f64, as darktable computes them (`ashift.c:2541-2636`, `ashift_nmsimplex.c`), with darktable's `NMS_CROP_*` constants and failures ([docs/ports/ashift.md](../ports/ashift.md#the-automatic-crop)).

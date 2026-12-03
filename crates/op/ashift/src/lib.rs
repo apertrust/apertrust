@@ -176,24 +176,9 @@ pub fn defaults(image: &ImageContext) -> ParamValues {
     values
 }
 
-/// The crop margins kept, fractions of the output's width and height.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Margins {
-    pub cl: f32,
-    pub cr: f32,
-    pub ct: f32,
-    pub cb: f32,
-}
-
-impl Margins {
-    /// The whole image.
-    pub const FULL: Self = Self {
-        cl: 0.0,
-        cr: 1.0,
-        ct: 0.0,
-        cb: 1.0,
-    };
-}
+/// The crop margins kept, fractions of the output's width and height: the tool's crop
+/// fit's, shared through `apertrust-color`.
+pub use apertrust_color::perspective::Margins;
 
 /// What darktable's `commit_params` gives the render (`dt_iop_ashift_data_t`).
 #[derive(Debug, Clone, Copy, PartialEq)]
