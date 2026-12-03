@@ -109,7 +109,7 @@ Decision 56 and [docs/ports/finalscale.md](ports/finalscale.md).
 - `Pipe::Resampled` and `export::export_at`, with the engine's `resample` kernel: darktable's lanczos3, its plans made on the CPU (`resample`).
 - The resample runs after demosaic (after haze removal while that is planned), or, with high quality resampling, at finalscale's place before colorout.
 - Tiles of the output at its scale are walked back through the plans, and the result equals the untiled export bit for bit.
-- An export at a size resamples on either side of a geometry of whole pixels (`Geometry::whole_pixels`), orientation's turns and mirrors, in the stage its place gives: after demosaic in the photo's own stage, its sides the output's turned back, or at finalscale's place in the turned image, as darktable does; one with a geometry that interpolates or crops is refused.
+- An export at a size resamples on either side of a geometry of whole pixels (`Geometry::whole_pixels`), orientation's turns and mirrors, in the stage its place gives: after demosaic in the photo's own stage, its sides the output's turned back, or at finalscale's place in the turned image, as darktable does; one with a geometry that interpolates or crops is refused until decision 16's export at a size through it is built (planned, with rotate and perspective).
 - Without high quality, whole-image passes after the resample cover its output, their stage at the export's scale (`ImageDesc::scaled_extent`), whole or tiled. A run of them takes its first round in the output's own tiles at the export's scale, each grown a pixel and walked back through the resample.
 - A run before the resample takes its first round in tiles at full resolution.
 - One export can take both runs, haze removal's and the tone equalizer's. Each run's side of the resample is its place in the plan, `Plan::resample`.
@@ -1576,17 +1576,19 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 - **Full resolution:** `Resource::FullResolution` with `ImageContext::full_resolution`, for an operation whose estimate the viewport computes at full resolution (`Operation::whole_image_at_full_resolution`, decision 15).
 - **The stage at the pipe's scale:** `ImageDesc::scaled_extent` (decision 15), set by the planner for every RGBA image and returned by `ImageContext::whole_image` in every pipe, so after an export's resample a whole-image pass covers the export's size.
 - **Statistics of the raw** (decision 87): `RawHistogram`, the raw's histogram with darktable's percentile search, its conversion to EV and the exposure that puts a percentile at a target, given as `ImageContext::raw_histogram` to an operation that asks (`Operation::reads_raw_histogram`); `ImageDesc::raw_black` and `raw_white`, rawprepare's levels as darktable's `dsc.rawprepare`; `Operation::computed`, a number its setup computes for its tool's readout row.
-- **Geometry:** `Operation::geometry` and `Geometry`, darktable's region and point maps for operations that move pixels, with `ImageDesc`'s extent and origin and `Extent` (decision 16). No built-in operation returns one yet.
+- **Geometry:** `Operation::geometry` and `Geometry`, darktable's region and point maps for operations that move pixels, with `ImageDesc`'s extent and origin and `Extent` (decision 16). Orientation's `flip` is the first built-in operation that returns one.
 - **For kernels:** `pass.slang` and `components.slang` (`add_at`, `set_at`).
 
 **Planned:**
 
 - Readouts (decision 19): `Manifest::readouts`, `Prepared::readouts` (`ReadoutPass`, its counts buffer bound as `Resource::Readout`, outside `Prepared::passes`), `Operation::readout`, and the counts decoded on the CPU into `ReadoutValue::Histogram`.
 - White balance presets (decision 27): `WhiteBalancePreset` and `Camera::white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order.
+- The bounds (decisions 16 and 25): `ImageContext::output_region`, the instance's output region at the pipe's scale in its stage; `ImageDesc::bounds`, the untiled input region a warp clamps and mirrors at; `Geometry::tile_region(input, output, bounds)`, by default `input_region` of the tile clipped to the bounds.
+- `ImageContext::warp_interpolator`, the warp interpolator setting's choice (decision 123), and `ImageContext::on_photo`, the operations of the tool whose Show on photo is on, in the viewport's plans alone (decision 124).
 
 ## apertrust-color
 
-Colour maths shared by operations, and the numerical helpers their ports share once a second port is scheduled (decision 65): Slang for kernels, Rust for their setup.
+Colour maths shared by operations, the numerical helpers their ports share once a second port is scheduled (decision 65), and geometry an operation and its tool share (decision 125): Slang for kernels, Rust for their setup.
 
 **Colour:**
 
@@ -1610,6 +1612,11 @@ Colour maths shared by operations, and the numerical helpers their ports share o
 - The tone equalizer's correction curve (`tone_equalizer`): eight Gaussians fitted to the nine bands' gains by least squares in f64, `None` where the fit fails, as `pseudo_solve` can. Its operation's setup and the Tone equalizer tool's band graph share it.
 - AgX's tone curve (`agx_curve`): `Curve::new` of the range and curve settings (`CurveSettings`), in f32 but for `_scale` in the log domain, and `encode` and `eval` as the kernel evaluates them. Its operation's setup packs it; the AgX tool's Pivot target output picker evaluates it too.
 - The colour equalizer's curves (`colour_equalizer`): darktable's periodic RBF through the eight nodes, as a table over the hue, and the `pseudo_solve` that fits it; and the colours darktable paints its graph in (`Gradients`, `_build_dt_UCS_HSB_gradients` on sRGB, its gamut mapping and `max_saturation`). Its operation's setup uses the curves, and the Colour equalizer tool's hue curve graph both.
+
+**Planned,** with rotate and perspective's port:
+
+- darktable's warp interpolators (`interpolation`): bilinear, bicubic, lanczos2 and lanczos3, their upsampling kernel and mirror, in Slang with their Rust restatement, which rotate and perspective's and lens correction's kernels share, chosen by the warp interpolator setting (decision 123).
+- Rotate and perspective's geometry (`perspective`, decision 125): darktable's homography in f32 and its inverse, which the operation's setup and `Geometry` use, and the automatic crop's fit, `crop_fitness` in f32 and the Nelder–Mead simplex in f64, which the tool's follow writes call; every transcendental function through the `libm` crate, so the margins stored in an edit are the same on every platform.
 
 ## apertrust-tools
 

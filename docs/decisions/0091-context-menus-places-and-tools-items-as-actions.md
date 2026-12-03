@@ -36,6 +36,7 @@ A tool's section already has its own buttons: reset, presets and options (⋯). 
 - Its own menu is the header's options button, ⋯, a pull-down from that button.
 - Shift+F10 and the Menu key on a focused header open nothing; Tab reaches ⋯.
 - A control keeps its own gesture, which is never a menu: a slider's right-click opens darktable's fine control (42), and a picker button's takes an area ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)).
+- A tool's cursor on the photo may keep a right-click of its own, an exception to this rule and to the photo's menu: while a structure cursor of Rotate and perspective is chosen, a right-click on the photo, or a long press on touch, resets that cursor's lines to their starting positions, as Crop's cursor is to reset its frame ([0107](0107-packed-lines-one-line-row-with-end-items.md), rule 7; planned).
 - The rows of a list a tool shows are items of their own and may have a menu, as a place does: Collections' folders, the Keywords list ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)), History's steps and layers. The Colour picker's stored samples keep darktable's right-click load and store (79).
 
 **Every item is an action** of the registry (36). So it can be given keys, it is in the menu bar or its tool too, it is enabled and checked from the state, and the native menu only reports which was chosen.
@@ -90,7 +91,7 @@ A tool's section already has its own buttons: reset, presets and options (⋯). 
 
 - A right-click opens a menu, and so does a Control-click on the Mac. On a focused element, Shift+F10, the Menu key and AccessKit's ShowContextMenu open it too (`components::context_menu`).
 - It opens at the pointer, or under the element from the keys: native on the Mac, drawn elsewhere (40). In Touch mode a long press on touch and pen opens it, the first step of the long press's ordered rule, before a control's own secondary gesture and then its tooltip, planned ([0094](0094-one-interface-standard-and-touch-modes.md)).
-- While a picker is on, the photo's right-click is the picker's (79), and later a mask's while one is being drawn; the photo's menu opens only when nothing on the photo takes the right-click.
+- While a picker is on, the photo's right-click is the picker's (79), while a structure cursor is chosen that cursor's (107, planned), and later a mask's while one is being drawn; the photo's menu opens only when nothing on the photo takes the right-click.
 - The photo is no focus stop in Phase 2, so its menu has no key. Every item in it is in the menu bar too.
 
 **While a menu is open** (`context_popup`):

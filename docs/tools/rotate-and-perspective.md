@@ -8,7 +8,7 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** specified, not built. The work is #135's sub-issues: the tool, its controls and the automatic crop (#522), Show on photo (#523), the crop area on the photo and the Straighten cursor (#524), the warp interpolator setting (#525); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** specified, not built. The work is #135's sub-issues: the tool, its controls and the automatic crop (#522), Show on photo (#523), the crop area on the photo and the Straighten cursor (#524), the warp interpolator setting (decision 123, #525); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
 - Its rows are to be tests in `crates/tools/tests/rotate_and_perspective.rs` and the tool's source, `crates/tools/src/processing/rotate_and_perspective.rs`.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -36,8 +36,8 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 
 **Controls with no row:**
 
-- **The margins** `cl`, `cr`, `ct` and `cb`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes.
-- **The lines** `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, stored in the edit and bound to nothing; the 0.2 follow-up's ([port](../ports/ashift.md#open-questions), 2).
+- **The margins** `cl`, `cr`, `ct` and `cb`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
+- **The lines** `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, stored in the edit and bound to nothing (decision 126); the 0.2 follow-up's ([port](../ports/ashift.md#open-questions), 2).
 - **Lens dependence** (`orthocorr`), fixed at 100, darktable's default: `--param` and `Command::Set` refuse it (`EditError::Fixed`).
 
 **Not on the page:** darktable's "perspective" section label, its fit row, its count of lines and its show guides row; the Toolbar's Guides action shows the composition guides. **Loupe** (Off, 1.5×, 2× or 4×, 2× by default), a setting of the app, never in the edit, comes with the structure cursors in the 0.2 follow-up, its home a row here or the Geometry group's settings still open ([Open questions](#open-questions)).
@@ -52,18 +52,18 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 
 ## Follow writes
 
-darktable's `gui_changed` recomputes the margins on every change of a control (`ashift.c:5273-5297`); the tool does it through `ProcessingTool::follow` (rule 13), in the same change, on the CPU by `apertrust_color::perspective`, from the controls and the operation's input size at full resolution, never from pixels:
+darktable's `gui_changed` recomputes the margins on every change of a control (`ashift.c:5273-5297`); the tool does it through `ProcessingTool::follow` (rule 13), in the same change, on the CPU by `apertrust_color::perspective` (decision 125), from the controls and the operation's input size at full resolution, never from pixels:
 
 - a change of Rotation, a lens shift, Shear, Lens model, Focal length, Crop factor, Aspect adjust or Automatic cropping, and the writes of the Straighten cursor and Apply, run darktable's `do_crop`;
 - **Off** gives full margins;
 - **Largest area** fits the crop's centre and its aspect, **Original format** its centre alone, the photo's own aspect kept;
-- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, and the notice "Automatic cropping failed." (decision 118), never text in the panel.
+- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, a fallback its follow writes may set even when the change was to Automatic cropping itself (decision 126), and the notice "Automatic cropping failed." (decision 118), never text in the panel.
 
 The follow writes' margins are a function of the controls and the photo's size alone, so they come out the same, bit for bit, whatever order and path reached the controls ([J7](#invariants)). The crop drag in Original format (below) moves the margins until the next change of a control, which fits again from the centre, as darktable's does.
 
 ## Show on photo
 
-A toggle in the tool's header (sub-issue 14, #523), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it; an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
+A toggle in the tool's header (decision 124; sub-issue 14, #523), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it; an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
 
 ## Sliders against darktable
 
@@ -174,7 +174,7 @@ The 0.2 follow-up (#526): drawn disabled in 0.1.
 - **Hovering or dragging an end circle** grows it to 64 points with the loupe at the Loupe setting, the photo under it magnified and a fine crosshair where the dot was; with Loupe Off it only takes the thick weight.
 - **Dragging an end** moves it, a line keeping its kind: Vertical's stay within 45° of upright, Horizontal's within 45° of level. **Dragging a line's middle** moves it whole, its angle kept; on Rectangle, an edge and its two corners.
 - **Apply**, a plate of white text on 60% black between the lines, or Enter, fits the cursor's direction, one history step: Vertical the vertical, Horizontal the horizontal, Rectangle both. With lines of both kinds on the photo, Vertical and Horizontal fit both, with all the lines. Ctrl fits the rotation only, Shift the lens shift only, as darktable's fit variants; on Rectangle Ctrl+Shift fits the rotation and lens shifts without the shear. Its tooltip lists them. A failed fit leaves the photo as it was, with darktable's notice.
-- **Right-click on the photo, or a long press on touch,** puts the cursor's lines back at their starting places, removing nothing: the cursor's own gesture, an exception to decision 91's photo context menu, as Crop's frame reset is.
+- **Right-click on the photo, or a long press on touch,** puts the cursor's lines back at their starting places, removing nothing: the cursor's own gesture, decision 107's exception to decision 91's photo context menu, as Crop's frame reset is.
 - **Esc** leaves the cursor without fitting, the well showing Select and the Viewer the photo corrected as it stands.
 - **Keyboard:** Tab moves the focus through the ends and Apply; the arrows move a focused end one screen pixel, ten with Shift; Enter applies.
 - **The viewer bar:** "Vertical · drag each end onto an edge that should be upright · Apply or Enter fits · Esc leaves"; Horizontal's "both lines on edges that should be level"; Rectangle's "drag each corner onto the facade's corner · Apply or Enter fits both directions".
