@@ -1120,7 +1120,8 @@ fn read_styles(
 /// no tool's or operation's name, or both; and in a tool's entry a field other than its
 /// `tool`, `toolVersion`, `enabled`, `kept`, `auto` and `control:` fields, in an
 /// operation's a field other than its `operation`, `schema` and `param:` fields, of
-/// Apertrust's namespace or any other, as a newer build's, or one that is no plain text.
+/// Apertrust's namespace or any other, as a newer build's, one that is no plain text, or
+/// one of its own the entry holds twice.
 pub(crate) fn entry_problems(node: &Node, place: &str, problems: &mut Vec<Problem>) {
     const TOOL: [&str; 5] = ["tool", "toolVersion", "enabled", "kept", "auto"];
     const OPERATION: [&str; 2] = ["operation", "schema"];
@@ -1151,8 +1152,9 @@ pub(crate) fn entry_problems(node: &Node, place: &str, problems: &mut Vec<Proble
                 continue;
             }
         };
-        // Apertrust's own fields, each once: the reader keeps a repeated one's last value
-        // and drops the rest. An operation's schema is a whole number, or the reader drops it.
+        // Each of its own fields once, Apertrust's and its `control:` or `param:` values: the
+        // reader keeps one of a repeated field's values and a save drops the rest. An
+        // operation's schema is a whole number, or the reader drops it.
         let mut seen = Vec::new();
         for field in fields {
             let plain =
@@ -1160,17 +1162,18 @@ pub(crate) fn entry_problems(node: &Node, place: &str, problems: &mut Vec<Proble
             let namespace = field.name.namespace.as_str();
             let local = field.name.local.as_str();
             let own = namespace == NAMESPACE && known.contains(&local);
-            let repeated = own && seen.contains(&local);
+            let kept = own || namespace == values;
+            let repeated = kept && seen.contains(&(namespace, local));
             let schema = own
                 && local == "schema"
                 && field
                     .node
                     .as_str()
                     .is_none_or(|text| text.trim().parse::<u32>().is_err());
-            if own {
-                seen.push(local);
+            if kept {
+                seen.push((namespace, local));
             }
-            if !plain || !(own || namespace == values) || repeated || schema {
+            if !plain || !kept || repeated || schema {
                 problems.push(unknown(&field_name(field)));
             }
         }
