@@ -83,7 +83,8 @@ fn migrate(table: &mut Table, version: i64, migrations: &[Migration]) {
 ///
 /// **Writing** happens on a thread of its own, as the engine's edits are written (decision
 /// 28), so a slow disk never delays a frame, once the settings have stood still for
-/// [`DELAY`] ([`Store::poll`]) and on exit ([`Store::flush`], or the store's drop). It reads
+/// [`DELAY`] ([`Store::poll`]), at once as the app leaves the screen on Android
+/// ([`Store::save`], decision 122) and on exit ([`Store::flush`], or the store's drop). It reads
 /// the file again and changes only the settings that changed since the last write, a
 /// table's entries one by one, so a value this build cannot read, a key it does not know
 /// and what another running Apertrust or a person changed meanwhile all stay; two that
@@ -395,6 +396,17 @@ impl Store {
         }
         self.take();
         None
+    }
+
+    /// Hands the writer what changed since the last write at once, without waiting for the
+    /// settings to stand still, and waits until it has written it, or tried, the writer
+    /// going on: when the app on Android leaves the screen (winit's `Suspended`), after
+    /// which the system may end the process with no exit (decision 122).
+    pub fn save(&mut self) {
+        self.take();
+        if let Some(writer) = &self.writer {
+            writer.wait();
+        }
     }
 
     /// On exit: hands over what changed since the last write, waits for the writer to
@@ -952,8 +964,16 @@ fn remove(table: &mut Table, path: &[String]) {
 
 /// The thread that writes, and the channel to it.
 struct Writer {
-    jobs: Option<mpsc::Sender<Job>>,
+    asks: Option<mpsc::Sender<Ask>>,
     thread: Option<JoinHandle<()>>,
+}
+
+/// What the writer thread is asked.
+enum Ask {
+    /// Writes these changes, joined with any a write could not write.
+    Write(Job),
+    /// Answers once everything asked before has been written, or tried.
+    Done(mpsc::Sender<()>),
 }
 
 /// How a write went.
@@ -971,7 +991,7 @@ impl Writer {
     /// Starts writing to `storage`; `base` is the file as it was read, and then as last
     /// written, for a file damaged since, so a damage keeps this run's earlier writes.
     fn start(mut storage: Box<dyn Storage>, mut base: Table) -> Writer {
-        let (jobs, received) = mpsc::channel::<Job>();
+        let (asks, received) = mpsc::channel::<Ask>();
         let thread = std::thread::Builder::new()
             .name("settings writer".to_owned())
             .spawn(move || {
@@ -980,33 +1000,52 @@ impl Writer {
                 while open {
                     // A job that failed stays, joined with the next; once the channel
                     // closes, it is tried once more.
+                    let mut asked = Vec::new();
                     match received.recv() {
-                        Ok(job) => pending = Some(join(pending.take(), job)),
+                        Ok(ask) => asked.push(ask),
                         Err(mpsc::RecvError) => open = false,
                     }
-                    for job in received.try_iter() {
-                        pending = Some(join(pending.take(), job));
+                    asked.extend(received.try_iter());
+                    let mut waiting = Vec::new();
+                    for ask in asked {
+                        match ask {
+                            Ask::Write(job) => pending = Some(join(pending.take(), job)),
+                            Ask::Done(done) => waiting.push(done),
+                        }
                     }
-                    let Some(job) = pending.take() else {
-                        continue;
-                    };
-                    match write(storage.as_mut(), &base, &job) {
-                        Wrote::Written(table) => base = table,
-                        Wrote::Failed => pending = Some(job),
-                        Wrote::Stop => return,
+                    if let Some(job) = pending.take() {
+                        match write(storage.as_mut(), &base, &job) {
+                            Wrote::Written(table) => base = table,
+                            Wrote::Failed => pending = Some(job),
+                            Wrote::Stop => return,
+                        }
+                    }
+                    for done in waiting {
+                        let _ = done.send(());
                     }
                 }
             })
             .expect("the settings writer starts");
         Writer {
-            jobs: Some(jobs),
+            asks: Some(asks),
             thread: Some(thread),
         }
     }
 
     fn send(&self, job: Job) {
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(job);
+        if let Some(asks) = &self.asks {
+            let _ = asks.send(Ask::Write(job));
+        }
+    }
+
+    /// Waits until everything handed to the writer has been written, or tried; at once
+    /// where the writer has stopped.
+    fn wait(&self) {
+        let (done, waited) = mpsc::channel();
+        if let Some(asks) = &self.asks
+            && asks.send(Ask::Done(done)).is_ok()
+        {
+            let _ = waited.recv();
         }
     }
 }
@@ -1014,7 +1053,7 @@ impl Writer {
 impl Drop for Writer {
     /// Writes what it still has, then ends.
     fn drop(&mut self) {
-        self.jobs = None;
+        self.asks = None;
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {

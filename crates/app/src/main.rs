@@ -157,7 +157,7 @@ use launch::{
     help_asked, one_run,
 };
 use mirror::{Mirror, PhotoState};
-use opening::{Remembered, Reopening, answered, dropped_opens, keep_at_exit, reopen};
+use opening::{Remembered, Reopening, answered, dropped_opens, reopen};
 use parts::Parts;
 use platform::Platform;
 use recents::Recents;
@@ -264,21 +264,35 @@ fn main() -> eframe::Result {
     };
     // The user data folder, before its settings are read, and the cache folder. One given
     // that cannot be used stops the start, never falling back to the platform's
-    // (decision 43).
-    let folders = match Folders::find(user_data, cache, apertrust_base::program!().dev) {
+    // (decision 43). On Android the app's own, `android_main` refusing a flag naming one
+    // (decision 122).
+    #[cfg(target_os = "android")]
+    let found = {
+        let _ = (user_data, cache);
+        Ok::<_, apertrust_base::folders::Error>(android::folders())
+    };
+    #[cfg(not(target_os = "android"))]
+    let found = Folders::find(user_data, cache, apertrust_base::program!().dev);
+    let folders = match found {
         Ok(folders) => folders,
         Err(error) => {
             eprintln!("apertrust: {error}");
             std::process::exit(1);
         }
     };
+    // On Android the machine id is worked out from `ANDROID_ID` and the files folder, before
+    // the engine's first clock (decision 122).
+    #[cfg(target_os = "android")]
+    android::give_machine_id(folders.as_ref().map(Folders::user_data));
     // The hand-off, before the settings, the GPU or a window are touched (decision 89): a
     // start that finds the app running on its user data folder hands it its command line
     // and ends, on Windows and Linux, saying on stderr why where it is not taken; on macOS
     // it ends refused. The instance's thread posts what it takes to the window, which
-    // opens it once it shows.
+    // opens it once it shows. Android gives an app one process, so it takes no lock and
+    // serves no hand-off there (decision 122).
     let (post, inbox) = instance::mailbox();
-    let instance = match folders.as_ref() {
+    let locked = folders.as_ref().filter(|_| !cfg!(target_os = "android"));
+    let instance = match locked {
         Some(found) => {
             let request = || hand_off(handed, one_run, found);
             let (cache, user_data) = (found.cache().to_owned(), found.user_data().to_owned());
@@ -467,6 +481,12 @@ fn main() -> eframe::Result {
     // The dialogs' windows, beside eframe's, run by `Gated` (decision 41).
     let host = dialog_host::Host::new(event_loop.create_proxy());
     let app_host = host.clone();
+    // The app as the event loop's handler reaches it when winit reports `Suspended` on
+    // Android (decision 122).
+    #[cfg(target_os = "android")]
+    let pausing = android::Pausing::default();
+    #[cfg(target_os = "android")]
+    let app_pausing = pausing.clone();
     // eframe ends the loop, logging why, when the window or its device cannot be made, and
     // returns the error only from its own `run_native`: this says whether the app began.
     let started = std::cell::Cell::new(false);
@@ -479,7 +499,7 @@ fn main() -> eframe::Result {
                 started.set(true);
                 #[cfg(target_os = "android")]
                 android::install(&cc.egui_ctx);
-                Ok(Box::new(App::new(
+                let app = App::new(
                     cc,
                     paths,
                     (placement, starts),
@@ -493,12 +513,22 @@ fn main() -> eframe::Result {
                     app_host,
                     kept,
                     launch,
-                )))
+                );
+                #[cfg(target_os = "android")]
+                return Ok(app_pausing.share(app));
+                #[cfg(not(target_os = "android"))]
+                Ok(Box::new(app))
             }),
             &event_loop,
         )
     };
-    event_loop.run_app(&mut Gated { app, gate, host })?;
+    event_loop.run_app(&mut Gated {
+        app,
+        gate,
+        host,
+        #[cfg(target_os = "android")]
+        pausing,
+    })?;
     if !started.get() {
         return Err(eframe::Error::AppCreation(
             "the window could not open: eframe's error is in the log above".into(),
@@ -2290,18 +2320,7 @@ impl eframe::App for App {
         self.pinch = None;
         apertrust_display::instance::end_activation();
         apertrust_display::end_window_shadow();
-        self.keeper.flush();
-        // The moves made since the workspace's file was last written (decision 96).
-        self.shell.workspace.files.flush();
-        // What was open last, with the folder and photo active in it, for the next start;
-        // as it was while it still reopens.
-        keep_at_exit(
-            &mut self.shell.recents,
-            self.reopening.as_ref(),
-            self.remembered.waiting.as_ref(),
-            &self.mirror,
-        );
-        self.shell.recents.flush();
+        self.write_kept(true);
         // Restart now's: what is open, for the new start to open again, and whether the
         // graphics card or API changed this run, which `--safe-mode` gives way to.
         let alone = self.mirror.folder.alone_paths();

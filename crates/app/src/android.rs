@@ -31,12 +31,25 @@
 //! **Typing** reaches egui through GameActivity's text input, which winit 0.30 drops
 //! ([`text`]), installed on the main window's context as it is made (`install`).
 //!
-//! What a step after this one builds is left out: the app's folders (step 2: none yet, so
-//! nothing is kept between runs), the file pickers (step 3: every file dialog answers as a
-//! cancel, `dialogs`), the lifecycle (step 4) and Touch mode (step 5).
+//! **The folders** are the app's own ([`folders`]): the user data folder its files folder,
+//! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
+//! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
+//!
+//! **As the app leaves the screen,** when winit reports `Suspended`, its settings and
+//! `state.toml` are written, as the desktop writes them on exit, since Android may end a
+//! process in the background with none ([`pause`]).
+//!
+//! What a step after this one builds is left out: the file pickers (step 3: every file
+//! dialog answers as a cancel, `dialogs`), the lifecycle (step 4) and Touch mode (step 5).
 
 #[cfg(target_os = "android")]
+mod folders;
+#[cfg(target_os = "android")]
 mod insets;
+#[cfg(target_os = "android")]
+mod machine;
+#[cfg(target_os = "android")]
+mod pause;
 #[cfg(target_os = "android")]
 mod start;
 pub(crate) mod text;
@@ -44,7 +57,13 @@ pub(crate) mod text;
 use std::ffi::OsString;
 
 #[cfg(target_os = "android")]
+pub(crate) use folders::folders;
+#[cfg(target_os = "android")]
 pub(crate) use insets::within_bars;
+#[cfg(target_os = "android")]
+pub(crate) use machine::give_machine_id;
+#[cfg(target_os = "android")]
+pub(crate) use pause::Pausing;
 #[cfg(target_os = "android")]
 pub(crate) use start::{command_line_given, install, with_android_app};
 

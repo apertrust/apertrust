@@ -206,6 +206,13 @@ impl Keeper {
         self.store.poll(now)
     }
 
+    /// When winit reports `Suspended` on Android, as the app leaves the screen: hands what
+    /// changed since the last write to the writer at once and waits until it has written it,
+    /// or tried, the writer going on ([`Store::save`]).
+    pub fn save(&mut self) {
+        self.store.save();
+    }
+
     /// On exit: has what changed since the last write written, and waits for it.
     pub fn flush(&mut self) {
         self.store.flush();

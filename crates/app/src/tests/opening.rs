@@ -17,6 +17,7 @@
 //! Ways in: what was open last, Open Recent and an edit that cannot be read.
 
 use super::*;
+use crate::opening::keep_at_exit;
 use crate::testing::actions::registry;
 
 #[test]

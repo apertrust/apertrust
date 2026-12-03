@@ -67,8 +67,9 @@
 //! not on Linux.
 //!
 //! On Android, `android` reads through JNI what the app needs of the activity: the
-//! intent's `args` extra, its command line, and the device's memory for the check at start
-//! (decision 122). The desktop's calls do nothing there, or are left out.
+//! intent's `args` extra, its command line, the device's memory for the check at start, the
+//! no-backup folder the cache is kept in and `ANDROID_ID`, which the machine id is worked out
+//! from (decision 122). The desktop's calls do nothing there, or are left out.
 //!
 //! On Windows the app is a windowed program, with no console of its own:
 //! [`attach_to_terminal`] attaches it to the terminal it was started from, so what it

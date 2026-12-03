@@ -426,10 +426,15 @@ pub(crate) struct Launch {
 /// The dialogs' windows are the host's, beside eframe's (decision 41): their events,
 /// AccessKit requests and repaints go to the host, never to eframe, and after each of
 /// eframe's callbacks the host makes or closes a dialog asked for, all with the gate held.
+///
+/// On Android, as winit reports the app suspended, what the app keeps is written before
+/// eframe drops the window (`pausing`; decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
     pub(crate) host: dialog_host::Host,
+    #[cfg(target_os = "android")]
+    pub(crate) pausing: crate::android::Pausing,
 }
 
 impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
@@ -481,6 +486,8 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
+        #[cfg(target_os = "android")]
+        self.pausing.pause();
         self.app.suspended(event_loop);
     }
 

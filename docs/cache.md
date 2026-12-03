@@ -17,7 +17,7 @@ Chosen once, as the program starts, by `Folders` in `apertrust-base` ([settings.
 3. `<user data>/cache`, when the user data folder is given by flag or variable, since a development build changes kernels without bumping the thumbnails' render version and could otherwise show its thumbnails in the person's Apertrust;
 4. the platform's cache folder: `~/Library/Caches/Apertrust` on macOS, `%LOCALAPPDATA%\Apertrust\cache` on Windows, `$XDG_CACHE_HOME/apertrust` (`~/.cache/apertrust`) on Linux.
 
-Planned, the app on Android takes `cache` in its no-backup folder, `Context.getNoBackupFilesDir()`, and never Android's cache folder, which the system empties as storage runs low, losing the kept kinds (decision 122).
+**On Android** the app takes `cache` in its no-backup folder, `Context.getNoBackupFilesDir()` (`/data/user/0/org.apertrust.Apertrust/no_backup/cache`), read through JNI (`apertrust_display::android::no_backup_folder`), with no flag or variable, and never Android's cache folder, which the system empties as storage runs low, losing the kept kinds (`Folders::android`, decision 122). Where the no-backup folder cannot be read, `cache` in the files folder, with a warning. Settings › Storage shows and clears it as on the desktop. The CLI run over `adb` keeps the order above.
 
 Apertrust Nightly has its own. A leading `~` and a relative folder are taken as for the user data folder, and one given empty, or with a `~` and no home folder, stops the start. `Folders` only chooses the folder, never creating or probing it, and `-d settings` logs it with how it was chosen; the CLI finds it as the app does.
 

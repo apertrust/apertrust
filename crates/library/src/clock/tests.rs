@@ -355,6 +355,24 @@ fn a_readable_system_id_is_hashed_with_the_home_folder() {
     assert_eq!(id, MachineId::from_parts(system, "/home/anna"));
 }
 
+/// Android's app gives `ANDROID_ID` and its files folder (decision 122): hashed as a
+/// desktop's system id and home folder are, the same on every start, another tablet's or
+/// another user's another machine.
+#[test]
+fn an_id_worked_out_from_android_id_is_hashed_with_the_files_folder() {
+    let android_id = "9774d56d682e549c";
+    let files = "/data/user/0/org.apertrust.Apertrust/files";
+    let given = |system: &str, user| MachineId::worked_out(Ok(system.to_owned()), user);
+    let id = given(android_id, files);
+    assert_eq!(id, MachineId::from_parts(android_id, files));
+    assert_eq!(id, given(android_id, files));
+    assert_ne!(id, given("9774d56d682e549d", files));
+    assert_ne!(
+        id,
+        given(android_id, "/data/user/10/org.apertrust.Apertrust/files")
+    );
+}
+
 #[test]
 fn the_time_stops_at_the_latest_xmp_date() {
     // A wall clock past it counts as it.
