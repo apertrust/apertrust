@@ -475,12 +475,14 @@ pub struct Spacing {
 #[serde(deny_unknown_fields)]
 pub struct Sizes {
     pub row: f32,
+    /// A line of a menu or a list the popup service draws, a dropdown's included.
+    pub menu_line: f32,
     /// A one-line row in a tool panel: a choice, a toggle, an action, a collapsible
     /// group's row, and a row of the Settings dialog, so that every one-line row is one
-    /// height. `row` stays for popups' lines, text fields and segments.
+    /// height. `row` stays for text fields and segments, `menu_line` for popups' lines.
     pub panel_line: f32,
-    /// A control's side outside a tool's rows: the bars' buttons, a section header's, a
-    /// segmented control, egui's own widgets.
+    /// A control's side outside a tool's rows: a section header's buttons, a segmented
+    /// control, egui's own widgets; the bars' buttons are `bar_button`.
     pub control: f32,
     /// The height of a tool row's parts: the value field, the row's own buttons (Auto,
     /// the picker), the kept marker and a dropdown row's box.
@@ -506,6 +508,19 @@ pub struct Sizes {
     /// The Toolbar's height with Toolbar Labels on, each word on its line under its icon
     /// (decision 92).
     pub toolbar_labelled: f32,
+    /// A labelled Toolbar button's height, its icon and word, centred in the panel.
+    pub toolbar_item: f32,
+    /// The side of the Toolbar parts' buttons, », the spinner and the ☰ menu button, the
+    /// save state's height, a [`ToolButton`](crate::components::ToolButton)'s and a sheet
+    /// bar's folded Select ▾'s.
+    pub toolbar_button: f32,
+    /// The viewer bar's depth, the browser bar's across a column's top and its width at a
+    /// row's start, and their icon buttons' side.
+    pub bar: f32,
+    pub bar_button: f32,
+    /// A Linux caption button's side, its circle's diameter; Windows' are the panel's
+    /// height and 46 points wide, as Windows 11's.
+    pub caption_button: f32,
     /// A slider row's height, its padding included, and the strip the track runs in,
     /// under a top line a field high (`docs/gui.md`, How the rows are laid out).
     pub slider_row: f32,
@@ -533,14 +548,16 @@ pub struct Sizes {
     pub setting_switch_width: f32,
     pub setting_switch_height: f32,
     pub setting_switch_knob: f32,
-    /// The cursors' well's track, a face and a chevron filling it but for `spacing.xxs`
-    /// above and below (`docs/cursors.md`, The well).
+    /// The cursors' well's track, each face and chevron `cursor_face_height` high in it
+    /// (`docs/cursors.md`, The well).
     pub cursor_well: f32,
     /// A face's width beside its chevron, and a chevron's, right against it.
     pub cursor_face: f32,
     pub cursor_chevron: f32,
     /// The width of a face with no chevron: a group of one with no settings.
     pub cursor_face_alone: f32,
+    /// A face's height and its chevron's, centred in the track.
+    pub cursor_face_height: f32,
     /// The Tools panel's usual width; a theme file may still name it `side_panel`
     /// ([`OLD_SIZES`]).
     #[serde(alias = "side_panel")]

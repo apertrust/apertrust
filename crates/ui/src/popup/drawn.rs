@@ -910,14 +910,14 @@ impl Layout {
     }
 }
 
-/// How tall a line of an item is: a row, and with a second line under its words
-/// ([`Item::detail`](crate::popup::Item::detail())) the small text's height more.
+/// How tall a line of an item is: the theme's `menu_line`, and with a second line under its
+/// words ([`Item::detail`](crate::popup::Item::detail())) the small text's height more.
 fn line_height(ctx: &Context, t: &Theme, entry: &Entry) -> f32 {
     match entry {
         Entry::Item(item) if item.detail.is_some() => {
-            t.sizes.row + ctx.fonts_mut(|f| f.row_height(&key_font(t)))
+            t.sizes.menu_line + ctx.fonts_mut(|f| f.row_height(&key_font(t)))
         }
-        _ => t.sizes.row,
+        _ => t.sizes.menu_line,
     }
 }
 
@@ -970,7 +970,7 @@ impl Line<'_> {
         if let Entry::Heading(text) = self.entry {
             // A line high, so a dropdown's height stays its lines'; its words at the line's
             // start in the caption's size and `text_secondary`, as the mock's choices' names.
-            let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.row));
+            let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
             let painter = ui.painter();
             let galley =
                 painter.layout_no_wrap(text.clone(), heading_font(t), t.colors.text_secondary);
@@ -999,7 +999,7 @@ impl Line<'_> {
             _ => (false, None),
         };
         // The words' row, at the line's top; a second line under them in the rest.
-        let words_row = Rect::from_min_size(rect.min, vec2(rect.width(), t.sizes.row));
+        let words_row = Rect::from_min_size(rect.min, vec2(rect.width(), t.sizes.menu_line));
         let (shown, access_key) = shown(self.entry, self.top);
         if ui.is_rect_visible(rect) {
             let painter = ui.painter();

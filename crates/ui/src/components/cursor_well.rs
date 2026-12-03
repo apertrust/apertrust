@@ -349,8 +349,9 @@ impl<'a> CursorWell<'a> {
         let words = translator(&ctx);
         let size = vec2(self.width(ui), t.sizes.cursor_well);
         let (track, well) = ui.allocate_exact_size(size, Sense::hover());
-        // A face's and a chevron's height: the track's but for its padding.
-        let height = t.sizes.cursor_well - 2.0 * t.spacing.xxs;
+        // A face's and a chevron's height, centred in the track.
+        let height = t.sizes.cursor_face_height;
+        let top = track.center().y - height / 2.0;
         let live = self.disabled.is_none() && ui.is_enabled();
         let name = words.text("cursor-well");
         well.widget_info(|| WidgetInfo::labeled(Role::RadioGroup, live, &name));
@@ -370,7 +371,6 @@ impl<'a> CursorWell<'a> {
         let mut x = track.left() + t.spacing.xs;
         for (g, group) in self.groups.iter().enumerate() {
             let (face, chevron) = group.widths(&t);
-            let top = track.top() + t.spacing.xxs;
             let ready = group
                 .cursors
                 .get(group.active)

@@ -30,8 +30,8 @@ use egui::{
 };
 
 use super::{
-    ACTION, ACTION_ICON, ACTION_STROKE, BUTTON, Drawn, LABEL_GAP, LABEL_TOP, Labelled, SaveSlot,
-    SaveState, Toolbar, ToolbarAction, ToolbarEntry, action_icon, between,
+    ACTION, ACTION_STROKE, Drawn, LABEL_GAP, Labelled, SaveSlot, SaveState, Toolbar, ToolbarAction,
+    ToolbarEntry, action_icon, between, label_square,
 };
 use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
 use crate::{Icon, theme, tr};
@@ -255,7 +255,7 @@ pub(super) fn show(
     let done_word = tr(&ctx, "action-toolbar-done");
     let done_width = Button::new(&done_word).primary(true).natural_width(ui);
     let done_right = match toolbar.caption_buttons {
-        Some(style) => bar.max.x - style.width() - DONE_GAP,
+        Some(style) => bar.max.x - style.width(&t) - DONE_GAP,
         None => bar.max.x - DONE_END,
     };
     let done_rect = Rect::from_center_size(
@@ -284,8 +284,8 @@ pub(super) fn show(
     // » as a face where the panel at rest has it, before Done.
     let more_rect = more.then(|| {
         let rect = Rect::from_center_size(
-            pos2(end - BUTTON / 2.0, bar.center().y),
-            Vec2::splat(BUTTON),
+            pos2(end - t.sizes.toolbar_button / 2.0, bar.center().y),
+            Vec2::splat(t.sizes.toolbar_button),
         );
         let icon = Icon::ToolbarMore;
         let square = Rect::from_center_size(rect.center(), Vec2::splat(icon.size()));
@@ -297,10 +297,10 @@ pub(super) fn show(
     // The menu button, at the start, as at rest, with no plate: no entry, taking no click.
     let mut start = inner.min.x;
     let menu_rect = toolbar.menu.then(|| {
-        let width = toolbar.menu_style.width();
+        let width = toolbar.menu_style.width(&t);
         let rect = Rect::from_min_size(
-            pos2(start, bar.center().y - BUTTON / 2.0),
-            vec2(width, BUTTON),
+            pos2(start, bar.center().y - t.sizes.toolbar_button / 2.0),
+            vec2(width, t.sizes.toolbar_button),
         );
         paint_menu_button(ui, toolbar.menu_style, rect, &t);
         // A group's gap after it, as at rest.
@@ -311,7 +311,9 @@ pub(super) fn show(
 
     // Each entry's width at rest, nothing folded, a fixed space always drawn, and a flexible
     // space's share of what is left, at least 40 points.
-    let well_width = well.as_ref().map_or(BUTTON, |well| well.width(ui));
+    let well_width = well
+        .as_ref()
+        .map_or(t.sizes.toolbar_button, |well| well.width(ui));
     let drawn: Vec<Drawn> = (toolbar.entries.iter())
         .map(|entry| match entry {
             ToolbarEntry::Button(button) => Drawn::Button(button),
@@ -328,7 +330,7 @@ pub(super) fn show(
         Drawn::Space => t.spacing.xl,
         Drawn::Cursors => well_width,
         Drawn::Save => saving.width(false),
-        Drawn::Jobs | Drawn::More | Drawn::Menu => BUTTON,
+        Drawn::Jobs | Drawn::More | Drawn::Menu => t.sizes.toolbar_button,
         Drawn::Flexible => 0.0,
     };
     let gaps: f32 = drawn.windows(2).map(|w| between(&t, w[0], w[1])).sum();
@@ -926,13 +928,7 @@ impl Faces<'_> {
                 let icon = button.icon;
                 let size = action_icon(icon);
                 if self.labelled {
-                    let square = Rect::from_min_size(
-                        pos2(
-                            plate.center().x - ACTION_ICON / 2.0,
-                            self.bar.top() + LABEL_TOP,
-                        ),
-                        Vec2::splat(ACTION_ICON),
-                    );
+                    let square = label_square(t, self.bar, plate.center().x);
                     let rect = Rect::from_center_size(square.center(), Vec2::splat(size));
                     icon.paint_stroked(painter, rect, self.ink, ACTION_STROKE);
                     let word = Labelled::of(self.ui, button).word;
