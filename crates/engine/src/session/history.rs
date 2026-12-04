@@ -1535,6 +1535,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::ApplyEdit { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1606,6 +1607,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1680,6 +1682,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1734,6 +1737,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
         | Command::Picker(_)
@@ -1788,6 +1792,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1843,6 +1848,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1910,6 +1916,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -1963,6 +1970,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)

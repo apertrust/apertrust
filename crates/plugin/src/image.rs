@@ -255,6 +255,14 @@ pub struct ImageContext {
     /// leave out the geometries after their operation, the window the whole plan gives
     /// it; `None` where the output needs the whole stage, and outside a plan.
     pub window: Option<[u32; 4]>,
+    /// The operations of the tool whose Show on photo is on, by their ids (decision 124):
+    /// set in the viewport's plans alone, never in an export's, a thumbnail's, a still's
+    /// or the golden harness's, where darktable gives a module's pipe its focus
+    /// (`dt_iop_has_focus`). An operation it names shows what its tool's controls on the
+    /// photo need, as Rotate and perspective's margins full, the photo uncropped. Empty
+    /// where no tool's are shown.
+    #[serde(default)]
+    pub on_photo: Vec<String>,
 }
 
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
@@ -295,7 +303,14 @@ impl ImageContext {
             output_region: None,
             warp_interpolator: WarpInterpolator::Bicubic,
             window: None,
+            on_photo: Vec::new(),
         }
+    }
+
+    /// Whether the tool whose Show on photo is on runs `operation`, so that it shows what
+    /// that tool's controls on the photo need ([`ImageContext::on_photo`]).
+    pub fn shown_on_photo(&self, operation: &str) -> bool {
+        self.on_photo.iter().any(|shown| shown == operation)
     }
 
     /// The whole image at the pipe's scale that a whole-image pass covers and lays its

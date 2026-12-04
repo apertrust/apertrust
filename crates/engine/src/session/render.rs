@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 use super::Poison;
 use super::view::{bound_detail, detail_region, viewport_limits};
-use super::{Detail, Display, Engine, Event, Frame, Overview, SessionError, pickers};
+use super::{Detail, Display, Engine, Event, Frame, Overview, SessionError, on_photo, pickers};
 #[cfg(test)]
 use crate::compute::ComputeError;
 use crate::compute::Timings;
@@ -420,8 +420,10 @@ impl Engine {
             return Ok(None);
         };
         let pipe = Pipe::Viewport { width, height };
-        // The edit as shown, the tools `Hide` hides as if reset.
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        // The edit as shown, the tools `Hide` hides as if reset, planned with the tool shown
+        // on the photo (decision 124).
+        let live = on_photo::live(&open.image, &open.on_photo);
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
         let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
         for (tool, source) in bound.failed {
             if !open.viewport.failing.contains(tool) {
@@ -431,13 +433,7 @@ impl Engine {
         }
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
-        let mut plan = pipeline::plan(
-            &bound.instances,
-            &open.image,
-            open.raw.sensor,
-            pipe,
-            &limits,
-        )?;
+        let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
         let extent = plan.extent();
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
@@ -450,7 +446,7 @@ impl Engine {
         };
         let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
         let kept = open.viewport.detail.as_ref();
-        let (image, anticipate, device) = (&open.image, self.view.anticipate_move, &self.limits);
+        let (image, anticipate, device) = (&live, self.view.anticipate_move, &self.limits);
         let instances = &bound.instances;
         let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
             let Some(placed) = &placed else {
@@ -537,7 +533,7 @@ impl Engine {
         let after = pipeline::detail_instances(&bound.instances, &plan);
         let probing = probe
             .then(|| {
-                let image = &open.image;
+                let image = &live;
                 pickers::probing(
                     &mut self.pickers,
                     &plan,
@@ -649,7 +645,7 @@ impl Engine {
                 planned,
                 key,
                 instances,
-                &open.image,
+                &live,
                 &limits,
                 left,
                 ceiling,

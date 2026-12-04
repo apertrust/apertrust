@@ -393,6 +393,15 @@ pub enum Command {
     /// ([`SessionError::Hidden`]); the Colour picker's, which reads the frame shown and
     /// writes nothing, is untouched.
     Hide { tool: String, hidden: bool },
+    /// The one tool whose Show on photo is on, or none (decision 124): view state, as
+    /// [`Command::Hide`] is, never a command on the edit, which the client sends as it
+    /// changes and the session keeps across photos, as it keeps the [`Command::Scopes`]
+    /// asked. The viewport's plans alone give the tool's operations as
+    /// `ImageContext::on_photo`, never an export's, a thumbnail's or a still's; the frame
+    /// re-renders where an operation of the tool shown before or now is in the shown edit,
+    /// Rotate and perspective's then uncropped, and the values report the frame's extent. A
+    /// tool the session lacks is refused ([`EditError::UnknownTool`]).
+    OnPhoto { tool: Option<String> },
     /// Write the open photo's edit again after its last write failed, as a client's Try
     /// again does; otherwise nothing. It changes no value and leaves a gesture under way,
     /// and is reported [`Event::Saved`] or failed as any write is.
@@ -604,6 +613,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::Picker(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -700,7 +710,7 @@ impl Command {
                 .map(Command::access)
                 .fold(Access::EditOpenPhoto, Access::max),
             Command::UndoBatch { .. } => Access::Photos,
-            Command::Hide { .. } | Command::Scopes(_) => Access::Person,
+            Command::Hide { .. } | Command::OnPhoto { .. } | Command::Scopes(_) => Access::Person,
             Command::Picker(picker) => match picker {
                 PickerCommand::On {
                     picker: PickerRef::ColourPicker | PickerRef::Tool { .. },

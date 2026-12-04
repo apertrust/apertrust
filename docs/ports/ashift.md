@@ -135,7 +135,7 @@ Over 20,000 random corrections and sizes, this order with the system's `sinf`, `
 - `orthocorr`: 0 in the generic model, else the parameter; `aspect`: 1 in the generic model, else the parameter;
 - the margins: full (0, 1, 0, 1) while the module has focus (`dt_iop_has_focus`) or any margin is NaN, else the parameters.
 
-**Apertrust has no focused tool.** The margins are full while the tool's Show on photo is on (decision 124; sub-issue 14, #523), in the viewport alone: `ImageContext::on_photo` names the operations of the tool whose Show on photo is on (`docs/engine.md`, Geometry, The interface, planned), and an export always crops. The NaN check becomes a check on finite values: a margin that is not finite gives full margins.
+**Apertrust has no focused tool.** The margins are full while the tool's Show on photo is on (decision 124), in the viewport alone: `ImageContext::on_photo` names the operations of the tool whose Show on photo is on (`docs/engine.md`, Geometry, The interface), and an export always crops. The NaN check becomes a check on finite values: a margin that is not finite gives full margins.
 
 `prepare` then:
 

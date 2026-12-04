@@ -97,6 +97,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         // The setting reaches the session and the CLI later (decision 123).
         warp_interpolator: WarpInterpolator::default(),
         window: None,
+        // The session's, in the viewport's plans alone (decision 124).
+        on_photo: Vec::new(),
     }
 }
 

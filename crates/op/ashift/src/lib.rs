@@ -181,9 +181,9 @@ pub struct Committed {
 
 /// darktable's `commit_params` (`ashift.c:5590-5628`): the generic model takes a focal
 /// length of 28, no lens dependence and an aspect of 1; the margins are full where any
-/// is not finite, darktable's NaN check. darktable also shows them full while its module
-/// has focus; Apertrust's tool's Show on photo is to do so in the viewport (decision 124,
-/// sub-issue 14), so here they are always the parameters'.
+/// is not finite, darktable's NaN check. darktable also takes them full while its module
+/// has focus, which [`geometry()`] does while the tool's Show on photo is on (decision 124);
+/// here they are the parameters'.
 pub fn commit(params: &ParamValues) -> Committed {
     let margins = Margins {
         cl: params.float("cl"),
@@ -241,9 +241,14 @@ pub fn interpolator(choice: WarpInterpolator) -> Interpolator {
 }
 
 /// Its maps for `params` on `image`, none at the identity, which the planner then leaves
-/// out, as darktable's piece copies its input.
+/// out, as darktable's piece copies its input. While the tool's Show on photo is on
+/// (`ImageContext::on_photo`, the viewport's alone) the margins are full, the photo
+/// uncropped, as darktable's focused module's (`ashift.c:5609-5618`); an export crops.
 pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<AshiftGeometry> {
-    let committed = commit(params);
+    let mut committed = commit(params);
+    if image.shown_on_photo(MANIFEST.id) {
+        committed.margins = Margins::FULL;
+    }
     (!committed.is_neutral()).then(|| AshiftGeometry {
         committed,
         interpolator: interpolator(image.warp_interpolator),

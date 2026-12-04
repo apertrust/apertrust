@@ -31,6 +31,7 @@ mod import;
 mod memory;
 mod metadata;
 mod numbering;
+mod on_photo;
 mod opening;
 /// The colour pickers through the session (decision 79).
 mod pickers;

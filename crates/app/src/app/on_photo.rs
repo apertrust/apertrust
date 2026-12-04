@@ -16,16 +16,21 @@
 
 //! Show on photo as the app answers it (decision 124; `docs/gui.md`, Show on photo): a
 //! tool's header toggle, its action or ⋯'s item toggling its controls on the photo, one
-//! tool's at a time. The state is the shell's.
+//! tool's at a time, and the session told the tool shown, once per change, which it keeps
+//! across photos. The state is the shell's.
 
+use apertrust_engine::session::Command;
 use eframe::egui;
 
 use crate::App;
 
 impl App {
-    /// Toggles `tool`'s Show on photo, any other tool's then off.
+    /// Toggles `tool`'s Show on photo, any other tool's then off, and tells the session.
     pub(crate) fn show_on_photo(&mut self, tool: &'static str, ctx: &egui::Context) {
-        self.shell.toggle_on_photo(tool);
+        let shown = self.shell.toggle_on_photo(tool);
+        self.session.send(Command::OnPhoto {
+            tool: shown.map(str::to_owned),
+        });
         ctx.request_repaint();
     }
 }

@@ -120,6 +120,7 @@ mod handle;
 mod history;
 mod import;
 mod memory;
+mod on_photo;
 pub(crate) mod open;
 mod outbox;
 mod pickers;
@@ -254,6 +255,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -308,6 +310,7 @@ fn history_move(command: &Command) -> bool {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::OnPhoto { .. }
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
@@ -648,6 +651,9 @@ struct Open {
     /// The tools `Hide` hides from the live frame ([`Command::Hide`]):
     /// view state, never in the edit, gone with the photo.
     hidden: BTreeSet<&'static str>,
+    /// The operations of the tool whose Show on photo is on ([`Command::OnPhoto`]), which
+    /// the live frame's plans alone are given ([`Open::live_image`]); none where none is.
+    on_photo: Vec<String>,
     /// The raw's histogram's failure, and the stale frame it leaves (decision 87).
     histogram: render::Histogram,
 }
@@ -1309,6 +1315,11 @@ impl Engine {
                     turn.values |= changed;
                     turn.render |= changed;
                 }),
+                // View state too: the extent its values report, and the frame.
+                Command::OnPhoto { tool } => self.show_on_photo(tool.as_deref()).map(|changed| {
+                    turn.values |= changed;
+                    turn.render |= changed;
+                }),
                 Command::Picker(command) => self.picker(command, &mut events).map(|effect| {
                     turn.merge_picker(&effect);
                     // What a picker wrote, saved: a step of source Auto, as the log the
@@ -1777,6 +1788,7 @@ impl Engine {
                 | Command::ClearStyle { .. }
                 | Command::UndoBatch { .. }
                 | Command::Hide { .. }
+                | Command::OnPhoto { .. }
                 | Command::RetrySave
                 | Command::Scopes(_)
                 | Command::WarpInterpolator(_)
@@ -2011,6 +2023,7 @@ impl Engine {
             | Command::Scopes(_)
             | Command::WarpInterpolator(_)
             | Command::Hide { .. }
+            | Command::OnPhoto { .. }
             | Command::Picker(_)
             | Command::CancelJob { .. }
             | Command::RetryJob { .. }

@@ -170,6 +170,44 @@ fn neutral_is_no_geometry_and_no_pass() {
     assert!(!commit(&values).is_neutral());
 }
 
+/// While the tool's Show on photo is on (decision 124), the viewport's context naming the
+/// operation, the margins are full, the photo uncropped as darktable's focused module's;
+/// off, they crop. Margins alone are then the identity, which the planner leaves out.
+#[test]
+fn show_on_photo_takes_the_margins_full() {
+    let margins = [
+        ("cl", Value::Float(0.05)),
+        ("cr", Value::Float(0.93)),
+        ("ct", Value::Float(0.04)),
+        ("cb", Value::Float(0.97)),
+    ];
+    let rotated = params(&[margins.as_slice(), &[("rotation", Value::Float(2.0))]].concat());
+    let image = photo(0.0, 0.0);
+    let shown = ImageContext {
+        on_photo: vec![MANIFEST.id.to_owned()],
+        ..photo(0.0, 0.0)
+    };
+    let cropped = geometry(&rotated, &image).unwrap();
+    let uncropped = geometry(&rotated, &shown).unwrap();
+    assert_eq!(cropped.committed.margins, commit(&rotated).margins);
+    assert_eq!(uncropped.committed.margins, Margins::FULL);
+    let [cropped, uncropped] = [cropped, uncropped].map(|g| g.cropped_extent(SIZE).unwrap());
+    assert!(uncropped[0] > cropped[0] && uncropped[1] > cropped[1]);
+
+    let mut alone = SCHEMA.defaults();
+    for (name, value) in margins {
+        alone.set(name, value);
+    }
+    assert!(geometry(&alone, &image).is_some());
+    assert!(geometry(&alone, &shown).is_none());
+    // Another tool's operations shown leave its margins.
+    let other = ImageContext {
+        on_photo: vec!["crop".to_owned()],
+        ..photo(0.0, 0.0)
+    };
+    assert!(geometry(&alone, &other).is_some());
+}
+
 #[test]
 fn insane_data_runs_no_pass() {
     let values = params(&[("cl", Value::Float(0.5)), ("cr", Value::Float(0.5005))]);

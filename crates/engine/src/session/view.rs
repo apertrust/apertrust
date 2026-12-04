@@ -27,7 +27,8 @@ use crate::pipeline::{Limits, Plan, PlanError};
 use crate::view::{Placement, View};
 
 /// The view the session holds (decision 99): the zoom and its centre, what was last told of
-/// it, the `View` still to be answered, and the fitted frame that follows the detail.
+/// it, the `View` still to be answered, and the fitted frame that follows the detail; and
+/// the tool shown on the photo (decision 124).
 pub(super) struct State {
     /// The view as asked, normalised: one per session, kept across photos. Its centre
     /// takes the clamp to the photo it is placed on while that photo is live; an opening
@@ -63,6 +64,12 @@ pub(super) struct State {
     /// [`STALE_FRAME_RETRY`]: super::render::STALE_FRAME_RETRY
     /// [`STALE_FRAME_TRIES`]: super::render::STALE_FRAME_TRIES
     pub(super) overview_retry: Option<(u32, Instant)>,
+    /// The tool whose Show on photo is on (decision 124; [`Command::OnPhoto`]), kept across
+    /// photos as the zoom is, never in the edit; its operations are the open photo's
+    /// `Open::on_photo`.
+    ///
+    /// [`Command::OnPhoto`]: super::Command::OnPhoto
+    pub(super) on_photo: Option<&'static str>,
 }
 
 impl State {
@@ -78,6 +85,7 @@ impl State {
             asked: None,
             overview_behind: None,
             overview_retry: None,
+            on_photo: None,
         }
     }
 

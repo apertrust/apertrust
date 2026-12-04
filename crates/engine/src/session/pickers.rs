@@ -824,7 +824,9 @@ impl Engine {
             let mut edit = open.edit.clone();
             edit.unapplied.remove(id);
             edit.turn_on(found);
-            let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
+            // As the live frame plans it, with the tool shown on the photo (decision 124).
+            let live = open.live_image();
+            let bound = edit::instances(&edit, self.operations, &self.tools, &live);
             let planned = bound
                 .instances
                 .iter()
@@ -832,7 +834,7 @@ impl Engine {
             if !planned {
                 return Err(SessionError::UnknownPicker);
             }
-            turned = Some(Geometries::of(&bound.instances, &open.image)?);
+            turned = Some(Geometries::of(&bound.instances, &live)?);
             if self.pickers.probe.is_none() {
                 match pollster::block_on(Reducer::new(&self.gpu)) {
                     Ok(mut reducer) => {
@@ -1269,12 +1271,13 @@ impl Engine {
             // Nothing rendered yet: the first frame measures it.
             return;
         };
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
         let probing = probing(
             &mut self.pickers,
             pipeline.plan(),
             &bound.instances,
-            &open.image,
+            &live,
             through,
         );
         let Some(probing) = probing else {
@@ -1745,11 +1748,13 @@ impl Engine {
     }
 
     /// The maps between the open photo's coordinates and its original image's, as its
-    /// edit gives them in the live frame, the tools `Hide` hides as if reset.
+    /// edit gives them in the live frame, the tools `Hide` hides as if reset, with the tool
+    /// shown on the photo (decision 124).
     fn geometries(&self) -> Result<Geometries, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
-        Ok(Geometries::of(&bound.instances, &open.image)?)
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        Ok(Geometries::of(&bound.instances, &live)?)
     }
 }
 

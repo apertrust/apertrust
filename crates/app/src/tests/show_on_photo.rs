@@ -87,3 +87,32 @@ fn the_header_s_toggle_and_options_item_turn_show_on_photo_on_and_off() {
     harness.run();
     assert_eq!(harness.state().shell.on_photo(), None);
 }
+
+/// The app tells the session the tool shown once per change, and never as a photo opens
+/// or a frame passes: the session keeps it across photos.
+#[test]
+fn the_session_is_told_once_per_change() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state().open_photo();
+    harness.run();
+    let sent = |harness: &mut Harness<'_, Bench>| -> Vec<Command> {
+        let commands = harness.state_mut().take_commands().into_iter();
+        commands
+            .filter(|command| matches!(command, Command::OnPhoto { .. }))
+            .collect()
+    };
+    assert_eq!(sent(&mut harness), []);
+    let ashift = Some("ashift".to_owned());
+    let run = |harness: &mut Harness<'_, Bench>| {
+        let ctx = harness.ctx.clone();
+        harness.state_mut().show_on_photo("ashift", &ctx);
+        harness.run();
+    };
+    run(&mut harness);
+    assert_eq!(sent(&mut harness), [Command::OnPhoto { tool: ashift }]);
+    harness.state().open_photo_at("/photos/b.ARW");
+    harness.run();
+    assert_eq!(sent(&mut harness), []);
+    run(&mut harness);
+    assert_eq!(sent(&mut harness), [Command::OnPhoto { tool: None }]);
+}

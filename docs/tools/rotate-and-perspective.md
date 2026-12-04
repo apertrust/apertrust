@@ -8,7 +8,7 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, and its warp interpolator setting (decision 123, #525); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: Show on photo (#523), the crop area on the photo and the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525) and Show on photo (#523); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: the crop area on the photo and the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
 - Its rows are tests in `crates/tools/tests/rotate_and_perspective.rs` and beside the tool's source, `crates/tools/src/processing/rotate_and_perspective/tests.rs`: J0 to J3, J6, J7, J9 and J13 built, J10 the session's (`crates/engine/src/session/tests/values.rs`) and the panel's, J4 the golden cases' and the operation's, J5 the definition's, J8, J11 and J12 with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -63,7 +63,7 @@ The follow writes' margins are a function of the controls and the photo's size a
 
 ## Show on photo
 
-A toggle in the tool's header (decision 124; sub-issue 14, #523), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it; an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
+A toggle in the tool's header (decision 124), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it once built (#524); an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
 
 ## Sliders against darktable
 

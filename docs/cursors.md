@@ -78,7 +78,7 @@ Planned (decision 107): **every mode on the photo is a cursor.** darktable's mod
 - **Main modes and advanced ones,** as decision 104 rules for pickers: a tool's main modes are in the well; an advanced one has no face there and is reached from its button alone, the well meanwhile showing the cursor the person chose, or Select.
 - **What a mode's gesture writes** comes with its tool's port, through a pure function of the tool's, as a pick's reading is applied, one change.
 - **Rotate and perspective's Auto** is no mode but a `Compute` on the same line, finding lines and fitting its kind, with Ctrl and Shift variants; the tool has no Fit buttons, each structure cursor's Apply fitting its own direction (decision 107).
-- **Show on photo,** a tool's header toggle (decision 124, planned), decides whether the tool's controls on the photo are drawn; a Geometry cursor decides what a press does with them. How the two meet is an open question ([Open questions](#open-questions)).
+- **Show on photo,** a tool's header toggle (decision 124), decides whether the tool's controls on the photo are drawn; a Geometry cursor decides what a press does with them. How the two meet is an open question ([Open questions](#open-questions)).
 
 ## The well
 

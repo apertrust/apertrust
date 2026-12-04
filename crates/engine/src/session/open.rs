@@ -1000,6 +1000,7 @@ impl Engine {
             history,
             memories: BTreeMap::new(),
             hidden: BTreeSet::new(),
+            on_photo: self.on_photo_operations(),
             histogram: render::Histogram::default(),
         });
         // darktable's panel memory as the photo loads, then as it is first drawn.
@@ -1022,16 +1023,11 @@ impl Engine {
             return;
         };
         let start = Instant::now();
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
         let pipe = Pipe::Viewport { width, height };
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
-        let planned = pipeline::plan(
-            &bound.instances,
-            &open.image,
-            open.raw.sensor,
-            pipe,
-            &limits,
-        );
+        let planned = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits);
         let Ok(plan) = planned else {
             return;
         };
