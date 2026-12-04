@@ -26,6 +26,7 @@ pub use apertrust_op_colorbalancergb as colorbalancergb;
 pub use apertrust_op_colorequal as colorequal;
 pub use apertrust_op_colorin as colorin;
 pub use apertrust_op_colorout as colorout;
+pub use apertrust_op_crop as crop;
 pub use apertrust_op_demosaic as demosaic;
 pub use apertrust_op_exposure as exposure;
 pub use apertrust_op_filmicrgb as filmicrgb;
@@ -60,6 +61,7 @@ pub const OPERATIONS: &[&dyn Operation] = &[
     &flip::Flip,
     &exposure::Exposure,
     &toneequal::ToneEqual,
+    &crop::Crop,
     &colorin::Colorin,
     &channelmixerrgb::ChannelMixerRgb,
     &primaries::Primaries,
@@ -89,6 +91,7 @@ pub const KERNELS: &[Kernel] = &[
     flip::KERNEL,
     exposure::KERNEL,
     toneequal::KERNEL,
+    crop::KERNEL,
     colorin::KERNEL,
     channelmixerrgb::KERNEL,
     primaries::KERNEL,

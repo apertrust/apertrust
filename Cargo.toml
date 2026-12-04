@@ -47,6 +47,7 @@ apertrust-op-colorbalancergb = { path = "crates/op/colorbalancergb" }
 apertrust-op-colorequal = { path = "crates/op/colorequal" }
 apertrust-op-colorin = { path = "crates/op/colorin" }
 apertrust-op-colorout = { path = "crates/op/colorout" }
+apertrust-op-crop = { path = "crates/op/crop" }
 apertrust-op-demosaic = { path = "crates/op/demosaic" }
 apertrust-op-exposure = { path = "crates/op/exposure" }
 apertrust-op-filmicrgb = { path = "crates/op/filmicrgb" }

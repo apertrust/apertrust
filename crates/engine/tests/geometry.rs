@@ -39,6 +39,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_operations::ashift::{self, Ashift};
 use apertrust_operations::bloom::Bloom;
 use apertrust_operations::colorequal::ColorEqual;
+use apertrust_operations::crop::{self, Crop};
 use apertrust_operations::flip::{Flip, FlipGeometry};
 use apertrust_operations::soften::Soften;
 use apertrust_operations::toneequal::{self, ToneEqual};
@@ -3073,5 +3074,209 @@ fn a_picker_area_maps_through_ashift() {
     };
     for (a, b) in again.iter().zip(area) {
         assert!((a - b).abs() < 1e-3, "{again:?} against {area:?}");
+    }
+}
+
+/// Crop's parameters: the frame, left, top, right and bottom, and the aspect,
+/// `ratio_d` and `ratio_n`.
+fn crop_values(frame: [f32; 4], [ratio_d, ratio_n]: [i64; 2]) -> ParamValues {
+    let mut values = ParamValues::new();
+    for (name, value) in ["cx", "cy", "cw", "ch"].into_iter().zip(frame) {
+        values.set(name, Value::Float(value));
+    }
+    values.set("ratio_d", Value::Int(ratio_d));
+    values.set("ratio_n", Value::Int(ratio_n));
+    values
+}
+
+fn cropped(frame: [f32; 4], ratio: [i64; 2]) -> Instance<'static> {
+    Instance {
+        operation: &Crop,
+        params: crop_values(frame, ratio),
+    }
+}
+
+#[test]
+fn an_export_through_crop_is_the_window() {
+    // Through the default pipeline, whose operations after crop work pixel by pixel, an
+    // export with crop is the export without it, windowed on the CPU at darktable's
+    // window: the size `modify_roi_out` gives, from the corner `modify_roi_in` reads,
+    // `cx` and `cy`'s, which an exact aspect's alignment leaves (`docs/ports/crop.md`).
+    // Bit for bit, whole and in tiles, Bayer and X-Trans.
+    let gpu = gpu();
+    for raw in [
+        photo(),
+        Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
+    ] {
+        let plain = raw.export(&gpu, &raw.instances(), Tiling::Whole);
+        let developed = [plain.desc.width, plain.desc.height];
+        for (frame, ratio) in [
+            ([0.213, 0.087, 0.677, 0.541], [0, 0]),
+            ([0.05, 0.04, 0.9503, 0.94142], [3, 2]),
+        ] {
+            let mut instances = raw.instances();
+            instances.push(cropped(frame, ratio));
+            let [.., width, height] = apertrust_color::crop::window(
+                developed,
+                frame,
+                [ratio[0] as i32, ratio[1] as i32],
+                true,
+            );
+            let corner = [0, 1].map(|axis| (developed[axis] as f32 * frame[axis]) as u32);
+            let expected = windowed(
+                &plain.pixels,
+                developed[0],
+                [corner[0], corner[1], width, height],
+            );
+            for tiling in [Tiling::Whole, Tiling::Tiles([24, 20])] {
+                let through = raw.export(&gpu, &instances, tiling);
+                assert_eq!((through.desc.width, through.desc.height), (width, height));
+                if let Some(i) = first_difference(&through.pixels, &expected) {
+                    panic!(
+                        "{frame:?} {ratio:?}, {tiling:?}: pixel ({}, {}) is {:?}, {:?} windowed",
+                        i as u32 % width,
+                        i as u32 / width,
+                        through.pixels[i],
+                        expected[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Crop with its kernel run: a pass reading its input region at the window, as a mask's
+/// warp will (decision 34).
+struct CropKernel;
+
+impl Operation for CropKernel {
+    fn manifest(&self) -> &'static Manifest {
+        Crop.manifest()
+    }
+
+    fn schema(&self) -> &'static Schema {
+        Crop.schema()
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        Crop.kernel()
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let mut prepared = Crop.prepare(params, image, input)?;
+        let [x, y, ..] = image.output_region.expect("a geometry's output region");
+        let corner = [input.origin[0] - x, input.origin[1] - y];
+        prepared.passes = vec![crop::kernel_pass(input, corner)];
+        Ok(prepared)
+    }
+
+    fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        Crop.geometry(params, image)
+    }
+}
+
+#[test]
+fn crops_kernel_is_its_backward_map() {
+    // The kernel dispatched in place of the translation gives the translation's image, bit
+    // for bit, in an export whole and in tiles and in the viewport at a half.
+    let gpu = gpu();
+    let size = [64, 44];
+    let image = ImageContext::full(size[0], size[1]);
+    let source = scene(size);
+    let upload = || GpuImage::upload(&gpu, size[0], size[1], &source).unwrap();
+    for (frame, ratio) in [
+        ([0.1, 0.2, 0.75, 0.9], [0, 0]),
+        ([0.3, 0.0, 1.0, 0.6], [3, 2]),
+    ] {
+        let params = crop_values(frame, ratio);
+        let with = |operation: &'static dyn Operation| {
+            [Instance {
+                operation,
+                params: params.clone(),
+            }]
+        };
+        for tiling in [Tiling::Whole, Tiling::Tiles([24, 20])] {
+            let exported = |instances: &[Instance]| {
+                pollster::block_on(export(&gpu, instances, &image, upload(), tiling))
+                    .unwrap()
+                    .pixels
+            };
+            let (kernel, translation) = (exported(&with(&CropKernel)), exported(&with(&Crop)));
+            assert_eq!(
+                first_difference(&kernel, &translation),
+                None,
+                "{frame:?} {tiling:?}"
+            );
+        }
+        let pipe = Pipe::Viewport {
+            width: 20,
+            height: 20,
+        };
+        let frame_of = |instances: &[Instance]| {
+            let plan = pipeline::plan(instances, &image, upload().desc(), pipe, &Limits::of(&gpu))
+                .unwrap();
+            let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, upload())).unwrap();
+            pipeline.render(&gpu).unwrap();
+            pipeline.output().download(&gpu).unwrap()
+        };
+        let (kernel, translation) = (frame_of(&with(&CropKernel)), frame_of(&with(&Crop)));
+        assert_eq!(
+            first_difference(&kernel, &translation),
+            None,
+            "{frame:?} in the viewport"
+        );
+    }
+}
+
+#[test]
+fn the_viewport_of_a_cropped_photo_is_its_export_downscaled() {
+    // An 80 by 60 photo cropped at (8, 12) to 40 by 36, freehand, so its window is the
+    // export's, and fitted to half its size, so the downscale's footprints are 2 by 2. Up
+    // to exposure, which is affine, as in the turned photo's test.
+    let gpu = gpu();
+    let raw = Raw::bayer((90, 70), [2, 2, 86, 66], [5, 4, 80, 60]);
+    let mut instances: Vec<Instance> = raw
+        .instances()
+        .into_iter()
+        .filter(|i| i.operation.manifest().slot.order <= 21.0)
+        .collect();
+    instances.push(cropped([0.1, 0.2, 0.6, 0.8], [0, 0]));
+    let exported = raw.export(&gpu, &instances, Tiling::Whole);
+    assert_eq!((exported.desc.width, exported.desc.height), (40, 36));
+    let expected = downscale(&exported.pixels, [40, 36], [20, 18]);
+    let pipe = Pipe::Viewport {
+        width: 20,
+        height: 18,
+    };
+    let plan = pipeline::plan(
+        &instances,
+        &raw.image(),
+        raw.sensor(),
+        pipe,
+        &Limits::of(&gpu),
+    )
+    .unwrap();
+    // The downscale makes the window alone, with no copy after it.
+    assert!(plan.operations.iter().all(|op| op.id != "region"));
+    assert_eq!(op(&plan, "downscale").output_desc.region(), [4, 6, 20, 18]);
+    let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, raw.upload(&gpu))).unwrap();
+    pipeline.render(&gpu).unwrap();
+    let frame = pipeline.output().download(&gpu).unwrap();
+    assert_eq!(frame.len(), 20 * 18);
+    for (i, (a, b)) in frame.iter().zip(&expected).enumerate() {
+        for c in 0..4 {
+            let tolerance = 1e-6 * a[c].abs().max(b[c].abs()).max(1.0);
+            assert!(
+                (a[c] - b[c]).abs() <= tolerance,
+                "pixel ({}, {}): {a:?} in the viewport, {b:?} downscaled",
+                i % 20,
+                i / 20
+            );
+        }
     }
 }

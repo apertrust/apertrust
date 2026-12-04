@@ -32,8 +32,9 @@
 //! lens correction's is to, and the engine's resample takes lanczos's taps from, the tone
 //! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
 //! tool's band graph share, AgX's tone curve (`agx_curve`), which its operation's
-//! setup uses and its tool's pickers are to, and rotate and perspective's homography
-//! (`perspective`), which its operation and its tool share (decision 125).
+//! setup uses and its tool's pickers are to, rotate and perspective's homography
+//! (`perspective`), which its operation and its tool share (decision 125), and crop's
+//! window (`crop`), which its operation and its tool share.
 
 #![allow(
     clippy::excessive_precision,
@@ -47,6 +48,7 @@ pub mod agx_curve;
 pub mod bilinear;
 pub mod box_filter;
 pub mod colour_equalizer;
+pub mod crop;
 pub mod curve;
 mod dng;
 pub mod gaussian;
