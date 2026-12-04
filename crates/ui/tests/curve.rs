@@ -19,7 +19,7 @@
 
 use apertrust_ui::components::{Axis, Curve, CurveAction};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Locale, Theme};
+use apertrust_ui::{Builtin, Locale, Mode, Theme};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -747,6 +747,48 @@ fn points_tell_screen_readers_where_they_are() {
     let harness = tone_in(&points, Locale::Uk, Builtin::Dark, |_| {});
     harness.get_by_role_and_label(Role::ListBoxOption, "Точка 2: вхід 42,5%, вихід 51%");
     harness.get_by_role_and_label(Role::Slider, "Tone curve: точка чорного");
+}
+
+/// The strip under the plot grows with the marker, a point over it and two under it: 14
+/// points for Standard's 11-point square, 21 for Touch mode's 18-point one. The handles are
+/// painted inside it.
+#[test]
+fn the_handle_strip_holds_the_marker_in_each_mode() {
+    for (mode, strip) in [(Mode::Standard, 14.0), (Mode::Touch, 21.0)] {
+        let mut harness = harness()
+            .with_size(vec2(320.0, 360.0))
+            .with_context_setup(move |ctx| {
+                apertrust_ui::install(ctx, Theme::default());
+                apertrust_ui::set_mode(ctx, mode);
+            })
+            .build_ui_state(
+                |ui, allocated: &mut Rect| {
+                    let curve = Curve::new("Tone curve", &IDENTITY).levels(0.1, 0.9);
+                    *allocated = ui.scope(|ui| curve.show(ui)).response.rect;
+                },
+                Rect::NOTHING,
+            );
+        harness.run();
+        let allocated = *harness.state();
+        assert_eq!(allocated.height(), allocated.width() + strip, "{mode:?}");
+        let plot = harness
+            .get_by_role_and_label(Role::ListBox, "Tone curve")
+            .rect();
+        let strip = Rect::from_x_y_ranges(allocated.x_range(), plot.bottom()..=allocated.bottom());
+        // Whatever is painted under the plot is a handle, and lies in the strip.
+        let mut handles = 0;
+        for clipped in &harness.output().shapes {
+            let bounds = clipped.shape.visual_bounding_rect();
+            if bounds.center().y > plot.bottom() {
+                assert!(
+                    strip.contains_rect(bounds),
+                    "{mode:?}: {bounds:?} in {strip:?}"
+                );
+                handles += 1;
+            }
+        }
+        assert_eq!(handles, 2, "{mode:?}");
+    }
 }
 
 /// A curve whose handles are its own ends, (black, 0) and (white, 1), with `points`

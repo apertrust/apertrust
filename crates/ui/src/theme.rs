@@ -541,6 +541,18 @@ pub struct Sizes {
     /// dropdown row's box can be.
     pub marker_column: f32,
     pub value_column: f32,
+    /// The slider's marker, the handle on its track and a curve's
+    /// ([`Marker`](crate::components::Marker)), each shape before its outline: the
+    /// triangle `marker_triangle_width` × `marker_triangle_height`, the circle
+    /// `marker_circle` across, and the square `marker_square_width` ×
+    /// `marker_square_height`, its corners rounded `marker_square_radius`. Not the kept
+    /// marker beside the label, in `marker_column`.
+    pub marker_triangle_width: f32,
+    pub marker_triangle_height: f32,
+    pub marker_circle: f32,
+    pub marker_square_width: f32,
+    pub marker_square_height: f32,
+    pub marker_square_radius: f32,
     /// A switch's track, `switch_width` by `switch_height`, fully rounded, and its round
     /// knob, `switch_knob` across, centred in the end it sits at.
     pub switch_width: f32,

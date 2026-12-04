@@ -48,9 +48,9 @@ use egui_kittest::Harness;
 use std::collections::BTreeMap;
 
 /// The point `at` of the way along a slider's `track`, as the marker travels it: short of
-/// each end by the marker's stop (decision 75).
+/// each end by the marker's stop in Standard's sizes (decision 75).
 pub(crate) fn along(track: egui::Rect, at: f32) -> egui::Pos2 {
-    let travel = Marker::default().travel(track.x_range());
+    let travel = Marker::default().travel(track.x_range(), &Theme::default().sizes);
     pos2(travel.min + travel.span() * at, track.center().y)
 }
 

@@ -60,7 +60,7 @@ fn travel(harness: &Harness<'_, f64>) -> Rangef {
     let track = harness
         .get_by_role_and_label(Role::Slider, "Focal length")
         .rect();
-    Marker::Circle.travel(track.x_range())
+    Marker::Circle.travel(track.x_range(), &apertrust_ui::theme(&harness.ctx).sizes)
 }
 
 /// The point `place` of the way along the marker's travel, on the track.

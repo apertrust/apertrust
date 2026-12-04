@@ -25,6 +25,14 @@ tools_panel_least = 360.0
 section_header = 48.0
 section_slot = 44.0
 slider_row = 64.0
+# A slider's marker, each shape grown in its proportions to 18 high, the most that stays
+# within the row centred on its track with its outline: 10 points under it.
+marker_triangle_width = 21.0
+marker_triangle_height = 18.0
+marker_circle = 18.0
+marker_square_width = 16.0
+marker_square_height = 18.0
+marker_square_radius = 4.0
 panel_line = 48.0
 switch_width = 40.0
 switch_height = 24.0
