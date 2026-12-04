@@ -289,9 +289,55 @@ pub(super) struct AtSize {
     pub(super) pending: bool,
     /// Where it resamples: before the instance of the plan at this index, or at the end.
     pub(super) place: usize,
-    /// The resample's plans across and down, the whole output's; `None` at a scale of 1,
-    /// where darktable copies the output's part of the image (`copymode`).
-    pub(super) plans: Option<[AxisPlan; 2]>,
+    /// The resample's plans across and down, of the region the untiled plan resamples;
+    /// `None` at a scale of 1, where darktable copies the output's part of the image
+    /// (`copymode`).
+    pub(super) plans: Option<[AxisAt; 2]>,
+}
+
+/// One axis of the export's resample of the region of its stage the untiled plan makes,
+/// as darktable resamples a region of interest (`dt_interpolation_resample_roi`): its
+/// plan from the region's first pixel at the export's scale, `output`, and from the
+/// input pixel at full resolution its input starts at, `input`, the region's start over
+/// the scale truncated, as darktable's demosaic and finalscale take it back
+/// (`modify_roi_in`). The whole stage's, from 0, without geometry.
+#[derive(Debug, Clone)]
+pub(super) struct AxisAt {
+    pub(super) plan: AxisPlan,
+    pub(super) output: u32,
+    pub(super) input: u32,
+}
+
+impl AxisAt {
+    /// The plan of `length` pixels at the export's scale from `start` on, in a stage
+    /// `image` pixels long at full resolution: its input from `start / scale`, truncated,
+    /// as long as darktable's pipe gives it ([`input_length`]), within the stage.
+    pub(super) fn new(start: u32, length: u32, resample: &Resample, image: u32) -> Self {
+        let input = ((start as f32 / resample.scale) as u32).min(image - 1);
+        let span =
+            input_length(length, resample.scale, image, resample.finalscale).min(image - input);
+        Self {
+            plan: AxisPlan::new(span, length, resample.scale),
+            output: start,
+            input,
+        }
+    }
+
+    /// The input pixels at full resolution the output pixels `range` of the stage at the
+    /// export's scale read.
+    pub(super) fn input_span(&self, range: Range<u32>) -> Range<u32> {
+        let span = (self.plan).input_span(range.start - self.output..range.end - self.output);
+        span.start + self.input..span.end + self.input
+    }
+
+    /// The plan of the output pixels `range` of the stage alone, each tap's input pixel
+    /// counted from `base`, at or after the plan's input, in the stage at full resolution.
+    fn slice(&self, range: Range<u32>, base: u32) -> AxisPlan {
+        (self.plan).slice(
+            range.start - self.output..range.end - self.output,
+            base - self.input,
+        )
+    }
 }
 
 impl AtSize {
@@ -324,9 +370,7 @@ impl AtSize {
         let plans = (!past && resample.scale != 1.0).then(|| {
             [0, 1].map(|axis| {
                 let output = resample.output[axis];
-                let length = input_length(output, resample.scale, stage[axis], resample.finalscale)
-                    .min(stage[axis]);
-                AxisPlan::new(length, output, resample.scale)
+                AxisAt::new(0, output, &resample, stage[axis])
             })
         });
         Ok(Some(Self {
@@ -577,6 +621,7 @@ impl Builder {
         )?;
         let planned = self.plan.operations.last_mut().expect("just pushed");
         planned.tiles_whole_image_passes = operation.tiles_whole_image_passes(&params);
+        planned.window = context.window;
         planned.full_resolution = full_resolution.map(|full| full.buffer);
         if let (Some(full), Some(whole)) = (full_resolution, &mut planned.whole_image) {
             whole.full_resolution = full_resolution_part(
@@ -865,6 +910,7 @@ impl Builder {
             tiles_whole_image_passes: false,
             whole_image,
             full_resolution: None,
+            window: None,
         });
         (self.current, self.current_desc, self.key) = (output, output_desc, key);
         if let Some(place) = &mut self.slot {
@@ -1099,7 +1145,7 @@ impl Builder {
         } else {
             (6.0 / resample.scale).ceil() as usize + 1
         };
-        let tables = |plan: AxisPlan, range: Range<u32>, base: u32| {
+        let tables = |plan: AxisAt, range: Range<u32>, base: u32| {
             let pixels = range.len();
             let mut slice = plan.slice(range, base);
             slice.index.resize(pixels * most, 0);

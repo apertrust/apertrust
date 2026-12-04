@@ -526,44 +526,6 @@ fn a_tile_finds_its_region_in_an_input_that_starts_inside_its_stage() {
     assert_eq!(plan.operations[1].output_desc.region(), [20, 12, 10, 16]);
 }
 
-#[test]
-fn an_export_at_a_size_with_an_operation_that_moves_pixels_is_refused() {
-    // How each stage's size at the export's scale rounds through a geometry is still open
-    // (docs/ports/finalscale.md, Open questions).
-    let resample = pipeline::Resample {
-        output: [30, 20],
-        scale: 0.5,
-        finalscale: true,
-    };
-    let image = ImageContext::full(60, 40);
-    for pipe in [
-        Pipe::Resampled(resample),
-        Pipe::Tile {
-            region: [0, 0, 10, 10],
-            resample: Some(resample),
-        },
-    ] {
-        let planned = pipeline::plan(
-            &[instance(&Turn)],
-            &image,
-            ImageDesc::rgba(60, 40),
-            pipe,
-            &Limits::NONE,
-        );
-        assert!(
-            matches!(
-                planned,
-                Err(PlanError::Geometry {
-                    operation: "turn",
-                    ..
-                })
-            ),
-            "{pipe:?}: {:?}",
-            planned.err()
-        );
-    }
-}
-
 /// An RGBA image whose every pixel tells where it came from.
 fn coordinates(width: u32, height: u32) -> Vec<[f32; 4]> {
     (0..height)
@@ -1243,7 +1205,7 @@ fn an_export_at_a_size_resamples_a_turned_photo() {
 fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
     // Haze removal (camera RGB 14) builds its estimate in a first round of tiles of its
     // own stage, the photo before orientation (16) turns it: a turned raw's tiled export,
-    // at full size and at a size, is its whole export, bit for bit.
+    // at full size and at half without high quality, is its whole export, bit for bit.
     use apertrust_operations::hazeremoval::{self, HazeRemoval};
     let gpu = gpu();
     let raw = photo();
@@ -1265,18 +1227,30 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
             let (a, b) = (a.operation.manifest(), b.operation.manifest());
             a.slot.pipeline_order(&b.slot)
         });
-        let half = [width / 2, height / 2];
-        let output = if bits & 4 != 0 {
-            [half[1], half[0]]
-        } else {
-            half
+        let at = |scale: f64| {
+            let size = [width, height].map(|side| (scale * f64::from(side)).floor() as u32);
+            if bits & 4 != 0 {
+                [size[1], size[0]]
+            } else {
+                size
+            }
         };
+        // With high quality at a third, finalscale reads a row or a column short of the
+        // turned image, which haze removal before the turn still covers whole: it plans,
+        // whole and tiled. Its tiles are not yet the whole export there, a turn or none:
+        // haze removal's first round at full resolution before finalscale differs from
+        // its whole-image estimate when finalscale reads a row short (#1139).
         for resample in [
             None,
             Some(pipeline::Resample {
-                output,
+                output: at(0.5),
                 scale: 0.5,
                 finalscale: false,
+            }),
+            Some(pipeline::Resample {
+                output: at(1.0 / 3.0),
+                scale: (1.0f64 / 3.0) as f32,
+                finalscale: true,
             }),
         ] {
             let exported = |tiling| {
@@ -1294,6 +1268,9 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
             for tiles in [[24, 20], [37, 29]] {
                 let tiled = exported(Tiling::Tiles(tiles));
                 assert_eq!(tiled.rounds, 2);
+                if resample.is_some_and(|resample| resample.finalscale) {
+                    continue;
+                }
                 let difference = first_difference(&tiled.pixels, &whole.pixels);
                 assert_eq!(difference, None, "{bits}, {resample:?}, tiles of {tiles:?}");
             }
@@ -2538,6 +2515,20 @@ fn with_ashift(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'static>> 
     instances
 }
 
+/// `instances` with rotate and perspective at [`ashift_values`] but margins that keep the
+/// photo's middle, so the warp reads only part of its stage.
+fn with_ashift_middle(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'static>> {
+    let mut middle = ashift_values();
+    for (name, value) in [("cl", 0.25), ("cr", 0.75), ("ct", 0.25), ("cb", 0.75)] {
+        middle.set(name, Value::Float(value));
+    }
+    instances.push(Instance {
+        operation: &Ashift,
+        params: middle,
+    });
+    instances
+}
+
 #[test]
 fn a_tiled_ashift_export_equals_the_untiled_one() {
     // Bayer and X-Trans, tiles off the workgroup's 16-pixel grid and one as tall as the
@@ -2616,6 +2607,241 @@ fn a_window_wholly_off_the_warped_photo_is_the_exports_corner() {
     assert_eq!(first_difference(&off.pixels, &expected), None);
     let first = expected[0];
     assert!(expected.iter().all(|p| *p == first), "{expected:?}");
+}
+
+#[test]
+fn an_export_at_a_size_through_ashift_plans_and_tiles_as_it_runs_whole() {
+    // Rotate and perspective at an export's size, as darktable's export runs it (decision
+    // 16): without high quality at the export's scale, after the resample in the stage it
+    // reads; with it, or above 1, at full resolution before finalscale's place. Bayer and
+    // X-Trans, the photo as it is and turned by orientation after the warp: each tiled
+    // export is the whole one, bit for bit.
+    let gpu = gpu();
+    for raw in [
+        photo(),
+        Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
+    ] {
+        let image = raw.image();
+        for instances in [
+            with_ashift(raw.instances()),
+            with_ashift(oriented(&raw, 6)),
+            with_ashift_middle(raw.instances()),
+        ] {
+            let extent = pipeline::plan(
+                &instances,
+                &image,
+                raw.sensor(),
+                Pipe::Export,
+                &Limits::NONE,
+            )
+            .unwrap()
+            .extent();
+            for (scale, finalscale) in [
+                (0.5, false),
+                (0.5, true),
+                (1.0 / 3.0, false),
+                (1.0 / 3.0, true),
+                (2.0, true),
+            ] {
+                let resample = pipeline::Resample {
+                    output: extent.map(|side| (scale * f64::from(side)).floor() as u32),
+                    scale: scale as f32,
+                    finalscale,
+                };
+                let plan = pipeline::plan(
+                    &instances,
+                    &image,
+                    raw.sensor(),
+                    Pipe::Resampled(resample),
+                    &Limits::NONE,
+                )
+                .unwrap();
+                let at = |id| plan.operations.iter().position(|op| op.id == id).unwrap();
+                let warped = at("ashift");
+                assert_eq!(
+                    at("resample") < warped,
+                    !finalscale,
+                    "{scale}, {finalscale}"
+                );
+                // The stage it reads at its scale is that stage's `Extent::scaled`.
+                let read = plan.operations[warped - 1].output_desc;
+                let warp_scale = if finalscale { 1.0 } else { scale };
+                assert_eq!(
+                    read.scaled_extent,
+                    read.extent
+                        .map(|side| (warp_scale * f64::from(side)).round() as u32),
+                    "{scale}, {finalscale}: the warp's input stage at its scale"
+                );
+                // Untiled, it reads its bounds, what the output or, at finalscale's
+                // place, the resample after it asks (decision 25): its uniforms' last
+                // words before the tangents.
+                let words: Vec<u32> = plan.operations[warped].passes[0]
+                    .params
+                    .chunks(4)
+                    .map(|word| u32::from_le_bytes(word.try_into().unwrap()))
+                    .collect();
+                let bounds: [u32; 4] = words[24..28].try_into().unwrap();
+                assert_eq!(bounds, read.region(), "{scale}, {finalscale}: the bounds");
+                // Without high quality the resample makes those bounds from their own
+                // corner, its input from their start over the scale, truncated, as
+                // darktable's demosaic takes its region back (`modify_roi_in`).
+                if !finalscale {
+                    let resampled = plan.operations[at("resample") - 1].output_desc;
+                    let [x, y, ..] = bounds.map(|side| (side as f32 / resample.scale) as u32);
+                    assert_eq!(resampled.origin, [x, y], "{scale}: the resample's input");
+                }
+                let exported = |tiling| {
+                    pollster::block_on(export_at(
+                        &gpu,
+                        &instances,
+                        &image,
+                        raw.upload(&gpu),
+                        tiling,
+                        Some(resample),
+                    ))
+                    .unwrap()
+                };
+                let whole = exported(Tiling::Whole);
+                assert_eq!([whole.desc.width, whole.desc.height], resample.output);
+                // Halves and thirds of the output, off the workgroup's grid.
+                let [w, h] = resample.output;
+                for tiles in [
+                    [w.div_ceil(2), h.div_ceil(2)],
+                    [w.div_ceil(3), h.div_ceil(3)],
+                ] {
+                    let tiled = exported(Tiling::Tiles(tiles));
+                    assert!(tiled.tiles > 1, "{tiles:?}");
+                    assert_eq!(
+                        first_difference(&tiled.pixels, &whole.pixels),
+                        None,
+                        "{:?} at {scale}, finalscale {finalscale}, tiles of {tiles:?}",
+                        raw.declared
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn haze_removal_before_a_cropping_ashift_tiles_at_a_size_as_it_runs_whole() {
+    // Haze removal's whole-image passes cover the part of its stage rotate and
+    // perspective's margins need, the window (decision 16): at full size, and at a size,
+    // without high quality before the resample, the window what the resample reads of the
+    // warp's bounds, and with it before the warp at full resolution. Each tiled export is
+    // the whole one, bit for bit.
+    use apertrust_operations::hazeremoval::{self, HazeRemoval};
+    let gpu = gpu();
+    let raw = photo();
+    let image = raw.image();
+    let mut instances = with_ashift_middle(raw.instances());
+    instances.push(Instance {
+        operation: &HazeRemoval,
+        params: hazeremoval::values(&hazeremoval::Settings {
+            strength: 0.6,
+            distance: 0.5,
+        }),
+    });
+    let extent = pipeline::extent(&instances, &image).unwrap();
+    let at = |scale: f64, finalscale| pipeline::Resample {
+        output: extent.map(|side| (scale * f64::from(side)).floor() as u32),
+        scale: scale as f32,
+        finalscale,
+    };
+    for resample in [
+        None,
+        Some(at(0.5, false)),
+        Some(at(1.0 / 3.0, false)),
+        Some(at(0.5, true)),
+    ] {
+        let pipe = resample.map_or(Pipe::Export, Pipe::Resampled);
+        let plan = pipeline::plan(&instances, &image, raw.sensor(), pipe, &Limits::NONE).unwrap();
+        // It makes only part of its stage at full resolution, what the next operation
+        // reads untiled, and is told that part as its window.
+        let haze = op(&plan, "hazeremoval");
+        let region = haze.output_desc.region();
+        assert_ne!(
+            region,
+            [0, 0, haze.extent[0], haze.extent[1]],
+            "{resample:?}"
+        );
+        assert_eq!(haze.window, Some(region), "{resample:?}");
+        let exported = |tiling| {
+            pollster::block_on(export_at(
+                &gpu,
+                &instances,
+                &image,
+                raw.upload(&gpu),
+                tiling,
+                resample,
+            ))
+            .unwrap()
+        };
+        let whole = exported(Tiling::Whole);
+        let [w, h] = [whole.desc.width, whole.desc.height];
+        for tiles in [
+            [w.div_ceil(2), h.div_ceil(2)],
+            [w.div_ceil(3), h.div_ceil(3)],
+        ] {
+            let tiled = exported(Tiling::Tiles(tiles));
+            assert_eq!(tiled.rounds, 2, "{resample:?}");
+            let difference = first_difference(&tiled.pixels, &whole.pixels);
+            assert_eq!(difference, None, "{resample:?}, tiles of {tiles:?}");
+        }
+    }
+}
+
+#[test]
+fn the_size_at_a_size_is_the_exports() {
+    // The output's size at a size through rotate and perspective is darktable's double
+    // floor of the extent its margins crop, which the export makes, with and without
+    // high quality.
+    use apertrust_engine::export_job;
+    use apertrust_export::size::Request;
+    use apertrust_export::{Format, png};
+    let gpu = gpu();
+    let raw = photo();
+    let image = raw.image();
+    let instances = with_ashift(raw.instances());
+    let params = Ashift.schema().resolve(&ashift_values()).unwrap();
+    let cropped = ashift::geometry(&params, &image)
+        .unwrap()
+        .extent([image.width, image.height]);
+    assert!(cropped[0] < image.width && cropped[1] < image.height);
+    let scale = (40.0 / f64::from(cropped[0])).min(40.0 / f64::from(cropped[1]));
+    let expected = cropped.map(|side| (scale * f64::from(side)).floor() as u32);
+    let format = Format::Png(png::Options::default());
+    for high_quality in [false, true] {
+        let request = Request {
+            width: 40,
+            height: 40,
+            high_quality,
+            ..Request::default()
+        };
+        let (resample, extent) = export_job::size(
+            &request,
+            &format,
+            &instances,
+            &image,
+            raw.sensor(),
+            &Limits::NONE,
+        )
+        .unwrap();
+        assert_eq!(extent, cropped);
+        let resample = resample.expect("a size");
+        assert_eq!(resample.output, expected, "{high_quality}");
+        assert_eq!(resample.finalscale, high_quality);
+        let exported = pollster::block_on(export_at(
+            &gpu,
+            &instances,
+            &image,
+            raw.upload(&gpu),
+            Tiling::Whole,
+            Some(resample),
+        ))
+        .unwrap();
+        assert_eq!([exported.desc.width, exported.desc.height], expected);
+    }
 }
 
 #[test]
