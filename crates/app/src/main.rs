@@ -1519,11 +1519,7 @@ impl App {
     /// What the actions' availability depends on, for the keys and the menus: the shell's,
     /// with the open dialog and the host's dialog ([`with_dialogs`]).
     fn state(&self, ctx: &egui::Context) -> State {
-        let state = with_dialogs(
-            self.shell_state(ctx),
-            self.asking_modal(),
-            self.dialogs.shown(),
-        );
+        let state = self.state_with(ctx, self.dialogs.shown());
         if self.start.shown {
             in_start(state)
         } else {
@@ -1539,7 +1535,15 @@ impl App {
             focused: false,
             ..shown
         });
-        with_dialogs(self.shell_state(ctx), self.asking_modal(), shown)
+        self.state_with(ctx, shown)
+    }
+
+    /// The shell's state with the dialogs, `shown` the host's as [`with_dialogs`] takes
+    /// them: one drawn inside the main window holds it as a task there does (decision 114).
+    fn state_with(&self, ctx: &egui::Context, shown: Option<dialog_host::Shown>) -> State {
+        let mut state = with_dialogs(self.shell_state(ctx), self.asking_modal(), shown);
+        state.inside |= self.dialogs.inside_shown();
+        state
     }
 
     /// The shell's part of the actions' availability, with the photo's.
@@ -1723,6 +1727,7 @@ impl App {
         let room = self.window_buttons(frame, &ctx, start::STRIP);
         let state = self.state(&ctx);
         let keys = actions::read(&ctx, self.shell.bound(), &state);
+        self.dialogs.keep_tab(&ctx);
         let mut run = keys.pressed;
         let recents = self.shell.recent_folders();
         let shown = start::Shown {
@@ -1758,7 +1763,10 @@ impl App {
             }
         }
         self.carry_out(library, &ctx);
-        self.shell.about.show(&ctx);
+        // The start window has no Toolbar: what is drawn inside it, in Touch mode and on
+        // Android, covers all of it.
+        self.dialogs.draw(&ctx, ctx.content_rect());
+        self.shell.about.show(&ctx, None);
         run.extend(self.shell.popups(&ctx));
         self.run_actions(run, &ctx, &[]);
         self.finish_frame(&ctx, frame, ui.max_rect(), gesture);
@@ -2023,6 +2031,7 @@ impl eframe::App for App {
         self.shell.access_key(&ctx, &state);
         let keys = actions::read(&ctx, self.shell.bound(), &state);
         let tab = actions::tab(&ctx, &state);
+        self.dialogs.keep_tab(&ctx);
         self.shell.close_menu(&keys.pressed);
         // A pan or a zoom the last frame's actions made, before a panel's command can turn
         // the photo.
@@ -2105,9 +2114,9 @@ impl eframe::App for App {
             std::mem::replace(&mut self.panel_width_seen, panel_width) != panel_width;
         // At the window's right or left, outside the Browser on its side. A move lays the
         // window out again on this frame: the photo keeps its size, the panel its width.
-        // Under a task inside the main window, what the scrim covers is hidden from screen
-        // readers, the Toolbar staying (decision 114).
-        let covered = self.shell.inside.is_some();
+        // Under a task or a dialog inside the main window, what the scrim covers is hidden
+        // from screen readers, the Toolbar staying (decision 114).
+        let covered = drawn.inside;
         let tools_panel = (self.shell.panel_frame(panel_width))
             .frame(egui::Frame::NONE.fill(t.colors.panel))
             .show(ui, |ui| {
@@ -2149,10 +2158,17 @@ impl eframe::App for App {
         // While customising, the window below the Toolbar dims and takes no input.
         self.shell.scrim(&ctx, toolbar.response.rect);
         // A task inside the main window over the dimmed view below the Toolbar, the job it
-        // starts noted as it asks, before any drain of events could hold its `Added`.
+        // starts noted as it asks, before any drain of events could hold its `Added`; and
+        // the dialogs drawn there, in Touch mode and on Android, over it, the one on top
+        // taking the keys.
+        let below = task::below(&ctx, toolbar.response.rect);
         let jobs = &mut self.mirror.jobs;
-        self.shell.show_inside(&ctx, toolbar.response.rect, jobs);
-        self.shell.about.show(&ctx);
+        let shell = &mut self.shell;
+        self.dialogs
+            .under(&ctx, || shell.show_inside(&ctx, below, jobs));
+        self.dialogs.draw(&ctx, below);
+        let about = task::always_inside(self.shell.mode).then_some(below);
+        self.shell.about.show(&ctx, about);
         run.extend(self.shell.popups(&ctx));
 
         // F6 and Tab go through the regions in reading order, the photo after the viewer
@@ -2263,6 +2279,8 @@ impl eframe::App for App {
         // to the client, and as macOS does for a sheet's clicks but not its pointer.
         // An alert is a sheet on the window too.
         let modal = self.dialogs.shown().is_some_and(|shown| shown.modal());
+        // One inside the main window is drawn from its input.
+        let window = self.dialogs.window_modal();
         // A click on the main window, or its taking the focus, under a modal window brings
         // the dialog forward, as a system's modal window does; where the platform keeps it
         // in front already, a sheet or a window Windows' owner holds, nothing moves.
@@ -2270,7 +2288,7 @@ impl eframe::App for App {
         if raises_under_modal(modal, alert, ctx.os()) && reaches_under_modal(raw_input) {
             self.dialogs.raise();
         }
-        if modal || self.alerts.pending().is_some() {
+        if window || self.alerts.pending().is_some() {
             under_modal(raw_input);
         }
         if std::mem::take(&mut self.handed_off) {

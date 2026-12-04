@@ -29,7 +29,7 @@
 use apertrust_ui::components::{Button, IconButton, focus_ring_centred, quiet_scroll};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Picture, fonts, theme, tr, translator};
-use eframe::egui::{self, Key, Modifiers, Role, Sense, UiBuilder, WidgetInfo};
+use eframe::egui::{self, Align2, Key, Modifiers, Role, Sense, UiBuilder, WidgetInfo};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
 const CREDITS: &str = include_str!("../../../CREDITS.md");
@@ -120,8 +120,11 @@ impl About {
         self.page
     }
 
-    /// Draws the dialog while it is open, and goes where the user asks.
-    pub fn show(&mut self, ctx: &egui::Context) {
+    /// Draws the dialog while it is open, and goes where the user asks: over the whole
+    /// window, or in Touch mode over the dimmed view below the Toolbar, `below`, centred
+    /// there as every dialog inside the main window is (decision 114), a click on the
+    /// Toolbar closing it as a click anywhere else does.
+    pub fn show(&mut self, ctx: &egui::Context, below: Option<egui::Rect>) {
         let Some(page) = self.page else {
             // The frame after it closed: egui keeps the focus off what lay under the
             // dialog until then.
@@ -134,11 +137,25 @@ impl About {
         let name = tr(ctx, "action-about");
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(t.spacing.xxl);
         // The room the window leaves the dialog, a margin round it.
-        let room = ctx.content_rect().size() - egui::Vec2::splat(2.0 * t.spacing.xxl);
-        let modal = egui::Modal::new(egui::Id::unique("about"))
-            .backdrop_color(t.colors.scrim)
+        let window = ctx.content_rect();
+        let room = below.unwrap_or(window).size() - egui::Vec2::splat(2.0 * t.spacing.xxl);
+        let id = egui::Id::unique("about");
+        let (area, backdrop) = match below {
+            None => (egui::Modal::default_area(id), t.colors.scrim),
+            Some(below) => {
+                let centre = below.center() - window.center();
+                let area = egui::Modal::default_area(id).anchor(Align2::CENTER_CENTER, centre);
+                (area, egui::Color32::TRANSPARENT)
+            }
+        };
+        let modal = egui::Modal::new(id)
+            .area(area)
+            .backdrop_color(backdrop)
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
+                if let Some(below) = below {
+                    ui.painter().rect_filled(below, 0.0, t.colors.scrim);
+                }
                 // The dialog's own response, under its contents: a click on it is a click
                 // inside that no button took. It senses clicks but takes no focus, as
                 // egui's own modal does, so it is no Tab stop.
@@ -416,7 +433,7 @@ mod tests {
                     let panel = theme(ui.ctx()).colors.panel;
                     ui.painter()
                         .rect_filled(ui.ctx().content_rect(), 0.0, panel);
-                    about.show(ui.ctx());
+                    about.show(ui.ctx(), None);
                 },
                 about,
             )

@@ -8,7 +8,7 @@ The question is which dialogs may open inside the main window, how the choice is
 
 ## Decision
 
-**Import alone opens either in its window or inside the main window, chosen by a setting on Settings › Import.** Settings, the name dialogs (Save as Preset…, Rename…, Create a Style…), the alerts and the system's choosers keep the platform's form on the desktop. **In Touch mode every dialog opens inside the main window,** with no setting ([0094](0094-one-interface-standard-and-touch-modes.md)). Import inside the main window and its row on Settings › Import are built, and so is Import opening inside in Touch mode, its row drawn disabled then; the rest of Touch mode is planned.
+**Import alone opens either in its window or inside the main window, chosen by a setting on Settings › Import.** Settings, the name dialogs (Save as Preset…, Rename…, Create a Style…), the alerts and the system's choosers keep the platform's form on the desktop. **In Touch mode every dialog opens inside the main window,** with no setting ([0094](0094-one-interface-standard-and-touch-modes.md)). Import inside the main window and its row on Settings › Import are built, and so is every dialog opening inside in Touch mode: Import, its row drawn disabled then, and Settings, About, the log window and the name dialogs, each a panel below the Toolbar. The system's alerts and choosers keep the host's form in Touch mode for now, and the jobs window's card is planned.
 
 ### The setting
 
@@ -84,6 +84,6 @@ Its condition is `Shell::inside.is_some()`:
 
 - `crates/app` gains `task::Presentation`, `task::presentation`, `task::Inside`, `task::inset`, `task::asked`, `Content::needed`, `Shell::inside` and `Shell::show_inside` with its state, the Toolbar at rest and `close_inside_first`, and `App::open_task` taking the presentation; `apertrust-ui` gains the `ImportWindow` choice type, `Sheet::corner_radius` and `grid_whole`.
 - The settings schema gains `import.window`, on page `import`, group `window`, after the Cards group, with its words in British English, Ukrainian and Polish, American English spelling them the same.
-- [0094](0094-one-interface-standard-and-touch-modes.md)'s Touch mode opens every dialog inside the main window, its third layout adaptation: built for Import, planned for the others.
+- [0094](0094-one-interface-standard-and-touch-modes.md)'s Touch mode opens every dialog inside the main window, its third layout adaptation: built for Import, Settings, About, the log window and the name dialogs, planned for the jobs window's card; the system's alerts and choosers keep the host's form for now.
 - [0086](0086-import-in-a-window-of-the-dialog-host.md), [0113](0113-task-windows-resizable-modal-windows-of-the-dialog-host.md) and [0041](0041-dialogs-as-native-modal-windows.md) name Import's second form. Whether Print takes the same choice is settled when Print is designed.
 - `docs/gui.md` describes it ([Task windows](../gui.md#task-windows), [Modality](../gui.md#modality), [Sizes and small windows](../gui.md#sizes-and-small-windows), [Touch mode](../gui.md#touch-mode)); `docs/settings.md` holds the key; `docs/roadmap.md` holds the build: Import inside the main window, both forms tested, then the row on Settings › Import.

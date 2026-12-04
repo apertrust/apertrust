@@ -107,7 +107,6 @@ use crate::settings_dialog;
 use crate::task;
 
 mod alert_dialog;
-#[cfg(any(target_os = "android", test))]
 mod inside;
 pub mod platform;
 
@@ -575,6 +574,13 @@ pub fn typing(ctx: &egui::Context) -> bool {
 /// Returns what it asked for, and the size it took with its margin, which its window is
 /// given.
 pub fn draw(ui: &mut egui::Ui, dialog: &mut dyn Dialog) -> Drawn {
+    let framed = platform::draws_frame(ui.ctx().os());
+    draw_in(ui, dialog, framed)
+}
+
+/// Draws `dialog` in `ui` as [`draw`] does, with the host's frame where `framed`, as inside
+/// the main window on every platform (`inside`).
+fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
     let ctx = ui.ctx().clone();
     let title = dialog.title(&ctx);
     let role = dialog.role();
@@ -583,7 +589,6 @@ pub fn draw(ui: &mut egui::Ui, dialog: &mut dyn Dialog) -> Drawn {
     let typing = typing(&ctx);
     let focus = Focus::of(&ctx);
     let mut asks = Asks::default();
-    let framed = platform::draws_frame(ctx.os());
     let shadowed = shadow(&ctx);
     let margin = if shadowed { MARGIN } else { 0.0 };
     let mut card = egui::Frame::NONE;
@@ -938,12 +943,6 @@ pub trait Dialogs {
     fn ask(&mut self, request: &alert::Request, main: &egui::Context) -> Ask;
     /// The answer to the alert asked, once, when it has gone.
     fn answer(&mut self) -> Option<Answer>;
-    /// Draws what is open inside the main window, whose context is `main`, once a frame:
-    /// nothing where every dialog is a window of its own; on Android, every one
-    /// (`inside`).
-    fn draw(&mut self, main: &egui::Context) {
-        let _ = main;
-    }
 }
 
 /// Whether a dialog given the form `asked` is to close the dialog `open` first: a modal one
@@ -953,10 +952,16 @@ fn closes_first(open: Option<Shown>, asked: Form) -> bool {
     asked.modal() && open.is_some_and(|open| !open.modal())
 }
 
-/// The app's side of its dialogs, over the host behind [`Dialogs`]: the focus given back as
-/// a dialog closes, and Quit held while one is open.
+/// The app's side of its dialogs, over the host behind [`Dialogs`] and the dialogs drawn
+/// inside the main window (`inside::Inside`): which of the two a dialog opens in, the
+/// focus given back as a dialog closes, and Quit held while one is open.
 pub struct AppDialogs {
     host: Box<dyn Dialogs>,
+    /// The dialogs drawn inside the main window: in Touch mode, and on Android every one.
+    inside: inside::Inside,
+    /// Whether the host makes windows: not on Android, which gives an app one window
+    /// (decision 122), where everything is drawn inside it and the host is never asked.
+    windows: bool,
     /// Whether Quit waits for the dialog it closed to go.
     quitting: bool,
     /// What the windows asked that [`AppDialogs::started`] left for [`AppDialogs::outputs`].
@@ -964,37 +969,77 @@ pub struct AppDialogs {
 }
 
 impl AppDialogs {
-    /// The platform's: the host's windows, or on Android, which gives an app one window,
-    /// the dialogs drawn inside the main window (decision 122), the host then making none.
+    /// The platform's: the host's windows, or on Android the dialogs drawn inside the main
+    /// window, the host then making none.
     pub fn of(host: Host) -> AppDialogs {
-        #[cfg(target_os = "android")]
-        {
-            let _ = host;
-            AppDialogs::new(inside::Inside::default())
+        AppDialogs {
+            windows: !cfg!(target_os = "android"),
+            ..AppDialogs::new(host)
         }
-        #[cfg(not(target_os = "android"))]
-        AppDialogs::new(host)
     }
 
     pub fn new(host: impl Dialogs + 'static) -> AppDialogs {
         AppDialogs {
             host: Box::new(host),
+            inside: inside::Inside::default(),
+            windows: true,
             quitting: false,
             held: Vec::new(),
         }
     }
 
-    /// Opens `dialog` over the main window, `main`'s, a modeless window at `place` where it
-    /// is on a screen ([`Dialogs::open`]). The host has one dialog at a time: a modal one
-    /// asked while a modeless window holds its place, Settings' on the Mac, closes that
+    /// The host and the dialogs drawn inside the main window, in that order: a dialog, an
+    /// alert or a window open is in one of them.
+    fn both(&self) -> [&dyn Dialogs; 2] {
+        [self.host.as_ref(), &self.inside]
+    }
+
+    fn both_mut(&mut self) -> [&mut dyn Dialogs; 2] {
+        [self.host.as_mut(), &mut self.inside]
+    }
+
+    /// Where the jobs window and the alerts open: the host's windows, or inside the main
+    /// window where the host makes none.
+    fn windows(&mut self) -> &mut dyn Dialogs {
+        if self.windows {
+            self.host.as_mut()
+        } else {
+            &mut self.inside
+        }
+    }
+
+    /// Whether a dialog or the log window asked over `main` opens inside it: always in
+    /// Touch mode ([`task::always_inside`]), and where the host makes no window. A task
+    /// window (`task`) never in Touch mode: Import's presentation has chosen its window
+    /// already, from the start window, whose room is too small for it inside.
+    fn opens_inside(&self, main: &egui::Context, task: bool) -> bool {
+        !self.windows || (task::always_inside(apertrust_ui::mode(main)) && !task)
+    }
+
+    /// Opens `dialog` over the main window, `main`'s: inside it in Touch mode, modal there
+    /// whatever its form (decision 114), else in the host, a modeless window at `place`
+    /// where it is on a screen ([`Dialogs::open`]). One dialog at a time: a modal one asked
+    /// while a modeless window holds the host's place, Settings' on the Mac, closes that
     /// first, every change it made kept as it was made, and opens once it has gone
-    /// ([`closes_first`]); no modal dialog asked is dropped.
+    /// ([`closes_first`]); no modal dialog asked is dropped. A dialog open stays where it
+    /// opened as the mode changes, until it closes.
     pub fn open(&mut self, dialog: impl Dialog, place: Option<Position>, main: &egui::Context) {
         let os = main.os();
-        if closes_first(self.host.shown(), platform::form(dialog.form(os), os)) {
+        let task = (&dialog as &dyn Any).is::<task::TaskWindow>();
+        let inside = self.opens_inside(main, task);
+        let form = if inside {
+            Form::Modal
+        } else {
+            platform::form(dialog.form(os), os)
+        };
+        if closes_first(self.host.shown(), form) {
             self.host.close();
         }
-        self.host.open(Box::new(dialog), place, main);
+        if inside {
+            self.inside.open(Box::new(dialog), place, main);
+        } else {
+            self.host.open(Box::new(dialog), place, main);
+        }
     }
 
     /// Closes the modeless window that holds the dialog's place, Settings' on the Mac, as a
@@ -1009,11 +1054,14 @@ impl AppDialogs {
     /// Hands `handed` to the dialog open or asked for, a task window's or Settings'
     /// ([`Dialogs::hand`]).
     pub fn hand(&mut self, handed: Handed) {
-        self.host.hand(handed);
+        for dialogs in self.both_mut() {
+            dialogs.hand(handed.clone());
+        }
     }
 
     /// The window the system's file and folder choosers rise from where it is not the main
-    /// window: the open modal dialog's, if one is open ([`Dialogs::parent`]).
+    /// window: the open modal dialog's, if one is open ([`Dialogs::parent`]); none for a
+    /// dialog inside the main window.
     pub fn parent(&self) -> Option<Arc<dyn Parent>> {
         self.host.parent()
     }
@@ -1024,28 +1072,54 @@ impl AppDialogs {
         self.host.raise();
     }
 
-    /// The dialog's window open, if one is, the jobs and the log windows left out.
+    /// The dialog open, if one is, the jobs and the log windows left out: an alert first.
     pub fn dialog_shown(&self) -> Option<Shown> {
-        self.host.shown()
+        self.both().into_iter().find_map(|dialogs| dialogs.shown())
     }
 
-    /// The windows open, as one: the dialog's form, which is what keeps the main window's
-    /// input, and the focus if any window has it. The jobs and the log window are modeless.
+    /// Whether a modal window of the host's is open, a sheet or a modal window, which keeps
+    /// the main window's input from it; a dialog inside the main window is drawn from it.
+    pub fn window_modal(&self) -> bool {
+        self.host.shown().is_some_and(|shown| shown.modal())
+    }
+
+    /// Whether a dialog, the log window, or on Android an alert, is drawn inside the main
+    /// window: the main window is held as under a task inside it, its Toolbar at rest
+    /// (decision 114). Android's jobs card holds nothing, modeless as its window is.
+    pub fn inside_shown(&self) -> bool {
+        let inside = &self.inside as &dyn Dialogs;
+        inside.shown().is_some() || inside.log_shown().is_some()
+    }
+
+    /// Keeps this frame's Tab among the stops of what is on top inside the main window,
+    /// before anything is drawn ([`inside::Inside::keep_tab`]).
+    pub fn keep_tab(&self, main: &egui::Context) {
+        self.inside.keep_tab(main);
+    }
+
+    /// The windows open, as one: the first modal one's form, else the dialog's, which is
+    /// what keeps the main window's input, and the focus if any window has it. The jobs and
+    /// the log window are modeless but inside the main window, where the log is modal.
     pub fn shown(&self) -> Option<Shown> {
-        let windows = [
-            self.host.shown(),
-            self.host.jobs_shown(),
-            self.host.log_shown(),
-        ];
-        let focused = windows.iter().flatten().any(|shown| shown.focused);
-        let first = windows.into_iter().flatten().next()?;
-        Some(Shown { focused, ..first })
+        let mut windows = vec![self.dialog_shown()];
+        for dialogs in self.both() {
+            windows.extend([dialogs.jobs_shown(), dialogs.log_shown()]);
+        }
+        let windows: Vec<Shown> = windows.into_iter().flatten().collect();
+        let focused = windows.iter().any(|shown| shown.focused);
+        let form = windows
+            .iter()
+            .find(|shown| shown.modal())
+            .or(windows.first())?;
+        Some(Shown { focused, ..*form })
     }
 
     /// What the windows open asked of the app since the last call.
     pub fn outputs(&mut self) -> Vec<Output> {
         let mut outputs = std::mem::take(&mut self.held);
-        outputs.extend(self.host.outputs());
+        for dialogs in self.both_mut() {
+            outputs.extend(dialogs.outputs());
+        }
         outputs
     }
 
@@ -1055,7 +1129,11 @@ impl AppDialogs {
     /// they asked waits for [`AppDialogs::outputs`], in order.
     pub fn started(&mut self) -> Vec<u64> {
         let mut started = Vec::new();
-        for output in self.host.outputs() {
+        let mut outputs = Vec::new();
+        for dialogs in self.both_mut() {
+            outputs.extend(dialogs.outputs());
+        }
+        for output in outputs {
             match output {
                 Output::Task(_, task::Asked::Started(number)) => started.push(number),
                 output => self.held.push(output),
@@ -1072,57 +1150,80 @@ impl AppDialogs {
         main: &egui::Context,
         focus: bool,
     ) {
-        self.host.open_jobs(window, place, main, focus);
+        self.windows().open_jobs(window, place, main, focus);
     }
 
     /// Gives the jobs window open the jobs it shows.
     pub fn set_jobs(&mut self, jobs: Vec<Job>) {
-        self.host.set_jobs(jobs);
+        self.windows().set_jobs(jobs);
     }
 
     /// Hands the jobs window open a row's menu ([`Dialogs::jobs_menu`]).
     pub fn jobs_menu(&mut self, job: u64, request: apertrust_ui::popup::Request) {
-        self.host.jobs_menu(job, request);
+        self.windows().jobs_menu(job, request);
     }
 
-    /// Opens the log window, or brings it forward ([`Dialogs::open_log`]).
+    /// Opens the log window, or brings it forward ([`Dialogs::open_log`]): where it is
+    /// open already, else inside the main window in Touch mode, as a dialog opens.
     pub fn open_log(
         &mut self,
         window: log_window::Window,
         place: Option<Position>,
         main: &egui::Context,
     ) {
-        self.host.open_log(window, place, main);
+        let open = self.host.log_shown().is_some() || self.inside.log_shown().is_some();
+        let inside = if open {
+            self.inside.log_shown().is_some()
+        } else {
+            self.opens_inside(main, false)
+        };
+        if inside {
+            self.inside.open_log(window, place, main);
+        } else {
+            self.host.open_log(window, place, main);
+        }
+    }
+
+    /// Closes the log window where it is drawn inside the main window, modal there as every
+    /// card is (decision 114), so the dialog it asks for, Settings, can open in its place.
+    /// The log in its own window, modeless, stays.
+    pub fn close_log_inside(&mut self) {
+        Dialogs::close_log(&mut self.inside);
     }
 
     /// Closes the window with the focus, as Close Window does: the jobs or the log window
-    /// if it has it, else the dialog.
+    /// if it has it, else the dialog, in its window or inside the main window.
     pub fn close(&mut self) {
-        let jobs = self.host.jobs_shown().is_some_and(|jobs| jobs.focused);
-        let log = self.host.log_shown().is_some_and(|log| log.focused);
-        let dialog = self.host.shown().is_some_and(|dialog| dialog.focused);
+        let focused = |shown: Option<Shown>| shown.is_some_and(|shown| shown.focused);
+        let jobs = self.both().iter().any(|d| focused(d.jobs_shown()));
+        let log = self.both().iter().any(|d| focused(d.log_shown()));
+        let dialog = self.both().iter().any(|d| focused(d.shown()));
+        let both = self.both_mut();
         if dialog || !(jobs || log) {
-            self.host.close();
+            let open = both.into_iter().find(|dialogs| dialogs.shown().is_some());
+            if let Some(dialogs) = open {
+                dialogs.close();
+            }
         } else if jobs {
-            self.host.close_jobs();
+            both.into_iter().for_each(|dialogs| dialogs.close_jobs());
         } else {
-            self.host.close_log();
+            both.into_iter().for_each(|dialogs| dialogs.close_log());
         }
     }
 
     /// Asks `request` as the system's alert ([`Dialogs::ask`]).
     pub fn ask(&mut self, request: &alert::Request, main: &egui::Context) -> Ask {
-        self.host.ask(request, main)
+        self.windows().ask(request, main)
     }
 
     /// Whether an alert the host draws is open or asked ([`Dialogs::alert_shown`]).
     pub fn alert_shown(&self) -> bool {
-        self.host.alert_shown()
+        self.both().iter().any(|dialogs| dialogs.alert_shown())
     }
 
     /// The answer to the alert asked, once, when it has gone.
     pub fn answer(&mut self) -> Option<Answer> {
-        self.host.answer()
+        self.windows().answer()
     }
 
     /// Whether Quit, or a close of the main window, may run now. Not while a dialog is
@@ -1131,15 +1232,17 @@ impl AppDialogs {
     /// alert the host draws asks, nothing happens, as under the Mac's `NSAlert`: the alert
     /// is the person's to answer, and the dialog under it stays.
     pub fn quit(&mut self) -> bool {
-        if self.host.alert_shown() {
+        if self.alert_shown() {
             return false;
         }
         if self.shown().is_none() {
             return true;
         }
-        self.host.close();
-        self.host.close_jobs();
-        self.host.close_log();
+        for dialogs in self.both_mut() {
+            dialogs.close();
+            dialogs.close_jobs();
+            dialogs.close_log();
+        }
         self.quitting = true;
         false
     }
@@ -1147,20 +1250,32 @@ impl AppDialogs {
     /// Before each of the main window's frames, `main`'s: gives the focus back to the
     /// control that had it when the dialog that closed was asked for, unless `give_back`
     /// is false, a task open inside the main window keeping it; and says whether Quit, held
-    /// for a dialog, may run now that it has gone. The dialogs drawn inside the main window
-    /// are drawn here first ([`Dialogs::draw`]).
+    /// for a dialog, may run now that it has gone.
     pub fn frame(&mut self, main: &egui::Context, give_back: bool) -> bool {
-        self.host.draw(main);
-        if let Some(Closed { opener: Some(id) }) = self.host.closed()
-            && give_back
-        {
-            main.memory_mut(|m| m.request_focus(id));
+        for dialogs in self.both_mut() {
+            if let Some(Closed { opener: Some(id) }) = dialogs.closed()
+                && give_back
+            {
+                main.memory_mut(|m| m.request_focus(id));
+            }
         }
         let quit = self.quitting && self.shown().is_none();
         if quit {
             self.quitting = false;
         }
         quit
+    }
+
+    /// Runs `draw`, which draws a task inside the main window, `main`, under what is open
+    /// there ([`inside::Inside::under`]): without the keys while a dialog is over it.
+    pub fn under<R>(&self, main: &egui::Context, draw: impl FnOnce() -> R) -> R {
+        self.inside.under(main, draw)
+    }
+
+    /// Draws what is open inside the main window, whose context is `main`, below its
+    /// Toolbar, `below`, once a frame, as a task inside it is drawn (decision 114).
+    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect) {
+        self.inside.draw(main, below);
     }
 }
 

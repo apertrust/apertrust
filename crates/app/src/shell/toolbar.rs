@@ -129,10 +129,10 @@ impl Shell {
         if let Some(draft) = &self.customising.draft {
             return self.customising_toolbar(ui, draft, saved, title_bar, caption, jobs);
         }
-        // Under a task inside the main window the actions rest, drawn as they are without it,
-        // never greyed, and at rest under the pointer (decision 114): what the task alone
-        // holds them from is left out of their look.
-        let resting = self.inside.is_some();
+        // Under a task or a dialog inside the main window the actions rest, drawn as they
+        // are without it, never greyed, and at rest under the pointer (decision 114): what
+        // it alone holds them from is left out of their look.
+        let resting = state.inside;
         let at_rest = State {
             dialog: false,
             modal: false,

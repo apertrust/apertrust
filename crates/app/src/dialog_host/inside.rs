@@ -14,39 +14,48 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The dialogs drawn inside the main window, where no second window can be made: on
-//! Android, which gives an app one window (decision 122). Every dialog, the jobs and log
-//! windows and the alerts the host draws elsewhere ([`super::alert_dialog`]) are drawn
-//! here over the main window's view, each on a card over a dimmed backdrop that takes the
-//! presses meant for what is under it, with the same content as in a window of its own
-//! ([`super::draw`]), its title and close in the frame the host draws. One of each at a
-//! time, as the host has them; a close takes effect at once, there being no sheet to slide
-//! away. Only the card on top takes the keys, so Escape closes an alert and leaves the
-//! dialog under it.
+//! The dialogs drawn inside the main window: in Touch mode, where every dialog opens there
+//! (decisions 94 and 114), and on Android, which gives an app one window (decision 122).
+//! Each is a card on a panel over the dimmed view below the Toolbar, as a task's inside the
+//! main window is (`task::Inside`): a scrim over the room below the Toolbar that takes the
+//! presses meant for what is under it, and over it the panel, on the dialog's colour with
+//! the popups' radius and shadow, holding the same content as in a window of its own
+//! ([`super::draw`]) with the host's frame, its title and close, at its top on every
+//! platform, the Mac's too, since no window's title bar holds them. One of each at a time,
+//! as the host has them, all in one area, so a press on a scrim never brings a card under
+//! it to the top; a close takes effect at once, there being no sheet to slide away. Only
+//! the card on top takes the keys, so Escape closes an alert and leaves the dialog under it.
 //!
-//! This is the smallest form of Touch mode's dialogs inside the window (decision 94, step 5
-//! of decision 122): no place or size is kept, and the cards take the content's size within
-//! the window, a dialog larger than the window scrolling inside its card. The jobs
-//! and log windows, modeless windows of their own on the desktop, are modal cards here for
-//! now, the main window taking no press while one is up, and a dialog opening closes them
-//! first, so that it is the card on top and takes the keys.
+//! Every card is modal, Settings' on the Mac among them, the main window's actions held as
+//! under a task inside it, its Toolbar at rest; but Android's jobs card keeps its window's
+//! modeless form, modal to nothing, so Android's shortcuts are not held while it shows. Tab
+//! and Shift+Tab stay among the top card's stops ([`Inside::keep_tab`]), and the top card
+//! has the focus, only while the main window has the system's, so Close Window closes it,
+//! or another window of the host with the focus. A dialog the person resizes, the log window, takes the room less the
+//! margin a task's panel has; any other its content's size, measured as it is drawn,
+//! centred, a dialog larger than the room scrolling inside its card. No place or size is
+//! kept. In Touch mode on the desktop only the dialogs and the log window are drawn here; on
+//! Android the jobs window and the alerts are too, and a dialog opening closes the jobs and
+//! log cards first, so that it is the card on top and takes the keys.
 
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::task::{Wake, Waker};
 
-use apertrust_ui::alert;
-use apertrust_ui::components::Job;
-use eframe::egui;
+use apertrust_ui::components::{Job, focus_tab, wrapped_tab};
+use apertrust_ui::{Theme, alert};
+use eframe::egui::{self, UiBuilder};
 
 use super::alert_dialog::AlertDialog;
 use super::{
-    Answer, Ask, Closed, Dialog, Dialogs, Form, Handed, Output, Parent, Shown, dialog_mut, platform,
+    Answer, Ask, Closed, Dialog, Dialogs, Drawn, Form, Handed, Output, Parent, Resize, Shown,
+    dialog_mut,
 };
 use crate::jobs;
 use crate::log_window;
 use crate::settings::Position;
+use crate::task;
 
 /// The cards, the last drawn on top: the dialog, the jobs window, the log window, an alert.
 const SLOTS: usize = 4;
@@ -58,9 +67,11 @@ const ALERT: usize = 3;
 /// A dialog drawn inside the main window.
 struct Open {
     dialog: Box<dyn Dialog>,
-    form: Form,
     /// What had the focus in the main window as it was asked for, which takes it back.
     opener: Option<egui::Id>,
+    /// Its card's size as the last frame drew it, which this one is centred by; none
+    /// before its first frame, which measures it unseen.
+    size: Option<egui::Vec2>,
 }
 
 /// The dialogs drawn inside the main window, as [`Dialogs`] has the host's.
@@ -77,14 +88,18 @@ pub struct Inside {
 impl Inside {
     /// Opens `dialog` in `slot`, over the main window `main`.
     fn put(&mut self, slot: usize, mut dialog: Box<dyn Dialog>, main: &egui::Context) {
-        let form = platform::form(dialog.form(main.os()), main.os());
         dialog.wake_with(Waker::from(Arc::new(Repaint(main.clone()))));
+        // What had the focus behind lets go of it, so the card's own first focus, or Tab's
+        // first stop in it, follows.
         let opener = main.memory(|m| m.focused());
+        if let Some(opener) = opener {
+            main.memory_mut(|m| m.surrender_focus(opener));
+        }
         tracing::debug!(target: "gpu", "dialog {}: inside the window", dialog.id());
         self.open[slot] = Some(Open {
             dialog,
-            form,
             opener,
+            size: None,
         });
         self.main = Some(main.clone());
         main.request_repaint();
@@ -106,11 +121,109 @@ impl Inside {
         }
     }
 
+    /// The card drawn on top, if any is open.
+    fn top(&self) -> Option<usize> {
+        (0..SLOTS).rev().find(|slot| self.open[*slot].is_some())
+    }
+
+    /// The card in `slot`, if open: modal, whatever its window's form would be, but the
+    /// jobs window's, modeless as in its window; with the focus if it is the card on top
+    /// and the main window has the system's, so Close Window closes it, not a card under
+    /// it, and a window of the host's with the focus, the jobs window's, is the one it
+    /// closes.
     fn shown(&self, slot: usize) -> Option<Shown> {
-        self.open[slot].as_ref().map(|open| Shown {
-            form: open.form,
-            focused: true,
-        })
+        let main = (self.main.as_ref()).is_none_or(|main| main.input(|i| i.focused));
+        let focused = main && self.top() == Some(slot);
+        let form = if slot == JOBS {
+            Form::Modeless
+        } else {
+            Form::Modal
+        };
+        self.open[slot].as_ref().map(|_| Shown { form, focused })
+    }
+
+    /// Keeps Tab and Shift+Tab among the stops of the card on top, as a sheet does, before
+    /// anything of the frame is drawn ([`wrapped_tab`]): egui's own move goes through the
+    /// main window's whole context, under the scrim too. Its stops are what the last frame
+    /// drew after its scrim, the cards under it drawn before. F6's regions rest under it.
+    pub fn keep_tab(&self, main: &egui::Context) {
+        let Some(top) = self.top() else {
+            return;
+        };
+        let Some(forward) = main.input(|i| i.events.iter().rev().find_map(focus_tab)) else {
+            return;
+        };
+        let layer = egui::LayerId::new(egui::Order::Middle, area_id());
+        let scrim = card_id(top);
+        let stops: Vec<egui::Id> = main.viewport(|viewport| {
+            (viewport.prev_pass.widgets.get_layer(layer))
+                .skip_while(|w| w.id != scrim)
+                .filter(|w| w.enabled && w.sense.is_focusable() && w.interact_rect.is_positive())
+                .map(|w| w.id)
+                .collect()
+        });
+        let focused = main.memory(|m| m.focused());
+        if let Some(target) = wrapped_tab(&stops, focused, forward) {
+            main.memory_mut(|m| {
+                m.move_focus(egui::FocusDirection::None);
+                m.request_focus(target);
+            });
+        }
+    }
+
+    /// Draws what is open over the main window, whose context is `main`, below its
+    /// Toolbar, `below`, once a frame, in one area of its own: each card over a scrim of
+    /// its own, the last on top, and does what the cards asked.
+    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect) {
+        let Some(top) = self.top() else {
+            return;
+        };
+        let t = apertrust_ui::theme(main);
+        let mut drawn = Vec::new();
+        let cards = &mut self.open;
+        egui::Area::new(area_id())
+            .order(egui::Order::Middle)
+            .fixed_pos(below.min)
+            .interactable(true)
+            .show(main, |ui| {
+                // As large as the room, so nothing under it takes the pointer.
+                ui.allocate_exact_size(below.size(), egui::Sense::hover());
+                for (slot, open) in cards.iter_mut().enumerate() {
+                    let Some(open) = open else {
+                        continue;
+                    };
+                    // Its scrim takes the presses meant for a card under it, and does
+                    // nothing with them; it is no stop for Tab.
+                    ui.painter().rect_filled(below, 0.0, t.colors.scrim);
+                    let scrim = egui::Sense::CLICK | egui::Sense::DRAG;
+                    let _ = ui.interact(below, card_id(slot), scrim);
+                    // A card under another takes no key: its keys, Escape's close among
+                    // them, are the top card's.
+                    let shown = if slot == top {
+                        card(ui, slot, open, below, &t)
+                    } else {
+                        without_keys(main, || card(ui, slot, open, below, &t))
+                    };
+                    drawn.push((slot, shown));
+                }
+            });
+        for (slot, drawn) in drawn {
+            self.outputs.extend(drawn.outputs);
+            if drawn.close {
+                self.gone(slot);
+            }
+        }
+    }
+
+    /// Runs `draw`, which draws what lies under the cards over the main window, `main`, a
+    /// task inside it: without the keys while a card is open, as a card under another, the
+    /// card on top taking them, Escape's close and Tab among them.
+    pub fn under<R>(&self, main: &egui::Context, draw: impl FnOnce() -> R) -> R {
+        if self.top().is_some() {
+            without_keys(main, draw)
+        } else {
+            draw()
+        }
     }
 }
 
@@ -230,57 +343,91 @@ impl Dialogs for Inside {
     fn answer(&mut self) -> Option<Answer> {
         self.answer.take()
     }
-
-    fn draw(&mut self, main: &egui::Context) {
-        let top = (0..SLOTS).rev().find(|slot| self.open[*slot].is_some());
-        for slot in 0..SLOTS {
-            let Some(open) = self.open[slot].as_mut() else {
-                continue;
-            };
-            // A card under another takes no key: its keys, Escape's close among them, are
-            // the top card's.
-            let held = (Some(slot) != top).then(|| main.input_mut(|i| keys_out(&mut i.events)));
-            let id = card_id(slot);
-            let t = apertrust_ui::theme(main);
-            let look = open.dialog.look(&t);
-            let room = main.content_rect().size() * 0.9;
-            let frame = egui::Frame::NONE
-                .fill(look.background)
-                .stroke(egui::Stroke::new(t.shape.hairline, t.colors.border))
-                .corner_radius(t.shape.radius_large);
-            let resizes = open.dialog.resize().is_some();
-            let drawn = egui::Modal::new(id).frame(frame).show(main, |ui| {
-                ui.set_max_size(room);
-                if resizes {
-                    ui.set_min_size(room * 0.8);
-                }
-                // A dialog laid out larger than the window, as Settings' is on a tablet, wider
-                // in portrait and taller in landscape, scrolls inside its card; one that fits
-                // keeps its size.
-                egui::ScrollArea::both()
-                    .id_salt("card")
-                    .max_width(room.x)
-                    .max_height(room.y)
-                    .show(ui, |ui| super::draw(ui, open.dialog.as_mut()))
-                    .inner
-            });
-            let drawn = drawn.inner;
-            if let Some(held) = held {
-                main.input_mut(|i| {
-                    i.events.splice(0..0, held);
-                });
-            }
-            self.outputs.extend(drawn.outputs);
-            if drawn.close {
-                self.gone(slot);
-            }
-        }
-    }
 }
 
-/// The card in `slot`'s area.
+/// The area the cards are drawn in.
+fn area_id() -> egui::Id {
+    egui::Id::unique("dialogs inside the window")
+}
+
+/// The scrim under the card in `slot`.
 fn card_id(slot: usize) -> egui::Id {
     egui::Id::unique("dialog inside the window").with(slot)
+}
+
+/// The panel of a card over the room below the Toolbar, `below`: for a dialog the person
+/// resizes (`resize`), the room less the margin a task's panel has, from its least
+/// ([`task::inset`]); for any other its content's `size` as the last frame measured it,
+/// centred, never more than the room less 24 points round it, past which it scrolls.
+fn panel(below: egui::Rect, resize: Option<Resize>, size: Option<egui::Vec2>) -> egui::Rect {
+    if let Some(resize) = resize {
+        return task::inset(below, resize.least);
+    }
+    let room = task::inset(below, egui::Vec2::ZERO);
+    egui::Rect::from_center_size(below.center(), size.unwrap_or_default().min(room.size()))
+}
+
+/// Draws `open`'s card in `ui`, the area over the room below the Toolbar, `below`, as the
+/// card in `slot`: on its [`panel`] with the popups' radius, never more than its margin,
+/// and shadow, a hairline round it, the dialog in it with the host's frame.
+fn card(ui: &mut egui::Ui, slot: usize, open: &mut Open, below: egui::Rect, t: &Theme) -> Drawn {
+    let resizes = open.dialog.resize().is_some();
+    let panel = panel(below, open.dialog.resize(), open.size);
+    let margin = ((below.size() - panel.size()) / 2.0).min_elem();
+    let radius = t.shape.popup_radius.min(margin);
+    let look = open.dialog.look(t);
+    let painter = ui.painter();
+    painter.add(task::panel_shadow(t, 1.0).as_shape(panel, radius));
+    painter.rect(
+        panel,
+        radius,
+        look.background,
+        egui::Stroke::new(t.shape.hairline, t.colors.border),
+        egui::StrokeKind::Inside,
+    );
+    // A content's size is measured over all the room it may take, from its panel's corner,
+    // and its first frame unseen, so it is centred by the size it takes.
+    let room = task::inset(below, egui::Vec2::ZERO);
+    let (most, mut builder) = if resizes {
+        (panel.size(), UiBuilder::new().max_rect(panel))
+    } else {
+        let grown = egui::Rect::from_min_max(panel.min, room.max.max(panel.max));
+        (room.size(), UiBuilder::new().max_rect(grown))
+    };
+    builder = builder.id_salt(card_id(slot).with("card"));
+    if open.size.is_none() && !resizes {
+        builder = builder.sizing_pass().invisible();
+    }
+    let mut inner = ui.new_child(builder);
+    inner.set_clip_rect(room.union(panel).intersect(ui.clip_rect()));
+    let scrolled = egui::ScrollArea::both()
+        .id_salt("card")
+        .max_width(most.x)
+        .max_height(most.y)
+        .show(&mut inner, |ui| {
+            if resizes {
+                ui.set_min_size(most);
+            }
+            super::draw_in(ui, open.dialog.as_mut(), true)
+        });
+    // The content's own size, not the scroll area's, whose bars come and go over frames.
+    let size = scrolled.content_size;
+    if !resizes && open.size != Some(size) {
+        open.size = Some(size);
+        ui.ctx().request_repaint();
+    }
+    scrolled.inner
+}
+
+/// Runs `draw` with the key presses and the text out of `main`'s input, put back first
+/// after it: what is drawn under the card on top, which takes the keys.
+fn without_keys<R>(main: &egui::Context, draw: impl FnOnce() -> R) -> R {
+    let held = main.input_mut(|i| keys_out(&mut i.events));
+    let drawn = draw();
+    main.input_mut(|i| {
+        i.events.splice(0..0, held);
+    });
+    drawn
 }
 
 /// Takes the key presses and the text out of `events`, the rest left in order.

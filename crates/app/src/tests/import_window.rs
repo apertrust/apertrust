@@ -824,24 +824,33 @@ fn inside_the_main_window_what_the_scrim_covers_is_hidden_from_screen_readers() 
 }
 
 /// Decision 114: from the start window Import opens in its own window whatever
-/// `import.window` says, the start window having no room for it inside.
+/// `import.window` says, and in Touch mode too, the start window having no room for it
+/// inside.
 #[test]
 fn from_the_start_window_import_opens_in_its_window_whatever_the_setting() {
-    let settings = Settings {
-        import_opens: components::ImportWindow::Inside,
-        ..Settings::default()
-    };
-    // Nothing open: the start window.
-    let mut harness = bench_with(OperatingSystem::Nix, &settings);
-    harness.state_mut().close();
-    harness.run();
-    assert!(harness.state().start.shown);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
-    harness.run();
-    harness.run();
-    assert!(harness.state().shell.inside.is_none());
-    let hosted = harness.state().host.0.borrow();
-    assert_eq!(hosted.dialog.as_ref().map(|d| d.id()), Some("import"));
+    for mode in [apertrust_ui::Mode::Standard, apertrust_ui::Mode::Touch] {
+        let settings = Settings {
+            import_opens: components::ImportWindow::Inside,
+            mode,
+            ..Settings::default()
+        };
+        // Nothing open: the start window.
+        let mut harness = bench_with(OperatingSystem::Nix, &settings);
+        harness.state_mut().close();
+        harness.run();
+        assert!(harness.state().start.shown);
+        harness.key_press_modifiers(Modifiers::COMMAND, Key::I);
+        harness.run();
+        harness.run();
+        assert!(harness.state().shell.inside.is_none(), "{mode:?}");
+        assert!(!harness.state().dialogs.inside_shown(), "{mode:?}");
+        let hosted = harness.state().host.0.borrow();
+        assert_eq!(
+            hosted.dialog.as_ref().map(|d| d.id()),
+            Some("import"),
+            "{mode:?}"
+        );
+    }
 }
 
 /// Import opens with the recent folders, Open Recent's list, for its Folder's ⌄: newest
