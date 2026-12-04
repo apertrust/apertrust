@@ -13,5 +13,12 @@ apertrust-color.workspace = true
 apertrust-plugin.workspace = true
 tracing.workspace = true
 
+# The kernel's GPU tests (`tests/gpu.rs`) run it on the engine's GPU context, and plan it
+# before orientation.
+[dev-dependencies]
+apertrust-engine = { workspace = true, features = ["testing"] }
+apertrust-op-flip.workspace = true
+pollster.workspace = true
+
 [lints]
 workspace = true

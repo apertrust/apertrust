@@ -119,8 +119,9 @@ pub fn images_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Renders the case's input and expected output, or returns them from the cache when
-/// the darktable version, sidecars and raw are unchanged.
+/// Renders the case's input and expected output, with its darktable settings, or returns
+/// them from the cache when the darktable version, sidecars, raw and settings are
+/// unchanged.
 pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Result<References> {
     let image = images.join(case.image);
     let raw = std::fs::read(&image).with_context(|| format!("reading {}", image.display()))?;
@@ -143,6 +144,10 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
         &raw,
     )
         .hash(&mut hasher);
+    // Only where it has some, so a case without settings keeps its renders.
+    if !case.conf.is_empty() {
+        case.conf.hash(&mut hasher);
+    }
     let dir = cache_root()
         .join(case.name)
         .join(format!("{:016x}", hasher.finish()));
@@ -172,7 +177,7 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
                 &output,
                 &work.join(format!("config-{name}")),
                 "LIN_REC2020",
-                &[],
+                case.conf,
                 None,
             )
             .with_context(|| format!("darktable-cli failed to render {}", sidecar.display()))?;

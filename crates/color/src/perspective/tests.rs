@@ -28,131 +28,125 @@ const TEST_0018: Correction<f32> = Correction {
 };
 const SIZE: [u32; 2] = [3908, 2602];
 
-/// darktable's `mat3mul` as its loops write it, on flat arrays.
-fn dt_mat3mul(m1: &[f32; 9], m2: &[f32; 9]) -> [f32; 9] {
-    let mut dest = [0.0; 9];
-    for k in 0..3 {
-        for i in 0..3 {
-            let mut x = 0.0f32;
-            for j in 0..3 {
-                x += m1[3 * k + j] * m2[3 * j + i];
-            }
-            dest[3 * k + i] = x;
-        }
-    }
-    dest
-}
-
-/// darktable's `mat3mulv` as its loops write it.
-fn dt_mat3mulv(mat: &[f32; 9], v: &[f32; 3]) -> [f32; 3] {
-    let mut dest = [0.0; 3];
-    for k in 0..3 {
-        let mut x = 0.0f32;
-        for i in 0..3 {
-            x += mat[3 * k + i] * v[i];
-        }
-        dest[k] = x;
-    }
-    dest
-}
-
-/// darktable's `_homography` forward, restated line by line from `ashift.c:755-960`
-/// with its three buffers.
-fn dt_homography(c: &Correction<f32>, width: i32, height: i32) -> [f32; 9] {
+/// darktable's `_homography` forward as its macOS arm64 build computes it (`libashift.so`,
+/// `__homography`, disassembled), entry by entry on flat arrays: `ashift.c:755-960`'s
+/// steps with the zero terms of its three buffers left out, each product the build fuses
+/// a `mul_add`, and the constants it folds.
+fn build_homography(c: &Correction<f32>, width: i32, height: i32) -> [f32; 9] {
     let u = width as f32;
     let v = height as f32;
-    let phi = c.rotation * std::f32::consts::PI / 180.0;
+    // deg2radf's π / 180, folded as π · (1 / 180).
+    let phi = c.rotation * f32::from_bits(0x3c8e_fa36);
     let cosi = libm::cosf(phi);
     let sini = libm::sinf(phi);
     let ascale = libm::sqrtf(c.aspect);
-    let f_global = c.f_length_kb;
-    let horifac = 1.0 - c.orthocorr / 100.0;
+    // 2 (1 − orthocorr / 100 − 1), folded as orthocorr · −0.02.
+    let dependence = c.orthocorr * f32::from_bits(0xbca3_d70a);
+    let factor = |e: f32, along: f32, across: f32| {
+        let rad = (e - 1.0) * c.f_length_kb / ((along * 7.2 / across + 7.2) * (e + 1.0));
+        let alpha = libm::atanf(rad);
+        let half = if alpha > 1.5 {
+            0.75
+        } else if alpha < -1.5 {
+            -0.75
+        } else {
+            alpha * 0.5
+        };
+        let rt = libm::sinf(half);
+        f32::max((rt * rt).mul_add(dependence, 1.0), 0.1)
+    };
     let exppa_v = libm::expf(c.lensshift_v);
-    let fdb_v = f_global / (14.4 + (v / u - 1.0) * 7.2);
-    let rad_v = fdb_v * (exppa_v - 1.0) / (exppa_v + 1.0);
-    let alpha_v = libm::atanf(rad_v).clamp(-1.5, 1.5);
-    let rt_v = libm::sinf(0.5 * alpha_v);
-    let r_v = f32::max(0.1, 2.0 * (horifac - 1.0) * rt_v * rt_v + 1.0);
-    let vertifac = 1.0 - c.orthocorr / 100.0;
+    let r_v = factor(exppa_v, v, u);
     let exppa_h = libm::expf(c.lensshift_h);
-    let fdb_h = f_global / (14.4 + (u / v - 1.0) * 7.2);
-    let rad_h = fdb_h * (exppa_h - 1.0) / (exppa_h + 1.0);
-    let alpha_h = libm::atanf(rad_h).clamp(-1.5, 1.5);
-    let rt_h = libm::sinf(0.5 * alpha_h);
-    let r_h = f32::max(0.1, 2.0 * (vertifac - 1.0) * rt_h * rt_h + 1.0);
+    let r_h = factor(exppa_h, u, v);
 
-    let mut minput = [0.0f32; 9];
-    minput[1] = 1.0;
-    minput[3] = 1.0;
-    minput[8] = 1.0;
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = cosi;
-    mwork[1] = -sini;
-    mwork[3] = sini;
-    mwork[4] = cosi;
-    mwork[2] = -0.5 * v * cosi + 0.5 * u * sini + 0.5 * v;
-    mwork[5] = -0.5 * v * sini - 0.5 * u * cosi + 0.5 * u;
-    mwork[8] = 1.0;
-    let mut m = dt_mat3mul(&mwork, &minput);
+    // Steps 1 to 3: the rotation's offsets, then the swapped rotation sheared.
+    let row0_offset = (v * -0.5).mul_add(cosi, (u * 0.5).mul_add(sini, v * 0.5));
+    let row1_offset = (v * -0.5).mul_add(sini, -(u * 0.5 * cosi)) + u * 0.5;
+    let s = c.shear;
+    let a = [
+        cosi.mul_add(s, -sini),
+        sini.mul_add(s, cosi),
+        row1_offset.mul_add(s, row0_offset),
+        (-sini).mul_add(s, cosi),
+        cosi.mul_add(s, sini),
+        row0_offset.mul_add(s, row1_offset),
+    ];
 
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = 1.0;
-    mwork[1] = c.shear;
-    mwork[4] = 1.0;
-    mwork[3] = c.shear;
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
+    // Step 4: the vertical lens shift.
+    let shifted = (exppa_v - 1.0) * u;
+    let p = shifted * 0.5 / v;
+    let q = exppa_v * 2.0 / (exppa_v + 1.0);
+    let k = shifted * -0.5 / (exppa_v + 1.0);
+    let d = (exppa_v - 1.0) / v;
+    let b = [
+        exppa_v * a[0],
+        exppa_v * a[1],
+        exppa_v * a[2],
+        a[0].mul_add(p, a[3] * q),
+        a[4].mul_add(q, a[1] * p),
+        k + a[5].mul_add(q, a[2] * p),
+        a[0] * d,
+        a[1] * d,
+        a[2].mul_add(d, 1.0),
+    ];
 
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = exppa_v;
-    mwork[3] = 0.5 * ((exppa_v - 1.0) * u) / v;
-    mwork[4] = 2.0 * exppa_v / (exppa_v + 1.0);
-    mwork[5] = -0.5 * ((exppa_v - 1.0) * u) / (exppa_v + 1.0);
-    mwork[6] = (exppa_v - 1.0) / v;
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
+    // Step 5, the horizontal compression, its middle row first for Step 6's swap.
+    let k = (1.0 - r_v) * (u * 0.5);
+    let g = [
+        b[6].mul_add(k, b[3] * r_v),
+        b[7].mul_add(k, b[4] * r_v),
+        b[8].mul_add(k, b[5] * r_v),
+        b[0],
+        b[1],
+        b[2],
+        b[6],
+        b[7],
+        b[8],
+    ];
 
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = 1.0;
-    mwork[4] = r_v;
-    mwork[5] = 0.5 * u * (1.0 - r_v);
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
+    // Step 7: the horizontal lens shift.
+    let shifted = (exppa_h - 1.0) * v;
+    let p = shifted * 0.5 / u;
+    let q = (exppa_h + exppa_h) / (exppa_h + 1.0);
+    let k = shifted * -0.5 / (exppa_h + 1.0);
+    let d = (exppa_h - 1.0) / u;
+    let h = [
+        g[0] * exppa_h,
+        g[1] * exppa_h,
+        g[2] * exppa_h,
+        g[6].mul_add(k, g[0].mul_add(p, g[3] * q)),
+        g[7].mul_add(k, g[4].mul_add(q, g[1] * p)),
+        g[8].mul_add(k, g[5].mul_add(q, g[2] * p)),
+        g[0].mul_add(d, g[6]),
+        g[1].mul_add(d, g[7]),
+        g[2].mul_add(d, g[8]),
+    ];
 
-    let mut mwork = [0.0f32; 9];
-    mwork[1] = 1.0;
-    mwork[3] = 1.0;
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
+    // Steps 8 and 9: the vertical compression and the aspect.
+    let k = (1.0 - r_h) * (v * 0.5);
+    let m = [
+        h[0] * ascale,
+        h[1] * ascale,
+        h[2] * ascale,
+        h[6].mul_add(k, h[3] * r_h) * (1.0 / ascale),
+        h[7].mul_add(k, h[4] * r_h) * (1.0 / ascale),
+        h[8].mul_add(k, h[5] * r_h) * (1.0 / ascale),
+        h[6],
+        h[7],
+        h[8],
+    ];
 
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = exppa_h;
-    mwork[3] = 0.5 * ((exppa_h - 1.0) * v) / u;
-    mwork[4] = 2.0 * exppa_h / (exppa_h + 1.0);
-    mwork[5] = -0.5 * ((exppa_h - 1.0) * v) / (exppa_h + 1.0);
-    mwork[6] = (exppa_h - 1.0) / u;
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
-
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = 1.0;
-    mwork[4] = r_h;
-    mwork[5] = 0.5 * v * (1.0 - r_h);
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
-
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = 1.0 * ascale;
-    mwork[4] = 1.0 / ascale;
-    mwork[8] = 1.0;
-    m = dt_mat3mul(&mwork, &m);
-
+    // Step 10: the corners as the build's loop maps them.
     let (mut umin, mut vmin) = (f32::MAX, f32::MAX);
     let mut y = 0;
     while y < height {
         let mut x = 0;
         while x < width {
-            let po = dt_mat3mulv(&m, &[x as f32, y as f32, 1.0]);
+            let (xf, yf) = (x as f32, y as f32);
+            let po: [f32; 3] = std::array::from_fn(|r| {
+                m[3 * r].mul_add(xf, m[3 * r + 1].mul_add(yf, m[3 * r + 2]))
+            });
             umin = if umin < po[0] / po[2] {
                 umin
             } else {
@@ -167,35 +161,43 @@ fn dt_homography(c: &Correction<f32>, width: i32, height: i32) -> [f32; 9] {
         }
         y += height - 1;
     }
-    let mut mwork = [0.0f32; 9];
-    mwork[0] = 1.0;
-    mwork[4] = 1.0;
-    mwork[8] = 1.0;
-    mwork[2] = -umin;
-    mwork[5] = -vmin;
-    dt_mat3mul(&mwork, &m)
+    [
+        (-umin).mul_add(m[6], m[0]),
+        (-umin).mul_add(m[7], m[1]),
+        (-umin).mul_add(m[8], m[2]),
+        (-vmin).mul_add(m[6], m[3]),
+        (-vmin).mul_add(m[7], m[4]),
+        (-vmin).mul_add(m[8], m[5]),
+        m[6],
+        m[7],
+        m[8],
+    ]
 }
 
-/// darktable's `mat3inv` as `generate_mat3inv_body` writes it, `1.0 / det` in double.
-fn dt_mat3inv(src: &[f32; 9]) -> Option<[f32; 9]> {
+/// darktable's `mat3inv` as its macOS arm64 build computes it (`libdarktable.dylib`,
+/// `mat3inv_float`, disassembled): each cofactor `x − y` an `fnmsub`, `x` fused, the
+/// entry's sign folded into which product is `x`, and `1 / det` in f32.
+fn build_mat3inv(src: &[f32; 9]) -> Option<[f32; 9]> {
     let a = |y: usize, x: usize| src[(y - 1) * 3 + (x - 1)];
-    let det = a(1, 1) * (a(3, 3) * a(2, 2) - a(3, 2) * a(2, 3))
-        - a(2, 1) * (a(3, 3) * a(1, 2) - a(3, 2) * a(1, 3))
-        + a(3, 1) * (a(2, 3) * a(1, 2) - a(2, 2) * a(1, 3));
-    if f64::from(det).abs() < f64::from(1e-7f32) {
+    let fnmsub = |p: f32, q: f32, r: f32, s: f32| p.mul_add(q, -(r * s));
+    let b11 = fnmsub(a(2, 2), a(3, 3), a(2, 3), a(3, 2));
+    let b12 = fnmsub(a(1, 3), a(3, 2), a(1, 2), a(3, 3));
+    let b13 = fnmsub(a(1, 2), a(2, 3), a(1, 3), a(2, 2));
+    let det = b13.mul_add(a(3, 1), b11.mul_add(a(1, 1), b12 * a(2, 1)));
+    if det.abs() < 1e-7 {
         return None;
     }
-    let inv_det = (1.0f64 / f64::from(det)) as f32;
+    let inv_det = 1.0 / det;
     Some([
-        inv_det * (a(3, 3) * a(2, 2) - a(3, 2) * a(2, 3)),
-        -inv_det * (a(3, 3) * a(1, 2) - a(3, 2) * a(1, 3)),
-        inv_det * (a(2, 3) * a(1, 2) - a(2, 2) * a(1, 3)),
-        -inv_det * (a(3, 3) * a(2, 1) - a(3, 1) * a(2, 3)),
-        inv_det * (a(3, 3) * a(1, 1) - a(3, 1) * a(1, 3)),
-        -inv_det * (a(2, 3) * a(1, 1) - a(2, 1) * a(1, 3)),
-        inv_det * (a(3, 2) * a(2, 1) - a(3, 1) * a(2, 2)),
-        -inv_det * (a(3, 2) * a(1, 1) - a(3, 1) * a(1, 2)),
-        inv_det * (a(2, 2) * a(1, 1) - a(2, 1) * a(1, 2)),
+        b11 * inv_det,
+        b12 * inv_det,
+        b13 * inv_det,
+        fnmsub(a(2, 3), a(3, 1), a(2, 1), a(3, 3)) * inv_det,
+        fnmsub(a(1, 1), a(3, 3), a(1, 3), a(3, 1)) * inv_det,
+        fnmsub(a(1, 3), a(2, 1), a(1, 1), a(2, 3)) * inv_det,
+        fnmsub(a(2, 1), a(3, 2), a(2, 2), a(3, 1)) * inv_det,
+        fnmsub(a(1, 2), a(3, 1), a(1, 1), a(3, 2)) * inv_det,
+        fnmsub(a(1, 1), a(2, 2), a(1, 2), a(2, 1)) * inv_det,
     ])
 }
 
@@ -229,19 +231,139 @@ fn corrections() -> Vec<Correction<f32>> {
 }
 
 #[test]
-fn homography_matches_darktable_step_by_step() {
+fn homography_matches_the_flat_restatement_of_darktables_build() {
     for c in corrections() {
         for [width, height] in [SIZE, [2602, 3908], [640, 480]] {
             let ours = homography(&c, width, height);
-            let theirs = dt_homography(&c, width as i32, height as i32);
+            let theirs = build_homography(&c, width as i32, height as i32);
             assert_eq!(flat(&ours), theirs, "{c:?} on {width}×{height}");
             let inverse = inverse_homography(&c, width, height);
             assert_eq!(
                 Some(flat(&inverse)),
-                dt_mat3inv(&theirs),
+                build_mat3inv(&theirs),
                 "{c:?} on {width}×{height}"
             );
         }
+    }
+}
+
+/// A correction on an input stage, with the forward and inverse matrices darktable's
+/// macOS arm64 build gives for it, as bits by rows.
+struct Built {
+    correction: Correction<f32>,
+    size: [u32; 2],
+    forward: [[u32; 3]; 3],
+    inverse: [[u32; 3]; 3],
+}
+
+/// Corrections with the matrices darktable 5.6.2's macOS arm64 build gives for them, read from
+/// its own `_homography` called in `libashift.so`: test 0018's generic correction, as its
+/// sidecar stores it, on `mire1.cr2`'s stage and on `mire1-xtrans.raf`'s, the specific
+/// model at 38.4 mm with full lens dependence and an aspect of 1.25, and −30° alone.
+const BUILD: [Built; 4] = {
+    let case = Correction {
+        rotation: f32::from_bits(0x3f91_eb90),
+        lensshift_v: f32::from_bits(0x3db2_2d10),
+        lensshift_h: f32::from_bits(0xbde3_53f8),
+        shear: f32::from_bits(0x3d75_c28c),
+        f_length_kb: 28.0,
+        orthocorr: 0.0,
+        aspect: 1.0,
+    };
+    let specific = Correction {
+        f_length_kb: f32::from_bits(0x4219_999a),
+        orthocorr: 100.0,
+        aspect: 1.25,
+        ..case
+    };
+    let rotate = Correction {
+        rotation: -30.0,
+        lensshift_v: 0.0,
+        lensshift_h: 0.0,
+        shear: 0.0,
+        ..case
+    };
+    [
+        Built {
+            correction: case,
+            size: SIZE,
+            forward: [
+                [0x3f6e_b5b3, 0x3e0e_0260, 0x361b_ffb0],
+                [0x3c01_c3c1, 0x3f83_376c, 0x35c7_9620],
+                [0xb7df_dc63, 0x3801_9049, 0x3f80_88e4],
+            ],
+            inverse: [
+                [0x3f89_6de2, 0xbe14_bba6, 0xb618_5c01],
+                [0xbc07_e89d, 0x3f7a_0311, 0xb5bf_879d],
+                [0x37f1_7e10, 0xb80e_3252, 0x3f7e_ef5c],
+            ],
+        },
+        Built {
+            correction: case,
+            size: [6348, 4162],
+            forward: [
+                [0x3f6e_b908, 0x3e0f_0496, 0xb6ac_ca0c],
+                [0x3c0a_590b, 0x3f83_3824, 0x365a_bee8],
+                [0xb789_b55d, 0x37a2_2e49, 0x3f80_892f],
+            ],
+            inverse: [
+                [0x3f89_6ef1, 0xbe15_ca6c, 0x36c8_aeb2],
+                [0xbc10_e644, 0x3f7a_071f, 0xb657_cba5],
+                [0x3794_ab52, 0xb7b1_cc05, 0x3f7e_eec7],
+            ],
+        },
+        Built {
+            correction: specific,
+            size: SIZE,
+            forward: [
+                [0x3f84_3d0e, 0x3e1d_569a, 0x3605_2150],
+                [0x3bef_4864, 0x3f69_1d70, 0xb615_0ab0],
+                [0xb7dd_9e06, 0x3801_a742, 0x3f80_778a],
+            ],
+            inverse: [
+                [0x3f78_1731, 0xbe27_7226, 0xb618_d4b6],
+                [0xbbfe_a793, 0x3f8c_bbd1, 0x3624_4dcc],
+                [0x37d7_ff53, 0xb820_164a, 0x3f7f_11c9],
+            ],
+        },
+        Built {
+            correction: rotate,
+            size: SIZE,
+            forward: [
+                [0x3f5d_b3d7, 0xbf00_0001, 0x44a2_9001],
+                [0x3f00_0001, 0x3f5d_b3d7, 0x0000_0000],
+                [0x0000_0000, 0x0000_0000, 0x3f80_0000],
+            ],
+            inverse: [
+                [0x3f5d_b3d7, 0x3f00_0001, 0xc48c_c884],
+                [0xbf00_0001, 0x3f5d_b3d7, 0x4422_9002],
+                [0x0000_0000, 0x8000_0000, 0x3f80_0000],
+            ],
+        },
+    ]
+};
+
+#[test]
+fn the_homographies_are_darktables_macos_builds() {
+    for Built {
+        correction: c,
+        size: [width, height],
+        forward,
+        inverse,
+    } in BUILD
+    {
+        // Compared as values, so a zero's sign, which no position sees, is left out.
+        let expected = |bits: [[u32; 3]; 3]| bits.map(|row| row.map(f32::from_bits));
+        assert_eq!(
+            homography(&c, width, height),
+            expected(forward),
+            "{c:?} on {width}×{height}"
+        );
+        assert_eq!(
+            inverse_homography(&c, width, height),
+            expected(inverse),
+            "{c:?} on {width}×{height}"
+        );
     }
 }
 
@@ -293,6 +415,6 @@ fn a_singular_matrix_has_no_inverse_and_the_homography_falls_back_to_the_identit
         ..TEST_0018
     };
     let forward = homography(&folded, SIZE[0], SIZE[1]);
-    assert_eq!(dt_mat3inv(&flat(&forward)), None);
+    assert_eq!(build_mat3inv(&flat(&forward)), None);
     assert_eq!(inverse_homography(&folded, SIZE[0], SIZE[1]), identity());
 }

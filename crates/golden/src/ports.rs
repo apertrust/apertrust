@@ -27,6 +27,7 @@ use apertrust_plugin::{ImageContext, ParamValues};
 use crate::cases::Case;
 
 mod agx;
+mod ashift;
 mod bilat;
 mod bloom;
 mod channelmixerrgb;
@@ -47,9 +48,11 @@ mod toneequal;
 mod vignette;
 
 pub use agx::agx_params_v7;
+pub use ashift::warp_interpolator;
 pub use channelmixerrgb::{channel_mixer_params_v3, channelmixerrgb_settings};
 
 use agx::{agx_inputs, agx_prepare};
+use ashift::{ASHIFT_GRADIENT, ashift_perturbed, ashift_values};
 use bilat::{bilat_gradient, bilat_perturbed, bilat_settings};
 use bloom::{BLOOM_GRADIENT, bloom_perturbed, bloom_settings};
 use channelmixerrgb::{channelmixerrgb_gradient, channelmixerrgb_inputs, channelmixerrgb_prepare};
@@ -98,8 +101,8 @@ pub fn kernel_inputs(case: &Case) -> Result<Option<KernelInputs>> {
 /// (decision 15): the tone equalizer's, whose mask filters take whole-image passes and
 /// scratch buffers, local contrast's, whose pyramid and grid do, haze removal's, whose
 /// ambient light, depth and transmission do, bloom's and soften's, whose box means do, and
-/// filmic rgb's, whose highlight reconstruction does; orientation's, which moves pixels;
-/// and colorin's, whose setup reads the raw's camera from the plan's image context.
+/// filmic rgb's, whose highlight reconstruction does; orientation's and rotate and
+/// perspective's, which move pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
 /// `None` for the cases the harness dispatches as one kernel.
 pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
     match case.operation {
@@ -125,6 +128,7 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
             &soften_settings(case.xmp)?,
         ))),
         "flip" => Ok(Some(flip_values(case.xmp)?)),
+        "ashift" => Ok(Some(ashift_values(case.xmp)?)),
         "colorin" => Ok(Some(colorin_values(case.xmp)?)),
         _ => Ok(None),
     }
@@ -134,7 +138,8 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
 /// [`pipeline_values`] reads. Those with whole-image passes, the tone equalizer, haze
 /// removal, the colour equalizer, local contrast, bloom and soften, measure an export at a
 /// size (decision 15).
-pub const ADDABLE: [&str; 9] = [
+pub const ADDABLE: [&str; 10] = [
+    "ashift",
     "grain",
     "vignette",
     "toneequal",
@@ -146,14 +151,21 @@ pub const ADDABLE: [&str; 9] = [
     "soften",
 ];
 
-/// A grain, vignetting, tone equalizer, haze removal, colour equalizer, colour balance
-/// rgb, local contrast, bloom or soften case's module as the operation's parameter
-/// values, from its sidecar, for the whole pipeline (decisions 15 and 56, and the
-/// timing of `apertrust-golden export`), which adds the module to both sides; any other
-/// case is refused. Grain's settings leave out its offset, which is
-/// no parameter: the harness gives the operation darktable's for the render's width.
+/// A rotate and perspective, grain, vignetting, tone equalizer, haze removal, colour
+/// equalizer, colour balance rgb, local contrast, bloom or soften case's module as the
+/// operation's parameter values, from its sidecar, for the whole pipeline (decisions 15
+/// and 56, and the timing of `apertrust-golden export`), which adds the module to both
+/// sides; any other case is refused, as is one with darktable settings of its own.
+/// Grain's settings leave out its offset, which is no parameter: the harness gives the
+/// operation darktable's for the render's width.
 pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
     use apertrust_plugin::Value;
+    // Both sides render with darktable's default settings.
+    ensure!(
+        case.conf.is_empty(),
+        "the whole pipeline adds no case with darktable settings, as {} has",
+        case.name
+    );
     let mut values = ParamValues::new();
     match case.operation {
         "grain" => {
@@ -189,7 +201,7 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
             values.set("unbound", Value::Bool(settings.unbound));
             values.set("dithering", Value::Choice(0));
         }
-        "toneequal" | "hazeremoval" | "colorequal" | "bloom" | "soften" | "bilat" => {
+        "ashift" | "toneequal" | "hazeremoval" | "colorequal" | "bloom" | "soften" | "bilat" => {
             return plan_values(case)?.context("a plan case has its values");
         }
         "colorbalancergb" => {
@@ -206,19 +218,28 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
 /// equalizer with its raw's camera metadata from rawler, since it measures its radius on
 /// the raw's readout, as darktable's `piece->iwidth` is the pipe's input, the raw before
 /// its crop, and for colorin, which reads its matrix and colour filters; haze removal reads
-/// only the pipe's scale, 1 here.
+/// only the pipe's scale, 1 here, and rotate and perspective the warp interpolator its
+/// darktable settings name, besides the size, darktable's input to it.
 pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext> {
-    if case.operation == "hazeremoval" {
-        return Ok(ImageContext::full(width, height));
+    let full = ImageContext {
+        warp_interpolator: warp_interpolator(case),
+        ..ImageContext::full(width, height)
+    };
+    if matches!(case.operation, "hazeremoval" | "ashift") {
+        return Ok(full);
     }
     let path = crate::render::images_dir()?.join(case.image);
     let raw = apertrust_raw::decode_file(&path)
         .with_context(|| format!("decoding {}", path.display()))?;
     Ok(ImageContext {
         camera: apertrust_engine::raw::image_context(&raw).camera,
-        ..ImageContext::full(width, height)
+        ..full
     })
 }
+
+/// The operations among [`ADDABLE`] that move pixels: the whole pipeline then crops the
+/// raw to its declared image on both sides, as at a size.
+pub const MOVES_PIXELS: [&str; 1] = ["ashift"];
 
 /// [`plan_values`] with gradient parameter `index` moved by `delta`, for finite
 /// differences, in the units its gradient is taken in.
@@ -237,6 +258,7 @@ pub fn perturbed_values(case: &Case, index: usize, delta: f32) -> Result<ParamVa
             Ok(apertrust_operations::hazeremoval::values(&settings))
         }
         "bloom" => bloom_perturbed(case.xmp, index, delta),
+        "ashift" => ashift_perturbed(case.xmp, index, delta),
         "filmicrgb" => filmicrgb_perturbed(case.xmp, index, delta),
         "colorequal" => colorequal_perturbed(case.xmp, index, delta),
         "soften" => {
@@ -297,6 +319,7 @@ pub fn gradient_parameters(case: &Case) -> &'static [&'static str] {
         "filmicrgb" => filmicrgb_gradient(case),
         "colorequal" => colorequal_gradient(case),
         "soften" => &SOFTEN_GRADIENT,
+        "ashift" => &ASHIFT_GRADIENT,
         _ => &[],
     }
 }

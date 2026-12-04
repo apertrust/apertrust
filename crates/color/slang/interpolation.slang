@@ -20,8 +20,8 @@
 // input with in its own kernel, in fp32 from its storage buffer, never by hardware
 // filtering (decision 16): bilinear, bicubic, lanczos2 and lanczos3, their taps as
 // _compute_upsampling_kernel makes them, and dt_interpolation_compute_pixel4c's reads
-// and sum. Rotate and perspective's kernel and lens correction's are to sample through
-// it (decision 65). apertrust_color::interpolation restates it on the CPU, the
+// and sum. Rotate and perspective's kernel samples through it, and lens correction's is
+// to (decision 65). apertrust_color::interpolation restates it on the CPU, the
 // reference it is tested against (crates/color/tests/interpolation.rs, through
 // tests/slang/interpolation_test.slang).
 //

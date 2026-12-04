@@ -18,8 +18,10 @@
 
 //! Rotate and perspective's homography on the CPU (decision 125): darktable's
 //! `_homography` (`src/iop/ashift.c:755-981`), with `mat3inv` (`src/common/matrices.c`),
-//! `mat3mul` and `mat3mulv` (`src/common/math.h`), in f32 and darktable's order of
-//! arithmetic (`docs/ports/ashift.md`, The homography).
+//! `mat3mul` and `mat3mulv` (`src/common/math.h`), in f32. The homography and `mat3inv`
+//! follow the order of arithmetic darktable's macOS arm64 build compiles them to, with its
+//! fused multiply-adds and folded constants; `mat3mulv` its source's
+//! (`docs/ports/ashift.md`, The homography, and Precision and special values).
 //!
 //! Its two users are rotate and perspective's operation, whose setup packs the inverse
 //! and whose geometry maps regions and points by it, and its tool, whose automatic crop
@@ -51,6 +53,8 @@ pub trait Real:
     fn of(value: f32) -> Self;
     /// Its value, which comparisons read.
     fn value(self) -> f32;
+    /// `self · a + b` with one rounding, as a fused multiply-add.
+    fn mul_add(self, a: Self, b: Self) -> Self;
     fn cos(self) -> Self;
     fn sin(self) -> Self;
     fn exp(self) -> Self;
@@ -65,6 +69,10 @@ impl Real for f32 {
 
     fn value(self) -> f32 {
         self
+    }
+
+    fn mul_add(self, a: Self, b: Self) -> Self {
+        f32::mul_add(self, a, b)
     }
 
     fn cos(self) -> Self {
@@ -127,42 +135,37 @@ pub fn mat3mulv<T: Real>(m: &Matrix<T>, v: [T; 3]) -> [T; 3] {
     m.map(|row| T::of(0.0) + row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
 }
 
-/// darktable's `mat3mul`: `a · b`, each entry a sum of three products from 0, in order.
-pub fn mat3mul<T: Real>(a: &Matrix<T>, b: &Matrix<T>) -> Matrix<T> {
-    std::array::from_fn(|k| {
-        std::array::from_fn(|i| {
-            T::of(0.0) + a[k][0] * b[0][i] + a[k][1] * b[1][i] + a[k][2] * b[2][i]
-        })
-    })
+/// `a · b − c · d` with the first product fused, as darktable's build computes each of
+/// `mat3inv`'s cofactors.
+fn fused_difference<T: Real>(a: T, b: T, c: T, d: T) -> T {
+    a.mul_add(b, -(c * d))
 }
 
-/// darktable's `mat3inv`: the inverse by cofactors, `None` where the determinant is
-/// below 1e-7 in magnitude. darktable divides 1 by the determinant in double and stores
-/// the quotient as f32, which is f32's correctly rounded division.
+/// darktable's `mat3inv` as its macOS arm64 build computes it: the inverse by cofactors, each
+/// `a · b − c · d` with `a · b` fused, the entry's sign folded into which product comes
+/// first; `None` where the determinant is below 1e-7 in magnitude. The build divides 1
+/// by the determinant in f32.
 pub fn mat3inv<T: Real>(m: &Matrix<T>) -> Option<Matrix<T>> {
     let a = |y: usize, x: usize| m[y - 1][x - 1];
-    let det = a(1, 1) * (a(3, 3) * a(2, 2) - a(3, 2) * a(2, 3))
-        - a(2, 1) * (a(3, 3) * a(1, 2) - a(3, 2) * a(1, 3))
-        + a(3, 1) * (a(2, 3) * a(1, 2) - a(2, 2) * a(1, 3));
+    let c11 = fused_difference(a(2, 2), a(3, 3), a(2, 3), a(3, 2));
+    let c12 = fused_difference(a(1, 3), a(3, 2), a(1, 2), a(3, 3));
+    let c13 = fused_difference(a(1, 2), a(2, 3), a(1, 3), a(2, 2));
+    let det = c13.mul_add(a(3, 1), c11.mul_add(a(1, 1), c12 * a(2, 1)));
     if det.value().abs() < 1e-7 {
         return None;
     }
     let inv = T::of(1.0) / det;
     Some([
+        [c11 * inv, c12 * inv, c13 * inv],
         [
-            inv * (a(3, 3) * a(2, 2) - a(3, 2) * a(2, 3)),
-            -inv * (a(3, 3) * a(1, 2) - a(3, 2) * a(1, 3)),
-            inv * (a(2, 3) * a(1, 2) - a(2, 2) * a(1, 3)),
+            fused_difference(a(2, 3), a(3, 1), a(2, 1), a(3, 3)) * inv,
+            fused_difference(a(1, 1), a(3, 3), a(1, 3), a(3, 1)) * inv,
+            fused_difference(a(1, 3), a(2, 1), a(1, 1), a(2, 3)) * inv,
         ],
         [
-            -inv * (a(3, 3) * a(2, 1) - a(3, 1) * a(2, 3)),
-            inv * (a(3, 3) * a(1, 1) - a(3, 1) * a(1, 3)),
-            -inv * (a(2, 3) * a(1, 1) - a(2, 1) * a(1, 3)),
-        ],
-        [
-            inv * (a(3, 2) * a(2, 1) - a(3, 1) * a(2, 2)),
-            -inv * (a(3, 2) * a(1, 1) - a(3, 1) * a(1, 2)),
-            inv * (a(2, 2) * a(1, 1) - a(2, 1) * a(1, 2)),
+            fused_difference(a(2, 1), a(3, 2), a(2, 2), a(3, 1)) * inv,
+            fused_difference(a(1, 2), a(3, 1), a(1, 1), a(3, 2)) * inv,
+            fused_difference(a(1, 1), a(2, 2), a(1, 2), a(2, 1)) * inv,
         ],
     ])
 }
@@ -184,107 +187,132 @@ fn clamp<T: Real>(x: T, low: f32, high: f32) -> T {
     }
 }
 
-/// A lens shift's matrix, Steps 4 and 7: `e` is `exp(shift)`, `along` the side the shift
-/// works along and `across` the other.
-fn lens_shift<T: Real>(e: T, along: T, across: T) -> Matrix<T> {
-    let (one, zero, half, two) = (T::of(1.0), T::of(0.0), T::of(0.5), T::of(2.0));
+/// `deg2radf`'s factor, `deg · π / 180`, as darktable's build folds it: π · (1 / 180),
+/// each rounded to f32.
+const DEG_TO_RAD: f32 = std::f32::consts::PI * (1.0 / 180.0);
+
+/// `2 (fac − 1)` with `fac = 1 − orthocorr / 100`, as darktable's build folds it:
+/// `orthocorr · −0.02`.
+const LENS_DEPENDENCE: f32 = -0.02;
+
+/// Step 3: the shear `[[1, s, 0], [s, 1, 0], [0, 0, 1]]` times `m`, the one product of
+/// each entry fused onto the other term.
+fn shear<T: Real>(s: T, m: &Matrix<T>) -> Matrix<T> {
     [
-        [e, zero, zero],
-        [
-            half * ((e - one) * along) / across,
-            two * e / (e + one),
-            -half * ((e - one) * along) / (e + one),
-        ],
-        [(e - one) / across, zero, one],
+        std::array::from_fn(|j| m[1][j].mul_add(s, m[0][j])),
+        std::array::from_fn(|j| m[0][j].mul_add(s, m[1][j])),
+        m[2],
     ]
 }
 
-/// A compression's matrix, Steps 5 and 8.
-fn compression<T: Real>(r: T, side: T) -> Matrix<T> {
-    let (one, zero) = (T::of(1.0), T::of(0.0));
-    [
-        [one, zero, zero],
-        [zero, r, T::of(0.5) * side * (one - r)],
-        [zero, zero, one],
-    ]
-}
-
-/// A compression's factor: `rad = fdb · (e − 1) / (e + 1)`, `α` its arctangent clamped to
-/// ±1.5, `rt = sin(α / 2)`, and `max(0.1, 2 (fac − 1) rt² + 1)`.
-fn compression_factor<T: Real>(f_global: T, ratio: T, e: T, fac: T) -> T {
+/// Steps 4 and 7: a lens shift's matrix times `m`, `e` being `exp(shift)`, `along` the
+/// side the shift works along and `across` the other. The matrix is
+/// `[[e, 0, 0], [p, q, c], [d, 0, 1]]` with `p = ½ (e − 1) along / across`,
+/// `q = 2 e / (e + 1)`, `c = −½ (e − 1) along / (e + 1)` and `d = (e − 1) / across`. In
+/// the middle row the build fuses `m₀₀ · p` onto `m₁₀ · q` in the first column and
+/// `m₁ⱼ · q` onto `m₀ⱼ · p` in the others, then `m₂ⱼ · c` onto that.
+fn lens_shift<T: Real>(e: T, along: T, across: T, m: &Matrix<T>) -> Matrix<T> {
     let one = T::of(1.0);
-    let fdb = f_global / (T::of(14.4) + (ratio - one) * T::of(7.2));
-    let rad = fdb * (e - one) / (e + one);
+    let shifted = (e - one) * along;
+    let p = shifted * T::of(0.5) / across;
+    let q = (e + e) / (e + one);
+    let c = shifted * T::of(-0.5) / (e + one);
+    let d = (e - one) / across;
+    let middle = |j: usize| {
+        let pq = if j == 0 {
+            m[0][j].mul_add(p, m[1][j] * q)
+        } else {
+            m[1][j].mul_add(q, m[0][j] * p)
+        };
+        m[2][j].mul_add(c, pq)
+    };
+    [
+        m[0].map(|x| x * e),
+        std::array::from_fn(middle),
+        std::array::from_fn(|j| m[0][j].mul_add(d, m[2][j])),
+    ]
+}
+
+/// Steps 5 and 8: a compression's matrix `[[1, 0, 0], [0, r, ½ side (1 − r)], [0, 0, 1]]`
+/// times `m`.
+fn compression<T: Real>(r: T, side: T, m: &Matrix<T>) -> Matrix<T> {
+    let c = (T::of(1.0) - r) * (side * T::of(0.5));
+    [
+        m[0],
+        std::array::from_fn(|j| m[2][j].mul_add(c, m[1][j] * r)),
+        m[2],
+    ]
+}
+
+/// A compression's factor as darktable's build computes it: `rad = fdb · (e − 1) / (e + 1)`
+/// with `fdb = f / (14.4 + (along / across − 1) · 7.2)`, folded to
+/// `(e − 1) f / ((7.2 along / across + 7.2) (e + 1))`; `α` its arctangent clamped to
+/// ±1.5, `rt = sin(α / 2)`, and `max(0.1, rt² · dependence + 1)`, `dependence` being
+/// [`LENS_DEPENDENCE`] times the lens dependence.
+fn compression_factor<T: Real>(f_global: T, along: T, across: T, e: T, dependence: T) -> T {
+    let one = T::of(1.0);
+    let seven = T::of(7.2);
+    let rad = (e - one) * f_global / ((along * seven / across + seven) * (e + one));
     let alpha = clamp(rad.atan(), -1.5, 1.5);
     let rt = (T::of(0.5) * alpha).sin();
-    let r = T::of(2.0) * (fac - one) * rt * rt + one;
+    let r = (rt * rt).mul_add(dependence, one);
     // fmaxf(0.1, r).
     if r.value() < 0.1 { T::of(0.1) } else { r }
 }
 
 /// darktable's `_homography` forward (`ASHIFT_HOMOGRAPH_FORWARD`): the map from the input
 /// stage, `width` × `height` at full resolution, to the output before the margins crop
-/// it, in ten steps each multiplied on the left in darktable's order.
+/// it, in ten steps each multiplied on the left, in the order of darktable's macOS arm64 build,
+/// which fuses each product into a sum where its source writes one, and folds constants
+/// (`docs/ports/ashift.md`, Precision and special values).
 pub fn homography<T: Real>(c: &Correction<T>, width: u32, height: u32) -> Matrix<T> {
     let (one, zero, half) = (T::of(1.0), T::of(0.0), T::of(0.5));
     let u = T::of(width as f32);
     let v = T::of(height as f32);
 
-    // deg2radf: deg · π / 180.
-    let phi = c.rotation * T::of(std::f32::consts::PI) / T::of(180.0);
+    let phi = c.rotation * T::of(DEG_TO_RAD);
     let cosi = phi.cos();
     let sini = phi.sin();
     let ascale = c.aspect.sqrt();
 
-    let f_global = c.f_length_kb;
-    let horifac = one - c.orthocorr / T::of(100.0);
+    let dependence = c.orthocorr * T::of(LENS_DEPENDENCE);
     let exppa_v = c.lensshift_v.exp();
-    let r_v = compression_factor(f_global, v / u, exppa_v, horifac);
-    let vertifac = one - c.orthocorr / T::of(100.0);
+    let r_v = compression_factor(c.f_length_kb, v, u, exppa_v, dependence);
     let exppa_h = c.lensshift_h.exp();
-    let r_h = compression_factor(f_global, u / v, exppa_h, vertifac);
+    let r_h = compression_factor(c.f_length_kb, u, v, exppa_h, dependence);
 
-    let swap = [[zero, one, zero], [one, zero, zero], [zero, zero, one]];
-    let steps = [
-        // Step 2: the rotation about the centre, in (y : x : 1).
-        [
-            [cosi, -sini, -half * v * cosi + half * u * sini + half * v],
-            [sini, cosi, -half * v * sini - half * u * cosi + half * u],
-            [zero, zero, one],
-        ],
-        // Step 3: the shear.
-        [
-            [one, c.shear, zero],
-            [c.shear, one, zero],
-            [zero, zero, one],
-        ],
-        // Step 4: the vertical lens shift.
-        lens_shift(exppa_v, u, v),
-        // Step 5: the horizontal compression.
-        compression(r_v, u),
-        // Step 6: back to (x : y : 1).
-        swap,
-        // Step 7: the horizontal lens shift.
-        lens_shift(exppa_h, v, u),
-        // Step 8: the vertical compression.
-        compression(r_h, v),
-        // Step 9: the aspect.
-        [
-            [one * ascale, zero, zero],
-            [zero, one / ascale, zero],
-            [zero, zero, one],
-        ],
+    // Steps 1 and 2: the swap to (y : x : 1), then the rotation about the centre, whose
+    // offsets are `−½ v cos + ½ u sin + ½ v` and `−½ v sin − ½ u cos + ½ u`.
+    let row0_offset = (-half * v).mul_add(cosi, (half * u).mul_add(sini, half * v));
+    let row1_offset = (-half * v).mul_add(sini, -(half * u * cosi)) + half * u;
+    let m = [
+        [-sini, cosi, row0_offset],
+        [cosi, sini, row1_offset],
+        [zero, zero, one],
     ];
-    // Step 1, the swap to (y : x : 1), is the first matrix.
-    let m = steps.iter().fold(swap, |m, step| mat3mul(step, &m));
+    let m = shear(c.shear, &m);
+    // Steps 4 and 5: the vertical lens shift and the horizontal compression.
+    let m = compression(r_v, u, &lens_shift(exppa_v, u, v, &m));
+    // Step 6: back to (x : y : 1).
+    let m = [m[1], m[0], m[2]];
+    // Steps 7 and 8: the horizontal lens shift and the vertical compression.
+    let m = compression(r_h, v, &lens_shift(exppa_h, v, u, &m));
+    // Step 9: the aspect.
+    let m = [
+        m[0].map(|x| x * ascale),
+        m[1].map(|x| x * (one / ascale)),
+        m[2],
+    ];
 
     // Step 10: the offset that makes the least corner coordinates 0, the corners visited
-    // as darktable's loops do, with GLib's `MIN`, which takes the later of two equals.
+    // as darktable's loops do, with GLib's `MIN`, which takes the later of two equals,
+    // each through `m` as the build's loop computes it: `m₀ x + (m₁ y + m₂)`, fused.
     let (mut umin, mut vmin) = (T::of(f32::MAX), T::of(f32::MAX));
     let last = |side: u32| side.saturating_sub(1) as f32;
     for y in [0.0, last(height)] {
         for x in [0.0, last(width)] {
-            let p = mat3mulv(&m, [T::of(x), T::of(y), one]);
+            let (x, y) = (T::of(x), T::of(y));
+            let p = m.map(|row| row[0].mul_add(x, row[1].mul_add(y, row[2])));
             let (pu, pv) = (p[0] / p[2], p[1] / p[2]);
             if pu.value() <= umin.value() {
                 umin = pu;
@@ -294,8 +322,11 @@ pub fn homography<T: Real>(c: &Correction<T>, width: u32, height: u32) -> Matrix
             }
         }
     }
-    let offset = [[one, zero, -umin], [zero, one, -vmin], [zero, zero, one]];
-    mat3mul(&offset, &m)
+    [
+        std::array::from_fn(|j| (-umin).mul_add(m[2][j], m[0][j])),
+        std::array::from_fn(|j| (-vmin).mul_add(m[2][j], m[1][j])),
+        m[2],
+    ]
 }
 
 /// darktable's `_homography` inverted (`ASHIFT_HOMOGRAPH_INVERTED`): the map from the

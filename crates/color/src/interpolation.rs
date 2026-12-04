@@ -23,7 +23,7 @@
 //! `slang/interpolation.slang` is tested against (`tests/interpolation.rs`), and where a
 //! warp's geometry is to learn which pixels a sample reads ([`Pixel4c`]).
 //!
-//! Rotate and perspective's kernel and lens correction's are to sample through it
+//! Rotate and perspective's kernel samples through it, and lens correction's is to
 //! (decision 65); warps interpolate in their kernels, never by hardware filtering
 //! (decision 16). The engine's resample takes lanczos's taps from [`lanczos`].
 //!

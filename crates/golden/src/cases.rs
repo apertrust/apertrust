@@ -42,6 +42,10 @@ pub struct Case {
     /// test applies the module through a mask. Masks belong to the layer system; module
     /// cases test the whole image.
     pub unmask_like: Option<&'static str>,
+    /// darktable settings, `key=value`, given to both renders with `--conf`, as a test's
+    /// `CONFIG` sets them: the warp interpolator, which the case's plan reads as its image
+    /// context's.
+    pub conf: &'static [&'static str],
     pub tolerance: Tolerance,
 }
 
@@ -56,6 +60,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/exposure.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -68,6 +73,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/primaries.xmp"),
         disable: &["sigmoid"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -78,6 +84,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/colorbalancergb.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -89,6 +96,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/colorbalancergb-ucs.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -103,6 +111,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/colorequal.xmp"),
         disable: &["sigmoid"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -115,6 +124,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/colorequal-no-filter.xmp"),
         disable: &["sigmoid"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -126,6 +136,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/blurs.xmp"),
         disable: &["filmicrgb"],
         unmask_like: Some("channelmixerrgb"),
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -139,6 +150,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/agx.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -150,6 +162,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/agx-default.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -163,6 +176,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/agx-highlights.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -178,6 +192,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/agx-edges.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // Sigmoid (docs/ports/sigmoid.md, Test plan). No later tone mapper is on in these
@@ -191,6 +206,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/sigmoid.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -202,6 +218,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/sigmoid-no-hue-preservation.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -215,6 +232,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/sigmoid-default.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -228,6 +246,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/sigmoid-rgb-ratio.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -241,6 +260,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/sigmoid-primaries.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -252,6 +272,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // The other modes, each test 0060's sidecar with the rgbcurve entry's curve types,
@@ -266,6 +287,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-independent.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -276,6 +298,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-luminance.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -287,6 +310,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-none.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -297,6 +321,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-max.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -307,6 +332,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-average.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -317,6 +343,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-sum.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -327,6 +354,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-norm.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -337,6 +365,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgbcurve-power.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -348,6 +377,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -360,6 +390,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-independent.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // The other ways of preserving colours, each test 0054's sidecar with the rgblevels
@@ -376,6 +407,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-none.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -386,6 +418,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-max.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -396,6 +429,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-average.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -407,6 +441,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-sum.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -417,6 +452,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-norm.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -428,6 +464,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/rgblevels-power.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -442,6 +479,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // The other modes, each test 0045's sidecar with the vignette entry's params edited,
@@ -457,6 +495,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette-autoratio.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -469,6 +508,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette-narrow.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -480,6 +520,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette-star.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -492,6 +533,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette-clip.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -504,6 +546,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/vignette-white.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // Local contrast (docs/ports/bilat.md, Test plan).
@@ -517,6 +560,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/bilat.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -530,6 +574,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/bilat-bilateral.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // Filmic rgb (docs/ports/filmicrgb.md, Test plan): darktable's own tests, unchanged,
@@ -544,6 +589,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -557,6 +603,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-reconstruction.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -569,6 +616,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v6.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -580,6 +628,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v7.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -591,6 +640,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v3-nochroma.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -602,6 +652,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v4-nochroma.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -613,6 +664,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v5-nochroma.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -624,6 +676,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/filmicrgb-v6-euclidean.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -636,6 +689,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/bloom.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -648,6 +702,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/soften.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -659,6 +714,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/grain.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -671,6 +727,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/grain-fine.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -682,6 +739,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/grain-channel.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -693,6 +751,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/grain-v1.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -705,6 +764,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/grain-agx.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // Color calibration (docs/ports/channelmixerrgb.md, Test plan). A sidecar's
@@ -721,6 +781,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -732,6 +793,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-linear-bradford.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -742,6 +804,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-bradford.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -752,6 +815,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-xyz.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -764,6 +828,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-default.xmp"),
         disable: &["agx"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -775,6 +840,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-daylight.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -786,6 +852,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-highlights.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -799,6 +866,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-grey.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -810,6 +878,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-bypass.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -820,6 +889,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-unclipped.xmp"),
         disable: &["filmicrgb"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -833,6 +903,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/channelmixerrgb-camera.xmp"),
         disable: &["sigmoid"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     // The tone equalizer, first its per-pixel path, "preserve details: no". darktable's
@@ -851,6 +922,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-max.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     Case {
@@ -862,6 +934,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-geomean.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     Case {
@@ -874,6 +947,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-smoothing.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     // The mask filters, EIGF and averaged EIGF, with the same colorin edit. The harness
@@ -890,6 +964,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-eigf.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     Case {
@@ -901,6 +976,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-average.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     Case {
@@ -912,6 +988,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-power.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     Case {
@@ -928,6 +1005,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/toneequal-eigf-iterations.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: TONEEQUAL,
     },
     // Haze removal runs in camera RGB, after demosaic, in darktable's orders and in
@@ -944,6 +1022,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/hazeremoval.xmp"),
         disable: &["basecurve"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -959,6 +1038,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/hazeremoval-v2.xmp"),
         disable: &["exposure"],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     },
     Case {
@@ -971,6 +1051,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-ccw.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -982,6 +1063,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-cw.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -993,6 +1075,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-180.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -1004,6 +1087,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-horizontal.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -1015,6 +1099,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-vertical.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -1026,6 +1111,7 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-transpose.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
     Case {
@@ -1037,8 +1123,78 @@ pub const CASES: &[Case] = &[
         xmp: include_str!("../cases/flip-transverse.xmp"),
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: FLIP,
     },
+    // Rotate and perspective: darktable's tests 0018 and 0110 to 0112, the same history
+    // with each warp interpolator, version 4 params: rotation 1.14°, lens shifts 0.087
+    // and -0.111, shear 0.06, the generic model, margins full. Edited sidecars add what
+    // they leave out. Base curve runs after it and does not commute with the warp's
+    // interpolation; colorin's and colorout's matrices do, up to their rounding.
+    ashift(
+        "ashift",
+        "mire1.cr2",
+        include_str!("../cases/ashift.xmp"),
+        &[],
+    ),
+    ashift(
+        "ashift-bilinear",
+        "mire1.cr2",
+        include_str!("../cases/ashift-bilinear.xmp"),
+        &["plugins/lighttable/export/pixel_interpolator_warp=bilinear"],
+    ),
+    ashift(
+        "ashift-lanczos2",
+        "mire1.cr2",
+        include_str!("../cases/ashift-lanczos2.xmp"),
+        &["plugins/lighttable/export/pixel_interpolator_warp=lanczos2"],
+    ),
+    // darktable lists only bilinear, bicubic and lanczos2, but finds lanczos3 by name.
+    ashift(
+        "ashift-lanczos3",
+        "mire1.cr2",
+        include_str!("../cases/ashift-lanczos3.xmp"),
+        &["plugins/lighttable/export/pixel_interpolator_warp=lanczos3"],
+    ),
+    // Test 0018, edited: a largest-area crop's margins, cl 0.05, cr 0.93, ct 0.04 and cb
+    // 0.97, so the extent's floor and the clip offset.
+    ashift(
+        "ashift-crop",
+        "mire1.cr2",
+        include_str!("../cases/ashift-crop.xmp"),
+        &[],
+    ),
+    // Test 0018, edited: the specific model at 24 mm, crop factor 1.6 and aspect 1.25,
+    // lens dependence 100, so the compressions and the aspect's step.
+    ashift(
+        "ashift-specific",
+        "mire1.cr2",
+        include_str!("../cases/ashift-specific.xmp"),
+        &[],
+    ),
+    // Test 0018, edited: a rotation of -30° alone, so the box's corners lie outside the
+    // photo, where the warp gives 0, and the extent grows.
+    ashift(
+        "ashift-rotate",
+        "mire1.cr2",
+        include_str!("../cases/ashift-rotate.xmp"),
+        &[],
+    ),
+    // Test 0018's sidecar on the X-Trans chart.
+    ashift(
+        "ashift-xtrans",
+        "mire1-xtrans.raf",
+        include_str!("../cases/ashift-xtrans.xmp"),
+        &[],
+    ),
+    // Test 0018, edited: the same values in darktable 5.6.2's params version 5, with no
+    // drawn lines.
+    ashift(
+        "ashift-v5",
+        "mire1.cr2",
+        include_str!("../cases/ashift-v5.xmp"),
+        &[],
+    ),
     // colorin's gamut clipping, one case per clipping profile, and its blue mapping:
     // test 0001-exposure, edited, its colorin entry written as params version 7 with the
     // standard matrix as input and the option under test; its +1 EV exposure, before
@@ -1076,9 +1232,42 @@ const fn colorin(name: &'static str, xmp: &'static str) -> Case {
         xmp,
         disable: &[],
         unmask_like: None,
+        conf: &[],
         tolerance: Tolerance::DARKTABLE,
     }
 }
+
+/// A rotate and perspective case on `image`, with darktable's settings `conf`, base curve
+/// off, at [`ASHIFT`].
+const fn ashift(
+    name: &'static str,
+    image: &'static str,
+    xmp: &'static str,
+    conf: &'static [&'static str],
+) -> Case {
+    Case {
+        name,
+        operation: "ashift",
+        image,
+        xmp,
+        disable: &["basecurve"],
+        unmask_like: None,
+        conf,
+        tolerance: ASHIFT,
+    }
+}
+
+/// Rotate and perspective's tolerance: darktable's, but for up to three pixels over its
+/// max (decision 127). A position on the photo's edge falls inside or a hair outside it on
+/// the last bit of the homography's arithmetic, which darktable's macOS arm64 and x86-64
+/// builds round differently, and so does the GPU's fusing of `fma`: a pixel there is the
+/// photo's in one and 0 in the other, the Radeon 780M and the RTX 5060 putting different
+/// pixels over against the same Linux build. Apertrust follows the arm64 build's order
+/// (docs/ports/ashift.md, Golden results).
+pub const ASHIFT: Tolerance = Tolerance {
+    over_max: 3,
+    ..Tolerance::DARKTABLE
+};
 
 /// The tone equalizer's tolerance, for smoothing up to 1.5: its maths is darktable's but
 /// for the band fit in f64 and the curve evaluated rather than read from a table, which
@@ -1088,6 +1277,7 @@ const fn colorin(name: &'static str, xmp: &'static str) -> Case {
 pub const TONEEQUAL: Tolerance = Tolerance {
     mean: 0.01,
     max: 0.05,
+    over_max: 0,
 };
 
 /// Orientation's tolerance: none. It moves whole pixels and computes nothing, and every
@@ -1096,6 +1286,7 @@ pub const TONEEQUAL: Tolerance = Tolerance {
 pub const FLIP: Tolerance = Tolerance {
     mean: 0.0,
     max: 0.0,
+    over_max: 0,
 };
 
 pub fn find(name: &str) -> Option<&'static Case> {

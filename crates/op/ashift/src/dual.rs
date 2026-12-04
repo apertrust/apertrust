@@ -16,7 +16,7 @@
 
 //! Forward-mode dual numbers for the homography's tangents: a value in f32, computed
 //! exactly as the f32 homography computes it, and its derivative by each of the four
-//! gradient slots (`docs/ports/ashift.md`, Gradients).
+//! parameters the derivative entry points take (`docs/ports/ashift.md`, Gradients).
 
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -116,6 +116,15 @@ impl Real for Dual {
 
     fn value(self) -> f32 {
         self.value
+    }
+
+    fn mul_add(self, a: Self, b: Self) -> Self {
+        Self {
+            value: self.value.mul_add(a.value, b.value),
+            tangent: std::array::from_fn(|i| {
+                self.tangent[i] * a.value + self.value * a.tangent[i] + b.tangent[i]
+            }),
+        }
     }
 
     // Each value through f32's own `Real`, so it is the f32 homography's bit for bit.

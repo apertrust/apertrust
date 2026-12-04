@@ -18,6 +18,7 @@
 //! hand this list to the engine, which never depends on an operation crate itself.
 
 pub use apertrust_op_agx as agx;
+pub use apertrust_op_ashift as ashift;
 pub use apertrust_op_bilat as bilat;
 pub use apertrust_op_bloom as bloom;
 pub use apertrust_op_channelmixerrgb as channelmixerrgb;
@@ -55,6 +56,7 @@ pub const OPERATIONS: &[&dyn Operation] = &[
     &highlights::Highlights,
     &demosaic::Demosaic,
     &hazeremoval::HazeRemoval,
+    &ashift::Ashift,
     &flip::Flip,
     &exposure::Exposure,
     &toneequal::ToneEqual,
@@ -83,6 +85,7 @@ pub const KERNELS: &[Kernel] = &[
     highlights::KERNEL,
     demosaic::KERNEL,
     hazeremoval::KERNEL,
+    ashift::KERNEL,
     flip::KERNEL,
     exposure::KERNEL,
     toneequal::KERNEL,

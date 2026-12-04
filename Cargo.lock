@@ -470,7 +470,10 @@ name = "apertrust-op-ashift"
 version = "0.0.0"
 dependencies = [
  "apertrust-color",
+ "apertrust-engine",
+ "apertrust-op-flip",
  "apertrust-plugin",
+ "pollster",
  "tracing",
 ]
 
@@ -657,6 +660,7 @@ name = "apertrust-operations"
 version = "0.0.0"
 dependencies = [
  "apertrust-op-agx",
+ "apertrust-op-ashift",
  "apertrust-op-bilat",
  "apertrust-op-bloom",
  "apertrust-op-channelmixerrgb",

@@ -28,8 +28,8 @@
 //! of `slang/box_filter.slang`), the recursive Gaussian (`gaussian`, of
 //! `slang/gaussian.slang`), the bilinear resampling between grids (`bilinear`, of
 //! `slang/bilinear.slang`), darktable's warp interpolators (`interpolation`, of
-//! `slang/interpolation.slang`), which rotate and perspective and lens correction are
-//! to sample through and the engine's resample takes lanczos's taps from, the tone
+//! `slang/interpolation.slang`), which rotate and perspective's kernel samples through,
+//! lens correction's is to, and the engine's resample takes lanczos's taps from, the tone
 //! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
 //! tool's band graph share, AgX's tone curve (`agx_curve`), which its operation's
 //! setup uses and its tool's pickers are to, and rotate and perspective's homography

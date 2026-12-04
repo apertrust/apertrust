@@ -207,14 +207,16 @@ fn prepare_uniforms() {
     };
     assert_eq!(pass.kind, PassKind::PerPixel);
     assert_eq!(pass.entry_point, "main");
-    assert_eq!(pass.tables.len(), 1);
+    // No table: `main` reads none, and a pass binds only what its entry point uses.
+    assert!(pass.tables.is_empty());
     assert!(
-        pass.bindings
+        !pass
+            .bindings
             .iter()
-            .any(|b| b.resource == Resource::Table(0))
+            .any(|b| matches!(b.resource, Resource::Table(_)))
     );
     let bytes = &pass.params;
-    assert_eq!(bytes.len(), 112);
+    assert_eq!(bytes.len(), 304);
     assert_eq!((PassHeader::SIZE + bytes.len()) % 16, 0);
     let float = |i: usize| f32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap());
     let word = |i: usize| u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap());
@@ -233,24 +235,22 @@ fn prepare_uniforms() {
     }
     let g = geometry(&values, &image).unwrap();
     let extent = g.extent(SIZE);
-    let fullwidth = extent[0] as f32 / (0.93 - 0.05);
-    let fullheight = extent[1] as f32 / (0.97 - 0.04);
+    // The clip offset in darktable's build's order, ((cl · s) · W_out) / (cr − cl).
+    let cx = 0.05 * 0.5 * extent[0] as f32 / (0.93 - 0.05);
+    let cy = 0.04 * 0.5 * extent[1] as f32 / (0.97 - 0.04);
     assert_eq!(
         [float(12), float(13), float(14), float(15)],
-        [0.5 * fullwidth * 0.05, 0.5 * fullheight * 0.04, 0.5, 0.5]
+        [cx, cy, 0.5, 0.5]
     );
     assert_eq!([word(16), word(17), word(18), word(19)], [120, 80, 90, 40]);
     assert_eq!([word(20), word(21), word(22), word(23)], [400, 320, 3, 0]);
     assert_eq!([word(24), word(25), word(26), word(27)], [0, 0, 1954, 1301]);
-    // The table: four slots of three rows of four floats.
-    assert_eq!(pass.tables[0].len(), 4 * 3 * 4 * 4);
-    let table = &pass.tables[0];
-    let entry = |i: usize| f32::from_le_bytes(table[4 * i..4 * i + 4].try_into().unwrap());
+    // The tangents: four slots of three rows of four floats, from word 28.
     let tangents = tangents(&committed.correction, SIZE);
     let rows = tangents.iter().flatten();
     for (index, row) in rows.enumerate() {
         let expected = [row[0], row[1], row[2], 0.0];
-        let packed = [0, 1, 2, 3].map(|column| entry(4 * index + column));
+        let packed = [0, 1, 2, 3].map(|column| float(28 + 4 * index + column));
         assert_eq!(packed, expected, "row {index}");
     }
     // A change of interpolator moves the uniforms, and so the key.
@@ -302,6 +302,9 @@ impl Real for F64 {
     }
     fn value(self) -> f32 {
         self.0 as f32
+    }
+    fn mul_add(self, a: Self, b: Self) -> Self {
+        Self(self.0.mul_add(a.0, b.0))
     }
     fn cos(self) -> Self {
         Self(self.0.cos())
@@ -368,4 +371,100 @@ fn tangents_match_finite_differences() {
     let lifted = TEST_0018.lift::<Dual>();
     let values = inverse_homography(&lifted, SIZE[0], SIZE[1]).map(|row| row.map(|e| e.value));
     assert_eq!(values, inverse_homography(&TEST_0018, SIZE[0], SIZE[1]));
+}
+
+/// darktable divides by the inverse homography's w unguarded (`process` 3555-3556). Over
+/// the hard ranges' extremes, w does reach 0 inside the output, even at soft-range
+/// values where the photo maps whole (rotation −10°, both shifts −1, shear −0.2): there
+/// the output's box reaches beyond the horizon, whose pixels map outside the photo. Where
+/// w is 0 the homogeneous x or y is more than 1 away from 0, so a w within the kernel's
+/// floor, 1e-6, puts darktable's position more than a million pixels away, outside the
+/// bounds, and its pixel is 0, as the kernel writes it without dividing (`docs/ports/ashift.md`, Precision and
+/// special values).
+#[test]
+fn where_w_reaches_0_darktables_pixel_is_0() {
+    let mut reached = 0;
+    let mut nearest = f64::MAX;
+    let angles = [-180.0, -90.0, -45.0, -10.0, 0.0, 10.0, 45.0, 90.0, 180.0];
+    let shifts = [-2.0, -1.0, 0.0, 1.0, 2.0];
+    let models = [(28.0, 0.0, 1.0), (1.0, 100.0, 0.5), (20000.0, 100.0, 2.0)];
+    for size in [SIZE, [SIZE[1], SIZE[0]]] {
+        for rotation in angles {
+            for lensshift_v in shifts {
+                for lensshift_h in shifts {
+                    for shear in [-0.5, 0.0, 0.5] {
+                        for (f_length_kb, orthocorr, aspect) in models {
+                            let correction = Correction {
+                                rotation,
+                                lensshift_v,
+                                lensshift_h,
+                                shear,
+                                f_length_kb,
+                                orthocorr,
+                                aspect,
+                            };
+                            let Some(m) = zero_line(&correction, size) else {
+                                continue;
+                            };
+                            reached += 1;
+                            nearest = nearest.min(m);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let soft = Correction {
+        rotation: -10.0,
+        lensshift_v: -1.0,
+        lensshift_h: -1.0,
+        shear: -0.2,
+        ..TEST_0018
+    };
+    assert!(zero_line(&soft, SIZE).is_some());
+    assert!(reached > 0);
+    // About 50 at the nearest.
+    assert!(nearest > 1.0, "{nearest}");
+}
+
+/// Where the inverse's w is 0 inside the whole output, at the box's pixel edges at full
+/// resolution, the least of max(|x|, |y|) of the homogeneous point there; `None` where w
+/// keeps its sign, at the identity and with insane data.
+fn zero_line(correction: &Correction<f32>, size: [u32; 2]) -> Option<f64> {
+    let g = AshiftGeometry {
+        committed: Committed {
+            correction: *correction,
+            margins: Margins::FULL,
+        },
+        interpolator: Interpolator::Bicubic,
+    };
+    let extent = g.cropped_extent(size)?;
+    let inverse = g.inverse_matrix(size).map(|row| row.map(f64::from));
+    let at =
+        |row: usize, [x, y]: [f64; 2]| inverse[row][0] * x + inverse[row][1] * y + inverse[row][2];
+    let [w, h] = extent.map(f64::from);
+    let corners = [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]];
+    // Where w changes sign along each edge of the box.
+    let mut ends = Vec::new();
+    for k in 0..4 {
+        let (a, b) = (corners[k], corners[(k + 1) % 4]);
+        let (wa, wb) = (at(2, a), at(2, b));
+        if wa == 0.0 || (wa < 0.0) != (wb < 0.0) {
+            let t = wa / (wa - wb);
+            ends.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
+    }
+    // Two ends, or more where the line passes through a corner.
+    let (&from, &to) = (ends.first()?, ends.last()?);
+    let samples = 1000;
+    (0..=samples)
+        .map(|i| {
+            let t = f64::from(i) / f64::from(samples);
+            let p = [
+                from[0] + t * (to[0] - from[0]),
+                from[1] + t * (to[1] - from[1]),
+            ];
+            at(0, p).abs().max(at(1, p).abs())
+        })
+        .reduce(f64::min)
 }
