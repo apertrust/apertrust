@@ -74,10 +74,11 @@ const POINT_RADIUS: f32 = 4.5;
 /// How far from a point, or from the curve, a press still takes it.
 const HIT: f32 = 8.0;
 const CURVE_WIDTH: f32 = 1.5;
-/// The strip under the plot that holds the handles, and how far their centre sits under
-/// its top: the marker, the slider row's, 5.5 points each way of it, starts a point down.
-const HANDLE_STRIP: f32 = 14.0;
-const HANDLE_CENTRE: f32 = 6.5;
+/// The strip under the plot that holds the handles: the marker, the slider row's, at the
+/// theme's size, a point under its top and two over its foot, 14 points for Standard's
+/// 11-point marker.
+const HANDLE_ABOVE: f32 = 1.0;
+const HANDLE_BELOW: f32 = 2.0;
 /// How faint the histogram is: a share of the secondary text's colour.
 const HISTOGRAM_OPACITY: f32 = 0.12;
 /// The readout's backing, translucent so the curve and histogram show through it.
@@ -313,8 +314,10 @@ impl<'a> Curve<'a> {
         let tr = translator(ui.ctx());
         let id = ui.make_persistent_id(("curve", self.name));
         let side = ui.available_width();
+        let shape = marker(ui.ctx());
+        let handle_height = shape.size(&t.sizes).y;
         let strip_height = if self.handles.is_some() {
-            HANDLE_STRIP
+            HANDLE_ABOVE + handle_height + HANDLE_BELOW
         } else {
             0.0
         };
@@ -745,9 +748,11 @@ impl<'a> Curve<'a> {
 
             // The handles mark their inputs with the slider row's marker. The plot sits
             // inside its frame, so they stay whole at its ends.
-            let shape = marker(ui.ctx());
             for (value, handle) in &handles {
-                let centre = pos2(plot.x_at(*value), strip.top() + HANDLE_CENTRE);
+                let centre = pos2(
+                    plot.x_at(*value),
+                    strip.top() + HANDLE_ABOVE + handle_height / 2.0,
+                );
                 shape.paint(painter, centre, handle, &t, fade);
                 if handle.has_focus() {
                     focus_ring(painter, handle.rect.shrink2(vec2(1.0, 0.0)), &t);

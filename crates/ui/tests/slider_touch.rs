@@ -119,7 +119,8 @@ fn a_sideways_drag_moves_the_value_by_the_drag_s_distance() {
     let strip = track(&harness);
     // From the label, over the top line, well away from where 1 lies on the track: the
     // value moves from 1 by 60 points of the marker's travel, which spans 8 EV.
-    let travel = Marker::default().travel(strip.x_range());
+    let travel =
+        Marker::default().travel(strip.x_range(), &apertrust_ui::theme(&harness.ctx).sizes);
     let from = pos2(strip.left() + 20.0, strip.top() - 20.0);
     touch(&mut harness, TouchPhase::Start, from);
     assert!(

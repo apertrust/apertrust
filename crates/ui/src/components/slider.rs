@@ -23,10 +23,11 @@
 //!   held to the track's ends, so a range spanning 0 fills from 0 either way, an
 //!   all-positive one from its start and an all-negative one from its end. The row holds no
 //!   default: a reset is [`SliderAction::Reset`], which its caller applies. Its handle, the
-//!   marker Settings chooses ([`super::Marker`], decision 75), points at the value and
-//!   stays whole at the track's ends: its travel, and the fill's but where it starts at an
-//!   end, stop short of each end by the marker's stop, and a press anywhere on the strip
-//!   maps onto that travel, so one at the very end gives the track's end.
+//!   marker Settings chooses ([`super::Marker`], decision 75), at the theme's size, larger
+//!   in Touch mode, points at the value and stays whole at the track's ends: its travel,
+//!   and the fill's but where it starts at an end, stop short of each end by the marker's
+//!   stop, and a press anywhere on the strip maps onto that travel, so one at the very end
+//!   gives the track's end.
 //! - The marker, beside the label, shows ● on a slider you have kept, ○ under the pointer
 //!   or focus (a click keeps it), and "A" with a tick at the old value while a Match
 //!   proposal waits.
@@ -447,7 +448,7 @@ impl<'a> SliderRow<'a> {
         let strip = Places::strip(row, &t);
         // Where the marker's centre runs: the strip less the marker's stop at each end.
         let handle = marker(ui.ctx());
-        let travel = handle.travel(strip.x_range());
+        let travel = handle.travel(strip.x_range(), &t.sizes);
         // What the track spans, darktable's visible range: the soft range at rest, widened
         // to reach each value shown since the row was last reset, never beyond the range,
         // as darktable's `dt_bauhaus_slider_set` widens it. Kept in memory while widened,
@@ -1010,10 +1011,13 @@ impl<'a> SliderRow<'a> {
                     Rect::from_center_size(pos2(x_of(before), line.center().y), vec2(2.0, 14.0));
                 painter.rect_filled(tick, 0.0, fade(t.colors.accent_text));
             }
-            // The marker points at the value, centred on the track's middle, inside the
-            // strip, whose ends its stop keeps it within where it crosses the track.
+            // The marker points at the value, centred on the track's middle: within the
+            // strip's ends, which its stop keeps it inside where it crosses the track, and
+            // within the row, over the top line's foot where it is taller than the strip, as
+            // in Touch mode.
             let centre = pos2(x_of(shown), line.center().y);
-            let clipped = painter.with_clip_rect(places.track.intersect(painter.clip_rect()));
+            let within = Rect::from_x_y_ranges(places.track.x_range(), row.y_range());
+            let clipped = painter.with_clip_rect(within.intersect(painter.clip_rect()));
             handle.paint(&clipped, centre, &track, &t, fade);
             // Around the whole row, as far out as a dropdown row's hover band, so it runs
             // into neither the top line nor the next row.
@@ -1270,8 +1274,9 @@ impl Places {
         let s = &t.sizes;
         let track = Places::strip(row, t);
         // The line in the strip's middle, 6 points under its top in a 16-point strip, as the
-        // wireframe draws it (`docs/gui.md`, How the rows are laid out): the marker, 5.5
-        // points each way of the line's middle with its outline, then stays inside it.
+        // wireframe draws it (`docs/gui.md`, How the rows are laid out): Standard's marker,
+        // 5.5 points each way of the line's middle with its outline, then stays inside it,
+        // and Touch mode's, 9 each way, inside the row, whose foot is 10 under the line.
         let line_top = track.top() + (track.height() - t.shape.track) / 2.0;
         let line = Rect::from_x_y_ranges(row.x_range(), line_top..=line_top + t.shape.track);
         // The top line and the quad, a field high and at least a target.
@@ -1359,9 +1364,10 @@ mod tests {
     use egui::{Rangef, Rect, Shape, vec2};
 
     use super::{SliderCurve, SliderRow, fill_ends, fraction_at, x_at};
-    use crate::Theme;
     use crate::components::Marker;
     use crate::testing::harness;
+    use crate::theme::Sizes;
+    use crate::{Mode, Theme};
 
     /// A 300-point track, as a 320-point Tools panel's rows have.
     const TRACK: Rangef = Rangef {
@@ -1369,28 +1375,44 @@ mod tests {
         max: 310.0,
     };
 
+    /// The sizes in `mode`, Standard's or Touch mode's larger markers.
+    fn sizes(mode: Mode) -> Sizes {
+        Theme::default().in_mode(mode).sizes
+    }
+
     #[test]
     fn the_ends_put_each_marker_flush_with_the_track_s_ends() {
-        for marker in Marker::ALL {
-            let travel = marker.travel(TRACK);
-            assert_eq!(x_at(travel, 0.0), TRACK.min + marker.stop());
-            assert_eq!(x_at(travel, 1.0), TRACK.max - marker.stop());
+        for mode in [Mode::Standard, Mode::Touch] {
+            let sizes = &sizes(mode);
+            for marker in Marker::ALL {
+                let travel = marker.travel(TRACK, sizes);
+                let stop = marker.stop(sizes);
+                assert_eq!(x_at(travel, 0.0), TRACK.min + stop, "{mode:?} {marker:?}");
+                assert_eq!(x_at(travel, 1.0), TRACK.max - stop, "{mode:?} {marker:?}");
+            }
         }
     }
 
     #[test]
     fn the_fill_starts_at_the_shown_0_on_every_marker_s_travel() {
-        // Exposure's −4 to +4: 0 half way along, the track's middle for every marker, since
-        // each stops alike at both ends.
-        for marker in Marker::ALL {
-            let travel = marker.travel(TRACK);
-            let (origin, _) = fill_ends(-4.0, 4.0, 1.0);
-            assert_eq!(x_at(travel, origin), 160.0);
+        for (mode, stop) in [(Mode::Standard, 5.75), (Mode::Touch, 8.75)] {
+            let sizes = &sizes(mode);
+            // Exposure's −4 to +4: 0 half way along, the track's middle for every marker,
+            // since each stops alike at both ends.
+            for marker in Marker::ALL {
+                let travel = marker.travel(TRACK, sizes);
+                let (origin, _) = fill_ends(-4.0, 4.0, 1.0);
+                // Touch mode's triangle stops at no whole fraction of a point.
+                let x = x_at(travel, origin);
+                assert!((x - 160.0).abs() < 1e-4, "{mode:?} {marker:?}: {x}");
+            }
+            // A quarter of the way, −2 to +6, inside the square's travel, not the track's:
+            // 5.75 in from each end in Standard, 8.75 in Touch mode.
+            let travel = Marker::Square.travel(TRACK, sizes);
+            let (origin, _) = fill_ends(-2.0, 6.0, 1.0);
+            let span = TRACK.span() - 2.0 * stop;
+            assert_eq!(x_at(travel, origin), TRACK.min + stop + 0.25 * span);
         }
-        // A quarter of the way, −2 to +6, inside the square's travel, not the track's.
-        let travel = Marker::Square.travel(TRACK);
-        let (origin, _) = fill_ends(-2.0, 6.0, 1.0);
-        assert_eq!(x_at(travel, origin), 15.75 + 0.25 * 288.5);
     }
 
     #[test]
@@ -1422,12 +1444,16 @@ mod tests {
 
     #[test]
     fn a_pointer_at_the_track_s_very_end_gives_its_end() {
+        let sizes = &sizes(Mode::Standard);
         for marker in Marker::ALL {
-            let travel = marker.travel(TRACK);
+            let travel = marker.travel(TRACK, sizes);
             assert_eq!(fraction_at(travel, TRACK.min), 0.0);
             assert_eq!(fraction_at(travel, TRACK.max), 1.0);
             // Anywhere inside the stop is the end too, and past it.
-            assert_eq!(fraction_at(travel, TRACK.min + marker.stop() / 2.0), 0.0);
+            assert_eq!(
+                fraction_at(travel, TRACK.min + marker.stop(sizes) / 2.0),
+                0.0
+            );
             assert_eq!(fraction_at(travel, TRACK.max + 20.0), 1.0);
             // The marker's own place maps back to its fraction.
             assert!((fraction_at(travel, x_at(travel, 0.3)) - 0.3).abs() < 1e-6);
@@ -1436,7 +1462,7 @@ mod tests {
 
     #[test]
     fn a_track_too_short_for_the_stops_keeps_the_marker_in_its_middle() {
-        let travel = Marker::Circle.travel(Rangef::new(0.0, 10.0));
+        let travel = Marker::Circle.travel(Rangef::new(0.0, 10.0), &sizes(Mode::Standard));
         assert_eq!(x_at(travel, 0.0), 5.0);
         assert_eq!(x_at(travel, 1.0), 5.0);
         assert_eq!(fraction_at(travel, 0.0), 0.5);
