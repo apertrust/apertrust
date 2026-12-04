@@ -21,7 +21,7 @@
 
 use apertrust_ui::components::{
     BrowserEdge, BrowserEdgeAction, BrowserPosition, PanelEdge, PanelEdgeAction,
-    ToolsPanelPosition, browser_lines, browser_thickness,
+    ToolsPanelPosition, ViewerBar, browser_lines, browser_thickness,
 };
 use apertrust_ui::theme;
 use eframe::egui;
@@ -57,55 +57,87 @@ impl Shell {
         .resizable(false)
     }
 
-    /// The Browser's edge, for a window `window` points in size: at the rows or columns
-    /// the user dragged it to where it is, as many as fit in half the window's height at
-    /// the bottom or half its width at a side (`docs/gui.md`, Its size).
-    pub(crate) fn browser_edge(&self, ctx: &egui::Context, window: egui::Vec2) -> BrowserEdge {
-        let (size, position) = (self.browser.thumbnails, self.browser.position);
-        let room = if position.is_column() {
-            window.x
+    /// The Browser's edge, for a window `window` points in size, `room` left to the photo
+    /// and the Browser: at the rows or columns the user dragged it to where it is laid out
+    /// ([`Shell::browser_at`]), as many as fit in half the window's height at the bottom or
+    /// half its width at a side (`docs/gui.md`, Its size), or over a bottom sheet in the
+    /// room above it less the viewer bar, which the photo keeps.
+    pub(crate) fn browser_edge(
+        &self,
+        ctx: &egui::Context,
+        window: egui::Vec2,
+        room: egui::Vec2,
+    ) -> BrowserEdge {
+        let (size, position) = (self.browser.thumbnails, self.browser_at(window));
+        let most = if self.mode.sheet(window) {
+            self.browser_room(ctx, window, room).y
+        } else if position.is_column() {
+            window.x / 2.0
         } else {
-            window.y
+            window.y / 2.0
         };
         let labels = self.browser.labels;
-        let most = browser_lines(ctx, position, size, labels, room / 2.0);
-        BrowserEdge::new(self.browser.lines(), most, size)
+        let most = browser_lines(ctx, position, size, labels, most);
+        BrowserEdge::new(self.browser.lines(position), most, size)
             .labels(labels)
             .position(position)
     }
 
-    /// The Browser's egui panel where the shell keeps it, laid out after the Tools panel
-    /// so that on the panel's side it lies between the photo and the Tools panel: as thick as the
-    /// lines its edge gives this frame, a drag in progress included. With it, the edge, to
-    /// show after the Viewer, and those lines.
-    pub(crate) fn browser_frame(&self, ctx: &egui::Context) -> (egui::Panel, BrowserEdge, usize) {
-        let browser = self.browser;
-        let edge = self.browser_edge(ctx, ctx.content_rect().size());
+    /// The Browser's egui panel where it is laid out ([`Shell::browser_place`]), after the
+    /// Tools panel so that on the panel's side it lies between the photo and the Tools
+    /// panel: as thick as the lines its edge gives this frame, a drag in progress included,
+    /// but never more than `room`, what the window leaves it, over a bottom sheet less the
+    /// viewer bar, as while the sheet is being raised ([`Shell::browser_room`]). With it,
+    /// the edge, to show after the Viewer, and those lines.
+    pub(crate) fn browser_frame(
+        &self,
+        ctx: &egui::Context,
+        room: egui::Vec2,
+    ) -> (egui::Panel, BrowserEdge, usize) {
+        let (browser, position) = (self.browser, self.browser_place(ctx));
+        let window = ctx.content_rect().size();
+        let edge = self.browser_edge(ctx, window, room);
         let lines = edge.lines(ctx);
-        let panel = match browser.position {
-            BrowserPosition::Bottom => egui::Panel::bottom("browser"),
-            BrowserPosition::Left => egui::Panel::left("browser"),
-            BrowserPosition::Right => egui::Panel::right("browser"),
-        }
-        .exact_size(browser_thickness(
-            ctx,
-            browser.position,
-            browser.thumbnails,
-            browser.labels,
-            lines,
-        ))
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(egui::Frame::NONE);
+        let room = self.browser_room(ctx, window, room);
+        let (panel, room) = match position {
+            BrowserPosition::Bottom => (egui::Panel::bottom("browser"), room.y),
+            BrowserPosition::Left => (egui::Panel::left("browser"), room.x),
+            BrowserPosition::Right => (egui::Panel::right("browser"), room.x),
+        };
+        let thickness = browser_thickness(ctx, position, browser.thumbnails, browser.labels, lines);
+        let panel = panel
+            .exact_size(thickness.min(room).max(0.0))
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE);
         (panel, edge, lines)
     }
 
-    /// Keeps the rows or columns the Browser's edge was dragged to, or goes back to one.
-    pub(crate) fn resize_browser(&mut self, action: BrowserEdgeAction) {
-        self.browser.keep_lines(match action {
+    /// What of `room`, left to the photo and the Browser in a window `window` points in
+    /// size, the Browser may take: all of it, or over a bottom sheet all but the viewer
+    /// bar's height, which the photo keeps.
+    fn browser_room(
+        &self,
+        ctx: &egui::Context,
+        window: egui::Vec2,
+        room: egui::Vec2,
+    ) -> egui::Vec2 {
+        if self.mode.sheet(window) {
+            room - egui::vec2(0.0, ViewerBar::height(ctx))
+        } else {
+            room
+        }
+    }
+
+    /// Keeps the rows or columns the Browser's edge was dragged to where it is laid out in
+    /// `ctx`'s window, or goes back to one.
+    pub(crate) fn resize_browser(&mut self, ctx: &egui::Context, action: BrowserEdgeAction) {
+        let lines = match action {
             BrowserEdgeAction::Resize(lines) => lines,
             BrowserEdgeAction::Reset => 1,
-        });
+        };
+        let at = self.browser_place(ctx);
+        self.browser.keep_lines(at, lines);
     }
 
     /// Keeps the width the Tools panel's edge was dragged to, for this run and the next, or

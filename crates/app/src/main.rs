@@ -139,7 +139,7 @@ use apertrust_engine::view::Placement;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
-    Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, keep_keys,
+    SheetRest, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, keep_keys,
 };
 use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
@@ -159,7 +159,7 @@ use platform::Platform;
 use recents::Recents;
 use session_link::SessionLink;
 use settings::{Keeper, Settings};
-use shell::Ask;
+use shell::{Ask, PanelPlace, hidden_under};
 use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use view_sync::ViewSync;
@@ -240,8 +240,9 @@ struct App {
     view_sync: ViewSync,
     /// The window's size at the last frame, in points, to tell when it is resizing.
     window_size: egui::Vec2,
-    /// The Tools panel's width at the last frame, in points, to tell when its edge moves.
-    panel_width_seen: f32,
+    /// The Tools panel's width at the last frame, or its height as a bottom sheet, in points,
+    /// to tell when its edge or its handle moves.
+    panel_size_seen: f32,
     /// The Browser's place and lines at the last frame, to tell when it moves.
     browser_lines: (BrowserPosition, usize),
     shell: Shell,
@@ -491,6 +492,9 @@ struct Shell {
     panel_width: Option<f32>,
     /// Where the Tools panel is, at the window's right or left, kept app-wide.
     panel_position: ToolsPanelPosition,
+    /// Where the Tools panel rests as a bottom sheet, in Touch mode's portrait, for this run
+    /// (decision 94; [`Shell::panel_place`]).
+    sheet: SheetRest,
     /// Whether the guides are drawn over the photo, Guides, for this run (decision 92).
     guides: bool,
     /// Which guides, and their flip, kept app-wide: `guides.type` and `guides.flip`.
@@ -678,6 +682,7 @@ impl Shell {
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
             panel_position: settings.panel_position,
+            sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
             proof_margin: false,
@@ -1073,7 +1078,7 @@ impl App {
             mirror: Mirror::new(tools, jobs::Mirror::new(places.home.clone())),
             view_sync: ViewSync::default(),
             window_size: egui::Vec2::ZERO,
-            panel_width_seen: 0.0,
+            panel_size_seen: 0.0,
             browser_lines: (BrowserPosition::Bottom, 0),
             shell,
             panels: Panels::default(),
@@ -1747,54 +1752,69 @@ impl eframe::App for App {
         run.extend(self.shell.toolbar_menu(&ctx, toolbar_asked, &drawn));
         // The customise mode's draft, changed as its Toolbar asked, and its menu.
         run.extend(self.shell.customise(&ctx, edited, &drawn));
-        // The Tools panel is as wide as its edge was dragged, a drag in progress included.
-        // While the edge moves, the photo's size is held as it is while the window resizes.
-        let edge_name = tr(&ctx, "tools-panel-width");
-        let edge = self
-            .shell
-            .panel_edge(&ctx, ui.available_width(), &edge_name);
-        let panel_width = edge.width(&ctx);
-        let panel_resized =
-            std::mem::replace(&mut self.panel_width_seen, panel_width) != panel_width;
-        // At the window's right or left, outside the Browser on its side. A move lays the
-        // window out again on this frame: the photo keeps its size, the panel its width.
-        // Under a task or a dialog inside the main window, what the scrim covers is hidden
-        // from screen readers, the Toolbar staying (decision 114).
+        // The Tools panel is as wide as its edge was dragged, or in Touch mode's portrait a
+        // bottom sheet as high as its handle was (decision 94), a drag in progress included.
+        // While either moves, the photo's size is held as it is while the window resizes.
+        let names = [
+            tr(&ctx, "tools-panel-width"),
+            tr(&ctx, "tools-panel-height"),
+        ];
+        let place = self.shell.panel_place(ui, toolbar_height, &names);
+        let (panel_frame, panel_size) = place.frame(&self.shell, &ctx);
+        let panel_resized = std::mem::replace(&mut self.panel_size_seen, panel_size) != panel_size;
+        // At the window's right or left, outside the Browser on its side, or along the
+        // bottom under it. A move lays the window out again on this frame: the photo keeps
+        // its size, the panel its width. Under a task or a dialog inside the main window, what
+        // the scrim covers is hidden from screen readers, the Toolbar staying (decision
+        // 114), and so is what a sheet at full height covers, whose controls take no focus
+        // either.
         let covered = drawn.inside;
-        let tools_panel = (self.shell.panel_frame(panel_width))
+        let under_sheet = place.covers(panel_size);
+        let names_shown = self.shell.tab_names_shown();
+        let tools_panel = panel_frame
             .frame(egui::Frame::NONE.fill(t.colors.panel))
             .show(ui, |ui| {
                 hide_from_readers(ui, covered);
-                self.tools_panel(ui, peek)
+                place.show_inside(ui, names_shown, |ui| self.tools_panel(ui, peek))
             });
-        run.extend(tools_panel.inner);
-        // Empty with no folder open, and hidden only by the `browser` action, the Viewer
-        // taking its room (`docs/gui.md`, The Browser). Along the bottom, or a column at the
-        // window's left or right, between the photo and the Tools panel on the panel's
-        // side; as many rows or columns as its edge was dragged to, a drag in progress
-        // included, the photo held while it moves, or hides or shows, as for the Tools
-        // panel's edge.
-        let (browser_frame, browser_edge, lines) = self.shell.browser_frame(&ctx);
+        let (asked, rest) = tools_panel.inner;
+        run.extend(asked);
+        self.shell.sheet = rest.unwrap_or(self.shell.sheet);
+        // Empty with no folder open, hidden by the `browser` action, the Viewer taking its
+        // room, and not drawn under a bottom sheet at full height (`docs/gui.md`, The Browser).
+        // Along the bottom, or a column at the window's left or right, between the photo and
+        // the Tools panel on the panel's side, and along the bottom over a bottom sheet; as
+        // many rows or columns as its edge was dragged to, within the room left, a drag in
+        // progress included, the photo held while it moves, or hides or shows, as for the
+        // Tools panel's edge.
+        let room = ui.available_size();
+        let (browser_frame, browser_edge, lines) = self.shell.browser_frame(&ctx, room);
         let shown = self.shell.browser.shown;
-        let placed = (self.shell.browser.position, if shown { lines } else { 0 });
+        let placed = (
+            self.shell.browser_place(&ctx),
+            if shown { lines } else { 0 },
+        );
         let browser_resized = std::mem::replace(&mut self.browser_lines, placed) != placed;
         let browser = shown.then(|| {
-            let browser = browser_frame.show(ui, |ui| {
-                hide_from_readers(ui, covered);
-                self.browser(ui, lines)
-            });
-            run.extend(browser.inner);
-            browser.response.rect
+            let hidden = (covered, under_sheet);
+            let (browser, asked) = self.browser_panel(ui, browser_frame, &place, hidden, lines);
+            run.extend(asked);
+            browser
         });
-        // In Select mode, the batch bar across the Viewer's bottom (decision 94).
-        let batch = self.batch_panel(ui, covered).map(|(rect, chosen)| {
-            run.extend(chosen);
-            rect
-        });
+        // In Select mode, the batch bar across the Viewer's bottom (decision 94), but under a
+        // sheet at full height, which covers the Viewer.
+        let batch = if under_sheet {
+            None
+        } else {
+            self.batch_panel(ui, covered).map(|(rect, chosen)| {
+                run.extend(chosen);
+                rect
+            })
+        };
         let central = egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.colors.photo_surround))
             .show(ui, |ui| {
-                hide_from_readers(ui, covered);
+                hidden_under(ui, covered, under_sheet);
                 self.viewer(ui, panel_resized || browser_resized)
             });
         let (viewer_bar, photo_stop, background) = central.inner;
@@ -1802,13 +1822,16 @@ impl eframe::App for App {
         run.extend(background);
         // The Tools panel parts from the photo by a separator, as the bars do: its edge,
         // which resizes it, over the photo and the panel both; the Browser's likewise.
-        if let Some(action) = edge.show(ui, tools_panel.response.rect) {
+        if let PanelPlace::Side(edge) = place
+            && let Some(action) = edge.show(ui, tools_panel.response.rect)
+        {
             self.shell.resize_panel(action);
         }
-        if let Some(browser) = browser
+        if !under_sheet
+            && let Some(browser) = browser
             && let Some(action) = browser_edge.show(ui, browser)
         {
-            self.shell.resize_browser(action);
+            self.shell.resize_browser(&ctx, action);
         }
         // While customising, the window below the Toolbar dims and takes no input.
         self.shell.scrim(&ctx, toolbar.response.rect);
@@ -1828,15 +1851,18 @@ impl eframe::App for App {
 
         // F6 and Tab go through the regions in reading order: the jobs card after the Toolbar
         // it hangs from, the photo after the viewer bar while it is zoomed past Fit, then the
-        // batch bar under it in Select mode.
+        // batch bar under it in Select mode; the same order whatever the layout, a bottom
+        // sheet's included, so the keys never change with it, but for what a sheet at full
+        // height covers.
+        let shown = |region: Option<egui::Rect>| region.filter(|_| !under_sheet);
         let regions: Vec<egui::Rect> = [
             Some(toolbar.response.rect),
             self.dialogs.jobs_card(),
-            Some(viewer_bar),
-            photo_stop,
+            shown(Some(viewer_bar)),
+            shown(photo_stop),
             batch,
             Some(tools_panel.response.rect),
-            browser,
+            shown(browser),
         ]
         .into_iter()
         .flatten()
