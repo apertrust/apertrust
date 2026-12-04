@@ -163,6 +163,12 @@ impl<'a> TabBar<'a> {
         self
     }
 
+    /// The bar's height, its tabs' names shown where `names` holds, as Find Tool…'s
+    /// [`FindBar`] takes it too: a tile and the strip's padding.
+    pub fn height(ctx: &Context, names: bool) -> f32 {
+        tile(names).1 + theme(ctx).spacing.xs
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "one widget's drawing and its input, in the order egui needs them"
@@ -171,8 +177,9 @@ impl<'a> TabBar<'a> {
         let t = theme(ui.ctx());
         let (tile_w, tile_h) = tile(self.names);
         let pad = t.spacing.xs;
+        let height = TabBar::height(ui.ctx(), self.names);
         let (bar, list) =
-            ui.allocate_exact_size(vec2(ui.available_width(), tile_h + pad), Sense::hover());
+            ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         // Looked up first: widget_info runs while egui holds the context.
         let list_name = tr(ui.ctx(), "tools-panel-tabs");
         list.widget_info(|| WidgetInfo::labeled(Role::TabList, true, &list_name));
@@ -494,9 +501,8 @@ impl<'a> FindBar<'a> {
         let t = theme(ui.ctx());
         let ctx = ui.ctx().clone();
         let pad = t.spacing.xs;
-        let (_, tile_h) = tile(self.names);
-        let (bar, _) =
-            ui.allocate_exact_size(vec2(ui.available_width(), tile_h + pad), Sense::hover());
+        let height = TabBar::height(&ctx, self.names);
+        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         strip(ui, bar, &t);
         let id = FindBar::field_id();
         // The headers drawn last frame become the ones the keys move through; a search

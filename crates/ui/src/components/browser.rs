@@ -375,7 +375,7 @@ impl BrowserBarAction {
             BrowserBarAction::Sort(key) => panel.sort.key == key,
             BrowserBarAction::Descending(descending) => panel.sort.descending == descending,
             BrowserBarAction::Size(chosen) => panel.size == chosen,
-            BrowserBarAction::Position(chosen) => panel.position == chosen,
+            BrowserBarAction::Position(chosen) => panel.kept.unwrap_or(panel.position) == chosen,
             BrowserBarAction::Labels => panel.labels,
         };
         let words = tr(ui.ctx(), &format!("action-{}", self.id()));
@@ -395,6 +395,8 @@ pub struct Browser<'a, F: Fn(usize) -> Thumb<'a>> {
     size: ThumbnailSize,
     lines: usize,
     position: BrowserPosition,
+    /// Where its place is kept, where that is not where it lies.
+    kept: Option<BrowserPosition>,
     labels: bool,
     square: bool,
     several: bool,
@@ -432,6 +434,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             size: ThumbnailSize::Medium,
             lines: 1,
             position: BrowserPosition::Bottom,
+            kept: None,
             labels: true,
             square: false,
             several: true,
@@ -473,10 +476,18 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         self
     }
 
-    /// Where it is in the window, which the options menu shows checked; the bottom by
-    /// default. At a side it fills the room it is given, as a column.
+    /// Where it is in the window, which the options menu shows checked but for
+    /// [`Browser::kept`]; the bottom by default. At a side it fills the room it is given, as
+    /// a column.
     pub fn position(mut self, position: BrowserPosition) -> Self {
         self.position = position;
+        self
+    }
+
+    /// Where its place is kept, which the options menu shows checked, where it lies
+    /// elsewhere, as along the bottom over a bottom sheet; its position by default.
+    pub fn kept(mut self, kept: BrowserPosition) -> Self {
+        self.kept = Some(kept);
         self
     }
 

@@ -155,6 +155,8 @@ cursor_chevron = 11.0
 tools_panel = 320.0
 tools_panel_least = 240.0
 section_list = 240.0
+grip_width = 36.0
+grip_height = 4.0
 
 [shape]
 radius_small = 3.0

@@ -923,18 +923,19 @@ impl BrowserSettings {
         }
     }
 
-    /// How many lines of cells it keeps where it is: rows at the bottom, columns at a side.
-    pub fn lines(&self) -> usize {
-        if self.position.is_column() {
+    /// How many lines of cells it keeps for the Browser laid out `at`, where it is or along
+    /// the bottom under a bottom sheet: rows at the bottom, columns at a side.
+    pub fn lines(&self, at: BrowserPosition) -> usize {
+        if at.is_column() {
             self.columns
         } else {
             self.rows
         }
     }
 
-    /// Keeps `lines` lines of cells where it is.
-    pub fn keep_lines(&mut self, lines: usize) {
-        if self.position.is_column() {
+    /// Keeps `lines` lines of cells for the Browser laid out `at`.
+    pub fn keep_lines(&mut self, at: BrowserPosition, lines: usize) {
+        if at.is_column() {
             self.columns = lines;
         } else {
             self.rows = lines;

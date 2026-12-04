@@ -89,7 +89,7 @@ fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     shell.browser.position = apertrust_ui::components::BrowserPosition::Bottom;
     assert_eq!(shell.browser.rows, 1);
-    shell.resize_browser(BrowserEdgeAction::Resize(3));
+    shell.resize_browser(&ctx, BrowserEdgeAction::Resize(3));
     keeper.frame(std::time::Instant::now(), &shell.to_settings(&ctx));
     keeper.flush();
     let (_, settings) = Keeper::open(folder.storage());
@@ -100,7 +100,7 @@ fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     let window = 2.0 * browser_height(&ctx, size, true, 2) + 1.0;
     assert_eq!(
         shell
-            .browser_edge(&ctx, egui::vec2(1600.0, window))
+            .browser_edge(&ctx, egui::vec2(1600.0, window), egui::vec2(1600.0, window))
             .lines(&ctx),
         2
     );
@@ -108,31 +108,31 @@ fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     // The rows count the captions: without them five fit in half a window where four
     // rows with them do.
     let window = 2.0 * browser_height(&ctx, size, true, 4) + 1.0;
-    shell.resize_browser(BrowserEdgeAction::Resize(9));
+    shell.resize_browser(&ctx, BrowserEdgeAction::Resize(9));
     let rows = |shell: &Shell| {
         shell
-            .browser_edge(&ctx, egui::vec2(1600.0, window))
+            .browser_edge(&ctx, egui::vec2(1600.0, window), egui::vec2(1600.0, window))
             .lines(&ctx)
     };
     assert_eq!(rows(&shell), 4);
     shell.browser.labels = false;
     assert_eq!(rows(&shell), 5);
     shell.browser.labels = true;
-    shell.resize_browser(BrowserEdgeAction::Resize(3));
+    shell.resize_browser(&ctx, BrowserEdgeAction::Resize(3));
     assert_eq!(
         shell
-            .browser_edge(&ctx, egui::vec2(1600.0, 3000.0))
+            .browser_edge(&ctx, egui::vec2(1600.0, 3000.0), egui::vec2(1600.0, 3000.0))
             .lines(&ctx),
         3
     );
     // However small, one; a reset goes back to it.
     assert_eq!(
         shell
-            .browser_edge(&ctx, egui::vec2(1600.0, 10.0))
+            .browser_edge(&ctx, egui::vec2(1600.0, 10.0), egui::vec2(1600.0, 10.0))
             .lines(&ctx),
         1
     );
-    shell.resize_browser(BrowserEdgeAction::Reset);
+    shell.resize_browser(&ctx, BrowserEdgeAction::Reset);
     assert_eq!(shell.browser.rows, 1);
 }
 
@@ -520,7 +520,7 @@ fn the_browser_s_columns_are_never_more_than_half_the_window_s_width() {
     let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     let size = ThumbnailSize::Medium;
     let window = egui::vec2(2.0 * browser_width(&ctx, size, 4) + 1.0, 400.0);
-    assert_eq!(shell.browser_edge(&ctx, window).lines(&ctx), 4);
+    assert_eq!(shell.browser_edge(&ctx, window, window).lines(&ctx), 4);
     assert_eq!(shell.browser.columns, 9);
 }
 

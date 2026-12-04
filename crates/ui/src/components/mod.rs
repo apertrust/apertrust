@@ -32,6 +32,7 @@ mod about;
 mod action_row;
 mod alert;
 mod batch_bar;
+mod bottom_sheet;
 mod browser;
 mod browser_edge;
 mod button;
@@ -88,6 +89,7 @@ pub use about::{About, Place};
 pub use action_row::ActionRow;
 pub use alert::{AlertBody, AlertResponse, ButtonOrder};
 pub use batch_bar::{BatchBar, BatchBarOutput};
+pub use bottom_sheet::{SheetHandle, SheetHeights, SheetRest};
 pub use browser::{
     BarOption, Browser, BrowserAction, BrowserBarAction, BrowserOutput, BrowserPosition, CellMenu,
     Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize, browser_height, browser_lines,

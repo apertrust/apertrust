@@ -87,6 +87,7 @@ use std::time::Duration;
 
 mod arrows_kept;
 mod benches;
+mod bottom_sheet;
 mod browser_selection;
 mod browser_shown;
 mod context_menus;

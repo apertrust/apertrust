@@ -30,9 +30,32 @@ use crate::actions::{ActionId, State};
 use crate::menus::{Opened, context_popup};
 use crate::mirror::Mirror;
 use crate::opening::stay_closed;
+use crate::shell::PanelPlace;
 use crate::{App, actions, collections, folder, menus, rating, selection, thumbnails};
 
 impl App {
+    /// The Browser in its panel, `frame`, cut by a bottom sheet under it
+    /// ([`PanelPlace::cut`]), hidden from screen readers where `covered` (decision 114): its
+    /// room and the action it asked for. Under a sheet at full height, `under_sheet`, it is
+    /// not drawn: it has no room there, and its controls would still take the focus.
+    pub(crate) fn browser_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        frame: egui::Panel,
+        place: &PanelPlace<'_>,
+        (covered, under_sheet): (bool, bool),
+        lines: usize,
+    ) -> (egui::Rect, Option<ActionId>) {
+        if under_sheet {
+            return (egui::Rect::NOTHING, None);
+        }
+        let shown = frame.show(ui, |ui| {
+            crate::hide_from_readers(ui, covered);
+            place.cut(ui, |ui| self.browser(ui, lines))
+        });
+        (shown.response.rect, shown.inner)
+    }
+
     /// The Browser: the open folder's photos, in the browser bar's sort, the photo open the
     /// active cell and the selected ones marked; a click or Enter opens one, Ctrl and
     /// Shift-click select ([`selection::browse`]). Drawn unless the `browser` action hid it, empty
@@ -79,7 +102,8 @@ impl App {
                 .sort(browser.sort)
                 .size(browser.thumbnails)
                 .lines(lines)
-                .position(browser.position)
+                .position(self.shell.browser_place(ui.ctx()))
+                .kept(browser.position)
                 .labels(browser.labels)
                 .square(browser.square_thumbnails)
                 // Photos opened alone are no collection the session selects in.

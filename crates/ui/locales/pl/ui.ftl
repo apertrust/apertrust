@@ -78,6 +78,10 @@ panel-tab-options = Opcje kart
 panel-show-tab-names = Pokaż nazwy kart
 panel-customise-tabs = Dostosuj karty…
 tools-panel-width = Szerokość panelu narzędzi
+tools-panel-height = Wysokość panelu narzędzi
+bottom-sheet-collapsed = Zwinięty
+bottom-sheet-half = Połowa wysokości
+bottom-sheet-full = Pełna wysokość
 tools-panel-position = Położenie
 
 ## Przyciski w nagłówku sekcji; $section to tytuł sekcji
