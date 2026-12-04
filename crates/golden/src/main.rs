@@ -162,10 +162,11 @@ enum Command {
         /// Allow upscaling at a size, as darktable-cli's --upscale: true or false.
         #[arg(long, value_name = "BOOL", default_value_t = false, action = clap::ArgAction::Set)]
         upscale: bool,
-        /// Add a grain, vignetting, tone equalizer, haze removal, colour equalizer, colour
-        /// balance rgb, local contrast, bloom or soften case's module to both sides, as
-        /// the case's sidecar sets it, grain at darktable's offset for the width it
-        /// renders at; repeat for more.
+        /// Add a rotate and perspective, grain, vignetting, tone equalizer, haze removal,
+        /// colour equalizer, colour balance rgb, local contrast, bloom or soften case's
+        /// module to both sides, as the case's sidecar sets it, grain at darktable's
+        /// offset for the width it renders at; with rotate and perspective both sides
+        /// crop the raw to its declared image; repeat for more.
         #[arg(long = "add", value_name = "CASE")]
         adds: Vec<String>,
         /// Exposure in automatic mode on both sides, darktable's deflicker, at this
@@ -1782,7 +1783,12 @@ fn whole_pipeline(
             offset: grain::darktable_offset(&file_name, grain_width(shown[0], their_resample)),
         };
         let mut instances: Vec<Instance> = all_defaults(&context)?;
-        if size.is_some() {
+        // A warp on both sides takes the declared image, so that the homography is built on
+        // the same image (decision 16).
+        let warps = adds
+            .iter()
+            .any(|case| ports::MOVES_PIXELS.contains(&case.operation));
+        if size.is_some() || warps {
             cropped_to_declared(&mut instances, camera);
         }
         add_cases(&mut instances, adds, &grain_at)?;
@@ -1808,9 +1814,9 @@ fn whole_pipeline(
             )?;
             let rendered = Image::read_png16(&png)?;
             match size {
-                // Cropped to the declared image, and sized.
-                Some(_) => rendered,
-                None => declared_in(&rendered, &instances, &context)?,
+                // Cropped to the declared image, and sized or warped.
+                None if !warps => declared_in(&rendered, &instances, &context)?,
+                _ => rendered,
             }
         };
 
