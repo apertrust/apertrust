@@ -21,8 +21,8 @@
 //! dialog (`dialogs`). The Tools panel shows the workspace's tabs (`workspaces`), each
 //! tool's section drawn from its definition (`tool_panel`), Scopes pinned over the editing
 //! tabs (`scopes`). Its buttons and keys run the actions declared in `actions`. `App` and
-//! `Shell` stay here with the frame and the start; their methods are in `app/` and `shell/`
-//! by concept (decision 119).
+//! `Shell` stay here with the frame; their methods are in `app/` and `shell/` by concept
+//! (decision 119), and the start, what `main` runs, is in `launch`.
 //!
 //! The engine runs on its own thread, on the window's own wgpu device (decision 17):
 //! the app sends it [`Command`]s, mirrors what its events report, and draws its latest
@@ -368,7 +368,8 @@ struct App {
     /// What Settings › Processing's Hardware acceleration group is handed: the adapter in
     /// use, how to list the others, and the values this run started with.
     hardware: hardware::Running,
-    /// Restart now, once asked: the app quits, and `main` starts it again (decision 82).
+    /// Restart now, once asked: the app quits, and `launch::run` starts it again
+    /// (decision 82).
     restart: restart::Restart,
     /// What the window says after a start that did not finish, until a button is pressed.
     notice: Option<recovery::Notice>,

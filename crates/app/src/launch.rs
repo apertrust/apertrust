@@ -14,9 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! How the app starts (decision 89; `docs/gui.md`, Instances and windows): what `main`
-//! reads, hands over and runs before and around the window.
+//! How the app starts (decision 89; `docs/gui.md`, Instances and windows): the start
+//! `main` runs, and what it reads, hands over and runs before and around the window.
 //!
+//! - **The start** ([`run`]), in order: `--version`, `--help` and Settings' adapter helper,
+//!   the command line, the log, the folders, the hand-off, the settings, the recents and
+//!   the workspaces, the graphics recovery's marker, the disk cache, the window's device,
+//!   eframe's run, and a restart's new start once it has ended.
 //! - **The command line** ([`Arguments`], [`arguments`], [`USAGE`]): the paths given, made
 //!   absolute and never looked at here, the debug domains, the user data and cache
 //!   folders, `--conf` and `--safe-mode`, and the flags a restart starts with again.
@@ -25,7 +29,7 @@
 //!   paths posted to the window and one with flags for one run refused; the window then
 //!   comes forward with the latest token ([`keep_forward`]) and raises the refusals' alerts
 //!   in turn ([`raise_in_turn`]).
-//! - **What `main` hands the app** ([`Launch`]), and eframe's winit application run with
+//! - **What the start hands the app** ([`Launch`]), and eframe's winit application run with
 //!   the engine's submit gate held ([`Gated`], decision 18).
 
 use std::collections::VecDeque;
@@ -406,7 +410,7 @@ pub(crate) fn carried(folders: Option<&Folders>) -> Vec<OsString> {
     flags
 }
 
-/// What `main` hands the app of how it starts: whether it reopens what was open last, its
+/// What [`run`] hands the app of how it starts: whether it reopens what was open last, its
 /// restart, what it opens its graphics device with, which decides what the window says
 /// (decision 82), and the second starts' hand-offs (decision 89).
 pub(crate) struct Launch {
@@ -535,9 +539,11 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     }
 }
 
+/// The app's start, which `main` runs, on Android too (`android_main`): from the flags
+/// that print and end to the window's run, then the restart Restart now asked for.
 #[expect(
     clippy::too_many_lines,
-    reason = "the app's start in order, its parts in launch.rs and window.rs"
+    reason = "the app's start in order, its parts beside it and in window.rs"
 )]
 pub(crate) fn run() -> eframe::Result {
     // When this start began, which its own command line's paths count as arriving at, for

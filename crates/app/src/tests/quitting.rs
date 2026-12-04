@@ -413,8 +413,8 @@ fn ctrl_q_in_a_modal_settings_window_closes_it_then_quits() {
 
 /// Settings' Restart now runs the `restart` action through the app's own quit path:
 /// Settings closed as its Cancel, the app leaving once it has gone, and only as it has
-/// ended the relaunch handed to `main`, with this run's flags and what is open, never
-/// started here. With a job running the quit alert asks; a no keeps the app, and the
+/// ended the relaunch handed to `launch::run`, with this run's flags and what is open,
+/// never started here. With a job running the quit alert asks; a no keeps the app, and the
 /// restart is asked no more, so a later Quit only quits.
 #[test]
 fn restart_now_quits_as_quit_does_and_then_hands_main_the_relaunch() {

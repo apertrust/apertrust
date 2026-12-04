@@ -27,9 +27,9 @@ use crate::{Shell, alerts, mirror, restart};
 /// The action that runs for `id`: for Restart (decision 82), Quit, the restart noted in
 /// `restart`, so it goes through the app's own quit path, the dialog open closed as its
 /// Cancel and the quit alert asked where a job runs, and Quit's own runs of itself later on
-/// that path, once the dialog has gone or the jobs have ended, keep it; `main` starts the
-/// app again once it has ended. Where the app to start cannot be found, nothing runs, and
-/// the error says why. Any other as it is.
+/// that path, once the dialog has gone or the jobs have ended, keep it; `launch::run`
+/// starts the app again once it has ended. Where the app to start cannot be found, nothing
+/// runs, and the error says why. Any other as it is.
 pub(crate) fn quit_to_restart(
     id: ActionId,
     restart: &mut restart::Restart,
