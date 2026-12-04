@@ -685,20 +685,79 @@ fn a_point_follows_only_past_6_points() {
     );
 }
 
-/// The threshold is egui's default click distance, a drag only past it; and only the
-/// secondary button itself resets an area, never egui's long press on a touch screen.
+/// The threshold is egui's default click distance, a drag only past it; and in Standard
+/// only the secondary button itself resets an area, never egui's long press on a touch
+/// screen, which in Touch mode is the secondary press and resets it too.
 #[test]
-fn the_threshold_is_egui_s_and_a_long_press_resets_nothing() {
+fn the_threshold_is_egui_s_and_a_long_press_resets_only_in_touch_mode() {
     assert_eq!(CLICK, egui::InputOptions::default().max_click_dist);
     let origin = pos2(100.0, 100.0);
     assert!(!dragging(origin, origin + vec2(5.9, 0.0)));
     assert!(!dragging(origin, origin + vec2(0.0, 6.0)));
     assert!(dragging(origin, origin + vec2(6.1, 0.0)));
     let area = Region::Area([0.2, 0.2, 0.4, 0.4]);
-    assert!(resets(true, false, area));
-    assert!(!resets(true, true, area));
-    assert!(!resets(false, false, area));
-    assert!(!resets(true, false, Region::Point([0.5, 0.5])));
+    let point = Region::Point([0.5, 0.5]);
+    for touch in [false, true] {
+        assert!(resets(true, false, touch, area));
+        assert!(!resets(false, false, touch, area));
+        assert!(!resets(true, false, touch, point));
+        assert!(!resets(true, true, touch, point));
+    }
+    assert!(!resets(true, true, false, area));
+    assert!(resets(true, true, true, area));
+}
+
+/// A finger's long press on the photo: in Touch mode the secondary press, the press's
+/// click's area replaced by `Reset` as it is held and nothing more on the lift, a point
+/// let go there as a release lets it go; in Standard no right-click, the click's area
+/// done on the lift (decisions 94 and 105).
+#[test]
+fn a_long_press_resets_the_area_in_touch_mode_alone() {
+    use apertrust_ui::testing::{long_press, touch};
+    let middle = at(0.5, 0.5);
+    for mode in [Mode::Touch, Mode::Standard] {
+        let mut harness = scene();
+        harness.get_by_role_and_label(Role::Button, QUAD).click();
+        harness.run();
+        answer(&mut harness, DEFAULT_AREA);
+        apertrust_ui::set_mode(&harness.ctx, mode);
+        harness.run();
+        sent(&mut harness);
+        long_press(&mut harness, middle);
+        let held = sent(&mut harness);
+        touch(&mut harness, egui::TouchPhase::End, middle);
+        harness.run();
+        let lifted = sent(&mut harness);
+        match mode {
+            Mode::Touch => {
+                assert_eq!(held, [clicked(false), PickerCommand::Reset]);
+                assert_eq!(lifted, []);
+            }
+            Mode::Standard => {
+                assert_eq!(held, [clicked(false)]);
+                assert_eq!(lifted, [clicked(true)]);
+            }
+        }
+    }
+    let mut harness = scene();
+    harness
+        .get_by_role_and_label(Role::Button, SPREAD_BUTTON)
+        .click();
+    harness.run();
+    answer(&mut harness, Region::Point([0.25, 0.25]));
+    apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
+    harness.run();
+    sent(&mut harness);
+    let point = |done| PickerCommand::Point {
+        at: [0.5, 0.5],
+        done,
+        keys: PickKeys::default(),
+    };
+    long_press(&mut harness, middle);
+    assert_eq!(sent(&mut harness), [point(false), point(true)]);
+    touch(&mut harness, egui::TouchPhase::End, middle);
+    harness.run();
+    assert_eq!(sent(&mut harness), []);
 }
 
 /// Clicks `button` in the photo's middle with `modifiers` held.

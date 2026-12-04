@@ -29,8 +29,9 @@
 //!   with a point moves it; with an area, a press within 6 points of a corner takes that
 //!   corner, the opposite one held, and one elsewhere starts a new area 2 % of the photo's
 //!   width each way of it, as tall on screen, the press held; Ctrl-click (Cmd-click on the
-//!   Mac) switches point and area, and a right-click resets an area. A drag's steps are
-//!   `done: false` and its release `done: true`.
+//!   Mac) switches point and area, and a right-click resets an area, as a finger's long
+//!   press does in Touch mode. A drag's steps are `done: false` and its release `done:
+//!   true`.
 //! - **Keys,** while its node has the focus, which keeps them from the app's actions
 //!   (`actions::Focus::keeps`): the arrows move the point or the area a frame pixel, Shift
 //!   ten; Alt with them moves an area's right or bottom edge; Space switches point and
@@ -56,6 +57,7 @@ use apertrust_tools::{
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
+use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Icon, Mode, Translator};
 use eframe::egui::{
     self, Color32, CursorIcon, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2,
@@ -1086,11 +1088,12 @@ fn dragging(origin: Pos2, pos: Pos2) -> bool {
     origin.distance(pos) > CLICK
 }
 
-/// Whether a press of the secondary button, `secondary`, resets the picker at `region`:
-/// on an area, from the button itself, never egui's long press on a touch screen,
-/// `long_touched`, until Touch mode settles touch (decision 105).
-fn resets(secondary: bool, long_touched: bool, region: Region) -> bool {
-    secondary && !long_touched && matches!(region, Region::Area(_))
+/// Whether a secondary press, `secondary`, resets the picker at `region`: on an area, from
+/// the secondary button itself, and in Touch mode (`touch`) from a finger's long press too,
+/// egui's `long_touched`, the secondary press there (decision 94); in Standard egui's long
+/// press on a touch screen is no right-click (decision 105).
+fn resets(secondary: bool, long_touched: bool, touch: bool, region: Region) -> bool {
+    secondary && (touch || !long_touched) && matches!(region, Region::Area(_))
 }
 
 /// What the picker on the photo did this frame ([`on_photo`]).
@@ -1228,7 +1231,16 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             ..press
         });
     }
-    if released && let Some(ended) = drag.take() {
+    // In Touch mode a finger's long press is the secondary press, the right-click's
+    // (decision 94): the press it holds ends there, an area reset in place of its release.
+    let touch = apertrust_ui::mode(&ctx) == Mode::Touch;
+    let secondary = touch::secondary_clicked(&response, Secondary::Own);
+    let long = touch && response.long_touched();
+    let reset = resets(secondary, response.long_touched(), touch, on.region);
+    if (released || long)
+        && let Some(ended) = drag.take()
+        && !(long && reset)
+    {
         match ended.drag {
             Drag::Point { last } => commands.push(PickerCommand::Point {
                 at: last,
@@ -1248,11 +1260,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             Drag::Area { last: None, .. } => {}
         }
     }
-    if resets(
-        response.secondary_clicked(),
-        response.long_touched(),
-        on.region,
-    ) {
+    if reset {
         commands.push(PickerCommand::Reset);
     }
     // The crosshair, the move pointer over a corner a press would take and while an area

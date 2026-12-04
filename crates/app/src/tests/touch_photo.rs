@@ -16,9 +16,13 @@
 
 //! The photo under a finger in Touch mode, through the app's frame (decision 94;
 //! `docs/gui.md`, Touch mode's gestures; `docs/pickers.md`, On the photo): a picker's
-//! words on the viewer bar.
+//! words on the viewer bar, and a long press with a picker on, which resets its area.
 
+use apertrust_engine::picker::DEFAULT_AREA;
+use apertrust_engine::session::PickerReading;
 use apertrust_ui::Mode;
+use apertrust_ui::testing::{long_press, touch};
+use egui::TouchPhase;
 
 use super::*;
 
@@ -58,4 +62,69 @@ fn the_viewer_bar_says_a_picker_s_words_for_the_mode() {
         assert!(bar_says(&harness, said), "{mode:?}");
         assert!(!bar_says(&harness, not), "{mode:?}");
     }
+}
+
+/// The bench in Touch mode with a live photo 6000 × 4000 pixels and its frame, and White
+/// balance's picker on at its default area, read.
+fn picking() -> Harness<'static, Bench> {
+    let mut harness = bench_in_mode(Mode::Touch);
+    harness.state().open_sized([6000, 4000]);
+    harness.state().frame_shown([6000, 4000]);
+    harness.run();
+    spot_on(&mut harness);
+    let through = harness.state().record.count();
+    let reading = PickerReading {
+        through,
+        picker: SPOT_PICKER,
+        region: DEFAULT_AREA,
+        tool: None,
+        frame: None,
+    };
+    let reading = Some(reading);
+    harness.state().queue(Event::Picker { through, reading });
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The picker commands sent since the last look.
+fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
+    let commands = harness.state_mut().take_commands();
+    (commands.into_iter())
+        .filter_map(|command| match command {
+            Command::Picker(command) => Some(command),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The picker's node on the photo, the photo area that takes its presses.
+fn picker_area(harness: &Harness<'_, Bench>) -> egui::Rect {
+    let node = harness.get_by(|node| node.role() == Role::Group && node.value().is_some());
+    node.rect()
+}
+
+/// With a picker on, a long press on the photo is the picker's, as a right-click is
+/// (decisions 94 and 105): the click's area the press made is reset as it is held, the
+/// lift sends nothing more, and the photo's menu does not open.
+#[test]
+fn a_long_press_with_a_picker_on_resets_its_area_and_opens_no_menu() {
+    let mut harness = picking();
+    let at = picker_area(&harness).center();
+    long_press(&mut harness, at);
+    touch(&mut harness, TouchPhase::End, at);
+    harness.run();
+    let sent = picker_commands(&mut harness);
+    assert!(
+        matches!(
+            sent.as_slice(),
+            [
+                PickerCommand::Area { done: false, .. },
+                PickerCommand::Reset
+            ]
+        ),
+        "{sent:?}"
+    );
+    assert!(!menu_open(&harness, "Photo"));
+    assert!(harness.query_by_role(Role::Menu).is_none());
 }
