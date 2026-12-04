@@ -61,6 +61,7 @@ mod app;
 mod batch_notice;
 mod closing;
 mod collections;
+mod crop_area;
 mod cursors;
 mod customise;
 mod dialog_host;

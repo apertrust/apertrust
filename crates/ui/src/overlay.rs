@@ -17,7 +17,7 @@
 //! On-photo overlays (`docs/gui.md`, On-photo overlays): the one line every mark on the
 //! photo is drawn with, darktable's picker line (`src/views/darkroom.c:331-470` at the
 //! reference release), and the handles, the point picker, the label and the focus ring
-//! drawn with it.
+//! drawn with it; and the photo darkened round a crop area.
 //!
 //! An [`Overlay`] is made for a frame from the photo's rectangle on screen and the zoom,
 //! the points one frame pixel spans. Marks are given in the photo's coordinates, 0 to 1
@@ -29,8 +29,8 @@ use std::sync::Arc;
 
 use egui::emath::GuiRounding as _;
 use egui::{
-    Align2, Color32, FontId, Galley, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2,
-    vec2,
+    Align2, Color32, FontId, Galley, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
+    pos2, vec2,
 };
 
 use crate::components::focus_shows;
@@ -130,6 +130,16 @@ impl Mark {
                 area.right_bottom(),
                 area.left_bottom(),
             ],
+            closed: true,
+        });
+        self
+    }
+
+    /// A closed line through `points`, its corners mitred: a crop area's outline, which the
+    /// geometries after its tool may turn.
+    pub fn outline(mut self, points: impl IntoIterator<Item = Pos2>) -> Self {
+        self.parts.push(Part::Line {
+            points: points.into_iter().collect(),
             closed: true,
         });
         self
@@ -482,6 +492,33 @@ impl<'a> Overlay<'a> {
         Rect::from_min_size(min, size)
     }
 
+    /// A crop area through `corners`, convex and in the photo's coordinates, as darktable's
+    /// rotate and perspective draws it (`ashift.c:4174-4197`): the photo outside it
+    /// darkened within `shown`, the part of the photo on screen ([`Overlay::dim_outside`]),
+    /// then its outline at `weight`.
+    pub fn crop_area(&self, corners: [Pos2; 4], shown: Rect, weight: Weight) {
+        self.dim_outside(corners, shown);
+        self.stroke(&Mark::new(weight).outline(corners));
+    }
+
+    /// Darkens the photo outside the quadrilateral through `corners`, convex and in the
+    /// photo's coordinates, within `shown`, the part of the photo on screen: `overlay_dim`,
+    /// as darktable fills round its crop area before drawing its outline
+    /// (`ashift.c:4177-4187`). Drawn before the area's outline, which covers its edge.
+    pub fn dim_outside(&self, corners: [Pos2; 4], shown: Rect) {
+        let mut mesh = Mesh::default();
+        for piece in outside(corners.map(|at| self.to_screen(at)), shown) {
+            let first = mesh.vertices.len() as u32;
+            for at in &piece {
+                mesh.colored_vertex(*at, self.t.colors.overlay_dim);
+            }
+            for n in 1..piece.len() as u32 - 1 {
+                mesh.add_triangle(first, first + n, first + n + 1);
+            }
+        }
+        self.painter.add(Shape::mesh(mesh));
+    }
+
     /// The focus ring round an area drawn at `weight` with its corner handles: the theme's
     /// ring, outside the handles' black with `shape.focus_gap` of photo between. The only
     /// interface colour on the photo; drawn after the mark while it has the keyboard's
@@ -712,6 +749,52 @@ fn dashes(points: &[Pos2], closed: bool, on: f32, off: f32) -> Vec<Vec<Pos2>> {
     pieces
 }
 
+/// `shown` less the convex quadrilateral through `corners`, as convex pieces that do not
+/// overlap, so a fill of them darkens each place once: for each side in turn, the part of
+/// what is left that lies outside it, the rest going on inside it. All of `shown` where
+/// the corners enclose nothing.
+fn outside(corners: [Pos2; 4], shown: Rect) -> Vec<Vec<Pos2>> {
+    let cross = |a: Pos2, b: Pos2, p: Pos2| (b - a).x * (p - a).y - (b - a).y * (p - a).x;
+    let twice_area: f32 = (0..4)
+        .map(|n| cross(Pos2::ZERO, corners[n], corners[(n + 1) % 4]))
+        .sum();
+    let mut left = vec![
+        shown.left_top(),
+        shown.right_top(),
+        shown.right_bottom(),
+        shown.left_bottom(),
+    ];
+    if twice_area == 0.0 {
+        return vec![left];
+    }
+    // Positive on the area's side of each side, whichever way round the corners run.
+    let side = |n: usize, p: Pos2| twice_area.signum() * cross(corners[n], corners[(n + 1) % 4], p);
+    let mut pieces = Vec::new();
+    for n in 0..4 {
+        pieces.push(clip(&left, |p| -side(n, p)));
+        left = clip(&left, |p| side(n, p));
+    }
+    pieces.retain(|piece| piece.len() >= 3);
+    pieces
+}
+
+/// The part of the convex polygon `polygon` where `side` is not negative, `side` a linear
+/// function of the point, Sutherland and Hodgman's clip by one line.
+fn clip(polygon: &[Pos2], side: impl Fn(Pos2) -> f32) -> Vec<Pos2> {
+    let mut kept = Vec::new();
+    for (n, &a) in polygon.iter().enumerate() {
+        let b = polygon[(n + 1) % polygon.len()];
+        let (sa, sb) = (side(a), side(b));
+        if sa >= 0.0 {
+            kept.push(a);
+        }
+        if (sa < 0.0) != (sb < 0.0) {
+            kept.push(a + (b - a) * (sa / (sa - sb)));
+        }
+    }
+    kept
+}
+
 /// A circle as a closed line, to dash.
 fn circle_points(centre: Pos2, radius: f32) -> Vec<Pos2> {
     const STEPS: usize = 64;
@@ -728,10 +811,58 @@ mod tests {
     use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
 
     use super::{
-        Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, snap, square_ends,
+        Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, outside, snap,
+        square_ends,
     };
     use crate::theme::contrast;
     use crate::{Builtin, Theme};
+
+    /// A polygon's area, by the shoelace formula.
+    fn area(polygon: &[egui::Pos2]) -> f32 {
+        let n = polygon.len();
+        let twice: f32 = (0..n)
+            .map(|i| {
+                let (a, b) = (polygon[i], polygon[(i + 1) % n]);
+                a.x * b.y - b.x * a.y
+            })
+            .sum();
+        twice.abs() / 2.0
+    }
+
+    /// The photo darkened round a crop area covers exactly what lies outside it, once:
+    /// round a turned area inside the part shown, whichever way its corners run; round one
+    /// reaching past that part, zoomed in; and all of it where the corners enclose nothing.
+    #[test]
+    fn the_dimmed_pieces_cover_the_part_shown_outside_the_area_once() {
+        let shown = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 200.0));
+        let diamond = [
+            pos2(150.0, 20.0),
+            pos2(40.0, 100.0),
+            pos2(150.0, 180.0),
+            pos2(260.0, 100.0),
+        ];
+        let inside = 0.5 * 160.0 * 220.0;
+        for corners in [diamond, [diamond[3], diamond[2], diamond[1], diamond[0]]] {
+            let pieces = outside(corners, shown);
+            let dimmed: f32 = pieces.iter().map(|piece| area(piece)).sum();
+            assert!((dimmed - (60_000.0 - inside)).abs() < 0.01, "{dimmed}");
+        }
+        // Past the right edge: only the left strip and the top and bottom are dimmed.
+        let past = [
+            pos2(100.0, 50.0),
+            pos2(100.0, 150.0),
+            pos2(400.0, 150.0),
+            pos2(400.0, 50.0),
+        ];
+        let dimmed: f32 = outside(past, shown).iter().map(|p| area(p)).sum();
+        assert!(
+            (dimmed - (60_000.0 - 200.0 * 100.0)).abs() < 0.01,
+            "{dimmed}"
+        );
+        let flat = [pos2(10.0, 10.0); 4];
+        let dimmed: f32 = outside(flat, shown).iter().map(|p| area(p)).sum();
+        assert_eq!(dimmed, 60_000.0);
+    }
 
     /// The focus rings on the photo follow the components' (`FocusVisible`): shown at first
     /// and after a key, hidden after a press of the pointer.

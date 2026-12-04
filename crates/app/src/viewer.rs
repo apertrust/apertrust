@@ -549,6 +549,12 @@ impl App {
                 self.send_rating(rating::command(change, batched));
             }
         }
+        // The crop area of the tool shown on the photo, under the picker's marks; Select's
+        // drag inside it moves it, given up while the photo is not drawn.
+        match *picking {
+            Some((area, photo, ..)) => self.crop_area_on_photo(ui, area, photo),
+            None => self.give_up_crop_drag(ui.ctx()),
+        }
         // The picker on takes the photo, whichever door turned it on; Select's and Pan's
         // drags are the pan's ([`pan_photo`]).
         if self.mirror.pickers.active().is_some()

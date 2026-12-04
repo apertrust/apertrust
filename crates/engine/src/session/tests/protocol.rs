@@ -766,6 +766,7 @@ fn every_event() -> Vec<Event> {
                     on: false,
                 }],
                 turned: true,
+                crop_area: Some([[0.25, 0.0], [0.0, 0.75], [0.75, 1.0], [1.0, 0.25]]),
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

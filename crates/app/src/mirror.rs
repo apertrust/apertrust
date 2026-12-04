@@ -1097,6 +1097,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             // darktable's guess before its pipe runs, the photo's own quarter turn, for a
             // tool whose words follow it, as the session reports.
             turned: definition.follows_turn() && apertrust_engine::session::turned_by_exif(&image),
+            crop_area: None,
         }
     });
     Values {

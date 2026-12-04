@@ -654,8 +654,8 @@ impl Default for Mode {
 pub enum Press {
     /// The tool's picker on takes it, from either door.
     Picker,
-    /// Select's: a click or a drag on a mark, once marks come; a drag on empty photo does
-    /// nothing, never a pan.
+    /// Select's: a click or a drag on a mark, Rotate and perspective's crop area the first
+    /// (`crate::crop_area`); a drag on empty photo does nothing, never a pan.
     Select,
     /// A drag pans a zoomed photo.
     Pan,

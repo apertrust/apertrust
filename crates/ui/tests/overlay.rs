@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The on-photo overlay's primitives (`docs/gui.md`, On-photo overlays): the gallery's
-//! section, each weight, handle and point mark, the label and the focus ring over a light,
+//! section, each weight, handle and point mark, the label, the focus ring and a crop area over a light,
 //! a dark and a busy photo, photographed at twice the size, where a line's pixels show. The
 //! overlay's colours are the same in every theme; the gallery's snapshots hold the section,
 //! and the ring's colour, in each. Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p
@@ -27,7 +27,7 @@ use apertrust_ui::Builtin;
 use apertrust_ui::gallery::Gallery;
 
 fn photograph(which: Builtin, name: &str) {
-    let size = egui::vec2(600.0, 900.0);
+    let size = egui::vec2(600.0, 1030.0);
     common::photograph_section(which, size, name, Gallery::show_overlays);
 }
 

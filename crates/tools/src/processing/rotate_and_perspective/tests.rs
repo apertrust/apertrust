@@ -515,3 +515,57 @@ fn the_crop_fit_runs_at_a_longer_side_of_1500_pixels() {
     let fit = crop(&full, 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(written(&writes), [fit.cl, fit.cr, fit.ct, fit.cb]);
 }
+
+/// The crop area moved in Original format: darktable's `crop_adjust` on the extent the crop
+/// fit runs on, each margin written; nothing in Largest area or Off, where darktable's area
+/// does not move, nor at a centre whose area would be under 1% of the photo.
+#[test]
+fn the_crop_area_moves_in_original_format_alone() {
+    let image = photo(6000, 4000, 24.0, 1.6);
+    let original = every(
+        &image,
+        &[
+            ("rotation", number(3.0)),
+            ("cropmode", ControlValue::Choice(ORIGINAL_FORMAT)),
+        ],
+    );
+    let correction = params(&original).correction();
+    let centre = [0.45, 0.55];
+    let moved = crop_adjust(&correction, 1500, 1000, centre).unwrap();
+    let writes = RotateAndPerspective::crop_at(&original, &image, centre).unwrap();
+    assert_eq!(written(&writes), [moved.cl, moved.cr, moved.ct, moved.cb]);
+    assert_eq!(writes.get("cropmode"), None);
+    assert_eq!(
+        RotateAndPerspective::crop_at(&original, &image, [0.01, 0.01]),
+        None
+    );
+    for mode in [OFF, LARGEST_AREA] {
+        let values = every(
+            &image,
+            &[
+                ("rotation", number(3.0)),
+                ("cropmode", ControlValue::Choice(mode)),
+            ],
+        );
+        assert_eq!(RotateAndPerspective::crop_at(&values, &image, centre), None);
+    }
+}
+
+/// Its crop area is its margins: left, top, right and bottom.
+#[test]
+fn its_crop_area_is_its_margins() {
+    let image = photo(6000, 4000, 24.0, 1.6);
+    let values = every(
+        &image,
+        &[
+            ("cl", number(0.1)),
+            ("cr", number(0.8)),
+            ("ct", number(0.2)),
+            ("cb", number(0.9)),
+        ],
+    );
+    assert_eq!(
+        RotateAndPerspective.crop_area(&values),
+        Some([0.1, 0.2, 0.8, 0.9])
+    );
+}

@@ -135,6 +135,7 @@ fn values() -> Values {
             actions: Vec::new(),
             warnings: Vec::new(),
             turned: false,
+            crop_area: None,
         }],
         settings: Vec::new(),
         edited: false,

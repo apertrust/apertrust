@@ -1673,6 +1673,8 @@ picker-photo-at-point = punkt na { $x }%, { $y }%
 picker-photo-at-area = obszar od { $left }%, { $top }% do { $right }%, { $bottom }%
 picker-photo-up = Przesuń w górę
 picker-photo-down = Przesuń w dół
+crop-area-photo = Obszar kadrowania, { $tool }
+crop-area-photo-at = od { $left }%, { $top }% do { $right }%, { $bottom }%
 picker-said-control = { $control } { $value }
 picker-said-rgb = średnie RGB { $red }, { $green }, { $blue }
 

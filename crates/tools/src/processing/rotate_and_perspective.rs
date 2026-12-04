@@ -35,6 +35,11 @@
 //! scaled to a longer side of 1500 pixels, a failed fit giving full margins and Automatic
 //! cropping off.
 //!
+//! While its Show on photo is on, the app draws its crop area on the uncropped photo, as
+//! the session maps the margins there ([`ProcessingTool::crop_area`]), and in Original
+//! format moves it with the pointer ([`RotateAndPerspective::crop_at`]), darktable's
+//! `crop_adjust`.
+//!
 //! The lens shifts' labels swap while the photo is turned a quarter after the tool, as
 //! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
 //! tool's state (`ToolState::turned`). Straighten and the Structure line's Vertical,
@@ -42,7 +47,7 @@
 //! built.
 
 use apertrust_color::perspective::{
-    DEFAULT_F_LENGTH, Fit, MODES, Margins, Params, crop, photo_lens,
+    DEFAULT_F_LENGTH, Fit, MODES, Margins, Params, crop, crop_adjust, photo_lens,
 };
 use apertrust_plugin::{ImageContext, Value};
 
@@ -63,6 +68,7 @@ pub const ASHIFT: &str = "ashift";
 const CROP_MODES: [&str; 3] = ["off", "largest_area", "original_format"];
 const OFF: u32 = 0;
 const LARGEST_AREA: u32 = 1;
+const ORIGINAL_FORMAT: u32 = 2;
 
 /// The lens model's specific option, of [`MODES`].
 const SPECIFIC: u32 = 1;
@@ -340,6 +346,37 @@ fn margins(values: &Controls, image: &ImageContext) -> Option<Margins> {
     crop(&params(values).correction(), width, height, fit)
 }
 
+impl RotateAndPerspective {
+    /// Whether the crop area moves while the controls hold `values`: in Original format
+    /// alone, as darktable's `button_pressed` takes it only in `ASHIFT_CROP_ASPECT`
+    /// (`ashift.c:4826-4850`).
+    pub fn crop_moves(values: &Controls) -> bool {
+        values.choice("cropmode") == ORIGINAL_FORMAT
+    }
+
+    /// The margins darktable's `crop_adjust` writes as the crop area is dragged so its
+    /// centre is at `centre`, fractions of the operation's output across and down, while
+    /// the controls hold `values`, every control, the edit's over the defaults: the
+    /// largest area of the photo's aspect centred there, on the extent the crop fit runs
+    /// on. `None` where Automatic cropping is not Original format, where darktable's area
+    /// does not move, and where the area would be under 1% of the photo, where darktable's
+    /// margins stay as they were. Pure, as [`ProcessingTool::action`] is: the app computes
+    /// it from the values it shows and sends each margin as `SetControl`.
+    pub fn crop_at(values: &Controls, image: &ImageContext, centre: [f32; 2]) -> Option<Controls> {
+        if !Self::crop_moves(values) {
+            return None;
+        }
+        let [width, height] = fit_extent(image.width, image.height);
+        let Margins { cl, cr, ct, cb } =
+            crop_adjust(&params(values).correction(), width, height, centre)?;
+        let mut writes = Controls::new();
+        for (id, value) in MARGINS.iter().zip([cl, cr, ct, cb]) {
+            writes.set(id, ControlValue::Number(value));
+        }
+        Some(writes)
+    }
+}
+
 impl ProcessingTool for RotateAndPerspective {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
@@ -380,6 +417,12 @@ impl ProcessingTool for RotateAndPerspective {
                 Some(Setting::new(ASHIFT, owned.param, value))
             })
             .collect()
+    }
+
+    /// The margins, `cl`, `ct`, `cr` and `cb`, as darktable's `gui_post_expose` draws them
+    /// (`ashift.c:4130-4198`).
+    fn crop_area(&self, values: &Controls) -> Option<[f32; 4]> {
+        Some(["cl", "ct", "cr", "cb"].map(|id| values.number(id)))
     }
 
     /// darktable's `gui_changed`, then `do_crop`: after any control but a margin, the

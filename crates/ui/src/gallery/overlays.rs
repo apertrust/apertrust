@@ -32,11 +32,11 @@ use crate::theme::Theme;
 /// The on-photo overlay's primitives (`docs/gui.md`, On-photo overlays), each row over a
 /// light, a dark and a busy photo made here: the line's three weights, the handles, the
 /// point marks, a point's centre once a frame pixel spans 10 points, the secondary weight
-/// with labels, and the focus ring.
+/// with labels, the focus ring, and a crop area with the photo darkened round it.
 pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
     use crate::overlay::{Mark, Point, Weight};
 
-    let rows: [(&str, bool, OverPhoto); 6] = [
+    let rows: [(&str, bool, OverPhoto); 7] = [
         ("The line: normal, selected, secondary", false, |o, _, _| {
             for (weight, y) in Weight::ALL.into_iter().zip([0.25, 0.5, 0.75]) {
                 o.stroke(&Mark::new(weight).line([pos2(0.08, y), pos2(0.92, y)]));
@@ -106,6 +106,23 @@ pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
                 let at = pos2(0.76, 0.5);
                 o.point(at, Point::Active, photo.sample(at), Weight::Normal);
                 o.focus_circle(at, o.reach(Point::Active, Weight::Normal), Weight::Normal);
+            },
+        ),
+        (
+            "A crop area: the photo darkened round it",
+            false,
+            |o, _, _| {
+                let corners = [
+                    pos2(0.14, 0.12),
+                    pos2(0.14, 0.86),
+                    pos2(0.82, 0.86),
+                    pos2(0.82, 0.12),
+                ];
+                let shown = egui::Rect::from_min_max(
+                    o.to_screen(pos2(0.0, 0.0)),
+                    o.to_screen(pos2(1.0, 1.0)),
+                );
+                o.crop_area(corners, shown, Weight::Normal);
             },
         ),
     ];

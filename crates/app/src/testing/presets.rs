@@ -68,5 +68,6 @@ pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
         actions: Vec::new(),
         warnings: Vec::new(),
         turned: false,
+        crop_area: None,
     }
 }

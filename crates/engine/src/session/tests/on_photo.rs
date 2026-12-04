@@ -127,3 +127,89 @@ fn a_plan_with_nothing_shown_keeps_its_keys() {
     assert_eq!(keys(&driven), before);
     remove(&path);
 }
+
+/// The crop area Rotate and perspective's state reports: `tool`'s.
+fn crop_area(events: &[Event], tool: &str) -> Option<[[f32; 2]; 4]> {
+    let state = values(events).tools.iter().find(|t| t.tool == tool);
+    state.expect("the tool's state").crop_area
+}
+
+/// Whether two crop areas' corners lie within a rounding of each other.
+fn near(ours: [[f32; 2]; 4], theirs: [[f32; 2]; 4]) -> bool {
+    (ours.iter().flatten())
+        .zip(theirs.iter().flatten())
+        .all(|(a, b)| (a - b).abs() < 1e-5)
+}
+
+/// The margins' corners, left top, left bottom, right bottom and right top, as the session
+/// holds them.
+fn margins(driven: &Driven) -> [[f32; 2]; 4] {
+    let open = driven.engine.open.as_ref().unwrap();
+    let set = open.edit.tools.get("ashift").expect("the tool's values");
+    let number = |id| match set.get(id) {
+        Some(ControlValue::Number(value)) => *value,
+        other => panic!("{id}: {other:?}"),
+    };
+    let [cl, ct, cr, cb] = ["cl", "ct", "cr", "cb"].map(number);
+    [[cl, ct], [cl, cb], [cr, cb], [cr, ct]]
+}
+
+/// Shown on the photo, Rotate and perspective's crop area is its margins on the uncropped
+/// frame, nothing after it to move them; hidden, the frame cropped, it is the whole frame.
+/// A tool with no crop area reports none.
+#[test]
+fn the_crop_area_is_the_margins_on_the_uncropped_frame() {
+    let (path, mut driven, events) = rotated("on-photo-crop-area");
+    let whole = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
+    assert!(near(crop_area(&events, "ashift").unwrap(), whole));
+    let events = driven.run([on_photo(Some("ashift"))]);
+    let shown = crop_area(&events, "ashift").unwrap();
+    assert!(near(shown, margins(&driven)), "{shown:?}");
+    assert!(shown[0][0] > 0.0 && shown[0][1] > 0.0, "{shown:?}");
+    let events = driven.run([on_photo(None)]);
+    assert!(near(crop_area(&events, "ashift").unwrap(), whole));
+    remove(&path);
+
+    use apertrust_tools::processing::exposure::Exposure;
+    static EXPOSING: &[&dyn ProcessingTool] = &[&Exposure];
+    let path = scratch("on-photo-no-crop-area");
+    let mut driven = Driven::new(EXPOSING);
+    let opened = driven.open(&path);
+    assert_eq!(crop_area(&opened, "exposure"), None);
+    remove(&path);
+}
+
+/// Orientation's quarter turn after the operation turns the crop area with the photo, as
+/// its geometry maps each corner forward: clockwise, the output's left top at the frame's
+/// right top, its x down the frame and its y to the left.
+#[test]
+fn the_crop_area_turns_with_the_geometries_after_the_operation() {
+    use apertrust_tools::processing::orientation::{ORIENTATIONS, Orientation};
+    static TURNING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Orientation];
+    let path = scratch("on-photo-crop-area-turned");
+    let mut driven = Driven::new(TURNING);
+    driven.open(&path);
+    let at = ORIENTATIONS
+        .iter()
+        .position(|o| *o == "rotate_cw_90")
+        .unwrap();
+    let events = driven.run([
+        Command::SetControl {
+            tool: "flip".to_owned(),
+            control: "orientation".to_owned(),
+            value: ControlValue::Choice(at as u32),
+            done: true,
+        },
+        Command::SetControl {
+            tool: "ashift".to_owned(),
+            control: "rotation".to_owned(),
+            value: ControlValue::Number(2.0),
+            done: true,
+        },
+        on_photo(Some("ashift")),
+    ]);
+    let turned = crop_area(&events, "ashift").unwrap();
+    let expected = margins(&driven).map(|[x, y]| [1.0 - y, x]);
+    assert!(near(turned, expected), "{turned:?} {expected:?}");
+    remove(&path);
+}

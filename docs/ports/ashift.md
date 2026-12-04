@@ -247,7 +247,7 @@ Built in 0.1, on the CPU (geometry from the controls and the photo's size, never
 
 **`simplex`** (80-414): the initial simplex: the start, and n vertices each moved from it by `scale (√(n + 1) − 1 + n) / (n √2)` on its own axis and `scale (√(n + 1) − 1) / (n √2)` on the others; reflection 1, expansion 2, contraction 0.5 (`NMS_ALPHA`, `NMS_GAMMA`, `NMS_BETA`, `ashift.c:83-85`), outside and inside contractions, and a shrink towards the best vertex `vs` (319-339): every other vertex halved towards it, then only the worst and second worst, `vg` and `vh`, constrained and evaluated again, so with n = 3 the third shrunk vertex keeps its old value, which is darktable's and is reproduced; it stops when the standard deviation of the vertices' values, over n, is under ε, and returns the iterations used.
 
-**The crop drag** (`crop_adjust`, 2809-2939; original format only): a press on the photo while darktable's module has focus and no structure is drawn (4829-4850) moves the crop area's centre with the pointer, α fixed at `atan2(ht, wd)`, the largest rectangle at that centre, the same intersections as `crop_fitness` in output coordinates; a rectangle under 1% of `wd · ht` is refused (the margins stay). Released, it is one history step (5113-5121). Any later change of a control runs `do_crop` again, which starts at the centre.
+**The crop drag** (`crop_adjust`, 2809-2939; original format only): a press on the photo while darktable's module has focus and no structure is drawn (4829-4850) moves the crop area's centre with the pointer, α fixed at `atan2(ht, wd)`, the largest rectangle at that centre, the same intersections as `crop_fitness` in output coordinates; a rectangle under 1% of `wd · ht` is refused (the margins stay). Released, it is one history step (5113-5121). Any later change of a control runs `do_crop` again, which starts at the centre. In Apertrust it is Select's drag begun inside the area while Show on photo is on, and `RotateAndPerspective::crop_at` over `perspective::crop_adjust` ([Deliberate differences](#deliberate-differences)).
 
 **In Apertrust** the crop fit and Nelder–Mead are restated in `apertrust_color::perspective` with the homography, the simplex in f64 with the `libm` crate (already in `Cargo.lock`) and `crop_fitness` in f32 as darktable's, shared by the operation and the tool (decisions 65 and 125). The tool's `follow` calls it on every change of rotation, a lens shift, the shear, the lens model, the focal length, the crop factor, the aspect or the crop mode, and after the Straighten cursor's and Apply's writes, in the same change.
 
@@ -302,7 +302,7 @@ Structure's auto (`_event_structure_auto_clicked`, 5469-5534) runs the structure
 
 ### What Apertrust builds instead
 
-The structure cursors (the tool's page, On the photo): Vertical with two upright lines, Horizontal with two level lines, Rectangle with four corners, each placed at the thirds as commercial raw editors do, each fitting its own direction with Apply. Auto is darktable's structure, outliers and fit for the kind chosen or last used, its failure messages the tool's notices. The lines are kept in the original image's coordinates, as darktable's are, and stored in the edit ([Open questions](#open-questions), 2).
+The structure cursors (the tool's page, On the photo): Vertical with two upright lines, Horizontal with two level lines, Rectangle with four corners, each placed at the thirds as commercial raw editors do, each fitting its own direction with Apply. Auto is darktable's structure, outliers and fit for the kind chosen or last used, its failure messages the tool's notices. The lines are kept in the original image's coordinates, as darktable's are, and stored in the edit ([Open questions](#open-questions), 1).
 
 ## Deliberate differences
 
@@ -310,6 +310,10 @@ The structure cursors (the tool's page, On the photo): Vertical with two upright
 - **The automatic crop fitted on the operation's input scaled so its longer side is 1500 pixels,** never scaled up, a size fixed and the same on every computer and in every pipe, near darktable's preview buffer, whose size depends on the window. `NMS_CROP_EPSILON` is an area in pixels, so at full resolution the simplex often takes all its iterations and the fit fails: over rotations from −10° to 10° in steps of 0.01° (2001, generic model, Largest area), 37 fail at 6000 × 4000, 97 at 4000 × 6000 and 49 at 8256 × 5504, none at a longer side of 1500, and none in Original format at any size; at full size Automatic cropping would turn Off in the middle of a drag. darktable's own `do_crop` at 6000 × 4000 and at 1500 × 1000 gives margins up to 2.4e-3 apart on ten settings (rotations of 1° to 10°, lens shifts up to 0.5, both crop modes), most a few 1e-4, so the fit's size moves the margins that much; darktable's own depend on its window. The crop fit and its simplex follow darktable's source order, unfused, around the build's homography: darktable's build compiles them with `-ffast-math` too, and its fit then takes other paths through the simplex, up to 1.7e-2 away on the crop tests' cases, an order Apertrust does not follow, since the edit stores the margins. The edit stores the margins, so darktable-cli and an Apertrust export of one edit agree; only a fit in each app of the same controls differs.
 - **The crop mode's default is never remembered per computer:** darktable's new instance takes `plugins/darkroom/ashift/autocrop_value` (`reload_defaults` 5692), which `cropmode_callback` writes on every change; Apertrust's is Largest area on every new edit, darktable's configuration default (`autocrop_value` 1, `darktableconfig.xml.in` 4063), the mode stored in the edit (rule 13: session memory is not mirrored).
 - **Full margins while Show on photo is on,** in the viewport alone, in place of darktable's focus (decision 124).
+- **The crop drag starts only inside the area,** where darktable's `button_pressed` starts it from a press anywhere on the photo in Original format (4829-4850): outside it, Select's press stays the Viewer's.
+- **The crop drag's centre follows the pointer along the output's axes:** the pointer's move taken back to the output along its axes on the photo, where darktable takes the press and each move back through the module and those after it (`FORW_INCL`) from coordinates it passes as fractions.
+- **No cross-arrows indicator during the crop drag,** which darktable's `gui_post_expose` draws in the area while it moves (4210-4261); the move pointer shows instead.
+- **The arrow keys move the crop area** while its node has the focus, a screen pixel, Shift ten, each a completed change; darktable's area moves only by the pointer.
 - **The page's order:** the structure first, the sliders it sets after (the tool's page), where `gui_init` puts the manual perspective section before the structure; and no Fit row, each structure cursor fitting its own direction.
 - **The structure cursors:** two lines per direction placed for the person at the thirds, as commercial raw editors do (darktable's fit needs two, `MINIMUM_FITLINES`), in place of darktable's free drawing of up to 50 lines and its rectangle at 0.2 and 0.8; many found lines and their least-squares fit stay Auto's.
 - **The Viewer shows the photo uncorrected while a structure cursor is chosen,** with its lines, where darktable draws its lines over the corrected photo; once the cursor is left, corrected.
@@ -376,9 +380,9 @@ None of the cursors has a default key; a person may assign one in Settings › S
 | darktable's | Apertrust's |
 | --- | --- |
 | Right-drag: "define/rotate horizon" | the Straighten cursor's drag |
-| Left on a segment: "select segment"; right on a segment: "unselect segment" | none in 0.1: Auto's found lines are not shown ([Open questions](#open-questions), 6) |
+| Left on a segment: "select segment"; right on a segment: "unselect segment" | none in 0.1: Auto's found lines are not shown ([Open questions](#open-questions), 5) |
 | Shift+left-drag: "select all segments from zone"; Shift+right-drag: "unselect all segments from zone" | the same |
-| Not listed: a left-drag of the crop area in original format | the crop drag ([Open questions](#open-questions), 1) |
+| Not listed: a left-drag of the crop area in original format | the crop drag: Select's drag begun inside the crop area while Show on photo is on |
 | Not listed: a drawn line's ends and middle dragged, a new line drawn, a right-click removing one | the structure cursors' ends and middles dragged; their right-click resets their lines (decision 107's exception to decision 91) |
 
 ## Gradients
@@ -484,13 +488,12 @@ darktable's master changes the code this port reads, after the tag; none is foll
 
 ## Open questions
 
-1. **The crop drag's cursor.** darktable moves the crop area by a left-drag while its module has focus and the mode is original format. Is it Select's mark drag while Show on photo is on, or a cursor of its own? (Sub-issue 15, #524.)
-2. **How the structure cursors' lines are stored.** Proposed: Vertical's and Horizontal's in `last_drawn_lines`, told apart by darktable's angle rule, Rectangle's corners in `last_quad_lines`, all in the original image's coordinates. Still open: an imported darktable edit with more than two drawn lines of a kind (decision 51), and whether Auto's found lines are ever stored.
-3. **A line's drag and history.** darktable adds a history step on each release of a drawn line (`_draw_save_lines_to_params`). Is each drag of a line's end a step of its own, or does it merge into the Apply that follows?
-4. **Whether choosing a structure cursor turns Show on photo on,** and whether turning Show on photo off chooses Select (`docs/cursors.md`, Open questions).
-5. **Loupe's home:** a row of the tool, as the wireframe draws it, or the Geometry group's settings in the well.
-6. **Auto's found lines:** shown on the photo and editable, as darktable's are, with darktable's segment selection (left and right clicks, Shift-drags) and Delete for a focused one, or not shown?
-7. **Apply with lines of both kinds.** The wireframe has Vertical's and Horizontal's Apply fit both directions, with all the lines, where the photo holds lines of both kinds: darktable's Fit both, shear included, or rotation and the lens shifts alone?
-8. **The label swap's source:** the tool reads the turn after it, Orientation's shown orientation, which is another tool's value; a fact Orientation publishes (decision 107, rule 3) or the photo's context?
-9. **Automatic cropping and Crop:** does Largest area write Crop's margins once crop is ported, or crop on its own before Crop, as darktable's does?
-10. **Snapping and partial correction** (the wireframe): snapping a dragged end to the nearest edge, Alt turning it off; an amount slider leaving a little convergence. darktable has neither; not in the first pass.
+1. **How the structure cursors' lines are stored.** Proposed: Vertical's and Horizontal's in `last_drawn_lines`, told apart by darktable's angle rule, Rectangle's corners in `last_quad_lines`, all in the original image's coordinates. Still open: an imported darktable edit with more than two drawn lines of a kind (decision 51), and whether Auto's found lines are ever stored.
+2. **A line's drag and history.** darktable adds a history step on each release of a drawn line (`_draw_save_lines_to_params`). Is each drag of a line's end a step of its own, or does it merge into the Apply that follows?
+3. **Whether choosing a structure cursor turns Show on photo on,** and whether turning Show on photo off chooses Select (`docs/cursors.md`, Open questions).
+4. **Loupe's home:** a row of the tool, as the wireframe draws it, or the Geometry group's settings in the well.
+5. **Auto's found lines:** shown on the photo and editable, as darktable's are, with darktable's segment selection (left and right clicks, Shift-drags) and Delete for a focused one, or not shown?
+6. **Apply with lines of both kinds.** The wireframe has Vertical's and Horizontal's Apply fit both directions, with all the lines, where the photo holds lines of both kinds: darktable's Fit both, shear included, or rotation and the lens shifts alone?
+7. **The label swap's source:** the tool reads the turn after it, Orientation's shown orientation, which is another tool's value; a fact Orientation publishes (decision 107, rule 3) or the photo's context?
+8. **Automatic cropping and Crop:** does Largest area write Crop's margins once crop is ported, or crop on its own before Crop, as darktable's does?
+9. **Snapping and partial correction** (the wireframe): snapping a dragged end to the nearest edge, Alt turning it off; an amount slider leaving a little convergence. darktable has neither; not in the first pass.

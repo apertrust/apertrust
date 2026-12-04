@@ -270,6 +270,7 @@ fn a_value_set_stays_until_a_report_includes_it() {
         actions: Vec::new(),
         warnings: Vec::new(),
         turned: false,
+        crop_area: None,
     };
     let report = |black, value, through| Values {
         tools: vec![exposure(black, None, value, Some(Mark::Kept))],

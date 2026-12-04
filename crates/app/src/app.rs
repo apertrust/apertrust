@@ -22,6 +22,7 @@ mod alerts;
 mod asks;
 pub(crate) mod browser;
 pub(crate) mod cards;
+mod crop_area;
 mod cursors;
 pub(crate) mod dialogs;
 pub(crate) mod edit;

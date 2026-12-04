@@ -159,18 +159,9 @@ pub(super) fn turned(
     instances: &[pipeline::Instance],
     image: &ImageContext,
 ) -> bool {
-    let owned = tool.owns().first().map(|owned| owned.operation);
-    let Some(slot) = operations
-        .iter()
-        .find(|operation| Some(operation.manifest().id) == owned)
-        .map(|operation| operation.manifest().slot)
-    else {
+    let Some((before, through)) = place(tool, operations, instances) else {
         return false;
     };
-    let order =
-        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
-    let before = instances.iter().filter(|i| order(i).is_lt()).count();
-    let through = instances.iter().filter(|i| order(i).is_le()).count();
     let (Ok(all), Ok(upto), Ok(input)) = (
         pipeline::geometries(instances, image),
         pipeline::geometries(&instances[..through], image),
@@ -189,6 +180,62 @@ pub(super) fn turned(
     let alpha = cos.clamp(-1.0, 1.0).acos();
     let pi = std::f32::consts::PI;
     ((alpha + pi) % pi - pi / 2.0).abs() < pi / 4.0
+}
+
+/// Where `tool`'s operation, its first owned one, falls among `instances`, by its slot
+/// in the pipeline's order, planned or not: how many instances come before it, and how
+/// many up to it, itself included. `None` for a tool that owns no operation.
+fn place(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    instances: &[pipeline::Instance],
+) -> Option<(usize, usize)> {
+    let owned = tool.owns().first().map(|owned| owned.operation);
+    let slot = operations
+        .iter()
+        .find(|operation| Some(operation.manifest().id) == owned)
+        .map(|operation| operation.manifest().slot)?;
+    let order =
+        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
+    let before = instances.iter().filter(|i| order(i).is_lt()).count();
+    let through = instances.iter().filter(|i| order(i).is_le()).count();
+    Some((before, through))
+}
+
+/// `tool`'s crop area in the frame `instances` plan on `image`
+/// ([`super::ToolState::crop_area`]), while its controls hold `values`: the corners of
+/// [`ProcessingTool::crop_area`]'s edges in its operation's output, left top, left
+/// bottom, right bottom and right top, as darktable's `gui_post_expose` takes them
+/// (`ashift.c:4130-4160`), each mapped forward through every geometry after the
+/// operation, fractions of the frame's extent. The edges hold where the operation is
+/// planned shown on the photo (`ImageContext::on_photo`), its output uncropped; elsewhere
+/// its output is the area, whole. `None` for a tool with no crop area, and where the
+/// geometries cannot be worked out.
+pub(super) fn crop_area(
+    tool: &dyn ProcessingTool,
+    values: &Controls,
+    operations: &[&dyn Operation],
+    instances: &[pipeline::Instance],
+    image: &ImageContext,
+) -> Option<[[f32; 2]; 4]> {
+    let edges = tool.crop_area(values)?;
+    let (before, through) = place(tool, operations, instances)?;
+    let all = pipeline::geometries(instances, image).ok()?;
+    let upto = pipeline::geometries(&instances[..through], image).ok()?;
+    let output = pipeline::extent(&instances[..through], image).ok()?;
+    let frame = pipeline::extent(instances, image).ok()?;
+    let shown = (instances[before..through].iter())
+        .any(|instance| image.shown_on_photo(instance.operation.manifest().id));
+    let [left, top, right, bottom] = if shown { edges } else { [0.0, 0.0, 1.0, 1.0] };
+    let [width, height] = output.map(|side| side as f32);
+    let corners = [[left, top], [left, bottom], [right, bottom], [right, top]];
+    Some(corners.map(|[x, y]| {
+        let mut point = [x * width, y * height];
+        for (input, geometry) in &all[upto.len()..] {
+            point = geometry.forward(*input, point).unwrap_or(point);
+        }
+        [point[0] / frame[0] as f32, point[1] / frame[1] as f32]
+    }))
 }
 
 /// Whether the photo's own orientation turns it a quarter, clockwise or anticlockwise: what
@@ -357,6 +404,7 @@ impl Open {
                     actions,
                     warnings,
                     turned: false,
+                    crop_area: None,
                 }
             })
             .collect();
@@ -395,6 +443,11 @@ impl Open {
         for (state, tool) in tools_state.iter_mut().zip(tools) {
             state.turned =
                 tool.definition().follows_turn() && turned(*tool, operations, &instances, &live);
+            let mut values = Controls::new();
+            for control in &state.controls {
+                values.set(control.control, control.value.clone());
+            }
+            state.crop_area = crop_area(*tool, &values, operations, &instances, &live);
         }
         self.placed.extent = extent;
         for (at, row, shown) in shown_computed {

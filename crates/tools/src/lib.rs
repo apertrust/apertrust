@@ -363,6 +363,16 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// The crop area the tool draws on the photo while its controls hold `values`, every
+    /// control, the edit's over the defaults (decision 124): its left, top, right and
+    /// bottom edges, fractions of its first operation's output across and down, as Rotate
+    /// and perspective's margins `cl`, `ct`, `cr` and `cb`. Pure, as [`Self::bind`] is: the
+    /// session maps it to the frame (`ToolState::crop_area`). `None`, as
+    /// provided, for a tool with no crop area.
+    fn crop_area(&self, _values: &Controls) -> Option<[f32; 4]> {
+        None
+    }
+
     /// The other controls darktable's GUI writes when `control` takes the value `values`
     /// now holds, `values` being every control, the edit's over the defaults (decision
     /// 27; `docs/tools/README.md`, rule 13): Colour calibration's `x`, `y` and

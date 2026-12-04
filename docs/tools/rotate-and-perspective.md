@@ -8,7 +8,7 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525) and Show on photo (#523); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: the crop area on the photo and the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525), Show on photo (#523) and the crop area on the photo (#524); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
 - Its rows are tests in `crates/tools/tests/rotate_and_perspective.rs` and beside the tool's source, `crates/tools/src/processing/rotate_and_perspective/tests.rs`: J0 to J3, J6, J7, J9 and J13 built, J10 the session's (`crates/engine/src/session/tests/values.rs`) and the panel's, J4 the golden cases' and the operation's, J5 the definition's, J8, J11 and J12 with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -63,7 +63,7 @@ The follow writes' margins are a function of the controls and the photo's size a
 
 ## Show on photo
 
-A toggle in the tool's header (decision 124), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it once built (#524); an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
+A toggle in the tool's header (decision 124), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it ([On the photo](#on-the-photo)); an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
 
 ## Sliders against darktable
 
@@ -152,7 +152,12 @@ From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V
 
 **The marks** are the on-photo overlays' one language: white at 80%, 1 point over a 3-point black halo at 40%; hovered or dragged 2 over 6; dashed 4 on 4, the secondary weight, for a structure line beyond its end circles, to the photo's edges; circles for points. No hue tells line kinds apart, where darktable's green, blue and red do: each cursor holds only its own lines, so its name says what they are. The keyboard focus is the one colour, an amber ring.
 
-**The crop area,** while Show on photo is on: the photo outside it darkened and its outline drawn, as darktable's `gui_post_expose` (`ashift.c:4130-4198`). In Original format it moves with the pointer, darktable's `crop_adjust`: its centre follows, its aspect is the photo's, its size the largest that fits, a rectangle under 1% of the photo refused; released, one history step. Which cursor moves it is open ([Open questions](#open-questions)).
+**The crop area,** while the tool is on and its Show on photo is: the photo outside it darkened by darktable's 20% grey at 80% (`overlay_dim`) and its outline drawn in the normal line, the selected one while it moves, as darktable's `gui_post_expose` (`ashift.c:4130-4198`). The session reports where it is, `ToolState::crop_area`, its margins' corners mapped through the geometries after the tool, so it turns and mirrors with Orientation. In Original format it moves, darktable's `crop_adjust` (`RotateAndPerspective::crop_at`): its centre follows, its aspect is the photo's, its size the largest that fits, a rectangle under 1% of the photo refused, the margins then staying where they were.
+
+- **Select's drag,** begun inside it: the move pointer over it and while it moves; each step the four margins `SetControl { done: false }`, the release the last `done: true`, one history step. A drag begun outside it, or in Largest area or Off, moves nothing; Pan's drag and a picker's are their own.
+- **Esc** while dragging gives the move up, the session putting the margins back (`CancelGesture`); so does A held, another cursor chosen or the area hidden during the drag, its release then completing nothing.
+- **Tab** gives it the focus, a drag too: the arrows move it a screen pixel, Shift ten, each a history step; the amber ring round it while focused.
+- **Screen readers** hear a group, "Crop area, Rotate and perspective", its value its edges, "from 10%, 20% to 70%, 90%".
 
 ### Straighten
 
@@ -219,22 +224,22 @@ What darktable's page has or does that the tool does not, in 0.1:
 
 Their options are in the [port's](../ports/ashift.md#open-questions):
 
-1. Which cursor drags the crop area in Original format.
-2. How the structure cursors' lines are stored in the edit, and a darktable edit with more drawn lines.
-3. Whether each drag of a line's end is a history step, as darktable's release is, or merges into Apply.
-4. Whether choosing a structure cursor turns Show on photo on, and whether turning it off chooses Select.
-5. Loupe's home: a row of this tool or the Geometry group's settings.
-6. Whether Auto's found lines are shown and editable.
-7. Which fit Vertical's and Horizontal's Apply run with lines of both kinds.
-8. Where the lens shifts' label swap reads the turn after the tool.
-9. Whether Largest area writes Crop's margins once crop is ported.
-10. Snapping a dragged end to an edge, and an amount slider for a partial correction: not in the first pass.
+1. How the structure cursors' lines are stored in the edit, and a darktable edit with more drawn lines.
+2. Whether each drag of a line's end is a history step, as darktable's release is, or merges into Apply.
+3. Whether choosing a structure cursor turns Show on photo on, and whether turning it off chooses Select.
+4. Loupe's home: a row of this tool or the Geometry group's settings.
+5. Whether Auto's found lines are shown and editable.
+6. Which fit Vertical's and Horizontal's Apply run with lines of both kinds.
+7. Where the lens shifts' label swap reads the turn after the tool.
+8. Whether Largest area writes Crop's margins once crop is ported.
+9. Snapping a dragged end to an edge, and an amount slider for a partial correction: not in the first pass.
 
 ## Design choices
 
 - **Control ids:** darktable's params field names, `rotation`, `lensshift_v`, `cropmode`, `f_length` and the rest, so `--set` and scripts name what darktable's history names.
 - **Switched** (decision 32): off until a control is written; on, darktable's new instance, the focal length and crop factor the photo's and Automatic cropping Largest area on every new edit, never remembered per computer.
 - **The margins** are controls with no row, written by follow writes and the crop drag, so the edit stores what the export crops, as darktable's history does.
+- **The crop drag is Select's,** a drag on a mark as Select's drags are, while Show on photo shows the area, in place of darktable's left-drag while its module has focus: no cursor of its own to choose before a move.
 - **The order:** the structure first, the sliders it sets after, a deliberate departure from `gui_init`'s.
 - **Rows:** J0 to J13.
 - **Row ids:** J, the next free letter: H, which #510's brief names, is the Colour equalizer's.

@@ -1167,6 +1167,16 @@ pub struct ToolState {
     /// Rotate and perspective's lens shifts swap their labels. Where the plan's geometries
     /// cannot be worked out, the photo's own quarter turn ([`super::turned_by_exif`]).
     pub turned: bool,
+    /// For a tool with a crop area on the photo, Rotate and perspective alone, else `None`:
+    /// its corners in the frame, fractions of the frame's extent across and down, left top,
+    /// left bottom, right bottom and right top of its operation's output as darktable's
+    /// `gui_post_expose` takes them (`ashift.c:4130-4160`), each mapped forward through
+    /// every geometry after the operation ([`apertrust_tools::ProcessingTool::crop_area`];
+    /// decision 124). While the tool is on and shown on the photo, its output uncropped,
+    /// they are its margins' corners; otherwise its output's, whose sides a client still
+    /// reads as the output's axes on the photo, as the Straighten cursor's line is taken
+    /// back along them. `None` too where the plan's geometries cannot be worked out.
+    pub crop_area: Option<[[f32; 2]; 4]>,
 }
 
 /// A warning at a slider's end ([`apertrust_tools::End::Warning`]): whether it shows on

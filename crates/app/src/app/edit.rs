@@ -30,7 +30,7 @@ use apertrust_ui::translator;
 use eframe::egui;
 
 use crate::mirror::PhotoState;
-use crate::mirror::pending::Pending;
+use crate::mirror::pending::{self, Pending};
 use crate::tool_panel::Change;
 use crate::{App, cursors, pickers, tool_panel};
 
@@ -53,15 +53,14 @@ impl App {
     }
 
     /// Sends a change of the edit's values ([`sent`]) and shows it at once until a report
-    /// includes it.
-    fn send_change(&mut self, change: Change) {
-        let Some((command, shown)) = sent(change) else {
-            return;
-        };
+    /// includes it: the command's number, none for a change that sends nothing.
+    pub(crate) fn send_change(&mut self, change: Change) -> Option<u64> {
+        let (command, shown) = sent(change)?;
         let number = self.send_edit(command);
         for pending in shown {
             self.pend(number, pending);
         }
+        Some(number)
     }
 
     /// Shows `pending`, sent as command `number`, until a report includes it
@@ -115,7 +114,9 @@ impl App {
             | Change::Reset { .. }
             | Change::Keep { .. }
             | Change::ResetTool { .. }
-            | Change::Step(_)) => self.send_change(change),
+            | Change::Step(_)) => {
+                self.send_change(change);
+            }
             // A rocker's click, said politely as it is sent (decision 115).
             Change::Enable { .. } => {
                 self.shell.say_change(&change, ctx);
@@ -416,15 +417,11 @@ pub(crate) fn tool_action_change(
     tool: &'static str,
     action: &'static str,
 ) -> Change {
-    let mut controls = apertrust_tools::Controls::new();
     let state = values.tools.iter().find(|state| state.tool == tool);
-    for shown in state.iter().flat_map(|state| &state.controls) {
-        controls.set(shown.control, shown.value.clone());
-    }
     Change::Action {
         tool,
         action,
-        values: controls,
+        values: state.map(pending::values).unwrap_or_default(),
     }
 }
 

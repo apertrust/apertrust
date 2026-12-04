@@ -79,6 +79,10 @@ fn changes_of_several_commands_are_sent_as_one_step() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the session's report of a tool written out field by field beside the steps it checks"
+)]
 fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
     use apertrust_engine::edit::{self, Edit, Held};
     use apertrust_engine::session::{ControlState, CoordinateState, ToolState};
@@ -159,6 +163,7 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
                 actions: Vec::new(),
                 warnings: Vec::new(),
                 turned: false,
+                crop_area: None,
             }],
             settings: Vec::new(),
             edited,
@@ -333,6 +338,7 @@ fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
             actions: Vec::new(),
             warnings: Vec::new(),
             turned: false,
+            crop_area: None,
         }],
         settings: Vec::new(),
         edited: false,

@@ -1670,6 +1670,8 @@ picker-photo-at-point = точка на { $x }%, { $y }%
 picker-photo-at-area = область від { $left }%, { $top }% до { $right }%, { $bottom }%
 picker-photo-up = Посунути вгору
 picker-photo-down = Посунути вниз
+crop-area-photo = Область кадрування, { $tool }
+crop-area-photo-at = від { $left }%, { $top }% до { $right }%, { $bottom }%
 picker-said-control = { $control } { $value }
 picker-said-rgb = середнє RGB { $red }, { $green }, { $blue }
 

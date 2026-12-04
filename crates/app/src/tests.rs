@@ -91,6 +91,7 @@ mod bottom_sheet;
 mod browser_selection;
 mod browser_shown;
 mod context_menus;
+mod crop_area;
 mod cursor_well;
 mod customising;
 mod dialog_windows;

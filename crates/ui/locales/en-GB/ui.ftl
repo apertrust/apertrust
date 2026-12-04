@@ -2128,6 +2128,10 @@ picker-photo-at-point = point at { $x }%, { $y }%
 picker-photo-at-area = area from { $left }%, { $top }% to { $right }%, { $bottom }%
 picker-photo-up = Move up
 picker-photo-down = Move down
+# A tool's crop area on the photo, as screen readers hear it (decision 124), and its value,
+# its edges in percent of the tool's output.
+crop-area-photo = Crop area, { $tool }
+crop-area-photo-at = from { $left }%, { $top }% to { $right }%, { $bottom }%
 # What is read out once a pick has rested: each control it changed with its value, or the
 # colour it measured, each channel 0 to 255.
 picker-said-control = { $control } { $value }
