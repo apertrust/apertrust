@@ -20,8 +20,10 @@ use egui::{Sense, Ui, vec2};
 
 use crate::Icon;
 use crate::components::{
-    About, FindBar, FindBarAction, Mark, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, Place,
-    PlainGroup, Section, SectionAction, SliderRow, TabBar, TabBarAction,
+    About, Choice, ChoiceStyle, CollapsibleGroup, EndItem, FindBar, FindBarAction, LineRow,
+    LineStart, Mark, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, PickerButton, Place,
+    PlainGroup, Quad, Rocker, RockerForm, Section, SectionAction, SliderRow, Slot, TabBar,
+    TabBarAction, ToggleRow,
 };
 use crate::popup::{Entry, Item, Submenu};
 use crate::theme::Theme;
@@ -60,8 +62,10 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
             enabled: *enabled,
         })
         .collect();
-    // The app's widths: down to 240, opening at the theme's 320.
-    let widths = 240.0..=page.available_width().clamp(240.0, 600.0);
+    // The app's widths: down to the theme's least, 240, opening at its 320; 360 and 360 in
+    // Touch mode.
+    let least = t.sizes.tools_panel_least;
+    let widths = least..=page.available_width().clamp(least, 600.0);
     let width = demo.panel.width.unwrap_or(t.sizes.tools_panel);
     let name = crate::tr(page.ctx(), "tools-panel-width");
     let edge = PanelEdge::new(&name, width, widths).at_start(true);
@@ -248,6 +252,76 @@ fn exposure_body(ui: &mut Ui, tab: usize) {
                 .show(ui);
         });
     }
+}
+
+/// A tool's section as the Tools panel draws it, open, at the width it is given: its header
+/// with a rocker, its buttons at its end; a slider with its picker and one kept; a choice
+/// row with its quad; a switch with an end item; an open collapsible group; and a line row
+/// of end items, a picker, an icon button and a menu button. Drawn as it is, with no state,
+/// for the snapshot tests to photograph in Touch mode (decision 94).
+pub(super) fn tool_section(ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    Section::new("Vignetting", true)
+        .edits()
+        .slot(Slot::Rocker(Rocker::new(
+            RockerForm::On,
+            "Apply Vignetting",
+        )))
+        .show(ui, |ui| {
+            SliderRow::new("Brightness", -0.5, -1.0..=1.0)
+                .name("Vignetting brightness")
+                .decimals(2)
+                .picker(PickerButton::new("Brightness: pick from the photo", false))
+                .show(ui);
+            SliderRow::new("Saturation", -0.4, -1.0..=1.0)
+                .name("Vignetting saturation")
+                .decimals(2)
+                .mark(Mark::Kept)
+                .show(ui);
+            Choice::new("Shape", &["Circle", "Ellipse"], 0)
+                .name("Vignetting shape")
+                .style(ChoiceStyle::Blended)
+                .mark(Mark::None)
+                .quad(Quad {
+                    icon: Icon::Pick,
+                    name: "Pick the centre on the photo",
+                    active: false,
+                })
+                .show(ui);
+            ToggleRow::new("Automatic ratio", true)
+                .end(vec![EndItem::Text {
+                    label: "Fit",
+                    name: "Fit the ratio to the photo",
+                    promise: None,
+                    enabled: true,
+                }])
+                .show_with_end(ui);
+            CollapsibleGroup::new("Position", true).show(ui, |ui| {
+                SliderRow::new("Horizontal centre", 0.0, -1.0..=1.0)
+                    .decimals(2)
+                    .show(ui);
+            });
+            LineRow::new(
+                LineStart::Label("Centre"),
+                vec![
+                    EndItem::Picker(PickerButton::new("Centre: pick from the photo", false)),
+                    EndItem::Icon {
+                        icon: Icon::Reset,
+                        name: "Centre the vignette",
+                        promise: None,
+                        enabled: true,
+                    },
+                    EndItem::Menu {
+                        icon: Icon::Options,
+                        name: "Centre presets",
+                        promise: None,
+                        enabled: true,
+                        entries: vec![Entry::Item(Item::new("middle", "Middle"))],
+                    },
+                ],
+            )
+            .show(ui);
+        });
 }
 
 /// The Tools panel's sample state: its width (None for the theme's), its tab, whether tabs

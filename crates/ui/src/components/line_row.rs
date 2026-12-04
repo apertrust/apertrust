@@ -25,8 +25,10 @@
 //! - **The end items** ([`EndItem`]) sit at the line's end, left to right in reading and
 //!   Tab order, `spacing.xs` apart: a picker's button, an icon button 18 by 18 with no
 //!   plate, a text button, or a menu button, an icon button opening a pull-down of the
-//!   popup service's and reported expanded while it is open. A boolean's row draws the
-//!   same items after its switch, at its end ([`super::ToggleRow::end`]).
+//!   popup service's and reported expanded while it is open. Each is at least a target
+//!   (`sizes.target`, 44 points in Touch mode): an icon keeps its size, a text button's
+//!   plate grows to the target's height. A boolean's row draws the same items after its
+//!   switch, at its end ([`super::ToggleRow::end`]).
 //!
 //! The start is cut first, with …, never an end item.
 
@@ -221,7 +223,9 @@ impl<'a> LineRow<'a> {
 pub(super) fn end_width(ui: &Ui, items: &[EndItem]) -> f32 {
     let t = theme(ui.ctx());
     let widths = items.iter().map(|item| match item {
-        EndItem::Picker(_) | EndItem::Icon { .. } | EndItem::Menu { .. } => t.sizes.field,
+        EndItem::Picker(_) | EndItem::Icon { .. } | EndItem::Menu { .. } => {
+            t.sizes.target_of(t.sizes.field)
+        }
         EndItem::Text { label, .. } => Button::new(label).natural_width(ui),
     });
     let count = items.len() as f32;
@@ -246,7 +250,7 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 let tip = joined(name, promise);
                 let response = IconButton::new(icon, name)
                     .tip(&tip)
-                    .size(t.sizes.field)
+                    .size(t.sizes.target_of(t.sizes.field))
                     .enabled(enabled)
                     .show(ui);
                 describe(ui, response.id, promise);
@@ -258,7 +262,9 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 promise,
                 enabled,
             } => {
-                let mut button = Button::new(label).enabled(enabled);
+                // A control high, and at least a target.
+                let height = t.sizes.target_of(t.sizes.control);
+                let mut button = Button::new(label).height(height).enabled(enabled);
                 if let Some(promise) = promise {
                     button = button.tip(promise);
                 }
@@ -279,7 +285,7 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 let tip = joined(name, promise);
                 let response = IconButton::new(icon, name)
                     .tip(&tip)
-                    .size(t.sizes.field)
+                    .size(t.sizes.target_of(t.sizes.field))
                     .enabled(enabled)
                     .show(ui);
                 describe(ui, response.id, promise);

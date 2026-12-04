@@ -115,7 +115,7 @@ impl<'a> ReferenceRow<'a> {
             vec2(ui.available_width(), t.sizes.panel_line),
             Sense::hover(),
         );
-        let field = t.sizes.field;
+        let field = t.sizes.target_of(t.sizes.field);
         let gap = t.spacing.xs;
         // The two buttons at the row's end, the picker before ⋯.
         let buttons = 2.0 * field + gap;

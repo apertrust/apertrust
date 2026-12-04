@@ -31,16 +31,18 @@ use crate::{Shell, panel_widths};
 impl Shell {
     /// The Tools panel's edge, for the panel in a window `window` points wide, on the side
     /// towards the Viewer: at the width the user dragged it to, or the theme's, within
-    /// [`panel_widths`], the same at either side; `name` is `tools-panel-width`'s message,
-    /// for screen readers.
+    /// [`panel_widths`] from the theme's least, the same at either side; `name` is
+    /// `tools-panel-width`'s message, for screen readers.
     pub(crate) fn panel_edge<'a>(
         &self,
         ctx: &egui::Context,
         window: f32,
         name: &'a str,
     ) -> PanelEdge<'a> {
-        let width = self.panel_width.unwrap_or(theme(ctx).sizes.tools_panel);
-        PanelEdge::new(name, width, panel_widths(window)).at_start(self.panel_position.at_start())
+        let sizes = &theme(ctx).sizes;
+        let width = self.panel_width.unwrap_or(sizes.tools_panel);
+        let widths = panel_widths(window, sizes.tools_panel_least);
+        PanelEdge::new(name, width, widths).at_start(self.panel_position.at_start())
     }
 
     /// The Tools panel's egui panel where the shell keeps it, `width` points wide, laid out

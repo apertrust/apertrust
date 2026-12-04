@@ -462,10 +462,12 @@ pub(super) fn pickers_row(
         if let Some(label) = &label {
             ui.add(egui::Label::new(label.as_str()).selectable(false));
         }
-        // At the row's end, left to right, so readers and Tab meet them in order.
+        // At the row's end, left to right, so readers and Tab meet them in order, each as
+        // wide as `PickerButton` draws it, at least a target.
         let count = buttons.len() as f32;
         let gap = ui.spacing().item_spacing.x;
-        let width = (count * t.sizes.field + (count - 1.0) * gap).max(0.0);
+        let side = t.sizes.target_of(t.sizes.field);
+        let width = (count * side + (count - 1.0) * gap).max(0.0);
         let after = if count > 0.0 { gap } else { 0.0 };
         if let Some(shown) = &shown {
             // The text truncates in what the buttons and the swatch's two quads leave, so

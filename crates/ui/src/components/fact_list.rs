@@ -24,7 +24,9 @@
 //!   tooltip; then, 8 points after it, the value in `text`, in the small text, cut with …
 //!   in its middle (a path, a file name keeping its extension) or at its end, the whole value
 //!   in its tooltip. No value reads "—" in `text_disabled`, its tooltip saying why, and
-//!   screen readers hear "None". An end item, an icon button, may follow the value.
+//!   screen readers hear "None". An end item, an icon button, may follow the value; its
+//!   row grows to a target's height where that is more ([`crate::theme::Sizes::target_of`],
+//!   44 points in Touch mode).
 //! - **Under the pointer** the `hover` band, and the arrow, never an I-beam.
 //! - **The keys:** the list is one Tab stop, the row last focused, the first at first; ↑ and
 //!   ↓ move between its rows, Home and End to its ends, and Enter presses the focused row's
@@ -245,7 +247,13 @@ impl Row<'_> {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());
         let fact = self.fact;
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+        // A row with an end item is a target high at least, so the button stays inside it
+        // rather than running over the rows above and below.
+        let high = match fact.end {
+            Some(_) => t.sizes.target_of(ROW),
+            None => ROW,
+        };
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
         let sense = match (fact.enabled, self.tab_stop) {
             (false, _) => Sense::hover(),
             (true, true) => Sense::click(),
@@ -256,16 +264,23 @@ impl Row<'_> {
         let mut value_right = rect.right();
         if let Some(end) = fact.end {
             let size = t.sizes.panel_line;
-            let at = Rect::from_min_size(
-                pos2(rect.right() - size, rect.center().y - size / 2.0),
-                vec2(size, size),
-            );
+            // A line's square centred on the row; in a row grown to a target, the row's
+            // height, the button's.
+            let square = if high > ROW {
+                vec2(size, high)
+            } else {
+                vec2(size, size)
+            };
+            let at =
+                Rect::from_center_size(pos2(rect.right() - size / 2.0, rect.center().y), square);
             value_right = at.left() - t.spacing.xs;
             let button = ui
                 .scope_builder(UiBuilder::new().max_rect(at), |ui| {
-                    let mut button = IconButton::new(end.icon, end.name)
-                        .width(size)
-                        .enabled(end.enabled && fact.enabled);
+                    let button = IconButton::new(end.icon, end.name);
+                    // Its icon's side high, and at least a target.
+                    let high = t.sizes.target_of(button.side(ui));
+                    let mut button =
+                        (button.size(high).width(size)).enabled(end.enabled && fact.enabled);
                     if let Some(tip) = end.tip {
                         button = button.tip(tip);
                     }

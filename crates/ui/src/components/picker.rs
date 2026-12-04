@@ -156,7 +156,7 @@ impl<'a> PickerButton<'a> {
             .tip(&tip)
             .toggled(self.on)
             .enabled(enabled)
-            .size(t.sizes.field);
+            .size(t.sizes.target_of(t.sizes.field));
         if let Some(state) = self.state {
             button = button.state(state);
         }

@@ -111,6 +111,7 @@ menu_line = 26.0
 panel_line = 24.0
 control = 22.0
 field = 18.0
+target = 0.0
 icon = 14.0
 icon_large = 16.0
 section_header = 30.0
@@ -145,6 +146,7 @@ cursor_face_alone = 24.0
 cursor_face_height = 26.0
 cursor_chevron = 11.0
 tools_panel = 320.0
+tools_panel_least = 240.0
 section_list = 240.0
 
 [shape]

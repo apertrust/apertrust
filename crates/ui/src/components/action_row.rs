@@ -68,7 +68,11 @@ impl<'a> ActionRow<'a> {
         let response = ui
             .horizontal(|ui| {
                 ui.set_min_height(t.sizes.panel_line);
-                Button::new(self.label).enabled(self.enabled).show(ui)
+                // A control high, and at least a target.
+                let height = t.sizes.target_of(t.sizes.control);
+                (Button::new(self.label).height(height))
+                    .enabled(self.enabled)
+                    .show(ui)
             })
             .inner;
         let name = self.name;

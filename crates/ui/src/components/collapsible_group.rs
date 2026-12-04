@@ -213,7 +213,7 @@ impl<'a> CollapsibleGroup<'a> {
                 Rect::from_center_size(pos2(row.right() - side / 2.0, middle), vec2(side, side));
             // The hairline ends before the warning button, where it has one.
             let end = match warning {
-                Some(_) => chevron.left() - gap - t.sizes.field,
+                Some(_) => chevron.left() - gap - t.sizes.target_of(t.sizes.field),
                 None => chevron.left(),
             };
             let dot = !open && self.set > 0;
@@ -274,7 +274,7 @@ impl<'a> CollapsibleGroup<'a> {
         // Before the chevron, over the row, so a click on it opens its menu alone.
         let chosen = warning.and_then(|(name, menu)| {
             let side = Icon::ChevronEnd.size();
-            let one = t.sizes.field;
+            let one = t.sizes.target_of(t.sizes.field);
             let at = pos2(
                 row.right() - side - t.spacing.s - one,
                 row.center().y - one / 2.0,

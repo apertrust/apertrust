@@ -16,6 +16,8 @@
 
 //! The Tools panel's and the Browser's places and sizes, and the browser bar.
 
+use apertrust_ui::Mode;
+
 use super::*;
 use crate::testing::actions::registry;
 
@@ -567,13 +569,17 @@ fn the_scopes_view_and_whether_they_are_open_survive_a_new_shell() {
 
 #[test]
 fn the_tools_panel_may_take_at_most_half_the_window() {
-    assert_eq!(panel_widths(1600.0), 240.0..=600.0);
-    assert_eq!(panel_widths(960.0), 240.0..=480.0);
-    assert_eq!(panel_widths(1001.0), 240.0..=500.0);
-    assert_eq!(panel_widths(500.0), 240.0..=250.0);
+    assert_eq!(panel_widths(1600.0, 240.0), 240.0..=600.0);
+    assert_eq!(panel_widths(960.0, 240.0), 240.0..=480.0);
+    assert_eq!(panel_widths(1001.0, 240.0), 240.0..=500.0);
+    assert_eq!(panel_widths(500.0, 240.0), 240.0..=250.0);
     // Narrower than twice the narrowest, the panel stays at the narrowest until the
     // shell's design below 960 points says otherwise.
-    assert_eq!(panel_widths(400.0), 240.0..=240.0);
+    assert_eq!(panel_widths(400.0, 240.0), 240.0..=240.0);
+    // Touch mode's least, 360, the same way; never under the settings schema's least.
+    assert_eq!(panel_widths(1600.0, 360.0), 360.0..=600.0);
+    assert_eq!(panel_widths(600.0, 360.0), 360.0..=360.0);
+    assert_eq!(panel_widths(1600.0, 100.0), 240.0..=600.0);
 }
 
 /// The app `width` points wide with the shell as `settings` leave it, its photo open,
@@ -632,6 +638,45 @@ fn the_tools_panel_keeps_the_width_its_edge_was_dragged_to() {
     assert_eq!(harness.state().shell.panel_width, None);
     assert_eq!(shown_width(&harness), Some(320.0));
     assert_eq!(kept(&harness).panel_width, None);
+}
+
+/// Decision 94: in Touch mode the Tools panel opens 360 points wide and its edge takes it
+/// from 360 to 600, a width kept narrower shown at 360 and kept for Standard, where it
+/// shows again; a drag or Home never takes it under 360.
+#[test]
+fn in_touch_mode_the_tools_panel_is_360_to_600_points_wide() {
+    let touch = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = panels(1600.0, &touch);
+    harness.run();
+    assert_eq!(shown_width(&harness), Some(360.0));
+    let edge = panel_edge(&harness).accesskit_node();
+    let range = (edge.min_numeric_value(), edge.max_numeric_value());
+    assert_eq!(range, (Some(360.0), Some(600.0)));
+    drag_panel_edge(&mut harness, -100.0);
+    assert_eq!(shown_width(&harness), Some(460.0));
+    drag_panel_edge(&mut harness, 200.0);
+    assert_eq!(shown_width(&harness), Some(360.0));
+    drag_panel_edge(&mut harness, -40.0);
+    panel_edge(&harness).focus();
+    harness.run();
+    harness.key_press(Key::Home);
+    harness.run();
+    assert_eq!(shown_width(&harness), Some(360.0));
+
+    let kept = Settings {
+        panel_width: Some(300.0),
+        ..touch
+    };
+    let mut harness = panels(1600.0, &kept);
+    harness.run();
+    assert_eq!(shown_width(&harness), Some(360.0));
+    assert_eq!(harness.state().shell.panel_width, Some(300.0));
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    harness.run();
+    assert_eq!(shown_width(&harness), Some(300.0));
 }
 
 #[test]

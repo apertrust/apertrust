@@ -29,7 +29,8 @@
 //!   its widest option, with no minimum, so a choice never changes it either.
 //! - A row given a mark has the kept marker after its label, as a slider row's: ● while
 //!   kept, ○ under the pointer or focus, and a click keeps or releases it. Its place is the
-//!   row's whether kept or not, so keeping moves nothing.
+//!   row's whether kept or not, so keeping moves nothing. Where it is drawn its target
+//!   starts, at least a target each way ([`crate::theme::Sizes::target_of`]), before the quad.
 //! - The whole row opens the list, the label, the gap and the option but not the marker or
 //!   the quad, and a neutral band runs across it under the pointer, a Blended row's under
 //!   its marker and quad too. The list opens under the option, its end edge on the
@@ -430,7 +431,8 @@ impl<'a> Choice<'a> {
             ui.painter()
                 .layout_job(truncated(self.label, body, places.label.width(), text));
         // The marker follows the label as drawn, cut or not.
-        let marker_at = Places::marker(row, &t, places.label.left() + label.size().x);
+        let (marker_at, marker_target) =
+            Places::marker(row, &t, places.label.left() + label.size().x);
         if ui.is_rect_visible(row) {
             let painter = ui.painter();
             // A Blended row's band stays under its marker and quad, as the row's. A Boxed
@@ -513,7 +515,7 @@ impl<'a> Choice<'a> {
         if let Some(mark) = self.mark {
             let tr = translator(ui.ctx());
             let marker = ui.interact(
-                marker_at,
+                marker_target,
                 id.with("marker"),
                 if self.enabled {
                     Sense::click()
@@ -552,7 +554,7 @@ impl<'a> Choice<'a> {
         }
         if let Some(quad) = self.quad {
             let pressed = IconButton::new(quad.icon, quad.name)
-                .size(t.sizes.field)
+                .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
                 .enabled(self.enabled)
                 .show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)))
@@ -664,8 +666,9 @@ impl<'a> ChoiceBox<'a> {
         self
     }
 
-    /// Draws it `width` wide, its text what `fit` makes of the value for the room left in
-    /// the small font, the value whole in its tooltip where `fit` cut it.
+    /// Draws it `width` wide, a field high in a target at least as high, its text what `fit`
+    /// makes of the value for the room left in the small font, the value whole in its
+    /// tooltip where `fit` cut it.
     pub fn show(
         self,
         ui: &mut Ui,
@@ -678,7 +681,10 @@ impl<'a> ChoiceBox<'a> {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width, t.sizes.field), sense);
+        // A target high at least, the box a field high in its middle.
+        let high = t.sizes.target_of(t.sizes.field);
+        let (target, response) = ui.allocate_exact_size(vec2(width, high), sense);
+        let rect = Rect::from_center_size(target.center(), vec2(width, t.sizes.field));
         let small = FontId::proportional(t.text.small);
         let icon_room = self.icon.map_or(0.0, |_| icon_side(&t) + t.spacing.xs);
         let room = (rect.width() - box_padding(&t) - icon_room).max(0.0);
@@ -788,7 +794,8 @@ fn blended_padding(t: &Theme) -> f32 {
 }
 
 /// Where the row's parts go, on one line: the label at the start, with room for the
-/// marker after it, and the quad and the option at the end, each a field high.
+/// marker's target after it, and the quad and the option at the end, each a field high,
+/// the quad at least a target.
 struct Places {
     label: Rect,
     quad: Rect,
@@ -802,12 +809,15 @@ impl Places {
     /// proportion to those widths, as darktable's combo boxes do.
     fn across(row: Rect, t: &Theme, label: f32, option: f32, marker: bool, quad: bool) -> Places {
         let s = &t.sizes;
+        // The marker's target, at least a target wide.
         let marker = if marker {
-            t.spacing.xs + s.marker_column
+            t.spacing.xs + s.target_of(s.marker_column)
         } else {
             0.0
         };
-        let buttons = if quad { s.field + t.spacing.xs } else { 0.0 };
+        // The quad a field high and wide, and at least a target.
+        let side = s.target_of(s.field);
+        let buttons = if quad { side + t.spacing.xs } else { 0.0 };
         let room = (row.width() - t.spacing.l - marker - buttons).max(0.0);
         let option = if label + option <= room {
             option
@@ -822,7 +832,10 @@ impl Places {
         };
         let option = centred(row.right() - option, row.right());
         let quad_end = option.left() - t.spacing.xs;
-        let quad_rect = centred(quad_end - s.field, quad_end);
+        let quad_rect = Rect::from_x_y_ranges(
+            quad_end - side..=quad_end,
+            row.center().y - side / 2.0..=row.center().y + side / 2.0,
+        );
         let label_end = if quad {
             quad_rect.left()
         } else {
@@ -836,12 +849,20 @@ impl Places {
         }
     }
 
-    /// The marker, a field high, after a label that ends at `label_end`, as a slider row's.
-    fn marker(row: Rect, t: &Theme, label_end: f32) -> Rect {
+    /// The marker, a field high, after a label that ends at `label_end`, as a slider row's,
+    /// and its target, which starts where it does and is at least a target each way.
+    fn marker(row: Rect, t: &Theme, label_end: f32) -> (Rect, Rect) {
         let s = &t.sizes;
-        Rect::from_min_size(
-            pos2(label_end + t.spacing.xs, row.center().y - s.field / 2.0),
+        let start = label_end + t.spacing.xs;
+        let drawn = Rect::from_min_size(
+            pos2(start, row.center().y - s.field / 2.0),
             vec2(s.marker_column, s.field),
-        )
+        );
+        let high = s.target_of(s.field);
+        let target = Rect::from_min_size(
+            pos2(start, row.center().y - high / 2.0),
+            vec2(s.target_of(s.marker_column), high),
+        );
+        (drawn, target)
     }
 }

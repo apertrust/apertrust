@@ -17,7 +17,7 @@
 use apertrust_library::sidecar::Entry;
 use apertrust_tools::TOOLS;
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Locale, Theme};
+use apertrust_ui::{Builtin, Locale, Mode, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -328,11 +328,17 @@ fn drawn(which: Builtin, state: Drawn) -> Harness<'static, Drawn> {
 
 /// [`drawn`], `alerts` whether the platform shows the alert Delete Style… asks first with.
 fn drawn_with(which: Builtin, state: Drawn, alerts: bool) -> Harness<'static, Drawn> {
+    drawn_in(which, state, alerts, Mode::Standard)
+}
+
+/// [`drawn_with`] in the interface's mode `mode`.
+fn drawn_in(which: Builtin, state: Drawn, alerts: bool, mode: Mode) -> Harness<'static, Drawn> {
     harness()
         .with_size(egui::vec2(320.0, 540.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
             apertrust_ui::set_locale(ctx, Locale::EnGb);
+            apertrust_ui::set_mode(ctx, mode);
         })
         .build_ui_state(
             move |ui, state: &mut Drawn| {
@@ -486,6 +492,38 @@ fn find_style_opens_the_folders_of_the_styles_it_finds() {
                 .all(|node| node.accesskit_node().label().as_deref() != Some("Bright"))
         }
     );
+}
+
+/// In Touch mode Find style's clear button, a target 44 points high, stays in its row,
+/// which grows to hold it with the field in its middle, so it runs over neither the field's
+/// row's neighbours nor the tree's first row.
+#[test]
+fn find_style_s_clear_runs_over_no_tree_row_in_touch_mode() {
+    let state = Drawn {
+        kept: Kept {
+            find: "warm".to_owned(),
+            ..Kept::default()
+        },
+        ..with_photo()
+    };
+    let mut harness = drawn_in(Builtin::Dark, state, true, Mode::Touch);
+    harness.run();
+    let clear = harness.get_by_role_and_label(Role::Button, "Clear search");
+    let clear = clear.rect();
+    assert_eq!(clear.height(), 44.0);
+    let field = harness.get_by_role_and_label(Role::TextInput, "Find style");
+    let field = field.rect();
+    assert_eq!(field.center().y, clear.center().y);
+    let rows: Vec<_> = harness.get_all_by_role(Role::TreeItem).collect();
+    assert!(!rows.is_empty());
+    for row in rows {
+        let rect = row.rect();
+        assert!(
+            !rect.intersects(clear.shrink(0.5)),
+            "Clear search at {clear:?} runs over {:?} at {rect:?}",
+            row.accesskit_node().label()
+        );
+    }
 }
 
 /// The two root folders are always drawn, open at first, Custom Styles first; an empty

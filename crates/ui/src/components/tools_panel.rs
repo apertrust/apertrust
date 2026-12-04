@@ -176,13 +176,15 @@ impl<'a> TabBar<'a> {
         list.widget_info(|| WidgetInfo::labeled(Role::TabList, true, &list_name));
         strip(ui, bar, &t);
 
+        // » and ⋮, each at least a target wide.
+        let (more_w, options_w) = (t.sizes.target_of(MORE), t.sizes.target_of(OPTIONS));
         // Which tabs fit; the chosen one always shows.
-        let room = bar.width() - 2.0 * pad - OPTIONS - GAP;
+        let room = bar.width() - 2.0 * pad - options_w - GAP;
         let fits = |n: usize| n as f32 * (tile_w + GAP) - GAP <= room;
         let mut shown: Vec<usize> = (0..self.tabs.len()).collect();
         let mut hidden = Vec::new();
         if !fits(self.tabs.len()) {
-            let n = (((room - MORE - GAP) + GAP) / (tile_w + GAP))
+            let n = (((room - more_w - GAP) + GAP) / (tile_w + GAP))
                 .floor()
                 .max(1.0) as usize;
             shown = (0..n).collect();
@@ -309,17 +311,18 @@ impl<'a> TabBar<'a> {
         // » with the tabs that don't fit, then ⋮ with the tab options.
         let mut right = bar.right() - pad;
         let options_rect = Rect::from_min_max(
-            pos2(right - OPTIONS, bar.top() + pad),
+            pos2(right - options_w, bar.top() + pad),
             pos2(right, bar.bottom()),
         );
-        right -= OPTIONS + GAP;
+        right -= options_w + GAP;
         if !hidden.is_empty() {
             let more_rect = Rect::from_min_max(
-                pos2(right - MORE, bar.top() + pad),
+                pos2(right - more_w, bar.top() + pad),
                 pos2(right, bar.bottom()),
             );
             let name = tr(ui.ctx(), "panel-more-tabs");
-            let more = button_at(ui, more_rect, Icon::More, &name);
+            let side = t.sizes.target_of(t.sizes.control);
+            let more = button_at(ui, more_rect, side, Icon::More, &name);
             // A tab given the focus but folded under » gives it to », the control drawn.
             if self.focus.is_some_and(|tab| hidden.contains(&tab)) {
                 more.request_focus();
@@ -349,7 +352,8 @@ impl<'a> TabBar<'a> {
                     .max_rect(options_rect)
                     .layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
                 |ui| {
-                    let button = IconButton::new(Icon::OptionsVertical, &name);
+                    let button = IconButton::new(Icon::OptionsVertical, &name)
+                        .size(t.sizes.target_of(t.sizes.control));
                     match self.dot {
                         Some(says) => button.dot(true).tip(says).show(ui),
                         None => button.show(ui),
@@ -504,9 +508,11 @@ impl<'a> FindBar<'a> {
         });
 
         let side = t.sizes.row;
+        // ✕ at least a target.
+        let reach = t.sizes.target_of(side);
         let close_rect = Rect::from_center_size(
-            pos2(bar.right() - pad - side / 2.0, bar.center().y),
-            vec2(side, side),
+            pos2(bar.right() - pad - reach / 2.0, bar.center().y),
+            vec2(reach, reach),
         );
         let field = Rect::from_min_max(
             pos2(bar.left() + pad, bar.center().y - side / 2.0),
@@ -600,7 +606,8 @@ impl<'a> FindBar<'a> {
         });
 
         let close = tr(&ctx, "find-tool-close");
-        if button_at(ui, close_rect, Icon::Close, &close).clicked() {
+        let close_side = t.sizes.target_of(t.sizes.control);
+        if button_at(ui, close_rect, close_side, Icon::Close, &close).clicked() {
             action = Some(FindBarAction::Close);
         }
 
@@ -717,13 +724,13 @@ fn later(ctx: &Context, name: &str) -> String {
     translator(ctx).text_with("panel-tab-later", Some(&args))
 }
 
-/// An icon button centred in `rect`; `name` is translated.
-fn button_at(ui: &mut Ui, rect: Rect, icon: Icon, name: &str) -> egui::Response {
+/// An icon button `side` points square centred in `rect`; `name` is translated.
+fn button_at(ui: &mut Ui, rect: Rect, side: f32, icon: Icon, name: &str) -> egui::Response {
     ui.scope_builder(
         UiBuilder::new()
             .max_rect(rect)
             .layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
-        |ui| IconButton::new(icon, name).show(ui),
+        |ui| IconButton::new(icon, name).size(side).show(ui),
     )
     .inner
 }
