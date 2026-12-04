@@ -17,8 +17,8 @@
 //! `preview`: a raw rendered through the viewport pipe, changes of the Exposure tool's
 //! Exposure timed as a slider drag sends them, and, with `--scopes` and `--join`, the
 //! scopes' count and an operation joining the plan timed too; `--png` saves the
-//! viewport image. Its other modes have modules of their own: `--zoom` in `zoom`,
-//! `--beside-export` in `beside`.
+//! viewport image. Its other modes have modules of their own: `--change`'s drag in
+//! `drag`, `--zoom` in `zoom`, `--beside-export` in `beside`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -38,7 +38,7 @@ use apertrust_plugin::{Operation, ParamValues};
 use apertrust_tools::ControlValue;
 
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
-use crate::{OPERATIONS, TOOLS, backend_named};
+use crate::{OPERATIONS, TOOLS, backend_named, drag};
 
 /// `preview FILE` and its flags, those of its other modes among them.
 #[derive(Debug, clap::Args)]
@@ -53,9 +53,23 @@ pub struct Args {
     /// +18 (+0.7 for a colour raw as first shown); the saved edit's when left out.
     #[arg(long, allow_negative_numbers = true)]
     pub exposure: Option<f32>,
-    /// Exposure changes to time.
+    /// Exposure changes to time, or with --change the drag's steps before its release.
     #[arg(long, default_value_t = 30)]
     pub changes: u32,
+    /// Spike G1: in place of the exposure changes, time a drag of a number parameter no
+    /// tool owns, such as ashift.rotation=0.5:3, from FROM to TO in --changes steps and
+    /// the release at TO, as a slider sends them: each re-plans, takes the plan and
+    /// renders, timed to its frame with the re-plan apart and on the GPU. The drag starts
+    /// with each change at FROM, rendered untimed, an operation the edit leaves out
+    /// joining the plan at its defaults. Repeat to move several together; one whose FROM
+    /// is its TO holds the parameter there.
+    #[arg(
+        long = "change",
+        value_name = "OPERATION.PARAM=FROM:TO",
+        value_parser = drag::change,
+        conflicts_with_all = ["png", "join", "scopes", "zoom", "beside_export"]
+    )]
+    pub drag: Vec<drag::Change>,
     /// Save the viewport image here, as export writes a PNG.
     #[arg(long)]
     pub png: Option<PathBuf>,
@@ -192,6 +206,8 @@ pub(crate) struct PreviewOptions {
     pub pipe: Pipe,
     pub exposure: Option<f32>,
     pub changes: u32,
+    /// A drag to time in place of the exposure changes, `--change`'s.
+    pub drag: Vec<drag::Change>,
     /// An optional operation to time joining the plan.
     pub join: Option<String>,
     /// The scopes to count while timing the changes again.
@@ -262,17 +278,16 @@ pub(crate) async fn preview(
     let read = instances(&edit, &image, &[])?;
     raw_histogram::fill(&gpu, &read, &mut image, &input).await?;
     let image = image;
+    let plan_of =
+        |instances: &[Instance]| pipeline::plan(instances, &image, sensor, options.pipe, &limits);
+    // The photo at the Exposure set, which a drag and an operation joining start from.
+    edit.set_control(tool, EXPOSURE.1, ControlValue::Number(base_ev), &image)
+        .context("preview --exposure")?;
+    let at_base = instances(&edit, &image, &[])?;
     let mut plan_at = |ev: f32| -> Result<pipeline::Plan> {
         edit.set_control(tool, EXPOSURE.1, ControlValue::Number(ev), &image)
             .context("preview --exposure")?;
-        let instances = instances(&edit, &image, &[])?;
-        Ok(pipeline::plan(
-            &instances,
-            &image,
-            sensor,
-            options.pipe,
-            &limits,
-        )?)
+        Ok(plan_of(&instances(&edit, &image, &[])?)?)
     };
     let mut pipeline = Pipeline::new(&gpu, plan_at(base_ev)?, input.clone()).await?;
     let first = pipeline.render(&gpu)?;
@@ -293,6 +308,11 @@ pub(crate) async fn preview(
         first.wall_ms,
         gpu_times(&first)
     );
+
+    if !options.drag.is_empty() {
+        let n = options.changes;
+        return drag::time(&gpu, pipeline, &at_base, &plan_of, &options.drag, n).await;
+    }
 
     // Exposure changes, as a slider drag sends them: each re-plans, writes the changed
     // uniforms and restarts at exposure, which reads the downscale's cache point.
@@ -352,9 +372,7 @@ pub(crate) async fn preview(
     if let Some(operation) = joining {
         // From the photo at the Exposure set, rendered, as a drag leaves it.
         let id = operation.manifest().id;
-        edit.set_control(tool, EXPOSURE.1, ControlValue::Number(base_ev), &image)
-            .context("preview --exposure")?;
-        let unjoined = instances(&edit, &image, &[])?;
+        let unjoined = at_base;
         if unjoined.iter().any(|i| i.operation.manifest().id == id) {
             bail!("--join {id}: the photo's saved edit runs it already");
         }
@@ -364,10 +382,7 @@ pub(crate) async fn preview(
             operation,
             params: ParamValues::new(),
         });
-        let plan = |instances: &[Instance]| {
-            pipeline::plan(instances, &image, sensor, options.pipe, &limits)
-        };
-        let (base, joined) = (plan(&unjoined)?, plan(&with)?);
+        let (base, joined) = (plan_of(&unjoined)?, plan_of(&with)?);
         pipeline = pipeline.update(&gpu, base.clone()).await?;
         pipeline.render(&gpu)?;
         time_rebuilds(&gpu, pipeline, input, id, base, joined).await?;
@@ -542,7 +557,7 @@ async fn time_rebuilds(
 
 /// A rebuild's time, the kernels it compiled, and its first render's: where it began,
 /// from submission to the GPU finishing, and on the GPU.
-fn rebuild(rebuilt_ms: f64, compiled: usize, timings: &Timings) -> String {
+pub(crate) fn rebuild(rebuilt_ms: f64, compiled: usize, timings: &Timings) -> String {
     let gpu_ms: f64 = timings.passes.iter().map(|(_, ms)| ms).sum();
     let from = timings.passes.first().map_or("nothing", |(name, _)| name);
     format!(
@@ -560,7 +575,7 @@ fn rebuild(rebuilt_ms: f64, compiled: usize, timings: &Timings) -> String {
 
 /// Each pass's GPU time, those of the same name added up, as a viewport's tiles run
 /// theirs once per tile.
-fn gpu_times(timings: &Timings) -> String {
+pub(crate) fn gpu_times(timings: &Timings) -> String {
     let mut passes: Vec<(&str, f64, usize)> = Vec::new();
     for &(name, ms) in &timings.passes {
         match passes.iter_mut().find(|(seen, ..)| *seen == name) {
