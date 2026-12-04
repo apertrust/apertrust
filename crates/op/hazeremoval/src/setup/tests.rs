@@ -32,6 +32,7 @@ fn prepared(settings: Settings, width: u32, height: u32, scale: f32) -> Prepared
         [width, height],
         scale,
         None,
+        None,
     )
     .unwrap()
 }
@@ -236,7 +237,7 @@ fn a_tile_writes_its_own_pixels_and_the_rest_covers_the_whole_image() {
     // pass header places in the whole image; every other pass, the uniforms' image
     // and the scratch are the whole image's.
     let tile = ImageDesc::rgba(64, 48);
-    let prepared = prepare(&Settings::default(), &tile, [300, 200], 1.0, None).unwrap();
+    let prepared = prepare(&Settings::default(), &tile, [300, 200], 1.0, None, None).unwrap();
     assert_eq!(prepared.output, tile);
     let (first, rest) = prepared.passes.split_first().unwrap();
     let (main, rest) = rest.split_last().unwrap();
@@ -266,6 +267,39 @@ fn a_tile_writes_its_own_pixels_and_the_rest_covers_the_whole_image() {
 }
 
 #[test]
+fn before_a_window_every_pass_covers_it_from_its_corner() {
+    // Before a geometry that keeps the 120×90 window at (40, 30) of a 300×200 image
+    // (decision 16): the uniforms' image, the whole-image passes and the scratch are the
+    // window's, and every pass places its pixels from the window's corner, words 13 and
+    // 14, which are 0 without a window.
+    let tile = ImageDesc::rgba(64, 48);
+    let window = Some([40, 30, 120, 90]);
+    let prepared = prepare(&Settings::default(), &tile, [300, 200], 1.0, None, window).unwrap();
+    for pass in &prepared.passes {
+        let corner = [13, 14].map(|i| word(&pass.params, i));
+        assert_eq!(
+            [word(&pass.params, 0), word(&pass.params, 1)],
+            [120, 90],
+            "{}",
+            pass.entry_point
+        );
+        assert_eq!(corner, [40, 30], "{}", pass.entry_point);
+        if pass.entry_point == "guide_result" {
+            assert_eq!(pass.size, Some([120, 90]));
+        }
+    }
+    assert_eq!(word(&prepared.passes[0].params, 4), rank(120 * 90));
+    let bytes: Vec<u64> = prepared.scratch.iter().map(|s| s.bytes).collect();
+    assert_eq!(bytes[..3], [120 * 90 * 4, 120 * 90 * 4, 120 * 90 * 16]);
+    assert_eq!(bytes[6], 120 * 90 * 16);
+    // Without one, the same passes over the whole image with those words 0.
+    let whole = prepare(&Settings::default(), &tile, [300, 200], 1.0, None, None).unwrap();
+    for pass in &whole.passes {
+        assert_eq!([13, 14].map(|i| word(&pass.params, i)), [0, 0]);
+    }
+}
+
+#[test]
 fn in_the_viewport_it_estimates_from_the_full_resolution() {
     // Decision 15: a viewport of 100×60 from a full resolution of 400×240. No copy:
     // the whole-image passes bind the full-resolution image in the image's place and
@@ -276,7 +310,15 @@ fn in_the_viewport_it_estimates_from_the_full_resolution() {
         distance: 0.8,
     };
     let viewport = ImageDesc::rgba(100, 60);
-    let prepared = prepare(&settings, &viewport, [100, 60], 0.25, Some([400, 240])).unwrap();
+    let prepared = prepare(
+        &settings,
+        &viewport,
+        [100, 60],
+        0.25,
+        Some([400, 240]),
+        None,
+    )
+    .unwrap();
     let bound = |pass: &Pass, binding: u32| {
         pass.bindings
             .iter()
@@ -337,8 +379,24 @@ fn a_region_lays_its_plane_out_as_the_whole_image() {
         distance: 0.8,
     };
     let full = Some([400, 240]);
-    let whole = prepare(&settings, &ImageDesc::rgba(100, 60), [100, 60], 0.25, full).unwrap();
-    let region = prepare(&settings, &ImageDesc::rgba(30, 20), [100, 60], 0.25, full).unwrap();
+    let whole = prepare(
+        &settings,
+        &ImageDesc::rgba(100, 60),
+        [100, 60],
+        0.25,
+        full,
+        None,
+    )
+    .unwrap();
+    let region = prepare(
+        &settings,
+        &ImageDesc::rgba(30, 20),
+        [100, 60],
+        0.25,
+        full,
+        None,
+    )
+    .unwrap();
     assert_eq!(region.passes, whole.passes);
     assert_eq!(region.scratch, whole.scratch);
     assert_eq!(region.output, ImageDesc::rgba(30, 20));
@@ -347,5 +405,5 @@ fn a_region_lays_its_plane_out_as_the_whole_image() {
 #[test]
 fn mosaics_are_not_ported() {
     let mosaic = ImageDesc::new(100, 60, Format::Mosaic);
-    assert!(prepare(&Settings::default(), &mosaic, [100, 60], 1.0, None).is_err());
+    assert!(prepare(&Settings::default(), &mosaic, [100, 60], 1.0, None, None).is_err());
 }

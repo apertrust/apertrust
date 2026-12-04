@@ -348,13 +348,21 @@ async fn render_export(
     // the export's scale.
     // A run before a geometry, haze removal's before orientation's turn, covers its own
     // stage, the photo before the turn: its tiles are of that stage, which its plans
-    // without the geometry make (decision 16).
+    // without the geometry make (decision 16). Before one that keeps part of the stage,
+    // as crop's window, the run covers that part, the window, its region in the untiled
+    // plan: its tiles are of the window, and its plans are told it.
     let stage_of = |run: &str| {
         whole
             .operations
             .iter()
             .find(|op| op.id == run)
             .map_or(whole.extent(), |op| op.extent)
+    };
+    let window_of = |run: &str| {
+        let op = whole.operations.iter().find(|op| op.id == run)?;
+        let region = op.output_desc.region();
+        let [width, height] = op.output_desc.scaled_extent;
+        (region != [0, 0, width, height]).then_some(region)
     };
     let full_resolution = |run: &str| {
         resample.map(|resample| {
@@ -375,23 +383,33 @@ async fn render_export(
     for &run in &runs {
         let through = &instances_through(&after, run);
         let own_stage;
+        let mut window = None;
         let (round_extent, round_regions, round_resample) = match full_resolution(run) {
             Some((full, full_regions)) if !past_the_resample(&whole, run) => {
                 own_stage = full_regions;
                 (full, &own_stage, None)
             }
             None if stage_of(run) != extent => {
+                window = window_of(run);
                 let stage = stage_of(run);
-                let [width, height] = [tile_width, tile_height];
-                let edge = if stage == [extent[1], extent[0]] {
-                    [height, width]
+                let [x, y, width, height] = window.unwrap_or([0, 0, stage[0], stage[1]]);
+                let edge = if [width, height] == [extent[1], extent[0]] {
+                    [tile_height, tile_width]
                 } else {
-                    [width, height]
+                    [tile_width, tile_height]
                 };
-                own_stage = self::regions(stage, edge);
-                (stage, &own_stage, None)
+                own_stage = self::regions([width, height], edge)
+                    .into_iter()
+                    .map(|[left, top, w, h]| [x + left, y + top, w, h])
+                    .collect();
+                // A tile grows to the window's far edges, not past them.
+                ([x + width, y + height], &own_stage, None)
             }
             _ => (extent, &regions, resample),
+        };
+        let image = &ImageContext {
+            window,
+            ..image.clone()
         };
         let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
         let round = Round {
@@ -784,9 +802,10 @@ fn past_the_resample(whole: &Plan, run: &str) -> bool {
 }
 
 /// A first round of tiles for the operation `run` (decision 15): tiles of `extent`, its
-/// stage at the round's scale, cut as `regions`, resampled as `resample` says, or for a
-/// detail below 1 (decision 99), the scale its tiles are details at, each downscaling its
-/// footprints as the fitted viewport at that scale does.
+/// stage at the round's scale, or of the window of it that ends at `extent` before a
+/// geometry that keeps part of it (decision 16), cut as `regions`, resampled as
+/// `resample` says, or for a detail below 1 (decision 99), the scale its tiles are
+/// details at, each downscaling its footprints as the fitted viewport at that scale does.
 pub(crate) struct Round<'a> {
     pub(crate) run: &'static str,
     pub(crate) extent: [u32; 2],

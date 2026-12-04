@@ -55,9 +55,9 @@ struct HazeParams_std140_0
     @align(8) digit_0 : u32,
     @align(4) eps_0 : f32,
     @align(16) max_depth_0 : f32,
-    @align(4) reserved0_1 : u32,
-    @align(8) reserved1_1 : u32,
-    @align(4) reserved2_0 : u32,
+    @align(4) window_x_0 : u32,
+    @align(8) window_y_0 : u32,
+    @align(4) reserved_0 : u32,
     @align(16) dehaze_0 : Dehaze_std140_0,
 };
 
@@ -505,7 +505,7 @@ fn _d_max_1( dpx_5 : DiffPair_float_0,  dpy_1 : DiffPair_float_0) -> DiffPair_fl
 
 fn whole_index_0( id_0 : vec3<u32>) -> u32
 {
-    return pixel_index_0(i32(params_0.pass_0.origin_x_0 + id_0.x), i32(params_0.pass_0.origin_y_0 + id_0.y));
+    return pixel_index_0(i32(params_0.pass_0.origin_x_0 + id_0.x) - i32(params_0.haze_0.window_x_0), i32(params_0.pass_0.origin_y_0 + id_0.y) - i32(params_0.haze_0.window_y_0));
 }
 
 @compute

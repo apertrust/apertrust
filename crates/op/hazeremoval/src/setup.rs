@@ -105,6 +105,9 @@ struct Uniforms {
     digit: u32,
     eps: f32,
     max_depth: f32,
+    /// The corner of the window the whole-image passes cover in the stage, 0 for the
+    /// whole image (decision 16).
+    window: [u32; 2],
     strength: f32,
     distance: f32,
 }
@@ -125,8 +128,8 @@ impl Uniforms {
             self.digit,
             self.eps.to_bits(),
             self.max_depth.to_bits(),
-            0,
-            0,
+            self.window[0],
+            self.window[1],
             0,
             self.strength.to_bits(),
             self.distance.to_bits(),
@@ -169,6 +172,12 @@ const ONE_WORKGROUP: Option<[u32; 2]> = Some([WORKGROUP, WORKGROUP]);
 /// and the filtered transmission (decision 15), then `main`, the only one whose
 /// uniforms hold the strength and distance.
 ///
+/// Before a geometry that keeps part of the image, `window`, x, y, width and height of
+/// the part the whole output needs, the passes cover that part in place of the image,
+/// their scratch laid out as it and each pixel placed at its corner, as darktable
+/// estimates over its `roi_in` (decision 16). Never given with `full_resolution`, which
+/// the viewport offers only without geometry.
+///
 /// The whole-image passes are one run (decision 15): the first, `image_copy`, the only
 /// one that reads the input, writes it into scratch laid out as the whole image, so a
 /// tile of an export's first round writes only its own pixels there; every later one
@@ -196,6 +205,7 @@ pub fn prepare(
     whole: [u32; 2],
     scale: f32,
     full_resolution: Option<[u32; 2]>,
+    window: Option<[u32; 4]>,
 ) -> Result<Prepared, NotPorted> {
     if input.format != Format::Rgba {
         return Err(NotPorted {
@@ -203,6 +213,15 @@ pub fn prepare(
             what: "images other than RGBA",
         });
     }
+    debug_assert!(
+        window.is_none() || full_resolution.is_none(),
+        "a window with the full resolution"
+    );
+    // The whole image at the pipe's scale, or the window of it, at its corner.
+    let (corner, whole) = match window {
+        Some([x, y, width, height]) => ([x, y], [width, height]),
+        None => ([0, 0], whole),
+    };
     // The image the whole-image passes estimate from: the full resolution, at scale 1,
     // or the whole image at the pipe's scale.
     let (estimated, estimate_scale) = match full_resolution {
@@ -227,6 +246,7 @@ pub fn prepare(
         partials,
         eps: eps(),
         max_depth: f32::MAX.ln() / 2.0,
+        window: corner,
         ..Uniforms::default()
     };
 

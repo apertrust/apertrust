@@ -243,6 +243,16 @@ pub struct ImageContext {
     /// by (decision 123): one value for every warp of the plan. Bicubic, darktable's
     /// default, until the session, the CLI and the golden harness set it.
     pub warp_interpolator: WarpInterpolator,
+    /// For `prepare` alone, the region of its input's stage at the pipe's scale that the
+    /// pipe's whole output, untiled, needs, x, y, width and height, where that is less
+    /// than the stage: before a geometry that keeps part of it, as crop's window
+    /// (decision 16). Whole-image passes cover it, not the stage, as darktable's export
+    /// computes them on its `roi_in`, and only an operation that answers
+    /// [`Operation::whole_image_covers_window`](crate::Operation) is planned with them
+    /// there. The planner sets it per instance, and for a first round's plans, which
+    /// leave out the geometries after their operation, the window the whole plan gives
+    /// it; `None` where the output needs the whole stage, and outside a plan.
+    pub window: Option<[u32; 4]>,
 }
 
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
@@ -272,6 +282,7 @@ impl ImageContext {
             raw_histogram: None,
             output_region: None,
             warp_interpolator: WarpInterpolator::Bicubic,
+            window: None,
         }
     }
 

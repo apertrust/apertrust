@@ -28,7 +28,8 @@
 // into the operation's scratch, which the last pass reads with no readback. They are one
 // run (decision 15): only the first reads the input, so in an export's first round of
 // tiles each tile writes its own pixels, and every later one reads only scratch laid
-// out as the whole image at the pipe's scale:
+// out as the whole image at the pipe's scale, or before a geometry that keeps part of
+// it as the window the output needs, at the window's corner (decision 16):
 //
 // 0. image_copy: the input, into the image; in the viewport the passes read its
 //    full-resolution image itself, which no pass copies (decision 15);
@@ -68,7 +69,7 @@ struct Dehaze : IDifferentiable
 
 struct HazeParams
 {
-    // The image at the pipe's scale.
+    // The image at the pipe's scale, or the window of it the whole-image passes cover.
     uint width;
     uint height;
     // darktable's w1, the dark channel's and the transmission's box radius, and w2, the
@@ -93,9 +94,11 @@ struct HazeParams
     float eps;
     // darktable's depth when the critical haze level is not positive: logf(FLT_MAX) / 2.
     float max_depth;
-    uint reserved0;
-    uint reserved1;
-    uint reserved2;
+    // The window's corner in the image at the pipe's scale, 0 without a window
+    // (decision 16).
+    uint window_x;
+    uint window_y;
+    uint reserved;
     // main and its derivatives only; zero in every whole-image pass, so changing them
     // leaves those passes' bytes as they were. A struct in a uniform block takes 16
     // bytes, so the block ends 8 bytes after it.
@@ -156,12 +159,14 @@ uint pixel_index(int x, int y)
     return uint(y) * params.haze.width + uint(x);
 }
 
-// An invocation's pixel's place in the whole image at the pipe's scale, for a pass over
-// the operation's output: the image itself, but for a tile of an export, which the pass
-// header's origin places in it.
+// An invocation's pixel's place in the whole image at the pipe's scale, or in the window
+// of it, for a pass over the operation's output: the image itself, but for a tile of an
+// export, which the pass header's origin places in the image, less the window's corner.
 uint whole_index(uint3 id)
 {
-    return pixel_index(int(params.pass.origin_x + id.x), int(params.pass.origin_y + id.y));
+    int x = int(params.pass.origin_x + id.x) - int(params.haze.window_x);
+    int y = int(params.pass.origin_y + id.y) - int(params.haze.window_y);
+    return pixel_index(x, y);
 }
 
 float3 ambient_light()

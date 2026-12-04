@@ -357,10 +357,11 @@ pub(super) struct Staged {
     /// `input_region` of what the untiled plan of the same pipe and scale asks of its
     /// output, which untiled is `input`. `None` for every other operation.
     pub(super) bounds: Option<[u32; 4]>,
-    /// Whether the pipe's whole output, untiled, needs all of its input stage at the
-    /// pipe's scale, which its whole-image passes then cover (decision 16): not before a
-    /// geometry that keeps part of it, as crop's window.
-    pub(super) whole: bool,
+    /// The region of its input stage at the pipe's scale the pipe's whole output,
+    /// untiled, needs, where that is less than the stage: before a geometry that keeps
+    /// part of it, as crop's window, which its whole-image passes then cover (decision
+    /// 16). `None` where the output needs all of it.
+    pub(super) window: Option<[u32; 4]>,
 }
 
 /// Works out [`Regions`] for the ordered instances (decision 16), as darktable's pixel
@@ -617,7 +618,7 @@ pub(super) fn regions(
             input: read,
             geometry: geometry.is_some(),
             bounds: geometry.is_some().then_some(need),
-            whole: need == [0, 0, input.scaled[0], input.scaled[1]],
+            window: (need != [0, 0, input.scaled[0], input.scaled[1]]).then_some(need),
         });
         (wanted, needed) = (read, need);
         (stage_scaled, stage_full) = (input.scaled, input.full);

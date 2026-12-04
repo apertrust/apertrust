@@ -96,6 +96,7 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         output_region: None,
         // The setting reaches the session and the CLI later (decision 123).
         warp_interpolator: WarpInterpolator::default(),
+        window: None,
     }
 }
 

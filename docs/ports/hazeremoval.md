@@ -187,7 +187,7 @@ Bindings 10 to 16:
 
 In all 40 bytes a pixel: 407 MB at 10 MP, 2.4 GB at 61 MP (2297 MiB for the 7R V's 9504×6336).
 
-The planes, the coefficients and the image are laid out as the whole image at the pipe's scale (`ImageContext::whole_image`), so a tile of an export holds its part at its origin. Every scratch buffer is bound whole (decision 14's windows are for images; decision 15's image-shaped scratch in strips is planned), so each plane must fit one binding.
+The planes, the coefficients and the image are laid out as the whole image at the pipe's scale (`ImageContext::whole_image`), or the window of it before a geometry that keeps part of it (below), so a tile of an export holds its part at its origin. Every scratch buffer is bound whole (decision 14's windows are for images; decision 15's image-shaped scratch in strips is planned), so each plane must fit one binding.
 
 **Memory and software GPUs.** The scratch is held by the export across its rounds beside one tile's buffers (decision 15), and logged under `-d memory` where it and the largest plan's other buffers exceed the budget. On lavapipe, which binds 128 MiB, the coefficients and the image, four floats a pixel each and bound whole, cannot bind above 8.4 MP. So a large export with haze removal is refused there, naming the pass before any tile size is tried (`ExportError::HeldScratch`). With `apertrust-cli --max-binding 128` the 7R V's export gives `hazeremoval's image_copy binds 918.8 MiB of whole-image scratch at once, which no tile size makes smaller, more than the GPU allows (128.0 MiB)`. That is an accepted limit of software GPUs (decision 7) until image-shaped scratch binds in windows (decision 15), planned engine work before Phase 3's exit, which lifts the same limit for local contrast, bloom, soften, the colour equalizer and filmic rgb.
 
@@ -224,6 +224,8 @@ Measured on the M4 at the default budget:
 ### Whole image, every pipe
 
 Every pass but `image_copy` and `main` runs over the whole image at the pipe's scale, never a visible region or a tile (decision 15), so the manifest's radius is 0. `image_copy` writes its own pixels, which in an export's first round of tiles are its tile's; `main` reads its own pixel and the whole-image results at its absolute place.
+
+**Before a geometry that keeps part of the image,** rotate and perspective's crop or crop's window, the whole image is the window the untiled whole output needs of it at the pipe's scale, `ImageContext::window`, as darktable's export estimates over its `roi_in` (decision 16; `Operation::whole_image_covers_window`). The scratch is laid out as the window, and every pass places its pixel at the pass header's origin less the window's corner, `window_x` and `window_y` in the uniforms, 0 without a window, so a plan without one keeps its bytes and keys. The window's corner is in every pass's uniforms, so a geometry change that moves the window recomputes the estimate and one that does not keeps it. An export's first round takes tiles of the window; the viewport estimates over it at its own scale, as with any geometry after haze removal (below); the zoomed view's detail is refused there, the view staying at Fit, until its rounds take the window as an export's do (`docs/engine.md`, Whole-image passes before a crop). `crates/engine/tests/geometry.rs` holds an export through the test-only window, whole and in two rounds of tiles, and the viewport at a half, to haze removal on the image the window keeps, bit for bit.
 
 | Pipe | Where the estimate runs |
 | --- | --- |
