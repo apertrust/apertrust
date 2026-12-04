@@ -71,7 +71,12 @@ const PAGES: [(&str, &str); 9] = [
 
 /// The platforms a `platforms` may name, each with its `Platform` variant: Rust's
 /// `std::env::consts::OS` for each.
-const PLATFORMS: [(&str, &str); 3] = [("windows", "Windows"), ("macos", "Mac"), ("linux", "Linux")];
+const PLATFORMS: [(&str, &str); 4] = [
+    ("windows", "Windows"),
+    ("macos", "Mac"),
+    ("linux", "Linux"),
+    ("android", "Android"),
+];
 
 /// The controls a `control` may name, each with its `Control` variant and the kind it is
 /// for: a choice's segmented well, a number's box with − and +, a text's area, folder or

@@ -1010,6 +1010,25 @@ fn the_graphics_api_is_drawn_on_windows_alone() {
     assert!(!alone.holds(Page::Processing, OperatingSystem::Nix));
 }
 
+/// Android, with one graphics card and one API, draws neither row, their `platforms`
+/// leaving it out, and Processing holds nothing there; the values are still read
+/// (decision 122). A row that names Android is drawn there, and only there.
+#[test]
+fn the_graphics_rows_are_not_drawn_on_android() {
+    let keeper = Keeper::nowhere().0;
+    let settings = Settings::new(&keeper, false);
+    for id in ["engine.adapter", "engine.backend"] {
+        let row = settings.row(id).expect("a row");
+        assert!(row.value.is_some(), "{id}");
+        assert!(!row.drawn_on(OperatingSystem::Android), "{id}");
+    }
+    assert!(!settings.holds(Page::Processing, OperatingSystem::Android));
+    let mut android = settings.row("engine.adapter").expect("a row").clone();
+    android.platforms = Some(&[Platform::Android]);
+    assert!(android.drawn_on(OperatingSystem::Android));
+    assert!(!android.drawn_on(OperatingSystem::Windows));
+}
+
 /// Use the system's title bar is drawn on Windows and Linux alone (`platforms`;
 /// decision 39), off, after Menu button in General's Interface group; the Mac, whose
 /// window keeps its frame, has no row. `--conf` turns

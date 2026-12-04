@@ -40,8 +40,9 @@
 # - requires: on a setting with a page, the id of another boolean setting on a page, which
 #   its row needs on: the dialog draws the row disabled while that is off.
 # - platforms: on a setting with a page, the platforms the dialog draws its row on, a list
-#   of "windows", "macos" and "linux", each once; every platform without it. Only the row
-#   is left out: the value is read, kept and taken by --conf on every platform alike.
+#   of "windows", "macos", "linux" and "android", each once; every platform without it.
+#   Only the row is left out: the value is read, kept and taken by --conf on every
+#   platform alike.
 # - control: on a setting with a page, the control the dialog draws its row with where its
 #   kind has a choice of them: "segmented" for a choice of two to four short options, in
 #   place of a combo; "number" for a number with both min and max, a box with - and +
@@ -740,6 +741,7 @@ applies = "at-once"
 # flag that names none is an error. Settings draws it as a list of the adapters the
 # chosen API finds, listed by a helper process (the app's --list-adapters); what it keeps
 # stays a text. After a restart, since the window's device is the engine's (decision 17).
+# Android has one graphics card, so the row is drawn on the desktops alone (decision 122).
 [engine.adapter]
 owner = "engine"
 kind = "text"
@@ -747,6 +749,7 @@ default = ""
 applies = "after-restart"
 page = "processing"
 group = "hardware_acceleration"
+platforms = ["windows", "macos", "linux"]
 
 # The graphics API the engine's wgpu instance loads, and the app's window with it
 # (decision 82): auto, wgpu's primary backends (Direct3D 12 and Vulkan on Windows, Vulkan

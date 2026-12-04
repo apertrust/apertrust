@@ -273,7 +273,7 @@ fn a_setting_shown_on_some_platforms_names_them() {
         )
     };
     use super::super::Platform;
-    let ids = [Platform::Windows.id(), Platform::Mac.id(), Platform::Linux.id()];
+    let ids = [Platform::Windows.id(), Platform::Mac.id(), Platform::Linux.id(), Platform::Android.id()];
     assert_eq!(PLATFORMS.map(|(id, _)| id), ids);
     let s = "::apertrust_base::settings";
     let code = accepted(&backend("platforms = [\"windows\"]\n")).generate("engine");
@@ -282,7 +282,7 @@ fn a_setting_shown_on_some_platforms_names_them() {
     let code = accepted(&backend("platforms = [\"linux\", \"macos\"]\n")).generate("engine");
     let two = format!("platforms: Some(&[{s}::Platform::Linux, {s}::Platform::Mac]),");
     assert!(code.contains(&two), "{code}");
-    let why = "8: [engine.backend]: platforms is a list of windows, macos, linux, each once";
+    let why = "8: [engine.backend]: platforms is a list of windows, macos, linux, android, each once";
     for wrong in ["\"windows\"", "[]", "[\"win32\"]", "[\"linux\", \"linux\"]"] {
         assert_eq!(refused(&backend(&format!("platforms = {wrong}\n"))), [why], "{wrong}");
     }
