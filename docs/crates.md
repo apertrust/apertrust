@@ -140,7 +140,7 @@ Orientation, `flip` (`docs/ports/flip.md`), is the first built-in operation that
 The groundwork for orientation:
 
 - Whole-image passes after a geometry cover their stage's extent at the pipe's scale. Bloom, soften, the colour equalizer, the tone equalizer and haze removal read it from `ImageDesc::scaled_extent`, with its `origin` (`ImageContext::whole_image`).
-- Before a geometry that keeps part of their stage, such as crop's window, such passes cover the window the untiled whole output needs, `ImageContext::window`, where their operation says so (`Operation::whole_image_covers_window`): haze removal's, its scratch laid out as the window, its first round's tiles of the window in an export. Others are refused, the tone equalizer's until crop is built.
+- Before a geometry that keeps part of their stage, such as crop's window, such passes cover the window the untiled whole output needs, `ImageContext::window`, where their operation says so (`Operation::whole_image_covers_window`): haze removal's and the tone equalizer's, their scratch laid out as the window, their first round's tiles of the window in an export. Others are refused.
 - A tile's RGBA input after a split past a geometry is in that geometry's stage.
 - The viewport's edit cache is sized for the largest image after its start and holds any image by its bytes, so a quarter turn keeps it.
 

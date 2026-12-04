@@ -32,6 +32,7 @@ const WHOLE: Geometry = Geometry {
     scale: 1.0,
     whole: [1, 1],
     input: [1, 1],
+    corner: [0, 0],
 };
 
 /// The curve darktable fits through `bands`, in EV, at mask `exposure`.
@@ -436,6 +437,7 @@ const MIRE: Geometry = Geometry {
     scale: 1.0,
     whole: [3908, 2602],
     input: [3908, 2602],
+    corner: [0, 0],
 };
 
 #[test]

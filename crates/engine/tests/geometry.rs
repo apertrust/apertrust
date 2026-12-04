@@ -484,17 +484,44 @@ fn a_plan_with_geometry_refuses_what_it_cannot_place() {
         refused(&[instance(&Turn)], unplaced),
         "the input: an RGBA image whose extent is not set"
     );
-    // Whole-image passes cover their stage, which the tone equalizer's before crop's
-    // window would have to cover only in part (decision 16).
+    // Whole-image passes before crop's window cover only that part of their stage, from
+    // an operation that says they do (decision 16): the tone equalizer, answering no.
     let window = Window([3, 5, 15, 12]);
+    let uncovered = Instance {
+        operation: &Uncovered,
+        params: tone_equalizer(),
+    };
     assert_eq!(
-        refused(
-            &[instance(&ToneEqual), instance(&window)],
-            ImageDesc::rgba(37, 23)
-        ),
+        refused(&[uncovered, instance(&window)], ImageDesc::rgba(37, 23)),
         "toneequal: whole-image passes before a geometry that keeps part of their stage are \
          not planned yet"
     );
+}
+
+/// The tone equalizer, but not saying that its whole-image passes cover the window.
+struct Uncovered;
+
+impl Operation for Uncovered {
+    fn manifest(&self) -> &'static Manifest {
+        ToneEqual.manifest()
+    }
+
+    fn schema(&self) -> &'static Schema {
+        ToneEqual.schema()
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        ToneEqual.kernel()
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        ToneEqual.prepare(params, image, input)
+    }
 }
 
 #[test]
@@ -864,7 +891,9 @@ fn first_difference(a: &[[f32; 4]], b: &[[f32; 4]]) -> Option<usize> {
 fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
     // Each operation with whole-image passes after a geometry renders what it renders on
     // the turned or windowed image without one: its passes cover its stage's extent at
-    // the pipe's scale (decision 16). The tone equalizer comes before crop's window.
+    // the pipe's scale (decision 16). The tone equalizer comes before crop's window, so
+    // its passes cover the window, as darktable's export computes its mask on its
+    // `roi_in`, which is the same.
     let gpu = gpu();
     let size = [64, 44];
     let source = scene(size);
@@ -884,11 +913,14 @@ fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
     ];
     for operation in &operations {
         let id = operation.operation.manifest().id;
-        let mut geometries = vec![(instance(&Turn), turned(&source, size), [44, 64])];
-        if id != "toneequal" {
-            let moved = windowed(&source, size[0], window.0);
-            geometries.push((instance(&window), moved, [40, 36]));
-        }
+        let geometries = [
+            (instance(&Turn), turned(&source, size), [44, 64]),
+            (
+                instance(&window),
+                windowed(&source, size[0], window.0),
+                [40, 36],
+            ),
+        ];
         for (geometry, moved, [width, height]) in geometries {
             let name = geometry.operation.manifest().id;
             let with = [geometry, operation.clone()];
@@ -1048,6 +1080,54 @@ fn haze_removal_before_a_window_covers_it() {
     let at = estimate(&with);
     assert_ne!(estimate(&[haze_removal(0.6), instance(&moved_window)]), at);
     assert_eq!(estimate(&[haze_removal(0.9), instance(&window)]), at);
+}
+
+#[test]
+fn the_tone_equalizers_mask_follows_the_window() {
+    // Before the window its mask covers the window (decision 16): its whole-image passes
+    // laid out as the window and told its corner, so moving the window moves their key,
+    // and a band's change, which leaves their bytes as they are, keeps it.
+    let size = [64, 44];
+    let image = ImageContext::full(size[0], size[1]);
+    let pipe = Pipe::Viewport {
+        width: 20,
+        height: 18,
+    };
+    let mask = |bands: [f32; 9], window: &Window| {
+        let mut tone = toneequal::settings(&tone_equalizer());
+        tone.bands = bands;
+        let instances = [
+            Instance {
+                operation: &ToneEqual,
+                params: toneequal::values(&tone),
+            },
+            instance(window),
+        ];
+        let input = ImageDesc::rgba(size[0], size[1]);
+        let plan = pipeline::plan(&instances, &image, input, pipe, &Limits::NONE).unwrap();
+        let tone = op(&plan, "toneequal");
+        let window_words = |pass: &Pass| {
+            let word = |i: usize| {
+                let at = toneequal::CURVE_SIZE + 4 * i;
+                u32::from_le_bytes(pass.params[at..at + 4].try_into().unwrap())
+            };
+            [word(12), word(13), word(18), word(19)]
+        };
+        let words: Vec<[u32; 4]> = tone.passes.iter().map(window_words).collect();
+        (tone.whole_image.unwrap().key, words)
+    };
+    let bands = toneequal::settings(&tone_equalizer()).bands;
+    let window = Window([6, 4, 40, 36]);
+    let (at, words) = mask(bands, &window);
+    // At a half, the window is 20 by 18 at (3, 2).
+    assert!(
+        words.iter().all(|&words| words == [20, 18, 3, 2]),
+        "{words:?}"
+    );
+    let (moved, _) = mask(bands, &Window([10, 4, 40, 36]));
+    assert_ne!(moved, at);
+    let (kept, _) = mask([0.5; 9], &window);
+    assert_eq!(kept, at);
 }
 
 #[test]

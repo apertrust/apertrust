@@ -31,7 +31,7 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 **Order of work**, smallest first: the engine's geometry with test-only operations (built); orientation, on by default from the EXIF orientation as darktable's flip is; crop, with no pass; rotate and perspective; lens correction. Each deferral goes to the first card that needs it:
 
 - `prepare` told its output region: a geometry's with the bounds, every other operation's with the reach ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
-- A whole-image pass before a geometry that keeps part of its stage (crop's window) covers only that window, `ImageContext::window`, where its operation says so (`Operation::whole_image_covers_window`): built for haze removal, which rotate and perspective's crop follows, but for the zoomed view's detail, refused there, planned; the tone equalizer's is refused until crop's card.
+- A whole-image pass before a geometry that keeps part of its stage (crop's window) covers only that window, `ImageContext::window`, where its operation says so (`Operation::whole_image_covers_window`): built for haze removal, which rotate and perspective's crop follows, and the tone equalizer, which crop's window follows, but for the zoomed view's detail, refused there, planned.
 
 ## Options considered
 

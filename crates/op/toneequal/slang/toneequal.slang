@@ -26,7 +26,8 @@
 // darktable keeps behind DT_TONEEQ_USE_LUT for a GPU.
 //
 // EIGF's mask is built by whole-image passes (decision 15) over the whole image at the
-// pipe's scale, W × H, and its grid, w × h, into scratch buffers that main then reads at
+// pipe's scale, W × H, or before a geometry that keeps part of it the window of it the
+// output needs, at the window's corner (decision 16), and its grid, w × h, into scratch buffers that main then reads at
 // the pixel's place: eigf_mask (when iterating), then per iteration eigf_downsample,
 // eigf_range_partial, eigf_range, eigf_columns, eigf_rows and, but for the last,
 // eigf_blend. Only the first reads the input; in an export's tiles it runs in a first
@@ -119,17 +120,19 @@ struct MaskParams
     uint partials_across;
     uint partials;
     uint pad;
-    // The whole image at the pipe's scale, and the grid.
+    // The whole image at the pipe's scale, or before a geometry that keeps part of it
+    // the window of it the output needs (decision 16), and the grid.
     uint width;
     uint height;
     uint grid_width;
     uint grid_height;
     // The part of the whole image the operation's input holds: all of it, or a tile;
-    // its corner is the pass header's origin.
+    // its corner is the pass header's origin, less the window's.
     uint input_width;
     uint input_height;
-    uint pad3;
-    uint pad4;
+    // The window's corner in the image at the pipe's scale, 0 without a window.
+    uint window_x;
+    uint window_y;
     // The Gaussian on the grid, darktable's _compute_gauss_params().
     float4 a;
     float4 b;
@@ -297,10 +300,18 @@ float3 toneequal(no_diff float3 rgb, no_diff Gaussians g, no_diff ToneEqualParam
     return rgb * correction(g, p, t);
 }
 
-// The pixel's place in the whole image at the pipe's scale.
+// The input's corner in the whole image at the pipe's scale, or in the window of it: the
+// pass header's origin less the window's corner.
+uint2 corner()
+{
+    MaskParams m = params.mask;
+    return uint2(params.pass.origin_x - m.window_x, params.pass.origin_y - m.window_y);
+}
+
+// The pixel's place in the whole image at the pipe's scale, or in the window of it.
 uint2 place(uint3 id)
 {
-    return uint2(params.pass.origin_x + id.x, params.pass.origin_y + id.y);
+    return corner() + id.xy;
 }
 
 // The output pass: the mask at the pixel, then the curve. Its bindings are the same for
@@ -358,7 +369,7 @@ void eigf_downsample(uint3 id: SV_DispatchThreadID)
     if (id.x >= m.grid_width || id.y >= m.grid_height)
         return;
     Taps t = bilinear(id.xy, uint2(m.width, m.height), uint2(m.grid_width, m.grid_height));
-    uint2 corner = uint2(params.pass.origin_x, params.pass.origin_y);
+    uint2 corner = corner();
     uint2 size = uint2(m.input_width, m.input_height);
     uint2 owned = select(corner + size < uint2(m.width, m.height), size - 1, size);
     if (t.x_prev < corner.x || t.y_prev < corner.y || t.x_prev >= corner.x + owned.x

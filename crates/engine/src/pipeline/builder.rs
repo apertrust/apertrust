@@ -704,9 +704,8 @@ impl Builder {
     ) -> Result<(), PlanError> {
         // A whole-image pass covers its stage at the pipe's scale (decision 16), or, before
         // a geometry that keeps part of that stage, as crop's window, that part alone,
-        // `ImageContext::window`, where its operation covers it, as haze removal's does.
-        // The tone equalizer's covers its stage until crop's step (`docs/engine.md`,
-        // Geometry, Still to build).
+        // `ImageContext::window`, where its operation covers it, as haze removal's and
+        // the tone equalizer's do.
         if staged.window.is_some()
             && !covers_window
             && prepared

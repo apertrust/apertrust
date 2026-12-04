@@ -804,6 +804,7 @@ impl apertrust_plugin::Operation for CompensatedUnfiltered {
             scale: image.scale,
             whole: [input.width, input.height],
             input: [input.width, input.height],
+            corner: [0, 0],
         };
         let mut prepared = toneequal::prepare(&unfiltered, &geometry)?;
         if settings.details == Filter::Eigf {
