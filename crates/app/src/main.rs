@@ -106,6 +106,7 @@ mod settings_dialog;
 mod shell;
 mod start;
 mod storage;
+mod straighten;
 mod styles;
 mod task;
 #[cfg(test)]

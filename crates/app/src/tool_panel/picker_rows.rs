@@ -69,6 +69,8 @@ pub struct Pickers<'a> {
     pub photo: Option<&'a std::path::Path>,
     /// Whether the photo at a path a reference keeps was found gone (decision 88).
     pub gone: &'a dyn Fn(&str) -> bool,
+    /// The cursor chosen, which lights a mode's end item while it is its (decision 107).
+    pub cursor: crate::cursors::Cursor,
 }
 
 /// No photo found gone, as before any is asked after.
@@ -95,6 +97,7 @@ impl Pickers<'static> {
         picked: &NOTHING_PICKED,
         photo: None,
         gone: &none_gone,
+        cursor: crate::cursors::Cursor::SELECT,
     };
 
     /// The pickers of [`PICKING`]'s tools drawn, none on.

@@ -1672,6 +1672,8 @@ picker-photo-up = Посунути вгору
 picker-photo-down = Посунути вниз
 crop-area-photo = Область кадрування, { $tool }
 crop-area-photo-at = від { $left }%, { $top }% до { $right }%, { $bottom }%
+cursor-photo = { $cursor }, { $tool }
+straighten-applied = Обертання скориговано на { $by } до { $to }
 picker-said-control = { $control } { $value }
 picker-said-rgb = середнє RGB { $red }, { $green }, { $blue }
 
@@ -1709,6 +1711,7 @@ cursor-pan-how = Перетягніть, щоб зсунути збільшен�
 cursor-group-select = Вибір
 cursor-group-pan = Зсув
 cursor-group-pick = Піпетки
+cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор
 
 ## Плашки піпетки (docs/pickers.md, Declaring pickers).

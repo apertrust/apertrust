@@ -247,7 +247,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    picker: PICKER.id,
+    picker: Some(PICKER.id),
 };
 
 /// darktable's bound on a picked coefficient, `color_picker_apply`'s own.

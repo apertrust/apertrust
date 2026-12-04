@@ -67,7 +67,8 @@ impl ProcessingDefinition {
     /// line holds at least one end item, each action at a row's end has a snake_case id
     /// unique among the tool's actions and no control's, a slider's end item is a picker,
     /// a warning or a mode, a mode's and a compute's id snake_case, unique among the tool's
-    /// modes and cursors or its actions, and either unported until it is built, a warning's id snake_case and unique among them and on a slider
+    /// modes and picker cursors or its actions, a mode built exactly where its mode cursor
+    /// is and a compute unported until it is built, a warning's id snake_case and unique among them and on a slider
     /// alone, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
     /// shown wherever they are, for options it has, and hold no control and not it. A
     /// reference row's picker writes no control, and its two settings are the tool's,
@@ -75,9 +76,10 @@ impl ProcessingDefinition {
     /// pick row names a picker of the tool that writes controls, once. Each context menu
     /// item names one of its actions, once in its place, and no place holds more of
     /// them than it takes ([`check_menus`]). Each toolbar item names one of its actions,
-    /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own and turns
-    /// on a picker of the tool, in Pick, no picker with two, on the Viewer alone, with no
-    /// gestures and no amounts ([`ToolCursor`]).
+    /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own, acts on
+    /// the Viewer alone and has no amounts: a picker cursor turns on a picker of the tool,
+    /// in Pick, no picker with two, with no gestures; a mode's is in Geometry with its
+    /// gestures, chosen by a built mode of its id ([`ToolCursor`]).
     #[expect(
         clippy::too_many_lines,
         reason = "one check per rule of a definition, each a few lines, its helpers beside it"
@@ -215,23 +217,32 @@ impl ProcessingDefinition {
                     return Err(DefinitionError::DuplicateWarning(id));
                 }
             }
-            // A mode chooses a cursor of the tool's, its id the tool's modes' and cursors'
-            // once, and a compute is an action, its id the actions' once; until their
-            // cursors and computes are built, each is drawn disabled (decision 107).
+            // A mode chooses a cursor of the tool's, its id the tool's modes' once and its
+            // mode cursor's, no picker cursor's, and a compute is an action, its id the
+            // actions' once; until their cursors and computes are built, each is drawn
+            // disabled, and a mode cursor needs its mode built (decision 107).
             for end in row.end() {
-                let (id, unported, set) = match end {
-                    End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes),
-                    End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
+                let (id, unported, set, mode) = match end {
+                    End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes, true),
+                    End::Compute(ComputeEnd { id, unported, .. }) => {
+                        (id, unported, &mut actions, false)
+                    }
                     End::Picker(_) | End::Action(_) | End::Warning(_) => continue,
                 };
                 if !is_id(id) {
                     return Err(DefinitionError::Id(id));
                 }
-                let cursor = self.tool.cursors.iter().any(|c| c.cursor.id == *id);
-                if !set.insert(*id) || cursor || self.control(id).is_some() {
+                let cursor = self.tool.cursors.iter().find(|c| c.cursor.id == *id);
+                // The mode cursor it chooses, once its cursor is built.
+                let chooses = mode && cursor.is_some_and(|c| c.picker.is_none());
+                if chooses && *unported {
+                    return Err(DefinitionError::CursorMode(id));
+                }
+                let taken = cursor.is_some() && !chooses;
+                if !set.insert(*id) || taken || self.control(id).is_some() {
                     return Err(DefinitionError::DuplicateAction(id));
                 }
-                if !unported {
+                if !unported && !chooses {
                     return Err(DefinitionError::EndNotBuilt(id));
                 }
             }

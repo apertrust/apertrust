@@ -32,11 +32,12 @@ use crate::theme::Theme;
 /// The on-photo overlay's primitives (`docs/gui.md`, On-photo overlays), each row over a
 /// light, a dark and a busy photo made here: the line's three weights, the handles, the
 /// point marks, a point's centre once a frame pixel spans 10 points, the secondary weight
-/// with labels, the focus ring, and a crop area with the photo darkened round it.
+/// with labels, the focus ring, a crop area with the photo darkened round it, and a
+/// straightening line.
 pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
     use crate::overlay::{Mark, Point, Weight};
 
-    let rows: [(&str, bool, OverPhoto); 7] = [
+    let rows: [(&str, bool, OverPhoto); 8] = [
         ("The line: normal, selected, secondary", false, |o, _, _| {
             for (weight, y) in Weight::ALL.into_iter().zip([0.25, 0.5, 0.75]) {
                 o.stroke(&Mark::new(weight).line([pos2(0.08, y), pos2(0.92, y)]));
@@ -124,6 +125,11 @@ pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
                 );
                 o.crop_area(corners, shown, Weight::Normal);
             },
+        ),
+        (
+            "A straightening line: its angle past its end",
+            false,
+            |o, _, _| o.straighten(pos2(0.12, 0.62), pos2(0.62, 0.42), Some("1.20°")),
         ),
     ];
     over_photos(ui, t, &rows);

@@ -2132,6 +2132,12 @@ picker-photo-down = Move down
 # its edges in percent of the tool's output.
 crop-area-photo = Crop area, { $tool }
 crop-area-photo-at = from { $left }%, { $top }% to { $right }%, { $bottom }%
+# A mode cursor's gesture on the photo, as screen readers hear it (decision 107):
+# "Straighten, Rotate and perspective".
+cursor-photo = { $cursor }, { $tool }
+# What screen readers hear as a straightening line sets Rotation: the rotation added
+# and the one now, darktable's toast.
+straighten-applied = Rotation adjusted by { $by } to { $to }
 # What is read out once a pick has rested: each control it changed with its value, or the
 # colour it measured, each channel 0 to 255.
 picker-said-control = { $control } { $value }
@@ -2190,6 +2196,7 @@ cursor-pan-how = Drag to pan a zoomed photo, over marks too; or hold A with any 
 cursor-group-select = Select
 cursor-group-pan = Pan
 cursor-group-pick = Pick
+cursor-group-geometry = Geometry
 # The well's tooltip while no photo is shown.
 cursor-well-no-photo = Open a photo to choose a cursor
 

@@ -30,7 +30,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{Camera, ImageContext, Pattern};
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
-    Base, Control, ControlKind, ControlValue, Controls, End, Face, LineStart, Owned,
+    Base, Control, ControlKind, ControlValue, Controls, End, Face, Gesture, LineStart, Owned,
     ProcessingDefinition, ProcessingTool, Reset, Row, Setting, Slider, TOOLS, Tab, ToolDefinition,
     ToolValues, Unit, check, messages,
 };
@@ -328,11 +328,12 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
 /// balance's `spot` on K, and Exposure's `exposure` and `reference`, Colour calibration's
 /// `illuminant` and Colour balance RGB's four hue pickers' with no key, its advanced fulcrum
 /// pickers having none, each turning on its tool's picker of the same id, declaring no
-/// gestures, each icon one `apertrust-ui` has, Colour balance RGB's four sharing one, and no
-/// key on two.
+/// gestures; and Rotate and perspective's Straighten, a mode's, with no picker and no key,
+/// a drag whose direction counts (decision 107); each icon one `apertrust-ui` has, Colour
+/// balance RGB's four sharing one, and no key on two.
 #[test]
-fn the_built_in_tools_declare_their_picker_cursors() {
-    let cursors: Vec<(&str, &str, &str, Option<&str>)> = TOOLS
+fn the_built_in_tools_declare_their_cursors() {
+    let cursors: Vec<(&str, &str, Option<&str>, Option<&str>)> = TOOLS
         .iter()
         .map(|tool| tool.definition())
         .flat_map(|definition| {
@@ -345,14 +346,25 @@ fn the_built_in_tools_declare_their_picker_cursors() {
     assert_eq!(
         cursors,
         [
-            ("temperature", "spot", "spot", Some("K")),
-            ("exposure", "exposure", "exposure", None),
-            ("exposure", "reference", "reference", None),
-            ("channelmixerrgb", "illuminant", "illuminant", None),
-            ("colorbalancergb", "global_hue", "global_hue", None),
-            ("colorbalancergb", "shadows_hue", "shadows_hue", None),
-            ("colorbalancergb", "highlights_hue", "highlights_hue", None),
-            ("colorbalancergb", "midtones_hue", "midtones_hue", None),
+            ("temperature", "spot", Some("spot"), Some("K")),
+            ("ashift", "straighten", None, None),
+            ("exposure", "exposure", Some("exposure"), None),
+            ("exposure", "reference", Some("reference"), None),
+            ("channelmixerrgb", "illuminant", Some("illuminant"), None),
+            ("colorbalancergb", "global_hue", Some("global_hue"), None),
+            ("colorbalancergb", "shadows_hue", Some("shadows_hue"), None),
+            (
+                "colorbalancergb",
+                "highlights_hue",
+                Some("highlights_hue"),
+                None
+            ),
+            (
+                "colorbalancergb",
+                "midtones_hue",
+                Some("midtones_hue"),
+                None
+            ),
         ]
     );
     let balance = TOOLS
@@ -365,11 +377,11 @@ fn the_built_in_tools_declare_their_picker_cursors() {
     assert_eq!(icons, BTreeSet::from(["pick-colour-balance-rgb"]));
     let all = || TOOLS.iter().flat_map(|tool| tool.definition().tool.cursors);
     for declared in all() {
-        assert!(
-            declared.cursor.gestures.is_empty(),
-            "{}",
-            declared.cursor.id
-        );
+        let gestures: &[Gesture] = match declared.picker {
+            Some(_) => &[],
+            None => &[Gesture::Shape],
+        };
+        assert_eq!(declared.cursor.gestures, gestures, "{}", declared.cursor.id);
         let icon = declared.cursor.icon;
         assert!(
             Icon::ALL.iter().any(|known| known.name() == icon),

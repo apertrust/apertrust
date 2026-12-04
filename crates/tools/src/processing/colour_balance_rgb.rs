@@ -318,7 +318,7 @@ const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
             surfaces: &[Surface::Viewer],
             options: &[],
         },
-        picker,
+        picker: Some(picker),
     }
 }
 

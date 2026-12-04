@@ -125,19 +125,26 @@ fn its_page_is_in_the_tool_s_own_order() {
             ..
         }
     ));
-    // Straighten and the Structure line's items drawn disabled until built; Auto one of
-    // the tool's actions.
+    // Straighten built, choosing its cursor, the one the tool declares; the Structure
+    // line's items drawn disabled until built; Auto one of the tool's actions.
     let ends: Vec<&End> = DEFINITION.rows().flat_map(Row::end).collect();
     let ids: Vec<&str> = ends.iter().map(|end| end.id()).collect();
     assert_eq!(
         ids,
         ["straighten", "vertical", "horizontal", "rectangle", "auto"]
     );
-    assert!(ends.iter().all(|end| match end {
-        End::Mode(mode) => mode.unported,
-        End::Compute(compute) => compute.unported,
-        _ => false,
-    }));
+    let unported: Vec<bool> = (ends.iter())
+        .map(|end| match end {
+            End::Mode(mode) => mode.unported,
+            End::Compute(compute) => compute.unported,
+            _ => false,
+        })
+        .collect();
+    assert_eq!(unported, [false, true, true, true, true]);
+    let cursors: Vec<(&str, Option<&str>, CursorGroup)> = (DEFINITION.tool.cursors.iter())
+        .map(|c| (c.cursor.id, c.picker, c.cursor.group))
+        .collect();
+    assert_eq!(cursors, [("straighten", None, CursorGroup::Geometry)]);
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     for margin in MARGINS {
         assert!(
@@ -567,5 +574,38 @@ fn its_crop_area_is_its_margins() {
     assert_eq!(
         RotateAndPerspective.crop_area(&values),
         Some([0.1, 0.2, 0.8, 0.9])
+    );
+}
+
+/// Row J11: the Straighten cursor's line adds darktable's straightening to the Rotation
+/// shown, rounded to its slider's two decimals and wrapped round past ±180° as its slider
+/// wraps an angle (`bauhaus.c:3695-3718`); a line under 25 points sets nothing.
+#[test]
+fn a_straightening_line_sets_rotation() {
+    let image = photo(6000, 4000, 24.0, 1.6);
+    let straight = [[1.0, 0.0], [0.0, 1.0]];
+    let at = |rotation: f32| every(&image, &[("rotation", number(rotation))]);
+    // A line 100 points across rising 10 down the screen: atan(0.1), 5.71°, levelled.
+    assert_eq!(
+        RotateAndPerspective::straighten(&at(1.0), [100.0, 10.0], straight),
+        Some(-4.71)
+    );
+    // Nearer upright: set upright.
+    assert_eq!(
+        RotateAndPerspective::straighten(&at(0.0), [10.0, 100.0], straight),
+        Some(5.71)
+    );
+    // Past 180°, round to the other side.
+    assert_eq!(
+        RotateAndPerspective::straighten(&at(178.0), [100.0, -10.0], straight),
+        Some(-176.29)
+    );
+    assert_eq!(
+        RotateAndPerspective::straighten(&at(1.0), [20.0, 5.0], straight),
+        None
+    );
+    assert_eq!(
+        RotateAndPerspective::straighten(&at(1.0), [100.0, 0.0], straight),
+        None
     );
 }

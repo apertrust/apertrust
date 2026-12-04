@@ -79,6 +79,26 @@ impl Shell {
         self.cursors.mode.choose(cursor);
     }
 
+    /// A mode's end item pressed, or its cursor's face pressed again (decision 107;
+    /// `docs/cursors.md`, Modes): its cursor chosen, `mode` of `tool`, or Select where it
+    /// is chosen already.
+    pub(crate) fn press_mode(
+        &mut self,
+        tool: &'static str,
+        mode: &'static str,
+        ctx: &egui::Context,
+    ) {
+        let cursor = cursors::Cursor {
+            owner: cursors::Owner::Tool(tool),
+            id: mode,
+        };
+        if self.cursors.mode.chosen() == cursor {
+            self.choose_cursor(cursors::Cursor::SELECT, ctx);
+        } else {
+            self.choose_cursor(cursor, ctx);
+        }
+    }
+
     /// Follows the picker on as `mirror` shows it (decision 104; `docs/cursors.md`, A
     /// cursor): its cursor chosen while it is on, whichever door turned it on, and Select,
     /// or the cursor the person chose, as it turns off; screen readers hear it turn on and

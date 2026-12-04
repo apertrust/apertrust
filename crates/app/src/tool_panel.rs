@@ -182,6 +182,12 @@ pub enum Change {
     /// An item of the tool's ⋯ chosen (decision 93): its registry action, which the app
     /// runs as its keys run it.
     Run(ActionId),
+    /// A mode's end item pressed (decision 107): its cursor chosen, its second door, or
+    /// Select where it is chosen already.
+    Mode {
+        tool: &'static str,
+        mode: &'static str,
+    },
     /// An item of the tool's presets chosen (decision 106): a preset or Default settings
     /// applied, or one of the items that manage them.
     Preset {

@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DefinitionError, ProcessingDefinition, Row, is_id};
+use super::{DefinitionError, End, ProcessingDefinition, Row, is_id};
 
 /// One cursor of the well.
 #[derive(Debug, Clone, Copy)]
@@ -35,7 +35,8 @@ pub struct CursorDef {
     pub key: Option<&'static str>,
     /// Its place in its group, 100 apart.
     pub order: u16,
-    /// What it takes on the photo; none for a picker cursor, whose picker's kinds decide.
+    /// What it takes on the photo; none for a picker cursor, whose picker's kinds decide,
+    /// at least one for a mode's.
     pub gestures: &'static [Gesture],
     pub surfaces: &'static [Surface],
     /// Its amounts: setting rows of the settings schema, as a tool's `Row::Setting`.
@@ -48,6 +49,9 @@ pub enum CursorGroup {
     Select,
     Pan,
     Pick,
+    /// The geometry tools' modes on the photo: Rotate and perspective's Straighten
+    /// (decision 107).
+    Geometry,
     Mask,
     Retouch,
     Annotate,
@@ -84,20 +88,25 @@ pub enum Surface {
     Browser,
 }
 
-/// A tool's picker cursor: chosen exactly while `picker` is on; choosing it turns `picker`
-/// on, as the picker's button does, and a press on the photo is the picker's.
+/// A tool's cursor: a picker cursor, chosen exactly while its `picker` is on, choosing it
+/// turning `picker` on, as the picker's button does, a press on the photo the picker's; or
+/// a mode's, with no picker, its gestures its own, chosen also by the `End::Mode` of its
+/// id on the tool's rows, its second door (decision 107).
 #[derive(Debug, Clone, Copy)]
 pub struct ToolCursor {
-    /// Its declaration, with no gestures: its picker's kinds decide what a press does.
+    /// Its declaration: a picker cursor's with no gestures, its picker's kinds deciding
+    /// what a press does.
     pub cursor: CursorDef,
-    /// One of the tool's pickers ([`ProcessingDefinition::pickers`]).
-    pub picker: &'static str,
+    /// One of the tool's pickers ([`ProcessingDefinition::pickers`]), none for a mode's.
+    pub picker: Option<&'static str>,
 }
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
-    /// id of its own, turns on one of the tool's pickers, each picker with one cursor at
-    /// most, is in Pick, declares no gestures, acts on the Viewer alone and has no amounts.
+    /// id of its own, acts on the Viewer alone and has no amounts. A picker cursor turns on
+    /// one of the tool's pickers, each picker with one cursor at most, is in Pick and
+    /// declares no gestures; a mode's is in Geometry, declares its gestures and is chosen
+    /// by a built `End::Mode` of its id.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
         let mut pickers = BTreeSet::new();
@@ -108,16 +117,30 @@ impl ProcessingDefinition {
             if !ids.insert(cursor.id) {
                 return Err(DefinitionError::DuplicateCursor(cursor.id));
             }
-            if self.picker(picker).is_none() {
-                return Err(DefinitionError::CursorPicker(cursor.id));
-            }
-            if !pickers.insert(*picker) {
-                return Err(DefinitionError::CursorsOfPicker(picker));
-            }
-            if cursor.group != CursorGroup::Pick {
+            let group = match picker {
+                Some(picker) => {
+                    if self.picker(picker).is_none() {
+                        return Err(DefinitionError::CursorPicker(cursor.id));
+                    }
+                    if !pickers.insert(*picker) {
+                        return Err(DefinitionError::CursorsOfPicker(picker));
+                    }
+                    CursorGroup::Pick
+                }
+                None => {
+                    let built = (self.rows().flat_map(Row::end))
+                        .filter_map(End::mode)
+                        .any(|mode| mode.id == cursor.id && !mode.unported);
+                    if !built {
+                        return Err(DefinitionError::CursorMode(cursor.id));
+                    }
+                    CursorGroup::Geometry
+                }
+            };
+            if cursor.group != group {
                 return Err(DefinitionError::CursorGroup(cursor.id));
             }
-            if !cursor.gestures.is_empty() {
+            if cursor.gestures.is_empty() != picker.is_some() {
                 return Err(DefinitionError::CursorGestures(cursor.id));
             }
             if cursor.surfaces != [Surface::Viewer] {

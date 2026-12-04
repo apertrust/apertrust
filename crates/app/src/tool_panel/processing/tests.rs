@@ -2821,11 +2821,12 @@ fn rotate_and_perspective_in_the_pseudo_locale() {
 
 /// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
 /// Structure line, then Manual perspective, closed at first, its lens model's rows only
-/// for the specific model. Straighten and the Structure line's Vertical, Horizontal,
+/// for the specific model. Straighten, Rotation's end item, says how to use its cursor
+/// and a press on it asks for the cursor; the Structure line's Vertical, Horizontal,
 /// Rectangle and Auto are drawn disabled, each saying why, and a press on one sends
 /// nothing.
 #[test]
-fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
+fn rotate_and_perspective_draws_straighten_and_its_structure_disabled() {
     use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
     let mut harness = panel(&RotateAndPerspective, perspective(false));
     harness.set_size(egui::vec2(400.0, 420.0));
@@ -2843,7 +2844,19 @@ fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
             .query_by_role_and_label(Role::Slider, "Lens shift (vertical)")
             .is_none()
     );
-    for name in ["Straighten", "Vertical", "Horizontal", "Rectangle", "Auto"] {
+    let straighten = harness.get_by_role_and_label(Role::Button, "Straighten");
+    assert!(!straighten.accesskit_node().is_disabled());
+    let says = straighten.accesskit_node().description();
+    let how = "Drag along a line that should be level or upright.";
+    assert_eq!(says.as_deref(), Some(how));
+    straighten.click();
+    harness.run();
+    let mode = Change::Mode {
+        tool: "ashift",
+        mode: "straighten",
+    };
+    assert_eq!(std::mem::take(&mut harness.state_mut().changes), [mode]);
+    for name in ["Vertical", "Horizontal", "Rectangle", "Auto"] {
         let item = harness.get_by_role_and_label(Role::Button, name);
         assert!(item.accesskit_node().is_disabled(), "{name}");
         let says = item.accesskit_node().description().unwrap_or_default();

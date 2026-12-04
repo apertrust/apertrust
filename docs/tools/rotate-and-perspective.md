@@ -8,7 +8,7 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525), Show on photo (#523) and the crop area on the photo (#524); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525), Show on photo (#523), the crop area on the photo and the Straighten cursor (#524), the Structure line drawn disabled, saying it comes in a later version. To come: Straighten's echo and its viewer bar's words; Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
 - Its rows are tests in `crates/tools/tests/rotate_and_perspective.rs` and beside the tool's source, `crates/tools/src/processing/rotate_and_perspective/tests.rs`: J0 to J3, J6, J7, J9 and J13 built, J10 the session's (`crates/engine/src/session/tests/values.rs`) and the panel's, J4 the golden cases' and the operation's, J5 the definition's, J8, J11 and J12 with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -161,13 +161,14 @@ From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V
 
 ### Straighten
 
-Built in 0.1 (sub-issue 15, #524).
+Built in 0.1 (sub-issue 15, #524), but its echo and its viewer bar's words.
 
-- **Press, drag, release** along a line that should be level or upright: Rotation is set so that the line is level, or upright where it is nearer vertical, darktable's right-drag (`_calculate_straightening`, `ashift.c:4070-4110`; `button_released`, 5060-5072). One history step, the margins following. A drag under 25 points changes nothing.
-- **While dragging,** the line with a circle at each end, and the angle beside the pointer, "1.20°", as darktable's.
-- **The echo** names the change, "Rotation adjusted by 1.20° to 3.40°", darktable's toast, while the tool is out of sight (decision 118).
-- **The viewer bar:** "Straighten · drag along a line that should be level or upright · Esc when done".
-- **Keys:** Esc leaves the cursor, the well showing Select. Scroll, pinch and A held zoom and pan, as with every cursor.
+- **Chosen** from its face in the well's Geometry group, from a key a person gives it in Settings › Shortcuts, having none of its own, or from Rotation's end item, its second door, lit while it is chosen; a second press on either leaves it for Select. It needs a photo that takes edits, whether the tool is on or off, and Show on photo stays as it is.
+- **Press, drag, release** along a line that should be level or upright: Rotation is set so that the line is level, or upright where it is nearer vertical, darktable's right-drag (`_calculate_straightening`, `ashift.c:4070-4110`; `button_released`, 5060-5072), the line taken back to the tool's output along its axes on the screen (`ToolState::crop_area`), so Orientation's turn after the tool counts. Rotation becomes the value shown plus the line's angle, wrapped round past ±180° and rounded to two decimals as darktable's slider takes it (`RotateAndPerspective::straighten`): one `SetControl`, one history step, the margins following. A drag under 25 points changes nothing. The cursor stays chosen for the next line.
+- **While dragging,** the line at the selected weight with a circle at each end, and the angle 20 points past its end, "1.20°", as darktable's (`Overlay::straighten`); the crosshair pointer over the photo.
+- **Screen readers** hear the photo as "Straighten, Rotate and perspective" while it is chosen, and a polite live region says "Rotation adjusted by 1.20° to 3.40°" as a line sets it, the angle added and the value now as the slider shows them, where darktable's toast gives its parameter's.
+- **The echo** (decision 118), the same words while the tool is out of sight, and **the viewer bar,** "Straighten · drag along a line that should be level or upright · Esc when done", come with the echo's and the cursors' viewer bar.
+- **Keys:** Esc while drawing gives the line up; after it, Esc leaves the cursor, the well showing Select. Scroll, pinch and A held zoom and pan, as with every cursor.
 
 ### Vertical, Horizontal and Rectangle
 

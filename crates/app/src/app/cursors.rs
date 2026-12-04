@@ -101,7 +101,8 @@ impl App {
     }
 
     /// The chosen cursor's face pressed again: a picker cursor's turns its picker off, as a
-    /// second press on its picker button does (`docs/cursors.md`, The well).
+    /// second press on its picker button does, and a mode cursor's chosen gives way to
+    /// Select, as a second press on its mode's button does (`docs/cursors.md`, The well).
     pub(crate) fn cursor_again(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
         if self
             .shell
@@ -110,6 +111,14 @@ impl App {
             .again(cursor, self.mirror.pickers.active())
         {
             self.picker_off(cursors::Ended::Asked, ctx);
+        }
+        let mode = cursors::registry()
+            .entry(cursor)
+            .is_some_and(cursors::Entry::mode);
+        if let (true, cursors::Owner::Tool(tool)) = (mode, cursor.owner)
+            && self.shell.cursors.mode.chosen() == cursor
+        {
+            self.shell.press_mode(tool, cursor.id, ctx);
         }
     }
 

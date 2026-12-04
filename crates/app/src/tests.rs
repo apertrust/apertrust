@@ -117,6 +117,7 @@ mod select_mode;
 mod settings_kept;
 mod show_on_photo;
 mod start_window;
+mod straighten;
 mod switching;
 mod tool_layout;
 mod toolbar_list;

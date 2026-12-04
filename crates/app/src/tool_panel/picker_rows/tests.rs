@@ -239,6 +239,7 @@ fn targeted_with(
                     picked: &targeted.picked,
                     photo: targeted.photo.as_deref(),
                     gone: &gone,
+                    cursor: crate::cursors::Cursor::SELECT,
                 };
                 let groups = |_: &str| true;
                 let mut state = untouched(&Exposure);

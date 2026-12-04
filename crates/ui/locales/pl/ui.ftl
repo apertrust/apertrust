@@ -1675,6 +1675,8 @@ picker-photo-up = Przesuń w górę
 picker-photo-down = Przesuń w dół
 crop-area-photo = Obszar kadrowania, { $tool }
 crop-area-photo-at = od { $left }%, { $top }% do { $right }%, { $bottom }%
+cursor-photo = { $cursor }, { $tool }
+straighten-applied = Obrót doregulowany o { $by } do { $to }
 picker-said-control = { $control } { $value }
 picker-said-rgb = średnie RGB { $red }, { $green }, { $blue }
 
@@ -1712,6 +1714,7 @@ cursor-pan-how = Przeciągnij, aby przesunąć powiększone zdjęcie, także nad
 cursor-group-select = Zaznaczanie
 cursor-group-pan = Przesuwanie
 cursor-group-pick = Próbniki
+cursor-group-geometry = Geometria
 cursor-well-no-photo = Otwórz zdjęcie, aby wybrać kursor
 
 ## Próbki pipety (docs/pickers.md, Declaring pickers).

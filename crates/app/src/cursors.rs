@@ -18,9 +18,9 @@
 //! press on the photo does, one chosen at a time.
 //!
 //! - **The registry** ([`registry`]), made once as the app starts: the app's own cursors,
-//!   Select and Pan ([`AppCursors`], a [`CursorOwner`]), and every tool's picker cursor
-//!   (`ToolDefinition::cursors`), in the well's groups and their order, with each group's
-//!   settings.
+//!   Select and Pan ([`AppCursors`], a [`CursorOwner`]), and every tool's picker cursors
+//!   and mode cursors (`ToolDefinition::cursors`), in the well's groups and their order,
+//!   with each group's settings.
 //! - **The mode** ([`Mode`]): the cursor chosen, Select at every start and never saved;
 //!   each group's active cursor, the one its face shows, kept for the run; A held, which
 //!   borrows Pan while it is down. A picker cursor is its picker's second door: choosing
@@ -28,12 +28,15 @@
 //!   button's `On` does. The mode follows the picker on ([`Mode::follow`]): a picker with a
 //!   cursor, whichever door turned it on, chooses that cursor, and its turning off chooses
 //!   Select, or keeps the cursor the person chose; screen readers hear it turn on and off,
-//!   with the reason where the person did not ask ([`turned_words`]).
+//!   with the reason where the person did not ask ([`turned_words`]). A mode cursor is
+//!   chosen as the app's own are, from the well, its key or its tool's `Mode` end item,
+//!   its second door, which a second press gives up for Select (decision 107).
 //! - **The well's words** ([`Well`]): each group's cursors with their names, keys, what
 //!   they do and why one cannot act now, which the Toolbar draws as `CursorWell`.
 //!
 //! On the photo, Select and Pan pan as the built drag does (`docs/gui.md`, Panning), which
-//! the Viewer keeps, and a picker on takes every press, from either door (`pickers.rs`).
+//! the Viewer keeps, a picker on takes every press, from either door (`pickers.rs`), and a
+//! mode cursor's press is its gesture's, Straighten's line (`straighten.rs`).
 //! The engine never hears of cursors: a cursor sends commands its owner already sends.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -144,13 +147,20 @@ impl CursorOwner for AppCursors {
     }
 }
 
-/// One cursor of the registry: whose it is, its declaration, and for a tool's, the picker
-/// it turns on.
+/// One cursor of the registry: whose it is, its declaration, and for a tool's picker
+/// cursor, the picker it turns on; a tool's with none is a mode's (decision 107).
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub cursor: Cursor,
     pub def: &'static CursorDef,
     pub picker: Option<&'static str>,
+}
+
+impl Entry {
+    /// Whether it is a tool's mode cursor, chosen also by its `End::Mode` (decision 107).
+    pub fn mode(&self) -> bool {
+        matches!(self.cursor.owner, Owner::Tool(_)) && self.picker.is_none()
+    }
 }
 
 /// One group of the well and its cursors in their order. Its settings join it with the
@@ -215,7 +225,7 @@ impl Registry {
                 entries.push(Entry {
                     cursor,
                     def: &found.cursor,
-                    picker: Some(found.picker),
+                    picker: found.picker,
                 });
             }
         }
@@ -626,8 +636,8 @@ impl Mode {
     /// What takes a press on the photo this frame (`docs/cursors.md`, A cursor): Pan while
     /// A is held, over a picker too; a tool's picker while one is on, `picker`, from either
     /// door, as darktable's button has it; else the cursor chosen: Pan's drag panning as
-    /// the built drag does, and Select's marks, which come with stored samples and masks,
-    /// never a pan.
+    /// the built drag does, a mode's its own gesture, and Select's marks, which come with
+    /// stored samples and masks, never a pan.
     pub fn press(&self, picker: bool) -> Press {
         let Some(entry) = registry().entry(self.acting()) else {
             return Press::Pan;
@@ -637,6 +647,7 @@ impl Mode {
             _ if self.pan_held => Press::Pan,
             _ if picker => Press::Picker,
             CursorGroup::Pan => Press::Pan,
+            _ if entry.mode() => Press::Mode(entry.cursor),
             // A picker cursor is chosen only while its picker is on, which takes the press.
             _ => Press::Select,
         }
@@ -659,15 +670,19 @@ pub enum Press {
     Select,
     /// A drag pans a zoomed photo.
     Pan,
+    /// A tool's mode cursor's own gesture (decision 107): Straighten's line
+    /// (`crate::straighten`).
+    Mode(Cursor),
 }
 
 /// Whether `entry` can act now, or why not (`docs/cursors.md`, A cursor): the app's own
-/// always; a tool's picker cursor while the photo takes picks, its tool is not hidden from
-/// the view (`Command::Hide`), its picker is ready with the tool's settings, as Exposure's
-/// waits for a reference, and a reference row's picker while `--conf` gives none of the
-/// reference, which keeps the row's button disabled for the run (decision 43).
+/// always; a tool's while the photo takes picks and edits and its tool is not hidden from
+/// the view (`Command::Hide`), a mode's then; a picker cursor while its picker is ready
+/// with the tool's settings, as Exposure's waits for a reference, and a reference row's
+/// picker while `--conf` gives none of the reference, which keeps the row's button
+/// disabled for the run (decision 43).
 pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.picker) else {
+    let Owner::Tool(tool) = entry.cursor.owner else {
         return AppCursors.ready(entry.cursor.id, cx);
     };
     if let Some(why) = cx.why {
@@ -684,6 +699,9 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
         );
         return Err(cx.words.text_with("section-hidden", Some(&args)));
     }
+    let Some(picker) = entry.picker else {
+        return Ok(());
+    };
     let settings = cx.settings.of(tool);
     if let Some(found) = found
         && !found.picker_ready(picker, &settings)
@@ -950,14 +968,14 @@ pub enum Answer {
 /// picker's words follow a setting, the picker's promise for it (decision 88).
 fn words_of(entry: &Entry, cx: &Context) -> (String, Option<String>) {
     let words = cx.words;
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.picker) else {
+    let Owner::Tool(tool) = entry.cursor.owner else {
         let id = format!("cursor-{}", entry.cursor.id);
         return (words.text(&id), Some(words.text(&format!("{id}-how"))));
     };
     let name = words.text(&apertrust_tools::messages::cursor(tool, entry.cursor.id));
     let found = (apertrust_tools::TOOLS.iter()).find(|t| t.definition().tool.id == tool);
     let definition = found.map(|t| t.definition());
-    let declared = definition.and_then(|d| Some((d, d.picker(picker)?)));
+    let declared = definition.and_then(|d| Some((d, d.picker(entry.picker?)?)));
     let follows = declared.and_then(|(definition, declared)| {
         pickers::by_setting(
             words,
@@ -990,6 +1008,7 @@ fn group_name(group: CursorGroup) -> &'static str {
         CursorGroup::Select => "select",
         CursorGroup::Pan => "pan",
         CursorGroup::Pick => "pick",
+        CursorGroup::Geometry => "geometry",
         CursorGroup::Mask => "mask",
         CursorGroup::Retouch => "retouch",
         CursorGroup::Annotate => "annotate",

@@ -17,7 +17,7 @@
 //! On-photo overlays (`docs/gui.md`, On-photo overlays): the one line every mark on the
 //! photo is drawn with, darktable's picker line (`src/views/darkroom.c:331-470` at the
 //! reference release), and the handles, the point picker, the label and the focus ring
-//! drawn with it; and the photo darkened round a crop area.
+//! drawn with it; the photo darkened round a crop area; and a straightening line.
 //!
 //! An [`Overlay`] is made for a frame from the photo's rectangle on screen and the zoom,
 //! the points one frame pixel spans. Marks are given in the photo's coordinates, 0 to 1
@@ -35,6 +35,14 @@ use egui::{
 
 use crate::components::focus_shows;
 use crate::{Icon, Theme};
+
+/// A straightening line's end circles' radius, in points: darktable's
+/// `DT_PIXEL_APPLY_DPI(3)` (`ashift.c:4278-4283`).
+const STRAIGHTEN_END: f32 = 3.0;
+
+/// How far past a straightening line's end its angle starts, in points: darktable's
+/// `DT_PIXEL_APPLY_DPI(20)` (`ashift.c:4311`).
+const STRAIGHTEN_LABEL: f32 = 20.0;
 
 /// How a mark is drawn (`docs/gui.md`, the three weights).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -517,6 +525,21 @@ impl<'a> Overlay<'a> {
             }
         }
         self.painter.add(Shape::mesh(mesh));
+    }
+
+    /// A straightening line drawn from `from` to `to`, in the photo's coordinates, as
+    /// darktable's rotate and perspective draws its right-drag (`ashift.c:4269-4320`): the
+    /// line at the selected weight with a circle at each end, and `angle`, where the line
+    /// sets one, labelled past its end, its bottom there.
+    pub fn straighten(&self, from: Pos2, to: Pos2, angle: Option<&str>) {
+        let mark = Mark::new(Weight::Selected)
+            .line([from, to])
+            .circle(from, STRAIGHTEN_END)
+            .circle(to, STRAIGHTEN_END);
+        self.stroke(&mark);
+        if let Some(angle) = angle {
+            self.label(to, vec2(STRAIGHTEN_LABEL, 0.0), Align2::LEFT_BOTTOM, angle);
+        }
     }
 
     /// The focus ring round an area drawn at `weight` with its corner handles: the theme's

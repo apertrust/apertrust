@@ -386,6 +386,7 @@ pub(crate) fn edit_tab(
         picked: &mirror.picked,
         photo: mirror.photo.asked(),
         gone: &gone,
+        cursor: shell.cursors.mode.chosen(),
     };
     let drawn = panel_body(
         ui,

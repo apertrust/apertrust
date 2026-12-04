@@ -624,7 +624,7 @@ pub fn label(words: &Translator, definition: &ProcessingDefinition, picker: &str
 /// `pick-exposure`, else the pipette.
 pub fn badge(definition: &ProcessingDefinition, picker: &str) -> Icon {
     (definition.tool.cursors.iter())
-        .find(|cursor| cursor.picker == picker)
+        .find(|cursor| cursor.picker == Some(picker))
         .map_or(Icon::Pick, |cursor| {
             crate::cursors::icon(cursor.cursor.icon)
         })

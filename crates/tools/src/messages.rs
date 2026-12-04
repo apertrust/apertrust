@@ -597,8 +597,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     }
     for crate::ToolCursor { cursor, picker } in definition.tool.cursors {
         ids.push(self::cursor(tool, cursor.id));
-        let follows = definition
-            .picker(picker)
+        let follows = (picker.and_then(|picker| definition.picker(picker)))
             .is_some_and(|found| found.words_by.is_some());
         if !follows {
             ids.push(cursor_how(tool, cursor.id));

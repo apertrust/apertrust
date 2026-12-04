@@ -707,22 +707,31 @@ pub(super) fn slider_row(
     if let Some((_, button)) = &picker {
         row = row.picker(button.button());
     }
-    // A mode at the row's end, its cursor's button, drawn disabled until its cursor is
-    // built (decision 107).
+    // A mode at the row's end, its cursor's button, its second door, lit while its cursor
+    // is chosen and pressed only where the photo takes edits; drawn disabled until its
+    // cursor is built (decision 107).
     let mode = match slider.end {
-        Some(End::Mode(mode)) => Some((
-            mode,
-            words.text(&messages::cursor(tool, mode.id)),
-            super::line_rows::later(words, &words.text(&messages::cursor_how(tool, mode.id))),
-        )),
+        Some(End::Mode(mode)) => {
+            let how = words.text(&messages::cursor_how(tool, mode.id));
+            let tip = if mode.unported {
+                super::line_rows::later(words, &how)
+            } else {
+                how
+            };
+            Some((mode, words.text(&messages::cursor(tool, mode.id)), tip))
+        }
         _ => None,
     };
     if let Some((mode, name, tip)) = &mode {
+        let chosen = crate::cursors::Cursor {
+            owner: crate::cursors::Owner::Tool(tool),
+            id: mode.id,
+        };
         row = row.quad(apertrust_ui::components::Quad {
             icon: super::line_rows::icon(mode.icon),
             name,
-            active: false,
-            enabled: !mode.unported,
+            active: page.pickers.cursor == chosen,
+            enabled: !mode.unported && page.editable,
             tip: Some(tip),
         });
     }
@@ -756,7 +765,15 @@ pub(super) fn slider_row(
                 changes.push(page.pressed(ui, picker, action));
             }
         }
-        Some(SliderAction::Quad) | None => {}
+        Some(SliderAction::Quad) => {
+            if let Some((mode, ..)) = mode {
+                changes.push(Change::Mode {
+                    tool,
+                    mode: mode.id,
+                });
+            }
+        }
+        None => {}
     }
 }
 

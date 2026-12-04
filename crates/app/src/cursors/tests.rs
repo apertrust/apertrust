@@ -18,9 +18,9 @@ use super::*;
 
 /// The built-in registry: Select, Pan, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance RGB's four hue pickers', in
-/// its page's order.
+/// its page's order, then Geometry with Rotate and perspective's Straighten, a mode's.
 #[test]
-fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
+fn the_registry_holds_the_built_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
         .map(|g| (g.group, g.cursors.iter().map(|e| e.cursor).collect()))
         .collect();
@@ -46,8 +46,14 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("colorbalancergb", "midtones_hue"),
                 ]
             ),
+            (CursorGroup::Geometry, vec![tool("ashift", "straighten")]),
         ]
     );
+    let modes: Vec<Cursor> = (registry().entries())
+        .filter(|entry| entry.mode())
+        .map(|entry| entry.cursor)
+        .collect();
+    assert_eq!(modes, [tool("ashift", "straighten")]);
 }
 
 /// A cursor declared twice by one owner, a key on two cursors and a group's settings
@@ -171,7 +177,8 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
 }
 
 /// Who takes a press on the photo: A held pans, over a picker too; a picker on, from
-/// every cursor; Pan pans; Select never does.
+/// every cursor; Pan pans; a mode cursor draws its gesture, Straighten its line; Select
+/// never pans.
 #[test]
 fn a_picker_on_takes_the_photo_then_the_cursor_acting_does() {
     let cases = [
@@ -182,6 +189,9 @@ fn a_picker_on_takes_the_photo_then_the_cursor_acting_does() {
         (spot(), false, true, "picker"),
         (spot(), true, true, "pan"),
         (Cursor::PAN, false, true, "picker"),
+        (straighten(), false, false, "straighten"),
+        (straighten(), true, false, "pan"),
+        (straighten(), false, true, "picker"),
     ];
     for (chosen, held, picker, takes) in cases {
         let mut mode = Mode::new();
@@ -195,6 +205,7 @@ fn a_picker_on_takes_the_photo_then_the_cursor_acting_does() {
             Press::Picker => "picker",
             Press::Select => "select",
             Press::Pan => "pan",
+            Press::Mode(cursor) => cursor.id,
         };
         assert_eq!(found, takes, "{chosen:?}, A held {held}, picker {picker}");
     }
@@ -285,6 +296,14 @@ fn spot() -> Cursor {
     Cursor {
         owner: Owner::Tool("temperature"),
         id: "spot",
+    }
+}
+
+/// Rotate and perspective's Straighten, a mode cursor.
+fn straighten() -> Cursor {
+    Cursor {
+        owner: Owner::Tool("ashift"),
+        id: "straighten",
     }
 }
 

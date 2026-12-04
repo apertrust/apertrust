@@ -555,6 +555,10 @@ impl App {
             Some((area, photo, ..)) => self.crop_area_on_photo(ui, area, photo),
             None => self.give_up_crop_drag(ui.ctx()),
         }
+        // The Straighten cursor's line over it, while that cursor takes the press.
+        if let Some((area, photo, ..)) = *picking {
+            self.straighten_on_photo(ui, area, photo);
+        }
         // The picker on takes the photo, whichever door turned it on; Select's and Pan's
         // drags are the pan's ([`pan_photo`]).
         if self.mirror.pickers.active().is_some()

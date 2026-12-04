@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    CursorDef, CursorGroup, DefinitionError, End, Gesture, LineStart, Picker, PickerKind,
-    ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
+    ButtonIcon, CursorDef, CursorGroup, DefinitionError, End, Gesture, LineStart, ModeEnd, Picker,
+    PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
 };
 use crate::testing::definition::{CHART, LEVEL, page, with_mode};
 
@@ -32,7 +32,7 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    picker: "level",
+    picker: Some("level"),
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
@@ -81,14 +81,14 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        picker: "dot",
+        picker: Some("dot"),
     };
     let shown = ToolCursor {
         cursor: CursorDef {
             id: "shown",
             ..dot.cursor
         },
-        picker: "shown",
+        picker: Some("shown"),
     };
     assert_eq!(with_cursors(&[]), Ok(()));
     assert_eq!(with_cursors(&[LEVEL_CURSOR, dot, shown]), Ok(()));
@@ -123,7 +123,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
         ),
         (
             "a picker the tool lacks",
-            vec![naming("spot")],
+            vec![naming(Some("spot"))],
             DefinitionError::CursorPicker("level"),
         ),
         (
@@ -160,4 +160,118 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
     for (case, cursors, error) in refused {
         assert_eq!(with_cursors(&cursors), Err(error), "{case}");
     }
+}
+
+/// A mode cursor for a `line` mode: in Geometry, a drag whose direction counts.
+const LINE_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: "line",
+        group: CursorGroup::Geometry,
+        icon: "straighten",
+        key: None,
+        order: 100,
+        gestures: &[Gesture::Shape],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
+    picker: None,
+};
+
+/// [`PAGE`] with `cursors` and contrast's end item a `line` mode, `built` or not.
+fn with_mode_end(cursors: &[ToolCursor], built: bool) -> Result<(), DefinitionError> {
+    let end = End::Mode(ModeEnd {
+        id: "line",
+        icon: ButtonIcon::Straighten,
+        unported: !built,
+    });
+    let rows = [Row::Slider(Slider::new("contrast").end(end))];
+    let page = page(with_mode(&rows));
+    ProcessingDefinition {
+        tool: ToolDefinition {
+            toolbar: &[],
+            cursors: Box::leak(cursors.into()),
+            ..page.tool
+        },
+        pickers: &[],
+        ..page
+    }
+    .check()
+}
+
+/// A mode's cursor is chosen by the built mode of its id, its second door, in Geometry,
+/// with its own gestures, on the Viewer alone and with no amounts (decision 107); a mode
+/// is built exactly where its cursor is.
+#[test]
+fn a_mode_s_cursor_is_chosen_by_its_built_mode() {
+    assert_eq!(with_mode_end(&[], false), Ok(()));
+    assert_eq!(with_mode_end(&[LINE_CURSOR], true), Ok(()));
+    let with = |change: fn(&mut CursorDef)| {
+        let mut cursor = LINE_CURSOR;
+        change(&mut cursor.cursor);
+        cursor
+    };
+    let refused: Vec<(&str, Vec<ToolCursor>, bool, DefinitionError)> = vec![
+        (
+            "a mode built with no cursor",
+            vec![],
+            true,
+            DefinitionError::EndNotBuilt("line"),
+        ),
+        (
+            "a cursor for a mode not built",
+            vec![LINE_CURSOR],
+            false,
+            DefinitionError::CursorMode("line"),
+        ),
+        (
+            "a cursor with no mode",
+            vec![with(|c| c.id = "other")],
+            true,
+            DefinitionError::EndNotBuilt("line"),
+        ),
+        (
+            "a group other than Geometry",
+            vec![with(|c| c.group = CursorGroup::Pick)],
+            true,
+            DefinitionError::CursorGroup("line"),
+        ),
+        (
+            "no gestures",
+            vec![with(|c| c.gestures = &[])],
+            true,
+            DefinitionError::CursorGestures("line"),
+        ),
+        (
+            "the Browser too",
+            vec![with(|c| c.surfaces = &[Surface::Viewer, Surface::Browser])],
+            true,
+            DefinitionError::CursorSurfaces("line"),
+        ),
+        (
+            "amounts",
+            vec![with(|c| c.options = &[Row::Setting(CHART)])],
+            true,
+            DefinitionError::CursorOptions("line"),
+        ),
+    ];
+    for (case, cursors, built, error) in refused {
+        assert_eq!(with_mode_end(&cursors, built), Err(error), "{case}");
+    }
+    // A cursor of another id and no mode naming it.
+    let alone = with(|c| c.id = "other");
+    let rows = [Row::Slider(Slider::new("contrast"))];
+    let page = page(with_mode(&rows));
+    let definition = ProcessingDefinition {
+        tool: ToolDefinition {
+            toolbar: &[],
+            cursors: Box::leak(vec![alone].into_boxed_slice()),
+            ..page.tool
+        },
+        pickers: &[],
+        ..page
+    };
+    assert_eq!(
+        definition.check(),
+        Err(DefinitionError::CursorMode("other"))
+    );
 }

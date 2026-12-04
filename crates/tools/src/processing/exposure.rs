@@ -348,7 +348,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    picker: PICKER.id,
+    picker: Some(PICKER.id),
 };
 
 /// The reference picker's cursor (decision 104; `docs/cursors.md`): the second door to
@@ -361,7 +361,7 @@ const REFERENCE_CURSOR: ToolCursor = ToolCursor {
         order: 250,
         ..CURSOR.cursor
     },
-    picker: REFERENCE_PICKER.id,
+    picker: Some(REFERENCE_PICKER.id),
 };
 
 /// The reference row's picker (decision 88): an area of the exposure operation's input,

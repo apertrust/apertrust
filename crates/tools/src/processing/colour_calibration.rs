@@ -406,7 +406,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    picker: PICKER.id,
+    picker: Some(PICKER.id),
 };
 
 /// darktable's readout row, `hbox(approx_cct, expand(illum_color), color_picker)`

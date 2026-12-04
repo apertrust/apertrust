@@ -34,6 +34,7 @@ mod opening;
 mod presets;
 mod select_mode;
 pub(crate) mod start;
+pub(crate) mod straighten;
 mod styles;
 pub(crate) mod tools_panel;
 pub(crate) mod turn;

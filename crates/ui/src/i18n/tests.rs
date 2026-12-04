@@ -702,6 +702,10 @@ fn every_message_formats_without_errors() {
             args.set("subfolder", "../outside");
             // An end item drawn disabled until what it runs is built: its promise.
             args.set("promise", "Drag along a line.");
+            // A mode cursor's gesture on the photo, and what Straighten's line applied.
+            args.set("cursor", "Straighten");
+            args.set("by", "1.20°");
+            args.set("to", "3.20°");
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());

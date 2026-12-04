@@ -42,7 +42,11 @@
 //!
 //! The lens shifts' labels swap while the photo is turned a quarter after the tool, as
 //! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
-//! tool's state (`ToolState::turned`). Straighten and the Structure line's Vertical,
+//! tool's state (`ToolState::turned`).
+//!
+//! Straighten, Rotation's end item, chooses its cursor (decision 107), in the well's
+//! Geometry group, whose line drawn on the photo the app turns into Rotation through
+//! [`apertrust_color::perspective::straightening`]. The Structure line's Vertical,
 //! Horizontal, Rectangle and Auto are drawn disabled until their cursors and Auto are
 //! built.
 
@@ -53,8 +57,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Curve, End, Face, Followed, Group,
-    GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit,
+    ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup, Curve, End,
+    Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row,
+    Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -72,6 +77,10 @@ const ORIGINAL_FORMAT: u32 = 2;
 
 /// The lens model's specific option, of [`MODES`].
 const SPECIFIC: u32 = 1;
+
+/// Rotation, the value its slider shows, and its range.
+pub const ROTATION: &str = "rotation";
+const ROTATION_RANGE: (f32, f32) = (-180.0, 180.0);
 
 /// The margins, written by the follow writes alone.
 pub const MARGINS: [&str; 4] = ["cl", "cr", "ct", "cb"];
@@ -92,7 +101,7 @@ fn log2_get(place: f32) -> f32 {
 /// shows. The focal length's and crop factor's defaults are the photo's
 /// ([`RotateAndPerspective::defaults`]).
 static CONTROLS: [Control; 13] = [
-    Control::number("rotation", (-180.0, 180.0), 0.1, 0.0, Some(Unit::Degrees)),
+    Control::number(ROTATION, ROTATION_RANGE, 0.1, 0.0, Some(Unit::Degrees)),
     Control {
         id: "cropmode",
         kind: ControlKind::Choice {
@@ -182,11 +191,31 @@ const fn mode(id: &'static str, icon: ButtonIcon) -> End {
     })
 }
 
+/// The Straighten cursor (decisions 104 and 107): a line drawn on the photo sets Rotation
+/// so that it is level or upright, darktable's right-drag. No key, as darktable's has none.
+static CURSORS: [ToolCursor; 1] = [ToolCursor {
+    cursor: CursorDef {
+        id: "straighten",
+        group: CursorGroup::Geometry,
+        icon: "straighten",
+        key: None,
+        order: 200,
+        gestures: &[Gesture::Shape],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
+    picker: None,
+}];
+
 static ROWS: [Row; 4] = [
     Row::Slider(
         Slider::new("rotation")
             .soft(-10.0, 10.0)
-            .end(mode("straighten", ButtonIcon::Straighten)),
+            .end(End::Mode(ModeEnd {
+                id: "straighten",
+                icon: ButtonIcon::Straighten,
+                unported: false,
+            })),
     ),
     Row::Choice {
         control: "cropmode",
@@ -219,6 +248,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // (decision 124), where darktable shows them while its module has focus.
     tool: ToolDefinition {
         on_photo: true,
+        cursors: &CURSORS,
         ..ToolDefinition::processing(
             ASHIFT,
             &[Tab {
@@ -374,6 +404,36 @@ impl RotateAndPerspective {
             writes.set(id, ControlValue::Number(value));
         }
         Some(writes)
+    }
+
+    /// The rotation a straightening line adds to Rotation, in the degrees its slider shows:
+    /// `line` drawn from its start to its end in points on the screen, `axes` the
+    /// operation's output's x and y there, darktable's `_calculate_straightening`
+    /// ([`apertrust_color::perspective::straightening`]); 0 for a line under 25 points.
+    pub fn straightening(line: [f32; 2], axes: [[f32; 2]; 2]) -> f32 {
+        apertrust_color::perspective::straightening(line, axes)
+    }
+
+    /// Rotation as the Straighten cursor's `line` sets it while the controls hold `values`
+    /// (decision 107), as darktable's `button_released` does (`ashift.c:5060-5072`): its
+    /// value plus [`Self::straightening`], wrapped round into its range as an angle and
+    /// rounded to its slider's two decimals, as darktable's slider takes a value set
+    /// (`dt_bauhaus_slider_set`, `bauhaus.c:3695-3718`, `:3951-3958`). `None` for a line
+    /// that sets nothing. Pure: the app sends it as one `SetControl`, which the margins
+    /// follow.
+    pub fn straighten(values: &Controls, line: [f32; 2], axes: [[f32; 2]; 2]) -> Option<f32> {
+        let angle = Self::straightening(line, axes);
+        if angle == 0.0 {
+            return None;
+        }
+        let (min, max) = ROTATION_RANGE;
+        let set = values.number(ROTATION) + angle;
+        let rotation = if (min..=max).contains(&set) {
+            set
+        } else {
+            min + (set + max - 2.0 * min).rem_euclid(max - min)
+        };
+        Some((rotation * 100.0).round() / 100.0)
     }
 }
 

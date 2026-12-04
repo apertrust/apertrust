@@ -261,14 +261,20 @@ pub enum DefinitionError {
     CursorPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two cursors pick with the picker {0}; a picker has one cursor at most")]
     CursorsOfPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the cursor {0} is in a group other than Pick, a tool's cursors' one group")]
+    #[error(
+        "the cursor {0} is in a group other than Pick, a picker cursor's, or Geometry, a mode's"
+    )]
     CursorGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the picker cursor {0} declares gestures, which its picker's kinds decide")]
+    #[error(
+        "the cursor {0} declares gestures as a picker cursor, whose picker's kinds decide, or none as a mode's"
+    )]
     CursorGestures(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} acts somewhere other than the Viewer alone")]
     CursorSurfaces(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the picker cursor {0} has amounts, which a picker cursor has none of")]
+    #[error("the cursor {0} has amounts, which a tool's cursor has none of")]
     CursorOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the mode cursor {0} has no built mode end of its id on the tool's rows")]
+    CursorMode(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a utility declares cursors, which a utility has none of until the Colour readout's")]
     UtilityCursors,
     #[error("a utility declares controls on the photo, which only a processing tool has")]

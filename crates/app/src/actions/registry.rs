@@ -2169,7 +2169,7 @@ pub fn on_photo(tool: &str) -> ActionId {
     ActionId(intern(&apertrust_tools::messages::show_on_photo(tool)))
 }
 
-/// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
+/// The tools' cursors' actions (decisions 104 and 107; `docs/cursors.md`, Actions and words),
 /// made once as the app starts from their declarations: `tool-<tool>-cursor-<cursor>`, its
 /// words the cursor's name, its key the cursor's own where it declares one, as White
 /// balance's K, parsed from its text and owned by the action, in the view's scope. Each
