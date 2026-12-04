@@ -349,8 +349,9 @@ async fn render_export(
     // A run before a geometry, haze removal's before orientation's turn, covers its own
     // stage, the photo before the turn: its tiles are of that stage, which its plans
     // without the geometry make (decision 16). Before one that keeps part of the stage,
-    // as crop's window, the run covers that part, the window, its region in the untiled
-    // plan: its tiles are of the window, and its plans are told it.
+    // as crop's window, the run covers that part, the window the untiled plan told it, at
+    // full size and at full resolution before an export's resample alike: its tiles are
+    // of the window, and its plans are told it.
     let stage_of = |run: &str| {
         whole
             .operations
@@ -358,12 +359,7 @@ async fn render_export(
             .find(|op| op.id == run)
             .map_or(whole.extent(), |op| op.extent)
     };
-    let window_of = |run: &str| {
-        let op = whole.operations.iter().find(|op| op.id == run)?;
-        let region = op.output_desc.region();
-        let [width, height] = op.output_desc.scaled_extent;
-        (region != [0, 0, width, height]).then_some(region)
-    };
+    let window_of = |run: &str| whole.operations.iter().find(|op| op.id == run)?.window;
     let full_resolution = |run: &str| {
         resample.map(|resample| {
             let full = stage_of(run);
@@ -376,7 +372,7 @@ async fn render_export(
                 let side = f64::from(largest(axis)) / f64::from(resample.scale);
                 (side.ceil() as u32).max(1)
             });
-            (full, self::regions(full, edge))
+            (full, edge)
         })
     };
     let mut held: Vec<(&'static str, Vec<Option<wgpu::Buffer>>)> = Vec::new();
@@ -384,20 +380,25 @@ async fn render_export(
         let through = &instances_through(&after, run);
         let own_stage;
         let mut window = None;
-        let (round_extent, round_regions, round_resample) = match full_resolution(run) {
-            Some((full, full_regions)) if !past_the_resample(&whole, run) => {
-                own_stage = full_regions;
-                (full, &own_stage, None)
-            }
+        // The run's own stage and its tiles' size, where it does not cover the output's.
+        let in_stage = match full_resolution(run) {
+            Some((full, edge)) if !past_the_resample(&whole, run) => Some((full, edge)),
             None if stage_of(run) != extent => {
-                window = window_of(run);
                 let stage = stage_of(run);
-                let [x, y, width, height] = window.unwrap_or([0, 0, stage[0], stage[1]]);
+                let [.., width, height] = window_of(run).unwrap_or([0, 0, stage[0], stage[1]]);
                 let edge = if [width, height] == [extent[1], extent[0]] {
                     [tile_height, tile_width]
                 } else {
                     [tile_width, tile_height]
                 };
+                Some((stage, edge))
+            }
+            _ => None,
+        };
+        let (round_extent, round_regions, round_resample) = match in_stage {
+            Some((stage, edge)) => {
+                window = window_of(run);
+                let [x, y, width, height] = window.unwrap_or([0, 0, stage[0], stage[1]]);
                 own_stage = self::regions([width, height], edge)
                     .into_iter()
                     .map(|[left, top, w, h]| [x + left, y + top, w, h])
@@ -405,7 +406,7 @@ async fn render_export(
                 // A tile grows to the window's far edges, not past them.
                 ([x + width, y + height], &own_stage, None)
             }
-            _ => (extent, &regions, resample),
+            None => (extent, &regions, resample),
         };
         let image = &ImageContext {
             window,

@@ -36,7 +36,7 @@ mod still;
 mod trim;
 
 pub(crate) use builder::bound_scratch;
-use builder::{AtSize, Planning, build, resample_place};
+use builder::{AtSize, AxisAt, Planning, build, resample_place};
 #[cfg(test)]
 use builder::{full_resolution_part, row_bytes};
 pub use chunks::{CHUNK_BOUND, Chunking, chunks};

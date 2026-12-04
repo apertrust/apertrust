@@ -245,6 +245,10 @@ pub struct PlannedOperation {
     /// results the viewport computes at full resolution (decision 15); `None` for every
     /// other operation.
     pub full_resolution: Option<Buffer>,
+    /// The window of its stage it was told, `ImageContext::window`: the part the whole
+    /// output needs, where a geometry after it keeps part of its stage (decision 16),
+    /// which an export's first round of its whole-image passes covers; `None` otherwise.
+    pub window: Option<[u32; 4]>,
 }
 
 /// An operation's whole-image passes in the viewport, and the key of their result

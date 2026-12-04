@@ -76,7 +76,8 @@ fn dt_modify_roi_out(h: &Matrix<f32>, [w, ht]: [u32; 2], m: Margins) -> Option<[
 }
 
 /// darktable's `modify_roi_in`, restated from `ashift.c:1212-1287`, `orig_w` the
-/// planner's scaled size, without Apertrust's final cut at the input's edge.
+/// planner's scaled size, without Apertrust's final cut at the input's edge, each
+/// position scaled before it is divided by w, as darktable's build computes it.
 fn dt_modify_roi_in(
     g: &AshiftGeometry,
     input: &Extent,
@@ -106,10 +107,8 @@ fn dt_modify_roi_in(
             pout[0] /= scale;
             pout[1] /= scale;
             let mut pin = mat3mulv(&ih, pout);
-            pin[0] /= pin[2];
-            pin[1] /= pin[2];
-            pin[0] *= scale;
-            pin[1] *= scale;
+            pin[0] = scale * pin[0] / pin[2];
+            pin[1] = scale * pin[1] / pin[2];
             xm = if xm < pin[0] { xm } else { pin[0] };
             x_max = if x_max > pin[0] { x_max } else { pin[0] };
             ym = if ym < pin[1] { ym } else { pin[1] };

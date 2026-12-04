@@ -83,8 +83,9 @@ impl AshiftGeometry {
 
     /// The position in the input stage at the pipe's scale that output pixel `pixel`
     /// samples, as `modify_roi_in` and `process` compute it: the pixel's whole coordinates
-    /// plus the clip offset, divided by the scale, through `inverse`, divided by w, times
-    /// the scale.
+    /// plus the clip offset, divided by the scale, through `inverse`, times the scale,
+    /// divided by w: darktable's build scales before it divides, where its source has
+    /// `(x / w) · scale` (`docs/ports/ashift.md`, Precision and special values).
     fn source(inverse: &Matrix<f32>, clip: [f32; 2], scale: f32, [x, y]: [i64; 2]) -> [f32; 2] {
         let pout = [
             (x as f32 + clip[0]) / scale,
@@ -92,7 +93,7 @@ impl AshiftGeometry {
             1.0,
         ];
         let pin = mat3mulv(inverse, pout);
-        [pin[0] / pin[2] * scale, pin[1] / pin[2] * scale]
+        [scale * pin[0] / pin[2], scale * pin[1] / pin[2]]
     }
 
     /// The box of the positions output region `output`'s corner pixels sample: least x,

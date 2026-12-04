@@ -22,7 +22,6 @@
 use apertrust_plugin::{Extent, Format, ImageContext, ImageDesc, Pass, PassKind, Resource, Stage};
 
 use super::*;
-use crate::resample::{AxisPlan, input_length};
 
 /// A detail below 1 from a mosaic whose plan `whole` does not bind, planned again with
 /// its start in tiles, as the viewport's (decisions 14 and 99): each tile copies the
@@ -374,10 +373,16 @@ pub(super) struct Staged {
 /// worked back the same way, so each operation knows whether it needs all of its stage,
 /// which whole-image passes cover, and each geometry its bounds, the input region of
 /// that untiled requirement, from which it reads a tile's region by `tile_region`
-/// (decision 25), refused where that leaves them. Every stage's size at the scale is its extent times
-/// the fitted scale, rounded as `fit` rounds the output, so a quarter turn swaps the
-/// sides exactly. `None` when no instance moves pixels: such a plan is planned as
-/// before geometry, its every operation making the whole image or the pipe's region.
+/// (decision 25), refused where that leaves them; before an export's resample, a warp's
+/// bounds are those of what the untiled resample reads, and the stages before it are
+/// whole only where the resample makes its whole stage. Every stage's size at
+/// the scale is its extent times the fitted scale, rounded as `fit` rounds the output, so
+/// a quarter turn swaps the sides exactly; after an export's resample, the output's size,
+/// `apertrust_export::size`'s, taken back through each geometry of whole pixels, and the
+/// stage a geometry that interpolates or crops reads its extent at the export's scale,
+/// rounded the same way (decision 16). `None` when no instance moves pixels: such a plan
+/// is planned as before geometry, its every operation making the whole image or the
+/// pipe's region.
 #[expect(
     clippy::too_many_lines,
     reason = "darktable's regions, forward through each geometry then back, as its pixel pipe works them out"
@@ -413,9 +418,8 @@ pub(super) fn regions(
         return Ok(None);
     }
     // An export at a size: its resample and the pipe's output region at the export's
-    // scale, in the output image (decision 56). It resamples on either side of a geometry
-    // of whole pixels, a quarter turn or a mirror, in the stage its place gives, as
-    // darktable's does; one that interpolates or crops is not planned with it yet.
+    // scale, in the output image (decision 56). It resamples in the stage its place gives,
+    // as darktable's does, every geometry after it at the export's scale.
     let at_size = match pipe {
         Pipe::Resampled(resample) => {
             Some((resample, [0, 0, resample.output[0], resample.output[1]]))
@@ -426,18 +430,6 @@ pub(super) fn regions(
         } => Some((resample, region)),
         _ => None,
     };
-    if at_size.is_some()
-        && let Some((instance, _)) = ordered
-            .iter()
-            .zip(&geometries)
-            .find(|(_, g)| g.as_ref().is_some_and(|g| !g.whole_pixels()))
-    {
-        return Err(PlanError::Geometry {
-            operation: instance.operation.manifest().id,
-            what: "an export at a size with an operation that interpolates or crops is not \
-                   planned yet",
-        });
-    }
     let start = match input.format {
         // An RGBA image made outside a plan from another's description, a mosaic's.
         Format::Rgba if input.extent.contains(&0) => {
@@ -493,9 +485,11 @@ pub(super) fn regions(
             )
         }
     };
-    // Before an export's resample, or with none, a stage at the pipe's scale; after it,
-    // at the export's scale, its size the output's taken back through the geometries
-    // after the resample, each of whole pixels, its extent its own inverse.
+    // Before an export's resample, or with none, a stage at the pipe's scale. After it, at
+    // the export's scale (decision 16): the output's size taken back through each
+    // geometry of whole pixels, its extent its own inverse, and a geometry that
+    // interpolates or crops reads a stage whose size is its `Extent::scaled`, the
+    // planner's rounding, as the viewport's after its downscale.
     let at = |full: [u32; 2]| Extent {
         full,
         scaled: at_scale(full, fitted),
@@ -521,12 +515,19 @@ pub(super) fn regions(
     let mut wanted = output;
     // What the whole output, untiled, needs of each stage: `wanted`, but in a tile.
     let mut needed = [0, 0, stage_scaled[0], stage_scaled[1]];
+    // Before the resample, up to the first geometry the walk meets there that is not of
+    // whole pixels, what the untiled resample reads, taken back through any turn, which
+    // is that geometry's bounds (decision 25). Where the resample makes its whole stage,
+    // `needed` holds the whole stage at full resolution instead, which whole-image passes
+    // cover though the resample's last row or column may go unread.
+    let mut asked = None;
     let mut staged = vec![None; ordered.len()];
     // The resample once the walk has crossed its place: the region it makes at the
     // export's scale in its own stage, and its plans from that stage at full resolution.
     let mut resampled: Option<AtSize> = None;
     let cross = |wanted: &mut [u32; 4],
                  needed: &mut [u32; 4],
+                 asked: &mut Option<[u32; 4]>,
                  stage_scaled: [u32; 2],
                  stage_full: [u32; 2]|
      -> Option<AtSize> {
@@ -535,35 +536,45 @@ pub(super) fn regions(
             output: stage_scaled,
             ..resample
         };
+        // darktable resamples the region of interest it is asked for, the untiled
+        // plan's, from its own corner (`dt_interpolation_resample_roi`): the whole stage
+        // but before a geometry that reads part of it.
         let plans = (!past && resample.scale != 1.0).then(|| {
             [0, 1].map(|axis| {
-                let output = stage_scaled[axis];
-                let length = input_length(
-                    output,
-                    resample.scale,
-                    stage_full[axis],
-                    resample.finalscale,
-                )
-                .min(stage_full[axis]);
-                AxisPlan::new(length, output, resample.scale)
+                let [start, length] = [needed[axis], needed[axis + 2]];
+                AxisAt::new(start, length, &resample, stage_full[axis])
             })
         });
-        let at_size = AtSize {
+        let mut at_size = AtSize {
             resample,
-            region: *wanted,
+            region: *needed,
             pending: !past,
             place,
             plans,
         };
         if !past {
+            let whole = *needed == [0, 0, stage_scaled[0], stage_scaled[1]];
+            *asked = Some(at_size.input_region());
+            *needed = match whole {
+                true => [0, 0, stage_full[0], stage_full[1]],
+                false => at_size.input_region(),
+            };
+            at_size.region = *wanted;
             *wanted = at_size.input_region();
-            *needed = [0, 0, stage_full[0], stage_full[1]];
+        } else {
+            at_size.region = *wanted;
         }
         Some(at_size)
     };
     for (index, geometry) in geometries.iter().enumerate().rev() {
         if resampled.is_none() && !past && index < place {
-            resampled = cross(&mut wanted, &mut needed, stage_scaled, stage_full);
+            resampled = cross(
+                &mut wanted,
+                &mut needed,
+                &mut asked,
+                stage_scaled,
+                stage_full,
+            );
         }
         let Some((input, extent)) = extents[index] else {
             continue;
@@ -572,9 +583,11 @@ pub(super) fn regions(
         let input = if after {
             Extent {
                 full: input,
-                scaled: geometry
-                    .as_ref()
-                    .map_or(stage_scaled, |g| g.extent(stage_scaled)),
+                scaled: match geometry {
+                    Some(g) if g.whole_pixels() => g.extent(stage_scaled),
+                    Some(_) => at_scale(input, f64::from(scale)),
+                    None => stage_scaled,
+                },
                 scale,
             }
         } else {
@@ -588,9 +601,16 @@ pub(super) fn regions(
         let (read, need) = match geometry {
             Some(geometry) => {
                 let operation = ordered[index].operation.manifest().id;
-                // The bounds: what the untiled plan reads, the same in every tile.
-                let bounds = geometry.input_region(&input, needed);
-                let read = if wanted == needed {
+                // The bounds: what the untiled plan reads, the same in every tile. A turn
+                // or a mirror hands what the resample reads on to the geometry before it.
+                let untiled = if geometry.whole_pixels() {
+                    asked = asked.map(|asked| geometry.input_region(&input, asked));
+                    needed
+                } else {
+                    asked.take().unwrap_or(needed)
+                };
+                let bounds = geometry.input_region(&input, untiled);
+                let read = if wanted == untiled {
                     bounds
                 } else {
                     geometry.tile_region(&input, wanted, bounds)
@@ -624,7 +644,13 @@ pub(super) fn regions(
         (stage_scaled, stage_full) = (input.scaled, input.full);
     }
     if resampled.is_none() {
-        resampled = cross(&mut wanted, &mut needed, stage_scaled, stage_full);
+        resampled = cross(
+            &mut wanted,
+            &mut needed,
+            &mut asked,
+            stage_scaled,
+            stage_full,
+        );
     }
     Ok(Some(Regions {
         start: at(start),

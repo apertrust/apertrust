@@ -1494,15 +1494,21 @@ impl apertrust_plugin::Operation for GrainAt {
     }
 }
 
-/// `declared`, the image's size, as the photo shows: its sides swapped where the
-/// orientation `instances` render on `image` swaps its axes.
-fn shown(declared: [u32; 2], instances: &[Instance], image: &ImageContext) -> Result<[u32; 2]> {
-    let bits = orientation(instances, image)?;
-    Ok(if bits & apertrust_operations::flip::SWAP_XY != 0 {
-        [declared[1], declared[0]]
-    } else {
-        declared
-    })
+/// The image's size as the photo shows, which an export at a size fits: the declared
+/// image `image` holds through every geometry of `instances` and `adds`' modules
+/// (decision 16), turned as orientation turns it, cropped by rotate and perspective's
+/// margins.
+fn shown(instances: &[Instance], adds: &[&Case], image: &ImageContext) -> Result<[u32; 2]> {
+    // Grain moves no pixel, so its offset does not matter here.
+    let grain_at = GrainAt { offset: 0 };
+    let mut all = instances.to_vec();
+    add_cases(&mut all, adds, &grain_at)?;
+    // In pipeline order, as a plan takes them: an added warp comes before orientation.
+    all.sort_by(|a, b| {
+        let (a, b) = (a.operation.manifest(), b.operation.manifest());
+        a.slot.pipeline_order(&b.slot)
+    });
+    Ok(pipeline::extent(&all, image)?)
 }
 
 /// The flip bits orientation renders with `instances` on `image` (decision 16), 0 where
@@ -1681,8 +1687,7 @@ fn export(
     let metadata = raw_stage::Metadata::of(&raw)?;
     let context = apertrust_engine::raw::image_context(&raw);
     let camera = context.camera.as_ref().context("no camera metadata")?;
-    let [_, _, width, height] = camera.declared;
-    let shown = shown([width, height], &all_defaults(&context)?, &context)?;
+    let shown = shown(&all_defaults(&context)?, adds, &context)?;
     let resample = size
         .map(|size| resample_to(size, shown))
         .transpose()?
@@ -1762,10 +1767,9 @@ fn whole_pipeline(
         }
         let context = apertrust_engine::raw::image_context(&raw);
         let camera = context.camera.as_ref().context("no camera metadata")?;
-        let [_, _, width, height] = camera.declared;
         // The photo as shown, which an export at a size fits: turned as its orientation
-        // turns it at auto, the defaults' (decision 16).
-        let shown = shown([width, height], &all_defaults(&context)?, &context)?;
+        // turns it at auto, the defaults', and cropped by an added warp (decision 16).
+        let shown = shown(&all_defaults(&context)?, adds, &context)?;
         let resample = size
             .map(|size| resample_to(size, shown))
             .transpose()?
