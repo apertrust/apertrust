@@ -106,6 +106,11 @@ pub enum Icon {
     Grid,
     /// The Toolbar's Guides (decision 92): guide lines crossing.
     Guides,
+    /// The Toolbar's Browser, a window with the Browser's strip where Browser Position puts
+    /// it: at the left, the right or the bottom.
+    BrowserLeft,
+    BrowserRight,
+    BrowserBottom,
     /// A new layer.
     Plus,
     /// A place taken out of a list, as the Import tool's Places' − (decision 85).
@@ -255,13 +260,16 @@ pub enum Icon {
     HardDriveFilled,
     KeyboardFilled,
     SparklesFilled,
+    BrowserLeftFilled,
+    BrowserRightFilled,
+    BrowserBottomFilled,
     /// Two arrows apart on a line: a flexible space's tile in the Toolbar's customise mode
     /// (decision 92).
     MoveHorizontal,
 }
 
 impl Icon {
-    pub const ALL: [Icon; 129] = [
+    pub const ALL: [Icon; 135] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -297,6 +305,9 @@ impl Icon {
         Icon::BeforeAfter,
         Icon::Grid,
         Icon::Guides,
+        Icon::BrowserLeft,
+        Icon::BrowserRight,
+        Icon::BrowserBottom,
         Icon::Plus,
         Icon::Minus,
         Icon::ZoomIn,
@@ -390,6 +401,9 @@ impl Icon {
         Icon::HardDriveFilled,
         Icon::KeyboardFilled,
         Icon::SparklesFilled,
+        Icon::BrowserLeftFilled,
+        Icon::BrowserRightFilled,
+        Icon::BrowserBottomFilled,
         Icon::MoveHorizontal,
     ];
 
@@ -424,6 +438,9 @@ impl Icon {
             Icon::HardDrive => Icon::HardDriveFilled,
             Icon::Keyboard => Icon::KeyboardFilled,
             Icon::Sparkles => Icon::SparklesFilled,
+            Icon::BrowserLeft => Icon::BrowserLeftFilled,
+            Icon::BrowserRight => Icon::BrowserRightFilled,
+            Icon::BrowserBottom => Icon::BrowserBottomFilled,
             other => other,
         }
     }
@@ -532,6 +549,9 @@ impl Icon {
             Icon::BeforeAfter => derived!("before-after", "square-split-horizontal", 16.0),
             Icon::Grid => derived!("grid", "grid-3x3", 16.0),
             Icon::Guides => derived!("guides", "frame", 16.0),
+            Icon::BrowserLeft => derived!("browser-left", "panel-left", 16.0),
+            Icon::BrowserRight => derived!("browser-right", "panel-right", 16.0),
+            Icon::BrowserBottom => derived!("browser-bottom", "panel-bottom", 16.0),
             Icon::Plus => derived!("plus", "plus", 14.0),
             Icon::Minus => derived!("minus", "minus", 14.0),
             // Their files mirrored, the lens at the top right and the handle at the bottom left.
@@ -636,6 +656,11 @@ impl Icon {
             Icon::HardDriveFilled => derived!("hard-drive-filled", "hard-drive", 16.0),
             Icon::KeyboardFilled => derived!("keyboard-filled", "keyboard", 16.0),
             Icon::SparklesFilled => derived!("sparkles-filled", "sparkles", 16.0),
+            Icon::BrowserLeftFilled => derived!("browser-left-filled", "panel-left", 16.0),
+            Icon::BrowserRightFilled => derived!("browser-right-filled", "panel-right", 16.0),
+            Icon::BrowserBottomFilled => {
+                derived!("browser-bottom-filled", "panel-bottom", 16.0)
+            }
             Icon::MoveHorizontal => derived!("move-horizontal", "move-horizontal", 14.0),
         }
     }
