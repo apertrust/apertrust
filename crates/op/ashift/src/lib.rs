@@ -35,7 +35,7 @@ mod setup;
 pub(crate) mod testing;
 
 use apertrust_color::interpolation::Interpolator;
-use apertrust_color::perspective::Correction;
+use apertrust_color::perspective::{Correction, Params, photo_lens};
 use apertrust_plugin::{
     Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
     ParamValues, Pass, Prepared, Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
@@ -116,11 +116,12 @@ pub static MANIFEST: Manifest = Manifest {
     }),
 };
 
-/// darktable's `DEFAULT_F_LENGTH`.
-pub const DEFAULT_F_LENGTH: f32 = 28.0;
+/// darktable's `DEFAULT_F_LENGTH`, shared with the tool through `apertrust-color`.
+pub use apertrust_color::perspective::DEFAULT_F_LENGTH;
 
-/// The lens model's choices, darktable's `dt_iop_ashift_mode_t`.
-pub const MODES: [&str; 2] = ["generic", "specific"];
+/// The lens model's choices, darktable's `dt_iop_ashift_mode_t`, shared with the tool
+/// through `apertrust-color`.
+pub use apertrust_color::perspective::MODES;
 pub const GENERIC: u32 = 0;
 pub const SPECIFIC: u32 = 1;
 
@@ -161,18 +162,9 @@ pub fn defaults(image: &ImageContext) -> ParamValues {
     let Some(camera) = &image.camera else {
         return values;
     };
-    let f_length = if camera.focal_length > 0.0 && camera.focal_length <= 1_000_000.0 {
-        camera.focal_length
-    } else {
-        DEFAULT_F_LENGTH
-    };
-    let crop_factor = if camera.crop_factor > 0.0 && camera.crop_factor <= 1000.0 {
-        camera.crop_factor
-    } else {
-        1.0
-    };
-    values.set("f_length", Value::Float(f_length.clamp(1.0, 2000.0)));
-    values.set("crop_factor", Value::Float(crop_factor.clamp(0.5, 10.0)));
+    let (f_length, crop_factor) = photo_lens(camera.focal_length, camera.crop_factor);
+    values.set("f_length", Value::Float(f_length));
+    values.set("crop_factor", Value::Float(crop_factor));
     values
 }
 
@@ -193,7 +185,6 @@ pub struct Committed {
 /// has focus; Apertrust's tool's Show on photo is to do so in the viewport (decision 124,
 /// sub-issue 14), so here they are always the parameters'.
 pub fn commit(params: &ParamValues) -> Committed {
-    let specific = params.choice("mode") == SPECIFIC;
     let margins = Margins {
         cl: params.float("cl"),
         cr: params.float("cr"),
@@ -204,27 +195,18 @@ pub fn commit(params: &ParamValues) -> Committed {
         .iter()
         .all(|margin| margin.is_finite());
     Committed {
-        correction: Correction {
+        correction: Params {
             rotation: params.float("rotation"),
             lensshift_v: params.float("lensshift_v"),
             lensshift_h: params.float("lensshift_h"),
             shear: params.float("shear"),
-            f_length_kb: if specific {
-                params.float("f_length") * params.float("crop_factor")
-            } else {
-                DEFAULT_F_LENGTH
-            },
-            orthocorr: if specific {
-                params.float("orthocorr")
-            } else {
-                0.0
-            },
-            aspect: if specific {
-                params.float("aspect")
-            } else {
-                1.0
-            },
-        },
+            specific: params.choice("mode") == SPECIFIC,
+            f_length: params.float("f_length"),
+            crop_factor: params.float("crop_factor"),
+            orthocorr: params.float("orthocorr"),
+            aspect: params.float("aspect"),
+        }
+        .correction(),
         margins: if finite { margins } else { Margins::FULL },
     }
 }

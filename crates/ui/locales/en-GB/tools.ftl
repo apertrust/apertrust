@@ -492,6 +492,72 @@ tool-temperature-picker-spot-promise = Set white balance to detected from area
 tool-temperature-cursor-spot = White balance picker
 tool-temperature-cursor-spot-how = Click a neutral area, or drag one
 
+## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
+## perspective, its labels and tooltips in British English. The margins, which no row
+## shows, and Straighten's and the structure cursors' words are Apertrust's.
+
+tool-ashift-title = Rotate and perspective
+    .search = rotate and perspective|rotation|keystone|distortion|crop|reframe
+tool-ashift-description = Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back.
+tool-ashift-enable = Turn { tool-ashift-title } on or off
+tool-ashift-control-rotation-label = Rotation
+tool-ashift-control-rotation-full = Rotation
+tool-ashift-control-rotation-promise = Rotate image.
+tool-ashift-cursor-straighten = Straighten
+tool-ashift-cursor-straighten-how = Drag along a line that should be level or upright.
+tool-ashift-control-cropmode-label = Automatic cropping
+tool-ashift-control-cropmode-full = Automatic cropping
+tool-ashift-control-cropmode-promise = Automatically crop to avoid black edges.
+tool-ashift-control-cropmode-option-off = Off
+tool-ashift-control-cropmode-option-largest_area = Largest area
+tool-ashift-control-cropmode-option-original_format = Original format
+tool-ashift-group-structure = Structure
+tool-ashift-cursor-vertical = Vertical
+tool-ashift-cursor-vertical-how = Drag each end onto an edge that should be upright.
+tool-ashift-cursor-horizontal = Horizontal
+tool-ashift-cursor-horizontal-how = Drag both lines onto edges that should be level.
+tool-ashift-cursor-rectangle = Rectangle
+tool-ashift-cursor-rectangle-how = Drag each corner onto a corner of a rectangle in the photo, such as a facade's.
+tool-ashift-action-auto-label = Auto
+tool-ashift-action-auto-full = Auto
+tool-ashift-action-auto-promise = Automatically analyse line structure in image. Ctrl+click for an additional edge enhancement, Shift+click for an additional detail enhancement, Ctrl+Shift+click for both.
+tool-ashift-collapsible-manual_perspective = Manual perspective
+tool-ashift-control-lensshift_v-label = Lens shift (vertical)
+tool-ashift-control-lensshift_v-full = Lens shift (vertical)
+tool-ashift-control-lensshift_v-promise = Apply lens shift correction in one direction.
+tool-ashift-control-lensshift_h-label = Lens shift (horizontal)
+tool-ashift-control-lensshift_h-full = Lens shift (horizontal)
+tool-ashift-control-lensshift_h-promise = Apply lens shift correction in one direction.
+tool-ashift-control-shear-label = Shear
+tool-ashift-control-shear-full = Shear
+tool-ashift-control-shear-promise = Shear the image along one diagonal.
+tool-ashift-control-mode-label = Lens model
+tool-ashift-control-mode-full = Lens model
+tool-ashift-control-mode-promise = Lens model of the perspective correction: generic or according to the focal length.
+tool-ashift-control-mode-option-generic = Generic
+tool-ashift-control-mode-option-specific = Specific
+tool-ashift-control-f_length-label = Focal length
+tool-ashift-control-f_length-full = Focal length
+tool-ashift-control-f_length-promise = Focal length of the lens, default value set from EXIF data if available.
+tool-ashift-control-crop_factor-label = Crop factor
+tool-ashift-control-crop_factor-full = Crop factor
+tool-ashift-control-crop_factor-promise = Crop factor of the camera sensor, default value set from EXIF data if available, manual setting is often required.
+tool-ashift-control-aspect-label = Aspect adjust
+tool-ashift-control-aspect-full = Aspect adjust
+tool-ashift-control-aspect-promise = Adjust aspect ratio of image by horizontal and vertical scaling.
+tool-ashift-control-cl-label = Left edge
+tool-ashift-control-cl-full = Crop's left edge
+tool-ashift-control-cl-promise = Where the crop's left edge lies, a share of the corrected photo's width. Automatic cropping sets it.
+tool-ashift-control-cr-label = Right edge
+tool-ashift-control-cr-full = Crop's right edge
+tool-ashift-control-cr-promise = Where the crop's right edge lies, a share of the corrected photo's width. Automatic cropping sets it.
+tool-ashift-control-ct-label = Top edge
+tool-ashift-control-ct-full = Crop's top edge
+tool-ashift-control-ct-promise = Where the crop's top edge lies, a share of the corrected photo's height. Automatic cropping sets it.
+tool-ashift-control-cb-label = Bottom edge
+tool-ashift-control-cb-full = Crop's bottom edge
+tool-ashift-control-cb-promise = Where the crop's bottom edge lies, a share of the corrected photo's height. Automatic cropping sets it.
+
 ## Orientation (docs/tools/orientation.md): darktable's orientation, its label, its
 ## buttons and its orientations by darktable's names in British English. darktable shows
 ## the stored orientation under its Transform label only as the photo itself.

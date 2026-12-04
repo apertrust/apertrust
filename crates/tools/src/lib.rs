@@ -76,7 +76,7 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// The built-in tools, in the order the session reports them and an edit saves them:
 /// Raw black/white point, Highlight reconstruction, Demosaic, AgX and Output colour
 /// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
-/// then White balance, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
+/// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
 /// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then RGB primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds; the order the Tools panel shows them in is the app's (decision 38).
@@ -89,6 +89,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::agx::Agx,
     &processing::output_colour_profile::OutputColourProfile,
     &processing::white_balance::WhiteBalance,
+    &processing::rotate_and_perspective::RotateAndPerspective,
     &processing::orientation::Orientation,
     &processing::exposure::Exposure,
     &processing::colour_calibration::ColourCalibration,

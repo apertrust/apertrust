@@ -622,3 +622,20 @@ impl ProcessingTool for LocalContrast {
         Vec::new()
     }
 }
+
+/// Rotate and perspective's state as the session reports it: on, the generic or the
+/// specific lens model.
+pub(crate) fn perspective(specific: bool) -> ToolState {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    let mut state = untouched(&RotateAndPerspective);
+    if specific {
+        set(
+            &mut state,
+            "mode",
+            ControlValue::Choice(1),
+            Some(Mark::Kept),
+        );
+    }
+    (state.enabled, state.off) = (true, false);
+    state
+}

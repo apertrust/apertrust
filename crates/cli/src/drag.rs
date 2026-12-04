@@ -28,11 +28,10 @@ use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{self, Instance, Pipeline, PlanError};
 use apertrust_plugin::{Kind, Operation, ParamValues, Value};
-use apertrust_tools::{ProcessingTool, check};
 
+use crate::OPERATIONS;
 use crate::beside::stats;
 use crate::preview::{gpu_times, rebuild};
-use crate::{OPERATIONS, TOOLS};
 
 /// One `--change`: what it moves, from FROM to TO.
 #[derive(Debug, Clone)]
@@ -42,9 +41,10 @@ pub(crate) struct Change {
     pub to: f32,
 }
 
-/// What a `--change` moves. Until a tool owns the parameter, a number parameter of an
-/// operation, set on the operation's instance, the operation joining the plan where the
-/// edit leaves it out, as a tool's first write adds it (decision 28).
+/// What a `--change` moves: a number parameter of an operation, set on the operation's
+/// instance as the golden harness's `--add` sets one, whatever tool owns it, the
+/// operation joining the plan where the edit leaves it out, as a tool's first write adds
+/// it (decision 28).
 #[derive(Clone, Copy)]
 pub(crate) enum Target {
     Param {
@@ -76,18 +76,14 @@ impl Change {
     }
 }
 
-/// `--change`'s value against the built-in operations and tools.
+/// `--change`'s value against the built-in operations.
 pub(crate) fn change(value: &str) -> Result<Change, String> {
-    parse(value, OPERATIONS, TOOLS)
+    parse(value, OPERATIONS)
 }
 
-/// `OPERATION.PARAM=FROM:TO`: a number parameter of one of `operations` that none of
-/// `tools` owns, and the two values its schema takes.
-pub(crate) fn parse(
-    value: &str,
-    operations: &[&'static dyn Operation],
-    tools: &[&dyn ProcessingTool],
-) -> Result<Change, String> {
+/// `OPERATION.PARAM=FROM:TO`: a number parameter of one of `operations`, and the two
+/// values its schema takes.
+pub(crate) fn parse(value: &str, operations: &[&'static dyn Operation]) -> Result<Change, String> {
     let (name, range) = value
         .split_once('=')
         .ok_or_else(|| format!("OPERATION.PARAM=FROM:TO, not '{value}'"))?;
@@ -101,12 +97,6 @@ pub(crate) fn parse(
         .ok_or_else(|| format!("{id} has no parameter {param}"))?;
     if !matches!(param.kind, Kind::Float { .. }) {
         return Err(format!("{name} is no number"));
-    }
-    if let Some(owner) = check::owner(tools, id, param.name) {
-        return Err(format!(
-            "{name} is the {} tool's: --change moves a parameter no tool owns",
-            owner.definition().tool.id
-        ));
     }
     let number = |text: &str| {
         let number = (text.trim().parse::<f32>().ok())

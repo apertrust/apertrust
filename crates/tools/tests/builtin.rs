@@ -181,6 +181,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "temperature",
             "preset group slider slider group slider slider slider",
         ),
+        (
+            "ashift",
+            "slider choice pickers group slider slider slider choice when slider slider slider",
+        ),
         ("flip", "buttons guides"),
         (
             "exposure",
@@ -496,7 +500,8 @@ fn every_fixed_parameter_is_one_its_tool_owns() {
 /// The switched tools (decision 32): those darktable leaves off on a new photo, no
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
 /// does not run; the Tone curve, darktable's rgbcurve, among them.
-const SWITCHED: [&str; 9] = [
+const SWITCHED: [&str; 10] = [
+    "ashift",
     "toneequal",
     "colorbalancergb",
     "colorequal",

@@ -31,6 +31,7 @@ pub mod orientation;
 pub mod output_colour_profile;
 pub mod raw_black_white_point;
 pub mod rgb_primaries;
+pub mod rotate_and_perspective;
 pub mod soften;
 pub mod tone_curve;
 pub mod tone_equalizer;

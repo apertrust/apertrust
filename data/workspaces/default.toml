@@ -88,7 +88,7 @@ adjust = [
     "primaries",
 ]
 detail = []
-geometry = ["flip"]
+geometry = ["ashift", "flip"]
 effects = ["vignette", "grain", "soften"]
 raw = ["rawprepare", "highlights", "demosaic", "colorin", "colorout"]
 history = ["history"]

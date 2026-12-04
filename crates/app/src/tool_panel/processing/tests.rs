@@ -19,8 +19,8 @@ use crate::mirror::pending::{Pending, control, control_mut};
 use crate::testing::actions::registry;
 use crate::testing::tool_panel::{
     GRAPH, LOCAL_CONTRAST, LocalContrast, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along,
-    camera_photo, on_photo, panel, report_availability, set, shape, toned, twin_views, untouched,
-    vignetting,
+    camera_photo, on_photo, panel, perspective, report_availability, set, shape, toned, twin_views,
+    untouched, vignetting,
 };
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
@@ -2747,4 +2747,138 @@ fn toe_power_s_warning_follows_a_pending_change() {
         harness.snapshot(format!("agx-settings-line-{theme}"));
         results.extend_harness(&mut harness);
     }
+}
+
+/// Rotate and perspective's section twice, as the Tools panel at its narrowest draws it:
+/// Manual perspective closed on the generic model, then open on the specific one, in
+/// `which` and `locale`.
+fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &str) {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    let states = [perspective(false), perspective(true)];
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, 560.0))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(which));
+            apertrust_ui::set_locale(ctx, locale);
+        })
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (i, state) in states.iter().enumerate() {
+                let open = i == 1;
+                let groups = |_: &str| open;
+                ui.push_id(i, |ui| {
+                    section(
+                        ui,
+                        registry(),
+                        &RotateAndPerspective,
+                        state,
+                        Head {
+                            open: true,
+                            ..Head::default()
+                        },
+                        &Panels::default(),
+                        &groups,
+                        true,
+                        None,
+                        &Pickers::NONE,
+                    )
+                });
+            }
+        });
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn rotate_and_perspective_in_the_dark_theme() {
+    photograph_perspective(
+        Builtin::Dark,
+        apertrust_ui::Locale::EnGb,
+        "rotate-and-perspective-dark",
+    );
+}
+
+#[test]
+fn rotate_and_perspective_in_the_light_theme() {
+    photograph_perspective(
+        Builtin::Light,
+        apertrust_ui::Locale::EnGb,
+        "rotate-and-perspective-light",
+    );
+}
+
+#[test]
+fn rotate_and_perspective_in_the_pseudo_locale() {
+    photograph_perspective(
+        Builtin::Dark,
+        apertrust_ui::Locale::Pseudo,
+        "rotate-and-perspective-pseudo",
+    );
+}
+
+/// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
+/// Structure line, then Manual perspective, closed at first, its lens model's rows only
+/// for the specific model. Straighten and the Structure line's Vertical, Horizontal,
+/// Rectangle and Auto are drawn disabled, each saying why, and a press on one sends
+/// nothing.
+#[test]
+fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    let mut harness = panel(&RotateAndPerspective, perspective(false));
+    harness.set_size(egui::vec2(400.0, 420.0));
+    harness.run();
+    let top = |harness: &Harness<'_, _>, role: Role, name: &str| {
+        harness.get_by_role_and_label(role, name).rect().top()
+    };
+    let rotation = top(&harness, Role::Slider, "Rotation");
+    let cropping = top(&harness, Role::ComboBox, "Automatic cropping");
+    let vertical = top(&harness, Role::Button, "Vertical");
+    assert!(rotation < cropping && cropping < vertical);
+    // Closed at first: no lens shift shows.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Lens shift (vertical)")
+            .is_none()
+    );
+    for name in ["Straighten", "Vertical", "Horizontal", "Rectangle", "Auto"] {
+        let item = harness.get_by_role_and_label(Role::Button, name);
+        assert!(item.accesskit_node().is_disabled(), "{name}");
+        let says = item.accesskit_node().description().unwrap_or_default();
+        assert!(
+            says.ends_with("Coming in a later version."),
+            "{name}: {says}"
+        );
+        harness.get_by_role_and_label(Role::Button, name).click();
+        harness.run();
+    }
+    assert!(
+        harness.state().changes.is_empty(),
+        "{:?}",
+        harness.state().changes
+    );
+    // Opened on the specific model, the group shows every row in order.
+    harness
+        .get_by_role_and_label(Role::Button, "Manual perspective")
+        .click();
+    harness.run();
+    harness.state_mut().state = perspective(true);
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    let tops: Vec<f32> = [
+        "Lens shift (vertical)",
+        "Lens shift (horizontal)",
+        "Shear",
+        "Focal length",
+        "Crop factor",
+        "Aspect adjust",
+    ]
+    .iter()
+    .map(|name| top(&harness, Role::Slider, name))
+    .collect();
+    assert!(tops.is_sorted(), "{tops:?}");
+    let model = top(&harness, Role::ComboBox, "Lens model");
+    assert!(tops[2] < model && model < tops[3]);
 }

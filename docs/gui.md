@@ -4845,7 +4845,7 @@ Over a section's header, its title, its empty space and a slot that is no button
   - **Built:** the Default workspace's tabs by editing stage, each list in editing order, Raw's in processing order; a test holds the file's lists as decision 38 records them, for the tools built, each tool in exactly one of its tabs, Scopes in the five it pins it in:
     - Adjust: White balance, Colour calibration, Exposure, AgX (the edit's tone mapper), the Tone equalizer, Haze removal, the Tone curve (RGB curve's place), Colour balance RGB and RGB primaries;
     - Detail: nothing yet, so it is drawn disabled;
-    - Geometry: Orientation;
+    - Geometry: Rotate and perspective and Orientation;
     - Effects: Vignetting, Grain and Soften;
     - Raw: Raw black/white point, Highlight reconstruction, Demosaic and Output colour profile;
     - Collections then Export in Photos, and in History its own History section ([history.md](history.md#in-the-app)).

@@ -56,13 +56,14 @@ pub struct Args {
     /// Exposure changes to time, or with --change the drag's steps before its release.
     #[arg(long, default_value_t = 30)]
     pub changes: u32,
-    /// Spike G1: in place of the exposure changes, time a drag of a number parameter no
-    /// tool owns, such as ashift.rotation=0.5:3, from FROM to TO in --changes steps and
-    /// the release at TO, as a slider sends them: each re-plans, takes the plan and
-    /// renders, timed to its frame with the re-plan apart and on the GPU. The drag starts
-    /// with each change at FROM, rendered untimed, an operation the edit leaves out
-    /// joining the plan at its defaults. Repeat to move several together; one whose FROM
-    /// is its TO holds the parameter there.
+    /// Spike G1: in place of the exposure changes, time a drag of an operation's number
+    /// parameter, such as ashift.rotation=0.5:3, from FROM to TO in --changes steps and
+    /// the release at TO, the steps a slider sends, though of the parameter, never a
+    /// tool's control, so no binding or follow write runs: each re-plans, takes the
+    /// plan and renders, timed to its frame with the re-plan apart and on the GPU. The
+    /// drag starts with each change at FROM, rendered untimed, an operation the edit
+    /// leaves out joining the plan at its defaults. Repeat to move several together; one
+    /// whose FROM is its TO holds the parameter there.
     #[arg(
         long = "change",
         value_name = "OPERATION.PARAM=FROM:TO",

@@ -352,6 +352,7 @@ unit-degrees = °
 unit-kelvin = K
 unit-pixels = px
 unit-iso = ISO
+unit-millimetres = мм
 unit-mib = МіБ
 unit-gb = ГБ
 
@@ -364,6 +365,7 @@ unit-degrees-value = { $value }°
 unit-kelvin-value = { $value } K
 unit-pixels-value = { $value } px
 unit-iso-value = { $value } ISO
+unit-millimetres-value = { $value } мм
 
 ## Смуга інструментів
 

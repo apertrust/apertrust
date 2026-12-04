@@ -62,6 +62,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("agx", "advanced_curve_parameters"),
             ("agx", "look"),
             ("agx", "show_curve"),
+            ("ashift", "manual_perspective"),
             ("channelmixerrgb", "area_colour_mapping"),
             ("channelmixerrgb", "colour_checker"),
             ("colorequal", "options"),

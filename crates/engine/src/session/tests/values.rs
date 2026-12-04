@@ -971,3 +971,38 @@ fn a_tool_whose_binding_fails_is_left_out_and_the_rest_renders() {
     assert!(frame(&again.gpu, &events) == direct(&again.gpu, &[], &[exposure]));
     remove(&path);
 }
+
+/// A photo whose saved edit holds Rotate and perspective's rotation opens with the
+/// geometry's extent: the warp's output, larger than the photo, as the plan gives it,
+/// never the photo's own size.
+#[test]
+fn a_rotated_photo_opens_with_its_geometry_s_extent() {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
+    let path = scratch("rotated-extent");
+    let mut edit = Edit::default();
+    let image = testing::image();
+    edit.set_control(
+        &RotateAndPerspective,
+        "rotation",
+        ControlValue::Number(2.0),
+        &image,
+    )
+    .unwrap();
+    let xml = sidecar::to_xml(&edit, OPERATIONS, ROTATING, BUILD);
+    std::fs::write(sidecar::path_for(&path), xml).unwrap();
+    let mut driven = Driven::new(ROTATING);
+    let mut events = driven.open(&path);
+    events.extend(driven.settle());
+    let extent = values(&events).extent;
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let photo = [open.image.width, open.image.height];
+    let instances = edit::instances(&open.edit, OPERATIONS, ROTATING, &open.image).instances;
+    let rotated = crate::pipeline::extent(&instances, &open.image).unwrap();
+    assert_eq!(extent, rotated);
+    assert!(
+        extent[0] > photo[0] && extent[1] > photo[1],
+        "{extent:?} of {photo:?}"
+    );
+    remove(&path);
+}

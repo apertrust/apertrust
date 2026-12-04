@@ -89,16 +89,19 @@ pub enum Unit {
     Pixels,
     /// A film's speed, as darktable's grain shows its coarseness.
     Iso,
+    /// A lens's focal length, as darktable's rotate and perspective shows it.
+    Millimetres,
 }
 
 impl Unit {
-    pub const ALL: [Unit; 6] = [
+    pub const ALL: [Unit; 7] = [
         Unit::Ev,
         Unit::Percent,
         Unit::Degrees,
         Unit::Kelvin,
         Unit::Pixels,
         Unit::Iso,
+        Unit::Millimetres,
     ];
 
     pub fn id(self) -> &'static str {
@@ -109,6 +112,7 @@ impl Unit {
             Unit::Kelvin => "kelvin",
             Unit::Pixels => "pixels",
             Unit::Iso => "iso",
+            Unit::Millimetres => "millimetres",
         }
     }
 }

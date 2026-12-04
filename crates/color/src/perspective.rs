@@ -37,9 +37,11 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 
 mod crop;
 mod nelder_mead;
+mod params;
 
 pub use crop::{Fit, Margins, crop};
 pub use nelder_mead::simplex;
+pub use params::{DEFAULT_F_LENGTH, MODES, Params, photo_lens};
 
 /// A 3 × 3 matrix by rows, as darktable's `float[3][3]`.
 pub type Matrix<T> = [[T; 3]; 3];

@@ -82,7 +82,7 @@ What changes the frame and corrects the lens: where the pixels land.
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Crop | crop | `crop`, camera RGB 24.5 | Background only | Planned (Phase 3) | — |
-| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Planned (Phase 2), switched; specified, its structure cursors and Auto the 0.2 follow-up | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
+| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Built, switched: its page, its sliders and choices and the automatic crop's follow writes; Show on photo, the crop area and Straighten to come (#523, #524), its structure cursors and Auto the 0.2 follow-up, drawn disabled | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page; runs on every photo at auto, the photo's own orientation; its guides and presets to come | [page](orientation.md), [port](../ports/flip.md) |
 | Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
 | Chromatic aberrations | chromatic aberrations | `cacorrectrgb`, camera RGB 13.5 | Background only | Planned (Phase 3) | — |
@@ -232,7 +232,7 @@ Off, it renders as the default pipeline without its operations, with any values 
 
 ### Fixed parameters
 
-A parameter with no editing meaning and no darktable widget is fixed at darktable's value, owned by its tool with no control ([Owners by operation](#owners-by-operation)). `--param` and `Command::Set` refuse it (`EditError::Fixed`).
+A parameter with no editing meaning and no darktable widget is fixed at darktable's value, owned by its tool with no control ([Owners by operation](#owners-by-operation)). `--param` and `Command::Set` refuse it: `EditError::Fixed` for an operation an unedited photo runs, `EditError::Optional` for one it does not, as Rotate and perspective's `orthocorr`, refused as every parameter of such an operation is.
 
 **Edits** store each tool's values with its version. Operation parameters are derived from them by the bindings, and old edits keep their look through versioned migrations (decisions 4, 28 and 43).
 
@@ -255,7 +255,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | temperature | raw 3 | White balance | — (`various` not ported, which Settings writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
-| ashift | camera RGB 15 | Rotate and perspective, specified | `orthocorr`, at 100, its widget never shown (rule 12) |
+| ashift | camera RGB 15 | Rotate and perspective | `orthocorr`, at 100, its widget never shown (rule 12) |
 | flip | camera RGB 16 | Orientation | — |
 | exposure | camera RGB 21 | Exposure | — |
 | toneequal | camera RGB 24.0 | Tone equalizer | — |
