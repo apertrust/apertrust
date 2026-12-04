@@ -37,13 +37,15 @@ impl App {
     /// active cell and the selected ones marked; a click or Enter opens one, Ctrl and
     /// Shift-click select ([`selection::browse`]). Always there, empty with no folder
     /// (`docs/gui.md`, The Browser), and holding the photos open alone, just them, the
-    /// active one's cell active. Each cell draws its thumbnail once it has come, and those
-    /// in sight without one are asked for (`thumbnails.rs`), a photo alone's from its own
-    /// file, nothing of its folder read. A cell's right-click, or its menu keys, opens its
-    /// photo's menu, the photo made active first unless it is already
-    /// ([`App::thumbnail_menu`]); a right-click on its empty space, or the menu keys with
-    /// no cell focused, opens its own ([`browser_menu`]). Returns the action a choice in
-    /// the browser bar's menus, its Labels, the cell's menu or the Browser's own runs.
+    /// active one's cell active. In Touch mode an open folder's browser bar holds Select
+    /// mode's toggle, and while it is on a tap or a slide selects (decision 94). Each cell
+    /// draws its thumbnail once it has come, and those in sight without one are asked for
+    /// (`thumbnails.rs`), a photo alone's from its own file, nothing of its folder read. A
+    /// cell's right-click, or its menu keys, opens its photo's menu, the photo made active
+    /// first unless it is already ([`App::thumbnail_menu`]); a right-click on its empty
+    /// space, or the menu keys with no cell focused, opens its own ([`browser_menu`]).
+    /// Returns the action a choice in the browser bar's menus, its Labels, the cell's menu
+    /// or the Browser's own runs.
     pub(crate) fn browser(&mut self, ui: &mut egui::Ui, lines: usize) -> Option<ActionId> {
         self.thumbnails.sync(ui.ctx(), &self.mirror.folder);
         let browser = self.shell.browser;
@@ -52,7 +54,8 @@ impl App {
         // shorter side must cover the square.
         let side = browser.thumbnails.side() * if browser.square_thumbnails { 1.5 } else { 1.0 };
         let size = thumbnails::size_for(side, ui.pixels_per_point());
-        let (picked, asked, bar, menu, space, rated) = {
+        let selecting = self.selecting();
+        let (picked, asked, bar, menu, space, rated, select_mode) = {
             let mirror = &self.mirror;
             let textures = &self.thumbnails;
             let listing = match &mirror.folder.folder {
@@ -82,6 +85,10 @@ impl App {
                 .square(browser.square_thumbnails)
                 // Photos opened alone are no collection the session selects in.
                 .several(listing.is_some());
+            if listing.is_some() {
+                // Select mode is offered where several photos can be selected.
+                panel = panel.select_mode(selecting);
+            }
             let (selected, total) = browser_count(mirror);
             panel = panel.count(selected, total);
             if let Some(says) = &says {
@@ -109,8 +116,12 @@ impl App {
             });
             let shown = order.get(output.shown).unwrap_or_default();
             let asked = (self.thumbnails_asked).command(&mirror.folder, shown, size);
-            (picked, asked, output.bar, menu, output.space_menu, rated)
+            let (bar, space) = (output.bar, output.space_menu);
+            (picked, asked, bar, menu, space, rated, output.select_mode)
         };
+        if let Some(on) = select_mode {
+            self.shell.set_select_mode(on);
+        }
         if let Some((i, Some(photo), action, own, in_selection)) = rated {
             let cell = rating::Cell {
                 action,

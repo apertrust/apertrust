@@ -861,6 +861,10 @@ browser-photo-count =
         [many] { $total } zdjęć
        *[other] { $total } zdjęcia
     }
+browser-select = Zaznacz
+batch-bar = Pasek działań na zaznaczonych
+batch-bar-count = Zaznaczono: { $selected }
+batch-bar-done = Gotowe
 
 ## Co jest otwarte, według rodzaju
 

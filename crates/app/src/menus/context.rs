@@ -102,6 +102,10 @@ pub enum Target {
     /// A thumbnail's photo, which its menu selects as it opens: the selection, the active
     /// photo alone until several can be selected.
     Selection,
+    /// The selection, from the batch bar in Select mode (decision 94): a thumbnail's menu's
+    /// items as for several photos, however many are selected, each that cannot run drawn
+    /// disabled rather than hidden, so the bar keeps its buttons ([`batch`]).
+    Batch,
     /// The tool or utility whose ⋯ it is, by its id: only its own items join the menu.
     Tool(&'static str),
     /// The app itself, as the surround's items set its background and the Browser's its
@@ -460,7 +464,16 @@ pub(super) fn built(
         };
         return popup::Request::pull_down(anchor, name(place, target, tr), entries);
     };
-    let several = *target == Target::Selection && state.photos > 1;
+    let several = match target {
+        Target::Selection => state.photos > 1,
+        Target::Batch => true,
+        Target::Photo { .. }
+        | Target::Tool(_)
+        | Target::App
+        | Target::Step { .. }
+        | Target::Job(_)
+        | Target::Toolbar { .. } => false,
+    };
     let options = open == apertrust_tools::Place::Options;
     let item = |id: &String| {
         let id = chosen(bound.registry, id).filter(|id| !(several && ONE_PHOTO.contains(id)))?;
@@ -497,11 +510,22 @@ pub(super) fn built(
         last = Some(section);
         entries.push(entry);
     }
-    if let apertrust_tools::Place::Photo | apertrust_tools::Place::Thumbnail = open {
+    if *target == Target::Batch {
+        entries = keyless(entries);
+    } else if let apertrust_tools::Place::Photo | apertrust_tools::Place::Thumbnail = open {
         // A photo open for viewing only never takes what waits for it to go live.
         entries = pared(entries, state.waiting && !state.view_only);
     }
     popup::Request::pull_down(anchor, name(place, target, tr), entries)
+}
+
+/// The batch bar's entries in Select mode (decision 94; `docs/gui.md`, Touch mode's
+/// layout): a thumbnail's menu as it is for several photos selected, the same items for the
+/// same selection, Reset left out ([`ONE_PHOTO`]), each that cannot run drawn disabled with
+/// no keys ([`Target::Batch`]).
+pub(crate) fn batch(ctx: &egui::Context, bound: Bound<'_>, state: &State) -> Vec<popup::Entry> {
+    let place = Place::Open(apertrust_tools::Place::Thumbnail);
+    context(ctx, place, &Target::Batch, bound, state, Rect::NOTHING).entries
 }
 
 /// The Browser's own menu, on its empty space (decision 91): Select All and Select None,

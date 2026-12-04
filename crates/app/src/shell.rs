@@ -32,6 +32,7 @@ mod menus;
 mod panels;
 mod recents;
 mod scopes;
+mod select_mode;
 mod settings;
 mod state;
 mod tasks;

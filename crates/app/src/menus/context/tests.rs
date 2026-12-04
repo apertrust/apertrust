@@ -654,6 +654,65 @@ fn the_photo_s_and_a_thumbnail_s_menus_hold_reset_export_and_background_in_order
     assert_eq!(words(&menu), [&rating[..], &rest[..]].concat());
 }
 
+/// Decision 94: the batch bar holds a thumbnail's items as for several photos, Reset left
+/// out with one selected, and an item that cannot run drawn disabled where the menu hides
+/// it, so the bar's buttons stay put.
+#[test]
+fn the_batch_bar_holds_a_thumbnail_s_items_for_several_photos_disabled_where_they_cannot_run() {
+    let ctx = egui::Context::default();
+    ctx.set_os(OperatingSystem::Nix);
+    apertrust_ui::set_locale(&ctx, Locale::EnGb);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
+    // Each entry's words and whether it can run, a submenu's while any of its items can.
+    let shown = |state: &State| -> Vec<(String, bool)> {
+        let line = |entry: &popup::Entry| match entry {
+            popup::Entry::Item(item) => (item.text.clone(), item.enabled),
+            popup::Entry::Submenu(submenu) => {
+                let runs = submenu.entries.iter().any(|entry| match entry {
+                    popup::Entry::Item(item) => item.enabled,
+                    _ => false,
+                });
+                (format!("{} ▸", submenu.text), runs)
+            }
+            popup::Entry::Heading(text) => (text.clone(), false),
+            popup::Entry::Separator => ("-".into(), true),
+        };
+        batch(&ctx, bound(&keymap), state)
+            .iter()
+            .map(line)
+            .collect()
+    };
+    let entry = |words: &str, runs: bool| (words.to_owned(), runs);
+    let one = State {
+        photos: 1,
+        exported: 1,
+        ..everything()
+    };
+    assert_eq!(
+        shown(&one),
+        [
+            entry("Rating ▸", true),
+            entry("Colour Label ▸", true),
+            entry("-", true),
+            entry("Export…", true)
+        ]
+    );
+    // No rating to change: its submenus stay, resting.
+    let unrated = State {
+        rating: None,
+        ..one
+    };
+    assert_eq!(
+        shown(&unrated),
+        [
+            entry("Rating ▸", false),
+            entry("Colour Label ▸", false),
+            entry("-", true),
+            entry("Export…", true)
+        ]
+    );
+}
+
 /// The photo's Background ▸ is View › Background's items, in its order, so the two
 /// never differ.
 #[test]

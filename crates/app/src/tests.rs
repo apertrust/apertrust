@@ -110,6 +110,7 @@ mod quitting;
 mod reveals;
 mod scopes_section;
 mod second_start;
+mod select_mode;
 mod settings_kept;
 mod start_window;
 mod switching;

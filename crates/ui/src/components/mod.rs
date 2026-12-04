@@ -31,6 +31,7 @@
 mod about;
 mod action_row;
 mod alert;
+mod batch_bar;
 mod browser;
 mod browser_edge;
 mod button;
@@ -86,6 +87,7 @@ mod wheel;
 pub use about::{About, Place};
 pub use action_row::ActionRow;
 pub use alert::{AlertBody, AlertResponse, ButtonOrder};
+pub use batch_bar::{BatchBar, BatchBarOutput};
 pub use browser::{
     BarOption, Browser, BrowserAction, BrowserBarAction, BrowserOutput, BrowserPosition, CellMenu,
     Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize, browser_height, browser_lines,

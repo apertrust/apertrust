@@ -132,9 +132,11 @@ impl Shell {
     }
 
     /// Makes `mode` the interface's, `interface.mode`, and the one the components of
-    /// `ctx`'s window ask (decision 94): as Settings or View › Touch Mode sets it.
+    /// `ctx`'s window ask (decision 94): as Settings or View › Touch Mode sets it. Select
+    /// mode, Touch mode's, ends with it.
     pub(crate) fn set_mode(&mut self, mode: Mode, ctx: &egui::Context) {
         self.mode = mode;
+        self.select_mode &= mode == Mode::Touch;
         apertrust_ui::set_mode(ctx, mode);
     }
 }

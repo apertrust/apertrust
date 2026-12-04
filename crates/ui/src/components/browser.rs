@@ -51,6 +51,12 @@
 //! and counts them. A cell's height counts its caption while labels show, and so do the
 //! panel's rows; what the user did on a caption's first line is reported with its photo
 //! ([`BrowserOutput::cell`]).
+//!
+//! In Touch mode, where the caller offers it ([`Browser::select_mode`]), the browser bar
+//! holds Select mode's toggle after Sort (decision 94). While Select mode is on, a tap on a
+//! photo's picture adds it to the selection or takes it out, a slide from one photo across
+//! others selects the run ([`BrowserAction::Slide`]), and a tap on the empty space selects
+//! nothing less; a slide that starts between the cells scrolls them, as ever.
 
 use std::ops::Range;
 
@@ -68,7 +74,7 @@ use super::{
 };
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
-use crate::{Icon, theme, tr, translator};
+use crate::{Icon, Mode, mode, theme, tr, translator};
 
 /// One photo in the panel.
 #[derive(Clone, Copy, Debug)]
@@ -224,6 +230,8 @@ pub struct BrowserOutput {
     /// The Browser's own menu asked for this frame, on its empty space or from the keys
     /// with no cell focused (decision 91).
     pub space_menu: Option<SpaceMenu>,
+    /// Select mode asked on or off this frame by its toggle on the browser bar (decision 94).
+    pub select_mode: Option<bool>,
 }
 
 /// A photo's menu asked for on its cell: by a right-click or the Mac's Control-click, at
@@ -265,6 +273,11 @@ pub enum BrowserAction {
     ToggleSelected(usize),
     /// Select nothing, no photo active: a click with no modifier on the panel's empty space.
     ClearSelection,
+    /// Add the photos from `from` to `to`, either way round, to the selection: a slide in
+    /// Select mode from `from`'s picture, the finger now over `to`, another photo's
+    /// (decision 94). Sent each frame of the slide, so those selected already are passed
+    /// over.
+    Slide { from: usize, to: usize },
 }
 
 /// What was chosen in the browser bar's menus. Each is an action of the app's registry,
@@ -385,6 +398,8 @@ pub struct Browser<'a, F: Fn(usize) -> Thumb<'a>> {
     several: bool,
     /// The photos selected and those shown, which the browser bar counts.
     tally: Option<(usize, usize)>,
+    /// Whether Select mode is on, where its toggle is offered.
+    select: Option<bool>,
 }
 
 /// The space round the cells inside the strip, for their outlines and focus rings: before
@@ -419,6 +434,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             square: false,
             several: true,
             tally: None,
+            select: None,
         }
     }
 
@@ -490,6 +506,19 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         self
     }
 
+    /// Offers Select mode's toggle on the browser bar, after Sort, `on` while Select mode is
+    /// on (decision 94; `docs/gui.md`, Touch mode's layout): drawn, and Select mode's taps
+    /// and slides taken, in Touch mode alone. Not offered by default.
+    pub fn select_mode(mut self, on: bool) -> Self {
+        self.select = Some(on);
+        self
+    }
+
+    /// Whether Select mode is on in this mode: offered, on, and in Touch mode.
+    fn selecting(&self, ctx: &egui::Context) -> bool {
+        self.select == Some(true) && mode(ctx) == Mode::Touch
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "the Browser's drawing and its input, in the order egui needs them"
@@ -497,6 +526,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     pub fn show(self, ui: &mut Ui) -> BrowserOutput {
         let t = theme(ui.ctx());
         let column = self.position.is_column();
+        let selecting = self.selecting(ui.ctx());
         let height = if column {
             ui.available_height()
         } else {
@@ -556,9 +586,9 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             )
         };
         // The panel's empty space, under the cells, outside the browser bar, all of it with
-        // no photos: a plain click there selects nothing, and a right-click asks for the
-        // Browser's own menu. Inside the strip too, over the drag that scrolls it on a
-        // touch screen.
+        // no photos: a plain click there selects nothing, but in Select mode, and a
+        // right-click asks for the Browser's own menu. Inside the strip too, over the drag
+        // that scrolls it on a touch screen.
         let background = list.with("background");
         let around = if column {
             area
@@ -566,7 +596,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             Rect::from_min_max(pos2(header.right(), inner.top()), inner.max)
         };
         let (cleared, at) = space(ui, around, background);
-        let mut action = cleared.then_some(BrowserAction::ClearSelection);
+        let mut action = (cleared && !selecting).then_some(BrowserAction::ClearSelection);
         // A screen reader's ShowContextMenu on the list asks for it too.
         let read = menu_asked(ui.ctx(), &response).then_some(around.center());
         let mut space_menu = at.or(read).map(|at| SpaceMenu { at, opener: None });
@@ -574,11 +604,12 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             if let Some(message) = self.empty {
                 empty(ui, area, message, self.hint);
             }
-            let (bar, keyed) = self.bar(ui, header, bar_id);
+            let (bar, keyed, select_mode) = self.bar(ui, header, bar_id);
             return BrowserOutput {
                 action,
                 bar,
                 space_menu: space_menu.or(keyed),
+                select_mode,
                 ..BrowserOutput::default()
             };
         }
@@ -610,6 +641,8 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let mut cell_action = None;
         let mut menu = None;
         let mut moved = None;
+        // The photo a slide in Select mode started on, while it goes on.
+        let mut sliding = None;
         let mut shown = 0..0;
         // The cells are the list's children for screen readers, not the window's.
         let build = egui::UiBuilder::new()
@@ -637,7 +670,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                         // The part of the strip in sight, where its clip may reach past it.
                         let seen = viewport.translate(origin.to_vec2());
                         let (cleared, at) = space(ui, seen, background.with("strip"));
-                        if cleared {
+                        if cleared && !selecting {
                             action = Some(BrowserAction::ClearSelection);
                         }
                         if let Some(at) = at {
@@ -666,6 +699,14 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                             // Before the cell takes its Space as a click.
                             if ui.is_enabled() && ui.memory(|m| m.has_focus(id)) && toggled(ui) {
                                 action = Some(BrowserAction::ToggleSelected(i));
+                            }
+                            // In Select mode a slide from the cell selects, under the cell so
+                            // that a tap is still the cell's click, and over the strip's
+                            // drag, which still scrolls from between the cells.
+                            if selecting
+                                && ui.interact(rect, id.with("slide"), Sense::drag()).dragged()
+                            {
+                                sliding = Some(i);
                             }
                             let cell = GridCell::new(thumb.name)
                                 .side(self.size.side())
@@ -703,12 +744,14 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                                     cell: id,
                                 });
                             }
-                            if cell.empty && !clicked && plain(ui) {
+                            if cell.empty && !clicked && plain(ui) && !selecting {
                                 action = Some(BrowserAction::ClearSelection);
                             }
                             if picked && !clicked {
                                 let modifiers = ui.input(|input| input.modifiers);
-                                action = Some(if modifiers.shift {
+                                action = Some(if selecting {
+                                    BrowserAction::ToggleSelected(i)
+                                } else if modifiers.shift {
                                     BrowserAction::SelectRange(i)
                                 } else if modifiers.command {
                                     BrowserAction::ToggleSelected(i)
@@ -728,11 +771,25 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                             ui.scroll_to_rect(rect.expand2(room), Some(Align::Center));
                             ui.ctx().request_repaint();
                         }
+                        // A slide reaches the photo under the finger, none between the cells.
+                        let under = ui.input(|input| input.pointer.interact_pos());
+                        let reached = under.and_then(|at| {
+                            visible
+                                .clone()
+                                .find(|&j| cells.rect(origin, j).contains(at))
+                        });
+                        // Only once the finger is over another photo, so a tap stays a tap:
+                        // a drag-only target's drag starts as it is pressed.
+                        if let (Some(from), Some(to)) = (sliding, reached)
+                            && from != to
+                        {
+                            action = Some(BrowserAction::Slide { from, to });
+                        }
                     })
                 });
         });
         // After the cells, so Tab reaches them first, then the browser bar's buttons.
-        let (bar, keyed) = self.bar(ui, header, bar_id);
+        let (bar, keyed, select_mode) = self.bar(ui, header, bar_id);
         BrowserOutput {
             action,
             bar,
@@ -740,23 +797,26 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             cell: cell_action,
             menu,
             space_menu: space_menu.or(keyed),
+            select_mode,
         }
     }
 
     /// The browser bar in `header`, its toolbar's id `id`: Sort and Zoom, drawn disabled
-    /// with no photos, the count between them where the caller gives it, and its options
+    /// with no photos, Select mode's toggle after Sort in Touch mode where the caller offers
+    /// it, the count between them where the caller gives it, and its options
     /// menu, Show Labels and Position, on a right-click anywhere on it. At a side it is a
     /// row across the panel's top, the viewer bar's separator under it, so the two bars'
     /// lines meet, Sort at its left end and Zoom at its right; at the bottom a column at the panel's left end, the same separator
     /// between it and the cells, Sort at its top and Zoom at its bottom. Returns what was
-    /// chosen in their menus, and the Browser's own menu where Sort's or Zoom's menu keys
-    /// asked for it, neither having a context menu of its own.
+    /// chosen in their menus, the Browser's own menu where Sort's or Zoom's menu keys
+    /// asked for it, neither having a context menu of its own, and Select mode asked on or
+    /// off by its toggle.
     fn bar(
         &self,
         ui: &mut Ui,
         header: Rect,
         id: Id,
-    ) -> (Option<BrowserBarAction>, Option<SpaceMenu>) {
+    ) -> (Option<BrowserBarAction>, Option<SpaceMenu>, Option<bool>) {
         let t = theme(ui.ctx());
         let ctx = ui.ctx().clone();
         let stacked = !self.position.is_column();
@@ -841,6 +901,18 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 &text("grid-sort-value"),
                 &BrowserBarAction::ALL[..6],
             );
+            // Select mode's toggle after Sort, in Touch mode alone.
+            let select = self.select.filter(|_| mode(&ctx) == Mode::Touch);
+            let select_mode = select.and_then(|on| {
+                let name = tr(&ctx, "browser-select");
+                let button = IconButton::new(Icon::Check, &name)
+                    .toggled(on)
+                    .enabled(enabled)
+                    .size(t.sizes.bar_button)
+                    .icon_size(t.sizes.icon_large)
+                    .show(ui);
+                button.clicked().then_some(!on)
+            });
             // Zoom at the bar's far end: the column's bottom, the row's right.
             let room = if stacked {
                 ui.available_height()
@@ -878,7 +950,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 &BrowserBarAction::ALL[6..10],
             );
             let chosen = sorted.0.or(zoomed.0);
-            (chosen.or(options), sorted.1.or(zoomed.1))
+            (chosen.or(options), sorted.1.or(zoomed.1), select_mode)
         }
     }
 
@@ -1069,18 +1141,43 @@ fn empty(ui: &Ui, area: Rect, message: &str, hint: Option<&str>) {
 
 /// The Browser's height with `lines` rows of thumbnails of `size`, their captions counted
 /// while `labels` show: the separator, the cells with the same room for their rings above
-/// and below, and the scroll bar's lane. The browser bar, a column at its left end, fits
-/// beside the cells of one Small row.
+/// and below, and the scroll bar's lane; at least the browser bar's column at its left end
+/// (`bar_column`), which in Standard fits beside the cells of one Small row.
 pub fn browser_height(ctx: &egui::Context, size: ThumbnailSize, labels: bool, lines: usize) -> f32 {
     let t = theme(ctx);
-    t.shape.separator_width + lines_across(size.cell(labels).y, lines.max(1)) + SCROLL_BAR
+    let cells =
+        t.shape.separator_width + lines_across(size.cell(labels).y, lines.max(1)) + SCROLL_BAR;
+    cells.max(bar_column(ctx))
+}
+
+/// The height the browser bar needs as a column at the Browser's left end: the separator,
+/// and its buttons stacked with the room round them, Sort and Zoom, and in Touch mode
+/// Select mode's toggle between them (decision 94).
+fn bar_column(ctx: &egui::Context) -> f32 {
+    let t = theme(ctx);
+    let buttons = if mode(ctx) == Mode::Touch { 3.0 } else { 2.0 };
+    let between = (buttons - 1.0) * t.spacing.xs;
+    t.shape.separator_width + buttons * t.sizes.bar_button + between + 2.0 * t.spacing.xs
 }
 
 /// The Browser's width at a side with `lines` columns of thumbnails of `size`: the
 /// separator, the cells with the same room for their rings either side, and the scroll
-/// bar's lane.
+/// bar's lane; at least the browser bar's row across its top (`bar_row`), which in Touch
+/// mode is wider than one column of Small or Medium cells.
 pub fn browser_width(ctx: &egui::Context, size: ThumbnailSize, lines: usize) -> f32 {
-    theme(ctx).shape.separator_width + lines_across(size.side(), lines.max(1)) + SCROLL_BAR
+    let cells =
+        theme(ctx).shape.separator_width + lines_across(size.side(), lines.max(1)) + SCROLL_BAR;
+    cells.max(bar_row(ctx))
+}
+
+/// The width the browser bar needs as a row across the Browser's top: the separator, and
+/// its buttons side by side with the room either end, Sort and Zoom, and in Touch mode
+/// Select mode's toggle between them (decision 94).
+fn bar_row(ctx: &egui::Context) -> f32 {
+    let t = theme(ctx);
+    let buttons = if mode(ctx) == Mode::Touch { 3.0 } else { 2.0 };
+    let between = (buttons - 1.0) * t.spacing.xxs;
+    t.shape.separator_width + buttons * t.sizes.bar_button + between + 2.0 * t.spacing.m
 }
 
 /// How thick the Browser is at `position` with `lines` lines of thumbnails of `size`,
