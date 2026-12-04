@@ -709,7 +709,7 @@ pub enum PlanError {
     Empty {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
-        desc: ImageDesc,
+        desc: Box<ImageDesc>,
     },
     #[error("a tile cannot start from a {0:?} image")]
     TileInput(Format),
@@ -726,7 +726,7 @@ pub enum PlanError {
     TileRegion {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
-        desc: ImageDesc,
+        desc: Box<ImageDesc>,
         region: [u32; 4],
     },
     #[error("{operation}: {what}")]
@@ -749,7 +749,7 @@ pub enum PlanError {
         operation: Id,
         /// Whether `desc` is what it made, or what it was given.
         made: bool,
-        desc: ImageDesc,
+        desc: Box<ImageDesc>,
         region: [u32; 4],
     },
     #[error(

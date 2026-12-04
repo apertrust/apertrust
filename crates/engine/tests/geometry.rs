@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Geometry (decision 16), with two operations of the tests' own that move pixels: a
-//! window, which crops as crop will and, a translation, runs no pass, and a quarter
-//! turn with a kernel of its own. The planner works regions backward through them,
+//! Geometry (decision 16), with three operations of the tests' own that move pixels: a
+//! window, which crops as crop will and, a translation, runs no pass, a quarter turn
+//! with a kernel of its own, and a small rotation, a warp that samples its input inside
+//! the bounds it is told (decision 25). The planner works regions backward through them,
 //! refusing what it cannot place, and on a GPU adapter, hardware or software, an export
 //! through them gives their maps' CPU restatement, a tiled export the untiled one bit for
 //! bit, and the viewport the export downscaled. A plan with no geometry is planned as
@@ -26,6 +27,7 @@
 mod common;
 
 use std::fmt::Write as _;
+use std::sync::Mutex;
 
 use apertrust_engine::compute::GpuImage;
 use apertrust_engine::edit::{self, Edit};
@@ -1725,5 +1727,624 @@ fn a_plan_at_a_size_without_haze_removal_is_planned_as_before() {
             .map(|op| (op.key, op.whole_image.map(|whole| whole.key)))
             .collect();
         assert_eq!(keys, keys_before_geometry(plan), "{name}'s keys");
+    }
+}
+
+static ROTATION_MANIFEST: Manifest = manifest("rotation", 15.0);
+
+/// A small rotation about the centre by `angle` radians, at rotate and perspective's
+/// place, camera RGB 15, beside orientation's: a warp, whose kernel computes each output
+/// pixel from its absolute position and reads its input only inside the bounds it is told
+/// (decision 25). Its extent is the turned image's box, so its corners lie outside the
+/// input.
+#[derive(Clone, Copy)]
+struct Rotation {
+    angle: f32,
+    /// Whether its tile's region is clipped to the bounds, as a geometry's must be.
+    clips: bool,
+}
+
+const ROTATION: Rotation = Rotation {
+    angle: 0.05,
+    clips: true,
+};
+
+/// The middle of an image of `size`.
+fn centre(size: [u32; 2]) -> [f32; 2] {
+    size.map(|side| side as f32 * 0.5)
+}
+
+impl Rotation {
+    /// Where `point` of its output at the pipe's scale `scale` comes from in its input at
+    /// that scale, for an input of `input` at full resolution, as its kernel computes it,
+    /// in the same order.
+    fn source(&self, input: [u32; 2], scale: f32, [x, y]: [f32; 2]) -> [f32; 2] {
+        let (sin, cos) = self.angle.sin_cos();
+        let ([out_x, out_y], [in_x, in_y]) = (centre(self.extent(input)), centre(input));
+        let (dx, dy) = (x / scale - out_x, y / scale - out_y);
+        [
+            (cos * dx + sin * dy + in_x) * scale,
+            (cos * dy - sin * dx + in_y) * scale,
+        ]
+    }
+
+    /// The pixels of its input stage at the pipe's scale its kernel reads for output
+    /// pixel `pixel`: the four from the one its position lies in, across and down, each
+    /// mirrored at `bounds`; none where the position lies outside them.
+    fn taps(&self, input: &Extent, bounds: [u32; 4], [x, y]: [u32; 2]) -> Vec<[u32; 2]> {
+        let position = [x as f32 + 0.5, y as f32 + 0.5];
+        let [px, py] = self.source(input.full, input.scale, position);
+        let [bx, by, bw, bh] = bounds.map(i64::from);
+        let (ix, iy) = (px.floor() as i64 - bx, py.floor() as i64 - by);
+        if ix < 0 || iy < 0 || ix >= bw || iy >= bh {
+            return Vec::new();
+        }
+        let mirrored = |i: i64, n: i64| match i {
+            _ if i < 0 => -i,
+            _ if i > n - 1 => 2 * (n - 1) - i,
+            _ => i,
+        };
+        [[0, 0], [1, 0], [0, 1], [1, 1]]
+            .map(|[a, b]| {
+                [
+                    (mirrored(ix + a, bw) + bx) as u32,
+                    (mirrored(iy + b, bh) + by) as u32,
+                ]
+            })
+            .to_vec()
+    }
+}
+
+/// The part of `region` inside `bounds`, as the default `tile_region` clips.
+fn clip(region: [i64; 4], bounds: [u32; 4]) -> [u32; 4] {
+    let [[x, width], [y, height]] = [0, 1].map(|axis| {
+        let low = i64::from(bounds[axis]);
+        let high = low + i64::from(bounds[axis + 2]);
+        let start = region[axis].clamp(low, high);
+        let end = (region[axis] + region[axis + 2]).clamp(start, high);
+        [start as u32, (end - start) as u32]
+    });
+    [x, y, width, height]
+}
+
+/// Whether `region` holds `pixel`.
+fn holds([x, y, width, height]: [u32; 4], [px, py]: [u32; 2]) -> bool {
+    (x..x + width).contains(&px) && (y..y + height).contains(&py)
+}
+
+/// Whether `region` lies inside `bounds`.
+fn inside(region: [u32; 4], bounds: [u32; 4]) -> bool {
+    clip(region.map(i64::from), bounds) == region
+}
+
+impl Geometry for Rotation {
+    fn extent(&self, [width, height]: [u32; 2]) -> [u32; 2] {
+        let (sin, cos) = self.angle.sin_cos();
+        let (width, height, sin) = (width as f32, height as f32, sin.abs());
+        [
+            (width * cos + height * sin) as u32,
+            (width * sin + height * cos) as u32,
+        ]
+    }
+
+    /// The box of the output region's corners taken back, from the pixel its least
+    /// position lies in to the one its greatest does: every position's own pixel, but not
+    /// the one after it, which the kernel reads too. So it stops a tap short of a tile's
+    /// taps, as darktable's `modify_roi_in` of a tile alone can (decision 25).
+    fn input_region(&self, input: &Extent, [x, y, width, height]: [u32; 4]) -> [u32; 4] {
+        let corners = [
+            [x, y],
+            [x + width, y],
+            [x, y + height],
+            [x + width, y + height],
+        ]
+        .map(|corner| self.source(input.full, input.scale, corner.map(|side| side as f32)));
+        let [left, top] = [0, 1].map(|axis| {
+            let least = corners.iter().map(|c| c[axis]).fold(f32::MAX, f32::min);
+            least.floor() as i64
+        });
+        let [right, bottom] = [0, 1].map(|axis| {
+            let greatest = corners.iter().map(|c| c[axis]).fold(f32::MIN, f32::max);
+            greatest.floor() as i64 + 1
+        });
+        let whole = [0, 0, input.scaled[0], input.scaled[1]];
+        clip([left, top, right - left, bottom - top], whole)
+    }
+
+    /// The input region grown by a pixel, which holds the pixel after each position's
+    /// too, clipped to the bounds, or, where it `clips` not, to the input alone.
+    fn tile_region(&self, input: &Extent, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
+        let [x, y, width, height] = self.input_region(input, output).map(i64::from);
+        let grown = [x - 1, y - 1, width + 2, height + 2];
+        match self.clips {
+            true => clip(grown, bounds),
+            false => clip(grown, [0, 0, input.scaled[0], input.scaled[1]]),
+        }
+    }
+
+    fn forward(&self, input: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        let (sin, cos) = self.angle.sin_cos();
+        let ([out_x, out_y], [in_x, in_y]) = (centre(self.extent(input)), centre(input));
+        let (dx, dy) = (x - in_x, y - in_y);
+        Some([cos * dx - sin * dy + out_x, sin * dx + cos * dy + out_y])
+    }
+
+    fn backward(&self, input: [u32; 2], point: [f32; 2]) -> Option<[f32; 2]> {
+        Some(self.source(input, 1.0, point))
+    }
+}
+
+/// The rotation's kernel: each output pixel's position taken back from its absolute
+/// place, the output region's corner plus its own, then the mean of the four pixels from
+/// the one it lies in, each mirrored at the bounds, and 0 where it lies outside them.
+const ROTATION_WGSL: &str = r#"
+struct Header {
+    width: u32, height: u32, origin_x: u32, origin_y: u32,
+    full_width: u32, full_height: u32, scale: f32, repeat: u32,
+    input_base: u32, output_base: u32, reserved0: u32, reserved1: u32,
+}
+struct Params {
+    header: Header,
+    output_x: u32, output_y: u32, input_x: u32, input_y: u32,
+    input_width: u32, bounds_x: u32, bounds_y: u32, bounds_width: u32,
+    bounds_height: u32, centre_out_x: f32, centre_out_y: f32, centre_in_x: f32,
+    centre_in_y: f32, cos_angle: f32, sin_angle: f32, scale: f32,
+}
+
+@group(0) @binding(0) var<storage, read> input: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> output: array<vec4<f32>>;
+@group(0) @binding(2) var<uniform> params: Params;
+
+fn mirrored(i: i32, n: i32) -> i32 {
+    if (i < 0) { return -i; }
+    if (i > n - 1) { return 2 * (n - 1) - i; }
+    return i;
+}
+
+fn tap(x: i32, y: i32) -> vec4<f32> {
+    let ax = u32(mirrored(x, i32(params.bounds_width))) + params.bounds_x - params.input_x;
+    let ay = u32(mirrored(y, i32(params.bounds_height))) + params.bounds_y - params.input_y;
+    return input[ay * params.input_width + ax];
+}
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= params.header.width || id.y >= params.header.height) { return; }
+    let dx = (f32(params.output_x + id.x) + 0.5) / params.scale - params.centre_out_x;
+    let dy = (f32(params.output_y + id.y) + 0.5) / params.scale - params.centre_out_y;
+    let x = (params.cos_angle * dx + params.sin_angle * dy + params.centre_in_x) * params.scale;
+    let y = (params.cos_angle * dy - params.sin_angle * dx + params.centre_in_y) * params.scale;
+    let ix = i32(floor(x)) - i32(params.bounds_x);
+    let iy = i32(floor(y)) - i32(params.bounds_y);
+    var value = vec4<f32>(0.0);
+    if (ix >= 0 && iy >= 0 && ix < i32(params.bounds_width) && iy < i32(params.bounds_height)) {
+        value = (tap(ix, iy) + tap(ix + 1, iy) + tap(ix, iy + 1) + tap(ix + 1, iy + 1)) * 0.25;
+    }
+    output[id.y * params.header.width + id.x] = value;
+}
+"#;
+
+static ROTATION_KERNEL: Kernel = Kernel {
+    name: "rotation",
+    wgsl: ROTATION_WGSL,
+    derivatives: false,
+};
+
+impl Operation for Rotation {
+    fn manifest(&self) -> &'static Manifest {
+        &ROTATION_MANIFEST
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &NO_PARAMS
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &ROTATION_KERNEL
+    }
+
+    /// Its uniforms: its output region's corner, its input's corner and width, the bounds,
+    /// the two centres at full resolution, the angle's cosine and sine, and the scale.
+    fn prepare(
+        &self,
+        _: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let [x, y, width, height] = image
+            .output_region
+            .expect("a geometry is told its output region");
+        let (sin, cos) = self.angle.sin_cos();
+        let [out_x, out_y] = centre(self.extent(input.extent));
+        let [in_x, in_y] = centre(input.extent);
+        let [bx, by, bw, bh] = input.bounds;
+        let floats = [out_x, out_y, in_x, in_y, cos, sin, image.scale].map(f32::to_bits);
+        let words = [
+            x,
+            y,
+            input.origin[0],
+            input.origin[1],
+            input.width,
+            bx,
+            by,
+            bw,
+            bh,
+        ];
+        let params = words
+            .iter()
+            .chain(&floats)
+            .flat_map(|word| word.to_le_bytes())
+            .collect();
+        Ok(Prepared {
+            output: ImageDesc {
+                width,
+                height,
+                ..*input
+            },
+            passes: vec![Pass::per_pixel(params, Vec::new())],
+            scratch: Vec::new(),
+        })
+    }
+
+    fn geometry(&self, _: &ParamValues, _: &ImageContext) -> Option<Box<dyn Geometry>> {
+        Some(Box::new(*self))
+    }
+}
+
+/// The bounds a plan tells its rotation, from its uniforms, and the region of its input
+/// it reads.
+fn bounds_and_input(plan: &Plan) -> ([u32; 4], [u32; 4]) {
+    let index = (plan.operations.iter())
+        .position(|op| op.id == "rotation")
+        .unwrap();
+    let words: Vec<u32> = plan.operations[index].passes[0]
+        .params
+        .chunks(4)
+        .map(|word| u32::from_le_bytes(word.try_into().unwrap()))
+        .collect();
+    let input = plan.operations[index - 1].output_desc.region();
+    (words[5..9].try_into().unwrap(), input)
+}
+
+/// A window of the rotated photo inside its box, which ends what the rotation's output
+/// must give inside its image, as crop after rotate and perspective does.
+const ROTATED_WINDOW: Window = Window([12, 10, 70, 54]);
+
+/// The default pipeline with the rotation, then, as `after` says, the quarter turn and
+/// the window.
+fn rotated(raw: &Raw, after: &[&'static dyn Operation]) -> Vec<Instance<'static>> {
+    let mut instances = raw.instances();
+    instances.push(instance(&ROTATION));
+    instances.extend(after.iter().map(|operation| instance(*operation)));
+    instances
+}
+
+/// The plan of a tile at `region` of `instances`' export, `export`, as the export plans
+/// it: the operations after highlight reconstruction, from its image.
+fn export_tile(raw: &Raw, instances: &[Instance], export: &Plan, region: [u32; 4]) -> Plan {
+    let highlights = op(export, "highlights").output_desc;
+    let after: Vec<Instance> = (instances.iter())
+        .filter(|i| {
+            let slot = i.operation.manifest().slot;
+            slot.stage != Stage::Raw || slot.order > 4.0
+        })
+        .cloned()
+        .collect();
+    let pipe = Pipe::Tile {
+        region,
+        resample: None,
+    };
+    pipeline::plan(&after, &raw.image(), highlights, pipe, &Limits::NONE).unwrap()
+}
+
+#[test]
+fn the_bounds_are_the_untiled_input_region() {
+    let raw = photo();
+    let chains: [&[&'static dyn Operation]; 3] =
+        [&[], &[&ROTATED_WINDOW], &[&Turn, &ROTATED_WINDOW]];
+    for after in chains {
+        let instances = rotated(&raw, after);
+        let name = format!("{} after the rotation", after.len());
+        let plan = |pipe| {
+            pipeline::plan(&instances, &raw.image(), raw.sensor(), pipe, &Limits::NONE).unwrap()
+        };
+        // Untiled, the bounds are the region the rotation reads: all of the developed 98
+        // by 76 image, or less of it with the window after.
+        let export = plan(Pipe::Export);
+        let (bounds, input) = bounds_and_input(&export);
+        assert_eq!(bounds, input, "{name}: the export");
+        assert_eq!(
+            after.is_empty(),
+            bounds == [0, 0, 98, 76],
+            "{name}: {bounds:?}"
+        );
+        // The same in every tile, which reads a part of them.
+        let [width, height] = export.extent();
+        let regions = [
+            [0, 0, 24, 20],
+            [24, 20, 37, 29],
+            [width - 13, height - 11, 13, 11],
+        ];
+        for region in regions {
+            let tile = export_tile(&raw, &instances, &export, region);
+            let (told, input) = bounds_and_input(&tile);
+            assert_eq!(told, bounds, "{name}: {:?}", tile.pipe);
+            assert!(
+                inside(input, bounds) && input != bounds,
+                "{name}: {:?}",
+                tile.pipe
+            );
+        }
+        // The viewport at 1 and the 100% view of a part of it take the export's.
+        let viewport = plan(Pipe::Viewport {
+            width: 1000,
+            height: 1000,
+        });
+        assert_eq!(bounds_and_input(&viewport), (bounds, bounds), "{name}");
+        let source = viewport.operations[viewport.cached[0]].output_desc;
+        let pipe = Pipe::Detail {
+            region: [10, 8, 30, 20],
+            scale: 1.0,
+        };
+        let detail = pipeline::plan(&instances, &raw.image(), source, pipe, &Limits::NONE).unwrap();
+        let (told, input) = bounds_and_input(&detail);
+        assert_eq!(told, bounds, "{name}: the 100% view");
+        assert!(
+            inside(input, bounds) && input != bounds,
+            "{name}: the 100% view"
+        );
+        // A fitted viewport's are its own untiled input region, at its scale.
+        let fitted = plan(Pipe::Viewport {
+            width: 40,
+            height: 40,
+        });
+        let (told, input) = bounds_and_input(&fitted);
+        assert_eq!(told, input, "{name}: the fitted viewport");
+        assert_ne!(told, bounds, "{name}: the fitted viewport");
+    }
+}
+
+/// The tiles of `region` of `edge` pixels across and down, from its corner.
+fn grid([x, y, width, height]: [u32; 4], edge: u32) -> Vec<[u32; 4]> {
+    let starts = |from: u32, length: u32| (from..from + length).step_by(edge as usize);
+    starts(y, height)
+        .flat_map(|top| {
+            starts(x, width).map(move |left| {
+                let size = [(x + width - left).min(edge), (y + height - top).min(edge)];
+                [left, top, size[0], size[1]]
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn a_tiles_region_holds_every_mirrored_tap_and_lies_in_the_bounds() {
+    let full = [600, 400];
+    let mut short = 0;
+    let rotations = [
+        ROTATION,
+        Rotation {
+            angle: -0.12,
+            clips: true,
+        },
+    ];
+    for rotation in rotations {
+        for scale in [1.0_f32, 0.5, 0.37] {
+            let at_scale = |size: [u32; 2]| size.map(|side| (side as f32 * scale).round() as u32);
+            let input = Extent {
+                full,
+                scaled: at_scale(full),
+                scale,
+            };
+            let [width, height] = at_scale(rotation.extent(full));
+            // The whole output, and a window of it, as a crop after the rotation asks.
+            let requirements = [
+                [0, 0, width, height],
+                [width / 5, height / 6, width / 2, height / 2],
+            ];
+            for requirement in requirements {
+                let bounds = rotation.input_region(&input, requirement);
+                // Tile grids off the workgroup grid of 16.
+                for edge in [64, 100, 333] {
+                    for tile in grid(requirement, edge) {
+                        let case = format!("{} at {scale}: {tile:?} of {edge}", rotation.angle);
+                        let region = rotation.tile_region(&input, tile, bounds);
+                        assert!(inside(region, bounds), "{case}: {region:?} in {bounds:?}");
+                        let default =
+                            clip(rotation.input_region(&input, tile).map(i64::from), bounds);
+                        for y in tile[1]..tile[1] + tile[3] {
+                            for x in tile[0]..tile[0] + tile[2] {
+                                for tap in rotation.taps(&input, bounds, [x, y]) {
+                                    assert!(holds(region, tap), "{case}: ({x}, {y}) reads {tap:?}");
+                                    short += usize::from(!holds(default, tap));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // The input region of a tile alone stops a tap short, which the margin holds.
+    assert!(short > 0);
+}
+
+#[test]
+fn a_tiled_warp_equals_the_untiled_one_bit_for_bit() {
+    let gpu = gpu();
+    let chains: [&[&'static dyn Operation]; 3] =
+        [&[], &[&ROTATED_WINDOW], &[&Turn, &ROTATED_WINDOW]];
+    for raw in [
+        photo(),
+        Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
+    ] {
+        for after in chains {
+            let instances = rotated(&raw, after);
+            let name = format!("{:?}, {} after the rotation", raw.declared, after.len());
+            let whole = raw.export(&gpu, &instances, Tiling::Whole);
+            let width = whole.desc.width as usize;
+            // The rotated box's corners lie outside the photo, where the rotation writes 0,
+            // which the operations after it make the same black; the rest is the photo.
+            if after.is_empty() {
+                let (corner, last) = (whole.pixels[0], whole.pixels[whole.pixels.len() - 1]);
+                assert_eq!(corner, last, "{name}");
+                assert!(whole.pixels.iter().any(|p| *p != corner), "{name}");
+            }
+            for size in [[24, 20], [37, 29], [64, 1000]] {
+                let tiled = raw.export(&gpu, &instances, Tiling::Tiles(size));
+                assert!(tiled.tiles > 1, "{name}: tiles of {size:?}");
+                if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
+                    panic!(
+                        "{name}: tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                        i % width,
+                        i / width,
+                        tiled.pixels[i],
+                        whole.pixels[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Runs as the operation it holds does, noting what each `prepare` is told: its output
+/// region, and whether its input's bounds are its own region.
+struct Told<'a> {
+    inner: &'a dyn Operation,
+    seen: Mutex<Vec<(Option<[u32; 4]>, bool)>>,
+}
+
+impl Operation for Told<'_> {
+    fn manifest(&self) -> &'static Manifest {
+        self.inner.manifest()
+    }
+    fn schema(&self) -> &'static Schema {
+        self.inner.schema()
+    }
+    fn kernel(&self) -> &'static Kernel {
+        self.inner.kernel()
+    }
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        self.inner.defaults(image)
+    }
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let own = input.bounds == input.region();
+        self.seen.lock().unwrap().push((image.output_region, own));
+        self.inner.prepare(params, image, input)
+    }
+    fn output_profile(&self, params: &ParamValues) -> Option<OutputProfile> {
+        self.inner.output_profile(params)
+    }
+    fn tiles_whole_image_passes(&self, params: &ParamValues) -> bool {
+        self.inner.tiles_whole_image_passes(params)
+    }
+    fn whole_image_at_full_resolution(&self, params: &ParamValues) -> bool {
+        self.inner.whole_image_at_full_resolution(params)
+    }
+    fn reads_raw_histogram(&self, params: &ParamValues) -> bool {
+        self.inner.reads_raw_histogram(params)
+    }
+    fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        self.inner.geometry(params, image)
+    }
+}
+
+#[test]
+fn the_output_region_is_told_to_a_geometry_alone() {
+    let raw = photo();
+    let chains: [&[&'static dyn Operation]; 2] = [&[&Turn, &ROTATED_WINDOW], &[]];
+    for after in chains {
+        // Without the rotation too, a plan with no geometry.
+        let instances = match after.is_empty() {
+            true => raw.instances(),
+            false => rotated(&raw, after),
+        };
+        let told: Vec<Told> = (instances.iter())
+            .map(|i| Told {
+                inner: i.operation,
+                seen: Mutex::new(Vec::new()),
+            })
+            .collect();
+        let watched: Vec<Instance> = (instances.iter().zip(&told))
+            .map(|(i, told)| Instance {
+                operation: told,
+                params: i.params.clone(),
+            })
+            .collect();
+        let viewport = Pipe::Viewport {
+            width: 40,
+            height: 40,
+        };
+        let mut geometries = 0;
+        // What each prepare of the plan just made saw.
+        let mut check = |name: &str, plan: &Plan| {
+            for told in &told {
+                let id = told.manifest().id;
+                let seen = std::mem::take(&mut *told.seen.lock().unwrap());
+                let geometry = ["rotation", "turn", "window"].contains(&id);
+                for (output_region, own) in seen {
+                    if geometry {
+                        let made = op(plan, id).output_desc.region();
+                        assert_eq!(output_region, Some(made), "{name}: {id}");
+                        geometries += 1;
+                    } else {
+                        assert_eq!(output_region, None, "{name}: {id}");
+                        assert!(own, "{name}: {id}'s bounds");
+                    }
+                }
+            }
+        };
+        let plan = |pipe| {
+            pipeline::plan(&watched, &raw.image(), raw.sensor(), pipe, &Limits::NONE).unwrap()
+        };
+        let export = plan(Pipe::Export);
+        check("export", &export);
+        check("viewport", &plan(viewport));
+        check(
+            "tile",
+            &export_tile(&raw, &watched, &export, [24, 20, 37, 29]),
+        );
+        assert_eq!(geometries > 0, !after.is_empty());
+    }
+}
+
+#[test]
+fn a_tile_region_outside_the_bounds_is_refused() {
+    // A rotation whose tile's region is grown past its bounds, before a window that ends
+    // them inside its input.
+    let image = ImageContext::full(60, 40);
+    let window = Window([6, 5, 40, 25]);
+    let plan = |rotation: &Rotation, pipe| {
+        let instances = [instance(rotation), instance(&window)];
+        pipeline::plan(
+            &instances,
+            &image,
+            ImageDesc::rgba(60, 40),
+            pipe,
+            &Limits::NONE,
+        )
+    };
+    let leaky = Rotation {
+        clips: false,
+        ..ROTATION
+    };
+    // Untiled it reads its bounds, as every geometry does.
+    assert!(plan(&leaky, Pipe::Export).is_ok());
+    let corner = Pipe::Tile {
+        region: [0, 0, 10, 10],
+        resample: None,
+    };
+    assert!(plan(&ROTATION, corner).is_ok());
+    match plan(&leaky, corner) {
+        Err(PlanError::Geometry { operation, what }) => assert_eq!(
+            format!("{operation}: {what}"),
+            "rotation: its tile's region leaves its bounds"
+        ),
+        other => panic!("{:?}", other.map(|plan| plan.operations.len())),
     }
 }

@@ -466,11 +466,22 @@ impl Builder {
         let lines = pack(&head, &describe(operation.schema(), &params));
         self.lines.extend(lines);
         let full_resolution = self.full_resolution_for(id, operation, &params);
+        // A geometry is told its output region and, on its input, its bounds; every other
+        // operation no output region, and its input's own region as its bounds (decision
+        // 25).
+        let geometry = staged.filter(|staged| staged.geometry);
         let context = ImageContext {
             full_resolution: full_resolution.map(|full| full.desc),
+            output_region: geometry.map(|staged| staged.region),
             ..self.context.clone()
         };
-        let mut prepared = operation.prepare(&params, &context, &self.current_desc)?;
+        let input = ImageDesc {
+            bounds: geometry
+                .and_then(|staged| staged.bounds)
+                .unwrap_or(self.current_desc.region()),
+            ..self.current_desc
+        };
+        let mut prepared = operation.prepare(&params, &context, &input)?;
         // An operation that moves no pixel and runs no pass, keeping its input as it is,
         // has nothing to do with these parameters: it leaves the plan, as darktable's
         // `commit_params` disables its piece (orientation at no rotation, decision 16).
@@ -478,7 +489,7 @@ impl Builder {
             && manifest.slot.stage != Stage::Raw
             && prepared.passes.is_empty()
             && prepared.scratch.is_empty()
-            && prepared.output == self.current_desc
+            && prepared.output == input
         {
             tracing::debug!(target: "pipe", "{id}: nothing to do, left out of the plan");
             return Ok(());
@@ -491,7 +502,7 @@ impl Builder {
             maximum: prepared.output.maximum,
             white_balance: prepared.output.white_balance,
             late_correction: prepared.output.late_correction,
-            ..self.current_desc
+            ..input
         };
         if staged.is_none_or(|staged| !staged.geometry)
             && prepared.passes.is_empty()
@@ -670,7 +681,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: id,
                 made: false,
-                desc: got,
+                desc: Box::new(got),
                 region: staged.input,
             });
         }
@@ -680,7 +691,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: id,
                 made: true,
-                desc: made,
+                desc: Box::new(made),
                 region: staged.region,
             });
         }
@@ -739,7 +750,7 @@ impl Builder {
         if output_desc.width == 0 || output_desc.height == 0 {
             return Err(PlanError::Empty {
                 operation: id,
-                desc: output_desc,
+                desc: Box::new(output_desc),
             });
         }
         // Every RGBA image is a region of its stage's (decision 16), which whole-image
@@ -748,6 +759,9 @@ impl Builder {
             output_desc.extent = self.stage;
             output_desc.scaled_extent = self.scaled.unwrap_or(self.stage);
         }
+        // Its own region, whatever bounds the description it was made from held (decision
+        // 25).
+        output_desc.bounds = output_desc.region();
         let origin = self.origin(place);
         // A geometry's translation writes nothing: its output is its input's buffer.
         let output = if in_place {
@@ -1035,7 +1049,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: RESAMPLE.name,
                 made: false,
-                desc: input,
+                desc: Box::new(input),
                 region,
             });
         }
@@ -1164,7 +1178,7 @@ impl Builder {
             return Err(PlanError::Region {
                 operation: REGION.name,
                 made: false,
-                desc: current,
+                desc: Box::new(current),
                 region,
             });
         };
@@ -1306,7 +1320,7 @@ impl Builder {
             {
                 return Err(PlanError::TileRegion {
                     operation: self.plan.operations.last().map_or("", |op| op.id),
-                    desc: made,
+                    desc: Box::new(made),
                     region: tile.source,
                 });
             }

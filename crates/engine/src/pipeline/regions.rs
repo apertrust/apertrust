@@ -353,6 +353,10 @@ pub(super) struct Staged {
     /// The region of its input stage it reads: `region`, but for a geometry's.
     pub(super) input: [u32; 4],
     pub(super) geometry: bool,
+    /// For a geometry, the bounds its kernel clamps and mirrors at (decision 25):
+    /// `input_region` of what the untiled plan of the same pipe and scale asks of its
+    /// output, which untiled is `input`. `None` for every other operation.
+    pub(super) bounds: Option<[u32; 4]>,
     /// Whether the pipe's whole output, untiled, needs all of its input stage at the
     /// pipe's scale, which its whole-image passes then cover (decision 16): not before a
     /// geometry that keeps part of it, as crop's window.
@@ -367,7 +371,9 @@ pub(super) struct Staged {
 /// `input_region` (`modify_roi_in`); every other operation reads the region it makes,
 /// since none after the raw stage reaches past it yet. The whole output, untiled, is
 /// worked back the same way, so each operation knows whether it needs all of its stage,
-/// which whole-image passes cover. Every stage's size at the scale is its extent times
+/// which whole-image passes cover, and each geometry its bounds, the input region of
+/// that untiled requirement, from which it reads a tile's region by `tile_region`
+/// (decision 25), refused where that leaves them. Every stage's size at the scale is its extent times
 /// the fitted scale, rounded as `fit` rounds the output, so a quarter turn swaps the
 /// sides exactly. `None` when no instance moves pixels: such a plan is planned as
 /// before geometry, its every operation making the whole image or the pipe's region.
@@ -580,14 +586,27 @@ pub(super) fn regions(
         };
         let (read, need) = match geometry {
             Some(geometry) => {
-                let read = geometry.input_region(&input, wanted);
+                let operation = ordered[index].operation.manifest().id;
+                // The bounds: what the untiled plan reads, the same in every tile.
+                let bounds = geometry.input_region(&input, needed);
+                let read = if wanted == needed {
+                    bounds
+                } else {
+                    geometry.tile_region(&input, wanted, bounds)
+                };
                 if !within(read, input.scaled) || read[2] == 0 || read[3] == 0 {
                     return Err(PlanError::Geometry {
-                        operation: ordered[index].operation.manifest().id,
+                        operation,
                         what: "it reads a region outside its input",
                     });
                 }
-                (read, geometry.input_region(&input, needed))
+                if !inside(read, bounds) {
+                    return Err(PlanError::Geometry {
+                        operation,
+                        what: "its tile's region leaves its bounds",
+                    });
+                }
+                (read, bounds)
             }
             None => (wanted, needed),
         };
@@ -597,6 +616,7 @@ pub(super) fn regions(
             region: wanted,
             input: read,
             geometry: geometry.is_some(),
+            bounds: geometry.is_some().then_some(need),
             whole: need == [0, 0, input.scaled[0], input.scaled[1]],
         });
         (wanted, needed) = (read, need);
@@ -618,6 +638,19 @@ pub(super) fn regions(
 pub(super) fn within(region: [u32; 4], size: [u32; 2]) -> bool {
     let [x, y, width, height] = region.map(u64::from);
     x + width <= u64::from(size[0]) && y + height <= u64::from(size[1])
+}
+
+/// Whether `region` lies inside `bounds`, both x, y, width and height.
+fn inside(region: [u32; 4], bounds: [u32; 4]) -> bool {
+    let [x, y, width, height] = region.map(u64::from);
+    let [left, top, right, bottom] = [
+        bounds[0],
+        bounds[1],
+        bounds[0] + bounds[2],
+        bounds[1] + bounds[3],
+    ]
+    .map(u64::from);
+    x >= left && y >= top && x + width <= right && y + height <= bottom
 }
 
 /// The region of `source` pixels at full resolution the footprints of `region` cover, in
