@@ -266,3 +266,98 @@ fn the_fit_is_a_function_of_its_inputs() {
     crop(&generic(45.0, 0.0, 0.0, 0.0), 6000, 4000, Fit::Original);
     assert_eq!(crop(&correction, 6000, 4000, Fit::Largest), first);
 }
+
+/// The margins as an array, darktable's order.
+fn edges(m: Margins) -> [f32; 4] {
+    [m.cl, m.cr, m.ct, m.cb]
+}
+
+/// `ours` within `within` of `theirs`, margin by margin.
+fn near(ours: [f32; 4], theirs: [f32; 4], within: f32) -> bool {
+    ours.iter()
+        .zip(theirs)
+        .all(|(a, b)| (a - b).abs() <= within)
+}
+
+/// `crop_adjust` at the identity, worked out by hand from darktable's arithmetic: the
+/// output is the input, 6000 × 4000, and the rectangle of its aspect centred where asked
+/// is as large as its diagonals reach, the nearest edge stopping it. At the centre the
+/// whole image; a quarter across, the left edge stops it, half as wide and as high.
+#[test]
+fn crop_adjust_at_the_identity_is_darktable_s_rectangle() {
+    let identity = generic(0.0, 0.0, 0.0, 0.0);
+    let cases = [
+        ([0.5, 0.5], [0.0, 1.0, 0.0, 1.0]),
+        ([0.25, 0.5], [0.0, 0.5, 0.25, 0.75]),
+        ([0.5, 0.25], [0.25, 0.75, 0.0, 0.5]),
+        ([0.75, 0.75], [0.5, 1.0, 0.5, 1.0]),
+    ];
+    for (centre, margins) in cases {
+        let ours = edges(crop_adjust(&identity, 6000, 4000, centre).unwrap());
+        assert!(near(ours, margins, 1e-5), "{centre:?}: {ours:?}");
+    }
+}
+
+/// darktable's 1% floor: a rectangle whose area is under 1% of the input's is refused, the
+/// margins left as they were, and one over it is taken. At the identity a rectangle
+/// centred 2% from the left edge is 4% wide and high, 0.16% of the image; 6% from it, 12%
+/// and 1.44%. On the edge there is no room at all, nor where the turn leaves a corner
+/// outside the image.
+#[test]
+fn crop_adjust_refuses_a_rectangle_under_1_percent_of_the_input() {
+    let identity = generic(0.0, 0.0, 0.0, 0.0);
+    assert_eq!(crop_adjust(&identity, 6000, 4000, [0.02, 0.5]), None);
+    let taken = crop_adjust(&identity, 6000, 4000, [0.06, 0.5]).unwrap();
+    assert!(
+        near(edges(taken), [0.0, 0.12, 0.44, 0.56], 1e-5),
+        "{taken:?}"
+    );
+    assert_eq!(crop_adjust(&identity, 6000, 4000, [0.0, 0.5]), None);
+    let rotated = generic(10.0, 0.0, 0.0, 0.0);
+    assert_eq!(crop_adjust(&rotated, 6000, 4000, [0.01, 0.01]), None);
+}
+
+/// Moved to the centre original format's fit found, `crop_adjust` gives the fit's margins
+/// again, as darktable's drag that does not move leaves the crop as `do_crop` left it: the
+/// same diagonals from the same centre, for corrections that turn, shift and shear.
+#[test]
+fn crop_adjust_at_the_fit_s_centre_gives_the_fit_s_margins() {
+    for correction in [
+        generic(10.0, 0.0, 0.0, 0.0),
+        generic(1.14, 0.087, -0.111, 0.06),
+        generic(-3.0, 0.3, 0.0, 0.0),
+        specific([3.0, 0.3, -0.2, 0.1], 160.0, 1.25),
+    ] {
+        let fitted = crop(&correction, 1500, 1000, Fit::Original).unwrap();
+        let centre = [0.5 * (fitted.cl + fitted.cr), 0.5 * (fitted.ct + fitted.cb)];
+        let moved = crop_adjust(&correction, 1500, 1000, centre).unwrap();
+        assert!(
+            near(edges(moved), edges(fitted), 1e-4),
+            "{correction:?}: {moved:?} from {fitted:?}"
+        );
+    }
+}
+
+/// Moved off the fit's centre, the rectangle keeps the input's aspect in the output's
+/// pixels and is smaller than the fit's, the largest of that aspect anywhere.
+#[test]
+fn crop_adjust_keeps_the_input_s_aspect_and_never_beats_the_fit() {
+    let correction = generic(10.0, 0.0, 0.0, 0.0);
+    let [width, height] = [1500, 1000];
+    let fitted = crop(&correction, width, height, Fit::Original).unwrap();
+    let moved = crop_adjust(&correction, width, height, [0.45, 0.55]).unwrap();
+    let h = homography(&correction, width, height);
+    let corners = [[0.0, 0.0], [0.0, 1000.0], [1500.0, 1000.0], [1500.0, 0.0]]
+        .map(|[x, y]| super::super::project(&h, [x, y]));
+    let span = |axis: usize| {
+        let values = corners.map(|c| c[axis]);
+        values.iter().copied().fold(f32::MIN, f32::max)
+            - values.iter().copied().fold(f32::MAX, f32::min)
+    };
+    let aspect = ((moved.cr - moved.cl) * span(0)) / ((moved.cb - moved.ct) * span(1));
+    assert!((aspect - 1.5).abs() < 1e-3, "{aspect}");
+    assert!(
+        moved.cr - moved.cl < fitted.cr - fitted.cl,
+        "{moved:?} {fitted:?}"
+    );
+}
