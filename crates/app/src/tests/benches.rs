@@ -16,6 +16,7 @@
 
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
+use apertrust_base::settings::Overrides;
 use apertrust_ui::testing::harness;
 
 use super::*;
@@ -858,7 +859,16 @@ pub(super) fn quick_bench(
 ) -> Harness<'static, Bench> {
     let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
     let builder = harness().with_step_dt(1.0 / 60.0);
-    bench_from(builder, os, settings, size, 1.0, FakeHost::on(os), restart)
+    let given = Overrides::default();
+    bench_from(
+        builder,
+        os,
+        (settings, &given),
+        size,
+        1.0,
+        FakeHost::on(os),
+        restart,
+    )
 }
 
 /// The bench with the dialog host `host` and Restart now made by `restart` on its slot.
@@ -870,20 +880,42 @@ pub(super) fn bench_on(
     host: FakeHost,
     restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
 ) -> Harness<'static, Bench> {
-    bench_from(harness(), os, settings, size, scale, host, restart)
+    let given = Overrides::default();
+    bench_from(
+        harness(),
+        os,
+        (settings, &given),
+        size,
+        scale,
+        host,
+        restart,
+    )
 }
 
-/// [`bench_on`], built from `builder`.
+/// The bench with `--conf`'s `given`, `KEY=VALUE` each, set for the run over the defaults,
+/// as the app reads them as it starts (decision 43).
+pub(super) fn bench_given(os: OperatingSystem, given: &[&str]) -> Harness<'static, Bench> {
+    let given: Vec<String> = given.iter().map(|&setting| setting.to_owned()).collect();
+    let given = settings::overrides(&given).expect("settings for the run");
+    let (_, settings) = Keeper::open_in(None, &given);
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let size = egui::vec2(1200.0, 600.0);
+    let host = FakeHost::on(os);
+    bench_from(harness(), os, (&settings, &given), size, 1.0, host, restart)
+}
+
+/// [`bench_on`], built from `builder`, with `settings` and `--conf`'s settings for the run
+/// over them.
 fn bench_from(
     builder: egui_kittest::HarnessBuilder<Bench>,
     os: OperatingSystem,
-    settings: &Settings,
+    (settings, given): (&Settings, &Overrides),
     size: egui::Vec2,
     scale: f32,
     host: FakeHost,
     restart: impl FnOnce(restart::Slot) -> restart::Restart + 'static,
 ) -> Harness<'static, Bench> {
-    let settings = settings.clone();
+    let (settings, given) = (settings.clone(), given.clone());
     let mut harness = builder
         .with_size(size)
         .with_pixels_per_point(scale)
@@ -891,7 +923,7 @@ fn bench_from(
         // Before the app is made, whose shell draws its menus where the platform has none.
         .with_context_setup(move |ctx| ctx.set_os(os))
         .build_eframe(move |cc| {
-            let mut bench = made(cc, &settings, host, restart);
+            let mut bench = made(cc, (&settings, &given), host, restart);
             // Tooltips at once, as the tests hover and read them.
             (cc.egui_ctx).global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
             // The person's Pictures folder, where the open dialog starts with nothing open.
@@ -908,11 +940,12 @@ fn bench_from(
     harness
 }
 
-/// The bench's app, made in `cc` by [`App::with`] of [`parts`] with `settings`, the dialog
-/// host `host` and Restart now made by `restart` on its slot, nothing open yet.
+/// The bench's app, made in `cc` by [`App::with`] of [`parts`] with `settings` and
+/// `--conf`'s `given` for the run, the dialog host `host` and Restart now made by `restart`
+/// on its slot, nothing open yet.
 fn made(
     cc: &eframe::CreationContext<'_>,
-    settings: &Settings,
+    (settings, given): (&Settings, &Overrides),
     host: FakeHost,
     restart: impl FnOnce(restart::Slot) -> restart::Restart,
 ) -> Bench {
@@ -929,7 +962,8 @@ fn made(
     });
     let relaunch = restart::Slot::default();
     let restart = restart(relaunch.clone());
-    let parts = parts(settings, &record, &stand, &host, restart);
+    let mut parts = parts(settings, &record, &stand, &host, restart);
+    parts.keeper = Keeper::open_in(None, given).0;
     let app = App::with(&cc.egui_ctx, parts);
     Bench {
         app,
@@ -1005,7 +1039,8 @@ pub(super) fn tools_panel_in(
         .with_os(os)
         .with_context_setup(move |ctx| ctx.set_os(os))
         .build_eframe(move |cc| {
-            let mut bench = made(cc, &settings, FakeHost::on(os), restart);
+            let given = Overrides::default();
+            let mut bench = made(cc, (&settings, &given), FakeHost::on(os), restart);
             // The main window's, which the Tools panel is drawn in, though nothing is open.
             bench.start.shown = false;
             ToolsPanel(bench)

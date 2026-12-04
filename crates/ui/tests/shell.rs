@@ -82,7 +82,8 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 8] = [
+const ACTIONS: [&str; 9] = [
+    "Browser",
     "Import…",
     "Export…",
     "Reset",
@@ -111,6 +112,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
     assert_eq!(
         *harness.state(),
         vec![
+            ToolbarAction::Button("browser"),
             ToolbarAction::Button("import"),
             ToolbarAction::Button("export"),
             ToolbarAction::Button("reset"),
@@ -206,14 +208,15 @@ fn the_actions_come_first_in_order_and_saved_last() {
     for pair in ACTIONS.windows(2) {
         assert!(rect(pair[0]).right() < rect(pair[1]).left(), "{pair:?}");
     }
-    // Import at the start, after the panel's margin: no mark before it.
+    // The Browser at the start, after the panel's margin: no mark before it.
     let bar = harness.get_by_role(Role::Toolbar).rect();
-    assert_eq!(rect("Import…").left() - bar.left(), 8.0);
+    assert_eq!(rect("Browser").left() - bar.left(), 8.0);
     assert!(
         harness
             .query_by_role_and_label(Role::Button, "Menu")
             .is_none()
     );
+    assert_eq!(rect("Import…").left() - rect("Browser").right(), 2.0);
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
     // The empty strip that moves the window, the save state in its middle, which shows
@@ -295,6 +298,7 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
     let icons = images(&harness);
     let caption = Theme::default().text.caption;
     for (name, id) in ACTIONS.iter().zip([
+        "action-browser",
         "action-import",
         "action-export",
         "action-reset",
@@ -455,7 +459,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 8);
+    assert_eq!(full.len(), 9);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -501,17 +505,21 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
             vec!["Reset"],
             vec!["Export…"],
             vec!["Import…"],
+            vec!["Browser"],
             vec!["Undo", "Redo"],
         ],
         "{labels}, {caption}"
     );
 }
 
-/// What » lists, opened and closed again, in its order.
+/// What » lists, opened and closed again, in its order: its items, the Browser's with its
+/// check mark.
 fn more_lists(harness: &mut Harness<'_, Vec<ToolbarAction>>) -> Vec<String> {
     harness.get_by_label("More actions").click();
     harness.run();
-    let mut items: Vec<(f32, String)> = (harness.query_all_by_role(Role::MenuItem))
+    let items = (harness.query_all_by_role(Role::MenuItem))
+        .chain(harness.query_all_by_role(Role::MenuItemCheckBox));
+    let mut items: Vec<(f32, String)> = items
         .map(|node| {
             let label = node.accesskit_node().label().unwrap_or_default();
             (node.rect().top(), label.to_string())
@@ -562,7 +570,7 @@ fn a_narrowing_toolbar_s_more_lists_what_it_holds() {
     more.run();
     let names: Vec<_> = shown(&more).into_iter().map(|(name, _)| name).collect();
     assert_eq!(names, ["Undo", "Redo"]);
-    // In the Toolbar's order, Import… first though it went last.
+    // In the Toolbar's order, the Browser first though it went last.
     let order = ACTIONS
         .iter()
         .filter(|name| !["Undo", "Redo"].contains(name));
@@ -634,14 +642,14 @@ fn the_more_menu_is_a_popup_list_with_keys_and_enabled_states() {
             .as_deref(),
         Some("More actions")
     );
-    // ↓ on the button opens it, Enter chooses the line with the focus.
+    // ↓ on the button opens it, Enter chooses the line with the focus, the first.
     harness.key_press(Key::ArrowDown);
     harness.run();
     assert!(harness.query_by_role(Role::Menu).is_some());
     harness.key_press(Key::Enter);
     harness.run();
     assert!(harness.query_by_role(Role::Menu).is_none());
-    assert_eq!(*harness.state(), vec![ToolbarAction::Button("import")]);
+    assert_eq!(*harness.state(), vec![ToolbarAction::Button("browser")]);
 }
 
 /// Opened with the pointer, » gives the focus to its button as it closes, chosen or not:
@@ -863,8 +871,8 @@ fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [
             with_well(0, |well| bar.cursors(well).show(ui));
         });
     let words = Translator::new(locale);
-    let [import, guides, copy, more, undo, failed] = [
-        "action-import",
+    let [browser, guides, copy, more, undo, failed] = [
+        "action-browser",
         "action-guides",
         "action-copy-edit",
         "toolbar-more",
@@ -886,7 +894,7 @@ fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [
             space(&harness).is_none_or(|room| room < 16.0),
             space(&harness).is_none_or(|room| room < 8.0),
             harness.query_by_label(&more).is_some(),
-            harness.query_by_label(&import).is_none(),
+            harness.query_by_label(&browser).is_none(),
             harness.get_by_label(&failed).rect().width() == sign,
             harness.query_by_label(&undo).is_none(),
         ];
@@ -1043,32 +1051,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [797, 789, 783, 533, 481, 423],
-            [647, 639, 633, 495, 461, 403],
+            [856, 848, 842, 540, 481, 423],
+            [681, 673, 667, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [922, 914, 908, 658, 606, 548],
-            [772, 764, 758, 620, 586, 528],
+            [981, 973, 967, 665, 606, 548],
+            [806, 798, 792, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [911, 903, 897, 647, 595, 537],
-            [761, 753, 747, 609, 575, 517],
+            [970, 962, 956, 654, 595, 537],
+            [795, 787, 781, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [942, 934, 928, 618, 564, 480],
-            [674, 666, 660, 522, 488, 403],
+            [1002, 994, 988, 625, 564, 480],
+            [708, 700, 694, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [923, 915, 909, 567, 506, 433],
-            [662, 654, 648, 510, 476, 403],
+            [1006, 998, 992, 588, 506, 433],
+            [696, 688, 682, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1451,7 +1459,8 @@ fn a_dotted_button_says_why_in_its_tooltip_and_description() {
             .build_ui_state(
                 move |ui, dot: &mut bool| {
                     let mut entries = toolbar_entries(ui.ctx(), &[]);
-                    if let Some(ToolbarEntry::Button(import)) = entries.first_mut() {
+                    // Import…, second after the Browser.
+                    if let Some(ToolbarEntry::Button(import)) = entries.get_mut(1) {
                         *import = import.clone().dot(dot.then(|| says.to_owned()));
                     }
                     Toolbar::new()
@@ -1609,7 +1618,7 @@ fn the_toolbar_keeps_room_for_the_window_s_buttons() {
     plain.run();
     let mut inset = title_bar(true, 90.0);
     inset.run();
-    let first = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_label("Import…").rect().left();
+    let first = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_label("Browser").rect().left();
     let last = |h: &Harness<'_, Vec<ToolbarAction>>| h.get_by_label("Apply edit").rect().right();
     // The room takes the place of the panel's margin at its start, 8 points; the end stays.
     assert_eq!(first(&inset) - first(&plain), 90.0 - 8.0);
@@ -1630,13 +1639,13 @@ fn the_title_bar_moves_and_zooms_the_window_from_its_empty_areas_only() {
     assert_eq!(*harness.state(), vec![ToolbarAction::MoveWindow]);
 
     // On a button, a double-click is two clicks, and a drag neither clicks nor moves.
-    // Import, the first, starts after the window's buttons' room.
+    // The Browser, the first, starts after the window's buttons' room.
     harness.state_mut().clear();
-    let import = harness.get_by_label("Import…").rect();
+    let first = harness.get_by_label("Browser").rect();
     let bar = harness.get_by_role(Role::Toolbar).rect();
-    assert_eq!(import.left() - bar.left(), 90.0);
-    double_click(&mut harness, import.center());
-    assert_eq!(*harness.state(), vec![ToolbarAction::Button("import"); 2]);
+    assert_eq!(first.left() - bar.left(), 90.0);
+    double_click(&mut harness, first.center());
+    assert_eq!(*harness.state(), vec![ToolbarAction::Button("browser"); 2]);
     harness.state_mut().clear();
     let reset = harness.get_by_label("Reset").rect().center();
     double_click(&mut harness, reset);
@@ -1646,7 +1655,7 @@ fn the_title_bar_moves_and_zooms_the_window_from_its_empty_areas_only() {
     drag(&mut harness, undo);
     let apply = harness.get_by_label("Apply edit").rect();
     drag(&mut harness, apply.center());
-    drag(&mut harness, import.center());
+    drag(&mut harness, first.center());
     assert!(harness.state().is_empty());
 }
 
@@ -1761,7 +1770,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
     );
     assert_eq!(*harness.state(), vec![ToolbarAction::MoveWindow]);
     // A right-click on it, between its faces too, asks for the toolbar menu on the well,
-    // the list's seventh entry (decision 92).
+    // the list's eighth entry (decision 92).
     for at in [between, select.center()] {
         harness.state_mut().clear();
         right_click(&mut harness, at);
@@ -1769,7 +1778,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
             [ToolbarAction::ContextMenu(menu)] => menu,
             ref other => panic!("{other:?}"),
         };
-        assert_eq!(menu.entry, Some(6));
+        assert_eq!(menu.entry, Some(7));
     }
 }
 
@@ -1855,10 +1864,11 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
         harness.state_mut().clear();
         // The list's places.
         let buttons = [
-            ("Import…", 0),
-            ("Reset", 2),
-            ("Undo", 3),
-            ("Apply edit", 13),
+            ("Browser", 0),
+            ("Import…", 1),
+            ("Reset", 3),
+            ("Undo", 4),
+            ("Apply edit", 14),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();
@@ -1891,7 +1901,7 @@ fn the_menu_keys_on_a_focused_button_ask_for_the_toolbar_menu_on_it() {
         let asked = menus_asked(&harness);
         assert_eq!(asked.len(), 1, "{key:?}");
         let (entry, at, opener) = asked[0];
-        assert_eq!((entry, at), (Some(3), under), "{key:?}");
+        assert_eq!((entry, at), (Some(4), under), "{key:?}");
         let opener = opener.map(|id| id.accesskit_id());
         assert_eq!(
             opener,
@@ -1936,7 +1946,7 @@ fn a_control_click_on_the_mac_asks_for_the_toolbar_menu() {
         });
     }
     harness.run();
-    assert_eq!(menus_asked(&harness), vec![(Some(2), reset, None)]);
+    assert_eq!(menus_asked(&harness), vec![(Some(3), reset, None)]);
 }
 
 /// The title bar with the window's caption buttons in `style`, with labels or without,

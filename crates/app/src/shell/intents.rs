@@ -229,6 +229,8 @@ impl Shell {
             Intent::Peek => {}
             Intent::Cursor(cursor) => self.choose_cursor(cursor, ctx),
             Intent::BrowserBar(chosen) => self.browser.apply(chosen),
+            // Hidden or shown again as it was: its place, lines, sort and size are kept.
+            Intent::Browser => self.browser.shown = !self.browser.shown,
             Intent::ToolsPanelPosition(position) => self.panel_position = position,
             Intent::Background(background) => {
                 self.viewer.background = Some(background);

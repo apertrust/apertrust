@@ -355,15 +355,16 @@ fn sample_jobs() -> Vec<Job> {
 
 /// The Toolbar's entries as the app draws the default workspace's list (decision 92), each
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
-/// `disabled` names drawn disabled: Import…, Export…, Reset, Undo and Redo, which fold
-/// last, the cursors' well, the jobs and the save state between two flexible spaces, then
-/// Guides, a space, Copy edit and Apply edit: the list `data/workspaces/default.toml`
-/// holds, as a test of the app's checks. Every button but Import… and Guides, the app's
-/// own, is a tool's item, Export's or History's, which folds first. The gallery and the
-/// design system's tests draw it.
+/// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
+/// (decision 37), Import…, Export…, Reset, Undo and Redo, which fold last, the cursors'
+/// well, the jobs and the save state between two flexible spaces, then Guides, a space,
+/// Copy edit and Apply edit: the list `data/workspaces/default.toml` holds, as a test of
+/// the app's checks. Every button but Browser, Import… and Guides, the app's own, is a
+/// tool's item, Export's or History's, which folds first. The gallery and the design
+/// system's tests draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
     let words = crate::translator(ctx);
-    let button = |id: &'static str, icon: Icon| {
+    let made = |id: &'static str, icon: Icon| {
         let message = format!("action-{id}");
         let name = words.text(&message);
         let label = words
@@ -371,10 +372,12 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
             .unwrap_or_else(|| name.clone());
         let button = ToolbarButton::new(id, icon, name).label(label);
         let button = button.enabled(!disabled.contains(&id));
-        let button = button.folds_first(!["import", "guides"].contains(&id));
-        ToolbarEntry::Button(button.folds_last(["undo", "redo"].contains(&id)))
+        let button = button.folds_first(!["browser", "import", "guides"].contains(&id));
+        button.folds_last(["undo", "redo"].contains(&id))
     };
+    let button = |id: &'static str, icon: Icon| ToolbarEntry::Button(made(id, icon));
     vec![
+        ToolbarEntry::Button(made("browser", Icon::BrowserLeft).toggled(true)),
         button("import", Icon::Import),
         button("export", Icon::Export),
         button("reset", Icon::Reset),
@@ -449,7 +452,7 @@ fn sample_well<R>(draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
 pub(super) fn toolbar_customising(ui: &mut Ui, t: &Theme) {
     let ctx = ui.ctx().clone();
     let rows: [(bool, Option<usize>, f64, bool); 3] = [
-        (true, Some(3), 1.0, false),
+        (true, Some(4), 1.0, false),
         (false, None, 0.04, false),
         (true, None, 1.0, true),
     ];

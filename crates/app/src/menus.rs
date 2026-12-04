@@ -55,7 +55,7 @@ mod context;
 mod panel;
 mod toolbar;
 
-pub use bar::{Lists, Recent, Steps, WorkspaceItem, request, words};
+pub use bar::{Lists, Recent, Steps, WorkspaceItem, request, tip_words, words};
 pub(crate) use context::{Opened, batch, chosen_on_thumbnail, context_popup};
 pub use context::{Place, Target, context};
 pub use panel::{

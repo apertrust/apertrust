@@ -399,13 +399,15 @@ static BROWSER_POSITION: Menu = Menu {
     ]],
 };
 
-/// View › Panels: the Toolbar's Toolbar Labels and Customise Toolbar…, which the toolbar
-/// menu holds too (decision 92). Reset Toolbar is the customise mode's alone.
+/// View › Panels: the Browser shown or hidden (decision 37), then the Toolbar's Toolbar
+/// Labels and Customise Toolbar…, which the toolbar menu holds too (decision 92). Reset
+/// Toolbar is the customise mode's alone.
 pub(super) static PANELS: Menu = Menu {
     title: "menu-panels",
     role: Role::Plain,
     on: Platforms::All,
     groups: &[&[
+        item(ActionId::BROWSER),
         item(ActionId::TOOLBAR_LABELS),
         item(ActionId::CUSTOMISE_TOOLBAR),
     ]],
@@ -784,12 +786,19 @@ pub(super) fn action_item(
         item = item.checked(on);
     }
     if let Some(why) = actions::why_unavailable(id, state) {
-        item = item.tip(match why {
-            actions::SET_BY_CONF => crate::tool_panel::utility::overridden(tr),
-            why => tr.text(why),
-        });
+        item = item.tip(tip_words(why, tr));
     }
     Some(item)
+}
+
+/// The words of `tip`, a message id an item's or a button's tip says: why its action
+/// cannot run ([`actions::why_unavailable`]), [`actions::SET_BY_CONF`] naming the flag, or
+/// what it does.
+pub fn tip_words(tip: &str, tr: &Translator) -> String {
+    match tip {
+        actions::SET_BY_CONF => crate::tool_panel::utility::overridden(tr),
+        tip => tr.text(tip),
+    }
 }
 
 /// `menu` as a submenu of the menu button's menu, its id its title's message id; one that

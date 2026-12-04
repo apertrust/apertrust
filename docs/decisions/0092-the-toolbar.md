@@ -2,7 +2,7 @@
 
 ## Context
 
-The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Copy edit and Apply edit. As it narrows it folds the actions into » one at a time.
+The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Browser, Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Copy edit and Apply edit. As it narrows it folds the actions into » one at a time.
 
 People want the actions they use on every photo within reach, and tools want buttons of their own there, such as Orientation's rotations. Several things constrain how:
 
@@ -22,7 +22,7 @@ There is one ordered list of item ids for each workspace. The menu button, the c
 
 | Platform | The default list, today's order |
 | --- | --- |
-| macOS | (the traffic lights) `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `space`, `copy-edit`, `apply-edit` |
+| macOS | (the traffic lights) `browser`, `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `space`, `copy-edit`, `apply-edit` |
 | Windows, Linux | (the menu button) the same, then 16 points (`spacing.xl`) before minimise, maximise and close |
 
 - There is one list for every platform.
@@ -68,7 +68,7 @@ The items declared:
 | Rotate 90° anticlockwise | `tool-flip-rotate_ccw` | Orientation | its button's, `rotate-left` |
 | Rotate 90° clockwise | `tool-flip-rotate_cw` | Orientation | its button's, `rotate-right` |
 
-The app's own, with the icons the registry gives them: `import` (`import`, until the Import tool), `guides` (`guides`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`) and `previous-photo` (`back`).
+The app's own, with the icons the registry gives them: `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, filled while it shows; [0037](0037-one-view-the-photos-tab.md)), `import` (`import`, until the Import tool), `guides` (`guides`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`) and `previous-photo` (`back`).
 
 **Guards.** A status part can be hidden only in its quiet states, and what it guards still works:
 
@@ -120,7 +120,7 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
   ```toml
   # workspaces/default.toml: the toolbar is one key of the workspace's whole file, beside its tabs
   version = 1
-  toolbar = ["import", "export", "reset", "undo", "redo", "flexible-space",
+  toolbar = ["browser", "import", "export", "reset", "undo", "redo", "flexible-space",
              "cursors", "jobs", "save-state", "flexible-space", "guides", "space",
              "copy-edit", "apply-edit"]
 
@@ -212,7 +212,7 @@ The toolbar is measured every frame at the current scale and language, and gives
 
 ### Keys and scripts
 
-- **F6** into the toolbar lands on its first control: the menu button on Windows and Linux, and on the Mac by default the first action that can run, Import… where it can. With nothing focusable it skips the region.
+- **F6** into the toolbar lands on its first control: the menu button on Windows and Linux, and on the Mac by default the first action that can run, Browser where it can. With nothing focusable it skips the region.
 - **The menu button never folds,** in either of its drawings.
 - **Scripts** see nothing new: an item sends the command its action sends.
 

@@ -284,5 +284,5 @@ fn an_arrow_right_after_tab_chooses_on_the_customised_toolbar() {
     press_in_frame(&mut harness, Modifiers::NONE, Key::ArrowRight);
     harness.run();
     assert_eq!(focused(&harness), line);
-    assert_eq!(chosen(&harness), ["Import…"]);
+    assert_eq!(chosen(&harness), ["Browser"]);
 }

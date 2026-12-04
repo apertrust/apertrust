@@ -301,6 +301,7 @@ Folders first, before any library: a folder of raws opens as it is, with nothing
 - [x] The Photos tab and its Collections in folder mode: its top line listing the recents, ＋ and ⋯, and Folders, the tree of the folder opened, its root fixed and a click choosing the active folder, each subfolder's own listed as it opens (decisions 37 and 73).
 - [x] Thumbnails from the camera's embedded pictures in the Browser.
 - [x] The browser bar's Sort and Zoom, the Browser resized from its edge in whole rows or columns, and its position at the bottom, left or right.
+- [x] The Browser hidden and shown again from the Toolbar's Browser, View › Panels › Browser and Ctrl+Shift+B, the photo taking its room, kept for the next start (decision 37).
 - [x] The thumbnail alone at its square's bottom centre, or filling it with square thumbnails, its rings round the picture and its marks on its corner; under it a caption of the file name, with the reject, rating and colour labels' line drawn once the ratings come; and Show Labels, in the browser bar's options menu and the View menu, which shows or hides the captions.
 - [x] The thumbnail cache, kept within a size limit, its size seen and cleared in Settings › Storage and from the command line (decision 76, [cache.md](cache.md)), and the live photo's own rendered thumbnails.
 - [ ] Rendered thumbnails for other photos, including refreshing their stale pictures.

@@ -125,6 +125,7 @@ fn everything() -> Settings {
             thumbnails: ThumbnailSize::Large,
             rows: 3,
             position: BrowserPosition::Right,
+            shown: false,
             columns: 2,
             labels: false,
             square_thumbnails: true,
@@ -320,6 +321,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 thumbnails: ThumbnailSize::Medium,
                 rows: 1,
                 position: BrowserPosition::Left,
+                shown: true,
                 columns: 1,
                 labels: true,
                 square_thumbnails: false,
@@ -456,6 +458,7 @@ descending = true
 labels = false
 position = \"right\"
 rows = 3
+shown = false
 sort = \"file-name\"
 square_thumbnails = true
 thumbnails = \"large\"
@@ -692,6 +695,7 @@ fn a_version_1_file_keeps_every_value_under_the_new_names() {
             thumbnails: ThumbnailSize::Large,
             rows: 3,
             position: BrowserPosition::Bottom,
+            shown: true,
             columns: 2,
             labels: false,
             square_thumbnails: true,

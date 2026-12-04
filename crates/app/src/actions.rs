@@ -69,8 +69,8 @@ pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, files, options_tip, step_scale,
-    tool_action, tool_action_bits, why_unavailable, workspace,
+    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
+    options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -334,6 +334,9 @@ impl ActionId {
     ];
     /// The browser bar's Labels and View › Show Labels: the thumbnails' captions.
     pub const SHOW_LABELS: ActionId = ActionId("show-labels");
+    /// The Browser shown or hidden: the Toolbar's Browser and View › Panels › Browser
+    /// (decision 37).
+    pub const BROWSER: ActionId = ActionId("browser");
     /// The browser bar's options menu and View › Browser Position: left, right, bottom.
     pub const BROWSER_POSITION: [ActionId; 3] = [
         ActionId("browser-position-left"),
@@ -519,6 +522,8 @@ pub enum Intent {
     /// The Browser's sort, its direction, the thumbnails' size or where the panel is, as
     /// the browser bar's menus choose them, or its Labels turned on or off.
     BrowserBar(BrowserBarAction),
+    /// The Browser shown or hidden, `browser.shown` (decision 37).
+    Browser,
     /// Where the Tools panel is, as its ⋮ and View › Tools Panel Position choose it.
     ToolsPanelPosition(ToolsPanelPosition),
     /// The background behind the photo (`docs/gui.md`, The background).
@@ -757,6 +762,9 @@ pub struct State {
     pub job: Option<JobItems>,
     /// How the Browser shows the folder, whose items are shown checked.
     pub browser: crate::settings::BrowserSettings,
+    /// Whether `--conf` sets `browser.shown` for this run: the Browser can be neither
+    /// hidden nor shown then, as the settings store refuses the change.
+    pub browser_given: bool,
     /// Whether the Browser shows photos: its browser bar's items rest without any.
     pub shown: bool,
     /// The background behind the photo, whose item is shown checked; None for a theme's

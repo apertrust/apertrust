@@ -183,7 +183,7 @@ fn key(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) {
 #[test]
 fn screen_readers_meet_a_list_box_of_options_and_done() {
     let mut harness = edit(Bench {
-        selected: Some(3),
+        selected: Some(4),
         ..Bench::default()
     });
     harness.run();
@@ -196,6 +196,7 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
     assert_eq!(
         names,
         [
+            "Browser",
             "Import…",
             "Export…",
             "Reset",
@@ -214,8 +215,8 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
     );
     let undo = option(&harness, "Undo");
     // AccessKit's are zero-based, the size on the list box.
-    assert_eq!(undo.accesskit_node().position_in_set(), Some(3));
-    assert_eq!(list.accesskit_node().size_of_set(), Some(14));
+    assert_eq!(undo.accesskit_node().position_in_set(), Some(4));
+    assert_eq!(list.accesskit_node().size_of_set(), Some(15));
     assert_eq!(undo.accesskit_node().is_selected(), Some(true));
     assert_eq!(
         option(&harness, "Redo").accesskit_node().is_selected(),
@@ -262,7 +263,7 @@ fn each_key_reports_its_edit() {
             None,
             Modifiers::NONE,
             Key::ArrowLeft,
-            ToolbarEdit::Select(13),
+            ToolbarEdit::Select(14),
         ),
         (
             Some(3),
@@ -277,7 +278,7 @@ fn each_key_reports_its_edit() {
             ToolbarEdit::Select(4),
         ),
         (Some(3), Modifiers::NONE, Key::Home, ToolbarEdit::Select(0)),
-        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(13)),
+        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(14)),
         (
             Some(3),
             Modifiers::ALT,
@@ -343,7 +344,7 @@ fn clicks_select_and_right_clicks_ask_for_the_menu() {
     harness.run();
     option(&harness, "Undo").click();
     harness.run();
-    assert_eq!(harness.state().edits(), [ToolbarEdit::Select(3)]);
+    assert_eq!(harness.state().edits(), [ToolbarEdit::Select(4)]);
     harness.state_mut().actions.clear();
     let undo = option(&harness, "Undo").rect();
     right_click(&mut harness, undo.center());
@@ -353,7 +354,7 @@ fn clicks_select_and_right_clicks_ask_for_the_menu() {
             _ => None,
         })
         .collect();
-    assert_eq!(spots, [ToolbarSpot::Entry(3)]);
+    assert_eq!(spots, [ToolbarSpot::Entry(4)]);
     // The 4 points between Undo's and Redo's plates: the gap before Redo.
     let redo = option(&harness, "Redo").rect();
     harness.state_mut().actions.clear();
@@ -365,7 +366,7 @@ fn clicks_select_and_right_clicks_ask_for_the_menu() {
         matches!(
             harness.state().edits()[..],
             [ToolbarEdit::Menu(EditMenu {
-                at: ToolbarSpot::Gap(4),
+                at: ToolbarSpot::Gap(5),
                 ..
             })]
         ),
@@ -379,7 +380,7 @@ fn clicks_select_and_right_clicks_ask_for_the_menu() {
         matches!(
             harness.state().actions[..],
             [ToolbarAction::Edit(ToolbarEdit::Menu(EditMenu {
-                at: ToolbarSpot::Entry(6),
+                at: ToolbarSpot::Entry(7),
                 ..
             }))]
         ),
@@ -398,10 +399,10 @@ fn the_menu_button_is_no_option_and_opens_the_menu_at_the_start() {
     });
     harness.run();
     assert!(harness.query_by_label("Menu").is_none());
-    let import = option(&harness, "Import…").rect();
+    let first = option(&harness, "Browser").rect();
     right_click(
         &mut harness,
-        egui::pos2(import.left() - 20.0, import.center().y),
+        egui::pos2(first.left() - 20.0, first.center().y),
     );
     assert!(
         matches!(
@@ -424,7 +425,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     harness.run();
     let undo = option(&harness, "Undo").rect();
     let guides = option(&harness, "Guides").rect();
-    // Let go just before Guides' centre: the gap before Guides, place 10.
+    // Let go just before Guides' centre: the gap before Guides, place 11.
     drag(
         &mut harness,
         undo.center(),
@@ -432,7 +433,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     );
     assert_eq!(
         harness.state().edits(),
-        [ToolbarEdit::Move { from: 3, to: 9 }]
+        [ToolbarEdit::Move { from: 4, to: 10 }]
     );
     harness.state_mut().actions.clear();
     drag(
@@ -513,9 +514,9 @@ fn custom_actions_move_and_remove() {
     let mut harness = edit(Bench::default());
     harness.run();
     for (custom, expected) in [
-        (0, ToolbarEdit::Move { from: 3, to: 2 }),
-        (1, ToolbarEdit::Move { from: 3, to: 4 }),
-        (2, ToolbarEdit::Remove(3)),
+        (0, ToolbarEdit::Move { from: 4, to: 3 }),
+        (1, ToolbarEdit::Move { from: 4, to: 5 }),
+        (2, ToolbarEdit::Remove(4)),
     ] {
         harness.state_mut().actions.clear();
         let id = option(&harness, "Undo").accesskit_node().locate().0;
@@ -540,7 +541,7 @@ fn custom_actions_move_and_remove() {
     assert!(matches!(
         harness.state().edits()[..],
         [ToolbarEdit::Menu(EditMenu {
-            at: ToolbarSpot::Entry(4),
+            at: ToolbarSpot::Entry(5),
             ..
         })]
     ));
@@ -590,18 +591,27 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         },
     );
     harness.run();
-    let shown: Vec<String> = (["Import…", "Export…", "Reset", "Undo", "Redo", "Guides"].iter())
-        .chain(&["Copy edit", "Apply edit"])
-        .filter(|name| {
-            harness
-                .query_by_role_and_label(Role::Button, name)
-                .is_some()
-        })
-        .map(|name| (*name).to_owned())
-        .collect();
+    let shown: Vec<String> = ([
+        "Browser",
+        "Import…",
+        "Export…",
+        "Reset",
+        "Undo",
+        "Redo",
+        "Guides",
+    ]
+    .iter())
+    .chain(&["Copy edit", "Apply edit"])
+    .filter(|name| {
+        harness
+            .query_by_role_and_label(Role::Button, name)
+            .is_some()
+    })
+    .map(|name| (*name).to_owned())
+    .collect();
     harness.state_mut().customised = true;
     harness.run();
-    assert_eq!(options(&harness).len(), 14);
+    assert_eq!(options(&harness).len(), 15);
     let marked: Vec<String> = (harness.query_all_by_role(Role::ListBoxOption))
         .filter(|node| {
             let description = node.accesskit_node().description();
@@ -614,6 +624,7 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         assert!(!shown.contains(name), "{name} is shown at rest");
     }
     for name in [
+        "Browser",
         "Import…",
         "Export…",
         "Reset",
@@ -640,7 +651,7 @@ fn the_edit_state_is_photographed() {
             Builtin::Dark,
             1440.0,
             Bench {
-                selected: Some(3),
+                selected: Some(4),
                 ..Bench::default()
             },
         ),
@@ -649,7 +660,7 @@ fn the_edit_state_is_photographed() {
             Builtin::Light,
             1440.0,
             Bench {
-                selected: Some(3),
+                selected: Some(4),
                 ..Bench::default()
             },
         ),
@@ -739,9 +750,9 @@ fn a_space_the_toolbar_at_rest_skips_is_marked() {
         .build_ui(|ui| {
             let entries = vec![
                 ToolbarEntry::Space,
-                toolbar_entries(ui.ctx(), &[]).remove(3),
-                ToolbarEntry::Space,
                 toolbar_entries(ui.ctx(), &[]).remove(4),
+                ToolbarEntry::Space,
+                toolbar_entries(ui.ctx(), &[]).remove(5),
             ];
             let edit = customising(ui.ctx(), &entries, None);
             Toolbar::new().entries(entries).customising(edit).show(ui);

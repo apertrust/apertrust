@@ -31,10 +31,10 @@ fn the_menu_button_comes_first_and_opens_the_menus() {
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
         let mut harness = bench(os);
         harness.run();
-        // First, and then Import: no mark between them.
+        // First, and then Browser: no mark between them.
         let button = harness.get_by_role_and_label(Role::Button, "Menu");
-        let import = harness.get_by_role_and_label(Role::Button, "Import…");
-        assert!(button.rect().right() < import.rect().left(), "{os:?}");
+        let browser = harness.get_by_role_and_label(Role::Button, "Browser");
+        assert!(button.rect().right() < browser.rect().left(), "{os:?}");
         assert!(
             harness
                 .query_by_role_and_label(Role::Button, "About Apertrust")
@@ -66,7 +66,7 @@ fn the_menu_button_comes_first_and_opens_the_menus() {
         harness.run();
         assert!(!menu_open(&harness, "Menu"), "{os:?}");
     }
-    // The Mac keeps its native menu bar: no menu button and no mark, Import first.
+    // The Mac keeps its native menu bar: no menu button and no mark, Browser first.
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     assert!(
@@ -85,7 +85,7 @@ fn the_menu_button_comes_first_and_opens_the_menus() {
         .filter(|b| bar.contains(b.rect().center()))
         .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
         .expect("a button");
-    assert_eq!(first.accesskit_node().label().as_deref(), Some("Import…"));
+    assert_eq!(first.accesskit_node().label().as_deref(), Some("Browser"));
     harness.key_press(Key::F10);
     harness.run();
     alt(&mut harness, Key::F, Some("f"));

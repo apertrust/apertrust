@@ -84,6 +84,7 @@ impl Action {
             | Intent::TouchMode
             | Intent::ShowHiddenTools
             | Intent::Guides => Some(state.checked.contains(self.id)),
+            Intent::Browser => Some(state.browser.shown),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
             Intent::Zoom(_) if matches!(self.id, ActionId::ZOOM_FIT | ActionId::ZOOM_100) => {
                 Some(state.checked.contains(self.id))
@@ -218,10 +219,11 @@ fn never(_: &State) -> bool {
 /// Why the action `id` cannot run in `state`, as its menu item's tooltip says, where the
 /// reason is one the person can act on: Open…, Open Folder…, Import… and Open Recent
 /// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
-/// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
-/// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
-/// flips; Toolbar Labels in Touch mode, which always shows the labels. The message's id, or
-/// none.
+/// History… where it would ask and the platform shows no alert; the Tools panel's positions
+/// and the Browser's toggle where `--conf` sets them for this run, [`SET_BY_CONF`], and Reset
+/// Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable
+/// never flips; Toolbar Labels in Touch mode, which always shows the labels. The message's
+/// id, or none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
         return Some(NO_FILES);
@@ -230,6 +232,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         return Some("action-import-modal");
     }
     if state.panel_position_given && ActionId::TOOLS_PANEL_POSITION.contains(&id) {
+        return Some(SET_BY_CONF);
+    }
+    if state.browser_given && id == ActionId::BROWSER {
         return Some(SET_BY_CONF);
     }
     if state.workspace_given && id == ActionId::RESET_TOOLBAR {
@@ -361,6 +366,32 @@ const fn browser_bar(
         trigger: Trigger::Press,
         available,
         emits: Emit::Intent(Intent::BrowserBar(chosen)),
+    }
+}
+
+/// Whether the Browser can be hidden or shown: as it can be moved, unless `--conf` sets
+/// whether it is shown for this run.
+fn browser_toggles(state: &State) -> bool {
+    !state.browser_given && browser_anywhere(state)
+}
+
+/// What the Toolbar's Browser says it does, in its tooltip (decision 37): why it cannot run
+/// where something says ([`why_unavailable`]), else Hide the Browser while it is shown and
+/// Show the Browser while it is hidden. The message's id.
+pub fn browser_tip(state: &State) -> &'static str {
+    why_unavailable(ActionId::BROWSER, state).unwrap_or(if state.browser.shown {
+        "action-browser-hide"
+    } else {
+        "action-browser-show"
+    })
+}
+
+/// The Toolbar's Browser's icon, which shows where Browser Position puts the Browser.
+pub fn browser_icon(position: BrowserPosition) -> Icon {
+    match position {
+        BrowserPosition::Left => Icon::BrowserLeft,
+        BrowserPosition::Right => Icon::BrowserRight,
+        BrowserPosition::Bottom => Icon::BrowserBottom,
     }
 }
 
@@ -1716,6 +1747,17 @@ pub static ACTIONS: &[Action] = &[
         BrowserBarAction::Labels,
         browser_shown,
     ),
+    // The Browser hidden or shown, in every state, on Ctrl+Shift+B: darktable's key for its
+    // bottom panel, which holds its filmstrip (decision 37).
+    Action {
+        id: ActionId::BROWSER,
+        message: "action-browser",
+        keys: Cow::Borrowed(&[command_shift(Key::B)]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: browser_toggles,
+        emits: Emit::Intent(Intent::Browser),
+    },
     // Where the Browser goes, in every state: the browser bar's options menu opens with
     // nothing shown too.
     browser_bar(
@@ -1861,8 +1903,10 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 11] = [
+pub const ICONS: [(ActionId, Icon); 12] = [
     (ActionId::IMPORT, Icon::Import),
+    // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
+    (ActionId::BROWSER, Icon::BrowserLeft),
     (ActionId::GUIDES, Icon::Guides),
     (ActionId::OPEN, Icon::Photo),
     (ActionId::OPEN_FOLDER, Icon::ChooseFolder),

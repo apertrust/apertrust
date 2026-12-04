@@ -85,6 +85,7 @@
 //!
 //! [browser]
 //! position = "right"
+//! shown = false
 //! columns = 2
 //! rows = 2
 //! sort = "file-name"
@@ -113,10 +114,10 @@
 //! closed, the others starting closed (decision 29). The scopes' view is kept by part:
 //! the graph, the scale (`linear` or `logarithmic`), the channels shown and whether each
 //! clipping overlay is on, each once the user changes it. So is the Browser's: the
-//! sort's key and direction, the thumbnails' size, where it is, the rows it shows at the
-//! bottom and the columns at a side, each a whole number, whether the thumbnails show
-//! their captions and whether each fills its square (`docs/gui.md`, The Browser and The
-//! browser bar). The person's notes for the ratings and colour labels are kept only
+//! sort's key and direction, the thumbnails' size, where it is, whether it is shown, the
+//! rows it shows at the bottom and the columns at a side, each a whole number, whether the
+//! thumbnails show their captions and whether each fills its square (`docs/gui.md`, The
+//! Browser and The browser bar). The person's notes for the ratings and colour labels are kept only
 //! once given, the person's words, never a photo's (`docs/settings.md`, Ratings and
 //! labels). Keys are kept only where they
 //! differ from the defaults, in the form `Shortcut::text` writes (`actions`), the same on
@@ -525,6 +526,7 @@ impl Settings {
                 thumbnails: store.get(&BROWSER_THUMBNAILS),
                 rows: store.get(&BROWSER_ROWS) as usize,
                 position: store.get(&BROWSER_POSITION),
+                shown: store.get(&BROWSER_SHOWN),
                 columns: store.get(&BROWSER_COLUMNS) as usize,
                 labels: store.get(&BROWSER_LABELS),
                 square_thumbnails: store.get(&BROWSER_SQUARE_THUMBNAILS),
@@ -700,6 +702,9 @@ impl Settings {
         }
         if browser.position != before.position {
             store.set(&BROWSER_POSITION, browser.position);
+        }
+        if browser.shown != before.shown {
+            store.set(&BROWSER_SHOWN, browser.shown);
         }
         if browser.columns != before.columns {
             store.set(&BROWSER_COLUMNS, browser.columns as f32);
@@ -896,6 +901,8 @@ pub struct BrowserSettings {
     pub rows: usize,
     /// Where it is in the window.
     pub position: BrowserPosition,
+    /// Whether it is shown, or hidden for the Viewer to take its room: the `browser` action.
+    pub shown: bool,
     /// The columns it shows at the left or right, as its edge was dragged.
     pub columns: usize,
     /// Whether the thumbnails show their captions: the browser bar's Labels.
@@ -956,6 +963,7 @@ impl Default for BrowserSettings {
             thumbnails: BROWSER_THUMBNAILS.default(),
             rows: BROWSER_ROWS.default() as usize,
             position: BROWSER_POSITION.default(),
+            shown: BROWSER_SHOWN.default(),
             columns: BROWSER_COLUMNS.default() as usize,
             labels: BROWSER_LABELS.default(),
             square_thumbnails: BROWSER_SQUARE_THUMBNAILS.default(),
