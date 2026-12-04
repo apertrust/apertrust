@@ -55,8 +55,33 @@ pub(crate) struct Options {
     pub pinch: u32,
     /// The exposure changes to time once zoomed.
     pub changes: u32,
+    /// Whether each change is sent done, as a slider's release, each running the
+    /// detail's rounds, rather than as a drag's steps.
+    pub done: bool,
+    /// The tool to turn off and on again `toggles` times after the changes.
+    pub toggle: Option<String>,
+    pub toggles: u32,
     /// Where to write the zoomed frame, as export writes a PNG.
     pub png: Option<PathBuf>,
+}
+
+impl Options {
+    /// The options `args` give, with `--zoom`.
+    pub(crate) fn of(args: crate::preview::Args) -> Options {
+        Options {
+            bounds: (args.width, args.height),
+            factor: args.zoom.expect("--zoom"),
+            centre: args.at.unwrap_or([0.5, 0.5]),
+            exposure: args.exposure,
+            pans: args.pans,
+            pinch: args.pinch,
+            changes: args.changes,
+            done: args.done,
+            toggle: args.toggle,
+            toggles: args.toggles,
+            png: args.png,
+        }
+    }
 }
 
 /// The session, as this harness drives it.
@@ -69,6 +94,8 @@ struct Client {
     frames: Vec<(Frame, Instant)>,
     /// The Exposure tool's Exposure as the session last reported it.
     exposure: Option<f32>,
+    /// Whether each tool renders, as the session last reported it.
+    enabled: std::collections::HashMap<String, bool>,
     opened: bool,
     /// Whether the photo opened for viewing only: a newer Apertrust wrote its edit, and
     /// the session refuses every change.
@@ -94,6 +121,9 @@ impl Client {
                     self.frame = Some((frame, at));
                 }
                 Event::Values(values) => {
+                    for tool in &values.tools {
+                        self.enabled.insert(tool.tool.to_string(), tool.enabled);
+                    }
                     let control = (values.tools.iter())
                         .filter(|tool| tool.tool == EXPOSURE.0)
                         .flat_map(|tool| &tool.controls)
@@ -129,15 +159,22 @@ impl Client {
 
     /// The frames that answer the command numbered `sent`, among those arrived since
     /// [`Self::frames`] was last emptied, waiting two minutes at most: the first to include
-    /// it, and zoomed, where that one is the detail's alone, the fitted frame that follows
-    /// it, its overview; none follows a fitted frame standing in for a pending detail
-    /// (decision 99).
-    fn answers(&mut self, sent: u64, zoomed: bool) -> Result<(Frame, Option<Frame>)> {
+    /// it, and zoomed, the detail rendering at `zoomed`, where that one is the detail's
+    /// alone, the fitted frame that follows it, its overview; none follows a fitted frame
+    /// standing in for a pending detail (decision 99). An error where the frame stayed at
+    /// Fit, the detail unable to render the edit, which no later frame changes.
+    fn answers(&mut self, sent: u64, zoomed: Option<f64>) -> Result<(Frame, Option<Frame>)> {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             let mut answering = (self.frames.iter()).filter(|(frame, _)| frame.through >= sent);
             if let Some((first, _)) = answering.next() {
-                if !zoomed || first.overview.is_some() || first.detail_pending {
+                if zoomed.is_some_and(|render| render != first.place.scale) && !first.detail_pending
+                {
+                    bail!(
+                        "the frame stayed at Fit: the zoomed view cannot render the edit (-d pipe says why)"
+                    );
+                }
+                if zoomed.is_none() || first.overview.is_some() || first.detail_pending {
                     return Ok((first.clone(), None));
                 }
                 if let Some((fitted, _)) = answering.find(|(frame, _)| frame.overview.is_some()) {
@@ -165,6 +202,14 @@ impl Client {
     }
 
     /// The Exposure tool's Exposure set to `ev`, as a drag sends it.
+    /// Turns `tool` on or off, as its rocker does.
+    fn enable(&self, tool: &str, on: bool) -> u64 {
+        self.session.send(Command::Enable {
+            tool: tool.to_owned(),
+            on,
+        })
+    }
+
     fn change(&self, ev: f32, done: bool) -> u64 {
         self.session.send(Command::SetControl {
             tool: EXPOSURE.0.to_owned(),
@@ -269,15 +314,15 @@ fn pan(client: &mut Client, view: View, entered: &Frame, options: &Options) -> R
 /// times, towards 100% and back from it where a step would reach it, or from Fit where a
 /// step would show the fitted frame, each waited for, as a pinch sends them: each new
 /// scale renders the detail. Prints each step's time to its frame and GPU time, and their
-/// median, 95th percentile and worst.
-fn pinch(client: &mut Client, view: View, entered: &Frame, options: &Options) -> Result<()> {
+/// median, 95th percentile and worst. Returns the view the last step left.
+fn pinch(client: &mut Client, view: View, entered: &Frame, options: &Options) -> Result<View> {
     // Above 100% the engine renders at 1, so the scale a pinch steps is between Fit and 1.
     let ViewScale::Factor(mut factor) = view.scale else {
-        return Ok(());
+        return Ok(view);
     };
     if factor > 1.0 {
         println!("--pinch: no steps from above 100%, where every zoom renders at 1");
-        return Ok(());
+        return Ok(view);
     }
     let extent = entered.place.extent;
     let at = |factor| View {
@@ -324,7 +369,7 @@ fn pinch(client: &mut Client, view: View, entered: &Frame, options: &Options) ->
         tracing::debug!(target: "perf", "{line}");
         println!("{line}");
     }
-    Ok(())
+    Ok(at(factor))
 }
 
 /// `preview --zoom` of `path`, as [`Options`] says, from its saved edit: the raw linked
@@ -382,6 +427,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         frame: None,
         frames: Vec::new(),
         exposure: None,
+        enabled: std::collections::HashMap::new(),
         opened: false,
         view_only: false,
         viewed: 0,
@@ -423,6 +469,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     // Only a view the engine renders past Fit sends a frame.
     let placed = apertrust_engine::view::place(fitted.place.extent, options.bounds, &view);
     let zoomed = apertrust_engine::view::zoomed(fitted.place.extent, options.bounds, &view);
+    // The view the pans and the pinch leave.
+    let mut left = view;
     if zoomed.is_none() {
         client.view(viewed)?;
         println!(
@@ -452,13 +500,30 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             gpu_ms(&entered)
         );
         // The pinch from where the pans left the view.
-        let mut at = view;
         if options.pans > 0 {
-            at = pan(&mut client, view, &entered, options)?;
+            left = pan(&mut client, view, &entered, options)?;
         }
         if options.pinch > 0 {
-            pinch(&mut client, at, &entered, options)?;
+            left = pinch(&mut client, left, &entered, options)?;
         }
+    }
+
+    // The scale the detail renders at in the view the pans and the pinch left, zoomed past
+    // Fit.
+    let render = apertrust_engine::view::zoomed(fitted.place.extent, options.bounds, &left)
+        .map(|zoomed| zoomed.render);
+
+    // --toggle's tool on, untimed, before the changes, which then run its rounds.
+    let toggle = options.toggle.as_deref().filter(|_| !client.view_only);
+    if client.view_only && options.toggle.is_some() {
+        println!("No tool turned off and on: the photo is open for viewing only.");
+    }
+    if let Some(tool) = toggle
+        && !client.enabled.get(tool).copied().unwrap_or(false)
+    {
+        client.frames.clear();
+        let on = client.enable(tool, true);
+        client.answers(on, render)?;
     }
 
     // Exposure changes, as a slider drag sends them, each waited for: zoomed, the detail
@@ -480,8 +545,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     for change in 1..=changes {
         let ev = base + if change % 2 == 1 { step } else { 0.0 };
         client.frames.clear();
-        last = client.change(ev, false);
-        let (frame, fitted) = client.answers(last, zoomed.is_some())?;
+        last = client.change(ev, options.done);
+        let (frame, fitted) = client.answers(last, render)?;
         (dragged, pending) = (ev, frame.detail_pending);
         let after = match &fitted {
             Some(fitted) => format!(
@@ -509,8 +574,9 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     }
     if !times.is_empty() {
         let line = format!(
-            "zoom: {} exposure changes: to the frame {}; GPU {}",
+            "zoom: {} exposure changes{}: to the frame {}; GPU {}",
             times.len(),
+            if options.done { ", each done" } else { "" },
             beside::stats(&latency),
             beside::stats(&times)
         );
@@ -534,7 +600,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         let end = client.change(dragged, true);
         if pending {
             last = end;
-            let (frame, fitted) = client.answers(end, true)?;
+            let (frame, fitted) = client.answers(end, render)?;
             let after = fitted.map_or_else(String::new, |fitted| {
                 format!(
                     "; the fitted frame after it {:.2} ms to it",
@@ -545,6 +611,33 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
                 "zoom: the drag's end: the detail {:.2} ms to the frame, GPU {:.2} ms{after}",
                 frame.latency_ms,
                 gpu_ms(&frame)
+            );
+            tracing::debug!(target: "perf", "{line}");
+            println!("{line}");
+        }
+    }
+
+    // --toggle: off and on again, each waited for, the tool on since before the changes.
+    if let Some(tool) = toggle {
+        let (mut off, mut on) = ((Vec::new(), Vec::new()), (Vec::new(), Vec::new()));
+        for _ in 0..options.toggles {
+            for (state, times) in [(false, &mut off), (true, &mut on)] {
+                client.frames.clear();
+                last = client.enable(tool, state);
+                let (frame, _) = client.answers(last, render)?;
+                times.0.push(frame.latency_ms);
+                times.1.push(gpu_ms(&frame));
+            }
+        }
+        for (name, (latency, gpu)) in [("off", off), ("on", on)] {
+            if gpu.is_empty() {
+                continue;
+            }
+            let line = format!(
+                "zoom: {tool} turned {name} {} times: to the frame {}; GPU {}",
+                gpu.len(),
+                beside::stats(&latency),
+                beside::stats(&gpu)
             );
             tracing::debug!(target: "perf", "{line}");
             println!("{line}");

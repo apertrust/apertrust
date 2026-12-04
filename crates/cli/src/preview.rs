@@ -128,6 +128,19 @@ pub struct Args {
     /// detail.
     #[arg(long, value_name = "N", default_value_t = 0, requires = "zoom")]
     pub pinch: u32,
+    /// With --zoom, send each exposure change done, as a slider's release does, so each
+    /// runs the detail's whole-image rounds, rather than as a drag's steps, which leave
+    /// the detail pending until the drag ends.
+    #[arg(long, requires = "zoom")]
+    pub done: bool,
+    /// With --zoom, turn this tool on before the changes, then after them off and on
+    /// again --toggles times, each waited for, and print how long each took to its frame,
+    /// off and on apart: a tool with whole-image passes runs its round as it comes on.
+    #[arg(long, value_name = "TOOL", requires = "zoom")]
+    pub toggle: Option<String>,
+    /// With --toggle, how many times to turn the tool off and on again.
+    #[arg(long, value_name = "N", default_value_t = 3, requires = "toggle")]
+    pub toggles: u32,
     /// Spike X1: in place of the timings
     /// above, time the changes through an in-process session, as the app sends them,
     /// one every --interval, with nothing else to do and while the session's export

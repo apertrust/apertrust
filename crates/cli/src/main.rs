@@ -302,34 +302,10 @@ fn main() -> Result<()> {
                 engine(&store, adapter, backend),
             )
         }
-        Command::Preview(preview::Args {
-            file,
-            width,
-            height,
-            exposure,
-            changes,
-            png,
-            zoom: Some(factor),
-            at,
-            pans,
-            pinch,
-            adapter,
-            backend,
-            ..
-        }) => zoom::run(
-            &file,
-            zoom::Options {
-                bounds: (width, height),
-                factor,
-                centre: at.unwrap_or([0.5, 0.5]),
-                exposure,
-                pans,
-                pinch,
-                changes,
-                png,
-            },
-            engine(&store(), adapter, backend),
-        ),
+        Command::Preview(args @ preview::Args { zoom: Some(_), .. }) => {
+            let engine = engine(&store(), args.adapter.clone(), args.backend);
+            zoom::run(&args.file.clone(), zoom::Options::of(args), engine)
+        }
         Command::Preview(preview::Args {
             file,
             width,
