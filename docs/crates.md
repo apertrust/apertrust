@@ -1134,6 +1134,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - A field whose row was hidden before it ended keeps nothing typed.
 - `SliderRow::unit`: a value with its unit for screen readers (`unit-<unit>-value`).
 - `SliderRow::wheel`: where the row takes the scroll wheel, a notch a key's step sent done, taking the focus (below).
+- In Touch mode (`apertrust_ui::mode`, decision 94) a finger drags the whole row, under the top line's parts: sideways it moves the value from where it is by its travel along the track, sent as a drag is; a tap sets nothing, a double-tap on the track resets as a double-click does, and a move that starts vertical scrolls the panel up and down alone (`Ui::scroll_with_delta_animation` with `ScrollAnimation::none()`, so the panel keeps to the finger, its sideways part left out, which would scroll the next area that scrolls sideways, the Browser's); a cancelled touch, as Android's back swipe makes, keeps the value it reached, as a lifted finger does, sent done once, whether or not the app's Android hook has given egui the release first. The kept marker takes a press over a 44-point target (`Sizes::target_of`), drawn in its 16-point column, held to the room before the quad and the value.
 
 **`ValueField`** takes a number only, for now (`ValueField::number_only`, decision 42):
 
