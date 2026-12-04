@@ -120,6 +120,7 @@ None: both copy the input region whole.
 
 ## Deliberate differences
 
+- **The window is the photo's pixels there** (decision 128). darktable's pipe asks demosaic for the window alone, which it interpolates without the neighbours outside it, so darktable's export with crop differs from its export without crop within 4 pixels of the window's edge, and with RCD from an odd column across the whole window (on the D5100 below, 0.927 8-bit levels over 54% of the window's pixels). Apertrust's planner asks demosaic for the window with its margin, as for a tile, so its window is its export without crop cut there. The golden cases and the exit test compare it with darktable's render without crop, cut to the window.
 - **A window inside the input.** Where `MAX(4, …)` or a box under 4 pixels would carry darktable's window past the input's edge, an input under 400 pixels at `cx` 0.99, darktable would read past its buffer; the port pulls the corner back so the window ends at the edge. `input_region` does the same at a scale, where darktable's corner can end a pixel past `Extent::scaled`.
 - **Thumbnails do not align.** darktable aligns its thumbnail pipe as it does an export; Apertrust's thumbnails are the viewport's plans, unaligned: at most 15 pixels of the full-resolution window, at a thumbnail's scale under a pixel.
 - **The ints' range** is ±2²⁴, where darktable's has none: every aspect darktable lists, and every one its typed ratio makes from a control, lies inside it.
@@ -146,11 +147,25 @@ None, an understood gap as the raw stage's are: a window has no continuous param
   - `crop-freehand`: a window off centre at 0:0, which the alignment leaves;
   - `crop-square-0094`: test 0094-highlight-segmentation's sidecar on its image, its crop entry darktable's own at version 1, a 1:1 window, which is not exact.
 
-  Each runs as a one-instance plan, its output's size taken from the plan. **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`): a window of darktable's input is darktable's output bit for bit.
-- **The exit test** (`apertrust-golden pipeline --add crop-3-2`, `--add crop-freehand`): both sides crop the raw to its declared image, as with a warp added, so the fractions apply to the same image, and the windows are compared whole, within the exit bar.
+  Each runs as a one-instance plan, its output's size taken from the plan. **Expected output:** the case's input, darktable's render without crop, cut to the window (decision 128), once darktable's render with crop is found there: its size the window's, and its interior, 4 pixels in, nearer the input at the window's corner than one pixel off in any direction (`ports::crop`, with its tests). **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`).
+- **The exit test** (`apertrust-golden pipeline --add crop-3-2`, `--add crop-freehand`): both sides crop the raw to its declared image, as with a warp added, so the fractions apply to the same image; darktable's history leaves crop out and the harness cuts its render to the window, compared whole within the exit bar (decision 128).
 - **`apertrust_color::crop`:** the window against `modify_roi_out` restated, in the viewport and in an export, both orientations and turned ratios; `_reduce_aligners` on darktable's 22 aspects; −1:−1 and freehand never aligning; a window inside a small input.
 - **The operation** (`crates/op/crop`): the clamps; the input region against `modify_roi_in` at scales 1, 0.5 and 0.137, inside the input; `forward` and `backward` the corner and each other's inverse, `None` outside; an identity leaving the plan; no pass; the defaults.
 - **The engine** (`crates/engine/tests/geometry.rs`): the kernel against `backward` on the CPU, bit for bit; an export through crop the input windowed on the CPU, Bayer and X-Trans, whole and tiled, bit for bit; the viewport of a cropped photo its export downscaled.
+
+## Golden results
+
+On a Radeon 780M (RADV, Vulkan), against darktable-cli 5.6.2's official Linux x86-64 AppImage, each case's expected output darktable's render without crop cut to the window, darktable's render with crop found at that window first (decision 128):
+
+| Case | Input | Window | Mean | Max | Over max | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `crop-3-2` | 3908×2602 | 3516×2344 | 0 | 0 | 0 | PASS |
+| `crop-freehand` | 3908×2602 | 1813×1181 | 0 | 0 | 0 | PASS |
+| `crop-square-0094` | 5492×3672 | 2360×2360 | 0 | 0 | 0 | PASS |
+
+Against darktable's render with crop on, before decision 128, the interior matched bit for bit and every pixel over the max lay within 4 pixels of the window's edge (23,885 on `crop-freehand`), where darktable's demosaic interpolates without neighbours.
+
+**The exit test,** `pipeline --add crop-freehand` and `--add crop-3-2` on the same machine: with each, 27 of the 29 raws pass, every mean ΔE2000 0.001, the most over 2.3 0.0006%, the X100VI's, the large ones in up to 12 tiles; the A1 and A6400 fail as they do without crop, on their lossy ARWs' dither seed (decision 23). Against darktable's render with crop on, the D5100 failed `crop-freehand` at a mean of 0.278, its window starting on an odd column, where RCD changes darktable's whole window (deliberate differences).
 
 ## Open questions
 

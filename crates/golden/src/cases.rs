@@ -1126,6 +1126,44 @@ pub const CASES: &[Case] = &[
         conf: &[],
         tolerance: FLIP,
     },
+    // Crop: darktable's integration tests have none for crop alone. Test 0000-nop's
+    // history with a crop entry at params version 3 added: a 3:2 window whose export
+    // alignment trims both sides, 3518 by 2345 to 3516 by 2344, and a window off centre
+    // at freehand, which the alignment leaves (`docs/ports/crop.md`, Test plan).
+    Case {
+        name: "crop-3-2",
+        operation: "crop",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/crop-3-2.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: CROP,
+    },
+    Case {
+        name: "crop-freehand",
+        operation: "crop",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/crop-freehand.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: CROP,
+    },
+    Case {
+        // Test 0094-highlight-segmentation: its crop entry darktable's own, params
+        // version 1, a 1:1 window from the left edge, which is not exact, so no export
+        // aligns it. filmic rgb runs after crop over what crop keeps, its reconstruction
+        // reaching past a pixel, so it is off in both renders.
+        name: "crop-square-0094",
+        operation: "crop",
+        image: "hlrecovery.arw",
+        xmp: include_str!("../cases/crop-square-0094.xmp"),
+        disable: &["filmicrgb"],
+        unmask_like: None,
+        conf: &[],
+        tolerance: CROP,
+    },
     // Rotate and perspective: darktable's tests 0018 and 0110 to 0112, the same history
     // with each warp interpolator, version 4 params: rotation 1.14°, lens shifts 0.087
     // and -0.111, shear 0.06, the generic model, margins full. Edited sidecars add what
@@ -1284,6 +1322,13 @@ pub const TONEEQUAL: Tolerance = Tolerance {
 /// operation after it in its cases is per pixel, so its output is darktable's bit for bit
 /// (docs/ports/flip.md, Test plan).
 pub const FLIP: Tolerance = Tolerance {
+    mean: 0.0,
+    max: 0.0,
+    over_max: 0,
+};
+
+/// Crop's: a window of darktable's input is its output bit for bit.
+pub const CROP: Tolerance = Tolerance {
     mean: 0.0,
     max: 0.0,
     over_max: 0,

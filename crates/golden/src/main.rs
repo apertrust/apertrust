@@ -449,9 +449,10 @@ impl CaseImages {
         case: &Case,
     ) -> Result<Self> {
         let references = render::render_case(darktable, case, images)?;
+        let input = Image::read(&references.input)?;
         Ok(Self {
-            input: upload(gpu, &Image::read(&references.input)?)?,
-            expected: Image::read(&references.expected)?,
+            input: upload(gpu, &input)?,
+            expected: ports::expected(case, &input, Image::read(&references.expected)?)?,
         })
     }
 }
@@ -1792,6 +1793,8 @@ fn whole_pipeline(
         let warps = adds
             .iter()
             .any(|case| ports::MOVES_PIXELS.contains(&case.operation));
+        // darktable's history keeps the cases but a crop the harness cuts.
+        let (cut, kept) = ports::darktable_adds(adds, size.is_none())?;
         if size.is_some() || warps {
             cropped_to_declared(&mut instances, camera);
         }
@@ -1805,7 +1808,7 @@ fn whole_pipeline(
         // its loader rejects is skipped before the export is paid for.
         let theirs = {
             let xmp = darktable_history(
-                image, &metadata, &context, &instances, size, adds, automatic,
+                image, &metadata, &context, &instances, size, &kept, automatic,
             )?;
             let png = raw_stage::render_as(
                 &darktable,
@@ -1816,7 +1819,7 @@ fn whole_pipeline(
                 "png",
                 darktable_size,
             )?;
-            let rendered = Image::read_png16(&png)?;
+            let rendered = ports::cut_to_window(cut, Image::read_png16(&png)?)?;
             match size {
                 // Cropped to the declared image, and sized or warped.
                 None if !warps => declared_in(&rendered, &instances, &context)?,

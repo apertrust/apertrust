@@ -25,6 +25,7 @@ use apertrust_operations::sigmoid::ColorProcessing;
 use apertrust_plugin::{ImageContext, ParamValues};
 
 use crate::cases::Case;
+use crate::pfm::Image;
 
 mod agx;
 mod ashift;
@@ -34,6 +35,7 @@ mod channelmixerrgb;
 mod colorbalancergb;
 mod colorequal;
 mod colorin;
+mod crop;
 mod exposure;
 mod filmicrgb;
 mod flip;
@@ -52,6 +54,7 @@ mod vignette;
 pub use agx::agx_params_v7;
 pub use ashift::warp_interpolator;
 pub use channelmixerrgb::{channel_mixer_params_v3, channelmixerrgb_settings};
+pub use crop::cut_to_window;
 
 use agx::{agx_inputs, agx_prepare};
 use ashift::{ASHIFT_GRADIENT, ashift_perturbed, ashift_values};
@@ -61,6 +64,7 @@ use channelmixerrgb::{channelmixerrgb_gradient, channelmixerrgb_inputs, channelm
 use colorbalancergb::{color_balance_inputs, color_balance_settings};
 use colorequal::{colorequal_gradient, colorequal_perturbed, colorequal_settings};
 use colorin::colorin_values;
+use crop::{crop_expected, crop_values};
 use exposure::exposure;
 use filmicrgb::{filmicrgb_gradient, filmicrgb_perturbed, filmicrgb_settings};
 use flip::flip_values;
@@ -104,7 +108,7 @@ pub fn kernel_inputs(case: &Case) -> Result<Option<KernelInputs>> {
 /// scratch buffers, local contrast's, whose pyramid and grid do, haze removal's, whose
 /// ambient light, depth and transmission do, bloom's and soften's, whose box means do, and
 /// filmic rgb's, whose highlight reconstruction does; orientation's and rotate and
-/// perspective's, which move pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
+/// perspective's and crop's, which move pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
 /// `None` for the cases the harness dispatches as one kernel.
 pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
     match case.operation {
@@ -131,8 +135,19 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
         ))),
         "flip" => Ok(Some(flip_values(case.xmp)?)),
         "ashift" => Ok(Some(ashift_values(case.xmp)?)),
+        "crop" => Ok(Some(crop_values(case.xmp)?)),
         "colorin" => Ok(Some(colorin_values(case.xmp)?)),
         _ => Ok(None),
+    }
+}
+
+/// A case's expected output from darktable's renders with its module off, `input`, and on,
+/// `rendered`: darktable's, but for crop's, which is `input` cut to the window once
+/// `rendered` is found there (decision 128).
+pub fn expected(case: &Case, input: &Image, rendered: Image) -> Result<Image> {
+    match case.operation {
+        "crop" => crop_expected(case, input, &rendered),
+        _ => Ok(rendered),
     }
 }
 
@@ -140,8 +155,9 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
 /// [`pipeline_values`] reads. Those with whole-image passes, the tone equalizer, haze
 /// removal, the colour equalizer, local contrast, bloom and soften, measure an export at a
 /// size (decision 15).
-pub const ADDABLE: [&str; 10] = [
+pub const ADDABLE: [&str; 11] = [
     "ashift",
+    "crop",
     "grain",
     "vignette",
     "toneequal",
@@ -153,7 +169,7 @@ pub const ADDABLE: [&str; 10] = [
     "soften",
 ];
 
-/// A rotate and perspective, grain, vignetting, tone equalizer, haze removal, colour
+/// A rotate and perspective, crop, grain, vignetting, tone equalizer, haze removal, colour
 /// equalizer, colour balance rgb, local contrast, bloom or soften case's module as the
 /// operation's parameter values, from its sidecar, for the whole pipeline (decisions 15
 /// and 56, and the timing of `apertrust-golden export`), which adds the module to both
@@ -203,7 +219,8 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
             values.set("unbound", Value::Bool(settings.unbound));
             values.set("dithering", Value::Choice(0));
         }
-        "ashift" | "toneequal" | "hazeremoval" | "colorequal" | "bloom" | "soften" | "bilat" => {
+        "ashift" | "crop" | "toneequal" | "hazeremoval" | "colorequal" | "bloom" | "soften"
+        | "bilat" => {
             return plan_values(case)?.context("a plan case has its values");
         }
         "colorbalancergb" => {
@@ -220,16 +237,16 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
 /// equalizer with its raw's camera metadata from rawler, since it measures its radius on
 /// the raw's readout, as darktable's `piece->iwidth` is the pipe's input, the raw before
 /// its crop, and for colorin, which reads its matrix and colour filters; haze removal reads
-/// only the pipe's scale, 1 here, and rotate and perspective the warp interpolator its
-/// darktable settings name, besides the size, darktable's input to it. No photo mode is on
-/// (`ImageContext::photo_mode`, decision 124): darktable-cli renders with no module
-/// focused.
+/// only the pipe's scale, 1 here, rotate and perspective the warp interpolator its
+/// darktable settings name, and crop only the pipe's kind, an export's, besides the size,
+/// darktable's input to it. No photo mode is on (`ImageContext::photo_mode`, decision
+/// 124): darktable-cli renders with no module focused.
 pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext> {
     let full = ImageContext {
         warp_interpolator: warp_interpolator(case),
         ..ImageContext::full(width, height)
     };
-    if matches!(case.operation, "hazeremoval" | "ashift") {
+    if matches!(case.operation, "hazeremoval" | "ashift" | "crop") {
         return Ok(full);
     }
     let path = crate::render::images_dir()?.join(case.image);
@@ -243,7 +260,34 @@ pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext
 
 /// The operations among [`ADDABLE`] that move pixels: the whole pipeline then crops the
 /// raw to its declared image on both sides, as at a size.
-pub const MOVES_PIXELS: [&str; 1] = ["ashift"];
+pub const MOVES_PIXELS: [&str; 2] = ["ashift", "crop"];
+
+/// The crop case among `adds` whose window the whole pipeline cuts from darktable's
+/// render without it, at `full_size` (decision 128), and the cases darktable's history
+/// takes, the rest. Crop takes rotate and perspective's case beside it, a geometry
+/// before it whose output darktable's crop then cuts, and no other: darktable's
+/// operations after crop see its uncropped image, and its whole-image passes before crop
+/// its window. At a size darktable crops, the comparison a measurement.
+pub fn darktable_adds<'a>(
+    adds: &[&'a Case],
+    full_size: bool,
+) -> Result<(Option<&'a Case>, Vec<&'a Case>)> {
+    let mut crops = adds.iter().filter(|case| case.operation == "crop");
+    let (Some(&crop), true) = (crops.next(), full_size) else {
+        return Ok((None, adds.to_vec()));
+    };
+    ensure!(
+        crops.next().is_none(),
+        "the whole pipeline adds one crop case"
+    );
+    ensure!(
+        adds.iter()
+            .all(|case| matches!(case.operation, "crop" | "ashift")),
+        "the whole pipeline adds crop with rotate and perspective alone"
+    );
+    let rest = adds.iter().copied().filter(|case| case.operation != "crop");
+    Ok((Some(crop), rest.collect()))
+}
 
 /// [`plan_values`] with gradient parameter `index` moved by `delta`, for finite
 /// differences, in the units its gradient is taken in.
