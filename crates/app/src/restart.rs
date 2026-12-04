@@ -37,10 +37,10 @@
 //!   `library.reopen_last` says; for nothing, or for photos or a folder no longer there,
 //!   the hidden [`NO_REOPEN_FLAG`], so the start window comes back.
 //!
-//! The new process is started as `main`'s last step, after the event loop has returned, so
-//! it never races this one for the settings file, the recents or a photo's edit, and after
-//! the instance lock and its channel are released (decision 89, `instance`), so it becomes
-//! the instance rather than handing its command line to this one.
+//! The new process is started as `launch::run`'s last step, after the event loop has returned,
+//! so it never races this one for the settings file, the recents or a photo's edit, and after
+//! the instance lock and its channel are released (decision 89, `instance`), so it becomes the
+//! instance rather than handing its command line to this one.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -72,7 +72,7 @@ const OPEN_WAITS: Duration = Duration::from_secs(5);
 /// active photo alone.
 const MOST_CHARACTERS: usize = 30_000;
 
-/// Where the new start goes once the app has ended, for `main` to start it.
+/// Where the new start goes once the app has ended, for `launch::run` to start it.
 pub type Slot = Arc<Mutex<Option<Relaunch>>>;
 
 /// The new start: the app, and its arguments.
@@ -208,7 +208,7 @@ pub fn arguments(flags: &[OsString], safe: bool, open: &Open) -> Vec<OsString> {
 /// start it with.
 #[derive(Debug)]
 pub struct Restart {
-    /// This run's flags, its paths left out, as `main` read them.
+    /// This run's flags, its paths left out, as `launch::run` read them.
     flags: Vec<OsString>,
     /// Whether this run started with `--safe-mode`.
     safe_mode: bool,
@@ -387,9 +387,9 @@ pub fn command(relaunch: &Relaunch) -> Command {
     command
 }
 
-/// Starts `relaunch`, not waiting for the app: `main`'s last step, once this one has saved
-/// everything. Through the Mac's `open`, which answers at once, its answer is waited for a
-/// moment, to log a failure. A failure is logged; the app has ended either way.
+/// Starts `relaunch`, not waiting for the app: `launch::run`'s last step, once this one has
+/// saved everything. Through the Mac's `open`, which answers at once, its answer is waited
+/// for a moment, to log a failure. A failure is logged; the app has ended either way.
 pub fn start(relaunch: Relaunch) {
     let mut command = command(&relaunch);
     tracing::debug!(target: "control", "restarting: {command:?}");

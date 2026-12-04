@@ -20,6 +20,7 @@ use apertrust_ui::testing::harness;
 
 use super::*;
 use crate::testing::actions::registry;
+use crate::window::{APP_NAME, window};
 
 /// The jobs the events say, and the jobs as the window then draws them.
 fn jobs_after(
@@ -839,7 +840,7 @@ fn turning_it_on_sends_decorations_once() {
         maximized: false,
     };
     for system_title_bar in [true, false] {
-        let built = crate::window(&placement, false, APP_NAME, system_title_bar);
+        let built = window(&placement, false, APP_NAME, system_title_bar);
         let decorations = CAPTION_BUTTONS.then_some(system_title_bar);
         assert_eq!(built.decorations, decorations);
     }

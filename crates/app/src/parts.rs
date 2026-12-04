@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the app is made of (decision 120; `docs/gui.md`, Testing): what `main` hands
-//! `App::new`, and what `App::new` reads from the window, its render state and its GPU,
-//! the session started on the window's device among them. `App::with` makes the app of
+//! What the app is made of (decision 120; `docs/gui.md`, Testing): what `launch::run`
+//! hands `App::new`, and what `App::new` reads from the window, its render state and its
+//! GPU, the session started on the window's device among them. `App::with` makes the app of
 //! them with no window, render state or device, so the tests make theirs the same way.
 
 use std::path::PathBuf;

@@ -236,8 +236,8 @@ fn on_windows_the_api_that_did_not_start_is_left_out() {
     assert_eq!(notice.kept(), reset);
 }
 
-/// Start after start, as `main` begins each before the device opens: the settings'
-/// card written; that start not finishing, Automatic and its own marker; that not
+/// Start after start, as `launch::run` begins each before the device opens: the
+/// settings' card written; that start not finishing, Automatic and its own marker; that not
 /// finishing either, the CPU; a start whose window drew leaves none, and the settings
 /// decide again.
 #[test]

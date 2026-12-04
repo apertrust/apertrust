@@ -455,11 +455,11 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
     }
 }
 
-/// The tab an earlier build kept in settings, `edit.tab`, moves once into `state.toml`
-/// as the Default workspace's, as the app starts (`main`); one this build lacks, or one
+/// The tab an earlier build kept in settings, `edit.tab`, moves once into `state.toml` as
+/// the Default workspace's, as the app starts (`launch::run`); one this build lacks, or one
 /// that cannot be chosen yet, opens Adjust and is forgotten once the user chooses a tab,
-/// after Geometry and then Adjust, which the next start opens. `settings.toml` keeps
-/// the old key as it was, never read again (decision 96).
+/// after Geometry and then Adjust, which the next start opens. `settings.toml` keeps the
+/// old key as it was, never read again (decision 96).
 #[test]
 fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
     let ctx = egui::Context::default();

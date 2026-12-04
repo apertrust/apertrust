@@ -526,7 +526,7 @@ pub(super) struct Bench {
     /// The open dialog's person, the window and the system's opens.
     pub(super) stand: Standing,
     pub(super) host: FakeHost,
-    /// Restart now's slot: the relaunch `main` would start, never started here.
+    /// Restart now's slot: the relaunch `launch::run` would start, never started here.
     pub(super) relaunch: restart::Slot,
     /// How many of the commands sent the test has looked at ([`Bench::forget_sent`]).
     seen: usize,

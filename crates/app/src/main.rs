@@ -21,8 +21,8 @@
 //! dialog (`dialogs`). The Tools panel shows the workspace's tabs (`workspaces`), each
 //! tool's section drawn from its definition (`tool_panel`), Scopes pinned over the editing
 //! tabs (`scopes`). Its buttons and keys run the actions declared in `actions`. `App` and
-//! `Shell` stay here with the frame and the start; their methods are in `app/` and `shell/`
-//! by concept (decision 119).
+//! `Shell` stay here with the frame; their methods are in `app/` and `shell/` by concept
+//! (decision 119), and the start, what `main` runs, is in `launch`.
 //!
 //! The engine runs on its own thread, on the window's own wgpu device (decision 17):
 //! the app sends it [`Command`]s, mirrors what its events report, and draws its latest
@@ -128,7 +128,6 @@ use std::time::Instant;
 
 use actions::{ActionId, Keymap, State, View};
 use apertrust_base::cache::{Cache, Limit};
-use apertrust_base::folders::Folders;
 use apertrust_display::ColorSpace;
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::RawThumbnails;
@@ -150,12 +149,9 @@ use closing::{
     hold_for_panel, quit_edit, quit_to_restart,
 };
 use eframe::egui::{self, os::OperatingSystem};
-use eframe::egui_wgpu::{self, WgpuSetup, WgpuSetupCreateNew};
+use eframe::egui_wgpu;
 use format::file_name;
-use launch::{
-    Arguments, Gated, Launch, USAGE, arguments, carried, command_line, hand_off, hand_offs, handed,
-    help_asked, one_run,
-};
+use launch::Launch;
 use mirror::{Mirror, PhotoState};
 use opening::{Remembered, Reopening, answered, dropped_opens, reopen};
 use parts::Parts;
@@ -168,10 +164,9 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use view_sync::ViewSync;
 use window::{
-    APP_NAME, CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin,
-    frame_shadow, linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
-    release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal, window,
-    window_title,
+    CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin, frame_shadow,
+    linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
+    release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -192,361 +187,8 @@ fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Ite
     ]
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the app's start in order, its parts in launch.rs and window.rs"
-)]
 fn main() -> eframe::Result {
-    // When this start began, which its own command line's paths count as arriving at, for
-    // the hand-offs joined with them (`instance::Join`).
-    let began = Instant::now();
-    // Before anything is printed: a windowed program's stdout and stderr go nowhere until
-    // it attaches to the terminal that started it, where one did.
-    apertrust_display::attach_to_terminal();
-    if apertrust_base::log::version_asked() {
-        let program = apertrust_base::program!();
-        apertrust_base::log::print_version(program, &build(&program));
-        return Ok(());
-    }
-    if help_asked(command_line().into_iter()) {
-        print!("{USAGE}");
-        return Ok(());
-    }
-    // The helper Settings runs to list a graphics API's adapters (decision 82): it prints
-    // them and ends, never opening a window, so a driver that crashes as it loads ends it
-    // and not the app.
-    if let Some(backend) = hardware::helper_asked(command_line().into_iter()) {
-        hardware::print_listed(backend);
-        return Ok(());
-    }
-    let Arguments {
-        paths,
-        domains,
-        user_data,
-        cache,
-        conf,
-        safe_mode,
-        reopen,
-        flags,
-    } = match arguments(command_line()) {
-        Ok(arguments) => arguments,
-        Err(error) => {
-            eprintln!("apertrust: {error}");
-            std::process::exit(2);
-        }
-    };
-    // What this start was given for its run alone, which an instance already running on
-    // the folder refuses (decision 89).
-    let one_run = one_run(&domains, &conf, safe_mode);
-    // Its command line as an instance takes it, its paths absolute from this start's own
-    // folder: a drive-relative `C:IMG_1.ARW` on Windows is this start's C: folder's.
-    let handed = handed(&flags, safe_mode, &paths);
-    let logging = match apertrust_base::log::init(&domains) {
-        Ok(logging) => logging,
-        Err(error) => {
-            eprintln!("apertrust: {error}");
-            std::process::exit(2);
-        }
-    };
-    // Only with a domain on, as the CLI: the app is as silent as decision 44 has it,
-    // since its stderr goes nowhere when it is opened from the desktop.
-    apertrust_base::log::starting(apertrust_base::program!(), build);
-    // The log kept in memory for the log window, off until settings turn it on.
-    let kept = logging.kept();
-    // `--conf`'s values for this run, checked against the settings before anything is
-    // read or created: one the app cannot take stops the start (decision 43).
-    let overrides = match settings::overrides(&conf) {
-        Ok(overrides) => overrides,
-        Err(error) => {
-            eprintln!("apertrust: {error}");
-            std::process::exit(2);
-        }
-    };
-    // The user data folder, before its settings are read, and the cache folder. One given
-    // that cannot be used stops the start, never falling back to the platform's
-    // (decision 43). On Android the app's own, `android_main` refusing a flag naming one
-    // (decision 122).
-    #[cfg(target_os = "android")]
-    let found = {
-        let _ = (user_data, cache);
-        Ok::<_, apertrust_base::folders::Error>(android::folders())
-    };
-    #[cfg(not(target_os = "android"))]
-    let found = Folders::find(user_data, cache, apertrust_base::program!().dev);
-    let folders = match found {
-        Ok(folders) => folders,
-        Err(error) => {
-            eprintln!("apertrust: {error}");
-            std::process::exit(1);
-        }
-    };
-    // On Android the machine id is worked out from `ANDROID_ID` and the files folder, before
-    // the engine's first clock (decision 122).
-    #[cfg(target_os = "android")]
-    android::give_machine_id(folders.as_ref().map(Folders::user_data));
-    // The hand-off, before the settings, the GPU or a window are touched (decision 89): a
-    // start that finds the app running on its user data folder hands it its command line
-    // and ends, on Windows and Linux, saying on stderr why where it is not taken; on macOS
-    // it ends refused. The instance's thread posts what it takes to the window, which
-    // opens it once it shows. Android gives an app one process, so it takes no lock and
-    // serves no hand-off there (decision 122).
-    let (post, inbox) = instance::mailbox();
-    let locked = folders.as_ref().filter(|_| !cfg!(target_os = "android"));
-    let instance = match locked {
-        Some(found) => {
-            let request = || hand_off(handed, one_run, found);
-            let (cache, user_data) = (found.cache().to_owned(), found.user_data().to_owned());
-            let handler = hand_offs(post, cache, user_data, began);
-            match instance::start(found.user_data(), request, handler) {
-                instance::Start::Instance(instance) => Some(instance),
-                instance::Start::Alone(why) => {
-                    tracing::warn!(target: "settings", "no instance lock, a second start runs beside this one: {why}");
-                    None
-                }
-                instance::Start::Taken => return Ok(()),
-                instance::Start::Ended(why) => {
-                    eprintln!("apertrust: {why}");
-                    std::process::exit(1);
-                }
-            }
-        }
-        None => None,
-    };
-    // A folder an environment variable chose is a flag for a restart, which the Mac's
-    // `open` starts without this process's environment (`restart`).
-    let mut flags = flags;
-    flags.extend(carried(folders.as_ref()));
-    // Before the window opens, since it opens where it was.
-    let (keeper, settings) = Keeper::open_in(folders.as_ref(), &overrides);
-    // The recents, from `state.toml` beside the settings, the old setting's moved into it
-    // where it has none yet; kept nowhere without a user data folder.
-    let recents = match folders.as_ref() {
-        Some(folders) => {
-            let file = folders.state();
-            let (mut recents, warnings) =
-                Recents::open(file.clone(), || keeper.old_recent_folders());
-            for warning in warnings {
-                tracing::warn!(target: "settings", "{}: {warning}", file.display());
-            }
-            // The tab an earlier build kept in settings, as the Default workspace's.
-            recents.move_tab(workspaces::DEFAULT, || keeper.old_tab());
-            recents
-        }
-        None => Recents::nowhere(),
-    };
-    // The workspaces, read once, here, each with its action made as the shell's registry
-    // is, before the keys settings keep are loaded, and the one settings name, its layout
-    // worked out (decision 96).
-    let folder = folders.as_ref().map(Folders::workspaces);
-    let (workspaces, mut warnings) = workspaces::Workspaces::read(folder.as_deref());
-    let (workspace, opened) = workspaces.open(&settings.workspace);
-    warnings.extend(opened);
-    for warning in warnings {
-        tracing::warn!(target: "settings", "{warning}");
-    }
-    // Whether the window opens as the start window, nothing to open given or reopened:
-    // Finder's files at the launch come only once the loop runs, and `App::new` gives the
-    // window the main window's size and place back where they come.
-    let reopen_last = reopen.unwrap_or_else(|| keeper.reopen_last());
-    let reopens = reopen_last && recents.last().is_some();
-    let starts = paths.is_empty() && !reopens;
-    let placement = if starts {
-        start_placement(&settings.window, settings.scale)
-    } else {
-        settings.window
-    };
-    // A start that did not finish, or `--safe-mode`: Automatic, or the CPU, in place of the
-    // graphics settings for this run, without the API that did not start where Automatic
-    // loads another (decision 82). The marker, locked for this start, is
-    // written naming what it tries before anything loads a graphics driver, the engine's
-    // settings included, then what they resolve to, and removed once the window has drawn
-    // (`recovery`). The instance lock comes first, so only the instance writes it; one
-    // another start holds is that start's, under way beside this one where neither could
-    // take the lock.
-    let path = folders.as_ref().map(Folders::starting);
-    let (graphics, backend) = keeper.graphics();
-    let tried = recovery::Tried::of(graphics, backend);
-    let (run, mut marker) = recovery::begin(path, safe_mode, tried);
-    // The engine's settings, from the same file, as the engine's options (decision 43).
-    // The session takes the memory budget as it starts, so the settings read once here
-    // give every photo of this run its budget: a change applies at the next start.
-    let engine = match run.instead() {
-        Some((adapter, api, by)) => keeper.engine_instead(adapter, api, by),
-        None => keeper.engine(),
-    };
-    if let Some(marker) = marker.as_mut() {
-        marker.write(&run.opened(&engine));
-    }
-    tracing::debug!(target: "settings", "engine.memory_budget: for this run, a change at the next start");
-    // The disk cache, on the folder chosen with the user data folder (decision 76).
-    let cache = folders
-        .as_ref()
-        .and_then(|folders| open_cache(folders.cache()));
-    // The folders as Settings › Storage shows them.
-    let storage_folders = storage::Folders::of(folders.as_ref(), export::places().home);
-    // The tools' presets, in the user data folder (decision 106).
-    let presets = presets::Presets::new(folders.clone());
-    // The window's device is the engine's, so it is created from the engine's instance,
-    // built from the same options, so the two load the same backends (decision 82), its
-    // Direct3D 12 shader compiler included, and with the engine's needs. A display handle
-    // only matters for OpenGL on Wayland; the engine uses Vulkan. A backend `--conf` names
-    // that this build lacks would find no adapter: it stops the start, as the CLI's does.
-    if let Err(error) = gpu::check_backend(&engine.gpu) {
-        // The command line's error, not the device's: no marker is left for it.
-        if let Some(marker) = marker {
-            marker.remove();
-        }
-        eprintln!("apertrust: {error}");
-        std::process::exit(1);
-    }
-    // Where a restart's command line goes once the app has ended, for the last step here.
-    let relaunch = restart::Slot::default();
-    let mut launch = Launch {
-        reopen_last,
-        restart: restart::Restart::new(flags, safe_mode, relaunch.clone()),
-        run,
-        marker: recovery::Pending::new(marker),
-        hand_offs: instance.is_some().then_some(inbox),
-        began,
-    };
-    let mut setup = WgpuSetupCreateNew::without_display_handle();
-    setup.instance_descriptor = gpu::instance_descriptor(&engine.gpu);
-    setup.device_descriptor = Arc::new(gpu::device_descriptor);
-    // On the adapter `engine.adapter` names, chosen as the engine chooses it, or wgpu's
-    // choice where it names none; once, so a change applies after a restart.
-    if engine.gpu.adapter != gpu::AdapterChoice::Any {
-        let choice = engine.gpu.adapter.clone();
-        setup.native_adapter_selector = Some(Arc::new(
-            move |adapters: &[egui_wgpu::wgpu::Adapter],
-                  surface: Option<&egui_wgpu::wgpu::Surface<'_>>| {
-                gpu::choose_adapter(adapters, surface, &choice).map_err(|e| e.to_string())
-            },
-        ));
-    }
-    // Another user data folder's name ends the window's title (decision 89).
-    let platform = Folders::platform_user_data(apertrust_base::program!().dev);
-    let title = window_title(
-        folders.as_ref().map(Folders::user_data),
-        platform.as_deref(),
-    );
-    let options = eframe::NativeOptions {
-        viewport: window(&placement, starts, &title, settings.system_title_bar),
-        // The start window with no place kept, as on the first run, in the screen's middle.
-        centered: starts && placement.position.is_none(),
-        renderer: eframe::Renderer::Wgpu,
-        wgpu_options: egui_wgpu::WgpuConfiguration {
-            wgpu_setup: WgpuSetup::CreateNew(setup),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    // eframe runs inside a handler of the app's own, which holds the engine's submit gate
-    // while eframe works, as eframe reconfigures the window's surface (`Gated`). On its
-    // own event loop, so eframe ignores `NativeOptions::event_loop_builder`: what the loop
-    // is built with goes here.
-    let gate = SubmitGate::default();
-    let engine_gate = gate.clone();
-    // The app's menus have their own full-screen item: AppKit's stays out of them.
-    apertrust_display::no_system_full_screen_item();
-    let mut builder =
-        egui_winit::winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event();
-    // The Mac's menu bar is the app's own, built from the registry once the window exists
-    // (`menus`), so winit's default menu, whose Quit would skip the app's exit, never comes.
-    #[cfg(target_os = "macos")]
-    egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(
-        &mut builder,
-        false,
-    );
-    // On Android, the activity android-activity started the app with (decision 122).
-    #[cfg(target_os = "android")]
-    android::with_android_app(&mut builder);
-    // An event loop that cannot be made is no graphics device's failure: no marker is left
-    // for it. The returns before this one have none yet, or remove it themselves.
-    let event_loop = match builder.build() {
-        Ok(event_loop) => event_loop,
-        Err(error) => {
-            launch.marker.abandon();
-            return Err(error.into());
-        }
-    };
-    // Finder's files, at the launch too, once winit's delegate is set and before its loop
-    // runs.
-    if let Err(e) = apertrust_display::receive_opened_files() {
-        tracing::warn!(target: "control", "files Finder opens with the app not received: {e}");
-    }
-    // A click on the Dock icon, which shows the start window again once it was closed.
-    if let Err(e) = apertrust_display::receive_reopen() {
-        tracing::warn!(target: "control", "the Dock icon's click not received: {e}");
-    }
-    // The dialogs' windows, beside eframe's, run by `Gated` (decision 41).
-    let host = dialog_host::Host::new(event_loop.create_proxy());
-    let app_host = host.clone();
-    // The app as the event loop's handler reaches it when winit reports `Suspended` on
-    // Android (decision 122).
-    #[cfg(target_os = "android")]
-    let pausing = android::Pausing::default();
-    #[cfg(target_os = "android")]
-    let app_pausing = pausing.clone();
-    // eframe ends the loop, logging why, when the window or its device cannot be made, and
-    // returns the error only from its own `run_native`: this says whether the app began.
-    let started = std::cell::Cell::new(false);
-    let app = {
-        let started = &started;
-        eframe::create_native(
-            APP_NAME,
-            options,
-            Box::new(move |cc| {
-                started.set(true);
-                #[cfg(target_os = "android")]
-                android::install(&cc.egui_ctx);
-                let app = App::new(
-                    cc,
-                    paths,
-                    (placement, starts),
-                    keeper,
-                    settings,
-                    engine_gate,
-                    engine,
-                    cache,
-                    (recents, workspaces, workspace, folder, presets),
-                    storage_folders,
-                    app_host,
-                    kept,
-                    launch,
-                );
-                #[cfg(target_os = "android")]
-                return Ok(app_pausing.share(app, &cc.egui_ctx));
-                #[cfg(not(target_os = "android"))]
-                Ok(Box::new(app))
-            }),
-            &event_loop,
-        )
-    };
-    event_loop.run_app(&mut Gated {
-        app,
-        gate,
-        host,
-        #[cfg(target_os = "android")]
-        pausing,
-    })?;
-    if !started.get() {
-        return Err(eframe::Error::AppCreation(
-            "the window could not open: eframe's error is in the log above".into(),
-        ));
-    }
-    // The lock and the channel, released before a restart starts, so its new process
-    // becomes the instance (decision 89).
-    if let Some(instance) = instance {
-        instance.release();
-    }
-    // Restart now's new start, the very last step: the app has ended, its window gone,
-    // its settings and recents written and its session dropped, its edit saved, so the
-    // new one never races it for a file (decision 82).
-    let relaunch = relaunch.lock().map(|mut slot| slot.take());
-    if let Ok(Some(relaunch)) = relaunch {
-        restart::start(relaunch);
-    }
-    Ok(())
+    launch::run()
 }
 
 /// The language the environment asks for, as Unix sets it (`uk_UA.UTF-8`), or British
@@ -726,7 +368,8 @@ struct App {
     /// What Settings › Processing's Hardware acceleration group is handed: the adapter in
     /// use, how to list the others, and the values this run started with.
     hardware: hardware::Running,
-    /// Restart now, once asked: the app quits, and `main` starts it again (decision 82).
+    /// Restart now, once asked: the app quits, and `launch::run` starts it again
+    /// (decision 82).
     restart: restart::Restart,
     /// What the window says after a start that did not finish, until a button is pressed.
     notice: Option<recovery::Notice>,
