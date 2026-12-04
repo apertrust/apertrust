@@ -357,10 +357,11 @@ pub fn readout_swatch(tool: &str, readout: &str) -> String {
 pub const GROUP_ACTIVE: &str = "collapsible-group-active";
 
 /// A colour picker's name, full name, promise and, for one that takes a point, the
-/// viewer bar's sentence ([`crate::Picker`]): `tool-<tool>-picker-<picker>-label`, `-full`,
-/// `-promise` and `-what`.
-pub fn picker(tool: &str, picker: &str) -> [String; 4] {
-    ["label", "full", "promise", "what"].map(|part| format!("tool-{tool}-picker-{picker}-{part}"))
+/// viewer bar's sentence and its words in Touch mode, a finger's ([`crate::Picker`]):
+/// `tool-<tool>-picker-<picker>-label`, `-full`, `-promise`, `-what` and `-what-touch`.
+pub fn picker(tool: &str, picker: &str) -> [String; 5] {
+    ["label", "full", "promise", "what", "what-touch"]
+        .map(|part| format!("tool-{tool}-picker-{picker}-{part}"))
 }
 
 /// A picker's tooltip or its hint over the photo, `part` `promise` or `hint`, while the
@@ -375,11 +376,12 @@ pub fn picker_option(tool: &str, picker: &str, part: &str, option: &str) -> Stri
 /// [`picker`]'s: its promise and full name, or where its words follow a setting a promise
 /// and a hint for each of the setting's options ([`picker_option`]), the promise being its
 /// button's name too, the action; its name
-/// where it is no slider's quad, which takes its control's label; and its sentence where
-/// it takes a point, an area picker's being every picker's.
+/// where it is no slider's quad, which takes its control's label; and its sentence, in
+/// Standard's words and Touch mode's, where it takes a point, an area picker's being every
+/// picker's.
 pub fn picker_words(definition: &ProcessingDefinition, picker: &crate::Picker) -> Vec<String> {
     let tool = definition.tool.id;
-    let [label, full, promise, what] = self::picker(tool, picker.id);
+    let [label, full, promise, what, what_touch] = self::picker(tool, picker.id);
     let on_quad = definition
         .rows()
         .any(|row| matches!(row, Row::Slider(_)) && row.pickers().eq([picker.id]));
@@ -419,6 +421,7 @@ pub fn picker_words(definition: &ProcessingDefinition, picker: &crate::Picker) -
     }
     if picker.kind != crate::PickerKind::Area {
         words.push(what);
+        words.push(what_touch);
     }
     words
 }

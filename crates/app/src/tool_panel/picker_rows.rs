@@ -124,7 +124,7 @@ pub(super) fn reference_row(
     };
     let words = page.words;
     let tool = page.tool.definition().tool.id;
-    let [label, _, promise, _] = messages::picker(tool, picker).map(|id| words.text(&id));
+    let [label, _, promise, _, _] = messages::picker(tool, picker).map(|id| words.text(&id));
     let [
         value_id,
         photo_id,
@@ -381,7 +381,7 @@ impl<'a> Page<'a> {
             return None;
         }
         let picker = definition.picker(id)?;
-        let [_, full, promise, _] = messages::picker(tool, id);
+        let [_, full, promise, _, _] = messages::picker(tool, id);
         // What a pick will do, where the picker's words follow a setting (decision 88).
         let settings = self.pickers.settings;
         let action = crate::pickers::by_setting(

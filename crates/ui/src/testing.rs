@@ -43,10 +43,21 @@ pub fn harness<State>() -> HarnessBuilder<State> {
     Harness::builder().renderer(LazyRenderer::new(renderer))
 }
 
+/// The test binary's one device, which every harness draws on, opened as it is first
+/// asked for: for a buffer of a test's own that a harness's frame names, as the photo's.
+pub fn device() -> wgpu::Device {
+    shared().device.clone()
+}
+
+/// The binary's render state, opened once.
+fn shared() -> &'static RenderState {
+    static DEVICE: OnceLock<RenderState> = OnceLock::new();
+    DEVICE.get_or_init(open)
+}
+
 /// A renderer of its own, as each harness needs, on the binary's device.
 fn renderer() -> WgpuTestRenderer {
-    static DEVICE: OnceLock<RenderState> = OnceLock::new();
-    let shared = DEVICE.get_or_init(open);
+    let shared = shared();
     let renderer = egui_wgpu::Renderer::new(
         &shared.device,
         shared.target_format,

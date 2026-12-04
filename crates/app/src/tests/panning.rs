@@ -69,7 +69,16 @@ fn panning(zoomed: zoom::Zoomed) -> Harness<'static, zoom::Zoomed> {
                     .unwrap_or_default();
                 let now = clock + elapsed;
                 let room = &ZOOM_ROOM;
-                *zoomed = zoom_photo(ui, PAN_SLOT, PAN_AREA, *zoomed, room, &mut gesture, now);
+                *zoomed = zoom_photo(
+                    ui,
+                    PAN_SLOT,
+                    PAN_AREA,
+                    *zoomed,
+                    room,
+                    &mut gesture,
+                    now,
+                    false,
+                );
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(kept("gesture"), gesture));
                 let builder = egui::UiBuilder::new().max_rect(PAN_ROW);
@@ -300,7 +309,7 @@ fn a_pinch_zooms_about_its_centre() {
 }
 
 #[test]
-fn a_touch_screen_pinch_zooms_about_its_centre_and_never_pans() {
+fn a_touch_screen_pinch_zooms_about_its_centre_its_first_finger_panning_nothing() {
     // At 100%, two fingers either side of a point spread from 200 to 300 points apart,
     // the first one moving the pointer as egui-winit has it: 150%, the point kept. Across
     // and down, where the first finger leaves the slot for the row under it.

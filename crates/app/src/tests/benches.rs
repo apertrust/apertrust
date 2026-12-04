@@ -686,6 +686,38 @@ impl Bench {
         self.record.queue(Event::Values(values));
     }
 
+    /// The session reports the frame of the photo open, `extent` pixels large, the whole
+    /// photo at a tenth of its size as a fitted frame is: the Viewer then draws the photo
+    /// live, and the active picker over it. Its buffer, on the test binary's device, holds
+    /// nothing, and a test that draws it to pixels has no use for it.
+    pub(super) fn frame_shown(&self, extent: [u32; 2]) {
+        use apertrust_engine::session::Frame;
+        use eframe::wgpu;
+        const SCALE: f64 = 0.1;
+        let [width, height] = extent.map(|side| (f64::from(side) * SCALE).round() as u32);
+        let buffer = apertrust_ui::testing::device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("bench frame"),
+            size: u64::from(width) * u64::from(height) * 16,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        self.record.queue(Event::Frame(Frame {
+            buffer,
+            width,
+            height,
+            through: self.record.count(),
+            timings: Default::default(),
+            latency_ms: 0.0,
+            place: FramePlace {
+                scale: SCALE,
+                origin: [0, 0],
+                extent,
+            },
+            overview: None,
+            detail_pending: false,
+        }));
+    }
+
     /// The folder at `path` opens, as Collections opens it ([`App::open_folder`]), the
     /// photo open closing, with `names` listed and none active, as the session answers
     /// it to the next frame's drain.

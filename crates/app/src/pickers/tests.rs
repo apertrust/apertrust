@@ -37,6 +37,9 @@ use crate::tool_panel::{self, Change, Panels};
 
 static TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
+/// The viewer bar's words in Standard mode, a pointer's, off the Mac.
+const POINTER: Hands = Hands::Pointer { mac: false };
+
 /// `testing::Sample`'s pickers: brightness's quad, an area; and the row's spread and
 /// show, each a point or an area.
 const BRIGHTNESS: PickerRef = PickerRef::Tool {
@@ -682,20 +685,79 @@ fn a_point_follows_only_past_6_points() {
     );
 }
 
-/// The threshold is egui's default click distance, a drag only past it; and only the
-/// secondary button itself resets an area, never egui's long press on a touch screen.
+/// The threshold is egui's default click distance, a drag only past it; and in Standard
+/// only the secondary button itself resets an area, never egui's long press on a touch
+/// screen, which in Touch mode is the secondary press and resets it too.
 #[test]
-fn the_threshold_is_egui_s_and_a_long_press_resets_nothing() {
+fn the_threshold_is_egui_s_and_a_long_press_resets_only_in_touch_mode() {
     assert_eq!(CLICK, egui::InputOptions::default().max_click_dist);
     let origin = pos2(100.0, 100.0);
     assert!(!dragging(origin, origin + vec2(5.9, 0.0)));
     assert!(!dragging(origin, origin + vec2(0.0, 6.0)));
     assert!(dragging(origin, origin + vec2(6.1, 0.0)));
     let area = Region::Area([0.2, 0.2, 0.4, 0.4]);
-    assert!(resets(true, false, area));
-    assert!(!resets(true, true, area));
-    assert!(!resets(false, false, area));
-    assert!(!resets(true, false, Region::Point([0.5, 0.5])));
+    let point = Region::Point([0.5, 0.5]);
+    for touch in [false, true] {
+        assert!(resets(true, false, touch, area));
+        assert!(!resets(false, false, touch, area));
+        assert!(!resets(true, false, touch, point));
+        assert!(!resets(true, true, touch, point));
+    }
+    assert!(!resets(true, true, false, area));
+    assert!(resets(true, true, true, area));
+}
+
+/// A finger's long press on the photo: in Touch mode the secondary press, the press's
+/// click's area replaced by `Reset` as it is held and nothing more on the lift, a point
+/// let go there as a release lets it go; in Standard no right-click, the click's area
+/// done on the lift (decisions 94 and 105).
+#[test]
+fn a_long_press_resets_the_area_in_touch_mode_alone() {
+    use apertrust_ui::testing::{long_press, touch};
+    let middle = at(0.5, 0.5);
+    for mode in [Mode::Touch, Mode::Standard] {
+        let mut harness = scene();
+        harness.get_by_role_and_label(Role::Button, QUAD).click();
+        harness.run();
+        answer(&mut harness, DEFAULT_AREA);
+        apertrust_ui::set_mode(&harness.ctx, mode);
+        harness.run();
+        sent(&mut harness);
+        long_press(&mut harness, middle);
+        let held = sent(&mut harness);
+        touch(&mut harness, egui::TouchPhase::End, middle);
+        harness.run();
+        let lifted = sent(&mut harness);
+        match mode {
+            Mode::Touch => {
+                assert_eq!(held, [clicked(false), PickerCommand::Reset]);
+                assert_eq!(lifted, []);
+            }
+            Mode::Standard => {
+                assert_eq!(held, [clicked(false)]);
+                assert_eq!(lifted, [clicked(true)]);
+            }
+        }
+    }
+    let mut harness = scene();
+    harness
+        .get_by_role_and_label(Role::Button, SPREAD_BUTTON)
+        .click();
+    harness.run();
+    answer(&mut harness, Region::Point([0.25, 0.25]));
+    apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
+    harness.run();
+    sent(&mut harness);
+    let point = |done| PickerCommand::Point {
+        at: [0.5, 0.5],
+        done,
+        keys: PickKeys::default(),
+    };
+    long_press(&mut harness, middle);
+    assert_eq!(sent(&mut harness), [point(false), point(true)]);
+    touch(&mut harness, egui::TouchPhase::End, middle);
+    harness.run();
+    assert_eq!(sent(&mut harness), []);
 }
 
 /// Clicks `button` in the photo's middle with `modifiers` held.
@@ -1308,8 +1370,18 @@ impl ProcessingTool for PointSample {
 fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
     let words = Translator::new(Locale::EnGb);
     let settings = ToolSettings::default();
-    let bar =
-        |picker, area, mac| bar_words(&words, TOOLS, &settings, None, picker, area, mac).unwrap();
+    let bar = |picker, area, mac| {
+        bar_words(
+            &words,
+            TOOLS,
+            &settings,
+            None,
+            picker,
+            area,
+            Hands::Pointer { mac },
+        )
+        .unwrap()
+    };
     let area = "Click for a small area, or drag one. Drag a corner to resize. Right-click \
                 resets the area. Esc ends.";
     assert_eq!(
@@ -1323,7 +1395,7 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
     assert_eq!(bar(BRIGHTNESS, false, true).1, area);
     let point: &[&dyn ProcessingTool] = &[&PointSample];
     assert_eq!(
-        bar_words(&words, point, &settings, None, SPREAD, false, false)
+        bar_words(&words, point, &settings, None, SPREAD, false, POINTER)
             .unwrap()
             .1,
         "tool-sample-picker-spread-what Esc ends."
@@ -1348,9 +1420,51 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
             None,
             PickerRef::ColourPicker,
             true,
-            false
+            POINTER
         ),
         None
+    );
+}
+
+/// In Touch mode the viewer bar says a finger's words, each Standard message's `-touch`
+/// (decisions 94 and 105): tap and long-press where Standard's say click and right-click,
+/// Done where they say Esc, a point picker's own sentence its `-what-touch`, and no
+/// modifier for a picker with both kinds; in British English, Ukrainian and Polish.
+#[test]
+fn in_touch_mode_the_viewer_bar_says_a_finger_s_words() {
+    let settings = ToolSettings::default();
+    let bar = |locale, tools: &[&dyn ProcessingTool], picker, area| {
+        let words = Translator::new(locale);
+        let said = bar_words(&words, tools, &settings, None, picker, area, Hands::Finger);
+        said.unwrap().1
+    };
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, BRIGHTNESS, true),
+        "Tap for a small area, or drag one. Drag a corner to resize. Long-press resets the \
+         area. Done ends."
+    );
+    assert_eq!(
+        bar(Locale::Uk, TOOLS, BRIGHTNESS, true),
+        "Торкніться, щоб узяти малу область, або перетягніть її. Перетягніть кут, щоб змінити \
+         розмір. Довге натискання скидає область. Готово завершує."
+    );
+    assert_eq!(
+        bar(Locale::Pl, TOOLS, BRIGHTNESS, true),
+        "Dotknij, aby wybrać mały obszar, lub przeciągnij go. Przeciągnij róg, aby zmienić \
+         rozmiar. Długie naciśnięcie resetuje obszar. Gotowe kończy."
+    );
+    let point: &[&dyn ProcessingTool] = &[&PointSample];
+    assert_eq!(
+        bar(Locale::EnGb, point, SPREAD, false),
+        "tool-sample-picker-spread-what-touch Done ends."
+    );
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, SPREAD, false),
+        "tool-sample-picker-spread-what-touch Done ends."
+    );
+    assert_eq!(
+        bar(Locale::EnGb, TOOLS, SPREAD, true),
+        "Drag an area on the photo. Long-press resets the area. Done ends."
     );
 }
 
@@ -1368,7 +1482,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     let mut settings = ToolSettings::default();
     let bar = |settings: &ToolSettings, locale| {
         let words = Translator::new(locale);
-        bar_words(&words, tools, settings, None, exposure, true, false)
+        bar_words(&words, tools, settings, None, exposure, true, POINTER)
             .unwrap()
             .0
     };
@@ -1414,9 +1528,17 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     let words = Translator::new(Locale::EnGb);
     let here = |locale| {
         let words = Translator::new(locale);
-        bar_words(&words, tools, &settings, Some(open), exposure, true, false)
-            .unwrap()
-            .0
+        bar_words(
+            &words,
+            tools,
+            &settings,
+            Some(open),
+            exposure,
+            true,
+            POINTER,
+        )
+        .unwrap()
+        .0
     };
     assert_eq!(
         here(Locale::EnGb),
@@ -1438,7 +1560,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
         Some(elsewhere),
         exposure,
         true,
-        false,
+        POINTER,
     )
     .unwrap();
     assert_eq!(name, "Exposure · Match an area to IMG_2041 (L 62 %)");
@@ -1446,7 +1568,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
         tool: "exposure",
         picker: "reference",
     };
-    let (name, _) = bar_words(&words, tools, &settings, None, reference, true, false).unwrap();
+    let (name, _) = bar_words(&words, tools, &settings, None, reference, true, POINTER).unwrap();
     assert_eq!(
         name,
         "Exposure · Drag over the area to keep as the reference"

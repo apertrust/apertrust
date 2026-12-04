@@ -29,8 +29,9 @@
 //!   with a point moves it; with an area, a press within 6 points of a corner takes that
 //!   corner, the opposite one held, and one elsewhere starts a new area 2 % of the photo's
 //!   width each way of it, as tall on screen, the press held; Ctrl-click (Cmd-click on the
-//!   Mac) switches point and area, and a right-click resets an area. A drag's steps are
-//!   `done: false` and its release `done: true`.
+//!   Mac) switches point and area, and a right-click resets an area, as a finger's long
+//!   press does in Touch mode. A drag's steps are `done: false` and its release `done:
+//!   true`.
 //! - **Keys,** while its node has the focus, which keeps them from the app's actions
 //!   (`actions::Focus::keeps`): the arrows move the point or the area a frame pixel, Shift
 //!   ten; Alt with them moves an area's right or bottom edge; Space switches point and
@@ -56,7 +57,8 @@ use apertrust_tools::{
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
-use apertrust_ui::{Icon, Translator};
+use apertrust_ui::touch::{self, Secondary};
+use apertrust_ui::{Icon, Mode, Translator};
 use eframe::egui::{
     self, Color32, CursorIcon, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2,
     vec2,
@@ -886,12 +888,32 @@ impl ReferencePhotos {
     }
 }
 
+/// What the viewer bar's words say to use a picker with: a pointer, in Standard, its
+/// switch's modifier as the Mac (`mac`) or another system spells it, or a finger, in Touch
+/// mode, tap, long-press and Done, with no modifier (decision 94).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hands {
+    Pointer { mac: bool },
+    Finger,
+}
+
+impl Hands {
+    /// The hands of the interface's `mode`, on the Mac where `mac` says.
+    pub fn of(mode: Mode, mac: bool) -> Hands {
+        match mode {
+            Mode::Standard => Hands::Pointer { mac },
+            Mode::Touch => Hands::Finger,
+        }
+    }
+}
+
 /// The viewer bar's words while `picker` is on, measuring an area where `area` says
 /// (`docs/pickers.md`, On the photo): which picker it is, the tool's title and the
 /// picker's name, or what a pick will do where its words follow a setting ([`by_setting`],
-/// "Exposure · Make an area middle grey"), and how to use it by the kinds it declares, a
-/// switch's modifier, for a picker with both, as `mac` spells it. `open` is the photo that is open, which a reference measured on it names as this
-/// photo. `None` for the Colour picker's, whose words come with its tool.
+/// "Exposure · Make an area middle grey"), and how to use it by the kinds it declares, in
+/// `hands`' words, a pointer's with a switch's modifier for a picker with both, or a
+/// finger's. `open` is the photo that is open, which a reference measured on it names as
+/// this photo. `None` for the Colour picker's, whose words come with its tool.
 pub fn bar_words(
     words: &Translator,
     tools: &[&dyn ProcessingTool],
@@ -899,7 +921,7 @@ pub fn bar_words(
     open: Option<&std::path::Path>,
     picker: PickerRef,
     area: bool,
-    mac: bool,
+    hands: Hands,
 ) -> Option<(String, String)> {
     let (definition, declared) = declared(tools, picker)?;
     let mut args = Args::new();
@@ -917,19 +939,34 @@ pub fn bar_words(
     );
     let name = words.text_with("picker-bar-name", Some(&args));
     let mut args = Args::new();
-    args.set("command", if mac { "Cmd" } else { "Ctrl" });
-    let what = || words.text(&messages::picker(definition.tool.id, declared.id)[3]);
+    if let Hands::Pointer { mac } = hands {
+        args.set("command", if mac { "Cmd" } else { "Ctrl" });
+    }
+    // Touch mode's words are each Standard message's with `-touch`, the picker's own
+    // sentence its `-what-touch` (decision 105).
+    let touch = hands == Hands::Finger;
+    let id = |standard: &str| {
+        if touch {
+            format!("{standard}-touch")
+        } else {
+            standard.to_owned()
+        }
+    };
+    let what = || {
+        let [.., what, what_touch] = messages::picker(definition.tool.id, declared.id);
+        words.text(if touch { &what_touch } else { &what })
+    };
     // A picker that takes one kind keeps it; one with both switches until 105.5.
     let how = match declared.kind {
-        PickerKind::Area => words.text("picker-bar-area"),
+        PickerKind::Area => words.text(&id("picker-bar-area")),
         PickerKind::Point => {
             args.set("what", what());
-            words.text_with("picker-bar-point", Some(&args))
+            words.text_with(&id("picker-bar-point"), Some(&args))
         }
-        PickerKind::PointArea if area => words.text_with("picker-bar-both-area", Some(&args)),
+        PickerKind::PointArea if area => words.text_with(&id("picker-bar-both-area"), Some(&args)),
         PickerKind::PointArea => {
             args.set("what", what());
-            words.text_with("picker-bar-both-point", Some(&args))
+            words.text_with(&id("picker-bar-both-point"), Some(&args))
         }
     };
     Some((name, how))
@@ -1051,11 +1088,12 @@ fn dragging(origin: Pos2, pos: Pos2) -> bool {
     origin.distance(pos) > CLICK
 }
 
-/// Whether a press of the secondary button, `secondary`, resets the picker at `region`:
-/// on an area, from the button itself, never egui's long press on a touch screen,
-/// `long_touched`, until Touch mode settles touch (decision 105).
-fn resets(secondary: bool, long_touched: bool, region: Region) -> bool {
-    secondary && !long_touched && matches!(region, Region::Area(_))
+/// Whether a secondary press, `secondary`, resets the picker at `region`: on an area, from
+/// the secondary button itself, and in Touch mode (`touch`) from a finger's long press too,
+/// egui's `long_touched`, the secondary press there (decision 94); in Standard egui's long
+/// press on a touch screen is no right-click (decision 105).
+fn resets(secondary: bool, long_touched: bool, touch: bool, region: Region) -> bool {
+    secondary && (touch || !long_touched) && matches!(region, Region::Area(_))
 }
 
 /// What the picker on the photo did this frame ([`on_photo`]).
@@ -1193,7 +1231,16 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             ..press
         });
     }
-    if released && let Some(ended) = drag.take() {
+    // In Touch mode a finger's long press is the secondary press, the right-click's
+    // (decision 94): the press it holds ends there, an area reset in place of its release.
+    let touch = apertrust_ui::mode(&ctx) == Mode::Touch;
+    let secondary = touch::secondary_clicked(&response, Secondary::Own);
+    let long = touch && response.long_touched();
+    let reset = resets(secondary, response.long_touched(), touch, on.region);
+    if (released || long)
+        && let Some(ended) = drag.take()
+        && !(long && reset)
+    {
         match ended.drag {
             Drag::Point { last } => commands.push(PickerCommand::Point {
                 at: last,
@@ -1213,11 +1260,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             Drag::Area { last: None, .. } => {}
         }
     }
-    if resets(
-        response.secondary_clicked(),
-        response.long_touched(),
-        on.region,
-    ) {
+    if reset {
         commands.push(PickerCommand::Reset);
     }
     // The crosshair, the move pointer over a corner a press would take and while an area
