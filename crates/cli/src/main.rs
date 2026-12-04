@@ -51,6 +51,7 @@ use crate::preview::{PreviewOptions, preview};
 
 mod beside;
 mod cache;
+mod drag;
 mod edit;
 mod export;
 mod history;
@@ -147,10 +148,10 @@ enum Command {
         command: cache::Command,
     },
     /// Render a raw through the viewport pipe, time changes of the Exposure tool's
-    /// Exposure as a slider drag sends them, and optionally save the viewport image. The
-    /// raw stage and demosaic run at full resolution, every later operation at the
-    /// viewport's size, and each change restarts from the newest cache point it leaves
-    /// valid.
+    /// Exposure as a slider drag sends them, or with --change a drag of another
+    /// parameter, and optionally save the viewport image. The raw stage and demosaic run
+    /// at full resolution, every later operation at the viewport's size, and each change
+    /// restarts from the newest cache point it leaves valid.
     Preview(preview::Args),
     /// Change the edit saved beside a raw, `FILE.apxmp`: tool values, and the parameters
     /// no tool owns yet, and which tools are on, one change added to its history, a step
@@ -335,6 +336,7 @@ fn main() -> Result<()> {
             height,
             exposure,
             changes,
+            drag,
             png,
             join,
             scopes,
@@ -347,6 +349,7 @@ fn main() -> Result<()> {
                 pipe: Pipe::Viewport { width, height },
                 exposure,
                 changes,
+                drag,
                 join,
                 scopes,
             },

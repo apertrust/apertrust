@@ -1,0 +1,123 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::ashift::Ashift;
+
+use super::*;
+
+/// `--change`'s value as the CLI reads it.
+fn parsed(value: &str) -> Result<(String, f32, f32), String> {
+    change(value).map(|change| (change.target.to_string(), change.from, change.to))
+}
+
+#[test]
+fn change_takes_a_number_parameter_no_tool_owns() {
+    assert_eq!(
+        parsed("ashift.rotation=0.5:3"),
+        Ok(("ashift.rotation".to_owned(), 0.5, 3.0))
+    );
+    assert_eq!(
+        parsed("ashift.cl=0.04:0.04"),
+        Ok(("ashift.cl".to_owned(), 0.04, 0.04))
+    );
+    assert_eq!(
+        parsed("ashift.rotation=-3:3"),
+        Ok(("ashift.rotation".to_owned(), -3.0, 3.0))
+    );
+}
+
+#[test]
+fn change_refuses_what_names_no_such_parameter() {
+    for (value, refusal) in [
+        ("nothing.rotation=0:1", "no operation nothing"),
+        ("ashift.nothing=0:1", "ashift has no parameter nothing"),
+        ("ashift.mode=0:1", "ashift.mode is no number"),
+        ("exposure.exposure=0:1", "is the exposure tool's"),
+        ("ashift.rotation=0:200", "200"),
+        ("ashift.rotation=a:1", "FROM:TO"),
+        ("ashift.rotation=1", "FROM:TO"),
+        ("ashift.rotation", "OPERATION.PARAM=FROM:TO"),
+        ("rotation=0:1", "OPERATION.PARAM"),
+    ] {
+        let error = parsed(value).expect_err(value);
+        assert!(error.contains(refusal), "{value}: {error}");
+    }
+}
+
+#[test]
+fn a_drag_is_its_steps_and_the_release() {
+    let steps = steps(20);
+    assert_eq!(steps.len(), 21);
+    for (k, step) in steps[..20].iter().enumerate() {
+        assert_eq!(
+            *step,
+            Step {
+                fraction: (k + 1) as f32 / 20.0,
+                done: false
+            }
+        );
+    }
+    assert_eq!(
+        steps[20],
+        Step {
+            fraction: 1.0,
+            done: true
+        }
+    );
+    // With no steps, the release alone.
+    assert_eq!(
+        super::steps(0),
+        [Step {
+            fraction: 1.0,
+            done: true
+        }]
+    );
+}
+
+/// Each step sets every change on its operation's instance, the operation joining once
+/// where the photo leaves it out.
+#[test]
+fn each_step_sets_its_values_on_one_instance() {
+    let changes = [
+        change("ashift.rotation=0.5:3").unwrap(),
+        change("ashift.cl=0.1:0.1").unwrap(),
+    ];
+    let without = Vec::new();
+    let with = vec![Instance {
+        operation: &Ashift,
+        params: ParamValues::new(),
+    }];
+    for base in [&without, &with] {
+        let sent: Vec<(f32, f32)> = (steps(4).iter())
+            .map(|step| {
+                let instances = instances(base, &changes, step.fraction);
+                assert_eq!(instances.len(), 1);
+                let params = &instances[0].params;
+                (params.float("rotation"), params.float("cl"))
+            })
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                (1.125, 0.1),
+                (1.75, 0.1),
+                (2.375, 0.1),
+                (3.0, 0.1),
+                (3.0, 0.1)
+            ]
+        );
+    }
+}

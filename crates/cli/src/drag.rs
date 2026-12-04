@@ -1,0 +1,292 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! `preview --change`, spike G1's harness (decision 16): a drag in place of the exposure
+//! changes, each `--change` moving a parameter from FROM to TO over `--changes` steps and
+//! the release, as a slider sends them. Each step re-plans, takes the plan, rebuilt or in
+//! place, and renders, as `preview`'s exposure changes do; its time to the frame, the
+//! re-plan's apart, and its GPU time are printed, then their median, 95th percentile and
+//! worst.
+
+use std::time::Instant;
+
+use anyhow::Result;
+use apertrust_engine::compute::Timings;
+use apertrust_engine::gpu::GpuContext;
+use apertrust_engine::pipeline::{self, Instance, Pipeline, PlanError};
+use apertrust_plugin::{Kind, Operation, ParamValues, Value};
+use apertrust_tools::{ProcessingTool, check};
+
+use crate::beside::stats;
+use crate::preview::{gpu_times, rebuild};
+use crate::{OPERATIONS, TOOLS};
+
+/// One `--change`: what it moves, from FROM to TO.
+#[derive(Debug, Clone)]
+pub(crate) struct Change {
+    pub target: Target,
+    pub from: f32,
+    pub to: f32,
+}
+
+/// What a `--change` moves. Until a tool owns the parameter, a number parameter of an
+/// operation, set on the operation's instance, the operation joining the plan where the
+/// edit leaves it out, as a tool's first write adds it (decision 28).
+#[derive(Clone, Copy)]
+pub(crate) enum Target {
+    Param {
+        operation: &'static dyn Operation,
+        param: &'static str,
+    },
+}
+
+impl std::fmt::Debug for Target {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self}")
+    }
+}
+
+impl std::fmt::Display for Target {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Target::Param { operation, param } => {
+                write!(f, "{}.{param}", operation.manifest().id)
+            }
+        }
+    }
+}
+
+impl Change {
+    /// Its value `fraction` of the way from FROM to TO.
+    fn at(&self, fraction: f32) -> f32 {
+        self.from + (self.to - self.from) * fraction
+    }
+}
+
+/// `--change`'s value against the built-in operations and tools.
+pub(crate) fn change(value: &str) -> Result<Change, String> {
+    parse(value, OPERATIONS, TOOLS)
+}
+
+/// `OPERATION.PARAM=FROM:TO`: a number parameter of one of `operations` that none of
+/// `tools` owns, and the two values its schema takes.
+pub(crate) fn parse(
+    value: &str,
+    operations: &[&'static dyn Operation],
+    tools: &[&dyn ProcessingTool],
+) -> Result<Change, String> {
+    let (name, range) = value
+        .split_once('=')
+        .ok_or_else(|| format!("OPERATION.PARAM=FROM:TO, not '{value}'"))?;
+    let (id, param) = name
+        .split_once('.')
+        .ok_or_else(|| format!("OPERATION.PARAM, not '{name}'"))?;
+    let operation = (operations.iter().copied())
+        .find(|operation| operation.manifest().id == id)
+        .ok_or_else(|| format!("no operation {id}"))?;
+    let param = (operation.schema().param(param))
+        .ok_or_else(|| format!("{id} has no parameter {param}"))?;
+    if !matches!(param.kind, Kind::Float { .. }) {
+        return Err(format!("{name} is no number"));
+    }
+    if let Some(owner) = check::owner(tools, id, param.name) {
+        return Err(format!(
+            "{name} is the {} tool's: --change moves a parameter no tool owns",
+            owner.definition().tool.id
+        ));
+    }
+    let number = |text: &str| {
+        let number = (text.trim().parse::<f32>().ok())
+            .ok_or_else(|| format!("FROM:TO, two numbers, not '{range}'"))?;
+        (param.check(Value::Float(number)))
+            .map(|()| number)
+            .map_err(|error| error.to_string())
+    };
+    let (from, to) =
+        (range.split_once(':')).ok_or_else(|| format!("FROM:TO, two numbers, not '{range}'"))?;
+    Ok(Change {
+        target: Target::Param {
+            operation,
+            param: param.name,
+        },
+        from: number(from)?,
+        to: number(to)?,
+    })
+}
+
+/// One step of a drag: how far along it is, and whether it is the release.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Step {
+    pub fraction: f32,
+    pub done: bool,
+}
+
+/// A drag's steps, as a slider sends them: `n` of `done: false`, the kth a kth of the way
+/// from FROM to TO, then the release at TO, `done: true`; `n + 1` in all.
+pub(crate) fn steps(n: u32) -> Vec<Step> {
+    let moved = (1..=n).map(|k| Step {
+        fraction: k as f32 / n as f32,
+        done: false,
+    });
+    let release = Step {
+        fraction: 1.0,
+        done: true,
+    };
+    moved.chain([release]).collect()
+}
+
+/// `base` with each of `changes` at `fraction` of its way.
+pub(crate) fn instances(
+    base: &[Instance<'static>],
+    changes: &[Change],
+    fraction: f32,
+) -> Vec<Instance<'static>> {
+    let mut instances = base.to_vec();
+    for change in changes {
+        let Target::Param { operation, param } = change.target;
+        let id = operation.manifest().id;
+        let index = match (instances.iter()).position(|i| i.operation.manifest().id == id) {
+            Some(index) => index,
+            None => {
+                instances.push(Instance {
+                    operation,
+                    params: ParamValues::new(),
+                });
+                instances.len() - 1
+            }
+        };
+        let value = Value::Float(change.at(fraction));
+        instances[index].params.set(param, value);
+    }
+    instances
+}
+
+/// One step's times, in milliseconds.
+struct Timed {
+    plan_ms: f64,
+    update_ms: f64,
+    timings: Timings,
+}
+
+impl Timed {
+    /// From the step's start to its frame done on the GPU.
+    fn frame_ms(&self) -> f64 {
+        self.plan_ms + self.update_ms + self.timings.wall_ms
+    }
+
+    /// Its passes' GPU times added up; NaN where the device times none.
+    fn gpu_ms(&self) -> f64 {
+        self.timings.passes.iter().map(|(_, ms)| ms).sum()
+    }
+}
+
+/// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
+/// holds, rendered by `pipeline` as `plan` plans it. Its start, each change at FROM, is
+/// rendered first, untimed but for its line, which compiles what joins; each step then
+/// re-plans, takes the plan and renders, every one timed and printed.
+pub(crate) async fn time(
+    gpu: &GpuContext,
+    mut pipeline: Pipeline,
+    base: &[Instance<'static>],
+    plan: impl Fn(&[Instance]) -> Result<pipeline::Plan, PlanError>,
+    changes: &[Change],
+    n: u32,
+) -> Result<()> {
+    let ms = |since: Instant| since.elapsed().as_secs_f64() * 1e3;
+    let named = |fraction: f32| {
+        (changes.iter())
+            .map(|change| format!("{} {:.3}", change.target, change.at(fraction)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+
+    let kernels = pipeline.kernels();
+    let start = Instant::now();
+    pipeline = pipeline
+        .update(gpu, plan(&instances(base, changes, 0.0))?)
+        .await?;
+    let rebuilt_ms = ms(start);
+    let timings = pipeline.render(gpu)?;
+    let compiled = pipeline.kernels() - kernels;
+    println!(
+        "The drag's start, {}: {}",
+        named(0.0),
+        rebuild(rebuilt_ms, compiled, &timings)
+    );
+
+    let steps = steps(n);
+    let mut timed = Vec::new();
+    for (k, step) in steps.iter().enumerate() {
+        let start = Instant::now();
+        let planned = plan(&instances(base, changes, step.fraction))?;
+        let plan_ms = ms(start);
+        let in_place = pipeline.accepts(&planned);
+        let start = Instant::now();
+        pipeline = pipeline.update(gpu, planned).await?;
+        let update_ms = ms(start);
+        let step_timed = Timed {
+            plan_ms,
+            update_ms,
+            timings: pipeline.render(gpu)?,
+        };
+        let from = (step_timed.timings.passes.first()).map_or("nothing", |(name, _)| name);
+        println!(
+            "{} {}: {:.2} ms to the frame: re-plan {plan_ms:.2} ms, {} in {update_ms:.2} ms, render {:.2} ms submit to done from {from}{}",
+            if step.done {
+                "Release,".to_owned()
+            } else {
+                format!("Step {} of {n},", k + 1)
+            },
+            named(step.fraction),
+            step_timed.frame_ms(),
+            if in_place {
+                "taken in place"
+            } else {
+                "rebuilt"
+            },
+            step_timed.timings.wall_ms,
+            on_gpu(step_timed.gpu_ms()),
+        );
+        timed.push(step_timed);
+    }
+
+    let of = |f: fn(&Timed) -> f64| stats(&timed.iter().map(f).collect::<Vec<_>>());
+    println!("Per step, {} of them:", timed.len());
+    println!("  to the frame: {}", of(Timed::frame_ms));
+    println!("  re-plan: {}", of(|t| t.plan_ms));
+    println!("  taking the plan: {}", of(|t| t.update_ms));
+    println!("  render, submit to done: {}", of(|t| t.timings.wall_ms));
+    if timed.iter().all(|t| !t.gpu_ms().is_nan()) {
+        println!("  on the GPU: {}", of(Timed::gpu_ms));
+    }
+    // The last step that moved, whose passes a step runs; the release may restart later.
+    if let Some(last) = (n as usize).checked_sub(1).map(|k| &timed[k]) {
+        println!("Step {n}'s passes: {}", gpu_times(&last.timings));
+    }
+    Ok(())
+}
+
+/// `, N ms on the GPU`, or nothing where the device times no passes.
+fn on_gpu(ms: f64) -> String {
+    if ms.is_nan() {
+        String::new()
+    } else {
+        format!(", {ms:.2} ms on the GPU")
+    }
+}
+
+#[cfg(test)]
+mod tests;
