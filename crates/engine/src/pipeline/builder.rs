@@ -513,8 +513,8 @@ impl Builder {
         // A geometry is told its output region and, on its input, its bounds; every other
         // operation no output region, and its input's own region as its bounds (decision
         // 25). Every one is told the window the whole output needs of its stage, where
-        // that is less than the stage; a plan without geometry, a first round's, keeps
-        // the one its caller gives (decision 16).
+        // that is less than the stage, a first round's worked back from the one its
+        // caller gives; a plan without geometry keeps that one (decision 16).
         let geometry = staged.filter(|staged| staged.geometry);
         let context = ImageContext {
             full_resolution: full_resolution.map(|full| full.desc),

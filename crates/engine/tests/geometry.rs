@@ -725,30 +725,49 @@ fn a_tiled_export_through_geometry_equals_the_whole_one() {
 fn a_tiled_export_through_a_turn_and_the_tone_equalizer_equals_the_whole_one() {
     // The default pipeline, the turn and the tone equalizer: each tile's plan runs the
     // turn's pass ahead of the tone equalizer's first round, as orientation will on every
-    // raw (decision 16).
+    // raw (decision 16). With the window after them, the round's plans, which hold the
+    // turn and leave the window out, work the window back through the turn: the tone
+    // equalizer covers the window, and haze removal before the turn, in its own round
+    // and in the tone equalizer's, the window turned back.
     let gpu = gpu();
     let raw = photo();
-    let mut instances = raw.instances();
-    instances.extend([
-        instance(&Turn),
-        Instance {
-            operation: &ToneEqual,
-            params: tone_equalizer(),
-        },
-    ]);
-    let whole = raw.export(&gpu, &instances, Tiling::Whole);
-    assert_eq!((whole.desc.width, whole.desc.height), (76, 98));
-    for size in [[24, 20], [37, 29]] {
-        let tiled = raw.export(&gpu, &instances, Tiling::Tiles(size));
-        assert_eq!(tiled.rounds, 2, "{size:?}");
-        if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
-            panic!(
-                "tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
-                i % 76,
-                i / 76,
-                tiled.pixels[i],
-                whole.pixels[i]
-            );
+    let tone = Instance {
+        operation: &ToneEqual,
+        params: tone_equalizer(),
+    };
+    let cases = [
+        (vec![instance(&Turn), tone.clone()], [76, 98], 2),
+        (
+            vec![instance(&Turn), tone.clone(), instance(&WINDOW)],
+            [61, 83],
+            2,
+        ),
+        (
+            vec![haze_removal(0.6), instance(&Turn), tone, instance(&WINDOW)],
+            [61, 83],
+            3,
+        ),
+    ];
+    for (extra, [width, height], rounds) in cases {
+        let ids: Vec<&str> = (extra.iter())
+            .map(|instance| instance.operation.manifest().id)
+            .collect();
+        let mut instances = raw.instances();
+        instances.extend(extra);
+        let whole = raw.export(&gpu, &instances, Tiling::Whole);
+        assert_eq!((whole.desc.width, whole.desc.height), (width, height));
+        for size in [[24, 20], [37, 29]] {
+            let tiled = raw.export(&gpu, &instances, Tiling::Tiles(size));
+            assert_eq!(tiled.rounds, rounds, "{ids:?}, {size:?}");
+            if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
+                panic!(
+                    "{ids:?}, tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                    i as u32 % width,
+                    i as u32 / width,
+                    tiled.pixels[i],
+                    whole.pixels[i]
+                );
+            }
         }
     }
 }

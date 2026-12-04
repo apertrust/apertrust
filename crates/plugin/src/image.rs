@@ -249,9 +249,11 @@ pub struct ImageContext {
     /// (decision 16). Whole-image passes cover it, not the stage, as darktable's export
     /// computes them on its `roi_in`, and only an operation that answers
     /// [`Operation::whole_image_covers_window`](crate::Operation) is planned with them
-    /// there. The planner sets it per instance, and for a first round's plans, which
-    /// leave out the geometries after their operation, the window the whole plan gives
-    /// it; `None` where the output needs the whole stage, and outside a plan.
+    /// there. The planner sets it per instance. A first round's plans, which leave out
+    /// the geometries after their operation, are planned with the window the whole plan
+    /// gives their last stage, which the planner works back through any geometry they
+    /// hold, as orientation's turn before the tone equalizer; `None` where the output
+    /// needs the whole stage, and outside a plan.
     pub window: Option<[u32; 4]>,
 }
 

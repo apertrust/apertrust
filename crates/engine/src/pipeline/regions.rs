@@ -527,8 +527,12 @@ pub(super) fn regions(
         });
     }
     let mut wanted = output;
-    // What the whole output, untiled, needs of each stage: `wanted`, but in a tile.
-    let mut needed = [0, 0, stage_scaled[0], stage_scaled[1]];
+    // What the whole output, untiled, needs of each stage: `wanted`, but in a tile. A
+    // first round's plans, which leave out the geometries after their operation, start
+    // from the window the whole plan needs of their last stage, which their caller gives
+    // them (decision 16), so every operation in them, before a geometry they hold too,
+    // covers its own part of it.
+    let mut needed = (image.window).unwrap_or([0, 0, stage_scaled[0], stage_scaled[1]]);
     // Before the resample, up to the first geometry the walk meets there that is not of
     // whole pixels, what the untiled resample reads, taken back through any turn, which
     // is that geometry's bounds (decision 25). Where the resample makes its whole stage,
