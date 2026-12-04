@@ -926,11 +926,16 @@ pub(crate) fn plan_as(
     let [frame_width, frame_height] = regions
         .as_ref()
         .map_or(output, |regions| [regions.output[2], regions.output[3]]);
+    // With geometry the viewport image is the first region alone, which the operations
+    // after the raw stage read, where that is less than the output (decision 16);
+    // otherwise the whole output.
+    let region = regions.as_ref().and_then(Regions::first_region);
+    let [.., width, height] = region.unwrap_or([0, 0, fitted_width, fitted_height]);
     // The viewport image is bound whole, by every tile and every later operation: no
     // tile size helps when it does not fit, a smaller viewport does.
     let viewport = ImageDesc {
-        width: fitted_width,
-        height: fitted_height,
+        width,
+        height,
         ..full
     };
     let limit = limits.binding.min(limits.buffer);
@@ -950,8 +955,11 @@ pub(crate) fn plan_as(
             split,
             full,
             output,
-            tiles: viewport_tiles(source, output, edge),
-            region: None,
+            tiles: match region {
+                Some(region) => region_tiles(source, output, region, edge),
+                None => viewport_tiles(source, output, edge),
+            },
+            region,
         };
         let (plan, lines) = build(&at, Some(&tiling))?;
         let tiled = plan.tiled.clone().expect("a tiled viewport");

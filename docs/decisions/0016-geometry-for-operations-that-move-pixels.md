@@ -32,7 +32,6 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 
 - `prepare` told its output region: a geometry's with the bounds, every other operation's with the reach ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
 - A whole-image pass before a geometry that keeps part of its stage (crop's window) covers only that window, `ImageContext::window`, where its operation says so (`Operation::whole_image_covers_window`): built for haze removal, which rotate and perspective's crop follows, but for the zoomed view's detail, refused there, planned; the tone equalizer's is refused until crop's card.
-- The downscale makes the whole developed image at the scale, and a copy cuts the region, until crop's card makes it write only the region.
 
 ## Options considered
 

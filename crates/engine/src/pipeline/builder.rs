@@ -992,8 +992,9 @@ impl Builder {
     /// stage ends with a cache point, downscales it to fit the viewport, makes the
     /// downscale a cache point too, and has every later operation see the viewport's
     /// scale. With tiles, the raw-stage instances in `tiled` run tile by tile first. With
-    /// geometry, the developed image is downscaled to the scale the output fits at
-    /// (decision 16).
+    /// geometry, the developed image is downscaled to the scale the output fits at, into
+    /// the first region alone, which the operations after the raw stage read (decision
+    /// 16).
     fn viewport(&mut self, tiled: &[&Instance]) -> Result<(), PlanError> {
         // A detail's start in tiles below 1, which then is its first cache point.
         if matches!(self.plan.pipe, Pipe::Detail { .. })
@@ -1035,22 +1036,35 @@ impl Builder {
                 });
             }
             let source = [full.width, full.height];
-            let params =
-                downscale_params(source, [fitted_width, fitted_height], [0, 0, full.width])?;
+            let fitted = [fitted_width, fitted_height];
+            // With geometry, only the first region, which the operations after the raw
+            // stage read, at its corner, where that is less than the image (decision 16):
+            // a tight window then keeps the viewport small. Otherwise the whole image, as
+            // `main` makes it.
+            let region = self.regions.as_ref().and_then(Regions::first_region);
+            let pass = downscale_pass(source, fitted, [0, 0, full.width], region)?;
+            let [x, y, width, height] = region.unwrap_or([0, 0, fitted_width, fitted_height]);
             let output = ImageDesc {
-                width: fitted_width,
-                height: fitted_height,
-                origin: [0, 0],
+                width,
+                height,
+                origin: [x, y],
                 ..full
+            };
+            let place = match region {
+                Some(_) => {
+                    self.scaled_origin = Some([x, y]);
+                    Place::At([x, y])
+                }
+                None => Place::Region,
             };
             self.push(
                 DOWNSCALE.name,
                 1,
                 &DOWNSCALE,
                 "viewport scale",
-                Place::Region,
+                place,
                 output,
-                vec![Pass::per_pixel(params, Vec::new())],
+                vec![pass],
                 Vec::new(),
                 false,
             )?;
@@ -1209,10 +1223,10 @@ impl Builder {
     }
 
     /// With geometry, where the operations after the raw stage start: the region the
-    /// first of them reads, cut out by the engine's `region` copy when what the raw stage,
-    /// the viewport's downscale or a tile's copy made is more (decision 16). An export's
-    /// demosaic and a tile's copy make it exactly, so only the viewport and an RGBA input
-    /// cut.
+    /// first of them reads, cut out by the engine's `region` copy when what the raw stage
+    /// or a tile's copy made is more (decision 16). An export's demosaic, the viewport's
+    /// downscale and a tile's copy make it exactly, so only a viewport at a scale of 1,
+    /// which has no downscale, and an RGBA input cut.
     fn start(&mut self) -> Result<(), PlanError> {
         let Some(region) = self.regions.as_ref().map(|regions| regions.region) else {
             return Ok(());
