@@ -16,7 +16,7 @@
 
 //! What the design system's tests and the app's share: [`harness`], the one way a test
 //! makes an egui_kittest harness, whose snapshots draw on the one GPU device its test
-//! binary opens.
+//! binary opens, and a finger's touches ([`touch`], [`long_press`], [`tap`]).
 //!
 //! egui_kittest's own harness opens a wgpu instance and device for each harness that
 //! renders. Tests run in parallel, and a new Vulkan instance listing its adapters has the
@@ -29,6 +29,7 @@ use std::sync::{Arc, OnceLock};
 
 use eframe::egui_wgpu::{self, RenderState, RendererOptions, WgpuSetup, wgpu};
 use egui::mutex::RwLock;
+use egui::{Event, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase};
 use egui_kittest::wgpu::WgpuTestRenderer;
 use egui_kittest::{Harness, HarnessBuilder, LazyRenderer};
 
@@ -70,4 +71,58 @@ fn open() -> RenderState {
             .remove(wgpu::InstanceFlags::DEBUG);
     }
     egui_kittest::wgpu::create_render_state(setup, RendererOptions::PREDICTABLE)
+}
+
+/// A finger's touch at `pos` in `phase`, with the pointer's events egui-winit makes of the
+/// first finger's, in a frame of its own: a cancel, as Android's back swipe makes, the
+/// pointer gone with no release.
+pub fn touch<State>(harness: &mut Harness<'_, State>, phase: TouchPhase, pos: Pos2) {
+    harness.event(Event::Touch {
+        device_id: TouchDeviceId(0),
+        id: TouchId(0),
+        phase,
+        pos,
+        force: None,
+    });
+    let button = |pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    match phase {
+        TouchPhase::Start => {
+            harness.event(Event::PointerMoved(pos));
+            harness.event(button(true));
+        }
+        TouchPhase::Move => harness.event(Event::PointerMoved(pos)),
+        TouchPhase::End => {
+            harness.event(button(false));
+            harness.event(Event::PointerGone);
+        }
+        TouchPhase::Cancel => harness.event(Event::PointerGone),
+    }
+    harness.step();
+}
+
+/// A finger held still at `pos` past egui's click duration, a long press, still down, in
+/// frames as far apart as the harness steps.
+pub fn long_press<State>(harness: &mut Harness<'_, State>, pos: Pos2) {
+    touch(harness, TouchPhase::Start, pos);
+    let duration = harness.ctx.options(|o| o.input_options.max_click_duration);
+    // From the frame egui_kittest gives the press in, which may come after the touch's.
+    let held = |i: &egui::InputState| i.pointer.press_start_time().map(|start| i.time - start);
+    while harness.ctx.input(held).is_none_or(|held| held <= duration) {
+        harness.step();
+    }
+    // The frames that draw what it held: an area new to egui is measured first, unseen.
+    harness.step();
+    harness.step();
+}
+
+/// A finger's tap at `pos`, let go in the next frame, and the frames it asks for.
+pub fn tap<State>(harness: &mut Harness<'_, State>, pos: Pos2) {
+    touch(harness, TouchPhase::Start, pos);
+    touch(harness, TouchPhase::End, pos);
+    harness.run();
 }

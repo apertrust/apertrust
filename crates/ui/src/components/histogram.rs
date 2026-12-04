@@ -47,7 +47,9 @@ use egui::{
 };
 
 use super::{focus_ring, icon_colour, icon_lit, under_pointer};
+use crate::Tip as _;
 use crate::i18n::Args;
+use crate::touch;
 use crate::{Icon, Theme, Translator, theme, translator};
 
 /// The graph's height: the wireframe's.
@@ -623,14 +625,14 @@ impl<'a> Histogram<'a> {
 
         let over_control = controls.iter().any(|c| c.response.hovered());
         if !over_control {
-            graph.on_hover_text(tr.text(view.scope.tip()));
+            graph.tip(tr.text(view.scope.tip()));
         }
         let mut action = None;
         for control in controls {
             if control.enabled && control.response.clicked() && action.is_none() {
                 action = control.action;
             }
-            control.response.on_hover_text(control.name);
+            control.response.tip(control.name);
         }
         action
     }
@@ -927,6 +929,7 @@ impl Control {
             Sense::hover()
         };
         let response = ui.interact(rect, id, sense);
+        touch::disabled(&response, !enabled);
         response.widget_info(|| WidgetInfo::selected(role, enabled, on, &name));
         Control {
             response,

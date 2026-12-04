@@ -65,7 +65,9 @@ use super::keep_keys;
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, under_pointer};
+use crate::Tip as _;
 use crate::i18n::Args;
+use crate::touch;
 use crate::{Theme, Translator, theme, translator};
 
 /// The correction the graph spans either way of its ground, EV: darktable's spans 4 EV.
@@ -286,6 +288,7 @@ impl<'a> Equalizer<'a> {
         };
         let reach = NODE_RADIUS + NODE_STROKE;
         let response = ui.interact(plot.area.expand(reach), id, sense);
+        touch::disabled(&response, !self.enabled);
         let down = response.is_pointer_button_down_on();
         let pressed = down && ui.input(|i| i.pointer.primary_pressed());
         let mut actions = Vec::new();
@@ -608,7 +611,7 @@ impl<'a> Equalizer<'a> {
             ui.ctx().request_repaint();
         }
         ui.data_mut(|d| d.insert_temp(id, state));
-        response.on_hover_text(tr.text("equalizer-tip"));
+        response.tip(tr.text("equalizer-tip"));
 
         // One action a frame: resetting wins, then a band's reset, then a move.
         actions.sort_by_key(|a| match a {

@@ -27,6 +27,7 @@ use apertrust_tools::{
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
     messages,
 };
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
     Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
@@ -151,7 +152,7 @@ pub fn section(
                     node.set_role(egui::accesskit::Role::Group);
                     node.set_description(tip.to_owned());
                 });
-                row.on_hover_text_at_pointer(tip);
+                row.tip_at_pointer(tip);
             }
         }
         self::page(ui, &page, selected, &mut changes);

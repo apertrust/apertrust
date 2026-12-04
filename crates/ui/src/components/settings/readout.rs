@@ -25,6 +25,7 @@ use egui::{Color32, FontId, Painter, Rect, Role, Sense, Ui, WidgetInfo, pos2, ve
 use super::super::plate::undimmed_painter;
 use super::super::truncated;
 use super::{Button, body, dimmed, mono};
+use crate::Tip as _;
 use crate::theme;
 
 pub struct Readout<'a> {
@@ -105,7 +106,7 @@ impl<'a> Readout<'a> {
                 .accesskit_node_builder(value.id, |node| node.set_description(said));
         }
         if cut {
-            value.on_hover_text(whole);
+            value.tip(whole);
         }
         pressed
     }

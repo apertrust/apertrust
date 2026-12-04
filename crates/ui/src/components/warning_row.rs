@@ -25,6 +25,7 @@ use egui::accesskit::Role;
 use egui::{FontId, Rect, Response, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::truncated;
+use crate::Tip as _;
 use crate::{Icon, theme};
 
 pub struct WarningRow<'a> {
@@ -82,7 +83,7 @@ impl<'a> WarningRow<'a> {
         if lines.is_empty() {
             response
         } else {
-            response.on_hover_text(lines.join("\n"))
+            response.tip(lines.join("\n"))
         }
     }
 }

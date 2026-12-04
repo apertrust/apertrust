@@ -74,7 +74,9 @@ use super::{
     IconButton, Mark, Quad, Wheel, dragging_other, field_inset, focus_ring, focus_ring_centred,
     paint_keep_marker, truncated, under_pointer,
 };
+use crate::Tip as _;
 use crate::popup::{self, Answer, Item, Request};
+use crate::touch;
 use crate::{Icon, Theme, theme, translator};
 
 /// How a dropdown row looks (decision 42). Not the definitions'
@@ -419,6 +421,7 @@ impl<'a> Choice<'a> {
             Sense::hover()
         };
         let response = ui.interact(row, id, sense);
+        touch::disabled(&response, !self.enabled);
         let current = match self.selected {
             Some(i) => self.options.get(i).copied(),
             None => self.none_chosen,
@@ -523,6 +526,7 @@ impl<'a> Choice<'a> {
                     Sense::hover()
                 },
             );
+            touch::disabled(&marker, !self.enabled);
             if self.enabled && marker.clicked() {
                 action = Some(ChoiceAction::ToggleKeep);
             }
@@ -550,7 +554,7 @@ impl<'a> Choice<'a> {
                 }
             }
             let tip = if kept { "slider-kept" } else { "slider-keep" };
-            marker.on_hover_text(tr.text(tip));
+            marker.tip(tr.text(tip));
         }
         if let Some(quad) = self.quad {
             let pressed = IconButton::new(quad.icon, quad.name)
@@ -621,9 +625,7 @@ impl<'a> Choice<'a> {
         .collect();
         if !tip.is_empty() {
             let tip = tip.join("\n");
-            response
-                .on_hover_text(tip.clone())
-                .on_disabled_hover_text(tip);
+            response.tip(tip.clone()).disabled_tip(tip);
         }
         action
     }
@@ -685,6 +687,7 @@ impl<'a> ChoiceBox<'a> {
         let high = t.sizes.target_of(t.sizes.field);
         let (target, response) = ui.allocate_exact_size(vec2(width, high), sense);
         let rect = Rect::from_center_size(target.center(), vec2(width, t.sizes.field));
+        touch::disabled(&response, !self.enabled);
         let small = FontId::proportional(t.text.small);
         let icon_room = self.icon.map_or(0.0, |_| icon_side(&t) + t.spacing.xs);
         let room = (rect.width() - box_padding(&t) - icon_room).max(0.0);
@@ -714,7 +717,7 @@ impl<'a> ChoiceBox<'a> {
             info
         });
         if shown != value {
-            response.on_hover_text(value).on_disabled_hover_text(value)
+            response.tip(value).disabled_tip(value)
         } else {
             response
         }

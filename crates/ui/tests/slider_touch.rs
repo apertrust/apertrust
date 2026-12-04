@@ -22,10 +22,10 @@
 //! Standard's slider is the other tests'.
 
 use apertrust_ui::components::{Mark, Marker, Quad, SliderAction, SliderRow};
-use apertrust_ui::testing::harness;
+use apertrust_ui::testing::{harness, touch};
 use apertrust_ui::{Icon, Mode, Theme};
 use egui::accesskit::Role;
-use egui::{Event, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, pos2, vec2};
+use egui::{Event, Modifiers, PointerButton, Pos2, TouchPhase, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -89,37 +89,6 @@ fn exposure(value: f64) -> Harness<'static, Exposure> {
                 done: 0,
             },
         )
-}
-
-/// A finger's touch at `pos`, with the pointer's events egui-winit makes of the first
-/// finger's: a cancel, as Android's back swipe makes, the pointer gone with no release.
-fn touch(harness: &mut Harness<'_, Exposure>, phase: TouchPhase, pos: Pos2) {
-    harness.event(Event::Touch {
-        device_id: TouchDeviceId(0),
-        id: TouchId(0),
-        phase,
-        pos,
-        force: None,
-    });
-    let button = |pressed| Event::PointerButton {
-        pos,
-        button: PointerButton::Primary,
-        pressed,
-        modifiers: Modifiers::NONE,
-    };
-    match phase {
-        TouchPhase::Start => {
-            harness.event(Event::PointerMoved(pos));
-            harness.event(button(true));
-        }
-        TouchPhase::Move => harness.event(Event::PointerMoved(pos)),
-        TouchPhase::End => {
-            harness.event(button(false));
-            harness.event(Event::PointerGone);
-        }
-        TouchPhase::Cancel => harness.event(Event::PointerGone),
-    }
-    harness.step();
 }
 
 /// A finger pressed at `from` and moved by `by` in ten moves, then lifted.

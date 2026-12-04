@@ -29,6 +29,7 @@ use apertrust_engine::session::Photo;
 use apertrust_tools::Widget;
 use apertrust_tools::messages::fact_words;
 use apertrust_tools::utility::UtilityDefinition;
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Tag, copy_asked, focus_ring_centred, truncated};
 use apertrust_ui::fonts::MEDIUM;
 use apertrust_ui::popup::{Entry, Item};
@@ -503,9 +504,7 @@ impl Lines<'_, '_> {
             return;
         }
         let id = self.id.with(("tip", self.tips));
-        self.ui
-            .interact(rect, id, Sense::hover())
-            .on_hover_text(tip);
+        self.ui.interact(rect, id, Sense::hover()).tip(tip);
     }
 
     /// A line of `shown`, "—" in `text_disabled` for none.

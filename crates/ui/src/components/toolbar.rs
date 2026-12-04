@@ -75,7 +75,9 @@ use super::{
     CursorWell, CursorWellAction, IconButton, Jobs, focus_ring, focus_ring_round, menu_asked,
     menu_asked_of, pull_down, report_shortcut,
 };
+use crate::Tip as _;
 use crate::i18n::Args;
+use crate::touch::{self, Secondary};
 use crate::{Icon, popup, theme, tr, translator};
 
 /// What the user did to the Toolbar this frame.
@@ -139,6 +141,10 @@ pub struct ToolbarMenu {
 /// menu button where it is drawn ([`Toolbar::menu_button`]), which is no entry. Each part
 /// and button is meant to be listed once; the spaces any number of times.
 #[derive(Clone, Debug, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a Toolbar's dozen entries, made once a frame: boxing a button saves nothing"
+)]
 pub enum ToolbarEntry {
     /// A button that runs an action.
     Button(ToolbarButton),
@@ -174,6 +180,7 @@ pub struct ToolbarButton {
     at_rest: bool,
     dot: Option<String>,
     tip: Option<String>,
+    why: Option<String>,
 }
 
 /// A button's own menu (decision 92; [`ToolbarButton::menu`]).
@@ -204,6 +211,7 @@ impl ToolbarButton {
             at_rest: false,
             dot: None,
             tip: None,
+            why: None,
         }
     }
 
@@ -280,6 +288,21 @@ impl ToolbarButton {
     pub fn tip(mut self, says: Option<String>) -> Self {
         self.tip = says;
         self
+    }
+
+    /// Why it cannot run while it is disabled, translated, where its action gives a reason:
+    /// its tooltip's first line, before its words and keys, as a disabled control says why
+    /// first, which a tap shows in Touch mode (decision 94). Never shown while it can run.
+    pub fn why(mut self, why: Option<String>) -> Self {
+        self.why = why;
+        self
+    }
+
+    /// Its reason while disabled, then its name: its tooltip's start, its keys after it;
+    /// none while it can run or has no reason.
+    fn reason_and_name(&self) -> Option<String> {
+        let why = self.why.as_deref().filter(|_| !self.enabled)?;
+        Some(format!("{why}\n{}", self.name))
     }
 
     /// What it says beyond its words: the dot's, then its own line's; none where neither.
@@ -1191,6 +1214,11 @@ impl<'a> Toolbar<'a> {
                                 } else {
                                     icon
                                 };
+                                let head = button.reason_and_name();
+                                let icon = match &head {
+                                    Some(head) => icon.tip(head),
+                                    None => icon,
+                                };
                                 let lines = button.tip_lines();
                                 let icon = match &lines {
                                     Some(lines) => icon.tip_line(lines),
@@ -1443,6 +1471,9 @@ impl<'a> Toolbar<'a> {
                 opener: None,
             })
         });
+        if menu.is_some() || window_menu {
+            touch::take(&ctx, Secondary::Menu);
+        }
         if let Some(menu) = menu {
             action = Some(ToolbarAction::ContextMenu(menu));
         } else if window_menu {
@@ -1555,7 +1586,7 @@ impl SaveSlot {
                 ui.painter()
                     .galley(rect.min, galley, t.colors.text_secondary);
                 response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
-                response.on_hover_text(words.text("status-saving-tip"));
+                response.tip(words.text("status-saving-tip"));
                 None
             }
             SaveState::Failed(why) => {
@@ -1601,7 +1632,7 @@ impl SaveSlot {
                 // tooltip says both.
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
                 ctx.accesskit_node_builder(response.id, |node| node.set_description(why));
-                Some(response.on_hover_text(because(why)))
+                Some(response.tip(because(why)))
             }
         };
         // An assertive live region that takes no room, saying what `announce` keeps.
@@ -1654,7 +1685,8 @@ fn keyed_menu(entry: Option<usize>, response: &egui::Response) -> ToolbarMenu {
 
 /// Where a right-click on the panel, `bar`, was let go this frame, as egui's context menus
 /// open, or on the Mac a click with Control held (decision 91), and whether it was that
-/// click: on the panel, under no popup over it, whatever is there.
+/// click, or where a finger's long press landed in Touch mode: on the panel, under no popup
+/// over it, whatever is there.
 fn menu_click(ui: &Ui, bar: Rect) -> Option<(Pos2, bool)> {
     let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
     let at = ui.input(|i| {
@@ -1672,13 +1704,17 @@ fn menu_click(ui: &Ui, bar: Rect) -> Option<(Pos2, bool)> {
         };
         let control = mac && pointer.button_clicked(egui::PointerButton::Primary) && control();
         let right = pointer.button_clicked(egui::PointerButton::Secondary);
-        let at = (right || control)
-            .then(|| pointer.interact_pos())
-            .flatten()?;
-        Some((at, control && !right))
-    })?;
-    let on_bar = bar.contains(at.0) && ui.ctx().layer_id_at(at.0) == Some(ui.layer_id());
-    on_bar.then_some(at)
+        let at = (right || control).then(|| pointer.interact_pos()).flatten();
+        at.map(|at| (at, control && !right))
+    });
+    let on_bar = |at: Pos2| bar.contains(at) && ui.ctx().layer_id_at(at) == Some(ui.layer_id());
+    if let Some(at) = at {
+        return on_bar(at.0).then_some(at);
+    }
+    // A finger's long press, the secondary press in Touch mode (decision 94), which the
+    // caller takes where it opens a menu.
+    let at = touch::long_press(ui.ctx()).filter(|at| on_bar(*at))?;
+    Some((at, false))
 }
 
 /// What a press of the menu button asks for.
@@ -1847,7 +1883,7 @@ pub fn caption_button(
         }
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-    response.on_hover_text(name)
+    response.tip(name)
 }
 
 /// [`caption_button`] in Linux's style, drawing `glyph`.
@@ -1877,7 +1913,7 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
         }
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-    response.on_hover_text(name)
+    response.tip(name)
 }
 
 /// A button with its word under its icon (decision 92, Labels), as the Tools panel's tab
@@ -1968,17 +2004,19 @@ impl<'b> Labelled<'b> {
             Some(on) => WidgetInfo::selected(Role::Button, enabled, on, name),
             None => WidgetInfo::labeled(Role::Button, enabled, name),
         });
+        let head = button.reason_and_name();
+        let head = head.as_deref().unwrap_or(name);
         let mut tip = match keys {
             Some(keys) => {
                 report_shortcut(ui, response.id, keys);
-                format!("{name} ({keys})")
+                format!("{head} ({keys})")
             }
-            None => name.to_owned(),
+            None => head.to_owned(),
         };
         if let Some(lines) = button.tip_lines() {
             tip = format!("{tip}\n{lines}");
         }
-        response.on_hover_text(tip)
+        response.tip(tip)
     }
 }
 
@@ -2022,7 +2060,7 @@ fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> e
         }
         None => name.to_owned(),
     };
-    response.on_hover_text(tip)
+    response.tip(tip)
 }
 
 /// An icon button, with `keys` in its tooltip when it has any.

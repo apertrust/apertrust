@@ -25,8 +25,8 @@ use apertrust_ui::components::{
     ToolbarAction, kind_icon,
 };
 use apertrust_ui::gallery::toolbar_entries;
-use apertrust_ui::testing::harness;
-use apertrust_ui::{Icon, Locale, Theme, Translator};
+use apertrust_ui::testing::{harness, long_press, touch};
+use apertrust_ui::{Icon, Locale, Mode, Theme, Translator};
 use egui::accesskit::{Live, Role};
 use egui::{Key, vec2};
 use egui_kittest::Harness;
@@ -1100,6 +1100,45 @@ fn menus(harness: &Harness<'_, Win>) -> Vec<(u64, egui::Pos2)> {
         _ => None,
     };
     harness.state().actions.iter().filter_map(menu).collect()
+}
+
+/// In Touch mode a finger's long press on a row's button asks for the row's menu where it
+/// is held, as a right-click there does (decision 94), and holds no tooltip.
+#[test]
+fn a_long_press_on_a_row_s_button_asks_for_the_row_s_menu() {
+    let mut harness = window(vec![export(2, JobPhase::Running).menu(true)]);
+    apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
+    harness.run();
+    let show = row(&harness, "Exporting 3 / 12 to file on disk")
+        .get_by_label("Show in Finder")
+        .rect()
+        .center();
+    long_press(&mut harness, show);
+    let tips = harness.ctx.memory(|m| m.areas().visible_layer_ids());
+    assert!(!tips.iter().any(|layer| layer.order == egui::Order::Tooltip));
+    touch(&mut harness, egui::TouchPhase::End, show);
+    harness.run();
+    assert_eq!(menus(&harness), [(2, show)]);
+}
+
+/// A long press asks for a row's menu only where the row shows: on Clear Finished, over
+/// the rows scrolled out of the list below its first five, it asks for none.
+#[test]
+fn a_long_press_over_a_row_scrolled_out_asks_for_no_menu() {
+    let jobs = (1..=12)
+        .map(|id| other(id, JobPhase::Running, true).menu(true))
+        .collect();
+    let mut harness = window(jobs);
+    apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
+    harness.run();
+    let clear = harness
+        .get_by_role_and_label(Role::Button, "Clear Finished")
+        .rect()
+        .center();
+    long_press(&mut harness, clear);
+    touch(&mut harness, egui::TouchPhase::End, clear);
+    harness.run();
+    assert_eq!(menus(&harness), []);
 }
 
 /// Decision 91: a row the app gives a menu asks for it by a right-click anywhere on it, its

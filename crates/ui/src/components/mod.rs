@@ -175,6 +175,7 @@ use egui::{
 
 use crate::Theme;
 use crate::popup::{self, Answer, Entry, Request};
+use crate::touch::{self, Secondary};
 
 /// A pull-down menu hung from `button`, the popup service's (decision 40): the button, or ↓
 /// while it has the focus, opens it, and a second press closes it. `entries` is built only
@@ -222,10 +223,10 @@ pub fn pull_down(
 }
 
 /// The menu of the control `response` belongs to, a pull-down of the popup service's
-/// opening at the pointer as the control is right-clicked, or under it as the keyboard's
-/// menu key or Shift+F10 is pressed while it has the focus (`docs/gui.md`, Popups). `name`
-/// is what screen readers call it, `entries` built only as it opens. Returns the id of the
-/// item chosen this frame.
+/// opening at the pointer as the control is right-clicked or long-pressed, or under it as
+/// the keyboard's menu key or Shift+F10 is pressed while it has the focus (`docs/gui.md`,
+/// Popups). `name` is what screen readers call it, `entries` built only as it opens.
+/// Returns the id of the item chosen this frame.
 pub fn context_menu(
     ui: &egui::Ui,
     response: &Response,
@@ -236,7 +237,7 @@ pub fn context_menu(
         && ui.input_mut(|i| {
             i.consume_key(Modifiers::NONE, Key::Menu) || i.consume_key(Modifiers::SHIFT, Key::F10)
         });
-    let asked = response.secondary_clicked() || keys;
+    let asked = touch::secondary_clicked(response, Secondary::Menu) || keys;
     menu_of(ui, response, name, (asked, keys), entries)
 }
 
@@ -274,8 +275,9 @@ pub fn menu_of(
     }
 }
 
-/// Whether `response` was right-clicked this frame, or on the Mac clicked with Control
-/// held, which asks for its menu as a right-click does (decision 91): that click is then
+/// Whether `response` was right-clicked this frame, or long-pressed with a finger
+/// ([`touch::secondary_clicked`], decision 94), or on the Mac clicked with Control held,
+/// which asks for its menu as a right-click does (decision 91): that click is then
 /// no click, so its caller takes no primary action for it. Control is read from the
 /// button's coming up over `response`, which a release of Control later in the same frame
 /// does not undo.
@@ -293,7 +295,7 @@ pub fn context_click(ctx: &egui::Context, response: &Response) -> bool {
             })
         })
     };
-    response.secondary_clicked() || (mac && response.clicked() && control())
+    touch::secondary_clicked(response, Secondary::Menu) || (mac && response.clicked() && control())
 }
 
 /// `text` in a polite live region `id` at `at`, a status that takes no room: screen

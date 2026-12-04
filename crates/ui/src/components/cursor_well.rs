@@ -58,6 +58,7 @@ use egui::{
 
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
 use super::{keep_keys, pull_down};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::icons::{STROKE, STROKE_HEAVY};
 use crate::popup::{self, Entry, Item, Request};
@@ -568,10 +569,7 @@ impl<'a> CursorWell<'a> {
         if let Some(key) = cursor.key {
             ctx.accesskit_node_builder(response.id, |node| node.set_keyboard_shortcut(key));
         }
-        response
-            .clone()
-            .on_hover_text(&tip)
-            .on_disabled_hover_text(&tip);
+        response.clone().tip(&tip).disabled_tip(&tip);
         if !enabled {
             return None;
         }
@@ -658,10 +656,7 @@ impl<'a> CursorWell<'a> {
         let enabled = target.enabled;
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
         let tip = self.disabled.unwrap_or(&name);
-        response
-            .clone()
-            .on_hover_text(tip)
-            .on_disabled_hover_text(tip);
+        response.clone().tip(tip).disabled_tip(tip);
         group.answer(target.group, &chosen?)
     }
 }

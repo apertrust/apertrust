@@ -57,6 +57,7 @@ use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, focus_shows, keep_keys, marker, under_pointer};
 use crate::i18n::Args;
+use crate::touch;
 use crate::{Translator, theme, translator};
 
 /// How close in x two points may come: darktable's rgbcurve keeps its nodes this far apart
@@ -342,6 +343,7 @@ impl<'a> Curve<'a> {
             Sense::hover()
         };
         let response = ui.interact(frame, id, sense);
+        touch::disabled(&response, !self.enabled);
         let down = response.is_pointer_button_down_on();
         let pressed = down && ui.input(|i| i.pointer.primary_pressed());
         let origin = ui.input(|i| i.pointer.press_origin());
@@ -1000,6 +1002,7 @@ fn level_handle(
         Sense::hover()
     };
     let response = ui.interact(rect, level.id, sense);
+    touch::disabled(&response, !enabled);
     if !enabled {
         return (response, None);
     }

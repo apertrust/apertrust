@@ -55,6 +55,7 @@ use egui::{
 };
 
 use super::{Answer, Entry, Kind, Request, Service, filter, words};
+use crate::Tip as _;
 use crate::access_key::underlined;
 use crate::{Icon, Theme, fonts, theme};
 
@@ -1080,7 +1081,7 @@ impl Line<'_> {
         if let Entry::Item(item) = self.entry
             && let Some(tip) = &item.tip
         {
-            response.clone().on_hover_text(tip);
+            response.clone().tip(tip);
         }
         let submenu = matches!(self.entry, Entry::Submenu(_));
         // Its second line is its description to screen readers, its words its name.

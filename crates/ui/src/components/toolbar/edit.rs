@@ -33,7 +33,9 @@ use super::{
     ACTION, ACTION_STROKE, Drawn, LABEL_GAP, Labelled, SaveSlot, SaveState, Toolbar, ToolbarAction,
     ToolbarEntry, action_icon, between, label_square,
 };
+use crate::Tip as _;
 use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
+use crate::touch::{self, Secondary};
 use crate::{Icon, theme, tr};
 
 /// What the person did to the Toolbar while it is customised, by the entries' places in
@@ -619,7 +621,7 @@ pub(super) fn show(
                 tip
             };
             if !tip.is_empty() {
-                item.clone().on_hover_text(tip);
+                item.clone().tip(tip);
             }
         }
         if item.clicked() {
@@ -867,12 +869,13 @@ pub(super) fn show(
         }
     }
 
-    // A right-click, or a Control-click on the Mac, on an entry selects it and opens the
-    // menu; on the empty line, », or the menu button, the menu at the gap under the pointer;
+    // A right-click, a finger's long press, or a Control-click on the Mac, on an entry
+    // selects it and opens the menu; on the empty line, », or the menu button, the menu at the gap under the pointer;
     // never on the caption buttons or Done.
     if let Some((at, _)) = super::menu_click(ui, bar) {
         let caption = captions.iter().any(|r| r.contains(at));
         if !caption && !done.rect.contains(at) {
+            touch::take(&ctx, Secondary::Menu);
             let on = items.iter().find(|(_, item)| item.rect.contains(at));
             let on_menu = menu_rect.is_some_and(|r| r.contains(at)) || at.x < line.left();
             let spot = match on {

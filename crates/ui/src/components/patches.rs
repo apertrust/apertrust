@@ -24,6 +24,7 @@
 use egui::{Color32, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2};
 
 use super::group::group_label_text;
+use crate::Tip as _;
 use crate::theme;
 
 /// One of the two patches.
@@ -104,9 +105,7 @@ impl<'a> Patches<'a> {
         };
         response.widget_info(|| WidgetInfo::labeled(Role::Image, enabled, &name));
         paint(ui, rect, if enabled { patch.colour } else { None });
-        response
-            .on_hover_text(patch.tip)
-            .on_disabled_hover_text(patch.tip);
+        response.tip(patch.tip).disabled_tip(patch.tip);
         if let Some((readout, tip)) = patch.readout {
             let colour = if enabled {
                 t.colors.text
@@ -117,7 +116,7 @@ impl<'a> Patches<'a> {
             ui.add(
                 egui::Label::new(egui::RichText::new(readout).color(colour)).sense(Sense::hover()),
             )
-            .on_hover_text(tip);
+            .tip(tip);
         }
     }
 }

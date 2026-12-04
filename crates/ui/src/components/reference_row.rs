@@ -34,6 +34,7 @@ use egui::{Align, Color32, FontId, Layout, Rect, Sense, Ui, UiBuilder, WidgetInf
 
 use super::{IconButton, PickerAction, PickerButton, pull_down, truncated};
 use crate::Icon;
+use crate::Tip as _;
 use crate::popup::{self, Entry, Item};
 use crate::theme;
 
@@ -259,7 +260,7 @@ impl<'a> ReferenceRow<'a> {
                 .accesskit_node_builder(response.id, |node| node.set_description(why));
         }
         if !tip.is_empty() {
-            response.on_hover_text(tip.join("\n"));
+            response.tip(tip.join("\n"));
         }
         action
     }

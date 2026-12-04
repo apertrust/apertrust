@@ -42,6 +42,8 @@ use super::{
     ColourLabel, ColourLabels, IconButton, RatingNotes, copy_asked, focus_ring_centred, keep_keys,
     middle_cut, rating_notes, truncated,
 };
+use crate::Tip as _;
+use crate::touch;
 use crate::{Icon, theme, translator};
 
 /// A row's height, in points: a fact's line, shorter than a tool's rows (`panel_line`),
@@ -291,6 +293,7 @@ impl Row<'_> {
         }
         let hit = Rect::from_min_max(rect.min, pos2(value_right, rect.max.y));
         let response = ui.interact(hit, self.id, sense);
+        touch::disabled(&response, !fact.enabled);
         let none = tr.text("fact-none");
         let said = format!("{}: {}", fact.label, fact.value.unwrap_or(&none));
         response.widget_info(|| WidgetInfo::labeled(Role::ListItem, fact.enabled, &said));
@@ -366,7 +369,7 @@ impl Row<'_> {
         };
         let clicked = response.clicked();
         if !tip.is_empty() {
-            response.on_hover_text(tip);
+            response.tip(tip);
         }
         Drawn {
             clicked,
@@ -503,7 +506,7 @@ impl<'a> FactMarks<'a> {
             self.tip.to_owned()
         };
         if !tip.is_empty() {
-            response.on_hover_text(tip);
+            response.tip(tip);
         }
         clicked
     }

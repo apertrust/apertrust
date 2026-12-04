@@ -31,6 +31,7 @@ use egui::{Color32, Key, Rect, Role, Ui, WidgetInfo, pos2, vec2};
 use super::super::plate::{allocate, undimmed_painter};
 use super::super::{Choice, field_inset, truncated};
 use super::{body, dimmed, paint_box, ring};
+use crate::Tip as _;
 use crate::popup::{self, Answer};
 use crate::{Icon, theme};
 
@@ -176,9 +177,7 @@ impl<'a> Combo<'a> {
             chosen = Some(i);
         }
         if cut {
-            response
-                .on_hover_text(current)
-                .on_disabled_hover_text(current);
+            response.tip(current).disabled_tip(current);
         }
         chosen
     }

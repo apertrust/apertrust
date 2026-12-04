@@ -52,7 +52,7 @@ Planned, as the wireframe's Tablet page draws them:
 - **The slider popup,** darktable's fine control ([0042](0042-numbers-shown-typed-and-stored.md)), opens on a long press on a slider, at touch size. It stays open after the finger lifts. Its first line is the row's tooltip, and it has a keypad of its own, with one-step − and + keys and Set. A tap outside it, or Back, puts the value back.
 - **A list's options** preview as a finger slides across them and are chosen as it lifts, in place of the preview on hover.
 - **A picker:** a tap picks a point or the click's area, a drag an area, a corner's drag resizes it ([0105](0105-picker-gestures-a-click-within-6-points-the-pickers-own-kinds.md)); two fingers zoom and pan with every cursor ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)).
-- **A long press is the secondary press,** one ordered rule wherever it lands:
+- **A long press is the secondary press** (built but for the slider popup), one ordered rule wherever it lands:
   1. the place's context menu, where it has one ([0091](0091-context-menus-places-and-tools-items-as-actions.md));
   2. otherwise the control's own secondary gesture, as a right-click's: a slider's popup, a picker button's start as an area;
   3. otherwise the control's tooltip.
@@ -62,12 +62,12 @@ Planned, as the wireframe's Tablet page draws them:
 
 ### Tooltips in Touch mode
 
-Planned. No hover reaches them, so:
+No hover reaches them, so:
 
 - **Names are always shown** (built): the Toolbar's labels and the Tools panel's tab names are on in Touch mode, whatever Toolbar Labels and Show tab names say.
-- **A tap on a disabled control** shows its tooltip, its reason first; the tap does nothing else.
-- **A long press** shows a tooltip where nothing comes before it in the rule above.
-- **A tip appears above the finger** and stays until the next touch.
+- **A tap on a disabled control** (built) shows its tooltip, its reason first; the tap does nothing else.
+- **A long press** (built) shows a tooltip where nothing comes before it in the rule above.
+- **A tip appears above the finger** (built) and stays until the next touch; below it where the window's top leaves no room.
 
 ### Touch mode's layout
 
@@ -126,6 +126,6 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **Decision 122:** Android's Font size is read through JNI in `apertrust-display`'s Android module with Touch mode, step 5.
 - **Where the engine runs** on a tablet: on the tablet's own GPU, in the app on Android ([0122](0122-apertrust-on-android.md), planned), its session in-process as on the desktop.
 - **Code from now on:** reviews check the four rules; a component with a literal size, an action reached only by hover, right-click, double-click or a modifier, or a slider or picker drawn by hand is sent back. Where existing code breaks one, it is fixed as that code is next changed.
-- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled; Touch's sizes for the window's frame, the Toolbar, the cursors' well, the viewer bar and the browser bar, the caption's controls and the menus' lines, and for the Tools panel, its width, its tab bar, its headers, rows and switches and its targets, one file of token values over every theme (`data/themes/touch.toml`, `Theme::in_mode`), every target in the Tools panel no smaller than the `target` token, 44, a slider's kept marker drawn 16 points wide in a 44-point target; a slider moved by a finger's sideways drag anywhere on its row, a tap changing nothing and a vertical move scrolling; and the names always shown, Toolbar labels and Show tab names drawn disabled in Touch mode, keeping their values; and Settings, About, the log window and the name dialogs inside the main window in Touch mode, each a panel below the Toolbar; Select mode, its toggle on the browser bar after Sort and its batch bar along the Viewer's bottom.
-- **Planned:** the other gestures and the tooltips in the components, the touch slider popup and the long press that opens it, with the popup itself, the bottom sheet, the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
+- **Built:** `interface.mode` in the settings schema, `touch-mode` in the registry and View, the mode the components ask (`apertrust_ui::Mode`), and Import opening inside the main window in Touch mode, Open Import drawn disabled; Touch's sizes for the window's frame, the Toolbar, the cursors' well, the viewer bar and the browser bar, the caption's controls and the menus' lines, and for the Tools panel, its width, its tab bar, its headers, rows and switches and its targets, one file of token values over every theme (`data/themes/touch.toml`, `Theme::in_mode`), every target in the Tools panel no smaller than the `target` token, 44, a slider's kept marker drawn 16 points wide in a 44-point target; a slider moved by a finger's sideways drag anywhere on its row, a tap changing nothing and a vertical move scrolling; the names always shown, Toolbar labels and Show tab names drawn disabled in Touch mode, keeping their values; Settings, About, the log window and the name dialogs inside the main window in Touch mode, each a panel below the Toolbar; Select mode, its toggle on the browser bar after Sort and its batch bar along the Viewer's bottom; and a long press as the secondary press by the ordered rule (`apertrust_ui::touch`), the photo's, a thumbnail's, the Browser's and the Toolbar's menus opening on it and a picker button starting as an area, else the control's tooltip, every tooltip given through `apertrust_ui::Tip` so no hover shows one in Touch mode, a tap on a disabled control showing its reason, the tip held above the finger until the next touch.
+- **Planned:** the other gestures, the photo's long press with a picker on and the double-tap among them, the touch slider popup and the long press that opens it, with the popup itself, the bottom sheet, the jobs card, all in the mobile phase ([#859](https://github.com/apertrust/apertrust/issues/859)); a picker's Done, in both modes, a pull request of its own that needs nothing of Touch mode.
 - **docs:** [gui.md](../gui.md#touch-mode) describes Touch mode and the rules; [pickers.md](../pickers.md#on-the-photo) the picker's Done and its long press; [cursors.md](../cursors.md#on-the-photo) the double-tap; [session-protocol.md](../session-protocol.md#web-tablets-and-remote-access) and [roadmap.md](../roadmap.md#mobile-after-phase-3) no longer plan a separate touch app.

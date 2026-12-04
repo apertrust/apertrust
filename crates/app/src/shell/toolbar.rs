@@ -174,9 +174,12 @@ impl Shell {
                     if action.id == ActionId::APPLY_EDIT {
                         name = menus::words(action, &self.steps, state, &words);
                     }
+                    // Why it cannot run, as its menu item says (decision 94).
+                    let why = actions::why_unavailable(action.id, state).map(|id| words.text(id));
                     let mut button = ToolbarButton::new(action.id.0, placed.icon?, name)
                         .label(word)
                         .enabled(can(action))
+                        .why(why)
                         .at_rest(resting)
                         .folds_first(placed.folds_first())
                         .folds_last(TOOLBAR_LAST.contains(&action.id));

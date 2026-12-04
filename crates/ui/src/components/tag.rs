@@ -23,6 +23,7 @@
 use egui::accesskit::Role;
 use egui::{FontFamily, FontId, Response, Sense, Ui, WidgetInfo, vec2};
 
+use crate::Tip as _;
 use crate::fonts::SEMIBOLD;
 use crate::theme;
 
@@ -75,7 +76,7 @@ impl<'a> Tag<'a> {
             Some(tip) => {
                 ui.ctx()
                     .accesskit_node_builder(response.id, |node| node.set_description(tip));
-                response.on_hover_text(tip)
+                response.tip(tip)
             }
             None => response,
         }

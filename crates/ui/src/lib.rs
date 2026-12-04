@@ -40,6 +40,8 @@ pub mod popup;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod theme;
+mod tip;
+pub mod touch;
 
 use std::sync::Arc;
 
@@ -49,13 +51,15 @@ pub use mode::{Mode, mode, set_mode};
 pub use theme::{
     Background, Builtin, FontSizes, Theme, chosen_theme, set_font_sizes, set_theme, theme,
 };
+pub use tip::Tip;
 
-/// Prepares a context for Apertrust's interface: the fonts, `theme`, and focus rings
-/// that show only after the keyboard is used.
+/// Prepares a context for Apertrust's interface: the fonts, `theme`, focus rings that
+/// show only after the keyboard is used, and Touch mode's presses ([`touch`]).
 pub fn install(ctx: &egui::Context, theme: Theme) {
     fonts::install(ctx);
     set_theme(ctx, theme);
     ctx.add_plugin(components::FocusVisible::default());
+    ctx.add_plugin(touch::Presses);
 }
 
 /// Makes `locale` the interface's language: messages and numbers switch on the next frame,

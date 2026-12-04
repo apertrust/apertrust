@@ -40,6 +40,7 @@ use std::task::Waker;
 use apertrust_base::log::{CAPACITY, Cursor, Domain, Kept, Line, Severity, Switches};
 use apertrust_base::settings::Choice;
 use apertrust_export::variables::DateTime;
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Button, Checkbox, quiet_scroll_rows};
 use apertrust_ui::{Theme, fonts, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
@@ -345,9 +346,7 @@ impl Window {
                 let response = if kept {
                     response
                 } else {
-                    response
-                        .on_hover_text(&not_kept)
-                        .on_disabled_hover_text(&not_kept)
+                    response.tip(&not_kept).disabled_tip(&not_kept)
                 };
                 if response.changed() {
                     self.filters.domains[i] = on;

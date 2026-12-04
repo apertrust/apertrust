@@ -48,6 +48,7 @@ use egui::{
 };
 
 use super::{IconButton, PathField, TextField, Variable, focus_ring, pull_down, truncated};
+use crate::Tip as _;
 use crate::popup::{self, Entry, Item, Request};
 use crate::{Icon, Theme, theme};
 
@@ -160,7 +161,7 @@ impl<'a> WarningButton<'a> {
         );
         said.widget_info(|| WidgetInfo::labeled(Role::Status, true, problem.text));
         (ui.ctx()).accesskit_node_builder(said.id, |node| node.set_live(Live::Assertive));
-        let response = response.on_hover_text(problem.text);
+        let response = response.tip(problem.text);
         pull_down(ui, &response, problem.text, || {
             (problem.fixes.iter())
                 .map(|fix| Item::new(fix.id, fix.text).into())
@@ -554,7 +555,7 @@ fn label_in(
         response
     } else {
         let tip = tip.join("\n");
-        response.on_hover_text(&tip)
+        response.tip(&tip)
     }
 }
 
@@ -580,5 +581,5 @@ fn described(
     let said = lines.join("\n");
     ui.ctx()
         .accesskit_node_builder(response.id, |node| node.set_description(said.clone()));
-    response.on_hover_text(&said).on_disabled_hover_text(&said)
+    response.tip(&said).disabled_tip(&said)
 }

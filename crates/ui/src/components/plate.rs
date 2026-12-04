@@ -64,13 +64,15 @@ pub(crate) struct Touch {
 }
 
 impl Touch {
-    /// From the pointer and the keys on `response`, or as `pinned` says.
+    /// From the pointer and the keys on `response`, or as `pinned` says; a control drawn
+    /// disabled says so to Touch mode's taps ([`crate::touch`]).
     pub fn of(
         ctx: &egui::Context,
         response: &Response,
         enabled: bool,
         pinned: Option<ButtonState>,
     ) -> Touch {
+        crate::touch::disabled(response, !enabled);
         match pinned {
             Some(state) => Touch {
                 enabled: enabled && state != ButtonState::Disabled,
@@ -97,8 +99,8 @@ impl Touch {
 /// Allocates a text button or a checkbox `size` big, clickable while `enabled`. A disabled
 /// one is allocated in a disabled scope, as egui's own are: it ignores input, takes no
 /// focus, is said disabled to screen readers and keeps a tooltip given with
-/// `on_disabled_hover_text` whatever lies over it. Paint it with the caller's painter, at
-/// full strength, since its tokens dim it.
+/// [`Tip::disabled_tip`](crate::Tip::disabled_tip) whatever lies over it. Paint it with the
+/// caller's painter, at full strength, since its tokens dim it.
 pub(crate) fn allocate(ui: &mut Ui, size: Vec2, enabled: bool) -> (Rect, Response) {
     if enabled {
         return ui.allocate_exact_size(size, Sense::click());

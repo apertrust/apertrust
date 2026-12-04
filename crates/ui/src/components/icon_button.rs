@@ -39,6 +39,7 @@ use egui::{
 
 use super::plate::{ButtonState, Plate, Touch, paint_focus, paint_plate, undimmed_painter};
 use super::{icon_colour, report_shortcut};
+use crate::Tip as _;
 use crate::{Icon, Theme, popup, theme};
 
 pub struct IconButton<'a> {
@@ -244,7 +245,7 @@ impl<'a> IconButton<'a> {
         if let Some(line) = self.line {
             tip = format!("{tip}\n{line}");
         }
-        response.on_hover_text(tip)
+        response.tip(tip)
     }
 }
 
@@ -367,9 +368,9 @@ impl<'a> ToolButton<'a> {
         match (self.tip, self.shortcut) {
             (tip, Some(keys)) => {
                 report_shortcut(ui, response.id, keys);
-                response.on_hover_text(format!("{} ({keys})", tip.unwrap_or(text)))
+                response.tip(format!("{} ({keys})", tip.unwrap_or(text)))
             }
-            (Some(tip), None) => response.on_hover_text(tip),
+            (Some(tip), None) => response.tip(tip),
             (None, None) => response,
         }
     }

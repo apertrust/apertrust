@@ -33,9 +33,10 @@ use egui::{
 };
 
 use super::{IconButton, focus_ring, icon_colour, icon_lit, pull_down};
+use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Entry, Item};
-use crate::{Icon, theme, tr, translator};
+use crate::{Icon, theme, touch, tr, translator};
 
 /// A view toggle's state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -381,6 +382,7 @@ impl<'a> ViewerBar<'a> {
         };
         let (rect, response) =
             ui.allocate_exact_size(vec2(width.max(ZOOM_LEAST), t.sizes.bar_button), sense);
+        touch::disabled(&response, !enabled);
         let open = popup::is_open(&ctx, popup::button_menu(response.id));
         if enabled && (response.hovered() || open) {
             ui.painter()
@@ -422,7 +424,7 @@ impl<'a> ViewerBar<'a> {
             "photo-zoom-tip"
         };
         let tip = translator(&ctx).text_with(id, Some(&args));
-        let response = response.on_hover_text(tip);
+        let response = response.tip(tip);
         let picked = pull_down(ui, &response, &name, || {
             ZOOM_MENU
                 .iter()
@@ -533,6 +535,7 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    touch::disabled(&response, !enabled);
     if enabled && response.hovered() {
         ui.painter()
             .rect_filled(rect, t.shape.radius, t.colors.hover);
@@ -557,7 +560,7 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
         focus_ring(ui.painter(), rect, &t);
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
-    response.on_hover_text(name).clicked()
+    response.tip(name).clicked()
 }
 
 /// Red, green, blue and grey under the cursor, 0 to 255, centred in `bar`; each value in

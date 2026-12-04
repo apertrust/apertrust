@@ -21,6 +21,7 @@
 
 use apertrust_engine::session::{ControlValue, PickerRef};
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, SettingRow, messages};
+use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     self as parts, ButtonState, PickerAction, PickerButton, ReadoutRow, Reference, ReferenceAction,
     ReferenceRow, WarningRow,
@@ -487,7 +488,7 @@ pub(super) fn pickers_row(
                 )
             })
             .inner
-            .on_hover_text(&shown.promise);
+            .tip(&shown.promise);
             if let Some((colour, tip)) = &shown.swatch {
                 let room = ui.available_width() - width - after;
                 parts::ColourSwatch::new(*colour, tip).width(room).show(ui);

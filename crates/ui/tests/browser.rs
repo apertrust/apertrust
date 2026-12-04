@@ -22,7 +22,7 @@ use apertrust_ui::components::{
     CellAction, CellMenu, CellPicture, CellRating, Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize,
     browser_height, browser_width,
 };
-use apertrust_ui::testing::harness;
+use apertrust_ui::testing::{harness, long_press, touch};
 use apertrust_ui::{Icon, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui_kittest::Harness;
@@ -1489,6 +1489,26 @@ fn a_click_on_a_picture_its_rating_or_its_name_keeps_its_own() {
         let actions = &harness.state().actions;
         assert!(actions.is_empty(), "{at:?}: {actions:?}");
     }
+}
+
+/// A finger's long press on a cell's empty space, beside its picture, asks for the
+/// Browser's own menu where it is held, as a right-click there does; one on its picture
+/// for its photo's.
+#[test]
+fn a_long_press_on_a_cell_s_empty_space_asks_for_the_browser_s_own_menu() {
+    let mut harness = pictured(3);
+    harness.run();
+    let cell = harness.get_by_label("IMG_0001.ARW").rect();
+    let beside = egui::pos2(cell.left() + 8.0, cell.top() + 60.0);
+    let picture = egui::pos2(cell.center().x, cell.top() + 60.0);
+    for at in [beside, picture] {
+        long_press(&mut harness, at);
+        touch(&mut harness, egui::TouchPhase::End, at);
+        harness.run();
+    }
+    let pressed = harness.state();
+    assert_eq!(pressed.spaces, [beside]);
+    assert_eq!(pressed.menus, [1]);
 }
 
 /// Decision 91: a right-click on a cell's empty space, beside its picture or on its

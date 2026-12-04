@@ -30,6 +30,7 @@ use egui::{Color32, Key, Modifiers, Pos2, Rect, Response, Ui};
 use super::{ButtonState, IconButton};
 use crate::i18n::Args;
 use crate::overlay::{Mark, Overlay, Point, Weight};
+use crate::touch::{self, Secondary};
 use crate::{Icon, theme, translator};
 
 /// What the user did to a [`PickerButton`] this frame.
@@ -176,14 +177,14 @@ impl<'a> PickerButton<'a> {
                 i.consume_key(Modifiers::NONE, Key::Menu)
                     || i.consume_key(Modifiers::SHIFT, Key::F10)
             });
+        // A right-click, or a finger's long press, its own gesture (decision 94).
+        let secondary = touch::secondary_clicked(&response, Secondary::Own);
         // darktable's quad takes every mouse button alike (its bauhaus gesture listens to
         // button 0, any button), so on a quad a middle click is a click too.
-        let pressed = response.clicked()
-            || response.secondary_clicked()
-            || (self.quad && response.middle_clicked());
+        let pressed = response.clicked() || secondary || (self.quad && response.middle_clicked());
         let action = if self.on && (pressed || keyed) {
             Some(PickerAction::Off)
-        } else if keyed || (!self.quad && response.secondary_clicked()) {
+        } else if keyed || (!self.quad && secondary) {
             Some(PickerAction::On { area: true })
         } else if pressed {
             let modifiers = ui.input(|i| i.modifiers);

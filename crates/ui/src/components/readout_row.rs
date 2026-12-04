@@ -32,6 +32,7 @@
 use egui::accesskit::Role;
 use egui::{Color32, FontId, Rect, Response, Sense, Ui, WidgetInfo, pos2, vec2};
 
+use crate::Tip as _;
 use crate::{theme, translator};
 
 /// Where in a readout's words ([`ReadoutRow::text`]) a patch is drawn, as a message writes
@@ -221,7 +222,7 @@ impl<'a> ReadoutRow<'a> {
         };
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &heard));
         match self.promise {
-            Some(promise) => response.on_hover_text(promise),
+            Some(promise) => response.tip(promise),
             None => response,
         }
     }
