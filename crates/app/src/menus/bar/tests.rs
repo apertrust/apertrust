@@ -1580,12 +1580,13 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
     }
 }
 
-/// Decision 92: View › Panels, in View on every platform, holds the toolbar menu's
-/// Toolbar Labels, checked from the state, and Customise Toolbar…, so each is reached
-/// without a right-click (decision 91); no Reset Toolbar, the customise mode's alone, and
-/// no Show Menu Button, since nothing hides the menu button.
+/// Decision 92: View › Panels, in View on every platform, holds Browser, checked while the
+/// Browser is shown (decision 37), then the toolbar menu's Toolbar Labels, checked from the
+/// state, and Customise Toolbar…, so each is reached without a right-click (decision 91);
+/// no Reset Toolbar, the customise mode's alone, and no Show Menu Button, since nothing
+/// hides the menu button.
 #[test]
-fn view_panels_holds_the_toolbar_menu_s_items() {
+fn view_panels_holds_the_browser_and_the_toolbar_menu_s_items() {
     let ctx = egui::Context::default();
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     let tr = translator(&ctx);
@@ -1623,6 +1624,7 @@ fn view_panels_holds_the_toolbar_menu_s_items() {
             })
             .collect();
         let expected = vec![
+            ("browser".into(), true, Some(true), None),
             ("toolbar-labels".into(), true, Some(false), None),
             ("customise-toolbar".into(), true, None, None),
         ];

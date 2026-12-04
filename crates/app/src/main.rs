@@ -605,6 +605,9 @@ struct Shell {
     scopes: ScopeView,
     /// How the Browser shows the folder: its sort and its thumbnails' size.
     browser: settings::BrowserSettings,
+    /// Whether `--conf` sets `browser.shown` for this run, so the Browser's toggle is
+    /// disabled, saying why, as the settings store refuses the change.
+    browser_given: bool,
     /// The window's placement as it last stood while neither maximised nor full screen.
     window: settings::Window,
     /// Where Settings' own window was last left, on the Mac.
@@ -671,6 +674,7 @@ impl Shell {
             import: shell::ImportState::new(settings),
             button_order: task::order(linux_desktop().as_deref()),
             panel_position_given: false,
+            browser_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
             panel_position: settings.panel_position,
@@ -1008,6 +1012,7 @@ impl App {
             recents,
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
+            browser_given: keeper.overridden(&settings::registry::BROWSER_SHOWN),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
             import: shell::ImportState {
                 given: (apertrust_library::import::settings::registry::ALL.iter())
@@ -1771,20 +1776,24 @@ impl eframe::App for App {
                 self.tools_panel(ui, peek)
             });
         run.extend(tools_panel.inner);
-        // Never hidden: empty with no folder open (`docs/gui.md`, The Browser). Along the
-        // bottom, or a column at the window's left or right, between the photo and the
-        // Tools panel on the panel's side; as many rows or columns as its edge was dragged
-        // to, a drag in progress included, the photo held while it moves as for the Tools
+        // Empty with no folder open, and hidden only by the `browser` action, the Viewer
+        // taking its room (`docs/gui.md`, The Browser). Along the bottom, or a column at the
+        // window's left or right, between the photo and the Tools panel on the panel's
+        // side; as many rows or columns as its edge was dragged to, a drag in progress
+        // included, the photo held while it moves, or hides or shows, as for the Tools
         // panel's edge.
         let (browser_frame, browser_edge, lines) = self.shell.browser_frame(&ctx);
-        let placed = (self.shell.browser.position, lines);
+        let shown = self.shell.browser.shown;
+        let placed = (self.shell.browser.position, if shown { lines } else { 0 });
         let browser_resized = std::mem::replace(&mut self.browser_lines, placed) != placed;
-        let browser = browser_frame.show(ui, |ui| {
-            hide_from_readers(ui, covered);
-            self.browser(ui, lines)
+        let browser = shown.then(|| {
+            let browser = browser_frame.show(ui, |ui| {
+                hide_from_readers(ui, covered);
+                self.browser(ui, lines)
+            });
+            run.extend(browser.inner);
+            browser.response.rect
         });
-        run.extend(browser.inner);
-        let browser = browser.response.rect;
         // In Select mode, the batch bar across the Viewer's bottom (decision 94).
         let batch = self.batch_panel(ui, covered).map(|(rect, chosen)| {
             run.extend(chosen);
@@ -1804,7 +1813,9 @@ impl eframe::App for App {
         if let Some(action) = edge.show(ui, tools_panel.response.rect) {
             self.shell.resize_panel(action);
         }
-        if let Some(action) = browser_edge.show(ui, browser) {
+        if let Some(browser) = browser
+            && let Some(action) = browser_edge.show(ui, browser)
+        {
             self.shell.resize_browser(action);
         }
         // While customising, the window below the Toolbar dims and takes no input.
@@ -1831,7 +1842,7 @@ impl eframe::App for App {
             photo_stop,
             batch,
             Some(tools_panel.response.rect),
-            Some(browser),
+            browser,
         ]
         .into_iter()
         .flatten()
@@ -1856,7 +1867,8 @@ impl eframe::App for App {
         if let Some(command) = self.mirror.scopes.ask(self.shell.scopes_wanted()) {
             self.session.send(command);
         }
-        self.finish_frame(&ctx, frame, central.union(browser), window);
+        let target = browser.map_or(central, |browser| central.union(browser));
+        self.finish_frame(&ctx, frame, target, window);
         // Who has the keys for the next frame's Escape, last: once everything that may
         // have taken them this frame has drawn, a found tool's picker on the photo or a
         // popup, and the frame's actions have run, F6 moving the focus among them.

@@ -131,6 +131,7 @@ impl Shell {
             // A job's row's menu's own, as it is built (`jobs::Do::Menu`).
             job: None,
             browser: self.browser,
+            browser_given: self.browser_given,
             // The app's, from the folder it shows ([`App::shell_state`]).
             shown: false,
             background: Background::of(theme(ctx).colors.photo_surround),

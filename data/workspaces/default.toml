@@ -15,6 +15,7 @@ hidden = []
 # The Toolbar's items in order (decision 92): the default list. The menu button is no item:
 # on Windows and Linux it stands first whatever the list holds.
 toolbar = [
+    "browser",
     "import",
     "export",
     "reset",

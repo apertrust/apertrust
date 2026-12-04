@@ -24,7 +24,7 @@ use std::time::Instant;
 use apertrust_ui::components::{
     Jobs, SaveState, Toolbar, ToolbarAction, ToolbarButton, ToolbarEdit, ToolbarEntry, ToolbarSpot,
 };
-use apertrust_ui::{popup, theme, translator};
+use apertrust_ui::{Icon, popup, theme, translator};
 use eframe::egui;
 
 use crate::actions::{ActionId, State};
@@ -176,7 +176,8 @@ impl Shell {
                     }
                     // Why it cannot run, as its menu item says (decision 94).
                     let why = actions::why_unavailable(action.id, state).map(|id| words.text(id));
-                    let mut button = ToolbarButton::new(action.id.0, placed.icon?, name)
+                    let icon = self.toolbar_icon(action.id, placed.icon)?;
+                    let mut button = ToolbarButton::new(action.id.0, icon, name)
                         .label(word)
                         .enabled(can(action))
                         .why(why)
@@ -186,6 +187,11 @@ impl Shell {
                     // On while what it turns on is, as its menu item's check mark says.
                     if let Some(on) = action.checked(state) {
                         button = button.toggled(on);
+                    }
+                    // The Browser's says what a press does, or why it cannot (decision 37).
+                    if action.id == ActionId::BROWSER {
+                        let tip = menus::tip_words(actions::browser_tip(state), &words);
+                        button = button.tip(Some(tip));
                     }
                     // Import…'s dot while a card with new photos is in (decision 85).
                     if action.id == ActionId::IMPORT {
@@ -336,7 +342,10 @@ impl Shell {
                     None,
                 ),
                 (toolbar::Kind::App | toolbar::Kind::Tool(_), id) => {
-                    let (Some(action), Some(icon)) = (self.registry.named(id), placed.icon) else {
+                    let Some(action) = self.registry.named(id) else {
+                        continue;
+                    };
+                    let Some(icon) = self.toolbar_icon(action.id, placed.icon) else {
                         continue;
                     };
                     let (name, word) = placed.words.map_or_default(|message| {
@@ -415,6 +424,15 @@ impl Shell {
             // Closing the window cancels the mode, then quits, through the app's way out.
             ToolbarAction::Close => Some(FromToolbar::Action(ActionId::QUIT)),
             _ => None,
+        }
+    }
+
+    /// The icon the Toolbar draws the action `id` with, `placed` its own: the Browser's
+    /// where Browser Position puts it ([`actions::browser_icon`]).
+    pub(crate) fn toolbar_icon(&self, id: ActionId, placed: Option<Icon>) -> Option<Icon> {
+        match id {
+            ActionId::BROWSER => Some(actions::browser_icon(self.browser.position)),
+            _ => placed,
         }
     }
 

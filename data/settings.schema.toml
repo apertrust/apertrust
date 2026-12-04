@@ -645,6 +645,16 @@ type = "apertrust_ui::components::BrowserPosition"
 default = "left"
 applies = "at-once"
 
+# Whether the Browser is shown, its browser bar and edge with it, or hidden for the Viewer
+# to take its room: the Toolbar's Browser, View › Panels › Browser and Ctrl+Shift+B, the
+# browser action (decision 37; docs/gui.md, The Browser). Hidden, it keeps its position,
+# lines, sort and size for when it shows again.
+[browser.shown]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
 # How many rows of thumbnails the Browser shows at the bottom, as its edge was dragged:
 # whole rows, so a change of scale or of the thumbnails' size still gives whole ones. A
 # smaller window shows fewer, never more than half its height, and keeps this number.

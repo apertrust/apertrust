@@ -224,12 +224,14 @@ fn the_menu_button_comes_first_and_reports_menu() {
         let bar = harness.get_by_role(Role::Toolbar).rect();
         let button = harness.get_by_role_and_label(Role::Button, "Menu");
         let rect = button.rect();
-        // At the panel's start, 30 points high as the others, 8 points before Import: no
-        // mark between them.
+        // At the panel's start, 30 points high as the others, 8 points before the Browser:
+        // no mark between them.
         assert_eq!(rect.left() - bar.left(), 8.0, "{style:?}");
         assert_eq!(rect.size(), vec2(width(style), 30.0), "{style:?}");
-        let import = harness.get_by_label("Import…").rect();
-        assert_eq!(import.left() - rect.right(), 8.0, "{style:?}");
+        let first = harness
+            .get_by_role_and_label(Role::Button, "Browser")
+            .rect();
+        assert_eq!(first.left() - rect.right(), 8.0, "{style:?}");
         assert!(harness.query_by_label("About Apertrust").is_none());
         // A button named Menu that opens a menu, with its keys, and its name in its
         // tooltip with them, whichever way it is drawn.
@@ -300,10 +302,12 @@ fn without_the_option_there_is_no_menu_button() {
             .query_by_role_and_label(Role::Button, "Menu")
             .is_none()
     );
-    // Import comes first, as on the Mac: no mark.
+    // The Browser comes first, as on the Mac: no mark.
     let bar = harness.get_by_role(Role::Toolbar).rect();
-    let import = harness.get_by_label("Import…").rect();
-    assert_eq!(import.left() - bar.left(), 8.0);
+    let first = harness
+        .get_by_role_and_label(Role::Button, "Browser")
+        .rect();
+    assert_eq!(first.left() - bar.left(), 8.0);
     assert!(harness.query_by_label("About Apertrust").is_none());
 }
 

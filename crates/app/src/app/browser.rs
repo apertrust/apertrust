@@ -35,17 +35,16 @@ use crate::{App, actions, collections, folder, menus, rating, selection, thumbna
 impl App {
     /// The Browser: the open folder's photos, in the browser bar's sort, the photo open the
     /// active cell and the selected ones marked; a click or Enter opens one, Ctrl and
-    /// Shift-click select ([`selection::browse`]). Always there, empty with no folder
-    /// (`docs/gui.md`, The Browser), and holding the photos open alone, just them, the
-    /// active one's cell active. In Touch mode an open folder's browser bar holds Select
-    /// mode's toggle, and while it is on a tap or a slide selects (decision 94). Each cell
-    /// draws its thumbnail once it has come, and those in sight without one are asked for
-    /// (`thumbnails.rs`), a photo alone's from its own file, nothing of its folder read. A
-    /// cell's right-click, or its menu keys, opens its photo's menu, the photo made active
-    /// first unless it is already ([`App::thumbnail_menu`]); a right-click on its empty
-    /// space, or the menu keys with no cell focused, opens its own ([`browser_menu`]).
-    /// Returns the action a choice in the browser bar's menus, its Labels, the cell's menu
-    /// or the Browser's own runs.
+    /// Shift-click select ([`selection::browse`]). Drawn unless the `browser` action hid it, empty
+    /// with no folder (`docs/gui.md`, The Browser), and holding the photos open alone, just them,
+    /// the active one's cell active. In Touch mode an open folder's browser bar holds Select mode's
+    /// toggle, and while it is on a tap or a slide selects (decision 94). Each cell draws its
+    /// thumbnail once it has come, and those in sight without one are asked for (`thumbnails.rs`),
+    /// a photo alone's from its own file, nothing of its folder read. A cell's right-click, or its
+    /// menu keys, opens its photo's menu, the photo made active first unless it is already
+    /// ([`App::thumbnail_menu`]); a right-click on its empty space, or the menu keys with no cell
+    /// focused, opens its own ([`browser_menu`]). Returns the action a choice in the browser bar's
+    /// menus, its Labels, the cell's menu or the Browser's own runs.
     pub(crate) fn browser(&mut self, ui: &mut egui::Ui, lines: usize) -> Option<ActionId> {
         self.thumbnails.sync(ui.ctx(), &self.mirror.folder);
         let browser = self.shell.browser;

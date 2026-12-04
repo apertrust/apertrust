@@ -1037,7 +1037,7 @@ fn f6_moves_the_focus_from_region_to_region() {
         .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
         .expect("an action");
     assert!(first.is_focused());
-    assert!(["Import…", "Export…"].contains(&focused_name(&harness).as_str()));
+    assert_eq!(focused_name(&harness), "Browser");
 }
 
 /// The region `rect`'s centre is in, as F6 and Tab go through them: 0 the Toolbar, 1 the

@@ -67,7 +67,7 @@ use apertrust_ui::popup;
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
     SPOT_PICKER, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
-    asked_alerts, bench, bench_in, bench_on, bench_with, closing, commanded, covered,
+    asked_alerts, bench, bench_given, bench_in, bench_on, bench_with, closing, commanded, covered,
     default_enabled, default_tools, dialogged, draws_no_photo, editing, editing_state, effects_tab,
     empty_point, end_export, essentials, export_command, exported, exposure_slider,
     focus_in_dialog, focused, focused_name, frame, graph_says_in, kept, kept_bench, kept_tab,
@@ -88,6 +88,7 @@ use std::time::Duration;
 mod arrows_kept;
 mod benches;
 mod browser_selection;
+mod browser_shown;
 mod context_menus;
 mod cursor_well;
 mod customising;

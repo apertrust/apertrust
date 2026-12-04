@@ -1693,6 +1693,12 @@ action-thumbnails-small = Small
 action-thumbnails-medium = Medium
 action-thumbnails-large = Large
 action-thumbnails-extra-large = Extra large
+# The Toolbar's Browser and View › Panels › Browser (decision 37): the Browser shown or
+# hidden, and what the button's tooltip says a press does.
+action-browser = Browser
+    .toolbar = Browser
+action-browser-hide = Hide the Browser
+action-browser-show = Show the Browser
 # Where the Browser goes: the browser bar's options menu and View › Browser Position.
 action-browser-position-left = Left
 action-browser-position-right = Right

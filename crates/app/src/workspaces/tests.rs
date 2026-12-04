@@ -850,7 +850,8 @@ fn what_cannot_be_read_is_skipped() {
 }
 
 /// The Toolbar's default list (decision 92), in both built-in workspaces.
-const TOOLBAR: [&str; 14] = [
+const TOOLBAR: [&str; 15] = [
+    "browser",
     "import",
     "export",
     "reset",
