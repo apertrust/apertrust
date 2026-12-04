@@ -106,6 +106,9 @@ pub(super) struct Seams {
     /// The live frame's chunks still tracked as a zoomed frame's rounds began, one entry a
     /// frame that ran them (decision 112).
     pub(super) in_flight_at_rounds: Vec<usize>,
+    /// The operations each zoomed frame's rounds ran, in order, one entry a frame that
+    /// ran them.
+    pub(super) rounds_ran: Vec<Vec<&'static str>>,
     /// The opens whose decode began, and those whose mosaic was uploaded, in order.
     pub(super) decoding: Vec<u64>,
     pub(super) uploaded: Vec<u64>,

@@ -443,8 +443,8 @@ impl Engine {
 
     /// The most a still of `open` may make of its own: the budget, and where the GPU's
     /// free memory was measured, no more than the ceiling leaves beside the live pipelines
-    /// as made, the detail's but the fitted image it reads in place and with its display
-    /// pair (decision 117). Where the fitted pipeline is tiled, the still makes its own
+    /// as made, the detail's but the fitted image it reads in place, with its display pair
+    /// and the results it keeps parked (decision 117). Where the fitted pipeline is tiled, the still makes its own
     /// full-resolution raw stage, 2.5 GB on a 61 MP photo, which the ceiling keeps within
     /// the GPU's free memory beside them.
     fn still_budget(&self, open: &Open) -> u64 {
@@ -460,7 +460,7 @@ impl Engine {
             let shared = (source.as_ref())
                 .filter(|(source, _)| detail.pipeline.reads(source))
                 .map_or(0, |(source, _)| source.buffer().size());
-            detail.pipeline.bytes() - shared + display
+            detail.pipeline.bytes() - shared + display + detail.results.parked_bytes()
         });
         let held = fitted.map_or(0, Pipeline::bytes) + detail;
         ceiling.saturating_sub(held).min(self.limits.budget)

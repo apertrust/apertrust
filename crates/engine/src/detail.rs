@@ -59,6 +59,14 @@ use crate::pipeline::{
 pub struct Results {
     /// Per operation with whole-image passes, in the plan's order.
     held: Vec<Held>,
+    /// The results of operations the plan no longer runs, as a tool turned off leaves its
+    /// own, with their buffers and keys, made at the scale `parked_at`: taken back where
+    /// the operation runs again at that scale, so a tool turned on again with the same
+    /// values runs no round. Let go where the scale changes, where they would take the
+    /// detail past what the fitted pipeline leaves, as a round runs, whose tiles need the
+    /// room more, and at Fit before the detail itself.
+    parked: Vec<Held>,
+    parked_at: f64,
     /// The kernels the detail's pipeline and its rounds compiled, which each new one takes.
     kernels: Kernels,
     /// The tile search's outcomes, by what decides them ([`Tiles::plan`]): which budget the
@@ -102,6 +110,9 @@ pub struct Rounds {
     due: Vec<Due>,
     /// The largest round tile's buffers but the source it reads, made and freed by its round.
     bytes: u64,
+    /// Whether that tile takes the room the parked results hold, sized within the ceiling
+    /// where none fits beside them, so the round lets them go first.
+    pub(crate) takes_parked: bool,
 }
 
 /// One round: the operation, the key its result will have, and its tiles' plans.
@@ -149,6 +160,73 @@ impl Results {
         &self.kernels
     }
 
+    /// Whether the results parked are kept for a detail at `scale`: made at that scale.
+    fn parked_at(&self, scale: f64) -> bool {
+        self.parked_at == scale
+    }
+
+    /// The memory the parked results take that a detail at `scale` keeps: none at another
+    /// scale, which lets them go.
+    pub(crate) fn parked_bytes_at(&self, scale: f64) -> u64 {
+        if self.parked_at(scale) {
+            self.parked_bytes()
+        } else {
+            0
+        }
+    }
+
+    /// Lets every parked result go, as the detail kept at Fit does first where the budget
+    /// needs the room.
+    pub(crate) fn let_parked_go(&mut self) {
+        self.parked.clear();
+    }
+
+    /// The memory the parked results' buffers take, which the detail holds beside its plan's:
+    /// each made at its size, as a round makes them.
+    pub(crate) fn parked_bytes(&self) -> u64 {
+        (self.parked.iter())
+            .flat_map(|held| held.sizes.iter().flatten())
+            .map(|&size| scratch_size(size))
+            .sum()
+    }
+
+    /// Lets the parked results go where a round's tile takes the room they hold
+    /// (`Rounds::takes_parked`), before the round makes its tiles.
+    fn make_room(&mut self, rounds: &Rounds) {
+        if rounds.takes_parked {
+            self.parked.clear();
+        }
+    }
+
+    /// Sorts the results by the operations `runs` names, planned at `scale`: those it runs
+    /// held, parked ones among them; the others' parked where their round has run with
+    /// buffers of their own, none borrowed or lent by the fitted pipeline, at the scale the
+    /// last plan had; the rest let go, as every result held or parked at another scale.
+    fn park(&mut self, runs: &[&'static str], scale: f64) {
+        let same = self.parked_at(scale);
+        if !same {
+            self.parked.clear();
+            self.parked_at = scale;
+        }
+        let held = std::mem::take(&mut self.held);
+        for entry in held.into_iter().chain(std::mem::take(&mut self.parked)) {
+            if runs.contains(&entry.id) {
+                self.held.push(entry);
+            } else if same && entry.key.is_some() && !entry.borrowed && !entry.lent.contains(&true)
+            {
+                self.parked.push(entry);
+            }
+        }
+    }
+
+    /// Lets the parked results go where they and the detail's own buffers, `own`, would
+    /// pass `left`, what the fitted pipeline leaves.
+    fn park_within(&mut self, own: u64, left: u64) {
+        if own + self.parked_bytes() > left {
+            self.parked.clear();
+        }
+    }
+
     /// Each result held and its key, for the session's tests.
     #[cfg(test)]
     pub(crate) fn keys(&self) -> Vec<(&'static str, Option<u64>)> {
@@ -186,12 +264,15 @@ impl Results {
     ) -> Result<(Plan, Rounds), ExportError> {
         let mut plan = region.keyed_on(key);
         let runs = pipeline::runs(&plan.operations, 0);
-        let Some(&last) = runs.last() else {
-            self.held.clear();
-            return Ok((plan, Rounds::default()));
-        };
         let Pipe::Detail { scale, .. } = plan.pipe else {
             panic!("a detail's plan, not {:?}", plan.pipe);
+        };
+        // A result whose operation the plan no longer runs, its tool turned off, is kept
+        // for its tool turned on again.
+        self.park(&runs, scale);
+        let Some(&last) = runs.last() else {
+            self.park_within(pipeline::detail_bytes(&plan), left);
+            return Ok((plan, Rounds::default()));
         };
         // Every part planned with the detail's output profile, as an export's parts are
         // with the whole export's (decision 26).
@@ -227,7 +308,13 @@ impl Results {
             .map(|&run| bound_sizes(&mut plan, &whole, run))
             .collect::<Result<Vec<_>, _>>()?;
         let own = pipeline::detail_bytes(&plan);
-        let left = left.saturating_sub(own);
+        // The parked results beside the detail's own buffers and the rounds' tiles, which
+        // are sized first beside them, and where none fits there, within the ceiling, the
+        // room they hold: a round sized into it lets them go before it makes its tiles
+        // (`Self::run`).
+        self.park_within(own, left);
+        let parked = self.parked_bytes();
+        let left = beside_parked(left, ceiling, own, parked);
         // Where no tile fits that, the budget, or what the ceiling leaves beside both
         // pipelines where it is less.
         let fallback = ceiling.map_or(limits.budget, |ceiling| ceiling.saturating_sub(own));
@@ -316,7 +403,15 @@ impl Results {
         let bytes = largest.saturating_sub(source);
         let own = plan.bytes() - results + bytes;
         export::log_held("detail", results, own, &runs, what, limits);
-        Ok((plan, Rounds { due, bytes }))
+        let takes_parked = parked > 0 && largest > left;
+        Ok((
+            plan,
+            Rounds {
+                due,
+                bytes,
+                takes_parked,
+            },
+        ))
     }
 
     /// The result held for `run` whose buffers have `sizes`, taken out to be held again,
@@ -389,6 +484,7 @@ impl Results {
         chunking: Chunking,
     ) -> Result<Timings, ComputeError> {
         let mut timings = Timings::default();
+        self.make_room(&rounds);
         for Due { id, key, plans } in rounds.due {
             let at = (self.held.iter())
                 .position(|held| held.id == id)
@@ -531,6 +627,16 @@ fn bound_sizes(plan: &mut Plan, whole: &Plan, run: &str) -> Result<Vec<Option<u6
         .map(|(index, &bytes)| bound.contains(&index).then_some(bytes))
         .collect();
     Ok(sizes)
+}
+
+/// The room for a round's tiles beside the detail's own buffers, `own`, and the results
+/// it keeps parked, `parked`: within `left`, what the fitted pipeline leaves, and the
+/// `ceiling` the GPU's free memory sets beside the fitted pipeline, where there is one. A
+/// tile past it takes the room the parked results hold, which its round lets go first.
+fn beside_parked(left: u64, ceiling: Option<u64>, own: u64, parked: u64) -> u64 {
+    let taken = own + parked;
+    let beside = left.saturating_sub(taken);
+    ceiling.map_or(beside, |ceiling| beside.min(ceiling.saturating_sub(taken)))
 }
 
 /// The operation `id` of `plan`.
@@ -755,6 +861,90 @@ mod tests {
     use apertrust_plugin::{ImageContext, ImageDesc, Operation};
 
     use super::*;
+
+    /// A round planned with a result parked beside it: where its tiles fit beside the parked
+    /// result, it keeps it; where the ceiling leaves no room beside it, the tiles are planned
+    /// in the room it holds, and the round lets it go before it makes them. The Colour
+    /// equalizer's round on a 16 MP photo, the tone equalizer's result parked, 2 GiB.
+    #[test]
+    fn a_round_in_the_parked_results_room_lets_them_go() {
+        let (width, height) = (4928, 3264);
+        let image = ImageContext::full(width, height);
+        let source = ImageDesc::rgba(width, height);
+        let params = ColorEqual
+            .schema()
+            .resolve(&colorequal::values(&Settings::default()));
+        let after = [Instance {
+            operation: &ColorEqual,
+            params: params.expect("darktable's defaults"),
+        }];
+        let limits = Limits {
+            budget: 8 << 30,
+            ..Limits::NONE
+        };
+        let region = Pipe::Detail {
+            region: [0, 0, 1984, 1856],
+            scale: 1.0,
+        };
+        let region = pipeline::plan(&after, &image, source, region, &limits).expect("a plan");
+        let parked: u64 = 2 << 30;
+        let with_parked = || Results {
+            parked: vec![Held {
+                id: "toneequal",
+                key: Some(1),
+                sizes: vec![Some(parked)],
+                buffers: vec![None],
+                borrowed: false,
+                lent: vec![false],
+            }],
+            parked_at: 1.0,
+            ..Results::default()
+        };
+        let plan = |results: &mut Results, ceiling| {
+            let left = limits.budget;
+            let planned = results.plan(
+                region.clone(),
+                0,
+                &after,
+                &image,
+                &limits,
+                left,
+                ceiling,
+                None,
+            );
+            planned.expect("a round").1
+        };
+        // Within the budget alone, the tiles fit beside it: kept.
+        let mut results = with_parked();
+        let rounds = plan(&mut results, None);
+        assert!(!rounds.is_empty() && !rounds.takes_parked);
+        results.make_room(&rounds);
+        assert_eq!(results.parked_bytes(), scratch_size(parked));
+        // A ceiling of the detail's own buffers and the parked result: no room beside it.
+        let own = {
+            let (planned, _) = (Results::default())
+                .plan(
+                    region.clone(),
+                    0,
+                    &after,
+                    &image,
+                    &limits,
+                    limits.budget,
+                    None,
+                    None,
+                )
+                .expect("a round");
+            pipeline::detail_bytes(&planned)
+        };
+        let mut results = with_parked();
+        let rounds = plan(&mut results, Some(own + scratch_size(parked)));
+        assert!(
+            !rounds.is_empty() && rounds.takes_parked,
+            "planned in its room"
+        );
+        results.make_room(&rounds);
+        assert_eq!(results.parked_bytes(), 0, "let go before the tiles");
+    }
 
     /// A round tile size that cannot fit is ruled out by its first and last tiles, not by
     /// every tile (issue 771): the Colour equalizer's round at darktable's defaults, its
