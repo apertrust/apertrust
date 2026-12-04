@@ -1686,6 +1686,7 @@ picker-off-control = zmieniono { $control }
 picker-off-tool = zmieniono { $tool }
 picker-off-tool-off = { $tool } wyłączone
 picker-off-section = { $tool } zwinięte
+picker-off-on-photo = { $tool } pokazane na zdjęciu
 picker-off-history = zmieniono historię
 picker-off-reset = edycja zresetowana
 picker-off-reference = wyczyszczono wzorzec

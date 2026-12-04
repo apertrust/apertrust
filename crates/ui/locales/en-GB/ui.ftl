@@ -2151,6 +2151,7 @@ picker-off-control = { $control } changed
 picker-off-tool = { $tool } changed
 picker-off-tool-off = { $tool } turned off
 picker-off-section = { $tool } closed
+picker-off-on-photo = { $tool } shown on photo
 picker-off-history = history changed
 picker-off-reset = edit reset
 picker-off-reference = reference cleared

@@ -88,6 +88,42 @@ fn the_header_s_toggle_and_options_item_turn_show_on_photo_on_and_off() {
     assert_eq!(harness.state().shell.on_photo(), None);
 }
 
+/// White balance's picker on, Rotate and perspective's Show on photo turning on turns it
+/// off before the session is told, as darktable's module losing focus does; turning it off
+/// leaves a picker on as it is (`docs/pickers.md`, Turning off).
+#[test]
+fn another_tool_s_show_on_photo_turning_on_turns_a_picker_off() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state().open_photo();
+    harness.run();
+    let picker_on = |harness: &mut Harness<'_, Bench>| {
+        harness.key_press(Key::K);
+        harness.run();
+        assert_eq!(harness.state().mirror.pickers.active(), Some(SPOT_PICKER));
+        harness.state_mut().take_commands();
+    };
+    let show = |harness: &mut Harness<'_, Bench>| -> Vec<Command> {
+        let ctx = harness.ctx.clone();
+        harness.state_mut().show_on_photo("ashift", &ctx);
+        harness.run();
+        let commands = harness.state_mut().take_commands().into_iter();
+        (commands.filter(|c| matches!(c, Command::Picker(_) | Command::OnPhoto { .. }))).collect()
+    };
+    picker_on(&mut harness);
+    let ashift = Some("ashift".to_owned());
+    assert_eq!(
+        show(&mut harness),
+        [
+            Command::Picker(PickerCommand::Off),
+            Command::OnPhoto { tool: ashift }
+        ]
+    );
+    assert_eq!(harness.state().mirror.pickers.active(), None);
+    picker_on(&mut harness);
+    assert_eq!(show(&mut harness), [Command::OnPhoto { tool: None }]);
+    assert_eq!(harness.state().mirror.pickers.active(), Some(SPOT_PICKER));
+}
+
 /// The app tells the session the tool shown once per change, and never as a photo opens
 /// or a frame passes: the session keeps it across photos.
 #[test]

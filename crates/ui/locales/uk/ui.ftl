@@ -1683,6 +1683,7 @@ picker-off-control = змінено { $control }
 picker-off-tool = змінено { $tool }
 picker-off-tool-off = { $tool } вимкнено
 picker-off-section = { $tool } згорнуто
+picker-off-on-photo = { $tool } показано на фото
 picker-off-history = змінено історію
 picker-off-reset = редагування скинуто
 picker-off-reference = еталон очищено

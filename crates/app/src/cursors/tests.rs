@@ -432,6 +432,11 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
             "White balance picker off: White balance closed",
         ),
         (
+            Some(Ended::OnPhoto("ashift".to_owned())),
+            Some(1),
+            "White balance picker off: Rotate and perspective shown on photo",
+        ),
+        (
             Some(Ended::History),
             Some(1),
             "White balance picker off: history changed",
@@ -589,7 +594,8 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
 
 /// Why a command turns a tool's picker off in the session, and why a change of the
 /// Tools panel's turns it off in the app: another tool's control, its own section
-/// closed; never its own tool's change, which the session ends, nor the Colour picker's.
+/// closed, another tool's Show on photo turned on; never its own tool's change, which the
+/// session ends, its own Show on photo, nor the Colour picker's.
 #[test]
 fn what_ends_a_picker_is_named() {
     let set = |tool: &str| Command::SetControl {
@@ -654,4 +660,12 @@ fn what_ends_a_picker_is_named() {
         None
     );
     assert_eq!(ended_by(&toggle("exposure"), Some(SPOT_PICKER), open), None);
+
+    assert_eq!(
+        shown_by("ashift", Some(SPOT_PICKER)),
+        Some(Ended::OnPhoto("ashift".to_owned()))
+    );
+    assert_eq!(shown_by("temperature", Some(SPOT_PICKER)), None);
+    assert_eq!(shown_by("ashift", Some(PickerRef::ColourPicker)), None);
+    assert_eq!(shown_by("ashift", None), None);
 }

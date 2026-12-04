@@ -325,6 +325,8 @@ pub enum Ended {
     Tool(String),
     /// Its tool's section closed in the Tools panel.
     Closed(String),
+    /// Another tool's Show on photo turned on (decision 124).
+    OnPhoto(String),
     /// Undo, Redo, a move through the history or a rewrite of it.
     History,
     /// The reference it picks toward cleared, as Exposure's Clear Reference does.
@@ -409,6 +411,18 @@ pub fn cleared_by(
 pub fn closed(tool: &str, active: Option<PickerRef>) -> Option<Ended> {
     match active {
         Some(PickerRef::Tool { tool: on, .. }) if on == tool => Some(Ended::Closed(on.to_owned())),
+        _ => None,
+    }
+}
+
+/// Why `tool`'s Show on photo turning on turns the picker `active` off: where it is
+/// another tool's, in place of darktable's module losing focus (decision 124). Its own
+/// tool's picker stays on.
+pub fn shown_by(tool: &str, active: Option<PickerRef>) -> Option<Ended> {
+    match active {
+        Some(PickerRef::Tool { tool: on, .. }) if on != tool => {
+            Some(Ended::OnPhoto(tool.to_owned()))
+        }
         _ => None,
     }
 }
@@ -752,6 +766,7 @@ pub fn turned_words(
         }
         Some(Ended::Tool(tool)) => Some(with("picker-off-tool", "tool", title(tool))),
         Some(Ended::Closed(tool)) => Some(with("picker-off-section", "tool", title(tool))),
+        Some(Ended::OnPhoto(tool)) => Some(with("picker-off-on-photo", "tool", title(tool))),
         Some(Ended::History) => Some(words.text("picker-off-history")),
         Some(Ended::Reset) => Some(words.text("picker-off-reset")),
         Some(Ended::ReferenceCleared) => Some(words.text("picker-off-reference")),
