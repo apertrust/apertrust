@@ -249,6 +249,7 @@ pub const METADATA: UtilityDefinition = UtilityDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        on_photo: false,
         lives: crate::Lives::ToolsPanel,
     },
     icon: "metadata",

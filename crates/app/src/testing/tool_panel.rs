@@ -260,6 +260,8 @@ pub(crate) struct Panel {
     pub(crate) options: Vec<popup::Entry>,
     /// Whether the photo takes edits; true by default.
     pub(crate) editable: bool,
+    /// Whether the tool's controls are shown on the photo; false by default.
+    pub(crate) on_photo: bool,
 }
 
 pub(crate) fn panel(
@@ -292,6 +294,7 @@ pub(crate) fn panel(
                         open: panel.open,
                         options: panel.options.clone(),
                         enabled: true,
+                        on_photo: panel.on_photo,
                         ..Head::default()
                     },
                     &panel.panels,
@@ -353,6 +356,7 @@ pub(crate) fn panel(
                 why: None,
                 options: Vec::new(),
                 editable: true,
+                on_photo: false,
             },
         )
 }
@@ -548,6 +552,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        on_photo: false,
         lives: apertrust_tools::Lives::ToolsPanel,
     },
     version: 1,

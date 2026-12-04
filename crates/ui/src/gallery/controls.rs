@@ -24,9 +24,9 @@ use egui::{Color32, RichText, Ui, vec2};
 use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
-    IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section, SectionAction,
-    Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill, Swatches, Switch,
-    ToggleRow, ToolButton, Track,
+    IconButton, Mark, OnPhotoToggle, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section,
+    SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill,
+    Swatches, Switch, ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -224,6 +224,48 @@ pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
                 }
             }
         });
+    });
+}
+
+/// Show on photo in a tool's header (decision 124), as wide as the Tools panel, between
+/// its presets and ⋯: Rotate and perspective's, a click toggling it; then shown, and drawn
+/// disabled while the photo opens, saying why.
+pub(super) fn on_photo_headers(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
+    let width = t.sizes.tools_panel;
+    let header = |ui: &mut Ui, id: &str, on: bool, enabled: bool| {
+        ui.push_id(id, |ui| {
+            Section::new("Rotate and perspective", false)
+                .edits()
+                .reset(false)
+                .presets(false)
+                .slot(Slot::Rocker(Rocker::new(
+                    RockerForm::On,
+                    "Apply Rotate and perspective",
+                )))
+                .on_photo(OnPhotoToggle {
+                    on,
+                    enabled,
+                    name: "Show Rotate and perspective on photo",
+                    tip: if on {
+                        "Hide from photo"
+                    } else {
+                        "Show on photo"
+                    },
+                    why: Some("Wait for the photo to open"),
+                })
+                .show(ui, |_| {})
+        })
+        .inner
+    };
+    ui.allocate_ui(vec2(width, 0.0), |ui| {
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let out = header(ui, "live", demo.on_photo, true);
+        if out.actions.contains(&SectionAction::OnPhoto) {
+            demo.on_photo = !demo.on_photo;
+        }
+        header(ui, "shown", true, true);
+        header(ui, "disabled", false, false);
     });
 }
 
@@ -868,6 +910,8 @@ pub(super) struct ControlsDemo {
     /// The header slots' tool, on or off by its rocker, and the two sections, open or not.
     rocker_on: bool,
     slot_open: [bool; 2],
+    /// Show on photo's tool, its controls shown on the photo or not.
+    on_photo: bool,
 }
 
 impl Default for ControlsDemo {
@@ -906,6 +950,7 @@ impl Default for ControlsDemo {
             curves: [28.0, 1.0],
             rocker_on: true,
             slot_open: [false; 2],
+            on_photo: false,
         }
     }
 }

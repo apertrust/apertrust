@@ -28,6 +28,7 @@ pub(crate) mod edit;
 mod export;
 mod hand_offs;
 mod kept;
+mod on_photo;
 mod opening;
 mod presets;
 mod select_mode;

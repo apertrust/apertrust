@@ -29,6 +29,7 @@ mod cursors;
 mod history;
 mod intents;
 mod menus;
+mod on_photo;
 mod panels;
 mod recents;
 mod scopes;

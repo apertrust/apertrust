@@ -68,6 +68,12 @@ pub struct ToolDefinition {
     /// to one of its pickers, which the app's well offers in Pick; none for a tool with none,
     /// and for every utility until the Colour readout's design.
     pub cursors: &'static [ToolCursor],
+    /// Whether it has controls on the photo (decision 124; `docs/gui.md`, Show on photo):
+    /// its header then has the Show on photo toggle, and its registry the
+    /// `tool-<tool>-show-on-photo` action, drawn and made by the app from this alone, one
+    /// tool's on at a time. True for Rotate and perspective; Crop and the masks set it as
+    /// they come. A utility has none ([`crate::utility::UtilityDefinition::check`]).
+    pub on_photo: bool,
     /// Where it lives (decisions 86 and 90): the Tools panel, every processing tool's and
     /// utility's but Import's, or the Import sheet, whose one tool Import is.
     pub lives: Lives,
@@ -87,7 +93,7 @@ pub enum Lives {
 impl ToolDefinition {
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
     /// and no rows before or after them, its own reset, the presets button, no context menu
-    /// items, toolbar items or cursors, and closed at first, as every processing tool is
+    /// items, toolbar items, cursors or controls on the photo, and closed at first, as every processing tool is
     /// unless it sets `open_at_first` (decision 93). A tool that differs writes the fields
     /// it changes over it,
     /// `ToolDefinition { menus: MENUS, ..ToolDefinition::processing(id, TABS) }`.
@@ -103,6 +109,7 @@ impl ToolDefinition {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            on_photo: false,
             lives: Lives::ToolsPanel,
         }
     }

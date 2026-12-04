@@ -111,6 +111,7 @@ pub(crate) fn everything() -> State {
         guide: apertrust_ui::guides::Guide::GoldenMean,
         guide_flip: apertrust_ui::guides::GuideFlip::None,
         escape_kept: false,
+        on_photo: None,
     }
 }
 

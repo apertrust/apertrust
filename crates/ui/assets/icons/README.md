@@ -45,6 +45,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `lock` | Lucide's `lock`, from Feather |
 | `edited` | Lucide's `pencil` |
 | `eye-off`, `eye-off-filled` | Lucide's `eye-off`: the Tools panel's Hidden tab (decision 96) |
+| `on-photo`, `on-photo-filled` | Lucide's `scan-eye`: a tool's Show on photo, in its header (decision 124), the eye filled while it is on |
 | `star`, `star-filled` | Lucide's `star` |
 | `reject` | Lucide's `circle-x` |
 | `imported-before` | Lucide's `circle-check`: the Import sheet's mark on a photo imported before |

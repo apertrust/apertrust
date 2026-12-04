@@ -133,6 +133,8 @@ pub enum Icon {
     /// A crossed-out eye: the Tools panel's Hidden tab, which holds the tools in no tab
     /// (decision 96).
     EyeOff,
+    /// Corners round an eye: a tool's Show on photo, in its header (decision 124).
+    OnPhoto,
     /// A star: a point of a photo's rating, under its thumbnail; filled for each point.
     Star,
     /// A crossed circle: a photo's reject mark, under its thumbnail.
@@ -257,6 +259,7 @@ pub enum Icon {
     BeforeAfterFilled,
     GridFilled,
     EyeOffFilled,
+    OnPhotoFilled,
     StarFilled,
     PickFilled,
     LineFilled,
@@ -276,7 +279,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 139] = [
+    pub const ALL: [Icon; 141] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -326,6 +329,7 @@ impl Icon {
         Icon::Lock,
         Icon::Edited,
         Icon::EyeOff,
+        Icon::OnPhoto,
         Icon::Star,
         Icon::Reject,
         Icon::ImportedBefore,
@@ -398,6 +402,7 @@ impl Icon {
         Icon::BeforeAfterFilled,
         Icon::GridFilled,
         Icon::EyeOffFilled,
+        Icon::OnPhotoFilled,
         Icon::StarFilled,
         Icon::PickFilled,
         Icon::LineFilled,
@@ -439,6 +444,7 @@ impl Icon {
             Icon::BeforeAfter => Icon::BeforeAfterFilled,
             Icon::Grid => Icon::GridFilled,
             Icon::EyeOff => Icon::EyeOffFilled,
+            Icon::OnPhoto => Icon::OnPhotoFilled,
             Icon::Star => Icon::StarFilled,
             Icon::Pick => Icon::PickFilled,
             Icon::Line => Icon::LineFilled,
@@ -575,6 +581,7 @@ impl Icon {
             Icon::Lock => derived!("lock", "lock", 12.0),
             Icon::Edited => derived!("edited", "pencil", 12.0),
             Icon::EyeOff => derived!("eye-off", "eye-off", 22.0),
+            Icon::OnPhoto => derived!("on-photo", "scan-eye", 14.0),
             Icon::Star => derived!("star", "star", 12.0),
             Icon::Reject => derived!("reject", "circle-x", 12.0),
             Icon::ImportedBefore => derived!("imported-before", "circle-check", 12.0),
@@ -657,6 +664,7 @@ impl Icon {
             }
             Icon::GridFilled => derived!("grid-filled", "grid-3x3", 16.0),
             Icon::EyeOffFilled => derived!("eye-off-filled", "eye-off", 22.0),
+            Icon::OnPhotoFilled => derived!("on-photo-filled", "scan-eye", 14.0),
             Icon::StarFilled => derived!("star-filled", "star", 12.0),
             Icon::PickFilled => derived!("pick-filled", "pipette", 14.0),
             Icon::LineFilled => own!("line-filled", 14.0),

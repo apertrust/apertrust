@@ -209,13 +209,18 @@ static ROWS: [Row; 4] = [
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition::processing(
-        ASHIFT,
-        &[Tab {
-            id: None,
-            rows: &ROWS,
-        }],
-    ),
+    // Its crop area and lines on the uncropped photo, while its Show on photo is on
+    // (decision 124), where darktable shows them while its module has focus.
+    tool: ToolDefinition {
+        on_photo: true,
+        ..ToolDefinition::processing(
+            ASHIFT,
+            &[Tab {
+                id: None,
+                rows: &ROWS,
+            }],
+        )
+    },
     version: 1,
     layers: false,
     auto: false,

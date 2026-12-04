@@ -324,6 +324,17 @@ impl Added {
     }
 }
 
+/// Whether `id` is a tool's Show on photo action ([`actions::on_photo`]).
+fn is_on_photo(bound: Bound<'_>, id: ActionId) -> bool {
+    let action = bound.registry.action(id);
+    action.is_some_and(|action| {
+        matches!(
+            action.emits,
+            actions::Emit::Intent(actions::Intent::ShowOnPhoto(_))
+        )
+    })
+}
+
 /// The app's items at `place` for `target` ([`APP_ITEMS`]), those that apply to it
 /// ([`applies`]).
 pub(super) fn app_items(place: apertrust_tools::Place, target: &Target) -> Vec<Added> {
@@ -360,7 +371,8 @@ fn applies(item: &MenuItem, target: &Target) -> bool {
 
 /// The items `tools` and `utilities` add to `place` for `target`, by their registry actions'
 /// ids: a tool's action is `tool-<tool>-<action>`, a utility's its own. In ⋯ only its own
-/// tool's join.
+/// tool's join, with Show on Photo first in View's section for a tool that declares
+/// controls on the photo (decision 124; [`actions::on_photo`]).
 pub(super) fn added(
     place: apertrust_tools::Place,
     target: &Target,
@@ -374,13 +386,22 @@ pub(super) fn added(
         let items = items.iter().filter(move |item| item.place == place);
         items.map(|item| Added::of(item, id)).collect::<Vec<_>>()
     };
+    let on_photo = |tool: &apertrust_tools::ToolDefinition| {
+        (place == apertrust_tools::Place::Options && tool.on_photo).then(|| Added {
+            section: Section::VIEW,
+            order: 100,
+            title: None,
+            actions: vec![actions::on_photo(tool.id).0.to_owned()],
+        })
+    };
     let tools = tools
         .iter()
         .filter(|tool| joins(tool.tool.id))
         .flat_map(|tool| {
-            at(tool.tool.menus, &|action| {
+            let own = at(tool.tool.menus, &|action| {
                 actions::tool_action(tool.tool.id, action).0.to_owned()
-            })
+            });
+            on_photo(&tool.tool).into_iter().chain(own)
         });
     let utilities = (utilities.iter())
         .filter(|utility| joins(utility.tool.id))
@@ -477,7 +498,11 @@ pub(super) fn built(
     let options = open == apertrust_tools::Place::Options;
     let item = |id: &String| {
         let id = chosen(bound.registry, id).filter(|id| !(several && ONE_PHOTO.contains(id)))?;
-        let item = action_item(id, bound, state, steps, os, tr)?;
+        let mut item = action_item(id, bound, state, steps, os, tr)?;
+        // In ⋯ a tool's Show on photo is named without the tool, its own (decision 124).
+        if options && is_on_photo(bound, id) {
+            item.text = tr.text("menu-show-on-photo");
+        }
         // In ⋯ an item says what it does, as a pull-down's items do (decision 93).
         Some(match actions::options_tip(id, state).filter(|_| options) {
             Some(tip) => item.tip(tr.text(tip)),

@@ -127,6 +127,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        on_photo: false,
         lives: crate::Lives::ToolsPanel,
     },
     version: 1,

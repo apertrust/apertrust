@@ -98,6 +98,7 @@ fn a_kept_escape_holds_back_only_the_plain_key() {
         assert!(warnings.is_empty(), "{os:?}: {warnings:?}");
         let state = State {
             escape_kept: true,
+            on_photo: None,
             ..everything()
         };
         let plain = || vec![key_event(Key::Escape, Modifiers::NONE)];

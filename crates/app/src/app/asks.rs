@@ -74,6 +74,7 @@ impl App {
             Ask::ApplyEdit => self.apply_copied(),
             Ask::ToolAction { tool, action } => self.tool_action(tool, action, ctx),
             Ask::Enable(tool) => self.enable(tool, ctx),
+            Ask::ShowOnPhoto(tool) => self.show_on_photo(tool, ctx),
             Ask::OpenRecent(path) => self.open_folder(path),
             Ask::Close => self.close(),
             Ask::ShowLog => {

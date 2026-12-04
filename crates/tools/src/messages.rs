@@ -440,6 +440,14 @@ pub fn enable(tool: &str) -> String {
     format!("tool-{tool}-enable")
 }
 
+/// The action showing a tool's controls on the photo or hiding them, as its header's Show
+/// on photo toggle does (decision 124): `tool-<tool>-show-on-photo`, the action's id and
+/// its name, its header toggle's name for screen readers too, as Rotate and perspective's
+/// "Show Rotate and perspective on photo".
+pub fn show_on_photo(tool: &str) -> String {
+    format!("tool-{tool}-show-on-photo")
+}
+
 /// A tool's cursor's name, its face's and its item's in the well's list (decision 104;
 /// `docs/cursors.md`, Actions and words): `tool-<tool>-cursor-<cursor>`, as White
 /// balance's "White balance picker".
@@ -483,7 +491,8 @@ pub fn unit_value(unit: Unit) -> String {
 }
 
 /// Every message the definition implies, each once: its title, its description, its
-/// action turning it on or off unless it is always on ([`enable`]), Auto's
+/// action turning it on or off unless it is always on ([`enable`]), its Show on photo's
+/// where it has controls on the photo ([`show_on_photo`]), Auto's
 /// tooltip if it has Auto, each titled tab, each group's title, plain or collapsible, a row
 /// of pickers' label among the plain ones', or its readout's texts with their tooltips and
 /// its swatch's, the words of each row that has its own, each
@@ -501,6 +510,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     let mut ids = vec![title(tool), description(tool)];
     if !definition.always_on {
         ids.push(enable(tool));
+    }
+    if definition.tool.on_photo {
+        ids.push(show_on_photo(tool));
     }
     if definition.auto {
         ids.push(auto(tool));

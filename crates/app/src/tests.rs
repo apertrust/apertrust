@@ -114,6 +114,7 @@ mod scopes_section;
 mod second_start;
 mod select_mode;
 mod settings_kept;
+mod show_on_photo;
 mod start_window;
 mod switching;
 mod tool_layout;

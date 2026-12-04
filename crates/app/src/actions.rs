@@ -70,7 +70,7 @@ pub(crate) use registry::declared;
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
     Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
-    options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
+    on_photo, options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -552,6 +552,10 @@ pub enum Intent {
     /// A tool that is not always on turned on or off, its values kept, as its header's
     /// rocker turns it, its action made as the app starts ([`Registry::new`]; decision 115).
     Enable(&'static str),
+    /// A tool's controls shown on the photo, any other tool's then hidden, or hidden, as
+    /// its header's Show on photo toggle does, its action made as the app starts
+    /// ([`Registry::new`]; decision 124).
+    ShowOnPhoto(&'static str),
     /// View › Workspace's item for the workspace of this id: it shown in the Tools panel,
     /// on the tab last shown in it, and kept in settings ([`workspace`]; decision 96).
     Workspace(&'static str),
@@ -777,6 +781,9 @@ pub struct State {
     /// an open list or Find Tool…'s search: Escape is then theirs, left in the input for
     /// them, egui having taken the focus from them as the frame began (decision 104).
     pub escape_kept: bool,
+    /// The Show on photo action of the tool whose controls the photo shows, none where no
+    /// tool's are (decision 124): the one of the set shown checked.
+    pub on_photo: Option<ActionId>,
 }
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of

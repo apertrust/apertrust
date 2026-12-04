@@ -471,6 +471,7 @@ tool-ashift-title = Obrót i perspektywa
     .search = obrót i perspektywa|rotacja|pochylenie|dystorsja|kadrowanie|przesunięcie
 tool-ashift-description = Prostuje przechylone zdjęcie i linie, które się zbiegają. Sięgnij po nie, gdy horyzont jest pochylony albo budynki się przewracają.
 tool-ashift-enable = Włącz lub wyłącz: { tool-ashift-title }
+tool-ashift-show-on-photo = Pokaż na zdjęciu: { tool-ashift-title }
 tool-ashift-control-rotation-label = Obrót
 tool-ashift-control-rotation-full = Obrót
 tool-ashift-control-rotation-promise = Obróć obraz.

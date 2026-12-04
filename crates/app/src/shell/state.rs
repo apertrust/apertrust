@@ -138,6 +138,7 @@ impl Shell {
             guide: self.guide.kind,
             guide_flip: self.guide.flip,
             escape_kept: self.workspace.escape_kept,
+            on_photo: self.on_photo().map(actions::on_photo),
         }
     }
 }

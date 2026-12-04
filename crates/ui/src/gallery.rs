@@ -38,8 +38,8 @@ use crate::{set_locale, set_theme};
 
 use cells::{SheetDemo, grid_cells, sheet};
 use controls::{
-    ControlsDemo, button_states, controls, header_slots, slider_curves, slider_markers,
-    slider_warnings,
+    ControlsDemo, button_states, controls, header_slots, on_photo_headers, slider_curves,
+    slider_markers, slider_warnings,
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
@@ -109,6 +109,13 @@ impl Gallery {
     pub fn show_header_slots(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         header_slots(ui, &t, &mut self.demo.controls);
+    }
+
+    /// Draws the Show on photo section alone, as the snapshot tests photograph it: Rotate
+    /// and perspective's header with its toggle off, on and disabled.
+    pub fn show_on_photo_headers(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        on_photo_headers(ui, &t, &mut self.demo.controls);
     }
 
     /// Draws the Field row section alone, at `width` points, as the snapshot tests
@@ -282,6 +289,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Rocker and header slots");
         header_slots(ui, &t, &mut self.demo.controls);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Show on photo");
+        on_photo_headers(ui, &t, &mut self.demo.controls);
         ui.add_space(t.spacing.l);
         heading(ui, "Controls");
         controls(ui, &t, &mut self.demo);

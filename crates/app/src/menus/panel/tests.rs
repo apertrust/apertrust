@@ -73,3 +73,37 @@ fn a_tool_s_options_begin_with_the_app_s_items_that_apply_to_it() {
         );
     }
 }
+
+/// A tool that declares controls on the photo has Show on Photo in its ⋯, after the
+/// app's editing items, its words without the tool's name and checked while its controls
+/// are shown (decision 124); a tool that declares none has no such item.
+#[test]
+fn show_on_photo_is_in_its_tool_s_options_checked_while_shown() {
+    let ctx = egui::Context::default();
+    ctx.set_os(OperatingSystem::Nix);
+    apertrust_ui::set_locale(&ctx, Locale::EnGb);
+    let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
+    let id = crate::actions::on_photo("ashift");
+    for shown in [None, Some(id)] {
+        let state = State {
+            on_photo: shown,
+            ..everything()
+        };
+        let entries = options(&ctx, "ashift", bound(&keymap), &state);
+        let menu = popup::Request::pull_down(Rect::NOTHING, "", entries.clone());
+        let ids: Vec<String> = lines(&menu).into_iter().map(|(id, ..)| id).collect();
+        let at = ids.iter().position(|item| item == id.0).unwrap();
+        assert_eq!(ids[..at].last().map(String::as_str), Some("-"), "{ids:?}");
+        let item = items(&entries).into_iter().find(|item| item.id == id.0);
+        let item = item.unwrap();
+        assert_eq!(item.text, "Show on Photo");
+        assert!(item.enabled);
+        assert_eq!(item.checked, Some(shown.is_some()));
+    }
+    let entries = options(&ctx, "vignette", bound(&keymap), &everything());
+    assert!(
+        items(&entries)
+            .iter()
+            .all(|item| !item.id.contains("on-photo"))
+    );
+}

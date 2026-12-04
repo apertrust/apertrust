@@ -2,7 +2,9 @@
 # from definitions). Each id follows from the tool's definition in apertrust-tools:
 #   tool-<tool>-title, tool-<tool>-description, tool-<tool>-enable but an always-on tool's,
 #   the name of its action turning it on or off, its title by reference so that American
-#   English spells it its way, tool-<tool>-auto, tool-<tool>-tab-<tab>,
+#   English spells it its way, tool-<tool>-show-on-photo for a tool with controls on the
+#   photo, the name of its Show on photo action and toggle, its title by reference too,
+#   tool-<tool>-auto, tool-<tool>-tab-<tab>,
 #   tool-<tool>-group-<group>, tool-<tool>-collapsible-<group>,
 #   tool-<tool>-control-<control>-label, -full and -promise,
 #   tool-<tool>-control-<control>-label-value where the tool gives a value of the
@@ -500,6 +502,7 @@ tool-ashift-title = Rotate and perspective
     .search = rotate and perspective|rotation|keystone|distortion|crop|reframe
 tool-ashift-description = Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back.
 tool-ashift-enable = Turn { tool-ashift-title } on or off
+tool-ashift-show-on-photo = Show { tool-ashift-title } on photo
 tool-ashift-control-rotation-label = Rotation
 tool-ashift-control-rotation-full = Rotation
 tool-ashift-control-rotation-promise = Rotate image.

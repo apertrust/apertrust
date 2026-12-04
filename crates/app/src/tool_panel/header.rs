@@ -60,6 +60,9 @@ pub struct Head {
     /// them (decision 106): its presets button opens their pull-down, else it is drawn
     /// disabled.
     pub presets: Option<crate::presets::Menu>,
+    /// Whether the tool's controls are shown on the photo, Show on photo (decision 124),
+    /// which a tool declaring them has its header's toggle say.
+    pub on_photo: bool,
 }
 
 impl Head {
@@ -191,8 +194,10 @@ pub fn pressed(
             SectionAction::Toggle => Some(Pressed::Toggle),
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
-            // A processing tool's rocker is its own ([`section`]); a utility has none.
+            // A processing tool's rocker and Show on photo are its own ([`section`]); a
+            // utility has neither.
             SectionAction::Rocker
+            | SectionAction::OnPhoto
             | SectionAction::Presets
             | SectionAction::Options
             | SectionAction::MoveUp

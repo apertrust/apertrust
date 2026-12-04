@@ -826,8 +826,8 @@ fn f10_opens_the_menu() {
 }
 
 /// Decision 98: the registry holds every action, in its order, each found by its id and
-/// by its text: [`ACTIONS`], each tool's own, those turning each tool on or off, the
-/// tools' cursors', with their keys, and the built-in workspaces'; a workspace added
+/// by its text: [`ACTIONS`], each tool's own, those turning each tool on or off, each
+/// Show on photo, the tools' cursors', with their keys, and the built-in workspaces'; a workspace added
 /// after them is held once, however often it is added.
 #[test]
 fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
@@ -845,6 +845,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     };
     let made = (tool_actions().into_iter())
         .chain(enable_actions())
+        .chain(on_photo_actions())
         .chain(cursor_actions())
         .chain(crate::workspaces::builtin_ids().map(made_for));
     let expected: Vec<String> = (ACTIONS.iter().map(shown))

@@ -19,7 +19,9 @@
 //!
 //! The header holds its slot, or the chevron, and the title, then the buttons, in the
 //! wireframe's order:
-//! an editing tool's reset, presets and options, a utility's options alone, or with a reset
+//! an editing tool's reset, presets and options, with its Show on photo toggle between its
+//! presets and its options where it has controls on the photo ([`Section::on_photo`]), a
+//! utility's options alone, or with a reset
 //! before them where it has one, as History's resets the edit, each as narrow as its
 //! icon and evenly spaced, the last one's ink ending where the rows do. An editing tool's
 //! options are drawn disabled while it gives them nothing to hold; a utility with
@@ -74,6 +76,9 @@ pub enum SectionAction {
     Rocker,
     Reset,
     Presets,
+    /// A click, or Space, on its Show on photo toggle ([`Section::on_photo`]): the tool's
+    /// controls shown on the photo or hidden, the caller's to carry out.
+    OnPhoto,
     Options,
     /// Another of the section's tabs.
     Tab(usize),
@@ -112,6 +117,18 @@ pub struct SectionOutput {
     /// Its rocker where it is a button, by which its caller gives screen readers its
     /// description; none for a fixed one, one that is no button, or another slot.
     pub rocker: Option<egui::Id>,
+}
+
+/// A tool's Show on photo toggle in its header (decision 124; [`Section::on_photo`]): the
+/// eye in its corners, filled while `on`, named `name` for screen readers, which hear
+/// whether it is pressed, and saying `tip` in its tooltip, every text translated. Drawn
+/// disabled unless `enabled`, its tooltip then `why` where it is given.
+pub struct OnPhotoToggle<'a> {
+    pub on: bool,
+    pub enabled: bool,
+    pub name: &'a str,
+    pub tip: &'a str,
+    pub why: Option<&'a str>,
 }
 
 /// What a section header's slot holds, at its start in place of the chevron (decision 115).
@@ -159,6 +176,9 @@ pub struct Section<'a> {
     found: Option<(String, bool)>,
     /// What starts its header, in place of the chevron ([`Self::slot`]).
     slot: Option<Slot<'a>>,
+    /// An editing tool's Show on photo toggle, where it has controls on the photo
+    /// ([`Self::on_photo`]).
+    on_photo: Option<OnPhotoToggle<'a>>,
 }
 
 impl Section<'_> {
@@ -201,6 +221,7 @@ impl<'a> Section<'a> {
             movable: false,
             found: None,
             slot: None,
+            on_photo: None,
         }
     }
 
@@ -226,6 +247,14 @@ impl<'a> Section<'a> {
     /// ([`Self::options_menu`]).
     pub fn edits(mut self) -> Self {
         self.edits = true;
+        self
+    }
+
+    /// An editing tool's Show on photo toggle (decision 124), between its presets and its
+    /// options, as `toggle` has it, its click or Space reported as
+    /// [`SectionAction::OnPhoto`]. Only an editing tool's header ([`Self::edits`]) draws it.
+    pub fn on_photo(mut self, toggle: OnPhotoToggle<'a>) -> Self {
+        self.on_photo = Some(toggle);
         self
     }
 
@@ -413,7 +442,7 @@ impl<'a> Section<'a> {
         let end = (Section::body_margin(&t) - ink).max(0.0);
         let gap = t.spacing.section_button_gap;
         let count: u8 = if self.edits {
-            3
+            3 + u8::from(self.on_photo.is_some())
         } else {
             1 + u8::from(self.utility_reset.is_some())
                 + u8::from(self.rows_shown.is_some())
@@ -531,6 +560,20 @@ impl<'a> Section<'a> {
                         }
                         None if presets.clicked() => pressed.push(SectionAction::Presets),
                         None => {}
+                    }
+                    if let Some(toggle) = &self.on_photo {
+                        let tip = match toggle.why {
+                            Some(why) if !toggle.enabled => why,
+                            _ => toggle.tip,
+                        };
+                        let button = header_button(Icon::OnPhoto, toggle.name, &t)
+                            .toggled(toggle.on)
+                            .enabled(toggle.enabled)
+                            .tip(tip)
+                            .show(ui);
+                        if button.clicked() {
+                            pressed.push(SectionAction::OnPhoto);
+                        }
                     }
                     match menu {
                         // The tool's own items, where it has any.

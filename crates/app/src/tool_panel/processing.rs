@@ -29,8 +29,8 @@ use apertrust_tools::{
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
-    Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+    self as parts, Choice, ChoiceAction, IconButton, OnPhotoToggle, PickerAction, ReadoutRow,
+    SectionAction, Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, translator};
@@ -102,6 +102,13 @@ pub fn section(
     let (photo, layout) = (head.photo, head.layout);
     let reset = editable && resettable;
     let presets = head.presets.clone().filter(|_| editable);
+    let on_photo = head.on_photo;
+    let on_photo_name = words.text(&messages::show_on_photo(id));
+    let on_photo_tip = words.text(if on_photo {
+        "section-hide-from-photo"
+    } else {
+        "section-show-on-photo"
+    });
     let applied = Applied::of(state);
     let mut args = Args::new();
     args.set("section", title.as_str());
@@ -117,6 +124,17 @@ pub fn section(
         section = section.presets(true).presets_menu(move || {
             let listed = crate::presets::read(&menu.folder, tool);
             crate::presets::entries(tool, state, &listed, &menu, &words)
+        });
+    }
+    // Show on photo, drawn from the declaration alone (decision 124), disabled saying why
+    // while the photo takes no edits, as the pickers are.
+    if definition.tool.on_photo {
+        section = section.on_photo(OnPhotoToggle {
+            on: on_photo,
+            enabled: editable,
+            name: &on_photo_name,
+            tip: &on_photo_tip,
+            why: pickers.why,
         });
     }
     if tabs.len() > 1 {
@@ -165,6 +183,9 @@ pub fn section(
             tool: id,
             on: !state.enabled,
         });
+    }
+    if out.actions.contains(&SectionAction::OnPhoto) {
+        changes.push(Change::Run(crate::actions::on_photo(id)));
     }
     for pressed in pressed(ui, Some(registry), &definition.tool, &out, photo, layout) {
         changes.push(match pressed {

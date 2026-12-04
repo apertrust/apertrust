@@ -92,6 +92,7 @@ impl Action {
             Intent::PanelTab(tab) => Some(state.panel_tab == tab && state.hidden_tab != Some(true)),
             Intent::HiddenTab => Some(state.hidden_tab == Some(true)),
             Intent::Workspace(_) => Some(state.workspace == self.id),
+            Intent::ShowOnPhoto(_) => Some(state.on_photo == Some(self.id)),
             Intent::BrowserBar(chosen) => Some(state.browser.holds(chosen)),
             Intent::ToolsPanelPosition(p) => Some(state.panel_position == p),
             Intent::Background(b) => Some(state.background == Some(b)),
@@ -1949,6 +1950,7 @@ impl Registry {
         }
         let made = (tool_actions().into_iter())
             .chain(enable_actions())
+            .chain(on_photo_actions())
             .chain(cursor_actions())
             .chain(crate::workspaces::builtin_ids().map(made_for));
         for action in made {
@@ -2135,6 +2137,36 @@ fn enable_actions() -> Vec<Action> {
             }
         })
         .collect()
+}
+
+/// The actions showing each tool's controls on the photo or hiding them (decision 124),
+/// made once as the app starts from the definitions that declare them
+/// (`ToolDefinition::on_photo`): `tool-<tool>-show-on-photo`, its words its id's message
+/// ("Show Rotate and perspective on photo"), a toggle checked while the tool's controls
+/// are shown ([`State::on_photo`]), no default keys, O being kept for the mask overlay
+/// (`docs/gui.md`, The keymap), in the view's scope. Each toggles its tool as its header's
+/// toggle does ([`Intent::ShowOnPhoto`]), one tool's on at a time, while the photo takes
+/// edits and no modal dialog is open.
+fn on_photo_actions() -> Vec<Action> {
+    (apertrust_tools::TOOLS.iter())
+        .map(|tool| &tool.definition().tool)
+        .filter(|tool| tool.on_photo)
+        .map(|tool| Action {
+            id: on_photo(tool.id),
+            message: on_photo(tool.id).0,
+            keys: Cow::Borrowed(&[]),
+            scope: Scope::View(View::Edit),
+            trigger: Trigger::Press,
+            available: tool_action_available,
+            emits: Emit::Intent(Intent::ShowOnPhoto(tool.id)),
+        })
+        .collect()
+}
+
+/// The id of the tool `tool`'s Show on photo action, `tool-<tool>-show-on-photo`
+/// ([`on_photo_actions`]), which its header's toggle and ⋯'s item run.
+pub fn on_photo(tool: &str) -> ActionId {
+    ActionId(intern(&apertrust_tools::messages::show_on_photo(tool)))
 }
 
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),

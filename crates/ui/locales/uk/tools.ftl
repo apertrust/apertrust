@@ -472,6 +472,7 @@ tool-ashift-title = Обертання та перспектива
     .search = Обертання та перспектива|rotation|keystone|distortion|crop|reframe
 tool-ashift-description = Вирівнює нахилений знімок і випрямляє лінії, що сходяться. Скористайтеся ним, коли горизонт похилий або будівлі завалюються назад.
 tool-ashift-enable = Увімкнути або вимкнути: { tool-ashift-title }
+tool-ashift-show-on-photo = Показати на фото: { tool-ashift-title }
 tool-ashift-control-rotation-label = Обертання
 tool-ashift-control-rotation-full = Обертання
 tool-ashift-control-rotation-promise = Повернути зображення.

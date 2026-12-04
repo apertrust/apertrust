@@ -808,7 +808,8 @@ impl Shell {
     /// section open as kept, or as declared at first, peeking while `peek` holds, ⋯
     /// holding its declared items as the menu builder lists them, with the keymap's keys,
     /// enabled as `state` says, while Find Tool… is open where the tool lives
-    /// ([`Shell::found`]), and for a tool with presets their folder.
+    /// ([`Shell::found`]), for a tool with presets their folder, and whether its controls
+    /// are shown on the photo ([`Shell::on_photo`]).
     pub(crate) fn declared_head(
         &self,
         ctx: &egui::Context,
@@ -830,6 +831,7 @@ impl Shell {
                     self.presets.menu(definition.id, alerts)
                 })
                 .flatten(),
+            on_photo: self.on_photo() == Some(definition.id),
         }
     }
 

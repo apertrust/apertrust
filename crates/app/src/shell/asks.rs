@@ -57,6 +57,9 @@ pub(crate) enum Ask {
     /// A tool's `tool-<tool>-enable`: the tool turned on or off as its rocker does
     /// (decision 115).
     Enable(&'static str),
+    /// A tool's `tool-<tool>-show-on-photo`: its controls shown on the photo or hidden, as
+    /// its header's toggle does (decision 124).
+    ShowOnPhoto(&'static str),
     /// Open Recent: the folder its item showed opened, though the list has changed since.
     OpenRecent(PathBuf),
     /// File › Close: what is open closed.
@@ -91,7 +94,7 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, Open Recent, Close and Show Log. At the end of the frame:
+    /// action, a tool's enable, a tool's Show on photo, Open Recent, Close and Show Log. At the end of the frame:
     /// Open…, else Open Folder…, the Import tool's Folder, then Locate… where no other
     /// dialog opens.
     #[deny(
@@ -112,13 +115,14 @@ impl Ask {
             Ask::ApplyEdit => (When::AfterAction, 9),
             Ask::ToolAction { .. } => (When::AfterAction, 10),
             Ask::Enable(_) => (When::AfterAction, 11),
-            Ask::OpenRecent(_) => (When::AfterAction, 12),
-            Ask::Close => (When::AfterAction, 13),
-            Ask::ShowLog => (When::AfterAction, 14),
-            Ask::Open => (When::FrameEnd, 15),
-            Ask::OpenFolder => (When::FrameEnd, 16),
-            Ask::ImportFolder(_) => (When::FrameEnd, 17),
-            Ask::Locate(_) => (When::FrameEnd, 18),
+            Ask::ShowOnPhoto(_) => (When::AfterAction, 12),
+            Ask::OpenRecent(_) => (When::AfterAction, 13),
+            Ask::Close => (When::AfterAction, 14),
+            Ask::ShowLog => (When::AfterAction, 15),
+            Ask::Open => (When::FrameEnd, 16),
+            Ask::OpenFolder => (When::FrameEnd, 17),
+            Ask::ImportFolder(_) => (When::FrameEnd, 18),
+            Ask::Locate(_) => (When::FrameEnd, 19),
         }
     }
 }
@@ -175,6 +179,7 @@ mod tests {
             Ask::Close,
             Ask::OpenRecent(PathBuf::from("/photos/Wedding")),
             Ask::Enable("vignette"),
+            Ask::ShowOnPhoto("ashift"),
             Ask::ToolAction {
                 tool: "flip",
                 action: "rotate_cw",
@@ -214,6 +219,7 @@ mod tests {
                 "ApplyEdit",
                 r#"ToolAction { tool: "flip", action: "rotate_cw" }"#,
                 r#"Enable("vignette")"#,
+                r#"ShowOnPhoto("ashift")"#,
                 r#"OpenRecent("/photos/Wedding")"#,
                 "Close",
                 "ShowLog",

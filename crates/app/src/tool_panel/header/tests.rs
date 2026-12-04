@@ -23,6 +23,7 @@ use crate::tool_panel::*;
 use apertrust_engine::session::ToolState;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
+use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::Sample;
 use apertrust_tools::{ProcessingTool, messages};
@@ -543,4 +544,46 @@ fn a_rocker_s_click_is_said_with_its_tool() {
         enable_said(&words, "vignette", false),
         "Vignetting turned off"
     );
+}
+
+/// Show on photo (decision 124) is drawn on the header of a tool that declares controls on
+/// the photo alone, from its declaration: Rotate and perspective's, pressed as its state
+/// says, a click running its `tool-ashift-show-on-photo`; Vignetting's has none.
+#[test]
+fn only_a_tool_with_controls_on_the_photo_has_show_on_photo() {
+    let mut harness = vignetting(untouched(&Vignetting));
+    harness.run();
+    assert!(harness.query_by_label_contains("on photo").is_none());
+
+    let name = "Show Rotate and perspective on photo";
+    for on in [false, true] {
+        let mut harness = panel(&RotateAndPerspective, untouched(&RotateAndPerspective));
+        harness.state_mut().on_photo = on;
+        harness.run();
+        let toggle = harness.get_by_role_and_label(Role::Button, name);
+        let toggled = if on { Toggled::True } else { Toggled::False };
+        assert_eq!(toggle.accesskit_node().toggled(), Some(toggled));
+        toggle.click();
+        harness.run();
+        let run = Change::Run(actions::on_photo("ashift"));
+        assert_eq!(harness.state().changes, [run], "{on}");
+    }
+}
+
+/// While the photo takes no edits, Show on photo is drawn disabled, saying why as the
+/// pickers do, and a click on it runs nothing.
+#[test]
+fn show_on_photo_is_disabled_saying_why_while_the_photo_takes_no_edits() {
+    let mut harness = panel(&RotateAndPerspective, untouched(&RotateAndPerspective));
+    harness.state_mut().editable = false;
+    harness.state_mut().why = Some("Wait for the photo to open");
+    harness.run();
+    let name = "Show Rotate and perspective on photo";
+    let toggle = harness.get_by_role_and_label(Role::Button, name);
+    assert!(toggle.accesskit_node().is_disabled());
+    let said = toggle.accesskit_node().description();
+    assert_eq!(said.as_deref(), Some("Wait for the photo to open"));
+    toggle.click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
 }

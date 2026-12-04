@@ -607,6 +607,9 @@ struct Shell {
     keymap: Keymap,
     /// The cursor chosen and whether a pick can be made on the photo now (decision 104).
     cursors: shell::CursorsView,
+    /// The tool whose controls the photo shows, Show on photo, none at start: one at a time,
+    /// kept across photos and tabs for the run, never saved (decision 124).
+    on_photo: Option<&'static str>,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
     /// What the Scopes section shows, as the user left it.
@@ -729,6 +732,7 @@ impl Shell {
             registry,
             keymap,
             cursors: shell::CursorsView::default(),
+            on_photo: None,
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,

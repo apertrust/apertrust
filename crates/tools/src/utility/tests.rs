@@ -39,6 +39,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            on_photo: false,
             lives: crate::Lives::ToolsPanel,
         },
         icon: "sample",
@@ -197,6 +198,16 @@ fn a_utility_has_no_cursor_yet() {
             .tool
             .cursors;
     assert_eq!(picking.check(), Err(DefinitionError::UtilityCursors));
+}
+
+/// Decision 124: Show on photo is a processing tool's; a utility declaring it is refused,
+/// and every built-in utility declares none.
+#[test]
+fn a_utility_has_no_controls_on_the_photo() {
+    let mut shown = with(&[]);
+    shown.tool.on_photo = true;
+    assert_eq!(shown.check(), Err(DefinitionError::UtilityOnPhoto));
+    assert!(crate::utility::UTILITIES.iter().all(|u| !u.tool.on_photo));
 }
 
 /// Decision 92: a utility offers any number of registry actions for the Toolbar,

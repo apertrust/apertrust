@@ -271,6 +271,8 @@ pub enum DefinitionError {
     CursorOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a utility declares cursors, which a utility has none of until the Colour readout's")]
     UtilityCursors,
+    #[error("a utility declares controls on the photo, which only a processing tool has")]
+    UtilityOnPhoto,
     #[error(
         "a utility's row edits, by {0}: a utility holds settings, labels, groups and custom rows naming no control"
     )]

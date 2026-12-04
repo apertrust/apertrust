@@ -146,6 +146,12 @@ section-always-applied = Always applied
 # Said politely as a rocker turns its tool on or off.
 section-rocker-turned-on = { $section } applied
 section-rocker-turned-off = { $section } turned off
+# A tool's Show on photo toggle, between its presets and options buttons (decision 124):
+# its tooltip while its controls are off the photo, and while they are on it.
+section-show-on-photo = Show on photo
+section-hide-from-photo = Hide from photo
+# Show on photo's item in a tool's options menu, checked while its controls are shown.
+menu-show-on-photo = Show on Photo
 # What screen readers hear of a fact with no value, which reads "—".
 fact-none = None
 # What screen readers hear as a tool moves in the workspace's layout (decisions 83 and 96):
