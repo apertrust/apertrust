@@ -19,9 +19,11 @@
 //! 32), J0 off, J1 the first step, J2 moved and reset, J3 the order, J6 on at darktable's
 //! defaults; then J7, the margins the follow writes store, J9, the lens model's rows, and
 //! J13, Lens dependence fixed. J4, the darktable match, is the golden cases' and the
-//! operation's (`crates/op/ashift`); J5, on a layer, is the definition's (`layers`); J8,
-//! Show on photo, J10, the lens shifts' labels, J11, Straighten, and J12, insane data, come
-//! with their sub-issues and the operation's tests. The small raw and the synthetic sweep
+//! operation's (`crates/op/ashift`); J5, on a layer, is the definition's (`layers`); J10,
+//! the lens shifts' labels, is the session's (`crates/engine/src/session/tests/values.rs`)
+//! and the panel's (`crates/app/src/tool_panel/processing/tests.rs`); J8, Show on photo,
+//! J11, Straighten, and J12, insane data, come with their sub-issues and the operation's
+//! tests. The small raw and the synthetic sweep
 //! run on CI's software GPUs, J3's margins, J6, J7, J9 and J13 on the CPU. The raw.pixls.us
 //! corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
 //!

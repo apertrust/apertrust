@@ -130,6 +130,13 @@ pub fn option_unavailable(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}-unavailable")
 }
 
+/// A slider's label and full name while the photo is turned a quarter after its tool
+/// ([`crate::Slider::turned`]): `tool-<tool>-control-<control>-label-turned` and
+/// `-full-turned`.
+pub fn turned(tool: &str, control: &str) -> [String; 2] {
+    ["label", "full"].map(|part| format!("tool-{tool}-control-{control}-{part}-turned"))
+}
+
 /// A row's own words, where darktable labels its control otherwise in the mode the row
 /// shows for ([`crate::Slider::label`]): its short label, full name and promise,
 /// `tool-<tool>-control-<control>-as-<words>-label`, `-full` and `-promise`.
@@ -546,6 +553,11 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
                 label: Some(words),
                 ..
             }) => ids.extend(row_words(tool, control, words)),
+            Row::Slider(Slider {
+                control,
+                turned: true,
+                ..
+            }) => ids.extend(turned(tool, control)),
             Row::Setting(SettingRow { id, kind, .. }) => {
                 ids.extend(setting(tool, id));
                 if let ControlKind::Choice { options, .. } = kind {

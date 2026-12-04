@@ -134,6 +134,7 @@ fn values() -> Values {
             readouts: Vec::new(),
             actions: Vec::new(),
             warnings: Vec::new(),
+            turned: false,
         }],
         settings: Vec::new(),
         edited: false,

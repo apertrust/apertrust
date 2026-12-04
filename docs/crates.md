@@ -1799,6 +1799,7 @@ darktable's rotate and perspective over `ashift` ([docs/tools/rotate-and-perspec
 - Each control is its `ashift` parameter as it is, but Rotation, stored as shown and bound negated, and Automatic cropping, the tool's alone; `orthocorr` owned and fixed at 100 (`ProcessingTool::fixed`).
 - The margins `cl`, `cr`, `ct` and `cb` have no row (`ProcessingDefinition::followed`, decision 126): every change of another control refits them through `apertrust_color::perspective::crop` on the developed image's extent scaled so its longer side is 1500 pixels, never up (`ProcessingTool::follow`), where darktable's fit converges as on its preview, a failed fit writing full margins and Automatic cropping Off, its declared fallback.
 - Straighten and the Structure line's items are unported `End::Mode`s and an `End::Compute`, drawn disabled until their cursors and Auto are built (#524, #526).
+- The lens shifts' sliders are `Slider::turned`: their labels swap while the session reports the photo turned a quarter after the tool (`ToolState::turned`), darktable's `isflipped`.
 
 #### Exposure
 

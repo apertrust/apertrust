@@ -385,6 +385,14 @@ impl ProcessingDefinition {
         self.tool.placed()
     }
 
+    /// Whether a slider of its page reads other words while the photo is turned a quarter
+    /// after the tool ([`super::Slider::turned`]): the one tool whose state says whether it
+    /// is (`ToolState::turned`), as Rotate and perspective's lens shifts.
+    pub fn follows_turn(&self) -> bool {
+        self.rows()
+            .any(|row| matches!(row, Row::Slider(slider) if slider.turned))
+    }
+
     /// Every action at its rows' ends, in the page's order (decision 107).
     pub fn action_ends(&self) -> impl Iterator<Item = &ActionEnd> {
         self.rows()

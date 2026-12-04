@@ -2882,3 +2882,68 @@ fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
     let model = top(&harness, Role::ComboBox, "Lens model");
     assert!(tops[2] < model && model < tops[3]);
 }
+
+/// Rotate and perspective's lens shifts read each other's labels while the session reports
+/// the photo turned a quarter after the tool, as darktable's `isflipped` swaps them; the
+/// controls they set stay theirs.
+#[test]
+fn rotate_and_perspective_s_lens_shifts_swap_their_labels_on_a_turned_photo() {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    let labels = |turned: bool| {
+        let mut state = perspective(false);
+        state.turned = turned;
+        let mut harness = panel(&RotateAndPerspective, state);
+        harness.set_size(egui::vec2(400.0, 600.0));
+        harness
+            .state_mut()
+            .groups
+            .insert("manual_perspective", true);
+        harness.run();
+        let mut shifts: Vec<(f32, String)> = harness
+            .get_all_by_role(Role::Slider)
+            .filter_map(|node| {
+                let label = node.accesskit_node().label()?;
+                label
+                    .starts_with("Lens shift")
+                    .then(|| (node.rect().top(), label))
+            })
+            .collect();
+        shifts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let shifts: Vec<String> = shifts.into_iter().map(|(_, label)| label).collect();
+        harness
+            .get_by_role_and_label(Role::Slider, &shifts[0])
+            .focus();
+        harness.run();
+        harness.key_press(Key::ArrowRight);
+        harness.run();
+        let moved = harness
+            .state()
+            .changes
+            .iter()
+            .find_map(|change| match change {
+                Change::Set { control, .. } => Some(*control),
+                _ => None,
+            });
+        (shifts, moved)
+    };
+    assert_eq!(
+        labels(false),
+        (
+            vec![
+                "Lens shift (vertical)".to_owned(),
+                "Lens shift (horizontal)".to_owned()
+            ],
+            Some("lensshift_v")
+        )
+    );
+    assert_eq!(
+        labels(true),
+        (
+            vec![
+                "Lens shift (horizontal)".to_owned(),
+                "Lens shift (vertical)".to_owned()
+            ],
+            Some("lensshift_v")
+        )
+    );
+}

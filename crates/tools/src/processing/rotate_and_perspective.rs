@@ -35,8 +35,11 @@
 //! scaled to a longer side of 1500 pixels, a failed fit giving full margins and Automatic
 //! cropping off.
 //!
-//! Straighten and the Structure line's Vertical, Horizontal, Rectangle and Auto are drawn
-//! disabled until their cursors and Auto are built.
+//! The lens shifts' labels swap while the photo is turned a quarter after the tool, as
+//! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
+//! tool's state (`ToolState::turned`). Straighten and the Structure line's Vertical,
+//! Horizontal, Rectangle and Auto are drawn disabled until their cursors and Auto are
+//! built.
 
 use apertrust_color::perspective::{
     DEFAULT_F_LENGTH, Fit, MODES, Margins, Params, crop, photo_lens,
@@ -139,8 +142,18 @@ static SPECIFICS: [Row; 3] = [
 
 /// darktable's collapsible section, `plugins/darkroom/ashift/expand_values`.
 static MANUAL_PERSPECTIVE: [Row; 5] = [
-    Row::Slider(Slider::new("lensshift_v").soft(-1.0, 1.0).decimals(3)),
-    Row::Slider(Slider::new("lensshift_h").soft(-1.0, 1.0).decimals(3)),
+    Row::Slider(
+        Slider::new("lensshift_v")
+            .soft(-1.0, 1.0)
+            .decimals(3)
+            .turned(),
+    ),
+    Row::Slider(
+        Slider::new("lensshift_h")
+            .soft(-1.0, 1.0)
+            .decimals(3)
+            .turned(),
+    ),
     Row::Slider(Slider::new("shear").soft(-0.2, 0.2).decimals(3)),
     Row::Choice {
         control: "mode",

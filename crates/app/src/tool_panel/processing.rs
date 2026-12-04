@@ -642,7 +642,12 @@ pub(super) fn slider_row(
     };
     let (min, max) = (shown.min, shown.max);
     // A coordinate's words are a control's.
-    let [label, full, promise] = words_of(words, tool, id, slider.label);
+    let [mut label, mut full, promise] = words_of(words, tool, id, slider.label);
+    // The words it reads while the photo is turned a quarter after the tool, as the
+    // session reports it, as darktable swaps its lens shifts' labels.
+    if slider.turned && state.turned {
+        [label, full] = messages::turned(tool, id).map(|id| words.text(&id));
+    }
     let unit = shown.unit.map(messages::unit_value);
     // A value outside the range, where a view's controls put it, shows as the value, the
     // track at its end.

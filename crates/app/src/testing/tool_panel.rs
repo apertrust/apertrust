@@ -86,6 +86,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         readouts: Vec::new(),
         actions: Vec::new(),
         warnings: Vec::new(),
+        turned: false,
     };
     state.presets = presets(tool, &state);
     report_availability(tool, &mut state);

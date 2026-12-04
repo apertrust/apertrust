@@ -147,6 +147,60 @@ pub(super) fn photo_rows(
     shown
 }
 
+/// Whether the photo is turned a quarter after `tool`'s operation, its first owned one, as
+/// `instances` plan it on `image` ([`super::ToolState::turned`]): darktable's `isflipped`
+/// (`ashift.c:3452-3476`), the vector from (0, 0) to the far corner of the operation's
+/// input, mapped forward through every geometry after the operation, at 90° ± 45° to
+/// itself. The photo's own quarter turn ([`turned_by_exif`]) where the geometries cannot be
+/// worked out; false for a tool that owns no operation.
+pub(super) fn turned(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    instances: &[pipeline::Instance],
+    image: &ImageContext,
+) -> bool {
+    let owned = tool.owns().first().map(|owned| owned.operation);
+    let Some(slot) = operations
+        .iter()
+        .find(|operation| Some(operation.manifest().id) == owned)
+        .map(|operation| operation.manifest().slot)
+    else {
+        return false;
+    };
+    let order =
+        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
+    let before = instances.iter().filter(|i| order(i).is_lt()).count();
+    let through = instances.iter().filter(|i| order(i).is_le()).count();
+    let (Ok(all), Ok(upto), Ok(input)) = (
+        pipeline::geometries(instances, image),
+        pipeline::geometries(&instances[..through], image),
+        pipeline::extent(&instances[..before], image),
+    ) else {
+        return turned_by_exif(image);
+    };
+    let corner = input.map(|side| side as f32);
+    let mut points = [[0.0, 0.0], corner];
+    for (input, geometry) in &all[upto.len()..] {
+        points = points.map(|point| geometry.forward(*input, point).unwrap_or(point));
+    }
+    let output = [points[1][0] - points[0][0], points[1][1] - points[0][1]];
+    let length = |v: [f32; 2]| v[0].hypot(v[1]);
+    let cos = (corner[0] * output[0] + corner[1] * output[1]) / (length(corner) * length(output));
+    let alpha = cos.clamp(-1.0, 1.0).acos();
+    let pi = std::f32::consts::PI;
+    ((alpha + pi) % pi - pi / 2.0).abs() < pi / 4.0
+}
+
+/// Whether the photo's own orientation turns it a quarter, clockwise or anticlockwise: what
+/// darktable's `reload_defaults` guesses `isflipped` from before its pipe runs
+/// (`ashift.c:5674-5677`), darktable's `ORIENTATION_ROTATE_CW_90_DEG` and `_CCW_90_DEG`.
+pub fn turned_by_exif(image: &ImageContext) -> bool {
+    image
+        .camera
+        .as_ref()
+        .is_some_and(|camera| matches!(camera.orientation, 5 | 6))
+}
+
 impl Open {
     #[expect(clippy::too_many_lines, reason = "every control's value, tool by tool")]
     pub(super) fn values(
@@ -302,6 +356,7 @@ impl Open {
                     readouts,
                     actions,
                     warnings,
+                    turned: false,
                 }
             })
             .collect();
@@ -334,6 +389,11 @@ impl Open {
         let instances = edit::instances(&self.shown(), operations, tools, &self.image).instances;
         let extent = pipeline::extent(&instances, &self.image)
             .unwrap_or([self.image.width, self.image.height]);
+        // Only a tool with a slider whose words follow the turn asks for it.
+        for (state, tool) in tools_state.iter_mut().zip(tools) {
+            state.turned = tool.definition().follows_turn()
+                && turned(*tool, operations, &instances, &self.image);
+        }
         self.placed.extent = extent;
         for (at, row, shown) in shown_computed {
             let value = computed(&instances, &self.image, self.raw.sensor, &shown);

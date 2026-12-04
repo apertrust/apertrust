@@ -760,6 +760,7 @@ fn every_event() -> Vec<Event> {
                     id: "clipped",
                     on: false,
                 }],
+                turned: true,
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

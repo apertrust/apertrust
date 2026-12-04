@@ -497,6 +497,21 @@ fn every_fixed_parameter_is_one_its_tool_owns() {
     }
 }
 
+/// Rotate and perspective's lens shifts read other words on a turned photo, so its state
+/// reports the turn (`ToolState::turned`); no other built-in tool's sliders follow it.
+#[test]
+fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
+    for tool in TOOLS {
+        let definition = tool.definition();
+        assert_eq!(
+            definition.follows_turn(),
+            definition.tool.id == "ashift",
+            "{}",
+            definition.tool.id
+        );
+    }
+}
+
 /// The switched tools (decision 32): those darktable leaves off on a new photo, no
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
 /// does not run; the Tone curve, darktable's rgbcurve, among them.

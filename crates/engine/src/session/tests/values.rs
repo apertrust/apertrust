@@ -1006,3 +1006,113 @@ fn a_rotated_photo_opens_with_its_geometry_s_extent() {
     );
     remove(&path);
 }
+
+/// Whether the photo is turned a quarter after Rotate and perspective, darktable's
+/// `isflipped` (`docs/tools/rotate-and-perspective.md`, J10): each of Orientation's eight
+/// on a 3:2 photo and a 3:1 one, swapped exactly where darktable's test holds; and, where
+/// the plan's geometries cannot be worked out, the photo's own quarter turn alone.
+#[test]
+fn the_lens_shifts_labels_swap_where_the_photo_is_turned_a_quarter_after_the_tool() {
+    use apertrust_tools::processing::orientation::{ORIENTATIONS, Orientation};
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    static BOTH: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Orientation];
+    let turned_on = |[width, height]: [u32; 2], orientation: &str| {
+        let mut image = testing::image();
+        (image.width, image.height) = (width, height);
+        image.region = [0, 0, width, height];
+        let mut edit = Edit::default();
+        let index = ORIENTATIONS.iter().position(|o| *o == orientation).unwrap();
+        edit.set_control(
+            &Orientation,
+            "orientation",
+            ControlValue::Choice(index as u32),
+            &image,
+        )
+        .unwrap();
+        let instances = edit::instances(&edit, OPERATIONS, BOTH, &image).instances;
+        super::super::values::turned(&RotateAndPerspective, OPERATIONS, &instances, &image)
+    };
+    for (size, swapped) in [
+        (
+            [300, 200],
+            &[
+                "flip_vertically",
+                "flip_horizontally",
+                "rotate_cw_90",
+                "rotate_ccw_90",
+            ][..],
+        ),
+        (
+            [300, 100],
+            &["transpose", "rotate_cw_90", "rotate_ccw_90", "transverse"][..],
+        ),
+    ] {
+        for orientation in &ORIENTATIONS[1..] {
+            assert_eq!(
+                turned_on(size, orientation),
+                swapped.contains(orientation),
+                "{orientation} on {size:?}"
+            );
+        }
+    }
+    // A tool that owns no operation is never turned.
+    assert!(!super::super::values::turned(
+        &Defaultless,
+        OPERATIONS,
+        &[],
+        &testing::image()
+    ));
+    // The photo's own orientation, darktable's guess before its pipe runs: only a
+    // quarter turn, never a mirror.
+    for (orientation, quarter) in [
+        (0, false),
+        (1, false),
+        (3, false),
+        (4, false),
+        (5, true),
+        (6, true),
+        (7, false),
+    ] {
+        let mut image = testing::image();
+        if let Some(camera) = &mut image.camera {
+            camera.orientation = orientation;
+        }
+        assert_eq!(super::turned_by_exif(&image), quarter, "{orientation}");
+    }
+}
+
+/// The session reports the turn with each tool's state as it renders the edit: Rotate and
+/// perspective, whose lens shifts' words follow it, is turned once Orientation turns the
+/// photo a quarter, and back once it no longer does; a tool with no such slider never is,
+/// Haze removal's even though its operation runs before Orientation's turn.
+#[test]
+fn the_values_report_the_turn_after_a_tool_that_asks_for_it() {
+    use apertrust_tools::processing::haze_removal::HazeRemoval;
+    use apertrust_tools::processing::orientation::{ORIENTATIONS, Orientation};
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    static THREE: &[&dyn ProcessingTool] = &[&HazeRemoval, &RotateAndPerspective, &Orientation];
+    let path = scratch("turned-values");
+    let mut driven = Driven::new(THREE);
+    let opened = driven.open(&path);
+    let turned = |events: &[Event], tool: &str| {
+        let state = values(events).tools.iter().find(|t| t.tool == tool);
+        state.expect("the tool's state").turned
+    };
+    assert!(!turned(&opened, "ashift"));
+    let orientation = |option: &str| {
+        let at = ORIENTATIONS.iter().position(|o| *o == option).unwrap();
+        Command::SetControl {
+            tool: "flip".to_owned(),
+            control: "orientation".to_owned(),
+            value: ControlValue::Choice(at as u32),
+            done: true,
+        }
+    };
+    let events = driven.run([orientation("rotate_cw_90")]);
+    assert!(turned(&events, "ashift"));
+    assert!(!turned(&events, "hazeremoval"));
+    assert!(!turned(&events, "flip"));
+    let events = driven.run([orientation("rotate_180")]);
+    assert!(!turned(&events, "ashift"));
+    remove(&path);
+}

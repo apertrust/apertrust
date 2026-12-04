@@ -475,6 +475,8 @@ fn its_words_follow_from_its_ids() {
         "tool-ashift-cursor-straighten",
         "tool-ashift-cursor-straighten-how",
         "tool-ashift-cursor-rectangle",
+        "tool-ashift-control-lensshift_v-label-turned",
+        "tool-ashift-control-lensshift_h-full-turned",
         "tool-ashift-action-auto-label",
         "unit-degrees",
         "unit-millimetres",

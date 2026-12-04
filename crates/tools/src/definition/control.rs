@@ -141,6 +141,11 @@ pub struct Slider {
     /// The row's own words, by an id, where darktable labels the control otherwise in
     /// the mode the row shows for; `None` for the control's own.
     pub label: Option<&'static str>,
+    /// Whether its label reads otherwise while the photo is turned a quarter after the
+    /// tool (`ToolState::turned`), as darktable swaps its lens shifts' labels: its words
+    /// then `tool-<tool>-control-<control>-label-turned` and `-full-turned`
+    /// ([`crate::messages::turned`]).
+    pub turned: bool,
     /// Where a value sits along the track, darktable's slider curve
     /// (`dt_bauhaus_slider_set_curve`): linear unless darktable gives the slider another.
     pub curve: Curve,
@@ -158,6 +163,7 @@ impl Slider {
             fill: true,
             end: None,
             label: None,
+            turned: false,
             curve: Curve::Linear,
         }
     }
@@ -168,6 +174,13 @@ impl Slider {
     /// in a [`Row::When`] of its mode ([`crate::messages::row_words`]).
     pub const fn label(mut self, words: &'static str) -> Self {
         self.label = Some(words);
+        self
+    }
+
+    /// Its label read otherwise while the photo is turned a quarter after the tool
+    /// ([`Self::turned`]).
+    pub const fn turned(mut self) -> Self {
+        self.turned = true;
         self
     }
 

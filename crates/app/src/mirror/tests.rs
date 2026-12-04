@@ -269,6 +269,7 @@ fn a_value_set_stays_until_a_report_includes_it() {
         readouts: Vec::new(),
         actions: Vec::new(),
         warnings: Vec::new(),
+        turned: false,
     };
     let report = |black, value, through| Values {
         tools: vec![exposure(black, None, value, Some(Mark::Kept))],
