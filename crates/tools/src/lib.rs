@@ -63,11 +63,11 @@ use serde::{Deserialize, Serialize};
 pub use definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, Computed, Control, ControlError, ControlKind, Coordinate,
     CursorDef, CursorGroup, CursorGroupDef, Curve, Cut, DefinitionError, End, Face, Fact, FactEnd,
-    Field, FieldRow, Fields, Gesture, Group, GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP,
-    MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, Picker, PickerKind, Place, PresetRow,
-    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow,
-    SettingWords, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track,
-    Unit, View, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
+    Field, FieldRow, Fields, Followed, Gesture, Group, GroupKind, LineStart, Lives, MAX_POINTS,
+    MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, Picker, PickerKind, Place,
+    PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Row, Section, Separator,
+    SettingRow, SettingWords, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem,
+    Track, Unit, View, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};

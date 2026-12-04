@@ -16,8 +16,8 @@
 
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Cut, DefinitionError,
-    End, Face, Fact, Field, Fields, Group, GroupKind, LineStart, Lives, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Reset, Row, Separator, SettingRow, Slider, Tab,
+    End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart, Lives, Picker,
+    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator, SettingRow, Slider, Tab,
     ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
@@ -1716,6 +1716,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         copy_safe: true,
         in_styles: false,
         publishes: &[],
+        followed: &[],
         controls: &CONTROLS[..1],
         preset_rows: &[],
         views: &[],
@@ -1800,6 +1801,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         copy_safe: true,
         in_styles: false,
         publishes: &[],
+        followed: &[],
         controls,
         preset_rows: &[],
         views: &[],
@@ -1867,4 +1869,70 @@ fn ids_are_snake_case() {
     for id in ["", "Exposure", "white-balance", "_x", "x_", "a__b", "3d"] {
         assert!(!is_id(id), "{id}");
     }
+}
+
+/// A control in no row is accepted where the follow writes list it (decision 126); a
+/// followed control the tool lacks, one listed twice, or a fallback that is no option of a
+/// choice is refused.
+#[test]
+fn a_control_in_no_row_is_one_the_follow_writes_list() {
+    let tabs: &'static [Tab] = Box::leak(Box::new([Tab {
+        id: None,
+        rows: Box::leak(Box::new([ROWS[1].clone()])),
+    }]));
+    let rowless = |followed: &'static [Followed]| ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs,
+            ..DEFINITION.tool
+        },
+        followed,
+        ..DEFINITION
+    };
+    assert_eq!(
+        rowless(&[]).check(),
+        Err(DefinitionError::Rows {
+            control: "exposure",
+            rows: 0
+        })
+    );
+    const EXPOSURE: Followed = Followed {
+        control: "exposure",
+        fallback: None,
+    };
+    rowless(&[EXPOSURE]).check().unwrap();
+    const MODE_SOFT: Followed = Followed {
+        control: "mode",
+        fallback: Some("soft"),
+    };
+    rowless(&[EXPOSURE, MODE_SOFT]).check().unwrap();
+    for wrong in [
+        Followed {
+            control: "lens",
+            fallback: None,
+        },
+        Followed {
+            control: "mode",
+            fallback: Some("medium"),
+        },
+        Followed {
+            control: "preserve",
+            fallback: Some("soft"),
+        },
+        EXPOSURE,
+    ] {
+        let followed: &'static [Followed] = Box::leak(Box::new([EXPOSURE, wrong]));
+        assert_eq!(
+            rowless(followed).check(),
+            Err(DefinitionError::Followed(wrong.control))
+        );
+    }
+    let with_mode = ProcessingDefinition {
+        followed: &[Followed {
+            control: "mode",
+            fallback: Some("hard"),
+        }],
+        ..DEFINITION
+    };
+    assert_eq!(with_mode.fallback("mode"), Some(ControlValue::Choice(1)));
+    assert_eq!(DEFINITION.fallback("mode"), None);
 }

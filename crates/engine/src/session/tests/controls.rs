@@ -865,6 +865,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[Control {
         id: "amount",
         kind: ControlKind::Number {

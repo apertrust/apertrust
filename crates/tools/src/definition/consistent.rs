@@ -49,7 +49,9 @@ impl ProcessingDefinition {
     /// where the control it follows is sure to show, or following a control that another
     /// tab shows outside any collapsible group or mode, each control in exactly one row
     /// that can show it, or in one per mode, no two of them shown at once, or in none
-    /// and only in the rows of the views covering it or of a preset row writing it,
+    /// and only in the rows of the views covering it or of a preset row writing it, or in
+    /// none at all where the tool's follow writes it ([`Self::followed`], each the tool's once,
+    /// a fallback an option of its choice),
     /// besides, for a number, in one equalizer's row at most, the one widget allowed
     /// beside a control's own rows, each preset row with options,
     /// writing controls the tool has, in one row at most and a list, each view
@@ -104,6 +106,22 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::DuplicateControl(control.id));
             }
             control.check_kind()?;
+        }
+        // Each followed control is the tool's, once, and a fallback an option of its choice.
+        let mut followed = BTreeSet::new();
+        for found in self.followed {
+            let holds = self.control(found.control).is_some_and(|control| {
+                match (control.kind, found.fallback) {
+                    (_, None) => true,
+                    (ControlKind::Choice { options, .. }, Some(fallback)) => {
+                        options.contains(&fallback)
+                    }
+                    _ => false,
+                }
+            });
+            if !holds || !followed.insert(found.control) {
+                return Err(DefinitionError::Followed(found.control));
+            }
         }
         for preset in self.preset_rows {
             if !is_id(preset.id) {
@@ -497,7 +515,9 @@ impl ProcessingDefinition {
                         })
                     })
             };
-            if (rows.is_empty() && !viewed() && !preset_shown()) || !apart {
+            // Or in no row at all, where the tool's follow writes it (decision 126).
+            let followed = || self.followed.iter().any(|f| f.control == control.id);
+            if (rows.is_empty() && !viewed() && !preset_shown() && !followed()) || !apart {
                 return Err(DefinitionError::Rows {
                     control: control.id,
                     rows: rows.len(),

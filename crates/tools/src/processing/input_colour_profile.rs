@@ -234,6 +234,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `colorin`, in its schema's order: the tool is darktable's and owns

@@ -27,9 +27,9 @@ pub(crate) mod definition;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Group, GroupKind, LineStart, Picker,
-    PickerKind, PresetRow, ProcessingDefinition, Range, Row, SettingRow, Slider, Space, Tab,
-    ToolDefinition, Unit, View, slider_step,
+    ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Group, GroupKind,
+    LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row, SettingRow, Slider,
+    Space, Tab, ToolDefinition, Unit, View, slider_step,
 };
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
@@ -155,6 +155,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[
         Control::number("brightness", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
         Control::number("grain", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
@@ -452,8 +453,18 @@ fn patch(stats: &Stats) -> Shown {
 /// [`Sample`] with follow writes (decision 27), as Colour calibration's illuminant writes
 /// its light: its grain writes what [`Follow`] says, right or wrong as a bug may make it,
 /// for the tests that the session writes them in the same change and refuses a tool's
-/// wrong ones. Its page, binding, look and pair are Sample's.
+/// wrong ones. Its page, binding, look and pair are Sample's; with [`Follow::Fallback`] its
+/// definition lists `size` followed, its fallback fine (decision 126).
 pub struct Following(pub Follow);
+
+/// Sample's definition with `size` followed, its fallback fine (decision 126).
+static FALLBACK: ProcessingDefinition = ProcessingDefinition {
+    followed: &[Followed {
+        control: "size",
+        fallback: Some("fine"),
+    }],
+    ..DEFINITION
+};
 
 /// What [`Following`]'s grain writes when it moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -469,11 +480,17 @@ pub enum Follow {
     Itself,
     /// Nothing: it panics.
     Panics,
+    /// Nothing for grain; for `size` but fine, fine, its declared fallback, as darktable's
+    /// failed automatic crop sets its own crop mode off.
+    Fallback,
 }
 
 impl ProcessingTool for Following {
     fn definition(&self) -> &'static ProcessingDefinition {
-        &DEFINITION
+        match self.0 {
+            Follow::Fallback => &FALLBACK,
+            _ => &DEFINITION,
+        }
     }
 
     fn owns(&self) -> &'static [Owned] {
@@ -494,6 +511,12 @@ impl ProcessingTool for Following {
 
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {
         let mut writes = Controls::new();
+        if self.0 == Follow::Fallback {
+            if control == "size" && values.choice("size") != 0 {
+                writes.set("size", ControlValue::Choice(0));
+            }
+            return writes;
+        }
         if control != "grain" {
             return writes;
         }
@@ -509,6 +532,7 @@ impl ProcessingTool for Following {
             Follow::Unknown => writes.set("contrast", ControlValue::Number(1.0)),
             Follow::Itself => writes.set("grain", ControlValue::Number(1.0)),
             Follow::Panics => panic!("no follow writes for grain"),
+            Follow::Fallback => {}
         }
         writes
     }
@@ -545,6 +569,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[Control::flag("stray", false), Control::flag("panic", false)],
     preset_rows: &[],
     views: &[],
@@ -639,6 +664,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[Control::number("amount", (0.0, 10.0), 0.1, 0.0, None)],
     preset_rows: &[],
     views: &[],
@@ -701,6 +727,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[
         Control::number("x", (0.0, 100.0), 1.0, 20.0, None),
         Control::number("y", (0.0, 100.0), 1.0, 60.0, None),

@@ -657,7 +657,8 @@ impl Edit {
     /// one's, each written and kept, as the command's own are, but a write of the control's
     /// default for the photo resets it, value and mark, as a reset does. A write that
     /// leaves a control as it is changes nothing. A write to a control the tool lacks or
-    /// the change set, of a value its control cannot take or a choice's option the photo
+    /// the change set, but the followed control's own declared fallback (decision 126,
+    /// [`apertrust_tools::Followed`]), of a value its control cannot take or a choice's option the photo
     /// does not list (decision 30), or a follow that panics is the tool's failure,
     /// [`EditError::FollowFailed`], and the edit is `before` again: a refused change
     /// changes nothing.
@@ -711,7 +712,11 @@ impl Edit {
             let given = catch_unwind(AssertUnwindSafe(|| tool.follow(control.id, &now, image)))
                 .map_err(|panic| failed(panic_message(panic.as_ref())))?;
             for (written, value) in given.iter() {
-                if set.contains(&written) {
+                // The followed control's declared fallback is the one rewrite allowed
+                // (decision 126): darktable's failed automatic crop setting its mode off.
+                let fallback =
+                    written == control.id && definition.fallback(written).as_ref() == Some(value);
+                if set.contains(&written) && !fallback {
                     return Err(failed(format!("rewrites {written}, which the change set")));
                 }
                 let found = definition

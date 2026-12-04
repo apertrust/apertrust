@@ -64,5 +64,5 @@ pub use row::{
     LineStart, ReadoutDef, Row, Tab,
 };
 pub use setting_row::{Field, Fields, Separator, SettingRow, SettingWords, Word};
-pub use tool::{Lives, Picker, ProcessingDefinition, Published, Reset, ToolDefinition};
+pub use tool::{Followed, Lives, Picker, ProcessingDefinition, Published, Reset, ToolDefinition};
 pub use widget::{ChoiceStyle, Track, Widget};

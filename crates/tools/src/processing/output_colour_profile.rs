@@ -149,6 +149,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `colorout`: the tool is darktable's and owns them both, the

@@ -213,6 +213,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: false,
     in_styles: false,
     publishes: &[],
+    followed: &[],
 };
 
 /// darktable's picker, "from image area": `dt_color_picker_new_with_cst(self,

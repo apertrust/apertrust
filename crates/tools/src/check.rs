@@ -21,6 +21,8 @@
 //! and leaves out the rest; the tests sweep every built-in tool's binding with
 //! [`sweep`].
 
+use std::collections::BTreeSet;
+
 use apertrust_base::wire::Id;
 use apertrust_plugin::{ImageContext, Operation, ParamError, Stage, Value};
 use serde::{Deserialize, Serialize};
@@ -420,7 +422,9 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
 /// each control alone across its range, and with every control at one end of its range
 /// together, it must set only parameters it owns, each within its schema. With each
 /// control alone across its range, its follow writes ([`ProcessingTool::follow`]) must name
-/// other controls of the tool, each within its range. Over the same states each number's
+/// other controls of the tool, or the control itself at its declared fallback (decision
+/// 126), each within its range, and some value must make them write each followed control
+/// in no row ([`crate::ProcessingDefinition::followed`]). Over the same states each number's
 /// range must hold (decision 30's rules). Returns what fails, empty when the binding holds.
 pub fn sweep(
     tool: &dyn ProcessingTool,
@@ -435,15 +439,31 @@ pub fn sweep(
         problems.push("at its defaults it sets parameters".to_owned());
     }
     let mut tries: Vec<(String, ToolValues)> = Vec::new();
+    let mut written = BTreeSet::new();
     for control in definition.controls {
         for value in sweep_values(control) {
             let mut values = ToolValues::new();
             let what = format!("{} {}", control.id, control.text(&value));
             let mut every = defaults.clone();
             every.set(control.id, value.clone());
-            problems.extend(follow_problems(tool, control.id, &every, image, &what));
+            let follows = follow_problems(tool, control.id, &every, image, &what);
+            problems.extend(follows.problems);
+            written.extend(follows.written);
             values.set(control.id, value);
             tries.push((what, values));
+        }
+    }
+    // A followed control in no row is shown by its follow writes alone, so some value
+    // must make `follow` write it (decision 126).
+    for found in definition.followed {
+        let in_row = definition
+            .rows()
+            .any(|row| row.controls().contains(&found.control));
+        if !in_row && !written.contains(found.control) {
+            problems.push(format!(
+                "{}: {} has no row and no follow write sets it",
+                definition.tool.id, found.control
+            ));
         }
     }
     for (what, end) in [
@@ -593,20 +613,30 @@ fn range_problems(
     problems
 }
 
+/// The follow writes of one control's value, as [`follow_problems`] finds them.
+struct Follows {
+    problems: Vec<String>,
+    /// Every control they write.
+    written: Vec<&'static str>,
+}
+
 /// What is wrong with the follow writes of `control` taking the value `values` holds: a
-/// write to the control itself, to a control the tool lacks, or of a value its control
-/// cannot take.
+/// write to the control itself, but of its declared fallback (decision 126), to a control
+/// the tool lacks, or of a value its control cannot take; and what they write.
 fn follow_problems(
     tool: &dyn ProcessingTool,
     control: &str,
     values: &crate::Controls,
     image: &ImageContext,
     what: &str,
-) -> Vec<String> {
+) -> Follows {
     let definition = tool.definition();
     let mut problems = Vec::new();
-    for (id, value) in tool.follow(control, values, image).iter() {
+    let given = tool.follow(control, values, image);
+    let written = given.iter().map(|(id, _)| id).collect();
+    for (id, value) in given.iter() {
         let problem = match definition.control(id) {
+            _ if id == control && definition.fallback(id).as_ref() == Some(value) => continue,
             _ if id == control => format!("rewrites {id}"),
             None => format!("writes {id}, which it lacks"),
             Some(found) => match found.check(value) {
@@ -619,7 +649,7 @@ fn follow_problems(
             definition.tool.id
         ));
     }
-    problems
+    Follows { problems, written }
 }
 
 #[cfg(test)]

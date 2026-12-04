@@ -286,6 +286,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `toneequal`, each by the control of its name: the tool is

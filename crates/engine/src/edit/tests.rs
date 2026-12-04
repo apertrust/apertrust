@@ -549,6 +549,55 @@ fn a_follow_write_its_tool_gets_wrong_is_refused_and_changes_nothing() {
     }
 }
 
+/// A follow write may set a followed choice back to its declared fallback while following
+/// that choice itself, one change, kept (decision 126): darktable's failed automatic crop
+/// choosing its own crop mode off. The same tool's write of another value is refused.
+#[test]
+fn a_follow_write_of_the_followed_choice_s_fallback_is_written() {
+    use apertrust_tools::testing::{Follow, Following};
+    let tool = &Following(Follow::Fallback);
+    let mut edit = Edit::default();
+    set_following(&mut edit, tool, "size", ControlValue::Choice(2)).unwrap();
+    let values = &edit.tools["sample"];
+    assert_eq!(
+        (values.choice("size"), values.mark("size")),
+        (Some(0), Some(Mark::Kept))
+    );
+    // Without the declaration the same write rewrites the control the change set.
+    let mut edit = Edit::default();
+    let error = set_following(&mut edit, &Undeclared, "size", ControlValue::Choice(2)).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            EditError::FollowFailed { control: "size", message, .. }
+                if message == "rewrites size, which the change set"
+        ),
+        "{error:?}"
+    );
+    assert!(edit.is_empty());
+}
+
+/// Sample with [`testing::Follow::Fallback`]'s follow writes but no `followed` declared.
+struct Undeclared;
+
+impl ProcessingTool for Undeclared {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        Sample.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        Sample.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        Sample.bind(values, image, base)
+    }
+
+    fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
+        testing::Following(testing::Follow::Fallback).follow(control, values, image)
+    }
+}
+
 /// `control` set to `value` as the session sets one, its range's moves clamped after.
 fn set_clamping(
     edit: &mut Edit,

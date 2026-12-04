@@ -307,4 +307,8 @@ pub enum DefinitionError {
     DuplicateTitle(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the group {0} opens at first, but has no rows, so it is drawn closed")]
     OpensEmpty(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "the followed control {0}: the tool lacks it, it is listed twice, or its fallback is no option of a choice"
+    )]
+    Followed(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
 }
