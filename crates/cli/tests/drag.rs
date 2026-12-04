@@ -65,7 +65,6 @@ fn change_refuses_an_unknown_name() {
     for (value, why) in [
         ("nothing.rotation=0:1", "no operation nothing"),
         ("ashift.nothing=0:1", "ashift has no parameter nothing"),
-        ("exposure.exposure=0:1", "is the exposure tool's"),
         ("ashift.rotation=0:200", "200"),
         ("ashift.rotation", "OPERATION.PARAM=FROM:TO"),
     ] {

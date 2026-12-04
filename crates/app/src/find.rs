@@ -231,7 +231,7 @@ mod tests {
         assert!(found(Locale::EnGb, "balance").contains(&"colorbalancergb"));
         assert_eq!(found(Locale::EnGb, "color balance"), ["colorbalancergb"]);
         assert_eq!(found(Locale::EnGb, "dehaze"), ["hazeremoval"]);
-        assert_eq!(found(Locale::EnGb, "rotation"), ["flip"]);
+        assert_eq!(found(Locale::EnGb, "rotation"), ["ashift", "flip"]);
         // American English: its own spelling, and British English's.
         assert_eq!(found(Locale::EnUs, "color cal"), ["channelmixerrgb"]);
         assert_eq!(found(Locale::EnUs, "colour cal"), ["channelmixerrgb"]);
@@ -245,12 +245,12 @@ mod tests {
         assert_eq!(found(Locale::Pl, "ekspoz"), ["exposure"]);
         assert_eq!(found(Locale::Pl, "vignetting"), ["vignette"]);
         assert_eq!(found(Locale::Pl, "krzywa rgb"), ["tone_curve"]);
-        assert_eq!(found(Locale::Pl, "obrót"), ["flip"]);
+        assert_eq!(found(Locale::Pl, "obrót"), ["ashift", "flip"]);
     }
 
     #[test]
     fn case_and_accents_count_for_nothing() {
-        assert_eq!(found(Locale::Pl, "OBROT"), ["flip"]);
+        assert_eq!(found(Locale::Pl, "OBROT"), ["ashift", "flip"]);
         assert_eq!(found(Locale::Pl, "zmiekczenie"), ["soften"]);
         assert_eq!(found(Locale::EnGb, "ExPoSuRe")[0], "exposure");
     }

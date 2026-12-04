@@ -23,8 +23,8 @@ use std::collections::BTreeSet;
 use super::ToolCursor;
 use super::control::points_hold;
 use super::{
-    ActionEnd, ChoiceStyle, Computed, Control, ControlKind, DefinitionError, End, Face, Group,
-    GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, Picker, PresetRow,
+    ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
+    Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
     ProcessingDefinition, ReadoutDef, Row, Slider, ToolDefinition, View, Widget, check_menus,
     check_section, check_toolbar,
 };
@@ -49,7 +49,9 @@ impl ProcessingDefinition {
     /// where the control it follows is sure to show, or following a control that another
     /// tab shows outside any collapsible group or mode, each control in exactly one row
     /// that can show it, or in one per mode, no two of them shown at once, or in none
-    /// and only in the rows of the views covering it or of a preset row writing it,
+    /// and only in the rows of the views covering it or of a preset row writing it, or in
+    /// none at all where the tool's follow writes it ([`Self::followed`], each the tool's once,
+    /// a fallback an option of its choice),
     /// besides, for a number, in one equalizer's row at most, the one widget allowed
     /// beside a control's own rows, each preset row with options,
     /// writing controls the tool has, in one row at most and a list, each view
@@ -63,8 +65,9 @@ impl ProcessingDefinition {
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
     /// drawn preset row's option that turns it on, an option of the row named once. A
     /// line holds at least one end item, each action at a row's end has a snake_case id
-    /// unique among the tool's actions and no control's, a slider's end item is a picker
-    /// or a warning, a warning's id snake_case and unique among them and on a slider
+    /// unique among the tool's actions and no control's, a slider's end item is a picker,
+    /// a warning or a mode, a mode's and a compute's id snake_case, unique among the tool's
+    /// modes and cursors or its actions, and either unported until it is built, a warning's id snake_case and unique among them and on a slider
     /// alone, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
     /// shown wherever they are, for options it has, and hold no control and not it. A
     /// reference row's picker writes no control, and its two settings are the tool's,
@@ -104,6 +107,22 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::DuplicateControl(control.id));
             }
             control.check_kind()?;
+        }
+        // Each followed control is the tool's, once, and a fallback an option of its choice.
+        let mut followed = BTreeSet::new();
+        for found in self.followed {
+            let holds = self.control(found.control).is_some_and(|control| {
+                match (control.kind, found.fallback) {
+                    (_, None) => true,
+                    (ControlKind::Choice { options, .. }, Some(fallback)) => {
+                        options.contains(&fallback)
+                    }
+                    _ => false,
+                }
+            });
+            if !holds || !followed.insert(found.control) {
+                return Err(DefinitionError::Followed(found.control));
+            }
         }
         for preset in self.preset_rows {
             if !is_id(preset.id) {
@@ -163,6 +182,7 @@ impl ProcessingDefinition {
         // The actions that run, which a context menu or the toolbar may name.
         let mut runnable = BTreeSet::new();
         let mut warnings = BTreeSet::new();
+        let mut modes = BTreeSet::new();
         for &Placed { row, ref at } in &placed {
             // A group with no rows has nothing behind it yet; rows following a control
             // must be rows.
@@ -193,6 +213,26 @@ impl ProcessingDefinition {
                 }
                 if !warnings.insert(id) {
                     return Err(DefinitionError::DuplicateWarning(id));
+                }
+            }
+            // A mode chooses a cursor of the tool's, its id the tool's modes' and cursors'
+            // once, and a compute is an action, its id the actions' once; until their
+            // cursors and computes are built, each is drawn disabled (decision 107).
+            for end in row.end() {
+                let (id, unported, set) = match end {
+                    End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes),
+                    End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
+                    End::Picker(_) | End::Action(_) | End::Warning(_) => continue,
+                };
+                if !is_id(id) {
+                    return Err(DefinitionError::Id(id));
+                }
+                let cursor = self.tool.cursors.iter().any(|c| c.cursor.id == *id);
+                if !set.insert(*id) || cursor || self.control(id).is_some() {
+                    return Err(DefinitionError::DuplicateAction(id));
+                }
+                if !unported {
+                    return Err(DefinitionError::EndNotBuilt(id));
                 }
             }
             // Each action at a row's end, and each of a menu's, has an id of its own among
@@ -241,11 +281,11 @@ impl ProcessingDefinition {
                         }
                     }
                 }
-                // A slider's one end item is a picker or a warning until the other kinds
-                // are drawn there.
+                // A slider's one end item is a picker, a warning or a mode until the other
+                // kinds are drawn there.
                 Row::Slider(Slider {
                     control,
-                    end: Some(End::Action(_)),
+                    end: Some(End::Action(_) | End::Compute(_)),
                     ..
                 }) => return Err(DefinitionError::EndNotDrawn(control)),
                 Row::Choice { control, end, .. } if !end.is_empty() => {
@@ -497,7 +537,9 @@ impl ProcessingDefinition {
                         })
                     })
             };
-            if (rows.is_empty() && !viewed() && !preset_shown()) || !apart {
+            // Or in no row at all, where the tool's follow writes it (decision 126).
+            let followed = || self.followed.iter().any(|f| f.control == control.id);
+            if (rows.is_empty() && !viewed() && !preset_shown() && !followed()) || !apart {
                 return Err(DefinitionError::Rows {
                     control: control.id,
                     rows: rows.len(),

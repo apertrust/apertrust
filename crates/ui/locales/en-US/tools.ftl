@@ -54,6 +54,10 @@ tool-temperature-control-temperature-promise = The color temperature, in kelvin.
 tool-temperature-control-tint-promise = The color tint of the image, from magenta (below 1) to green (above 1).
 tool-temperature-control-various-promise = What a four-color sensor's emerald photosites are multiplied by.
 
+## Rotate and perspective
+
+tool-ashift-action-auto-promise = Automatically analyze line structure in image. Ctrl+click for an additional edge enhancement, Shift+click for an additional detail enhancement, Ctrl+Shift+click for both.
+
 ## Orientation
 
 tool-flip-action-rotate_ccw-label = Rotate 90° counterclockwise

@@ -157,6 +157,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `vignette`: the tool is darktable's and owns them all, `unbound`

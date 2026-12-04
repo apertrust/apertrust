@@ -72,6 +72,7 @@ const SLIDER: Slider = Slider {
     fill: false,
     end: None,
     label: None,
+    turned: false,
     curve: Curve::Linear,
 };
 

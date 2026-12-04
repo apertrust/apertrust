@@ -162,6 +162,14 @@ pub fn action_writes(
         .collect()
 }
 
+/// An end item's promise followed by why it is drawn disabled: what it runs comes in a
+/// later version (decision 107).
+pub(super) fn later(words: &apertrust_ui::Translator, promise: &str) -> String {
+    let mut args = apertrust_ui::i18n::Args::new();
+    args.set("promise", promise);
+    words.text_with("end-item-later", Some(&args))
+}
+
 /// The design system's icon for a button's.
 pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
     match icon {
@@ -171,6 +179,10 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::FlipVertical => apertrust_ui::Icon::FlipVertical,
         ButtonIcon::PrimariesMenu => apertrust_ui::Icon::PrimariesMenu,
         ButtonIcon::Camera => apertrust_ui::Icon::Camera,
+        ButtonIcon::Straighten => apertrust_ui::Icon::Straighten,
+        ButtonIcon::StructureVertical => apertrust_ui::Icon::StructureVertical,
+        ButtonIcon::StructureHorizontal => apertrust_ui::Icon::StructureHorizontal,
+        ButtonIcon::StructureRectangle => apertrust_ui::Icon::StructureRectangle,
     }
 }
 
@@ -211,9 +223,16 @@ pub(super) fn action_row(
 
 /// An end item as the panel draws it: a picker's button with its words, or an action's
 /// words and whether it can run, and a menu button's items, each an action with its short
-/// label and whether it can run.
+/// label and whether it can run; or a mode or a compute not built yet, drawn disabled with
+/// its words, its tooltip saying it comes later.
 pub(super) enum EndWords<'a> {
     Picker(&'static str, PickerWords<'a>),
+    Later {
+        face: Face,
+        label: String,
+        full: String,
+        promise: String,
+    },
     Action {
         action: ActionEnd,
         label: String,
@@ -264,6 +283,29 @@ impl<'a> Page<'a> {
                     .map(|(id, words)| EndWords::Picker(id, words)),
                 // A slider's alone, which its row draws in the quad's place.
                 End::Warning(_) => None,
+                End::Mode(mode) => {
+                    let [full, how] = [
+                        messages::cursor(tool, mode.id),
+                        messages::cursor_how(tool, mode.id),
+                    ]
+                    .map(|id| self.words.text(&id));
+                    Some(EndWords::Later {
+                        face: Face::Icon(mode.icon),
+                        label: full.clone(),
+                        full,
+                        promise: later(self.words, &how),
+                    })
+                }
+                End::Compute(compute) => {
+                    let [label, full, promise] =
+                        messages::action(tool, compute.id).map(|id| self.words.text(&id));
+                    Some(EndWords::Later {
+                        face: compute.face,
+                        label,
+                        full,
+                        promise: later(self.words, &promise),
+                    })
+                }
                 End::Action(action) => {
                     let [label, full, promise] =
                         messages::action(tool, action.id).map(|id| self.words.text(&id));
@@ -315,6 +357,28 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            EndWords::Later {
+                face: Face::Icon(face),
+                full,
+                promise,
+                ..
+            } => EndItem::Icon {
+                icon: icon(*face),
+                name: full,
+                promise: Some(promise),
+                enabled: false,
+            },
+            EndWords::Later {
+                face: Face::Text,
+                label,
+                full,
+                promise,
+            } => EndItem::Text {
+                label,
+                name: full,
+                promise: Some(promise),
+                enabled: false,
+            },
             EndWords::Action {
                 action,
                 full,

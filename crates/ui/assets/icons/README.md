@@ -54,6 +54,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: AgX's Reset primaries menu (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107), as `raw` is Edit's Raw tab at 22 points |
+| `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a line between two dots, two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
 | `history`, `history-filled` | Lucide's `rotate-ccw-clock`, its arrow removed |
 | `folder`, `folder-filled` | Lucide's `folder` |

@@ -78,6 +78,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             copy_safe: true,
             in_styles: false,
             publishes: &[],
+            followed: &[],
             controls: CONTROLS,
             preset_rows: &[],
             views: &[],
@@ -300,6 +301,36 @@ fn a_sweep_finds_follow_writes_that_rewrite_their_control_or_name_none_in_range(
         assert_eq!(problems.len(), 18, "{follow:?}: {problems:?}");
         assert_eq!(problems.last().map(String::as_str), Some(says));
     }
+}
+
+/// A follow write of the followed choice's own declared fallback is no rewrite (decision
+/// 126), as a rewrite of anything else is (above), and a followed control in no row that no
+/// follow write sets is a problem.
+#[test]
+fn a_sweep_takes_a_followed_choice_s_fallback_and_finds_one_never_written() {
+    use crate::Followed;
+    use crate::testing::{Follow, Following};
+    let image = testing::image();
+    assert!(sweep(&Following(Follow::Fallback), OPERATIONS, &image).is_empty());
+    // A followed control in no row, which nothing writes.
+    static FOLLOWED: [Followed; 1] = [Followed {
+        control: "level",
+        fallback: None,
+    }];
+    let mut tool = fake("rowless", &[], Vec::new());
+    tool.definition = Box::leak(Box::new(ProcessingDefinition {
+        controls: Box::leak(Box::new([
+            Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
+            Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
+        ])),
+        followed: &FOLLOWED,
+        ..*tool.definition
+    }));
+    tool.definition.check().unwrap();
+    assert_eq!(
+        sweep(&tool, OPERATIONS, &image),
+        ["rowless: level has no row and no follow write sets it"]
+    );
 }
 
 /// Sample's coarseness reaches up to 100 % plus the bias (decision 30): a bias of 20 %

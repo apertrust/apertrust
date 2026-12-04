@@ -157,6 +157,13 @@ pub enum Icon {
     /// darktable's camera: AgX's Read exposure, which reads the exposure the camera and
     /// the Exposure tool give.
     Camera,
+    /// Rotate and perspective's cursors (decision 107): Straighten, a line between two
+    /// dots; Vertical, two converging uprights; Horizontal, two converging levels;
+    /// Rectangle, a grid's four lines.
+    Straighten,
+    StructureVertical,
+    StructureHorizontal,
+    StructureRectangle,
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
@@ -269,7 +276,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 135] = [
+    pub const ALL: [Icon; 139] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -331,6 +338,10 @@ impl Icon {
         Icon::FlipVertical,
         Icon::PrimariesMenu,
         Icon::Camera,
+        Icon::Straighten,
+        Icon::StructureVertical,
+        Icon::StructureHorizontal,
+        Icon::StructureRectangle,
         Icon::SwatchBook,
         Icon::Adjust,
         Icon::Detail,
@@ -584,6 +595,10 @@ impl Icon {
             ),
             Icon::PrimariesMenu => derived!("primaries-menu", "list-restart", 14.0),
             Icon::Camera => derived!("camera", "camera", 14.0),
+            Icon::Straighten => own!("straighten", 14.0),
+            Icon::StructureVertical => own!("structure-vertical", 14.0),
+            Icon::StructureHorizontal => own!("structure-horizontal", 14.0),
+            Icon::StructureRectangle => own!("structure-rectangle", 14.0),
             Icon::SwatchBook => derived!("swatch-book", "swatch-book", 12.0),
             Icon::Adjust => derived!("adjust", "settings-2", 22.0),
             Icon::Detail => own!("detail", 22.0),

@@ -118,6 +118,7 @@ section-about-process = Обробка
 section-about-output = На виході
 section-about-row = { $label }: { $value }
 choice-option-later = З'явиться в одній із наступних версій
+end-item-later = { $promise } З'явиться в одній із наступних версій.
 choice-option-unavailable = Недоступно для цього знімка
 
 ## Згортана група в інструменті, згортаний розділ darktable
@@ -355,6 +356,7 @@ unit-degrees = °
 unit-kelvin = K
 unit-pixels = px
 unit-iso = ISO
+unit-millimetres = мм
 unit-mib = МіБ
 unit-gb = ГБ
 
@@ -367,6 +369,7 @@ unit-degrees-value = { $value }°
 unit-kelvin-value = { $value } K
 unit-pixels-value = { $value } px
 unit-iso-value = { $value } ISO
+unit-millimetres-value = { $value } мм
 
 ## Смуга інструментів
 

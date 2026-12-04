@@ -102,6 +102,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
+    followed: &[],
 };
 
 /// Both parameters of `hazeremoval`: the tool is darktable's and owns them all.

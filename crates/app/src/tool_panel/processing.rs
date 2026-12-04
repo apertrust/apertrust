@@ -642,7 +642,12 @@ pub(super) fn slider_row(
     };
     let (min, max) = (shown.min, shown.max);
     // A coordinate's words are a control's.
-    let [label, full, promise] = words_of(words, tool, id, slider.label);
+    let [mut label, mut full, promise] = words_of(words, tool, id, slider.label);
+    // The words it reads while the photo is turned a quarter after the tool, as the
+    // session reports it, as darktable swaps its lens shifts' labels.
+    if slider.turned && state.turned {
+        [label, full] = messages::turned(tool, id).map(|id| words.text(&id));
+    }
     let unit = shown.unit.map(messages::unit_value);
     // A value outside the range, where a view's controls put it, shows as the value, the
     // track at its end.
@@ -680,6 +685,25 @@ pub(super) fn slider_row(
     };
     if let Some((_, button)) = &picker {
         row = row.picker(button.button());
+    }
+    // A mode at the row's end, its cursor's button, drawn disabled until its cursor is
+    // built (decision 107).
+    let mode = match slider.end {
+        Some(End::Mode(mode)) => Some((
+            mode,
+            words.text(&messages::cursor(tool, mode.id)),
+            super::line_rows::later(words, &words.text(&messages::cursor_how(tool, mode.id))),
+        )),
+        _ => None,
+    };
+    if let Some((mode, name, tip)) = &mode {
+        row = row.quad(apertrust_ui::components::Quad {
+            icon: super::line_rows::icon(mode.icon),
+            name,
+            active: false,
+            enabled: !mode.unported,
+            tip: Some(tip),
+        });
     }
     // A warning at the row's end, its place kept while it is off (decision 107).
     let warning = match slider.end {

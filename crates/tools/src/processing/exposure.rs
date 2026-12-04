@@ -313,6 +313,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     // Its effective exposure, which AgX's Read exposure reads (decision 107).
     publishes: &[EFFECTIVE_EXPOSURE],
+    followed: &[],
 };
 
 /// darktable's picker on Exposure (`DT_COLOR_PICKER_AREA`): the exposure that maps the

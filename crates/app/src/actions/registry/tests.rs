@@ -626,6 +626,7 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-agx-primaries_smooth",
             "tool-agx-primaries_unmodified",
             "tool-agx-set_from_above",
+            "tool-ashift-auto",
             "tool-flip-rotate_ccw",
             "tool-flip-rotate_cw",
             "tool-flip-flip_horizontally",

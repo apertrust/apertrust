@@ -169,6 +169,8 @@ section-about-row = { $label }: { $value }
 # The tooltip of a choice's option drawn disabled, as one darktable lists that is not
 # ported yet.
 choice-option-later = Coming in a later version
+# An end item of a tool's row drawn disabled until what it runs is built: its promise, then why.
+end-item-later = { $promise } Coming in a later version.
 # The tooltip and description of a choice's option an edit from another photo holds,
 # which this photo does not list (decision 30).
 choice-option-unavailable = Not available for this photo
@@ -454,6 +456,7 @@ unit-degrees = °
 unit-kelvin = K
 unit-pixels = px
 unit-iso = ISO
+unit-millimetres = mm
 unit-mib = MiB
 unit-gb = GB
 
@@ -466,6 +469,7 @@ unit-degrees-value = { $value }°
 unit-kelvin-value = { $value } K
 unit-pixels-value = { $value } px
 unit-iso-value = { $value } ISO
+unit-millimetres-value = { $value } mm
 
 ## The Toolbar
 

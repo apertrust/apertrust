@@ -272,6 +272,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
         readouts: Vec::new(),
         actions: Vec::new(),
         warnings: Vec::new(),
+        turned: false,
     };
     // Its Shape tab, where the Midtones group is.
     let mut panels = tool_panel::Panels::default();

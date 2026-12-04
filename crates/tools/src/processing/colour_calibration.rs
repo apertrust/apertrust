@@ -668,6 +668,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `channelmixerrgb`: the CAT tab's, the mixer's, and `version`.

@@ -1138,6 +1138,14 @@ pub struct ToolState {
     /// Every warning at its sliders' ends, in the page's order, with whether it shows
     /// (decision 107).
     pub warnings: Vec<WarningState>,
+    /// For a tool with a slider whose words follow the turn (`Slider::turned`), else false:
+    /// whether the photo is turned a quarter after the tool's operation, as darktable's
+    /// `isflipped` finds it (`ashift.c:3452-3476`): the diagonal of the operation's input,
+    /// mapped forward through every later geometry of the plan, lies within 90° ± 45° of
+    /// itself. A slider that says so (`Slider::turned`) reads its turned words then, as
+    /// Rotate and perspective's lens shifts swap their labels. Where the plan's geometries
+    /// cannot be worked out, the photo's own quarter turn ([`super::turned_by_exif`]).
+    pub turned: bool,
 }
 
 /// A warning at a slider's end ([`apertrust_tools::End::Warning`]): whether it shows on

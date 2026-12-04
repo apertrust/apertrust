@@ -242,6 +242,12 @@ pub struct Quad<'a> {
     pub name: &'a str,
     /// On while what it runs is in use: its filled icon (decision 81).
     pub active: bool,
+    /// Whether it can be pressed, the row enabled: false for one drawn disabled until what
+    /// it runs is built, its [`Self::tip`] saying why.
+    pub enabled: bool,
+    /// A line of its tooltip after its name, translated, where it says more: why it is
+    /// drawn disabled. A slider row also gives it to screen readers as its description.
+    pub tip: Option<&'a str>,
 }
 
 /// What the user did to the row this frame.
@@ -825,12 +831,20 @@ impl<'a> SliderRow<'a> {
                 actions.push(SliderAction::Picker(pressed));
             }
         } else if let Some(quad) = self.quad {
-            let pressed = IconButton::new(quad.icon, quad.name)
+            let mut button = IconButton::new(quad.icon, quad.name)
                 .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
-                .enabled(self.enabled)
-                .show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)))
-                .clicked();
+                .enabled(self.enabled && quad.enabled);
+            if let Some(tip) = quad.tip {
+                button = button.tip_line(tip);
+            }
+            let response = button.show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)));
+            // Screen readers hear why it is drawn disabled after its name.
+            if let Some(tip) = quad.tip {
+                ui.ctx()
+                    .accesskit_node_builder(response.id, |node| node.set_description(tip));
+            }
+            let pressed = response.clicked();
             if pressed {
                 actions.push(SliderAction::Quad);
             }

@@ -234,6 +234,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `highlights`, the method and the threshold: the tool is

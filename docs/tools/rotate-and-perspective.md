@@ -8,9 +8,9 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** specified, not built. The work is #135's sub-issues: the tool, its controls and the automatic crop (#522), Show on photo (#523), the crop area on the photo and the Straighten cursor (#524), the warp interpolator setting (decision 123, #525); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, Straighten and the Structure line drawn disabled, saying they come in a later version. To come: Show on photo (#523), the crop area on the photo and the Straighten cursor (#524), the warp interpolator setting (decision 123, #525); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
-- Its rows are to be tests in `crates/tools/tests/rotate_and_perspective.rs` and the tool's source, `crates/tools/src/processing/rotate_and_perspective.rs`.
+- Its rows are tests in `crates/tools/tests/rotate_and_perspective.rs` and beside the tool's source, `crates/tools/src/processing/rotate_and_perspective/tests.rs`: J0 to J3, J6, J7, J9 and J13 built, J10 the session's (`crates/engine/src/session/tests/values.rs`) and the panel's, J4 the golden cases' and the operation's, J5 the definition's, J8, J11 and J12 with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -24,7 +24,7 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rotation (`rotation`), its end item Straighten, a `Mode` | `rotation` | degrees, times −1 | −180° to 180° | −10° to 10° | 0.1° | 2 | 0° | always |
 | Automatic cropping (`cropmode`) | none: the tool's alone | a list: Off, Largest area, Original format | | | | | Largest area | always |
-| *Structure*, a line row: Vertical, Horizontal and Rectangle, each a `Mode`, then Auto, a `Compute` | none | icon buttons; Auto its icon and the word | | | | | none chosen | always; drawn disabled until the 0.2 follow-up, "Comes in a later version" |
+| *Structure*, a line row: Vertical, Horizontal and Rectangle, each a `Mode`, then Auto, a `Compute` | none | icon buttons; Auto a text button, its word (the board's icon beside it planned) | | | | | none chosen | always; drawn disabled until the 0.2 follow-up, each tooltip its words, then "Coming in a later version." |
 | *Manual perspective*, a collapsible group, closed at first, holding the rows after it | | | | | | | | always |
 | Lens shift (vertical) (`lensshift_v`) | `lensshift_v` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
 | Lens shift (horizontal) (`lensshift_h`) | `lensshift_h` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
@@ -38,26 +38,26 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 
 - **The margins** `cl`, `cr`, `ct` and `cb`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
 - **The lines** `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, stored in the edit and bound to nothing (decision 126); the 0.2 follow-up's ([port](../ports/ashift.md#open-questions), 2).
-- **Lens dependence** (`orthocorr`), fixed at 100, darktable's default: `--param` and `Command::Set` refuse it (`EditError::Fixed`).
+- **Lens dependence** (`orthocorr`), fixed at 100, darktable's default: `--param` and `Command::Set` refuse it, as every parameter of an operation an unedited photo does not run (`EditError::Optional`).
 
 **Not on the page:** darktable's "perspective" section label, its fit row, its count of lines and its show guides row; the Toolbar's Guides action shows the composition guides. **Loupe** (Off, 1.5×, 2× or 4×, 2× by default), a setting of the app, never in the edit, comes with the structure cursors in the 0.2 follow-up, its home a row here or the Geometry group's settings still open ([Open questions](#open-questions)).
 
 **The lens model's rows.** Focal length, Crop factor and Aspect adjust show only for the Specific model, as darktable's `specifics` box (`ashift.c:5295`, `5651`). In the Generic model the operation reads none of the three ([port](../ports/ashift.md#parameters)).
 
-**The lens shifts' labels swap** by darktable's test, reproduced: Lens shift (vertical) reads Lens shift (horizontal) and the other way round while `isflipped` holds (`ashift.c:3452-3476`, `5792-5819`). The test maps the tool's input diagonal, (0, 0) to (W, H), through every later geometry, Orientation's turn and mirror, and holds where the angle α between it and its image is within 90° ± 45°, `|((α + π) mod π) − π/2| < π/4`. So on a 3:2 photo the quarter turns and both mirrors swap them, and transpose, transverse and the half turn do not; past an aspect of 1 + √2, about 2.414:1, the mirrors no longer swap them and transpose and transverse do. Until a photo's first render, the photo's orientation decides, as darktable's `reload_defaults` does (5699-5708): only a quarter turn, clockwise or anticlockwise, swaps them. Their ids stay `lensshift_v` and `lensshift_h`.
+**The lens shifts' labels swap** by darktable's test, reproduced: Lens shift (vertical) reads Lens shift (horizontal) and the other way round while `isflipped` holds (`ashift.c:3452-3476`, `5792-5819`). The test maps the tool's input diagonal, (0, 0) to (W, H), through every later geometry, Orientation's turn and mirror, and holds where the angle α between it and its image is within 90° ± 45°, `|((α + π) mod π) − π/2| < π/4`. So on a 3:2 photo the quarter turns and both mirrors swap them, and transpose, transverse and the half turn do not; past an aspect of 1 + √2, about 2.414:1, the mirrors no longer swap them and transpose and transverse do. Until a photo's first render, the photo's orientation decides, as darktable's `reload_defaults` does (5699-5708): only a quarter turn, clockwise or anticlockwise, swaps them. Their ids stay `lensshift_v` and `lensshift_h`. Built: the session reports the turn with the tool's state (`ToolState::turned`), from the plan's geometries after `ashift`, the photo's own quarter turn where they cannot be worked out and in the app's state before the session's first report (`turned_by_exif`); each slider declared `Slider::turned` reads `tool-ashift-control-<control>-label-turned` and `-full-turned` then.
 
 **Presets:** none. darktable's module has no `init_presets`.
 
-**Commands.** A script sends `SetControl { tool: "ashift", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set ashift.rotation=-1.14` does the same. The cursors' and Apply's writes are `SetControl`s too, one change and one history step each.
+**Commands.** A script sends `SetControl { tool: "ashift", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set ashift.rotation=-1.14` sets the same control, though without the follow writes below, so the margins stay as they were until the CLI runs them (planned, #1129). The cursors' and Apply's writes are `SetControl`s too, one change and one history step each.
 
 ## Follow writes
 
-darktable's `gui_changed` recomputes the margins on every change of a control (`ashift.c:5273-5297`); the tool does it through `ProcessingTool::follow` (rule 13), in the same change, on the CPU by `apertrust_color::perspective` (decision 125), from the controls and the operation's input size at full resolution, never from pixels:
+darktable's `gui_changed` recomputes the margins on every change of a control (`ashift.c:5273-5297`); the tool does it through `ProcessingTool::follow` (rule 13), in the same change, on the CPU by `apertrust_color::perspective` (decision 125), from the controls and the operation's input size scaled so its longer side is 1500 pixels, never up, never from pixels ([port](../ports/ashift.md#deliberate-differences)):
 
 - a change of Rotation, a lens shift, Shear, Lens model, Focal length, Crop factor, Aspect adjust or Automatic cropping, and the writes of the Straighten cursor and Apply, run darktable's `do_crop`;
 - **Off** gives full margins;
 - **Largest area** fits the crop's centre and its aspect, **Original format** its centre alone, the photo's own aspect kept;
-- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, a fallback its follow writes may set even when the change was to Automatic cropping itself (decision 126), and the notice "Automatic cropping failed." (decision 118), never text in the panel.
+- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, a fallback its follow writes may set even when the change was to Automatic cropping itself (decision 126), and, planned, the notice "Automatic cropping failed." (decision 118), never text in the panel.
 
 The follow writes' margins are a function of the controls and the photo's size alone, so they come out the same, bit for bit, whatever order and path reached the controls ([J7](#invariants)). The crop drag in Original format (below) moves the margins until the next change of a control, which fits again from the centre, as darktable's does.
 
@@ -74,9 +74,9 @@ Audited against darktable's `src/iop/ashift.c` at the reference release, its par
 | Rotation | −180 to 180; −10 to 10 | °, × −1 | 2, from params | 0.1° | No |
 | Lens shift (vertical), (horizontal) | −2 to 2; −1 to 1 | × 1 | 3, `gui_init` | 0.01 | No |
 | Shear | −0.5 to 0.5; −0.2 to 0.2 | × 1 | 3, from params | 0.001 | No |
-| Focal length | 1 to 2000; 10 to 1000 | mm, × 1, darktable's log curve (`dt_bauhaus_slider_set_log_curve`) | 0, `gui_init` | a key moves the value by 3% (`_curve_log10`'s `0.97`), never less than 1 mm | The curve waits for darktable's slider curves (sub-issue 12, #521) |
+| Focal length | 1 to 2000; 10 to 1000 | mm, × 1, darktable's log curve (`dt_bauhaus_slider_set_log_curve`) | 0, `gui_init` | a key moves the value by 3% (`_curve_log10`'s `0.97`), never less than 1 mm | No |
 | Crop factor | 0.5 to 10; 1 to 2 | × 1 | 2, from params | 0.01 | No |
-| Aspect adjust | 0.5 to 2; none | × 1, darktable's `log2_curve`: the track's position `log2(aspect) / 2 + 0.5` | 2, from params | 0.01 | The curve waits for sub-issue 12 |
+| Aspect adjust | 0.5 to 2; none | × 1, darktable's `log2_curve`: the track's position `log2(aspect) / 2 + 0.5` | 2, from params | 0.01 | No |
 
 Lens dependence, never shown, would be 0 to 100 %, 2 digits, step 1.
 
@@ -142,7 +142,7 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 | J10 | The lens shifts' labels | Each of Orientation's eight on a 3:2 and a 3:1 photo, and before the first render a raw its EXIF turns a quarter and one it mirrors | The two labels | Swapped exactly where darktable's test holds: on 3:2 the quarter turns and both mirrors, not transpose, transverse or the half turn; on 3:1 the quarter turns, transpose and transverse, not the mirrors or the half turn; before the first render only for the quarter turn | Exact | CPU |
 | J11 | The Straighten cursor | Drags of 30 points at −50°, −10°, 0°, 30°, 46° and 89° on the frame, with Orientation turned and not; a drag of 20 points | The rotation written; the history | darktable's `_calculate_straightening` restated: the line taken back to the tool's output, then levelled or set upright, whichever is nearer; under 25 points nothing; one change, one history step, the margins following | Exact | CPU; the app's frame tests |
 | J12 | Insane data | Settings whose output is under 4 pixels wide or high | The plan; the frame; `-d pipe` | `ashift` runs no pass and the frame is as at the identity; `-d pipe` reports it | Exact | CPU; the small raw |
-| J13 | Lens dependence | `--param ashift.orthocorr=50`; `Command::Set` of it | The answer; the parameter bound | Refused (`EditError::Fixed`); bound at 100 | Exact | CPU |
+| J13 | Lens dependence | `--param ashift.orthocorr=50`; `Command::Set` of it | The answer; the parameter bound | Refused, as a parameter of an operation an unedited photo does not run (`EditError::Optional`); never set, so at 100 | Exact | CPU |
 
 J4 is how the tool matches darktable; the golden cases check the operation against darktable-cli at each case's settings ([port](../ports/ashift.md#test-plan)). J1 holds the claim that darktable's new instance is an identity: at its defaults the crop fit starts at its optimum, the whole image.
 

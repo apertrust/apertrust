@@ -100,6 +100,16 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
+        "ashift",
+        "ashift.c",
+        [
+            "corrective or creative",
+            "linear, RGB, scene-referred",
+            "geometric, RGB",
+            "linear, RGB, scene-referred",
+        ],
+    ),
+    (
         "flip",
         "flip.c",
         [

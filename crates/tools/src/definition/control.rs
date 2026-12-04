@@ -89,16 +89,19 @@ pub enum Unit {
     Pixels,
     /// A film's speed, as darktable's grain shows its coarseness.
     Iso,
+    /// A lens's focal length, as darktable's rotate and perspective shows it.
+    Millimetres,
 }
 
 impl Unit {
-    pub const ALL: [Unit; 6] = [
+    pub const ALL: [Unit; 7] = [
         Unit::Ev,
         Unit::Percent,
         Unit::Degrees,
         Unit::Kelvin,
         Unit::Pixels,
         Unit::Iso,
+        Unit::Millimetres,
     ];
 
     pub fn id(self) -> &'static str {
@@ -109,6 +112,7 @@ impl Unit {
             Unit::Kelvin => "kelvin",
             Unit::Pixels => "pixels",
             Unit::Iso => "iso",
+            Unit::Millimetres => "millimetres",
         }
     }
 }
@@ -131,12 +135,17 @@ pub struct Slider {
     /// Whether the track fills from 0, held to its ends, to the value, as darktable's.
     pub fill: bool,
     /// The item at the row's end, if any, darktable's quad (decision 107): one, as
-    /// darktable's is, and a picker until the other kinds are drawn there
+    /// darktable's is, and a picker, a warning or a mode until the other kinds are drawn there
     /// ([`DefinitionError::EndNotDrawn`]).
     pub end: Option<End>,
     /// The row's own words, by an id, where darktable labels the control otherwise in
     /// the mode the row shows for; `None` for the control's own.
     pub label: Option<&'static str>,
+    /// Whether its label reads otherwise while the photo is turned a quarter after the
+    /// tool (`ToolState::turned`), as darktable swaps its lens shifts' labels: its words
+    /// then `tool-<tool>-control-<control>-label-turned` and `-full-turned`
+    /// ([`crate::messages::turned`]).
+    pub turned: bool,
     /// Where a value sits along the track, darktable's slider curve
     /// (`dt_bauhaus_slider_set_curve`): linear unless darktable gives the slider another.
     pub curve: Curve,
@@ -154,6 +163,7 @@ impl Slider {
             fill: true,
             end: None,
             label: None,
+            turned: false,
             curve: Curve::Linear,
         }
     }
@@ -164,6 +174,13 @@ impl Slider {
     /// in a [`Row::When`] of its mode ([`crate::messages::row_words`]).
     pub const fn label(mut self, words: &'static str) -> Self {
         self.label = Some(words);
+        self
+    }
+
+    /// Its label read otherwise while the photo is turned a quarter after the tool
+    /// ([`Self::turned`]).
+    pub const fn turned(mut self) -> Self {
+        self.turned = true;
         self
     }
 

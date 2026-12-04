@@ -202,6 +202,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    followed: &[],
     controls: &[
         Control {
             id: "strength",

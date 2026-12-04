@@ -342,13 +342,48 @@ pub enum End {
     /// slider's end alone, its id snake_case and unique among the tool's warnings, its
     /// message `tool-<tool>-warning-<id>` ([`crate::messages::warning`]).
     Warning(&'static str),
+    /// A cursor of the tool's, its button choosing it, lit while it is chosen (decisions 104
+    /// and 107), as Rotate and perspective's Straighten: on a slider's end or a line's.
+    Mode(ModeEnd),
+    /// A result the tool's operation computes from the photo, which the tool writes as one
+    /// change (decision 107), as Rotate and perspective's Auto: on a line's end. An action
+    /// of the tool's ([`crate::ProcessingDefinition::own_actions`]), `tool-<tool>-<id>` in
+    /// the registry, its words an action's.
+    Compute(ComputeEnd),
+}
+
+/// An [`End::Mode`]: the cursor it chooses, by its id, its words a cursor's
+/// (`tool-<tool>-cursor-<id>` and `-how`, [`crate::messages::cursor`]), and its icon.
+/// Until the tool's cursors of this kind are built it is unported: drawn disabled, saying
+/// it comes in a later version, and [`ProcessingDefinition::check`] refuses one that is
+/// not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModeEnd {
+    /// snake_case, unique among the tool's modes and cursors.
+    pub id: &'static str,
+    pub icon: ButtonIcon,
+    pub unported: bool,
+}
+
+/// An [`End::Compute`]: its id, an action's, and its face. Until what it computes is built
+/// it is unported, as a [`ModeEnd`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComputeEnd {
+    /// snake_case, unique among the tool's actions.
+    pub id: &'static str,
+    pub face: Face,
+    pub unported: bool,
 }
 
 impl End {
-    /// The picker's id, the action's or the warning's.
+    /// The picker's id, the action's, the warning's, the mode's or the compute's.
     pub fn id(&self) -> &'static str {
         match self {
-            End::Picker(id) | End::Action(ActionEnd { id, .. }) | End::Warning(id) => id,
+            End::Picker(id)
+            | End::Action(ActionEnd { id, .. })
+            | End::Warning(id)
+            | End::Mode(ModeEnd { id, .. })
+            | End::Compute(ComputeEnd { id, .. }) => id,
         }
     }
 
@@ -356,7 +391,7 @@ impl End {
     pub fn picker(&self) -> Option<&'static str> {
         match self {
             End::Picker(id) => Some(id),
-            End::Action(_) | End::Warning(_) => None,
+            End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => None,
         }
     }
 
@@ -364,7 +399,7 @@ impl End {
     pub fn action(&self) -> Option<&ActionEnd> {
         match self {
             End::Action(action) => Some(action),
-            End::Picker(_) | End::Warning(_) => None,
+            End::Picker(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => None,
         }
     }
 
@@ -372,7 +407,23 @@ impl End {
     pub fn warning(&self) -> Option<&'static str> {
         match self {
             End::Warning(id) => Some(id),
-            End::Picker(_) | End::Action(_) => None,
+            End::Picker(_) | End::Action(_) | End::Mode(_) | End::Compute(_) => None,
+        }
+    }
+
+    /// The cursor it chooses, if it is a mode's.
+    pub fn mode(&self) -> Option<&ModeEnd> {
+        match self {
+            End::Mode(mode) => Some(mode),
+            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Compute(_) => None,
+        }
+    }
+
+    /// What it computes, if it is a compute's.
+    pub fn compute(&self) -> Option<&ComputeEnd> {
+        match self {
+            End::Compute(compute) => Some(compute),
+            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) => None,
         }
     }
 }
@@ -424,6 +475,14 @@ pub enum ButtonIcon {
     PrimariesMenu,
     /// darktable's camera (`dtgtk_cairo_paint_camera`): AgX's Read exposure.
     Camera,
+    /// A line between two dots: Rotate and perspective's Straighten, darktable's horizon
+    /// quad.
+    Straighten,
+    /// Two converging uprights, two converging levels and a grid's four lines: Rotate and
+    /// perspective's structure cursors, Vertical, Horizontal and Rectangle.
+    StructureVertical,
+    StructureHorizontal,
+    StructureRectangle,
 }
 
 impl Row {

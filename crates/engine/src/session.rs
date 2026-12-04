@@ -210,6 +210,7 @@ pub use protocol::*;
 pub use seams::TestCommand;
 use selection::Active;
 pub use selection::{Selection, SelectionCommand};
+pub use values::turned_by_exif;
 use writer::Writer;
 pub(crate) use writer::{Over, Reads};
 

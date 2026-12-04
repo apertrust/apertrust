@@ -145,6 +145,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: false,
     in_styles: false,
     publishes: &[],
+    followed: &[],
 };
 
 /// Every parameter of `rawprepare`: the tool is darktable's and owns them all, the crop

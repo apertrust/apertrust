@@ -24,7 +24,7 @@ fn parsed(value: &str) -> Result<(String, f32, f32), String> {
 }
 
 #[test]
-fn change_takes_a_number_parameter_no_tool_owns() {
+fn change_takes_a_number_parameter() {
     assert_eq!(
         parsed("ashift.rotation=0.5:3"),
         Ok(("ashift.rotation".to_owned(), 0.5, 3.0))
@@ -45,7 +45,6 @@ fn change_refuses_what_names_no_such_parameter() {
         ("nothing.rotation=0:1", "no operation nothing"),
         ("ashift.nothing=0:1", "ashift has no parameter nothing"),
         ("ashift.mode=0:1", "ashift.mode is no number"),
-        ("exposure.exposure=0:1", "is the exposure tool's"),
         ("ashift.rotation=0:200", "200"),
         ("ashift.rotation=a:1", "FROM:TO"),
         ("ashift.rotation=1", "FROM:TO"),

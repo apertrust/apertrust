@@ -25,7 +25,7 @@ use super::{
 };
 #[cfg(doc)]
 use super::{MOST_ON_TOOLBAR, Place, Section};
-use crate::values::Controls;
+use crate::values::{ControlValue, Controls};
 
 /// What every tool declares, a processing tool's and a utility tool's alike (decision 93):
 /// the parent each kind's definition embeds, as darktable's `dt_action_t` begins both its
@@ -194,6 +194,22 @@ pub struct ProcessingDefinition {
     /// (decision 107), each given by its [`crate::ProcessingTool::publish`]: Exposure's
     /// `effective_exposure`; none for every other tool.
     pub publishes: &'static [&'static str],
+    /// The controls its follow writes ([`crate::ProcessingTool::follow`]) that a rule needs
+    /// declared (decision 126): one in no row, which [`Self::check`] then accepts and
+    /// [`crate::check::sweep`] holds to some value making `follow` write it, and a choice
+    /// with a fallback; none for a tool whose follow writes go to controls with rows, as
+    /// Colour calibration's. Rotate and perspective lists its margins and `cropmode`.
+    pub followed: &'static [Followed],
+}
+
+/// A control a tool's follow writes, declared (decision 126; [`ProcessingDefinition::followed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Followed {
+    pub control: &'static str,
+    /// For a choice, the one option a follow write may set it to while following the choice
+    /// itself, which is otherwise refused as a rewrite of the control the change wrote:
+    /// darktable's failed automatic crop setting its crop mode off. `None` for any other.
+    pub fallback: Option<&'static str>,
 }
 
 /// A fact another tool publishes, which an action reads ([`ActionEnd::reads`]; decision
@@ -264,6 +280,17 @@ impl ProcessingDefinition {
 
     pub fn control(&self, id: &str) -> Option<&Control> {
         self.controls.iter().find(|control| control.id == id)
+    }
+
+    /// The fallback of the followed choice `control` ([`Followed::fallback`]) as the value
+    /// a follow write sets: `None` where it has none.
+    pub fn fallback(&self, control: &str) -> Option<ControlValue> {
+        let followed = self.followed.iter().find(|f| f.control == control)?;
+        let ControlKind::Choice { options, .. } = self.control(control)?.kind else {
+            return None;
+        };
+        let at = options.iter().position(|o| Some(*o) == followed.fallback)?;
+        Some(ControlValue::Choice(at as u32))
     }
 
     pub fn preset(&self, id: &str) -> Option<&PresetRow> {
@@ -358,6 +385,14 @@ impl ProcessingDefinition {
         self.tool.placed()
     }
 
+    /// Whether a slider of its page reads other words while the photo is turned a quarter
+    /// after the tool ([`super::Slider::turned`]): the one tool whose state says whether it
+    /// is (`ToolState::turned`), as Rotate and perspective's lens shifts.
+    pub fn follows_turn(&self) -> bool {
+        self.rows()
+            .any(|row| matches!(row, Row::Slider(slider) if slider.turned))
+    }
+
     /// Every action at its rows' ends, in the page's order (decision 107).
     pub fn action_ends(&self) -> impl Iterator<Item = &ActionEnd> {
         self.rows()
@@ -373,12 +408,17 @@ impl ProcessingDefinition {
 
     /// Every action of the tool with whether it is not ported, in the page's order: each
     /// action at its rows' ends, a menu button's own and then each of its menu's, which is
-    /// as ported as its button (decision 107).
+    /// as ported as its button, and each compute (decision 107).
     pub fn action_ids(&self) -> Vec<(&'static str, bool)> {
         let mut ids = Vec::new();
-        for end in self.action_ends() {
-            ids.push((end.id, end.unported));
-            ids.extend(end.menu.iter().map(|item| (*item, end.unported)));
+        for end in self.rows().flat_map(Row::end) {
+            if let Some(end) = end.action() {
+                ids.push((end.id, end.unported));
+                ids.extend(end.menu.iter().map(|item| (*item, end.unported)));
+            }
+            if let Some(end) = end.compute() {
+                ids.push((end.id, end.unported));
+            }
         }
         ids
     }
@@ -392,14 +432,19 @@ impl ProcessingDefinition {
     }
 
     /// The tool's actions that run, with whether each is not ported, in the page's order:
-    /// each action at its rows' ends with no menu, and each item of a menu in its button's
-    /// place, the button running nothing (decision 107).
+    /// each action at its rows' ends with no menu, each item of a menu in its button's
+    /// place, the button running nothing, and each compute (decision 107).
     pub fn own_actions(&self) -> Vec<(&'static str, bool)> {
         let mut ids = Vec::new();
-        for end in self.action_ends() {
-            match end.menu {
-                [] => ids.push((end.id, end.unported)),
-                items => ids.extend(items.iter().map(|item| (*item, end.unported))),
+        for end in self.rows().flat_map(Row::end) {
+            if let Some(end) = end.action() {
+                match end.menu {
+                    [] => ids.push((end.id, end.unported)),
+                    items => ids.extend(items.iter().map(|item| (*item, end.unported))),
+                }
+            }
+            if let Some(end) = end.compute() {
+                ids.push((end.id, end.unported));
             }
         }
         ids
