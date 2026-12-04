@@ -1267,6 +1267,9 @@ setting-toolbar-menu-button-option-menu = Menu
 setting-window-system-title-bar-label = Use the system's title bar
 setting-window-system-title-bar-help = Shows the system's title bar and window buttons above the Toolbar, as tiling window managers and some desktops need.
 setting-toolbar-labels-label = Toolbar labels
+# The tooltip of Toolbar labels' row and of Toolbar Labels' menu items while they are
+# disabled, in Touch mode (decision 94).
+setting-toolbar-labels-touch = Touch mode always shows the Toolbar's labels.
 setting-library-reopen-last-label = Reopen what was open last
 setting-library-reopen-last-help = Opens the folder you were working in when { app-name } closed, with its photo. A file or folder opened from the file manager or a terminal opens instead.
 setting-export-ask-before-overwrite-label = Ask before overwriting an exported file
@@ -1348,6 +1351,9 @@ setting-labels-note-purple-label = Purple
 setting-labels-note-purple-hint = { rating-note-hint }
 setting-labels-note-purple-help = A note of your own for Purple, shown in tooltips and menus. It is never written to your photos.
 setting-tools-panel-tab-names-label = Show tab names
+# The tooltip of Show tab names' row and of the tab bar's item while they are disabled, in
+# Touch mode (decision 94).
+setting-tools-panel-tab-names-touch = Touch mode always shows the tabs' names.
 setting-tools-panel-wheel-scrolls-panel-label = Mouse wheel scrolls the Tools panel
 setting-tools-panel-wheel-scrolls-panel-help = On, the wheel changes a slider or a choice under the pointer only with Ctrl held, Option on the Mac. Off, as in darktable, it changes one plain, a slider by a tenth of a step with that key held.
 setting-tools-panel-single-tool-label = Open one processing tool at a time

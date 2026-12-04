@@ -530,7 +530,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let header = if column {
             Rect::from_min_size(inner.min, vec2(inner.width(), ViewerBar::height(ui.ctx())))
         } else {
-            Rect::from_min_size(inner.min, vec2(BAR_COLUMN, inner.height()))
+            Rect::from_min_size(inner.min, vec2(t.sizes.bar, inner.height()))
         };
         let bar_id = response.id.with("bar");
 
@@ -809,7 +809,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 let button = IconButton::new(icon, name)
                     .tip(tip)
                     .enabled(enabled)
-                    .size(BUTTON)
+                    .size(t.sizes.bar_button)
                     .show(ui);
                 ctx.accesskit_node_builder(button.id, |node| {
                     node.set_value(value);
@@ -855,17 +855,19 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                     let right = across.max - t.shape.separator_width;
                     Rect::from_x_y_ranges(
                         across.min..=right,
-                        after.bottom() + t.spacing.xs..=inner.bottom() - BUTTON - t.spacing.xs,
+                        after.bottom() + t.spacing.xs
+                            ..=inner.bottom() - t.sizes.bar_button - t.spacing.xs,
                     )
                 } else {
                     Rect::from_x_y_ranges(
-                        after.right() + t.spacing.xs..=inner.right() - BUTTON - t.spacing.xs,
+                        after.right() + t.spacing.xs
+                            ..=inner.right() - t.sizes.bar_button - t.spacing.xs,
                         inner.y_range(),
                     )
                 };
                 count(ui, between, id.with("count"), selected, total, stacked);
             }
-            ui.add_space((room - BUTTON).max(0.0));
+            ui.add_space((room - t.sizes.bar_button).max(0.0));
             let zoom_name = tr(&ctx, "grid-thumbnail-size");
             let zoomed = menu(
                 ui,
@@ -1114,13 +1116,6 @@ pub fn browser_lines(
     }
     lines
 }
-
-/// The browser bar's buttons: the viewer bar's.
-const BUTTON: f32 = 28.0;
-
-/// The browser bar's width at the bottom, a column of its buttons with a little room either
-/// side.
-const BAR_COLUMN: f32 = BUTTON + 8.0;
 
 /// `value`'s id as settings keep it, which the browser bar's messages select on.
 fn id_of<T: Choice + PartialEq>(value: T) -> &'static str {

@@ -915,6 +915,12 @@ impl Shell {
         groups.insert(group.to_owned(), open);
     }
 
+    /// Whether the tab bar shows the tabs' names: as `tools_panel.tab_names` says, and
+    /// always in Touch mode (decision 94).
+    pub(crate) fn tab_names_shown(&self) -> bool {
+        self.mode.names_shown(self.workspace.tab_names)
+    }
+
     /// The workspace shown's name in the interface's language.
     pub(crate) fn workspace_name(&self, ctx: &egui::Context) -> String {
         match self
@@ -994,7 +1000,7 @@ impl Shell {
         let workspaces = self.workspace_items(&ctx);
         let add = (self.adding_to(None)).and_then(|tab| self.add_tool_entry(&ctx, tab));
         let items = menus::tools_panel(&ctx, self.bound(), state, tip, &workspaces, add);
-        match TabBar::new(&tabs, chosen, self.workspace.tab_names)
+        match TabBar::new(&tabs, chosen, self.tab_names_shown())
             .customise(false)
             .items(items)
             .dot(says.as_deref())
@@ -1119,13 +1125,14 @@ impl Shell {
     /// typing finds them at once, Return opens the first, and ✕ closes the search. Escape is
     /// [`Shell::find_escape`]'s.
     fn find_bar(&mut self, ui: &mut egui::Ui, words: &Translator) {
+        let names = self.tab_names_shown();
         let Some(search) = &mut self.workspace.find else {
             return;
         };
         search.refresh(words);
         let count = search.typed().then(|| search.found().order.len());
         let focus = std::mem::take(&mut search.focus);
-        let asked = FindBar::new(&search.text, self.workspace.tab_names)
+        let asked = FindBar::new(&search.text, names)
             .focus(focus)
             .count(count)
             .show(ui);

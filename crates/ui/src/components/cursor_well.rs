@@ -22,7 +22,9 @@
 //!   at its end, shows the group's active cursor and chooses it; its chevron, 11 by 26
 //!   right against it, opens the group's list. A group of one with no settings is one face
 //!   24 points wide, its icon centred, with no chevron; a group of one with settings has
-//!   the chevron for its settings alone.
+//!   the chevron for its settings alone. In Touch mode the well is 52 points high and each
+//!   face and chevron 44 by 44, a face alone too, their icons centred (the theme's sizes,
+//!   decision 94).
 //! - **No plates** in any state (decision 81): an icon in `text_secondary` at rest,
 //!   `text_strong` under the pointer, `accent_text` while held down; the chosen cursor's
 //!   icon in `accent_text`, a quarter heavier ([`STROKE_HEAVY`]), and nothing else; a
@@ -349,8 +351,9 @@ impl<'a> CursorWell<'a> {
         let words = translator(&ctx);
         let size = vec2(self.width(ui), t.sizes.cursor_well);
         let (track, well) = ui.allocate_exact_size(size, Sense::hover());
-        // A face's and a chevron's height: the track's but for its padding.
-        let height = t.sizes.cursor_well - 2.0 * t.spacing.xxs;
+        // A face's and a chevron's height, centred in the track.
+        let height = t.sizes.cursor_face_height;
+        let top = track.center().y - height / 2.0;
         let live = self.disabled.is_none() && ui.is_enabled();
         let name = words.text("cursor-well");
         well.widget_info(|| WidgetInfo::labeled(Role::RadioGroup, live, &name));
@@ -370,7 +373,6 @@ impl<'a> CursorWell<'a> {
         let mut x = track.left() + t.spacing.xs;
         for (g, group) in self.groups.iter().enumerate() {
             let (face, chevron) = group.widths(&t);
-            let top = track.top() + t.spacing.xxs;
             let ready = group
                 .cursors
                 .get(group.active)
@@ -509,8 +511,9 @@ impl<'a> CursorWell<'a> {
         let rect = target.rect;
         outline(painter, rect, touch, t);
         let side = t.sizes.icon_large;
-        let icon = if group.listed() {
-            // At its end, next to its chevron.
+        let icon = if group.listed() && rect.width() < rect.height() {
+            // At the end of a face narrower than it is high, next to its chevron; centred
+            // in one as wide, as Touch mode's.
             Rect::from_min_size(
                 pos2(rect.right() - side, rect.center().y - side / 2.0),
                 vec2(side, side),
@@ -640,11 +643,16 @@ impl<'a> CursorWell<'a> {
         let rect = target.rect;
         outline(painter, rect, touch, t);
         let side = Icon::ChevronDown.size();
-        // At its start, against its face.
-        let icon = Rect::from_min_size(
-            pos2(rect.left(), rect.center().y - side / 2.0),
-            vec2(side, side),
-        );
+        // At the start of a chevron narrower than it is high, against its face; centred in
+        // one as wide, as Touch mode's.
+        let icon = if rect.width() < rect.height() {
+            Rect::from_min_size(
+                pos2(rect.left(), rect.center().y - side / 2.0),
+                vec2(side, side),
+            )
+        } else {
+            Rect::from_center_size(rect.center(), vec2(side, side))
+        };
         Icon::ChevronDown.paint(painter, icon, chevron_colour(t, touch, open));
         paint_focus(painter, rect, t.shape.radius, touch, t);
         let enabled = target.enabled;

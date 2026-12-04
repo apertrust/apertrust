@@ -220,7 +220,8 @@ fn never(_: &State) -> bool {
 /// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions where `--conf` sets it for this
 /// run, [`SET_BY_CONF`], and Reset Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable never
-/// flips. The message's id, or none.
+/// flips; Toolbar Labels in Touch mode, which always shows the labels. The message's id, or
+/// none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
         return Some(NO_FILES);
@@ -236,6 +237,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     }
     if ActionId::GUIDE_FLIPS.contains(&id) && !state.guide.flips() {
         return Some("guides-flip-unavailable");
+    }
+    if id == ActionId::TOOLBAR_LABELS && state.mode.names_always_shown() {
+        return Some("setting-toolbar-labels-touch");
     }
     state
         .discard_why
@@ -1204,7 +1208,9 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| on_main_window(s) && (!s.modal || s.customising),
+        available: |s| {
+            on_main_window(s) && (!s.modal || s.customising) && !s.mode.names_always_shown()
+        },
         emits: Emit::Intent(Intent::ToolbarLabels),
     },
     Action {

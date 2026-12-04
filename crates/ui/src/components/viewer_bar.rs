@@ -110,8 +110,6 @@ pub struct ViewerBar<'a> {
     shortcuts: Vec<(ViewerBarAction, &'a str)>,
 }
 
-const BUTTON: f32 = 28.0;
-
 /// The zoom menu, a separator where `None`: darktable's list, then the two steps.
 const ZOOM_MENU: [Option<ViewerBarAction>; 13] = [
     Some(ViewerBarAction::Zoom(Zoom::Small)),
@@ -226,9 +224,10 @@ impl<'a> ViewerBar<'a> {
         self
     }
 
-    /// The height [`Self::show`] takes, for laying out what goes under the bar before it.
+    /// The height [`Self::show`] takes, for laying out what goes under the bar before it:
+    /// the theme's `bar`.
     pub fn height(ctx: &egui::Context) -> f32 {
-        BUTTON + 2.0 * theme(ctx).spacing.xs
+        theme(ctx).sizes.bar
     }
 
     pub fn show(self, ui: &mut Ui) -> Option<ViewerBarAction> {
@@ -290,7 +289,7 @@ impl<'a> ViewerBar<'a> {
                         if IconButton::new(icon, &tr(&ctx, id))
                             .toggled(toggle.on)
                             .enabled(toggle.enabled)
-                            .size(BUTTON)
+                            .size(t.sizes.bar_button)
                             .show(ui)
                             .clicked()
                         {
@@ -306,7 +305,7 @@ impl<'a> ViewerBar<'a> {
                     }
                     if IconButton::new(Icon::Plus, &tr(&ctx, "photo-new-layer"))
                         .enabled(self.layers)
-                        .size(BUTTON)
+                        .size(t.sizes.bar_button)
                         .show(ui)
                         .clicked()
                     {
@@ -380,7 +379,8 @@ impl<'a> ViewerBar<'a> {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width.max(ZOOM_LEAST), BUTTON), sense);
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(width.max(ZOOM_LEAST), t.sizes.bar_button), sense);
         let open = popup::is_open(&ctx, popup::button_menu(response.id));
         if enabled && (response.hovered() || open) {
             ui.painter()
@@ -513,7 +513,8 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
     };
     // Leave room for the following + button as well as this button's chevron.
     let text_width =
-        (ui.available_width() - BUTTON - 10.0 - 3.0 * t.spacing.s - t.spacing.xxs).max(0.0);
+        (ui.available_width() - t.sizes.bar_button - 10.0 - 3.0 * t.spacing.s - t.spacing.xxs)
+            .max(0.0);
     let mut job = egui::text::LayoutJob::simple(
         layer.to_owned(),
         FontId::proportional(t.text.body),
@@ -522,7 +523,10 @@ fn layer_button(ui: &mut Ui, layer: &str, name: &str, enabled: bool) -> bool {
     );
     job.wrap.max_rows = 1;
     let galley = ui.painter().layout_job(job);
-    let size = vec2(galley.size().x + 10.0 + 3.0 * t.spacing.s, BUTTON);
+    let size = vec2(
+        galley.size().x + 10.0 + 3.0 * t.spacing.s,
+        t.sizes.bar_button,
+    );
     let sense = if enabled {
         Sense::click()
     } else {

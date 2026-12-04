@@ -98,6 +98,7 @@ impl Shell {
             hidden_tab: (self.workspace.find.is_none() && self.hidden_shown())
                 .then_some(self.workspace.hidden_chosen),
             scale: ctx.zoom_factor(),
+            mode: self.mode,
             zoomed: (self.zoom.room)
                 .is_some_and(|room| zoom::overflows(&room.place(&self.zoom.zoomed))),
             dialog: self.about.is_open()

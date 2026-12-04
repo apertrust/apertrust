@@ -363,16 +363,21 @@ impl Choice for MenuButtonStyle {
 }
 
 impl MenuButtonStyle {
-    /// The button's width, in points: ☰ in the Toolbar's square, or the app's icon and its
-    /// caret with their padding.
-    fn width(self) -> f32 {
+    /// The button's width, in points, in theme `t`: ☰ in the Toolbar's square
+    /// (`toolbar_button`), or the app's icon and its caret with their padding, and
+    /// `toolbar_button` at least.
+    fn width(self, t: &crate::Theme) -> f32 {
         match self {
-            MenuButtonStyle::Menu => BUTTON,
-            MenuButtonStyle::Icon => {
-                2.0 * ICON_PADDING + Icon::AppIcon.size() + CARET_GAP + Icon::Caret.size()
-            }
+            MenuButtonStyle::Menu => t.sizes.toolbar_button,
+            MenuButtonStyle::Icon => app_icon_width().max(t.sizes.toolbar_button),
         }
     }
+}
+
+/// The app's icon and its caret with their padding: the menu button's content in its
+/// [`MenuButtonStyle::Icon`] style.
+fn app_icon_width() -> f32 {
+    2.0 * ICON_PADDING + Icon::AppIcon.size() + CARET_GAP + Icon::Caret.size()
 }
 
 mod edit;
@@ -408,18 +413,15 @@ pub enum CaptionStyle {
     /// glyphs in a 10-unit box.
     #[default]
     Windows,
-    /// libadwaita's window controls: 24-point buttons centred on the panel's height, 13
-    /// points apart and the last 12 points from its end, a circle behind one under the
-    /// pointer (`caption_plate_hover`) and a stronger one held down
-    /// (`caption_plate_pressed`), none at rest, close as the others, with 16-point
-    /// symbolic glyphs at the other icons' stroke, in `text_secondary` at rest and `text`
-    /// on the circle.
+    /// libadwaita's window controls: 24-point buttons (the theme's `caption_button`, 44 in
+    /// Touch mode) centred on the panel's height, 13 points apart and the last 12 points
+    /// from its end, a circle behind one under the pointer (`caption_plate_hover`) and a
+    /// stronger one held down (`caption_plate_pressed`), none at rest, close as the
+    /// others, with 16-point symbolic glyphs at the other icons' stroke, in
+    /// `text_secondary` at rest and `text` on the circle.
     Linux,
 }
 
-/// A Linux caption button's side, its circle's diameter: libadwaita's 16-point icon with
-/// 4 points round it.
-const LINUX_BUTTON: f32 = 24.0;
 /// Between two Linux caption buttons: libadwaita's 3 points between its buttons and the
 /// 5 points each keeps round its circle, so a press within egui's margin round a button is
 /// its own and the 3 points between those margins are the title bar's.
@@ -429,12 +431,13 @@ const LINUX_GAP: f32 = 13.0;
 const LINUX_END: f32 = 12.0;
 
 impl CaptionStyle {
-    /// The room the three buttons take at the end of a panel, in points, what lies after
-    /// the last included: 138 points on Windows, 110 on Linux.
-    pub fn width(self) -> f32 {
+    /// The room the three buttons take at the end of a panel in theme `t`, in points, what
+    /// lies after the last included: 138 points on Windows, 110 on Linux in Standard's
+    /// sizes.
+    pub fn width(self, t: &crate::Theme) -> f32 {
         match self {
             CaptionStyle::Windows => 3.0 * CAPTION_BUTTON,
-            CaptionStyle::Linux => 3.0 * LINUX_BUTTON + 2.0 * LINUX_GAP + LINUX_END,
+            CaptionStyle::Linux => 3.0 * t.sizes.caption_button + 2.0 * LINUX_GAP + LINUX_END,
         }
     }
 
@@ -449,11 +452,11 @@ impl CaptionStyle {
     }
 
     /// The three buttons' rectangles, minimise, maximise or restore and close, at the end
-    /// of `bar`: on Windows each as tall as it, on Linux centred on its height.
-    fn buttons(self, bar: Rect) -> [Rect; 3] {
+    /// of `bar` in theme `t`: on Windows each as tall as it, on Linux centred on its height.
+    fn buttons(self, bar: Rect, t: &crate::Theme) -> [Rect; 3] {
         let (size, gap) = match self {
             CaptionStyle::Windows => (vec2(CAPTION_BUTTON, bar.height()), 0.0),
-            CaptionStyle::Linux => (Vec2::splat(LINUX_BUTTON), LINUX_GAP),
+            CaptionStyle::Linux => (Vec2::splat(t.sizes.caption_button), LINUX_GAP),
         };
         let end = bar.max.x - self.end_margin();
         [2.0, 1.0, 0.0].map(|after: f32| {
@@ -474,8 +477,6 @@ impl CaptionStyle {
     }
 }
 
-/// The side of the parts' buttons: », the spinner and the ☰ menu button.
-const BUTTON: f32 = 30.0;
 /// An action's button with labels off, its icon [`ACTION_ICON`] at its centre.
 const ACTION: f32 = 32.0;
 /// The side an action's icon is drawn at, labelled or not, as the Tools panel's tabs'.
@@ -495,12 +496,27 @@ const ELLIPSIS: &str = "…";
 const EMPTY: f32 = 24.0;
 /// The room beyond its own width a step needs to be undone, so a resize never flickers.
 const SPARE: f32 = 16.0;
-/// A labelled button's icon's square, [`ACTION_ICON`] wide, below the panel's top, and its
-/// word below it, in the panel [`Toolbar::height`] makes taller for them: as much room
-/// above the icon, and under the word, as the panel leaves above and below the icon
-/// without labels.
-const LABEL_TOP: f32 = 11.0;
+/// A labelled button's icon's square, [`ACTION_ICON`] wide, below the item's top, and its
+/// word below it, in the panel [`Toolbar::height`] makes taller for them: in Standard's
+/// sizes as much room above the icon, and under the word, as the panel leaves above and
+/// below the icon without labels.
+const LABEL_TOP: f32 = 9.0;
 const LABEL_GAP: f32 = 4.0;
+
+/// A labelled button's rectangle in the panel `bar`, in theme `t`, `width` wide and centred
+/// on `x`: `toolbar_item` high, centred above the panel's bottom line, so a margin is left
+/// above and below for the focus ring.
+fn labelled_rect(t: &crate::Theme, bar: Rect, x: f32, width: f32) -> Rect {
+    let middle = bar.center().y - t.shape.separator_width / 2.0;
+    Rect::from_center_size(pos2(x, middle), vec2(width, t.sizes.toolbar_item))
+}
+
+/// The square a labelled button's icon is drawn in, at rest or on its plate while
+/// customising: [`ACTION_ICON`] wide, centred on `x`, [`LABEL_TOP`] below its item's top.
+fn label_square(t: &crate::Theme, bar: Rect, x: f32) -> Rect {
+    let top = labelled_rect(t, bar, x, 0.0).top() + LABEL_TOP;
+    Rect::from_min_size(pos2(x - ACTION_ICON / 2.0, top), Vec2::splat(ACTION_ICON))
+}
 
 /// The side `icon` is drawn at as an action: [`ACTION_ICON`], but for an icon that keeps a
 /// box of its own, as Full Screen's, drawn at its own size.
@@ -731,7 +747,7 @@ impl<'a> Toolbar<'a> {
             (icon, middle, false, ToolbarAction::MaximiseOrRestore),
             (Icon::Close, "window-close", true, ToolbarAction::Close),
         ];
-        for ((icon, id, close, done), rect) in buttons.into_iter().zip(style.buttons(bar)) {
+        for ((icon, id, close, done), rect) in buttons.into_iter().zip(style.buttons(bar, &t)) {
             let button = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
                 caption_button(ui, icon, &tr(&ctx, id), close, style, &t)
             });
@@ -950,7 +966,7 @@ impl<'a> Toolbar<'a> {
         inner.min.x = bar.min.x + self.start_inset.max(t.spacing.m);
         // The caption buttons take the panel's end, a group's gap before them.
         if let Some(style) = self.caption_buttons {
-            inner.max.x = bar.max.x - style.width() - t.spacing.xl;
+            inner.max.x = bar.max.x - style.width(&t) - t.spacing.xl;
         }
 
         // The save state's slot, at its widest form at each fold, Saving… or the warning,
@@ -971,7 +987,11 @@ impl<'a> Toolbar<'a> {
                 0.0
             }
         };
-        let guard_jobs = if jobs_guard { BUTTON } else { 0.0 };
+        let guard_jobs = if jobs_guard {
+            t.sizes.toolbar_button
+        } else {
+            0.0
+        };
         // The room the guards take after the list, the save warning `save` wide and the
         // spinner `jobs`: a group's gap before them, and one between them.
         let guards = |save: f32, jobs: f32| {
@@ -988,10 +1008,10 @@ impl<'a> Toolbar<'a> {
 
         let labelled = self.labels;
         let width = |drawn: Drawn, fold: Fold| match drawn {
-            Drawn::Menu => self.menu_style.width(),
+            Drawn::Menu => self.menu_style.width(&t),
             Drawn::Button(button) if labelled => Labelled::of(ui, button).width,
             Drawn::Button(_) => ACTION,
-            Drawn::Jobs | Drawn::More => BUTTON,
+            Drawn::Jobs | Drawn::More => t.sizes.toolbar_button,
             Drawn::Space if fold.narrow => t.spacing.m,
             Drawn::Space => t.spacing.xl,
             Drawn::Flexible => 0.0,
@@ -1036,7 +1056,7 @@ impl<'a> Toolbar<'a> {
         // the end's margin or the caption buttons.
         let save = if save_guard { saving.width(true) } else { 0.0 };
         let jobs = if !self.lists(&ToolbarEntry::Jobs) && self.jobs.is_some() {
-            BUTTON
+            t.sizes.toolbar_button
         } else {
             0.0
         };
@@ -1070,8 +1090,12 @@ impl<'a> Toolbar<'a> {
         if drawn.last() == Some(&Drawn::More) {
             drawn.pop();
             let more_gap = drawn.last().map_or(0.0, |d| between(*d, Drawn::More));
-            guards_end -= BUTTON + more_gap;
-            more_last = Some((Drawn::More, inner.max.x - BUTTON, BUTTON));
+            guards_end -= t.sizes.toolbar_button + more_gap;
+            more_last = Some((
+                Drawn::More,
+                inner.max.x - t.sizes.toolbar_button,
+                t.sizes.toolbar_button,
+            ));
         }
 
         // Where each entry goes: those before the first flexible space from the start,
@@ -1286,7 +1310,7 @@ impl<'a> Toolbar<'a> {
             ui.scope_builder(
                 UiBuilder::new()
                     .id_salt("jobs")
-                    .max_rect(room(at - BUTTON, BUTTON))
+                    .max_rect(room(at - t.sizes.toolbar_button, t.sizes.toolbar_button))
                     .layout(Layout::right_to_left(Align::Center)),
                 |ui| {
                     if let Some(spinner) = jobs.spinner(ui)
@@ -1323,7 +1347,8 @@ impl<'a> Toolbar<'a> {
             let chosen = ui
                 .scope_builder(left, |ui| {
                     let name = tr(&ctx, "toolbar-more");
-                    let mut more = IconButton::new(Icon::ToolbarMore, &name).size(BUTTON);
+                    let mut more =
+                        IconButton::new(Icon::ToolbarMore, &name).size(t.sizes.toolbar_button);
                     if at_rest {
                         more = more.state(ButtonState::Rest);
                     }
@@ -1476,7 +1501,17 @@ impl SaveSlot {
         let warning = sign + t.spacing.xs + word(tr(ui.ctx(), "status-not-saved"));
         SaveSlot {
             full: word(tr(ui.ctx(), "status-saving")).max(warning),
-            folded: word(ELLIPSIS.to_owned()).max(sign),
+            folded: word(ELLIPSIS.to_owned()).max(sign.max(Self::least_folded(ui.ctx()))),
+        }
+    }
+
+    /// The least width of the save warning folded to its sign: none in Standard, where the
+    /// sign's own width is its target; in Touch mode the Toolbar's square,
+    /// `toolbar_button`, so it is a target 44 points wide at least (decision 94).
+    fn least_folded(ctx: &egui::Context) -> f32 {
+        match crate::mode(ctx) {
+            crate::Mode::Standard => 0.0,
+            crate::Mode::Touch => theme(ctx).sizes.toolbar_button,
         }
     }
 
@@ -1529,15 +1564,25 @@ impl SaveSlot {
                     .then(|| (ui.painter()).layout_no_wrap(name.clone(), font, t.colors.warning));
                 let sign = Icon::Warning.size();
                 let word = galley.as_ref().map_or(0.0, |g| t.spacing.xs + g.size().x);
-                let width = 2.0 * t.spacing.s + sign + word;
-                let (rect, response) = ui.allocate_exact_size(vec2(width, BUTTON), Sense::click());
+                let mut width = 2.0 * t.spacing.s + sign + word;
+                if folded {
+                    width = width.max(Self::least_folded(&ctx));
+                }
+                let (rect, response) =
+                    ui.allocate_exact_size(vec2(width, t.sizes.toolbar_button), Sense::click());
                 if ui.is_rect_visible(rect) {
                     let painter = ui.painter();
                     if response.hovered() || response.is_pointer_button_down_on() {
                         painter.rect_filled(rect, t.shape.radius, t.colors.hover);
                     }
+                    // Folded, the sign stands in the middle of its target.
+                    let left = if folded {
+                        rect.center().x - sign / 2.0
+                    } else {
+                        rect.left() + t.spacing.s
+                    };
                     let icon = Rect::from_min_size(
-                        pos2(rect.left() + t.spacing.s, rect.center().y - sign / 2.0),
+                        pos2(left, rect.center().y - sign / 2.0),
                         Vec2::splat(sign),
                     );
                     Icon::Warning.paint(painter, icon, t.colors.warning);
@@ -1660,14 +1705,15 @@ fn menu_button(
     keys: Option<&str>,
 ) -> (egui::Response, Option<MenuPress>) {
     let ctx = ui.ctx().clone();
+    let t = theme(&ctx);
     // Where the button goes, the next in its row, as the menu was hung from it.
     let room = ui.available_rect_before_wrap();
-    let centre = pos2(room.left() + style.width() / 2.0, room.center().y);
+    let centre = pos2(room.left() + style.width(&t) / 2.0, room.center().y);
     let open = popup::anchor(&ctx, Toolbar::menu_popup()).is_some_and(|a| a.contains(centre));
     let name = tr(&ctx, "toolbar-menu");
     let response = match style {
         MenuButtonStyle::Menu => {
-            let mut button = icon_button(Icon::Menu, &name, keys).size(BUTTON);
+            let mut button = icon_button(Icon::Menu, &name, keys).size(t.sizes.toolbar_button);
             if open {
                 button = button.toggled(true);
             }
@@ -1806,10 +1852,11 @@ pub fn caption_button(
 
 /// [`caption_button`] in Linux's style, drawing `glyph`.
 fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(LINUX_BUTTON), Sense::click());
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::splat(t.sizes.caption_button), Sense::click());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let (centre, radius) = (rect.center(), LINUX_BUTTON / 2.0);
+        let (centre, radius) = (rect.center(), t.sizes.caption_button / 2.0);
         // At rest a step quieter, as the Toolbar's own icons rest; on its circle, `text`.
         let mut colour = t.colors.text;
         if response.is_pointer_button_down_on() {
@@ -1834,17 +1881,18 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
 }
 
 /// A button with its word under its icon (decision 92, Labels), as the Tools panel's tab
-/// names are set: in the taller panel, 11 points below its top, the icon in
-/// `text_secondary` in a 22-point square, as the tabs' icons, so every word stands on one
-/// line, 4 points, then the word, centred, at the caption size, Regular, in `text`, and
-/// 11 points of the panel below it. Otherwise an
+/// names are set: `toolbar_item` high, centred in the taller panel, 9 points below its top
+/// (in Standard's sizes 11 below the panel's), the icon in `text_secondary` in a 22-point
+/// square, as the tabs' icons, so every word stands on one line, 4 points, then the word,
+/// centred, at the caption size, Regular, in `text`. Otherwise an
 /// icon button (decision 81): no plate, the icon `text_strong` under the pointer and
 /// `accent_text` held down, high contrast's `button_edge` round it under the pointer, the
 /// focus ring after a key.
 struct Labelled<'b> {
     button: &'b ToolbarButton,
     word: std::sync::Arc<egui::Galley>,
-    /// As wide as its word or its icon, the wider, with 8 points at each side.
+    /// As wide as its word or its icon, the wider, with 8 points at each side, and
+    /// `toolbar_button` at least.
     width: f32,
 }
 
@@ -1855,7 +1903,8 @@ impl<'b> Labelled<'b> {
         let text = button.word().to_owned();
         // Its colour given as it is drawn.
         let word = (ui.painter()).layout_no_wrap(text, font, egui::Color32::PLACEHOLDER);
-        let width = word.size().x.max(ACTION_ICON) + 2.0 * t.spacing.m;
+        let width =
+            (word.size().x.max(ACTION_ICON) + 2.0 * t.spacing.m).max(t.sizes.toolbar_button);
         Labelled {
             button,
             word,
@@ -1873,13 +1922,8 @@ impl<'b> Labelled<'b> {
         } else {
             Sense::hover()
         };
-        // The panel's height but for a margin above and below, so the focus ring shows.
         let at = ui.available_rect_before_wrap().left();
-        let edge = t.spacing.xxs;
-        let rect = Rect::from_x_y_ranges(
-            at..=at + self.width,
-            bar.top() + edge..=bar.bottom() - t.shape.separator_width - edge,
-        );
+        let rect = labelled_rect(&t, bar, at + self.width / 2.0, self.width);
         let response = ui.allocate_rect(rect, sense);
         if ui.is_rect_visible(rect) {
             let painter = &undimmed_painter(ui);
@@ -1893,10 +1937,7 @@ impl<'b> Labelled<'b> {
                     StrokeKind::Inside,
                 );
             }
-            let square = Rect::from_min_size(
-                pos2(rect.center().x - ACTION_ICON / 2.0, bar.top() + LABEL_TOP),
-                Vec2::splat(ACTION_ICON),
-            );
+            let square = label_square(&t, bar, rect.center().x);
             let icon =
                 Rect::from_center_size(square.center(), Vec2::splat(action_icon(button.icon)));
             // On, a toggle that is on: its filled icon, where it has one, in `text_strong`.
@@ -1947,8 +1988,9 @@ impl<'b> Labelled<'b> {
 /// and high contrast's `button_edge` round it under the pointer.
 fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> egui::Response {
     let t = theme(ui.ctx());
-    let width = MenuButtonStyle::Icon.width();
-    let (rect, response) = ui.allocate_exact_size(vec2(width, BUTTON), Sense::click());
+    let width = MenuButtonStyle::Icon.width(&t);
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(width, t.sizes.toolbar_button), Sense::click());
     if ui.is_rect_visible(rect) {
         let painter = &undimmed_painter(ui);
         let touch = Touch::of(ui.ctx(), &response, true, None);
@@ -1962,7 +2004,8 @@ fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> e
             );
         }
         let colour = colour(&t, touch, open);
-        let mut x = rect.left() + ICON_PADDING;
+        // Centred in a button wider than they are.
+        let mut x = rect.left() + (rect.width() - app_icon_width()) / 2.0 + ICON_PADDING;
         for (icon, gap) in [(Icon::AppIcon, CARET_GAP), (Icon::Caret, 0.0)] {
             let size = icon.size();
             let at = pos2(x, rect.center().y - size / 2.0);
@@ -1997,23 +2040,25 @@ mod tests {
 
     #[test]
     fn the_caption_area_is_as_wide_as_its_style() {
-        assert_eq!(CaptionStyle::Windows.width(), 138.0);
+        let t = crate::Theme::default();
+        assert_eq!(CaptionStyle::Windows.width(&t), 138.0);
         // Three 24-point buttons, 13 points apart, the last 12 from the end.
-        assert_eq!(CaptionStyle::Linux.width(), 110.0);
+        assert_eq!(CaptionStyle::Linux.width(&t), 110.0);
         for style in [CaptionStyle::Windows, CaptionStyle::Linux] {
             let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 44.0));
-            let [minimise, _, close] = style.buttons(bar);
-            assert_eq!(bar.right() - minimise.left(), style.width(), "{style:?}");
+            let [minimise, _, close] = style.buttons(bar, &t);
+            assert_eq!(bar.right() - minimise.left(), style.width(&t), "{style:?}");
             assert_eq!(bar.right() - close.right(), style.end_margin(), "{style:?}");
         }
     }
 
     #[test]
     fn linux_s_buttons_are_24_points_and_centred_at_both_heights() {
+        let t = crate::Theme::default();
         // The Toolbar with labels and without.
         for height in [62.0, 44.0] {
             let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, height));
-            let buttons = CaptionStyle::Linux.buttons(bar);
+            let buttons = CaptionStyle::Linux.buttons(bar, &t);
             for button in buttons {
                 assert_eq!(button.size(), vec2(24.0, 24.0), "{height}");
                 assert_eq!(button.center().y, height / 2.0, "{height}");
@@ -2022,12 +2067,31 @@ mod tests {
             assert_eq!(buttons[2].left() - buttons[1].right(), 13.0);
             assert_eq!(bar.right() - buttons[2].right(), 12.0);
             // Windows' fill the panel's height and meet one another.
-            let windows = CaptionStyle::Windows.buttons(bar);
+            let windows = CaptionStyle::Windows.buttons(bar, &t);
             for button in windows {
                 assert_eq!(button.size(), vec2(46.0, height), "{height}");
             }
             assert_eq!(windows[1].left(), windows[0].right());
             assert_eq!(windows[2].right(), bar.right());
         }
+    }
+
+    /// Touch mode's caption controls are 44 × 44 points at least (decision 94): Linux's
+    /// circles 44 across, Windows' cells 46 wide and the 64-point panel high.
+    #[test]
+    fn touch_mode_s_caption_buttons_are_44_points_at_least() {
+        let t = crate::Theme::default().in_mode(crate::Mode::Touch);
+        let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, t.sizes.toolbar_labelled));
+        for button in CaptionStyle::Linux.buttons(bar, &t) {
+            assert_eq!(button.size(), vec2(44.0, 44.0));
+            assert_eq!(button.center().y, bar.center().y);
+        }
+        for button in CaptionStyle::Windows.buttons(bar, &t) {
+            assert_eq!(button.size(), vec2(46.0, 64.0));
+        }
+        assert_eq!(
+            CaptionStyle::Linux.width(&t),
+            3.0 * 44.0 + 2.0 * 13.0 + 12.0
+        );
     }
 }

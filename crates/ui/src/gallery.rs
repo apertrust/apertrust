@@ -161,6 +161,14 @@ impl Gallery {
         toolbar_customising(ui, &t);
     }
 
+    /// Draws the Shell section alone, as the snapshot tests photograph it in Touch mode: the
+    /// Toolbar, as the title bar with the menu button's menu and the caption buttons, the
+    /// viewer bar and the Browser with its bar.
+    pub fn show_shell(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        shell(ui, &t, &mut self.demo);
+    }
+
     /// Draws the Cursor well section alone, as the snapshot tests photograph it.
     pub fn show_cursor_well(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());

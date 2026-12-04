@@ -333,7 +333,7 @@ impl<'a> ToolButton<'a> {
             egui::FontId::proportional(t.text.body),
             colour,
         );
-        let size = vec2(self.width_of(galley.size().x, &t), t.sizes.toolbar - 14.0);
+        let size = vec2(self.width_of(galley.size().x, &t), t.sizes.toolbar_button);
         let sense = if enabled {
             Sense::click()
         } else {

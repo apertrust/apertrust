@@ -15,13 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Touch mode (decision 94): the Interface setting, View › Touch Mode, the mode the
-//! components ask, and Import inside the main window in Touch mode (decision 114).
+//! components ask, the names always shown, and Import inside the main window in Touch mode
+//! (decision 114).
 
 use apertrust_ui::Mode;
 use apertrust_ui::components::ImportWindow;
 
 use super::*;
-use crate::settings::registry::INTERFACE_MODE;
+use crate::settings::registry::{INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES};
 use crate::testing::actions::registry;
 
 /// The mode as the frame left it: the shell's, the one the components ask, the one the
@@ -124,4 +125,141 @@ fn in_touch_mode_settings_draws_open_import_disabled_saying_why() {
         let said = label.accesskit_node().description();
         assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
     }
+}
+
+/// What the frame shows of the names: the Toolbar's height and a labelled button's, a
+/// tab's height, and what `toolbar.labels` and `tools_panel.tab_names` keep.
+fn names(harness: &Harness<'_, Bench>) -> (f32, f32, f32, [Option<toml::Value>; 2]) {
+    let import = harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .rect();
+    let tab = harness.get_by_role_and_label(Role::Tab, "Photos").rect();
+    let keeper = &harness.state().keeper;
+    let kept = [
+        keeper.value(&TOOLBAR_LABELS),
+        keeper.value(&TOOLS_PANEL_TAB_NAMES),
+    ];
+    (
+        toolbar(harness).height(),
+        import.height(),
+        tab.height(),
+        kept,
+    )
+}
+
+/// Decision 94: in Touch mode the Toolbar's labels and the tabs' names show with
+/// `toolbar.labels` and `tools_panel.tab_names` off, the Toolbar 64 points high, its
+/// labelled buttons 56; the settings keep what they say, and Standard hides the names
+/// again.
+#[test]
+fn touch_mode_shows_the_names_with_their_settings_off() {
+    let settings = Settings {
+        toolbar_labels: false,
+        tab_names: false,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    harness.run();
+    let off = [Some(false.into()), Some(false.into())];
+    assert_eq!(names(&harness), (44.0, 32.0, 32.0, off.clone()));
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    harness.run();
+    assert_eq!(names(&harness), (64.0, 56.0, 52.0, off.clone()));
+    let kept = harness.state().shell.to_settings(&harness.ctx);
+    assert!(!kept.toolbar_labels && !kept.tab_names);
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    harness.run();
+    assert_eq!(names(&harness), (44.0, 32.0, 32.0, off));
+}
+
+/// Decision 94: in Touch mode Settings draws Toolbar labels and Show tab names disabled,
+/// their tooltips saying Touch mode always shows the names; in Standard they can be changed.
+#[test]
+fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
+    let rows = [
+        (
+            "General",
+            "Toolbar labels",
+            "Touch mode always shows the Toolbar's labels.",
+        ),
+        (
+            "Editing",
+            "Show tab names",
+            "Touch mode always shows the tabs' names.",
+        ),
+    ];
+    for touch in [false, true] {
+        let host = FakeHost::on(OperatingSystem::Mac);
+        let mut harness = dialogged(host.clone());
+        if touch {
+            press_action(&mut harness, ActionId::TOUCH_MODE);
+        }
+        press_action(&mut harness, ActionId::SETTINGS);
+        let mut window = host.draw(OperatingSystem::Mac);
+        for (page, row, why) in rows {
+            window.get_by_role_and_label(Role::Tab, page).click();
+            window.run();
+            let switch = window.get_by_role_and_label(Role::Switch, row);
+            assert_eq!(switch.accesskit_node().is_disabled(), touch, "{row}");
+            let label = window.get_by_role_and_label(Role::Label, row);
+            let said = label.accesskit_node().description();
+            assert_eq!(said.as_deref() == Some(why), touch, "{said:?}");
+        }
+    }
+}
+
+/// Decision 94: in Touch mode Toolbar Labels rests, for its keys, and the toolbar menu's
+/// item and View › Panels' are drawn disabled saying why, and the tab bar's Show tab names is drawn disabled saying why, so
+/// neither setting changes from where the frame offers it.
+#[test]
+fn in_touch_mode_the_names_items_change_nothing() {
+    let mut harness = bench(OperatingSystem::Nix);
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    harness.run();
+    let on = [Some(true.into()), Some(true.into())];
+    let kept = |harness: &Harness<'_, Bench>| {
+        let keeper = &harness.state().keeper;
+        [
+            keeper.value(&TOOLBAR_LABELS),
+            keeper.value(&TOOLS_PANEL_TAB_NAMES),
+        ]
+    };
+    assert_eq!(kept(&harness), on);
+    // Its keys too, any it is given.
+    let state = harness.state().state(&harness.ctx);
+    let labels = registry()
+        .action(ActionId::TOOLBAR_LABELS)
+        .expect("declared");
+    assert!(!labels.enabled(&state));
+    // The toolbar menu's item, Shift+F10 on the menu button.
+    harness.state_mut().shell.caption_buttons = true;
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Menu").focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::F10);
+    harness.run();
+    let item = harness.get_by_label("Toolbar labels");
+    assert!(item.accesskit_node().is_disabled());
+    assert_eq!(
+        item.accesskit_node().description().as_deref(),
+        Some("Touch mode always shows the Toolbar's labels.")
+    );
+    item.click();
+    harness.run();
+    assert_eq!(kept(&harness), on);
+    harness.key_press(Key::Escape);
+    harness.run();
+    // The tab bar's ⋮.
+    harness.get_by_label("Tab options").click();
+    harness.run();
+    let item = harness.get_by_label("Show tab names");
+    assert!(item.accesskit_node().is_disabled());
+    assert_eq!(
+        item.accesskit_node().description().as_deref(),
+        Some("Touch mode always shows the tabs' names.")
+    );
+    item.click();
+    harness.run();
+    assert_eq!(kept(&harness), on);
+    assert!(harness.state().shell.to_settings(&harness.ctx).tab_names);
 }

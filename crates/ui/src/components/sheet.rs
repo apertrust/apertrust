@@ -1203,7 +1203,7 @@ fn select_menu_width(ui: &Ui, t: &Theme, words: &str) -> f32 {
 fn select_menu(ui: &mut Ui, t: &Theme, words: &str) -> egui::Response {
     let width = select_menu_width(ui, t, words);
     let (rect, response) =
-        ui.allocate_exact_size(vec2(width, t.sizes.toolbar - 14.0), Sense::click());
+        ui.allocate_exact_size(vec2(width, t.sizes.toolbar_button), Sense::click());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let touch = Touch::of(ui.ctx(), &response, true, None);

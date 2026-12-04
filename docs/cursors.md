@@ -98,7 +98,7 @@ The well stands where the workspace's list places `cursors` (built), and is draw
 | A chevron | 11 by 26 points, its 10-point chevron at its start, right against its face |
 | A group of one with no settings | One face 24 points wide, its icon centred, no chevron |
 | The well | Phase 2's Select, Pan and Pick, 101 points, 140 with Colour picker; Phase 4's seven groups, 257 |
-| In Touch mode | The well 52 points high, each face 44 × 44, the lists' items 44 high (planned, decision 94) |
+| In Touch mode | The well 52 points high, each face and chevron 44 × 44, their icons centred, the lists' items 44 high (built, decision 94; [gui.md](gui.md#touch-modes-sizes)) |
 
 **States** of a face and a chevron, with no plate in any state (decision 81):
 

@@ -17,7 +17,8 @@
 //! The interface's mode (decision 94, `docs/gui.md`, Touch mode): Standard for a pointer
 //! and a keyboard, Touch for a finger, one interface either way. The app sets the mode
 //! `interface.mode` gives, as it sets the theme ([`set_mode`]), and a component asks it
-//! ([`mode`]) for what Touch mode changes; none changes anything yet.
+//! ([`mode`]) for what Touch mode changes. Touch mode's sizes come with the theme
+//! ([`Theme::in_mode`](crate::Theme::in_mode)), so a component reads its tokens as ever.
 
 use apertrust_base::settings::Choice;
 use egui::Id;
@@ -60,11 +61,26 @@ impl Mode {
             Mode::Touch => Mode::Standard,
         }
     }
+
+    /// Whether names a setting shows or hides show, `shown` what it says: the Toolbar's
+    /// labels (`toolbar.labels`) and the Tools panel's tab names (`tools_panel.tab_names`).
+    /// The settings keep what they say.
+    pub fn names_shown(self, shown: bool) -> bool {
+        shown || self.names_always_shown()
+    }
+
+    /// Whether this mode shows those names whatever their settings say: Touch mode does,
+    /// since no hover brings their tooltips, so Settings draws their rows disabled in it.
+    pub fn names_always_shown(self) -> bool {
+        self == Mode::Touch
+    }
 }
 
-/// Makes `mode` the one every component asks, from the next frame.
+/// Makes `mode` the one every component asks, and the theme's sizes its own
+/// ([`Theme::in_mode`](crate::Theme::in_mode)), from the next frame.
 pub fn set_mode(ctx: &egui::Context, mode: Mode) {
     ctx.data_mut(|data| data.insert_temp(mode_id(), mode));
+    crate::theme::show(ctx);
 }
 
 /// The mode in use; Standard until [`set_mode`] is called.
@@ -97,6 +113,18 @@ mod tests {
         for (os, expected) in cases {
             assert_eq!(Mode::default_on(os), expected, "{os:?}");
         }
+    }
+
+    /// Touch mode shows the Toolbar's labels and the tabs' names whatever their settings
+    /// say; Standard as they say.
+    #[test]
+    fn touch_mode_always_shows_names() {
+        assert!(Mode::Touch.names_always_shown());
+        assert!(!Mode::Standard.names_always_shown());
+        assert!(Mode::Touch.names_shown(false));
+        assert!(Mode::Touch.names_shown(true));
+        assert!(!Mode::Standard.names_shown(false));
+        assert!(Mode::Standard.names_shown(true));
     }
 
     /// The context holds the mode set, Standard before any.

@@ -389,8 +389,6 @@ const STROKE: f32 = 1.5;
 /// (turns a second).
 const SWEEP: f32 = 1.6;
 const TURNS: f64 = 0.9;
-/// The spinner's side, as the Toolbar's other buttons.
-const BUTTON: f32 = 30.0;
 /// The tile a row's icon sits on, at its start.
 const TILE: f32 = 28.0;
 /// A row's bar: its height, fully rounded.
@@ -485,7 +483,9 @@ impl<'a> Jobs<'a> {
             return None;
         }
         let t = theme(&ctx);
-        let (rect, _) = ui.allocate_exact_size(vec2(BUTTON, BUTTON), Sense::hover());
+        // The Toolbar's buttons' side.
+        let side = t.sizes.toolbar_button;
+        let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
         let response = ui.interact(rect, spinner_id(ui), Sense::click());
         if ui.is_rect_visible(rect) {
             let painter = ui.painter();
