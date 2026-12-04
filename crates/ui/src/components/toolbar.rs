@@ -662,6 +662,13 @@ impl<'a> Toolbar<'a> {
         ctx.data(|d| d.get_temp(menu_anchor_id()))
     }
 
+    /// Where the jobs spinner stands as last drawn: its slot's rectangle, kept with or without
+    /// jobs, the guard's at the panel's end where the list leaves it out; None where the last
+    /// panel drew neither, or was customised: what the jobs window's card in Touch mode hangs under.
+    pub fn jobs_anchor(ctx: &egui::Context) -> Option<Rect> {
+        ctx.data(|d| d.get_temp(jobs_anchor_id()))
+    }
+
     /// The least width, in whole points, the panel last drawn needs for what never folds
     /// (decision 92): its parts, the cursors' well among them, », the caption buttons and
     /// the empty panel left to move the window by, at the scale and in the language it was
@@ -1093,6 +1100,8 @@ impl<'a> Toolbar<'a> {
         // Customised, the panel never folds: it draws every entry on one line that scrolls,
         // marking what the fold at rest would take at this width.
         if let Some(customising) = self.customising.take() {
+            // No spinner stands where it would at rest: nothing hangs from it.
+            ctx.data_mut(|d| d.remove::<Rect>(jobs_anchor_id()));
             let folded = self.dropped(fold, well.is_some());
             let more = self.arrange(fold, well.is_some()).last() == Some(&Drawn::More);
             let frame = edit::Frame {
@@ -1169,6 +1178,7 @@ impl<'a> Toolbar<'a> {
         let mut focusable: Vec<(Option<usize>, Id)> = Vec::new();
         let mut menu_rect = None;
         let mut well_rect = None;
+        let mut jobs_rect = None;
         let mut more_rect = None;
         let mut more_at = None;
         for (d, x, w) in placed {
@@ -1302,6 +1312,7 @@ impl<'a> Toolbar<'a> {
                     let Some(jobs) = self.jobs else {
                         continue;
                     };
+                    jobs_rect = Some(rect);
                     ui.scope_builder(right("jobs"), |ui| {
                         if let Some(spinner) = jobs.spinner(ui) {
                             if menu_asked(&ctx, &spinner) {
@@ -1335,10 +1346,12 @@ impl<'a> Toolbar<'a> {
         if let Some(jobs) = self.jobs.filter(|_| jobs_guard) {
             let save = guard_save(fold);
             let at = guards_end - save - if save > 0.0 { t.spacing.m } else { 0.0 };
+            let rect = room(at - t.sizes.toolbar_button, t.sizes.toolbar_button);
+            jobs_rect = Some(rect);
             ui.scope_builder(
                 UiBuilder::new()
                     .id_salt("jobs")
-                    .max_rect(room(at - t.sizes.toolbar_button, t.sizes.toolbar_button))
+                    .max_rect(rect)
                     .layout(Layout::right_to_left(Align::Center)),
                 |ui| {
                     if let Some(spinner) = jobs.spinner(ui)
@@ -1349,6 +1362,12 @@ impl<'a> Toolbar<'a> {
                 },
             );
         }
+        ctx.data_mut(|d| match jobs_rect {
+            Some(rect) => {
+                d.insert_temp(jobs_anchor_id(), rect);
+            }
+            None => d.remove::<Rect>(jobs_anchor_id()),
+        });
         if save_guard {
             let width = guard_save(fold);
             let save = ui.scope_builder(
@@ -1726,6 +1745,10 @@ enum MenuPress {
 
 fn menu_anchor_id() -> Id {
     Id::unique("apertrust-ui toolbar menu anchor")
+}
+
+fn jobs_anchor_id() -> Id {
+    Id::unique("apertrust-ui toolbar jobs anchor")
 }
 
 fn least_width_id() -> Id {

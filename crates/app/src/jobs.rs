@@ -23,15 +23,19 @@
 //!   (decision 72). It starts empty and holds only the jobs this run's events have named.
 //!   A failure's cause stays the job's code until a row is drawn, when Fluent turns it
 //!   into words in the language then.
+//! - **The spinner** opens the window or brings it to the front, and closes the card
+//!   ([`spinner`]).
 //! - **When the window opens itself** is [`Mirror::apply`]'s answer: only for a job added
 //!   to one of darktable's user queues, `UserForeground` or `UserExport`, whose `Added`
 //!   names a command this app sent. Every other job turns the spinner and shows in the
 //!   window, but never opens it.
 //! - **The window** ([`Window`]) is the content of a window of the dialog host, modeless and
-//!   beside the main window, whose rows `Jobs::window` draws, scrolling past five. Closing
-//!   it stops no job. Opened by itself, it closes itself about two seconds after the jobs
-//!   it opened for have ended well, unless one failed or was cancelled, or the person
-//!   touched it ([`Window::opened_for`]).
+//!   beside the main window, whose rows `Jobs::window` draws, scrolling past five; in Touch
+//!   mode, and on Android, a card inside the main window hung under the jobs spinner, modal
+//!   to nothing ([`Window::inside`]; decision 94). Closing it stops no job. Opened by
+//!   itself, it closes itself about two seconds after the jobs it opened for have ended
+//!   well, unless one failed or was cancelled, or the person touched it
+//!   ([`Window::opened_for`]).
 //! - **What its buttons do** is the app's: the ✕ sends `CancelJob`, Try again on a failed
 //!   row that offers it sends `RetryJob`, its job's row taking the failed one's place,
 //!   Dismiss and Clear Finished change the mirror, and Show in Finder reveals the job's
@@ -612,6 +616,23 @@ pub fn refresh(
     dialogs.set_jobs(jobs.to_vec());
 }
 
+/// The jobs spinner pressed: the jobs card inside the main window closes where it is open,
+/// as a second tap on a button closes what it hangs (decision 94); otherwise the window
+/// opens or comes to the front ([`Show::Front`]), as View › Jobs has it, with `jobs`, at
+/// `place` where it is a window of its own.
+pub fn spinner(
+    jobs: &[Job],
+    dialogs: &mut AppDialogs,
+    place: Option<Position>,
+    ctx: &egui::Context,
+) {
+    if dialogs.jobs_card_shown() {
+        dialogs.close_jobs_card();
+    } else {
+        refresh(jobs, Vec::new(), dialogs, Show::Front, place, ctx);
+    }
+}
+
 /// The window's width, in points, inside its margin.
 pub const WIDTH: f32 = 440.0;
 /// How long a window that opened itself waits, once the jobs it opened for have ended
@@ -629,6 +650,8 @@ pub struct Window {
     asked: Option<(u64, popup::Request)>,
     /// The job whose row's menu is open, which its choice acts on.
     menu: Option<u64>,
+    /// Whether it is a card inside the main window, where only its card is its own.
+    inside: bool,
 }
 
 /// What a window that opened itself waits for before it closes itself.
@@ -682,8 +705,8 @@ impl Dialog for Window {
         let mut outputs: Vec<Output> = self.rows(ui).map(Output::Jobs).into_iter().collect();
         outputs.extend(self.show_menu(ui.ctx()).map(Output::Jobs));
         let ctx = ui.ctx().clone();
-        let os = ctx.os();
-        let (now, touched, over) = ctx.input(|i| (i.time, touched(i, os), i.pointer.has_pointer()));
+        let (over, touched) = reach(ui, self.inside);
+        let now = ctx.input(|i| i.time);
         // A row's menu holds the close as the pointer does, asked for this frame, handed or
         // open, however it was asked for: a screen reader's ShowContextMenu touches nothing.
         let asked = |output: &Output| matches!(output, Output::Jobs(ActivityAction::Menu(_)));
@@ -722,11 +745,31 @@ fn menu_id() -> egui::Id {
 /// focus, by a click, a move by its title bar or bringing it to the front. Elsewhere it
 /// takes the focus as it opens, so having it says nothing.
 fn touched(input: &egui::InputState, os: OperatingSystem) -> bool {
-    let typed = input
-        .events
-        .iter()
-        .any(|event| matches!(event, egui::Event::Key { pressed: true, .. }));
-    input.pointer.any_pressed() || typed || (os == OperatingSystem::Mac && input.focused)
+    input.pointer.any_pressed() || typed(input) || (os == OperatingSystem::Mac && input.focused)
+}
+
+/// Whether a key was pressed in this frame.
+fn typed(input: &egui::InputState) -> bool {
+    (input.events.iter()).any(|event| matches!(event, egui::Event::Key { pressed: true, .. }))
+}
+
+/// Whether the pointer is over the window drawn in `ui`, and whether the person touched it
+/// in this frame: in its own window, anywhere in it ([`touched`]); a card inside the main
+/// window (`inside`), on its card alone, by a press on it or a key while the focus is in
+/// it, the rest of the main window being the person's to use as ever.
+fn reach(ui: &egui::Ui, inside: bool) -> (bool, bool) {
+    let ctx = ui.ctx();
+    if !inside {
+        let os = ctx.os();
+        return ctx.input(|i| (i.pointer.has_pointer(), touched(i, os)));
+    }
+    let card = ui.layer_id();
+    let over = (ctx.pointer_hover_pos()).is_some_and(|at| ctx.layer_id_at(at) == Some(card));
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|id| {
+        ctx.viewport(|v| (v.this_pass.widgets.get(id)).is_some_and(|w| w.layer_id == card))
+    });
+    let touched = ctx.input(|i| (i.pointer.any_pressed() && over) || (typed(i) && focused));
+    (over, touched)
 }
 
 impl Window {
@@ -736,6 +779,17 @@ impl Window {
             closing: None,
             asked: None,
             menu: None,
+            inside: false,
+        }
+    }
+
+    /// The window as a card inside the main window (decision 94): the pointer over its card
+    /// alone holds its close, and only a press on it or a key while the focus is in it
+    /// touches it ([`reach`]).
+    pub fn inside(self) -> Window {
+        Window {
+            inside: true,
+            ..self
         }
     }
 

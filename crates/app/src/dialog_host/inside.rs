@@ -16,27 +16,33 @@
 
 //! The dialogs drawn inside the main window: in Touch mode, where every dialog opens there
 //! (decisions 94 and 114), and on Android, which gives an app one window (decision 122).
-//! Each is a card on a panel over the dimmed view below the Toolbar, as a task's inside the
-//! main window is (`task::Inside`): a scrim over the room below the Toolbar that takes the
-//! presses meant for what is under it, and over it the panel, on the dialog's colour with
-//! the popups' radius and shadow, holding the same content as in a window of its own
+//! Each modal card is on a panel over the dimmed view below the Toolbar, as a task's inside
+//! the main window is (`task::Inside`): a scrim over the room below the Toolbar that takes
+//! the presses meant for what is under it, and over it the panel, on the dialog's colour
+//! with the popups' radius and shadow, holding the same content as in a window of its own
 //! ([`super::draw`]) with the host's frame, its title and close, at its top on every
 //! platform, the Mac's too, since no window's title bar holds them. One of each at a time,
-//! as the host has them, all in one area, so a press on a scrim never brings a card under
-//! it to the top; a close takes effect at once, there being no sheet to slide away. Only
-//! the card on top takes the keys, so Escape closes an alert and leaves the dialog under it.
+//! as the host has them, the modal ones all in one area, so a press on a scrim never brings
+//! a card under it to the top; a close takes effect at once, there being no sheet to slide
+//! away. Only the modal card on top takes the keys, so Escape closes an alert and leaves
+//! the dialog under it.
 //!
-//! Every card is modal, Settings' on the Mac among them, the main window's actions held as
-//! under a task inside it, its Toolbar at rest; but Android's jobs card keeps its window's
-//! modeless form, modal to nothing, so Android's shortcuts are not held while it shows. Tab
-//! and Shift+Tab stay among the top card's stops ([`Inside::keep_tab`]), and the top card
-//! has the focus, only while the main window has the system's, so Close Window closes it,
-//! or another window of the host with the focus. A dialog the person resizes, the log window, takes the room less the
-//! margin a task's panel has; any other its content's size, measured as it is drawn,
-//! centred, a dialog larger than the room scrolling inside its card. No place or size is
-//! kept. In Touch mode on the desktop only the dialogs and the log window are drawn here; on
-//! Android the jobs window and the alerts are too, and a dialog opening closes the jobs and
-//! log cards first, so that it is the card on top and takes the keys.
+//! Every card but the jobs card is modal, Settings' on the Mac among them, the main window's actions held as
+//! under a task inside it, its Toolbar at rest. Tab and Shift+Tab stay among the top card's
+//! stops ([`Inside::keep_tab`]), and the modal card on top has the focus, only while the
+//! main window has the system's, so Close Window closes it, or another window of the host
+//! with the focus. A dialog the
+//! person resizes, the log window, takes the room less the margin a task's panel has; any
+//! other its content's size, measured as it is drawn, centred, a dialog larger than the
+//! room scrolling inside its card. No place or size is kept. A dialog opening closes the
+//! log card first, so that it is the card on top and takes the keys.
+//!
+//! **The jobs window's card** is modal to nothing (decision 94): with no scrim, in an area
+//! of its own hung under the Toolbar's jobs spinner ([`hung`]), over the modal cards but an
+//! alert, so the photo and the tools stay in use while it is open, the focus left to
+//! whatever has it, and given back to what last had it off the card where the card goes
+//! with the focus in it. Tab and F6 reach it as the main window's own ([`jobs_layer`]).
+//! It is drawn here in Touch mode and on Android, as are the alerts on Android.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -57,21 +63,30 @@ use crate::log_window;
 use crate::settings::Position;
 use crate::task;
 
-/// The cards, the last drawn on top: the dialog, the jobs window, the log window, an alert.
+/// The cards' slots: the dialog, the jobs window, the log window, an alert. The modal ones
+/// are drawn in that order, the last on top, and the jobs card after them, on top of all
+/// but an alert.
 const SLOTS: usize = 4;
 const DIALOG: usize = 0;
 const JOBS: usize = 1;
 const LOG: usize = 2;
 const ALERT: usize = 3;
+/// The modal cards, in one area over their scrims, the last on top: all but the jobs card.
+const MODAL: [usize; 3] = [DIALOG, LOG, ALERT];
 
 /// A dialog drawn inside the main window.
 struct Open {
     dialog: Box<dyn Dialog>,
-    /// What had the focus in the main window as it was asked for, which takes it back.
+    /// What had the focus in the main window as it was asked for, which takes it back; for
+    /// the jobs card, what last had it off the card, which takes it back if the card goes
+    /// with the focus in it.
     opener: Option<egui::Id>,
     /// Its card's size as the last frame drew it, which this one is centred by; none
     /// before its first frame, which measures it unseen.
     size: Option<egui::Vec2>,
+    /// The jobs card's panel as the last frame drew it, F6's region for it; none for a
+    /// modal card.
+    panel: Option<egui::Rect>,
 }
 
 /// The dialogs drawn inside the main window, as [`Dialogs`] has the host's.
@@ -90,8 +105,10 @@ impl Inside {
     fn put(&mut self, slot: usize, mut dialog: Box<dyn Dialog>, main: &egui::Context) {
         dialog.wake_with(Waker::from(Arc::new(Repaint(main.clone()))));
         // What had the focus behind lets go of it, so the card's own first focus, or Tab's
-        // first stop in it, follows.
-        let opener = main.memory(|m| m.focused());
+        // first stop in it, follows; the jobs card, modal to nothing, leaves it where it is.
+        let opener = (slot != JOBS)
+            .then(|| main.memory(|m| m.focused()))
+            .flatten();
         if let Some(opener) = opener {
             main.memory_mut(|m| m.surrender_focus(opener));
         }
@@ -100,18 +117,22 @@ impl Inside {
             dialog,
             opener,
             size: None,
+            panel: None,
         });
         self.main = Some(main.clone());
         main.request_repaint();
     }
 
-    /// The card in `slot` goes, its dialog told, the focus given back after a dialog.
+    /// The card in `slot` goes, its dialog told, the focus given back after a dialog, and
+    /// after the jobs card if the focus was in it.
     fn gone(&mut self, slot: usize) {
         let Some(mut open) = self.open[slot].take() else {
             return;
         };
         open.dialog.closing();
-        if slot != ALERT {
+        let in_card = |main: &egui::Context| on_card(main, main.memory(|m| m.focused()));
+        let jobs = slot == JOBS && self.main.as_ref().is_some_and(in_card);
+        if slot == DIALOG || slot == LOG || jobs {
             self.closed = Some(Closed {
                 opener: open.opener,
             });
@@ -121,25 +142,40 @@ impl Inside {
         }
     }
 
-    /// The card drawn on top, if any is open.
-    fn top(&self) -> Option<usize> {
-        (0..SLOTS).rev().find(|slot| self.open[*slot].is_some())
-    }
-
-    /// The card in `slot`, if open: modal, whatever its window's form would be, but the
-    /// jobs window's, modeless as in its window; with the focus if it is the card on top
-    /// and the main window has the system's, so Close Window closes it, not a card under
-    /// it, and a window of the host's with the focus, the jobs window's, is the one it
-    /// closes.
+    /// The card in `slot`, if open: modal, whatever its window's form would be, with the
+    /// focus if it is the modal card on top and the main window has the system's, so Close
+    /// Window closes it, not a card under it, and a window of the host's with the focus,
+    /// the jobs window's, is the one it closes; but the jobs card modeless and never with
+    /// the focus, the main window staying the person's to use.
     fn shown(&self, slot: usize) -> Option<Shown> {
         let main = (self.main.as_ref()).is_none_or(|main| main.input(|i| i.focused));
         let focused = main && self.top() == Some(slot);
-        let form = if slot == JOBS {
-            Form::Modeless
+        let shown = if slot == JOBS {
+            Shown {
+                form: Form::Modeless,
+                focused: false,
+            }
         } else {
-            Form::Modal
+            Shown {
+                form: Form::Modal,
+                focused,
+            }
         };
-        self.open[slot].as_ref().map(|_| Shown { form, focused })
+        self.open[slot].as_ref().map(|_| shown)
+    }
+
+    /// The jobs card's panel as the last frame drew it, if it is open: a region of the main
+    /// window's own for F6.
+    pub fn jobs_panel(&self) -> Option<egui::Rect> {
+        self.open[JOBS].as_ref().and_then(|open| open.panel)
+    }
+
+    /// The modal card on top, if one is open.
+    fn top(&self) -> Option<usize> {
+        MODAL
+            .into_iter()
+            .rev()
+            .find(|slot| self.open[*slot].is_some())
     }
 
     /// Keeps Tab and Shift+Tab among the stops of the card on top, as a sheet does, before
@@ -172,13 +208,59 @@ impl Inside {
     }
 
     /// Draws what is open over the main window, whose context is `main`, below its
-    /// Toolbar, `below`, once a frame, in one area of its own: each card over a scrim of
-    /// its own, the last on top, and does what the cards asked.
-    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect) {
-        let Some(top) = self.top() else {
-            return;
-        };
+    /// Toolbar, `below`, once a frame: the modal cards in one area of their own, each over
+    /// a scrim of its own, the last on top; the jobs card in another, hung under the jobs
+    /// spinner, `spinner`, where the Toolbar has one ([`hung`]), over the modal cards but an
+    /// alert. Then does what the cards asked.
+    pub fn draw(&mut self, main: &egui::Context, below: egui::Rect, spinner: Option<egui::Rect>) {
         let t = apertrust_ui::theme(main);
+        let mut drawn = Vec::new();
+        if let Some(top) = self.top() {
+            drawn = self.modal(main, below, top, &t);
+        }
+        if let Some(open) = self.open[JOBS].as_mut() {
+            let focused = main.memory(|m| m.focused());
+            if focused.is_some() && !on_card(main, focused) {
+                open.opener = focused;
+            }
+            let panel = hung(below, spinner, open.size, &t);
+            open.panel = Some(panel);
+            let card = egui::Area::new(jobs_area_id())
+                .order(egui::Order::Middle)
+                .fixed_pos(panel.min)
+                .interactable(true)
+                .show(main, |ui| {
+                    // As large as its panel, so what is under it takes none of its presses.
+                    ui.allocate_exact_size(panel.size(), egui::Sense::hover());
+                    card(ui, JOBS, open, below, panel, &t)
+                });
+            drawn.push((JOBS, card.inner));
+            // Over whatever the person last pressed, an alert alone over it.
+            let on_top = if self.open[ALERT].is_some() {
+                area_id()
+            } else {
+                jobs_area_id()
+            };
+            main.move_to_top(egui::LayerId::new(egui::Order::Middle, on_top));
+        }
+        for (slot, drawn) in drawn {
+            self.outputs.extend(drawn.outputs);
+            if drawn.close {
+                self.gone(slot);
+            }
+        }
+    }
+
+    /// Draws the modal cards in one area over the room below the Toolbar, `below`, each over
+    /// a scrim of its own, `top` the last, which alone takes the keys; returns what each
+    /// asked.
+    fn modal(
+        &mut self,
+        main: &egui::Context,
+        below: egui::Rect,
+        top: usize,
+        t: &Theme,
+    ) -> Vec<(usize, Drawn)> {
         let mut drawn = Vec::new();
         let cards = &mut self.open;
         egui::Area::new(area_id())
@@ -188,8 +270,8 @@ impl Inside {
             .show(main, |ui| {
                 // As large as the room, so nothing under it takes the pointer.
                 ui.allocate_exact_size(below.size(), egui::Sense::hover());
-                for (slot, open) in cards.iter_mut().enumerate() {
-                    let Some(open) = open else {
+                for slot in MODAL {
+                    let Some(open) = cards[slot].as_mut() else {
                         continue;
                     };
                     // Its scrim takes the presses meant for a card under it, and does
@@ -199,25 +281,22 @@ impl Inside {
                     let _ = ui.interact(below, card_id(slot), scrim);
                     // A card under another takes no key: its keys, Escape's close among
                     // them, are the top card's.
+                    let panel = panel(below, open.dialog.resize(), open.size);
                     let shown = if slot == top {
-                        card(ui, slot, open, below, &t)
+                        card(ui, slot, open, below, panel, t)
                     } else {
-                        without_keys(main, || card(ui, slot, open, below, &t))
+                        without_keys(main, || card(ui, slot, open, below, panel, t))
                     };
                     drawn.push((slot, shown));
                 }
             });
-        for (slot, drawn) in drawn {
-            self.outputs.extend(drawn.outputs);
-            if drawn.close {
-                self.gone(slot);
-            }
-        }
+        drawn
     }
 
     /// Runs `draw`, which draws what lies under the cards over the main window, `main`, a
-    /// task inside it: without the keys while a card is open, as a card under another, the
-    /// card on top taking them, Escape's close and Tab among them.
+    /// task inside it: without the keys while a modal card is open, as a card under another,
+    /// the modal card on top taking them, Escape's close and Tab among them; the jobs card,
+    /// modal to nothing, takes none from it.
     pub fn under<R>(&self, main: &egui::Context, draw: impl FnOnce() -> R) -> R {
         if self.top().is_some() {
             without_keys(main, draw)
@@ -230,8 +309,8 @@ impl Inside {
 impl Dialogs for Inside {
     fn open(&mut self, dialog: Box<dyn Dialog>, _: Option<Position>, main: &egui::Context) {
         if self.open[DIALOG].is_none() {
-            // The jobs and log cards would be drawn over it and keep its keys.
-            self.gone(JOBS);
+            // The log card would be drawn over it and keep its keys; the jobs card, modal
+            // to nothing, keeps none and stays.
             self.gone(LOG);
             self.put(DIALOG, dialog, main);
         }
@@ -289,7 +368,7 @@ impl Dialogs for Inside {
                     shown.again(window, focus);
                 }
             }
-            None => self.put(JOBS, Box::new(window), main),
+            None => self.put(JOBS, Box::new(window.inside()), main),
         }
     }
 
@@ -350,6 +429,27 @@ fn area_id() -> egui::Id {
     egui::Id::unique("dialogs inside the window")
 }
 
+/// The area the jobs card is drawn in.
+fn jobs_area_id() -> egui::Id {
+    egui::Id::unique("jobs card inside the window")
+}
+
+/// The jobs card's layer, which Tab and F6 reach as the main window's own, the card being
+/// modal to nothing (`actions::focus::window_layer`).
+pub fn jobs_layer() -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Middle, jobs_area_id())
+}
+
+/// Whether `focused` is one of the jobs card's widgets, as this frame or the last drew it.
+fn on_card(main: &egui::Context, focused: Option<egui::Id>) -> bool {
+    focused.is_some_and(|id| {
+        main.viewport(|v| {
+            let widget = (v.this_pass.widgets.get(id)).or_else(|| v.prev_pass.widgets.get(id));
+            widget.is_some_and(|w| w.layer_id == jobs_layer())
+        })
+    })
+}
+
 /// The scrim under the card in `slot`.
 fn card_id(slot: usize) -> egui::Id {
     egui::Id::unique("dialog inside the window").with(slot)
@@ -367,12 +467,40 @@ fn panel(below: egui::Rect, resize: Option<Resize>, size: Option<egui::Vec2>) ->
     egui::Rect::from_center_size(below.center(), size.unwrap_or_default().min(room.size()))
 }
 
-/// Draws `open`'s card in `ui`, the area over the room below the Toolbar, `below`, as the
-/// card in `slot`: on its [`panel`] with the popups' radius, never more than its margin,
-/// and shadow, a hairline round it, the dialog in it with the host's frame.
-fn card(ui: &mut egui::Ui, slot: usize, open: &mut Open, below: egui::Rect, t: &Theme) -> Drawn {
+/// The jobs card's panel over the room below the Toolbar, `below` (decision 94): its
+/// content's `size` as the last frame measured it, a hair under the Toolbar, its end on the
+/// jobs spinner's, `spinner`, as a pull-down hangs from its button, else on the room's,
+/// kept within the room less 24 points round it, past which it scrolls. Before its first
+/// frame, which measures it unseen, at the room's start, so it is measured with all of it.
+fn hung(
+    below: egui::Rect,
+    spinner: Option<egui::Rect>,
+    size: Option<egui::Vec2>,
+    t: &Theme,
+) -> egui::Rect {
+    let room = task::inset(below, egui::Vec2::ZERO);
+    let top = below.top() + t.spacing.xxs;
+    let Some(size) = size else {
+        return egui::Rect::from_min_size(egui::pos2(room.left(), top), egui::Vec2::ZERO);
+    };
+    let size = size.min(room.size());
+    let end = spinner.map_or(room.right(), |spinner| spinner.right());
+    let end = end.min(room.right()).max(room.left() + size.x);
+    egui::Rect::from_min_size(egui::pos2(end - size.x, top), size)
+}
+
+/// Draws `open`'s card in `ui`, an area over the room below the Toolbar, `below`, as the
+/// card in `slot`: on `panel` with the popups' radius, never more than its margin, and
+/// shadow, a hairline round it, the dialog in it with the host's frame.
+fn card(
+    ui: &mut egui::Ui,
+    slot: usize,
+    open: &mut Open,
+    below: egui::Rect,
+    panel: egui::Rect,
+    t: &Theme,
+) -> Drawn {
     let resizes = open.dialog.resize().is_some();
-    let panel = panel(below, open.dialog.resize(), open.size);
     let margin = ((below.size() - panel.size()) / 2.0).min_elem();
     let radius = t.shape.popup_radius.min(margin);
     let look = open.dialog.look(t);
