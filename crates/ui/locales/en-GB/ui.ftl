@@ -1250,6 +1250,13 @@ setting-locale-label = Language
 # "Reset to" these words.
 setting-locale-default = the system's language
 setting-scale-label = Interface size
+# The interface's mode (decision 94), Standard or Touch; its default is the platform's,
+# Touch on Android, which the changed mark's "Reset to" names.
+setting-interface-mode-label = Interface
+setting-interface-mode-help = Standard is for a mouse or a trackpad and a keyboard, Touch for a touch screen.
+setting-interface-mode-option-standard = Standard
+setting-interface-mode-option-touch = Touch
+setting-interface-mode-default = this platform's default
 setting-sliders-marker-label = Slider marker
 setting-sliders-marker-option-triangle = Triangle
 setting-sliders-marker-option-circle = Circle
@@ -1284,6 +1291,8 @@ setting-import-window-label = Open Import
 setting-import-window-help = In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. With nothing open, Import always opens in a separate window. In Touch mode, Import always opens inside the main window.
 setting-import-window-option-separate = In a separate window
 setting-import-window-option-inside = Inside the main window
+# Open Import's tooltip while it is disabled, in Touch mode (decision 94).
+setting-import-window-touch = Touch mode always opens Import inside the main window.
 setting-browser-square-thumbnails-label = Square thumbnails
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an
@@ -1581,6 +1590,9 @@ action-section-paste-settings = Paste Settings
 action-scale-up = Larger interface
 action-scale-down = Smaller interface
 action-scale-reset = Normal interface size
+# View › Touch Mode, checked while on: the Interface setting switched between Touch and
+# Standard.
+action-touch-mode = Touch mode
 # F6 moves the focus between the Toolbar, the viewer bar, the Tools panel and the Browser.
 action-next-region = Next pane
 action-previous-region = Previous pane

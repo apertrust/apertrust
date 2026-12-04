@@ -18,6 +18,7 @@
 //! Settings dialog changed: its theme, language, scale and the rest, shown in the main
 //! window at once.
 
+use apertrust_ui::Mode;
 use eframe::egui;
 
 use crate::settings::{self, Settings};
@@ -30,6 +31,7 @@ impl Shell {
             theme: self.theme,
             locale: self.kept_locale,
             scale: ctx.zoom_factor(),
+            mode: self.mode,
             marker: self.marker,
             menu_button: self.menu_button,
             system_title_bar: self.system_title_bar,
@@ -70,10 +72,10 @@ impl Shell {
     }
 
     /// Takes in what the Settings dialog's rows show of `settings` and shows it in the main
-    /// window, `ctx`'s: the theme, the language, the interface's size, the sliders' marker,
-    /// the menu button, the system's title bar, the tab names, what the wheel does over the
-    /// Tools panel, whether one processing tool is open at a time, square thumbnails and
-    /// whether Export asks before overwriting. The engine's settings are the session's at
+    /// window, `ctx`'s: the theme, the language, the interface's size and mode, the sliders'
+    /// marker, the menu button, the system's title bar, the tab names, what the wheel does
+    /// over the Tools panel, whether one processing tool is open at a time, square
+    /// thumbnails and whether Export asks before overwriting. The engine's settings are the session's at
     /// its next start, and nothing of the shell's.
     pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
         if settings.theme != self.theme {
@@ -93,6 +95,7 @@ impl Shell {
         if settings.scale != ctx.zoom_factor() {
             ctx.set_zoom_factor(settings.scale);
         }
+        self.set_mode(settings.mode, ctx);
         self.marker = settings.marker;
         apertrust_ui::components::set_marker(ctx, self.marker);
         self.menu_button = settings.menu_button;
@@ -126,5 +129,12 @@ impl Shell {
         self.import.card_connected = settings.card_connected;
         self.import.opens = settings.import_opens;
         ctx.request_repaint();
+    }
+
+    /// Makes `mode` the interface's, `interface.mode`, and the one the components of
+    /// `ctx`'s window ask (decision 94): as Settings or View › Touch Mode sets it.
+    pub(crate) fn set_mode(&mut self, mode: Mode, ctx: &egui::Context) {
+        self.mode = mode;
+        apertrust_ui::set_mode(ctx, mode);
     }
 }

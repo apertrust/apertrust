@@ -81,6 +81,7 @@ impl Action {
         match intent {
             Intent::FullScreen
             | Intent::ToolbarLabels
+            | Intent::TouchMode
             | Intent::ShowHiddenTools
             | Intent::Guides => Some(state.checked.contains(self.id)),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
@@ -1156,6 +1157,16 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: |s| s.scale != 1.0,
         emits: Emit::Intent(Intent::ScaleReset),
+    },
+    // A setting of the main window's, as Toolbar Labels, with no default keys (decision 94).
+    Action {
+        id: ActionId::TOUCH_MODE,
+        message: "action-touch-mode",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::TouchMode),
     },
     Action {
         id: ActionId::NEXT_REGION,

@@ -39,6 +39,7 @@ fn everything() -> Settings {
         theme: Builtin::HighContrast,
         locale: Some(Locale::Pl),
         scale: 1.3,
+        mode: Mode::Touch,
         marker: Marker::Triangle,
         menu_button: MenuButtonStyle::Menu,
         system_title_bar: true,
@@ -267,6 +268,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             theme: Builtin::Dark,
             locale: None,
             scale: 1.0,
+            // The platform's: Touch on Android, Standard where the tests run (decision 94).
+            mode: Mode::default_on(OperatingSystem::from_target_os()),
             marker: Marker::Square,
             menu_button: MenuButtonStyle::Icon,
             system_title_bar: false,
@@ -512,6 +515,9 @@ place = \"/Volumes/EOS_DIGITAL\"
 subfolder = \"$(IMPORT_NAME)\"
 window = \"inside\"
 window_size = [1100, 700]
+
+[interface]
+mode = \"touch\"
 
 [jobs_window]
 position = [1200, 160]
@@ -1290,6 +1296,22 @@ fn unrelated_dialog_changes_preserve_runtime_geometry_over_conf() {
     keeper.flush();
     assert!(!folder.text().contains("1.7"));
     assert!(!folder.text().contains("350"));
+}
+
+/// View › Touch Mode's choice outlives an unrelated dialog row when `--conf` set the mode.
+#[test]
+fn unrelated_dialog_changes_preserve_the_runtime_mode_over_conf() {
+    let folder = Folder::new("runtime-mode-conf");
+    let overrides = conf(&["interface.mode=touch"]).unwrap();
+    let (mut keeper, mut settings) = Keeper::open_with(folder.storage(), &overrides);
+    settings.mode = Mode::Standard;
+    let updated = keeper.apply(
+        &settings,
+        TOOLS_PANEL_TAB_NAMES.id(),
+        Some(&toml::Value::Boolean(false)),
+    );
+    assert_eq!(updated.mode, Mode::Standard);
+    assert_eq!(keeper.store.get(&INTERFACE_MODE), Mode::Touch);
 }
 
 /// Picker target and Lightness survive a restart; an old `area_mode` key, which went

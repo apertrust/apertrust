@@ -29,8 +29,8 @@
 //! its window goes, however it goes, when it sends what its content sends as it closes,
 //! Import's `CancelListing`.
 //!
-//! **Or inside the main window** (decision 114), where `import.window` says so
-//! ([`presentation`]): an [`Inside`], drawn by the app over the dimmed view below the
+//! **Or inside the main window** (decision 114), where `import.window` says so, and always
+//! in Touch mode ([`presentation`]): an [`Inside`], drawn by the app over the dimmed view below the
 //! Toolbar on a panel [`inset`] by a margin that gives way first, the sheet drawn as over the
 //! main window. It takes the same content, sender and hand-offs, and asks the same through
 //! [`asked`]; the app holds the main window as a modal dialog would while it is open.
@@ -43,6 +43,7 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::{Command, LibraryEvent};
+use apertrust_ui::Mode;
 use apertrust_ui::components::{ButtonOrder, ImportWindow, PanelEdgeAction};
 use eframe::egui;
 use eframe::egui::os::OperatingSystem;
@@ -326,15 +327,21 @@ pub enum Presentation {
 
 /// Where Import opens: in its window from the start window (`start`), which is smaller
 /// than what Import needs inside it and draws no task, whatever the setting; else inside
-/// the main window in Touch mode (`touch`) whatever the setting, else where
-/// `import.window`, `chosen`, says. Touch mode is not built yet, so `touch` is false.
-pub fn presentation(chosen: ImportWindow, touch: bool, start: bool) -> Presentation {
+/// the main window where `mode` says so ([`always_inside`]) whatever the setting, else
+/// where `import.window`, `chosen`, says.
+pub fn presentation(chosen: ImportWindow, mode: Mode, start: bool) -> Presentation {
     match chosen {
         _ if start => Presentation::Window,
-        _ if touch => Presentation::Inside,
+        _ if always_inside(mode) => Presentation::Inside,
         ImportWindow::Separate => Presentation::Window,
         ImportWindow::Inside => Presentation::Inside,
     }
+}
+
+/// Whether `mode` opens Import inside the main window whatever `import.window` says:
+/// Touch mode does (decisions 94 and 114), so Settings draws Open Import disabled in it.
+pub fn always_inside(mode: Mode) -> bool {
+    mode == Mode::Touch
 }
 
 /// The most margin round a task inside the main window, on each axis, in points.

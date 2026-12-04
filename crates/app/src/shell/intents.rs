@@ -198,6 +198,7 @@ impl Shell {
                 ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));
             }
             Intent::ScaleReset => ctx.set_zoom_factor(1.0),
+            Intent::TouchMode => self.set_mode(self.mode.toggled(), ctx),
             Intent::NextRegion | Intent::PreviousRegion => {
                 let forward = intent == Intent::NextRegion;
                 let focused = ctx.memory(|m| m.focused());

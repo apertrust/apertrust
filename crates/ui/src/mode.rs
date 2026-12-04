@@ -1,0 +1,112 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The interface's mode (decision 94, `docs/gui.md`, Touch mode): Standard for a pointer
+//! and a keyboard, Touch for a finger, one interface either way. The app sets the mode
+//! `interface.mode` gives, as it sets the theme ([`set_mode`]), and a component asks it
+//! ([`mode`]) for what Touch mode changes; none changes anything yet.
+
+use apertrust_base::settings::Choice;
+use egui::Id;
+use egui::os::OperatingSystem;
+
+/// The interface's two modes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Mode {
+    /// For a mouse or a trackpad and a keyboard.
+    #[default]
+    Standard,
+    /// For a finger on a touch screen.
+    Touch,
+}
+
+/// The Interface setting's options, `interface.mode` (decision 43).
+impl Choice for Mode {
+    const OPTIONS: &'static [(Mode, &'static str)] =
+        &[(Mode::Standard, "standard"), (Mode::Touch, "touch")];
+}
+
+impl Mode {
+    /// The mode on `os` until the user chooses one: Touch on Android, Standard on Windows,
+    /// macOS and Linux. It follows the platform alone, never the hardware.
+    pub fn default_on(os: OperatingSystem) -> Mode {
+        match os {
+            OperatingSystem::Android => Mode::Touch,
+            OperatingSystem::Unknown
+            | OperatingSystem::IOS
+            | OperatingSystem::Nix
+            | OperatingSystem::Mac
+            | OperatingSystem::Windows => Mode::Standard,
+        }
+    }
+
+    /// The other mode, as View › Touch Mode switches it.
+    pub fn toggled(self) -> Mode {
+        match self {
+            Mode::Standard => Mode::Touch,
+            Mode::Touch => Mode::Standard,
+        }
+    }
+}
+
+/// Makes `mode` the one every component asks, from the next frame.
+pub fn set_mode(ctx: &egui::Context, mode: Mode) {
+    ctx.data_mut(|data| data.insert_temp(mode_id(), mode));
+}
+
+/// The mode in use; Standard until [`set_mode`] is called.
+pub fn mode(ctx: &egui::Context) -> Mode {
+    ctx.data(|data| data.get_temp::<Mode>(mode_id()))
+        .unwrap_or_default()
+}
+
+fn mode_id() -> Id {
+    Id::unique("apertrust-ui mode")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Decision 94: Touch by default on Android, Standard on the desktops and anywhere
+    /// else.
+    #[test]
+    fn the_mode_until_one_is_chosen_is_touch_on_android_alone() {
+        use OperatingSystem::{Android, IOS, Mac, Nix, Unknown, Windows};
+        let cases = [
+            (Android, Mode::Touch),
+            (Windows, Mode::Standard),
+            (Mac, Mode::Standard),
+            (Nix, Mode::Standard),
+            (IOS, Mode::Standard),
+            (Unknown, Mode::Standard),
+        ];
+        for (os, expected) in cases {
+            assert_eq!(Mode::default_on(os), expected, "{os:?}");
+        }
+    }
+
+    /// The context holds the mode set, Standard before any.
+    #[test]
+    fn a_component_asks_the_mode_the_app_set() {
+        let ctx = egui::Context::default();
+        assert_eq!(mode(&ctx), Mode::Standard);
+        set_mode(&ctx, Mode::Touch);
+        assert_eq!(mode(&ctx), Mode::Touch);
+        set_mode(&ctx, mode(&ctx).toggled());
+        assert_eq!(mode(&ctx), Mode::Standard);
+    }
+}

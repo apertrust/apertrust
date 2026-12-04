@@ -18,7 +18,7 @@
 //! the shell holds of the zoom, the Toolbar's customise mode, the workspace's tabs and the
 //! dialogs it opens itself, beside what the app adds from the session's mirror.
 
-use apertrust_ui::{Background, theme};
+use apertrust_ui::{Background, Mode, theme};
 use eframe::egui;
 
 use crate::actions::{self, ActionId, Focus, State};
@@ -71,6 +71,7 @@ impl Shell {
                 (ActionId::TOOLBAR_LABELS, self.labels_shown()),
                 (ActionId::SHOW_HIDDEN_TOOLS, self.workspace.show_hidden),
                 (ActionId::GUIDES, self.guides),
+                (ActionId::TOUCH_MODE, self.mode == Mode::Touch),
             ]),
             view_only: false,
             // The app's, from the photo's history ([`App::shell_state`]).

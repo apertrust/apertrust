@@ -510,6 +510,8 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
         "Theme",
         "Language",
         "Interface size",
+        // The row after the group's title: Standard or Touch (decision 94).
+        "Interface",
         "Confirmations",
         "Ask before overwriting an exported file",
     ];
@@ -2302,4 +2304,22 @@ fn the_storage_page_in_the_dark_theme() {
     harness.event(Event::PointerGone);
     harness.run();
     harness.snapshot("settings-storage-dark");
+}
+
+/// Interface's Touch chosen shows in the dialog's own window at once, as a theme does
+/// (decision 94), and goes to the app as the setting's change.
+#[test]
+fn touch_chosen_sets_the_dialog_s_own_mode() {
+    let mut harness = dialog();
+    assert_eq!(
+        apertrust_ui::mode(&harness.ctx),
+        apertrust_ui::Mode::Standard
+    );
+    harness.get_by_label("Touch").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes.last(),
+        Some(&Change::Set("interface.mode", "touch".into()))
+    );
+    assert_eq!(apertrust_ui::mode(&harness.ctx), apertrust_ui::Mode::Touch);
 }

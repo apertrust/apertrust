@@ -537,6 +537,7 @@ pub static MENUS: [Menu; 8] = [
                 Entry::Submenu(&WORKSPACE),
                 Entry::Submenu(&PANELS),
                 Entry::Submenu(&INTERFACE_SIZE),
+                item(ActionId::TOUCH_MODE),
                 Entry::Submenu(&BACKGROUND),
             ],
             // The jobs window, here on every platform: the Mac's Window menu keeps the

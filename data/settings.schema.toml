@@ -97,6 +97,19 @@ applies = "at-once"
 page = "general"
 group = "interface"
 
+# The interface's mode (decision 94): Standard, for a pointer and a keyboard, or Touch, for
+# a finger. Computed from the platform alone, never the hardware: Touch on Android,
+# Standard elsewhere. View › Touch Mode switches it too.
+[interface.mode]
+owner = "app"
+kind = "choice"
+type = "apertrust_ui::Mode"
+default = "computed"
+applies = "at-once"
+page = "general"
+group = "interface"
+control = "segmented"
+
 # The marker on every slider's track and the curve's handles (decision 75): a shape of
 # its own, the user's, not a theme's.
 [sliders.marker]

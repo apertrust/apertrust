@@ -145,8 +145,11 @@ impl Keeper {
             (None, _) => tracing::warn!(target: "settings", "no setting {id}; not kept"),
         }
         let mut updated = Settings::read(&self.store);
-        // Zoom keys and the panel edge remain usable when --conf chose their initial
-        // geometry. An unrelated dialog row must not restore that initial value.
+        // Zoom keys, the panel edge and View › Touch Mode remain usable when --conf chose
+        // their initial value. An unrelated dialog row must not restore that value.
+        if self.store.overridden(&INTERFACE_MODE) {
+            updated.mode = settings.mode;
+        }
         if self.store.overridden(&SCALE) {
             updated.scale = settings.scale;
         }

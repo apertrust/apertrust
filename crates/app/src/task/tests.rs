@@ -231,19 +231,21 @@ fn a_task_window_is_a_resizable_modal_window_titled_by_its_heading() {
 #[test]
 fn where_import_opens_follows_the_setting_touch_mode_and_the_start_window() {
     use ImportWindow::{Inside, Separate};
-    // (chosen, touch, start, opens)
+    use apertrust_ui::Mode::{Standard, Touch};
+    // (chosen, mode, start, opens)
     let cases = [
-        (Separate, false, false, Presentation::Window),
-        (Inside, false, false, Presentation::Inside),
-        (Separate, true, false, Presentation::Inside),
-        (Inside, true, false, Presentation::Inside),
-        (Separate, false, true, Presentation::Window),
-        (Inside, false, true, Presentation::Window),
-        (Inside, true, true, Presentation::Window),
+        (Separate, Standard, false, Presentation::Window),
+        (Inside, Standard, false, Presentation::Inside),
+        (Separate, Touch, false, Presentation::Inside),
+        (Inside, Touch, false, Presentation::Inside),
+        (Separate, Standard, true, Presentation::Window),
+        (Inside, Standard, true, Presentation::Window),
+        (Separate, Touch, true, Presentation::Window),
+        (Inside, Touch, true, Presentation::Window),
     ];
-    for (chosen, touch, start, expected) in cases {
-        let opens = presentation(chosen, touch, start);
-        assert_eq!(opens, expected, "{chosen:?}, {touch}, {start}");
+    for (chosen, mode, start, expected) in cases {
+        let opens = presentation(chosen, mode, start);
+        assert_eq!(opens, expected, "{chosen:?}, {mode:?}, {start}");
     }
 }
 
