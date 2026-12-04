@@ -156,6 +156,10 @@ pub fn ciede2000(lab1: [f64; 3], lab2: [f64; 3]) -> f64 {
 pub struct Tolerance {
     pub mean: f64,
     pub max: f64,
+    /// How many pixels may exceed `max` and still pass: 0 but for geometry's pixels on
+    /// the photo's edge, which darktable's builds and the GPU's fusing of `fma` put on
+    /// either side of it (decision 127).
+    pub over_max: usize,
 }
 
 impl Tolerance {
@@ -163,6 +167,7 @@ impl Tolerance {
     pub const DARKTABLE: Self = Self {
         mean: 2.3 / 3.0,
         max: 2.3,
+        over_max: 0,
     };
 }
 
@@ -178,7 +183,7 @@ pub struct Stats {
 
 impl Stats {
     pub fn passes(&self, tolerance: Tolerance) -> bool {
-        self.mean <= tolerance.mean && self.max <= tolerance.max
+        self.mean <= tolerance.mean && self.over_max <= tolerance.over_max
     }
 }
 
@@ -319,5 +324,26 @@ mod tests {
         let (_, stats) = compare(&image, &image, Tolerance::DARKTABLE).unwrap();
         assert_eq!(stats.max, 0.0);
         assert!(stats.passes(Tolerance::DARKTABLE));
+    }
+
+    #[test]
+    fn a_tolerance_lets_its_allowance_of_pixels_over_its_max_pass() {
+        let grey = [0.4, 0.4, 0.4];
+        let expected = Image::new(5, 1, vec![grey; 5]).unwrap();
+        let off = |n: usize| {
+            let pixels = (0..5).map(|i| if i < n { [1.0, 0.0, 0.0] } else { grey });
+            Image::new(5, 1, pixels.collect()).unwrap()
+        };
+        let allowing = |over_max| Tolerance {
+            mean: f64::INFINITY,
+            over_max,
+            ..Tolerance::DARKTABLE
+        };
+        let (_, three) = compare(&expected, &off(3), allowing(3)).unwrap();
+        assert_eq!(three.over_max, 3);
+        assert!(three.passes(allowing(3)));
+        assert!(!three.passes(allowing(2)));
+        let (_, four) = compare(&expected, &off(4), allowing(3)).unwrap();
+        assert!(!four.passes(allowing(3)));
     }
 }

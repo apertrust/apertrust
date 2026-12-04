@@ -2376,7 +2376,7 @@ fn find(name: &str) -> Result<&'static Case> {
 
 fn summary(stats: &Stats, tolerance: Tolerance) -> String {
     format!(
-        "{}: ΔE2000 mean {:.4} (≤ {:.3}), p95 {:.4}, max {:.4} (≤ {:.3}), {} pixels over max",
+        "{}: ΔE2000 mean {:.4} (≤ {:.3}), p95 {:.4}, max {:.4} (≤ {:.3}), {} pixels over max{}",
         if stats.passes(tolerance) {
             "PASS"
         } else {
@@ -2387,7 +2387,11 @@ fn summary(stats: &Stats, tolerance: Tolerance) -> String {
         stats.p95,
         stats.max,
         tolerance.max,
-        stats.over_max
+        stats.over_max,
+        match tolerance.over_max {
+            0 => String::new(),
+            allowed => format!(" (≤ {allowed})"),
+        }
     )
 }
 

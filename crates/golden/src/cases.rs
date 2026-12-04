@@ -1088,6 +1088,7 @@ const fn colorin(name: &'static str, xmp: &'static str) -> Case {
 pub const TONEEQUAL: Tolerance = Tolerance {
     mean: 0.01,
     max: 0.05,
+    over_max: 0,
 };
 
 /// Orientation's tolerance: none. It moves whole pixels and computes nothing, and every
@@ -1096,6 +1097,7 @@ pub const TONEEQUAL: Tolerance = Tolerance {
 pub const FLIP: Tolerance = Tolerance {
     mean: 0.0,
     max: 0.0,
+    over_max: 0,
 };
 
 pub fn find(name: &str) -> Option<&'static Case> {
