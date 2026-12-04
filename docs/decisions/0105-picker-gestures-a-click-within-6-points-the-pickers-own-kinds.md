@@ -16,14 +16,14 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 
 ## Decision
 
-**A press on the photo is a click while the pointer stays within 6 points of where it went down, and a drag once it moves past them. The picker's declared kinds decide what a click and a drag make. A picker that takes one kind keeps it everywhere: on the photo and in the session.** Planned, every part; [pickers.md](../pickers.md#on-the-photo) holds the tables.
+**A press on the photo is a click while the pointer stays within 6 points of where it went down, and a drag once it moves past them. The picker's declared kinds decide what a click and a drag make. A picker that takes one kind keeps it everywhere: on the photo and in the session.** Built but for a picker that takes both kinds, a point from a click and an area from a drag with no switch (105.5), and the Done button (rule 7), both planned; [pickers.md](../pickers.md#on-the-photo) holds the tables and [the plan](../pickers.md#the-plan).
 
 1. **The threshold** is 6 points on screen, egui's `max_click_dist`: a press that moves exactly 6 points is still a click, as egui counts a drag only past it.
    - It is measured by distance alone, however long the press is held, and never by egui's 0.8 s click time.
    - It applies to every picker from either door, to a corner's or a point's drag, and to the cursors' Click and Area gestures ([cursors.md](../cursors.md#on-the-photo)).
    - Until the press passes it, nothing follows the pointer: the click's area or point stays as the press sent it.
    - A press held still with a mouse or a trackpad never resets the area, and in Standard mode egui's long-press secondary click on a touch screen is no right-click either.
-   - In Touch mode a long press, a touch held still within the 6 points, is the secondary press ([0094](0094-one-interface-standard-and-touch-modes.md)): with a picker on it does what the right-click does, resetting the area (planned).
+   - In Touch mode a long press, a touch held still within the 6 points, is the secondary press ([0094](0094-one-interface-standard-and-touch-modes.md)): with a picker on it does what the right-click does, resetting the area (built).
 2. **The kinds decide what a gesture makes** (`PickerKind`):
    - **An area picker** (White balance, Exposure's two, Colour calibration, Colour balance RGB, AgX, RGB curve's create curve):
      - a click makes the click's area round the press (rule 3);
@@ -49,7 +49,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - `Switch` keeps its meaning for a picker that takes both kinds.
    - `Once` is unchanged: it reads one region once and moves no picker's kind.
 6. **A stray click on a picker that writes** replaces the area, and the area is redrawn by hand. Undo takes back the values only, as now, and turns the picker off as any change of its tool does ([0078](0078-undo-redo-and-the-edits-history.md)).
-7. **The viewer bar's words follow the kinds and the mode,** in British English, Touch mode's ([0094](0094-one-interface-standard-and-touch-modes.md), planned) each the Standard message's id with `-touch`:
+7. **The viewer bar's words follow the kinds and the mode,** in British English, Touch mode's ([0094](0094-one-interface-standard-and-touch-modes.md), built) each the Standard message's id with `-touch`:
 
    | Picker | Message | Standard | Touch mode |
    | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 - **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)'s gestures** are darktable's under these rules. `Switch` is for a picker that takes both kinds, and the app's press makes its click's area from the view rather than `Region::pressed`.
 - **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)'s Colour picker cursor** has no Ctrl-click switch. The cursors' Click and Area gestures share the threshold.
 - **The app** (`crates/app/src/pickers.rs`, `on_photo` and `pressed_on`):
-  - the threshold and the long-press rule, in Touch mode the long press resetting the area (planned, with Touch mode);
+  - the threshold and the long-press rule, in Touch mode the long press resetting the area (built with Touch mode);
   - the kinds' tables;
   - no `Switch` for a picker that takes one kind;
   - the click's area from the view;
