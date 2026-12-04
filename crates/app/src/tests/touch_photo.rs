@@ -16,7 +16,9 @@
 
 //! The photo under a finger in Touch mode, through the app's frame (decision 94;
 //! `docs/gui.md`, Touch mode's gestures; `docs/pickers.md`, On the photo): a picker's
-//! words on the viewer bar, and a long press with a picker on, which resets its area.
+//! words on the viewer bar, a long press with a picker on, which resets its area, a
+//! double-tap, the middle-click's zoom cycle with Select or Pan, and a swipe at Fit, which
+//! does nothing.
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
@@ -127,4 +129,125 @@ fn a_long_press_with_a_picker_on_resets_its_area_and_opens_no_menu() {
     );
     assert!(!menu_open(&harness, "Photo"));
     assert!(harness.query_by_role(Role::Menu).is_none());
+}
+
+/// A finger's double-tap at `at`: two taps, each down and up in frames of their own, close
+/// enough for egui's double-click, then half a second of frames, so the next taps count
+/// anew rather than as a third and a fourth (a zoom's position marks fading for longer).
+fn double_tap(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
+    for _ in 0..2 {
+        touch(harness, TouchPhase::Start, at);
+        touch(harness, TouchPhase::End, at);
+    }
+    harness.run_steps(30);
+}
+
+/// The bench in Touch mode with a live photo 6000 × 4000 pixels and its frame, at Fit.
+fn photo_live() -> Harness<'static, Bench> {
+    let mut harness = bench_in_mode(Mode::Touch);
+    harness.state().open_sized([6000, 4000]);
+    harness.state().frame_shown([6000, 4000]);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// A point on the photo at Fit, right of its middle.
+fn on_photo(harness: &Harness<'_, Bench>) -> egui::Pos2 {
+    let viewer = harness
+        .get_by_role_and_label(Role::Toolbar, "Viewer bar")
+        .rect();
+    egui::pos2(viewer.center().x + 100.0, viewer.bottom() + 250.0)
+}
+
+fn zoomed(harness: &Harness<'_, Bench>) -> zoom::Zoomed {
+    harness.state().shell.zoom.zoomed
+}
+
+/// A double-tap on the photo, with the Select cursor and with Pan, is the middle-click's
+/// cycle at the tap (decision 94; `docs/gui.md`, Zooming): from Fit to 100%, the tapped
+/// point drawn right of the middle, then 200%, then Fit.
+#[test]
+fn a_double_tap_with_select_or_pan_cycles_the_zoom_at_the_tap() {
+    for cursor in [cursors::Cursor::SELECT, cursors::Cursor::PAN] {
+        let mut harness = photo_live();
+        harness.state_mut().shell.cursors.mode.choose(cursor);
+        harness.run();
+        let at = on_photo(&harness);
+        double_tap(&mut harness, at);
+        let first = zoomed(&harness);
+        assert_eq!(first.scale, zoom::Scale::Factor(1.0), "{cursor:?}");
+        assert!(first.centre[0] > 0.5, "at the tap: {cursor:?} {first:?}");
+        double_tap(&mut harness, at);
+        assert_eq!(
+            zoomed(&harness).scale,
+            zoom::Scale::Factor(2.0),
+            "{cursor:?}"
+        );
+        double_tap(&mut harness, at);
+        assert_eq!(zoomed(&harness), zoom::Zoomed::FIT, "{cursor:?}");
+    }
+}
+
+/// A single tap zooms nothing, and in Standard a double-click zooms nothing either.
+#[test]
+fn a_tap_and_a_standard_double_click_zoom_nothing() {
+    let mut harness = photo_live();
+    let at = on_photo(&harness);
+    apertrust_ui::testing::tap(&mut harness, at);
+    assert_eq!(zoomed(&harness), zoom::Zoomed::FIT);
+    let mut harness = bench_in_mode(Mode::Standard);
+    harness.state().open_sized([6000, 4000]);
+    harness.state().frame_shown([6000, 4000]);
+    harness.run();
+    let at = on_photo(&harness);
+    double_tap(&mut harness, at);
+    assert_eq!(zoomed(&harness), zoom::Zoomed::FIT);
+}
+
+/// With a picker on, its cursor chosen, a double-tap is the picker's two taps, each its
+/// click's area, and zooms nothing (decision 104).
+#[test]
+fn a_double_tap_with_a_picker_on_is_the_picker_s_and_zooms_nothing() {
+    let mut harness = picking();
+    assert_eq!(harness.state().shell.cursors.mode.chosen(), SPOT);
+    let at = picker_area(&harness).center();
+    double_tap(&mut harness, at);
+    assert_eq!(zoomed(&harness), zoom::Zoomed::FIT);
+    let sent = picker_commands(&mut harness);
+    let areas = (sent.iter())
+        .filter(|command| matches!(command, PickerCommand::Area { .. }))
+        .count();
+    assert_eq!(areas, 4, "two taps, each pressed and let go: {sent:?}");
+}
+
+/// A swipe on the photo at Fit, with Select and with Pan, does nothing: no other photo,
+/// no pan, no zoom (decision 94).
+#[test]
+fn a_swipe_at_fit_changes_neither_the_photo_nor_the_view() {
+    for cursor in [cursors::Cursor::SELECT, cursors::Cursor::PAN] {
+        let mut harness = photo_live();
+        harness.state_mut().shell.cursors.mode.choose(cursor);
+        harness.run();
+        harness.state_mut().forget_sent();
+        let from = on_photo(&harness);
+        touch(&mut harness, TouchPhase::Start, from);
+        for step in 1..=6 {
+            let to = from - egui::vec2(60.0 * step as f32, 0.0);
+            touch(&mut harness, TouchPhase::Move, to);
+        }
+        touch(&mut harness, TouchPhase::End, from - egui::vec2(360.0, 0.0));
+        harness.run();
+        assert_eq!(zoomed(&harness), zoom::Zoomed::FIT, "{cursor:?}");
+        assert_eq!(
+            harness.state().mirror.photo.path(),
+            Some(Path::new(OPEN_PHOTO)),
+            "{cursor:?}"
+        );
+        let commands = harness.state_mut().take_commands();
+        assert!(
+            !(commands.iter()).any(|c| matches!(c, Command::Open(_) | Command::View(_))),
+            "{cursor:?}: {commands:?}"
+        );
+    }
 }

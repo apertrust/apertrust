@@ -28,7 +28,7 @@ use apertrust_tools::PickerKind;
 use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
-use apertrust_ui::{Translator, components, popup, theme, tr, translator};
+use apertrust_ui::{Mode, Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::actions::{ActionId, Bound, State};
@@ -320,9 +320,9 @@ impl App {
         // still takes the clicks there.
         let id = ui.scope_id().with("background");
         let background = ui.interact(slot, id, egui::Sense::click());
-        // Ctrl+scroll, a pinch and middle-click zoom about the pointer, and the keys zoom
-        // there while it is over the photo (`docs/gui.md`, Zooming). A zoom shows on the
-        // frame of its input, in the photo area it gives.
+        // Ctrl+scroll, a pinch, middle-click and Touch mode's double-tap zoom about the
+        // pointer, and the keys zoom there while it is over the photo (`docs/gui.md`,
+        // Zooming). A zoom shows on the frame of its input, in the photo area it gives.
         self.shell.zoom.pointed = None;
         let mut placed = placed;
         // Nothing under the customise mode's scrim or a task inside the main window, a touch
@@ -333,9 +333,17 @@ impl App {
             && self.shell.inside.is_none()
         {
             let before = self.shell.zoom.zoomed;
+            // A double-tap is the zoom's in Touch mode, but a picker's taps are its own.
+            let picker = self.mirror.pickers.active().is_some();
+            let taps = matches!(
+                self.shell.cursors.mode.press(picker),
+                cursors::Press::Select | cursors::Press::Pan
+            );
+            let double_taps = taps && apertrust_ui::mode(ui.ctx()) == Mode::Touch;
             let gesture = &mut self.shell.zoom.gesture;
             let now = Instant::now();
-            self.shell.zoom.zoomed = zoom_photo(ui, slot, area, before, room, gesture, now);
+            self.shell.zoom.zoomed =
+                zoom_photo(ui, slot, area, before, room, gesture, now, double_taps);
             if self.shell.zoom.zoomed != before {
                 let extent = Some(room.extent);
                 placed = place_photo(&block, bounds, ppp, &self.shell.zoom.zoomed, extent, None);
@@ -811,9 +819,14 @@ pub fn pan_photo(
 /// [`zoom::notch`] and a smooth scroll or a pinch through `gesture` at `now`, a touch
 /// screen's pinch where its centre is in the slot; and middle-click on the photo,
 /// darktable's cycle ([`zoom::middle_click`]), a colour picker on or not, since it takes
-/// the primary button alone. A click or a double-click zooms nothing, and while a popup is
-/// open the wheel is the popup's, the slider popup's among them. Returns the zoom after
-/// them in `room`.
+/// the primary button alone, and where `double_taps`, in Touch mode with the Select or Pan
+/// cursor, a double-tap, the same cycle at the tap (decision 94). Otherwise a click or a
+/// double-click zooms nothing, and while a popup is open the wheel is the popup's, the
+/// slider popup's among them. Returns the zoom after them in `room`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the photo's place, its zoom and the gestures that zoom it, each its own"
+)]
 pub fn zoom_photo(
     ui: &mut egui::Ui,
     slot: egui::Rect,
@@ -822,16 +835,22 @@ pub fn zoom_photo(
     room: &zoom::Room,
     gesture: &mut zoom::Gesture,
     now: Instant,
+    double_taps: bool,
 ) -> zoom::Zoomed {
     let (fit, _) = room.modes();
     let shown = room.place(&zoomed).shown as f32;
     let about = |at: egui::Pos2| (at - area.center()) * ui.pixels_per_point();
-    let middle = ui.input(|i| {
-        (i.pointer.button_clicked(egui::PointerButton::Middle))
+    // Where the finger lifts, which egui keeps as the pointer for the frame it is gone in.
+    let cycled = ui.input(|i| {
+        let middle = i.pointer.button_clicked(egui::PointerButton::Middle);
+        let tapped = double_taps
+            && i.pointer
+                .button_double_clicked(egui::PointerButton::Primary);
+        (middle || tapped)
             .then(|| i.pointer.interact_pos())
             .flatten()
     });
-    if let Some(at) = middle.filter(|at| area.contains(*at))
+    if let Some(at) = cycled.filter(|at| area.contains(*at))
         && ui.rect_contains_pointer(area)
     {
         gesture.end();

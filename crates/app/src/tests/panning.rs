@@ -69,7 +69,16 @@ fn panning(zoomed: zoom::Zoomed) -> Harness<'static, zoom::Zoomed> {
                     .unwrap_or_default();
                 let now = clock + elapsed;
                 let room = &ZOOM_ROOM;
-                *zoomed = zoom_photo(ui, PAN_SLOT, PAN_AREA, *zoomed, room, &mut gesture, now);
+                *zoomed = zoom_photo(
+                    ui,
+                    PAN_SLOT,
+                    PAN_AREA,
+                    *zoomed,
+                    room,
+                    &mut gesture,
+                    now,
+                    false,
+                );
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(kept("gesture"), gesture));
                 let builder = egui::UiBuilder::new().max_rect(PAN_ROW);
