@@ -20,7 +20,7 @@
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    Pattern, PipeKind, SonyCorrection,
+    Pattern, PipeKind, SonyCorrection, WarpInterpolator,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -85,6 +85,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
             lens_correction: raw.lens_correction.as_ref().map(lens_correction),
             highlight_preservation: raw.highlight_preservation,
             orientation: flip_bits(raw.orientation),
+            focal_length: raw.focal_length,
+            crop_factor: raw.crop_factor,
         }),
         // The planner's, from the plan's colorout (decision 26).
         output_profile: None,
@@ -92,6 +94,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         full_resolution: None,
         raw_histogram: None,
         output_region: None,
+        // The setting reaches the session and the CLI later (decision 123).
+        warp_interpolator: WarpInterpolator::default(),
     }
 }
 
@@ -296,6 +300,8 @@ mod tests {
             iso: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            focal_length: 0.0,
+            crop_factor: 0.0,
         }
     }
 

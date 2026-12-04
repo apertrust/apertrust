@@ -18,7 +18,8 @@
 //! `lens.rs` reads Fujifilm's FujiIFD: IFD0's Make, Model, Software, ImageDescription and
 //! resolution, and the Exif IFD's DigitalZoomRatio, Contrast, Saturation, Sharpness,
 //! ImageUniqueID, FocalLengthIn35mmFilm and what the crop factor is worked out from
-//! ([`crate::cropfactors`]).
+//! ([`crate::cropfactors`]), and a Canon maker note's FocalLength, the focal length where
+//! the EXIF records none.
 //!
 //! The IFDs are found where Exiv2 finds them: at the file's TIFF header for the formats
 //! built on TIFF (DNG, CR2, NEF, ARW, ORF, RW2, PEF, SRW, 3FR and the rest), with IFD0's
@@ -35,7 +36,7 @@ use rawler::tags::ExifTag;
 
 use crate::Resolution;
 use crate::cropfactors::{Dimensions, FocalPlane};
-use crate::highlight::{cr3_description, olympus_directory};
+use crate::highlight::{canon_maker_note, cr3_description, olympus_directory};
 use crate::lens::{exiv2_floats, raf_exif};
 
 /// IFD0's tags.
@@ -68,7 +69,9 @@ const SHARPNESS: u16 = 0xa40a;
 const IMAGE_UNIQUE_ID: u16 = 0xa420;
 /// Olympus's Equipment directory in its maker note, and its FocalPlaneDiagonal.
 const OLYMPUS_EQUIPMENT: u16 = 0x2010;
-const FOCAL_PLANE_DIAGONAL: u16 = 0x0205;
+const FOCAL_PLANE_DIAGONAL: u16 = 0x0103;
+/// Canon's FocalLength in its maker note, Exiv2's `Exif.Canon.FocalLength`.
+const CANON_FOCAL_LENGTH: u16 = 0x0002;
 
 /// The [`crate::Exif`] fields read here, by name, which [`crate::Exif::unread`] lists for a
 /// file whose IFDs cannot be reached.
@@ -106,13 +109,18 @@ pub(crate) struct Tags {
     pub focal_plane: Option<FocalPlane>,
     pub dimensions: Dimensions,
     pub olympus_diagonal: Option<(u32, u32)>,
+    /// A Canon maker note's FocalLength, in mm, as darktable reads it
+    /// ([`canon_focal_length`]).
+    pub canon_focal_length: Option<f32>,
 }
 
 /// The tags of the raw `source`, where its IFDs can be reached; `None` otherwise.
 pub(crate) fn read(source: &RawSource) -> Option<Tags> {
     if let Some(description) = cr3_description(source) {
         let root = description.cmt1.tiff.root_ifd();
-        return Some(of(root, Some(description.cmt2.tiff.root_ifd())));
+        let mut tags = of(root, Some(description.cmt2.tiff.root_ifd()));
+        tags.canon_focal_length = canon_focal_length(description.cmt3.tiff.root_ifd());
+        return Some(tags);
     }
     if let Some(root) = raf_exif(source) {
         return Some(of(&root, root.get_sub_ifd(ExifTag::ExifOffset)));
@@ -123,6 +131,16 @@ pub(crate) fn read(source: &RawSource) -> Option<Tags> {
     let exif = root.get_sub_ifd(ExifTag::ExifOffset);
     let mut tags = of(root, exif);
     tags.olympus_diagonal = exif.and_then(|exif| olympus_diagonal(&mut reader, exif));
+    // Exiv2 takes a maker note for Canon's by the make.
+    if tags
+        .make
+        .as_deref()
+        .is_some_and(|make| make.starts_with("Canon"))
+    {
+        tags.canon_focal_length = exif
+            .and_then(|exif| canon_note(&mut reader, exif))
+            .and_then(|note| canon_focal_length(&note));
+    }
     // A Panasonic raw's IFD0 holds few of them: Exiv2 takes the rest of IFD0's from the
     // EXIF of the JPEG it embeds.
     if let Some(jpeg) = panasonic_jpeg(source, root) {
@@ -216,6 +234,7 @@ pub(crate) fn of(root: &IFD, exif: Option<&IFD>) -> Tags {
             image: pair(root, IMAGE_WIDTH, IMAGE_LENGTH),
         },
         olympus_diagonal: None,
+        canon_focal_length: None,
     }
 }
 
@@ -238,6 +257,26 @@ fn number(value: Option<&Value>) -> Option<f32> {
 /// A tag's first value as a whole number of 16 bits.
 fn short(value: Option<&Value>) -> Option<u16> {
     value?.get_u16(0).ok().flatten()
+}
+
+/// The Canon maker note the Exif IFD `exif` holds.
+fn canon_note<R: Read + Seek>(reader: &mut R, exif: &IFD) -> Option<IFD> {
+    let Value::Undefined(data) = &exif.get_entry(ExifTag::MakerNotes)?.value else {
+        return None;
+    };
+    canon_maker_note(reader, exif, data)
+}
+
+/// The Canon maker note `note`'s FocalLength as darktable reads `Exif.Canon.FocalLength`
+/// (`exif.cc:1481-1490`): its second value where it has four, FocalType coming first
+/// (Exiv2's issue 1083), else its first.
+fn canon_focal_length(note: &IFD) -> Option<f32> {
+    let values = exiv2_floats(&note.get_entry(CANON_FOCAL_LENGTH)?.value)?;
+    if values.len() == 4 {
+        values.get(1).copied()
+    } else {
+        values.first().copied()
+    }
 }
 
 /// Olympus's FocalPlaneDiagonal from the maker note the Exif IFD `exif` holds, as a
@@ -398,6 +437,20 @@ mod tests {
         let preview = ifd(vec![(NEW_SUBFILE_TYPE, Value::Long(vec![1]))]);
         root.sub.insert(SUB_IFDS, vec![preview]);
         assert_eq!(of(&root, None).dimensions.sub_image, None);
+    }
+
+    /// darktable reads Exif.Canon.FocalLength at its second value where it has four.
+    #[test]
+    fn reads_a_canon_focal_length_of_four_values_at_its_second() {
+        let note = |value| ifd(vec![(CANON_FOCAL_LENGTH, value)]);
+        let four = note(Value::Short(vec![0, 28, 52635, 63988]));
+        assert_eq!(canon_focal_length(&four), Some(28.0));
+        let one = note(Value::Short(vec![50]));
+        assert_eq!(canon_focal_length(&one), Some(50.0));
+        let three = note(Value::Short(vec![1, 70, 0]));
+        assert_eq!(canon_focal_length(&three), Some(1.0));
+        assert_eq!(canon_focal_length(&note(Value::Short(Vec::new()))), None);
+        assert_eq!(canon_focal_length(&ifd(Vec::new())), None);
     }
 
     #[test]

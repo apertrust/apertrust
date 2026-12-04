@@ -128,6 +128,12 @@ pub struct RawImage {
     /// dynamic range, Nikon's HLG tone mode or Active D-Lighting, Olympus's gradation; 0
     /// where they record none darktable reads.
     pub highlight_preservation: f32,
+    /// The focal length the photo was taken at, in mm, as darktable reads it (its
+    /// `exif_focal_length`, [`Exif::focal_length`]); 0 where the file records none.
+    pub focal_length: f32,
+    /// The crop factor of the camera's sensor, as darktable works it out (its
+    /// `exif_crop`, [`Exif::crop_factor`]); 0 where it finds none.
+    pub crop_factor: f32,
 }
 
 /// The camera's names, meaning what darktable's do (decision 24).
@@ -645,6 +651,8 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         iso,
         lens_correction,
         highlight_preservation,
+        focal_length: (shooting.as_ref()).map_or(0.0, |exif| exif.focal_length.unwrap_or(0.0)),
+        crop_factor: (shooting.as_ref()).map_or(0.0, |exif| exif.crop_factor.unwrap_or(0.0)),
         // A dummy decode's buffer holds no values, only its room, which is let go.
         pixels: match raw.data {
             RawImageData::Integer(_) if dummy => Pixels::U16(Vec::new()),

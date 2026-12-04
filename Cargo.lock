@@ -341,6 +341,7 @@ version = "0.0.0"
 dependencies = [
  "apertrust-engine",
  "apertrust-plugin",
+ "libm",
  "pollster",
 ]
 
@@ -462,6 +463,15 @@ version = "0.0.0"
 dependencies = [
  "apertrust-color",
  "apertrust-plugin",
+]
+
+[[package]]
+name = "apertrust-op-ashift"
+version = "0.0.0"
+dependencies = [
+ "apertrust-color",
+ "apertrust-plugin",
+ "tracing",
 ]
 
 [[package]]

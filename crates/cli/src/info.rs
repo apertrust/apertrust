@@ -108,6 +108,7 @@ pub(crate) fn show_info(path: &Path) -> Result<()> {
         Some(ev) => println!("Exposure bias: {ev:+.2} EV"),
         None => println!("Exposure bias: none recorded"),
     }
+    print!("{}", lens_lines(raw.focal_length, raw.crop_factor));
     if let Some(limit) = raw.linear_response_limit {
         println!("Linear response limit: {limit}");
     }
@@ -131,6 +132,21 @@ pub(crate) fn show_info(path: &Path) -> Result<()> {
     println!("Values: {min} to {max}");
     println!("Read and decoded in {:.0} ms", decoded.as_secs_f64() * 1e3);
     Ok(())
+}
+
+/// The focal length in mm and the crop factor as darktable reads them, each 0 for none.
+fn lens_lines(focal_length: f32, crop_factor: f32) -> String {
+    let focal_length = if focal_length > 0.0 {
+        format!("{focal_length} mm")
+    } else {
+        "none recorded".to_owned()
+    };
+    let crop_factor = if crop_factor > 0.0 {
+        format!("{crop_factor:.2}")
+    } else {
+        "none".to_owned()
+    };
+    format!("Focal length: {focal_length}\nCrop factor: {crop_factor}\n")
 }
 
 fn cfa_letter(color: CfaColor) -> char {

@@ -220,6 +220,8 @@ mod tests {
             iso: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            focal_length: 0.0,
+            crop_factor: 0.0,
         }
     }
 

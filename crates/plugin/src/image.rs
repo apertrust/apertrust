@@ -238,6 +238,23 @@ pub struct ImageContext {
     /// start from (decision 25). The planner sets it per instance; `None` for every other
     /// instance, and outside a plan.
     pub output_region: Option<[u32; 4]>,
+    /// The warp interpolator setting's choice, darktable's "pixel interpolator (warp)",
+    /// which every operation that warps samples its input with and widens its input region
+    /// by (decision 123): one value for every warp of the plan. Bicubic, darktable's
+    /// default, until the session, the CLI and the golden harness set it.
+    pub warp_interpolator: WarpInterpolator,
+}
+
+/// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
+/// plain data here, `apertrust_color::interpolation::Interpolator` in a warp's setup.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WarpInterpolator {
+    Bilinear,
+    /// darktable's default.
+    #[default]
+    Bicubic,
+    Lanczos2,
+    Lanczos3,
 }
 
 impl ImageContext {
@@ -254,6 +271,7 @@ impl ImageContext {
             full_resolution: None,
             raw_histogram: None,
             output_region: None,
+            warp_interpolator: WarpInterpolator::Bicubic,
         }
     }
 
@@ -332,6 +350,14 @@ pub struct Camera {
     /// (`ORIENTATION_FLIP_X`) and 4 swapping the axes after them
     /// (`ORIENTATION_SWAP_XY`); 0 where the raw records none.
     pub orientation: u8,
+    /// The focal length the photo was taken at, in mm, as darktable's `exif_focal_length`
+    /// (`src/common/exif.cc`); 0 where the raw records none.
+    pub focal_length: f32,
+    /// The crop factor of the camera's sensor, as darktable's `exif_crop`, from the
+    /// 35 mm equivalent focal length, the focal plane's resolution, Olympus's sensor
+    /// diagonal or darktable's table by model (`src/common/exif.cc`); 0 where none is
+    /// found.
+    pub crop_factor: f32,
 }
 
 /// A lens's corrections as the raw records them: darktable's `dt_image_correction_data_t`

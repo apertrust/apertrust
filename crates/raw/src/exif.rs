@@ -46,7 +46,10 @@ pub struct Exif {
     pub exposure_time: Option<f32>,
     /// The f-number: FNumber, or 2^(ApertureValue / 2).
     pub aperture: Option<f32>,
-    /// FocalLength, in mm.
+    /// The focal length in mm, as darktable reads it with Exiv2's `focalLength`: the Exif
+    /// IFD's FocalLength, else IFD0's, else a Canon maker note's (`tags`).
+    /// Exiv2's later choices, Nikon's, Minolta's, Pentax's and Casio's maker-note tags, are
+    /// not read (`docs/ports/ashift.md`, Deliberate differences).
     pub focal_length: Option<f32>,
     /// SubjectDistance, in m; darktable prefers Nikon's, Olympus's, Canon's and Sony's
     /// maker notes, which rawler does not read.
@@ -351,6 +354,7 @@ pub(crate) fn read(metadata: &RawMetadata, tags: Option<&Tags>) -> Exif {
     read.sharpness = tags.sharpness;
     read.unique_image_id = tags.unique_image_id.clone().or(unique);
     read.focal_length_35mm = tags.focal_length_35mm;
+    read.focal_length = read.focal_length.or(tags.canon_focal_length);
     let crop = cropfactors::crop_factor(&Inputs {
         focal_length: read.focal_length.unwrap_or(0.0),
         focal_length_35mm: tags.focal_length_35mm.unwrap_or(0.0),
@@ -805,5 +809,29 @@ mod tests {
         assert_eq!(read.focal_length_35mm, Some(28.0));
         let none = super::read(&metadata(RawlerExif::default()), Some(&Tags::default()));
         assert_eq!(none.crop_factor, None);
+    }
+
+    /// Exiv2's `focalLength` takes the EXIF's FocalLength before a Canon maker note's, and
+    /// the crop factor is worked out from the one it takes.
+    #[test]
+    fn a_canon_maker_note_s_focal_length_comes_after_the_exif_s() {
+        let tags = Tags {
+            focal_length_35mm: Some(56.0),
+            canon_focal_length: Some(35.0),
+            ..Tags::default()
+        };
+        let canon = read(&metadata(RawlerExif::default()), Some(&tags));
+        assert_eq!(canon.focal_length, Some(35.0));
+        assert_eq!(canon.crop_factor, Some(1.6));
+        let exif = RawlerExif {
+            focal_length: Some(Rational { n: 28, d: 1 }),
+            ..RawlerExif::default()
+        };
+        let read = super::read(&metadata(exif), Some(&tags));
+        assert_eq!(read.focal_length, Some(28.0));
+        assert_eq!(read.crop_factor, Some(2.0));
+        // Nothing recorded: neither.
+        let none = super::read(&metadata(RawlerExif::default()), Some(&Tags::default()));
+        assert_eq!((none.focal_length, none.crop_factor), (None, None));
     }
 }

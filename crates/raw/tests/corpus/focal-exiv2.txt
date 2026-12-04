@@ -1,0 +1,316 @@
+# The EXIF tags darktable reads the focal length and crop factor from as a photo loads
+# (src/common/exif.cc:1481-1610), as Exiv2 0.28.9 shows them, for every raw in
+# files.sha256: one tag a line, file | group.tag | type and count | values as printed.
+# Made, for each file, with
+#   exiv2 -q -pv -K Exif.Image.Model -K Exif.PanasonicRaw.Model \
+#     -K Exif.Photo.FocalLength -K Exif.Image.FocalLength -K Exif.Canon.FocalLength \
+#     -K Exif.NikonLd2.FocalLength -K Exif.NikonLd3.FocalLength \
+#     -K Exif.MinoltaCsNew.FocalLength -K Exif.Pentax.FocalLength \
+#     -K Exif.PentaxDng.FocalLength -K Exif.Casio2.FocalLength \
+#     -K Exif.Photo.FocalLengthIn35mmFilm -K Exif.Photo.FocalPlaneXResolution \
+#     -K Exif.Photo.FocalPlaneYResolution -K Exif.Photo.FocalPlaneResolutionUnit \
+#     -K Exif.Photo.PixelXDimension -K Exif.Photo.PixelYDimension \
+#     -K Exif.SubImage1.NewSubfileType -K Exif.SubImage1.ImageWidth \
+#     -K Exif.SubImage1.ImageLength -K Exif.Image.ImageWidth -K Exif.Image.ImageLength \
+#     -K Exif.OlympusEq.FocalPlaneDiagonal -K Exif.Olympus.FocalPlaneDiagonal FILE
+# A raw whose values Apertrust cannot read is listed as file | unread | why.
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Image.ImageWidth | Long 1 | 256
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Image.ImageLength | Long 1 | 171
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Image.Model | Ascii 22 | Canon EOS 5D Mark III
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | SubImage1.ImageWidth | Long 1 | 5920
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | SubImage1.ImageLength | Long 1 | 3950
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Photo.FocalLength | Rational 1 | 70/1
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Photo.FocalPlaneXResolution | Rational 1 | 52428800/32768
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Photo.FocalPlaneYResolution | Rational 1 | 52428800/32768
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Image.ImageWidth | Long 1 | 256
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Image.ImageLength | Long 1 | 171
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Image.Model | Ascii 22 | Canon EOS 5D Mark III
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | SubImage1.ImageWidth | Long 1 | 5760
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | SubImage1.ImageLength | Long 1 | 3840
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Photo.FocalLength | Rational 1 | 70/1
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Photo.FocalPlaneXResolution | Rational 1 | 52428800/32768
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Photo.FocalPlaneYResolution | Rational 1 | 52428800/32768
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Apple/iPhone 12 Pro/IMG_1361.DNG | Image.ImageWidth | Long 1 | 4032
+Apple/iPhone 12 Pro/IMG_1361.DNG | Image.ImageLength | Long 1 | 3024
+Apple/iPhone 12 Pro/IMG_1361.DNG | Image.Model | Ascii 14 | iPhone 12 Pro
+Apple/iPhone 12 Pro/IMG_1361.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Apple/iPhone 12 Pro/IMG_1361.DNG | SubImage1.ImageWidth | Long 1 | 4032
+Apple/iPhone 12 Pro/IMG_1361.DNG | SubImage1.ImageLength | Long 1 | 3024
+Apple/iPhone 12 Pro/IMG_1361.DNG | Photo.FocalLength | Rational 1 | 21/5
+Apple/iPhone 12 Pro/IMG_1361.DNG | Photo.PixelXDimension | Long 1 | 4032
+Apple/iPhone 12 Pro/IMG_1361.DNG | Photo.PixelYDimension | Long 1 | 3024
+Apple/iPhone 12 Pro/IMG_1361.DNG | Photo.FocalLengthIn35mmFilm | Short 1 | 26
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Image.ImageWidth | Short 1 | 5616
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Image.ImageLength | Short 1 | 3744
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Image.Model | Ascii 21 | Canon EOS 5D Mark II
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.FocalLength | Rational 1 | 28/1
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Canon.FocalLength | Short 4 | 0 28 52635 63988
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.PixelXDimension | Short 1 | 3861
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.PixelYDimension | Short 1 | 2574
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.FocalPlaneXResolution | Rational 1 | 3861000/1459
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.FocalPlaneYResolution | Rational 1 | 2574000/958
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Image.ImageWidth | Short 1 | 6720
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Image.ImageLength | Short 1 | 4480
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Image.Model | Ascii 21 | Canon EOS 5D Mark IV
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.FocalLength | Rational 1 | 40/1
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Canon.FocalLength | Short 4 | 0 40 23531 14823
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.PixelXDimension | Short 1 | 6720
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.PixelYDimension | Short 1 | 4480
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.FocalPlaneXResolution | Rational 1 | 6720000/1175
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.FocalPlaneYResolution | Rational 1 | 4480000/782
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS 7D Mark II/capture000106.cr2 | Image.ImageWidth | Short 1 | 5472
+Canon/EOS 7D Mark II/capture000106.cr2 | Image.ImageLength | Short 1 | 3648
+Canon/EOS 7D Mark II/capture000106.cr2 | Image.Model | Ascii 21 | Canon EOS 7D Mark II
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.FocalLength | Rational 1 | 50/1
+Canon/EOS 7D Mark II/capture000106.cr2 | Canon.FocalLength | Short 4 | 0 50 2838 23076
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.PixelXDimension | Short 1 | 5472
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.PixelYDimension | Short 1 | 3648
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.FocalPlaneXResolution | Rational 1 | 5472000/899
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.FocalPlaneYResolution | Rational 1 | 3648000/599
+Canon/EOS 7D Mark II/capture000106.cr2 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Image.ImageWidth | Short 1 | 6960
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Image.ImageLength | Short 1 | 4640
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Image.Model | Ascii 14 | Canon EOS 90D
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.FocalLength | Rational 1 | 20/1
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.PixelXDimension | Short 1 | 6960
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.PixelYDimension | Short 1 | 4640
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.FocalPlaneXResolution | Rational 1 | 6960000/877
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.FocalPlaneYResolution | Rational 1 | 4640000/585
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Canon.FocalLength | Short 4 | 2 20 0 20641
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Image.ImageWidth | Short 1 | 6000
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Image.ImageLength | Short 1 | 4000
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Image.Model | Ascii 14 | Canon EOS M50
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalLength | Rational 1 | 18/1
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.PixelXDimension | Short 1 | 6000
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.PixelYDimension | Short 1 | 4000
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneXResolution | Rational 1 | 6000000/921
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneYResolution | Rational 1 | 4000000/594
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Canon.FocalLength | Short 4 | 0 18 25518 18461
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Image.ImageWidth | Short 1 | 8192
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Image.ImageLength | Short 1 | 5464
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Image.Model | Ascii 13 | Canon EOS R5
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalLength | Rational 1 | 50/1
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.PixelXDimension | Short 1 | 8192
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.PixelYDimension | Short 1 | 5464
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneXResolution | Rational 1 | 8192000/1419
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneYResolution | Rational 1 | 5464000/947
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Canon.FocalLength | Short 4 | 1 50 0 7837
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Image.ImageWidth | Short 1 | 6000
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Image.ImageLength | Short 1 | 4000
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Image.Model | Ascii 15 | Canon EOS R6m2
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.FocalLength | Rational 1 | 50/1
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.PixelXDimension | Short 1 | 6000
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.PixelYDimension | Short 1 | 4000
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.FocalPlaneXResolution | Rational 1 | 6000000/1417
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.FocalPlaneYResolution | Rational 1 | 4000000/945
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Photo.FocalPlaneResolutionUnit | Short 1 | 2
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Canon.FocalLength | Short 4 | 1 50 55022 13546
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Image.Model | Ascii 8 | GFX 50S
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.FocalLength | Rational 1 | 6300/100
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.PixelXDimension | Long 1 | 4000
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.PixelYDimension | Long 1 | 3000
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.FocalPlaneXResolution | Rational 1 | 914/1
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.FocalPlaneYResolution | Rational 1 | 914/1
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | Photo.FocalLengthIn35mmFilm | Short 1 | 50
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Image.Model | Ascii 5 | X-E4
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.FocalLength | Rational 1 | 2700/100
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.PixelXDimension | Long 1 | 4416
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.PixelYDimension | Long 1 | 2944
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.FocalPlaneXResolution | Rational 1 | 1882/1
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.FocalPlaneYResolution | Rational 1 | 1882/1
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | Photo.FocalLengthIn35mmFilm | Short 1 | 41
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Image.Model | Ascii 6 | X-H2S
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.FocalLength | Rational 1 | 2750/100
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.PixelXDimension | Long 1 | 4416
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.PixelYDimension | Long 1 | 2944
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.FocalPlaneXResolution | Rational 1 | 1882/1
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.FocalPlaneYResolution | Rational 1 | 1882/1
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Fujifilm/X-H2S/IMG-20221005-0665.raf | Photo.FocalLengthIn35mmFilm | Short 1 | 41
+Fujifilm/X-T5/DSCF0021.RAF | Image.Model | Ascii 5 | X-T5
+Fujifilm/X-T5/DSCF0021.RAF | Photo.FocalLength | Rational 1 | 1800/100
+Fujifilm/X-T5/DSCF0021.RAF | Photo.PixelXDimension | Long 1 | 4416
+Fujifilm/X-T5/DSCF0021.RAF | Photo.PixelYDimension | Long 1 | 2944
+Fujifilm/X-T5/DSCF0021.RAF | Photo.FocalPlaneXResolution | Rational 1 | 1879/1
+Fujifilm/X-T5/DSCF0021.RAF | Photo.FocalPlaneYResolution | Rational 1 | 1879/1
+Fujifilm/X-T5/DSCF0021.RAF | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+Fujifilm/X-T5/DSCF0021.RAF | Photo.FocalLengthIn35mmFilm | Short 1 | 27
+Fujifilm/X100VI/DSCF0074.RAF | Image.Model | Ascii 7 | X100VI
+Fujifilm/X100VI/DSCF0074.RAF | Photo.FocalLength | Rational 1 | 2300/100
+Fujifilm/X100VI/DSCF0074.RAF | Photo.PixelXDimension | Long 1 | 4416
+Fujifilm/X100VI/DSCF0074.RAF | Photo.PixelYDimension | Long 1 | 2944
+Fujifilm/X100VI/DSCF0074.RAF | Photo.FocalPlaneXResolution | Rational 1 | 1879/1
+Fujifilm/X100VI/DSCF0074.RAF | Photo.FocalPlaneYResolution | Rational 1 | 1879/1
+Fujifilm/X100VI/DSCF0074.RAF | Photo.FocalPlaneResolutionUnit | Short 1 | 3
+GoPro/HERO5 Black/GOPR0020.GPR | Image.ImageWidth | Long 1 | 4000
+GoPro/HERO5 Black/GOPR0020.GPR | Image.ImageLength | Long 1 | 3000
+GoPro/HERO5 Black/GOPR0020.GPR | Image.Model | Ascii 12 | HERO5 Black
+GoPro/HERO5 Black/GOPR0020.GPR | Photo.FocalLength | Rational 1 | 3/1
+GoPro/HERO5 Black/GOPR0020.GPR | Photo.FocalPlaneXResolution | Rational 1 | 72/1
+GoPro/HERO5 Black/GOPR0020.GPR | Photo.FocalPlaneYResolution | Rational 1 | 72/1
+GoPro/HERO5 Black/GOPR0020.GPR | Photo.FocalLengthIn35mmFilm | Short 1 | 15
+Google/Pixel 4a/PXL_20201121_100251397.dng | Image.ImageWidth | Long 1 | 672
+Google/Pixel 4a/PXL_20201121_100251397.dng | Image.ImageLength | Long 1 | 504
+Google/Pixel 4a/PXL_20201121_100251397.dng | Image.Model | Ascii 9 | Pixel 4a
+Google/Pixel 4a/PXL_20201121_100251397.dng | SubImage1.NewSubfileType | Long 1 | 0
+Google/Pixel 4a/PXL_20201121_100251397.dng | SubImage1.ImageWidth | Long 1 | 4032
+Google/Pixel 4a/PXL_20201121_100251397.dng | SubImage1.ImageLength | Long 1 | 3024
+Google/Pixel 4a/PXL_20201121_100251397.dng | Photo.FocalLength | Rational 1 | 438/100
+Google/Pixel 4a/PXL_20201121_100251397.dng | Photo.FocalLengthIn35mmFilm | Short 1 | 27
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | Image.ImageWidth | Short 1 | 1181
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | Image.ImageLength | Short 1 | 885
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | Image.Model | Ascii 20 | CFV-50c/Flash Sync
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | SubImage1.NewSubfileType | Long 1 | 0
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | SubImage1.ImageWidth | Short 1 | 8374
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | SubImage1.ImageLength | Short 1 | 6304
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | Photo.FocalLength | Rational 1 | 0/1
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Image.ImageWidth | Long 1 | 160
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Image.ImageLength | Long 1 | 120
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Image.Model | Ascii 28 | LEICA M MONOCHROM (Typ 246)
+Leica/M Monochrom (Typ 246)/M2462362.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Leica/M Monochrom (Typ 246)/M2462362.DNG | SubImage1.ImageWidth | Long 1 | 5984
+Leica/M Monochrom (Typ 246)/M2462362.DNG | SubImage1.ImageLength | Long 1 | 4000
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Photo.FocalLength | Rational 1 | 50/1
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Photo.PixelXDimension | Short 1 | 5984
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Photo.PixelYDimension | Short 1 | 4000
+Leica/Q2/L1000750.DNG | Image.ImageWidth | Long 1 | 720
+Leica/Q2/L1000750.DNG | Image.ImageLength | Long 1 | 480
+Leica/Q2/L1000750.DNG | Image.Model | Ascii 9 | LEICA Q2
+Leica/Q2/L1000750.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Leica/Q2/L1000750.DNG | SubImage1.ImageWidth | Long 1 | 8424
+Leica/Q2/L1000750.DNG | SubImage1.ImageLength | Long 1 | 5632
+Leica/Q2/L1000750.DNG | Photo.FocalLength | Rational 1 | 280/10
+Leica/Q2/L1000750.DNG | Photo.PixelXDimension | Short 1 | 8424
+Leica/Q2/L1000750.DNG | Photo.PixelYDimension | Short 1 | 5632
+Leica/Q2/L1000750.DNG | Photo.FocalLengthIn35mmFilm | Short 1 | 28
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Image.ImageWidth | Long 1 | 160
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Image.ImageLength | Long 1 | 120
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Image.Model | Ascii 12 | NIKON D5100
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Photo.FocalLength | Rational 1 | 180/10
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | NikonLd3.FocalLength | Byte 1 | 45
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Photo.FocalLengthIn35mmFilm | Short 1 | 27
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Image.ImageWidth | Long 1 | 160
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Image.ImageLength | Long 1 | 120
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Image.Model | Ascii 11 | NIKON D850
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Photo.FocalLength | Rational 1 | 350/10
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | NikonLd3.FocalLength | Byte 1 | 68
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Photo.FocalLengthIn35mmFilm | Short 1 | 35
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Image.ImageWidth | Long 1 | 160
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Image.ImageLength | Long 1 | 120
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Image.Model | Ascii 11 | NIKON D850
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Photo.FocalLength | Rational 1 | 350/10
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | NikonLd3.FocalLength | Byte 1 | 68
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Photo.FocalLengthIn35mmFilm | Short 1 | 35
+Nikon/Z 6/DSC_0750.NEF | Image.ImageWidth | Long 1 | 160
+Nikon/Z 6/DSC_0750.NEF | Image.ImageLength | Long 1 | 120
+Nikon/Z 6/DSC_0750.NEF | Image.Model | Ascii 10 | NIKON Z 6
+Nikon/Z 6/DSC_0750.NEF | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/Z 6/DSC_0750.NEF | Photo.FocalLength | Rational 1 | 520/10
+Nikon/Z 6/DSC_0750.NEF | Photo.FocalLengthIn35mmFilm | Short 1 | 52
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | Image.Model | Ascii 10 | NIKON Z 9
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | Photo.FocalLength | Rational 1 | 180/10
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | Photo.FocalLengthIn35mmFilm | Short 1 | 18
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | Image.Model | Ascii 10 | NIKON Z 9
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | SubImage1.NewSubfileType | Long 1 | 1
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | Photo.FocalLength | Rational 1 | 180/10
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | Photo.FocalLengthIn35mmFilm | Short 1 | 18
+OM System/OM-1 Mark II/20mp-12bit.orf | Image.ImageWidth | Long 1 | 5220
+OM System/OM-1 Mark II/20mp-12bit.orf | Image.ImageLength | Long 1 | 3912
+OM System/OM-1 Mark II/20mp-12bit.orf | Image.Model | Ascii 17 | OM-1MarkII
+OM System/OM-1 Mark II/20mp-12bit.orf | Photo.FocalLength | Rational 1 | 25/1
+OM System/OM-1 Mark II/20mp-12bit.orf | OlympusEq.FocalPlaneDiagonal | Rational 1 | 2160/100
+Olympus/E-M1MarkIII/_3160529.ORF | Image.ImageWidth | Long 1 | 10400
+Olympus/E-M1MarkIII/_3160529.ORF | Image.ImageLength | Long 1 | 7792
+Olympus/E-M1MarkIII/_3160529.ORF | Image.Model | Ascii 17 | E-M1MarkIII
+Olympus/E-M1MarkIII/_3160529.ORF | Photo.FocalLength | Rational 1 | 35/1
+Olympus/E-M1MarkIII/_3160529.ORF | OlympusEq.FocalPlaneDiagonal | Rational 1 | 2160/100
+Panasonic/DC-GH6/1-1.RW2 | PanasonicRaw.Model | Ascii 7 | DC-GH6
+Panasonic/DC-GH6/1-1.RW2 | Photo.FocalLength | Rational 1 | 200/10
+Panasonic/DC-GH6/1-1.RW2 | Photo.FocalLengthIn35mmFilm | Short 1 | 47
+Panasonic/DC-GH6/1-1.RW2 | Image.Model | Ascii 7 | DC-GH6
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | PanasonicRaw.Model | Ascii 8 | DC-S5M2
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | Photo.FocalLength | Rational 1 | 350/10
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | Photo.FocalLengthIn35mmFilm | Short 1 | 35
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | Image.Model | Ascii 8 | DC-S5M2
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | PanasonicRaw.Model | Ascii 8 | DC-S5M2
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | Photo.FocalLength | Rational 1 | 350/10
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | Photo.FocalLengthIn35mmFilm | Short 1 | 35
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | Image.Model | Ascii 8 | DC-S5M2
+Pentax/K-1 Mark II/_IMG2387.DNG | Image.ImageWidth | Long 1 | 160
+Pentax/K-1 Mark II/_IMG2387.DNG | Image.ImageLength | Long 1 | 120
+Pentax/K-1 Mark II/_IMG2387.DNG | Image.Model | Ascii 20 | PENTAX K-1 Mark II
+Pentax/K-1 Mark II/_IMG2387.DNG | SubImage1.NewSubfileType | Long 1 | 0
+Pentax/K-1 Mark II/_IMG2387.DNG | SubImage1.ImageWidth | Long 1 | 7392
+Pentax/K-1 Mark II/_IMG2387.DNG | SubImage1.ImageLength | Long 1 | 4950
+Pentax/K-1 Mark II/_IMG2387.DNG | Photo.FocalLength | Rational 1 | 7000/100
+Pentax/K-1 Mark II/_IMG2387.DNG | Photo.FocalLengthIn35mmFilm | Short 1 | 70
+Pentax/K-1 Mark II/_IMG2387.DNG | PentaxDng.FocalLength | Long 1 | 7000
+Pentax/K-3 Mark III/IMGP9854.PEF | Image.ImageWidth | Long 1 | 6304
+Pentax/K-3 Mark III/IMGP9854.PEF | Image.ImageLength | Long 1 | 4224
+Pentax/K-3 Mark III/IMGP9854.PEF | Image.Model | Ascii 33 | PENTAX K-3 Mark III
+Pentax/K-3 Mark III/IMGP9854.PEF | Photo.FocalLength | Rational 1 | 1800/100
+Pentax/K-3 Mark III/IMGP9854.PEF | Pentax.FocalLength | Long 1 | 1800
+Pentax/K-3 Mark III/IMGP9854.PEF | Photo.FocalLengthIn35mmFilm | Short 1 | 27
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Image.ImageWidth | Short 1 | 640
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Image.ImageLength | Short 1 | 480
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Image.Model | Ascii 10 | IQ3 100MP
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Photo.FocalLength | Rational 1 | 800/10
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Photo.PixelXDimension | Short 1 | 11608
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | Photo.PixelYDimension | Short 1 | 8708
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | Image.Model | Ascii 4 | NX1
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | Photo.FocalLength | Rational 1 | 35/1
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | Photo.PixelXDimension | Long 1 | 6480
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | Photo.PixelYDimension | Long 1 | 4320
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | Photo.FocalLengthIn35mmFilm | Short 1 | 53
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | SubImage1.NewSubfileType | Long 1 | 0
+Sony/ILCE-1/A1_full_compressed.ARW | Image.Model | Ascii 7 | ILCE-1
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.NewSubfileType | Long 1 | 0
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.ImageWidth | Short 1 | 8672
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.ImageLength | Short 1 | 5784
+Sony/ILCE-1/A1_full_compressed.ARW | Photo.FocalLength | Rational 1 | 1350/10
+Sony/ILCE-1/A1_full_compressed.ARW | Photo.PixelXDimension | Long 1 | 8640
+Sony/ILCE-1/A1_full_compressed.ARW | Photo.PixelYDimension | Long 1 | 5760
+Sony/ILCE-1/A1_full_compressed.ARW | Photo.FocalLengthIn35mmFilm | Short 1 | 135
+Sony/ILCE-6400/DSC00087.ARW | Image.Model | Ascii 10 | ILCE-6400
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.NewSubfileType | Long 1 | 0
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.ImageWidth | Short 1 | 6048
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.ImageLength | Short 1 | 4024
+Sony/ILCE-6400/DSC00087.ARW | Photo.FocalLength | Rational 1 | 1050/10
+Sony/ILCE-6400/DSC00087.ARW | Photo.PixelXDimension | Long 1 | 6000
+Sony/ILCE-6400/DSC00087.ARW | Photo.PixelYDimension | Long 1 | 4000
+Sony/ILCE-6400/DSC00087.ARW | Photo.FocalLengthIn35mmFilm | Short 1 | 157
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | Image.Model | Ascii 10 | ILCE-7RM5
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.NewSubfileType | Long 1 | 0
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.ImageWidth | Short 1 | 9728
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.ImageLength | Short 1 | 6656
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | Photo.FocalLength | Rational 1 | 500/10
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | Photo.PixelXDimension | Long 1 | 9504
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | Photo.PixelYDimension | Long 1 | 6336
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | Photo.FocalLengthIn35mmFilm | Short 1 | 50
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | Image.Model | Ascii 10 | ILCE-7RM5
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.NewSubfileType | Long 1 | 0
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.ImageWidth | Short 1 | 5120
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.ImageLength | Short 1 | 3584
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | Photo.FocalLength | Rational 1 | 500/10
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | Photo.PixelXDimension | Long 1 | 4752
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | Photo.PixelYDimension | Long 1 | 3168
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | Photo.FocalLengthIn35mmFilm | Short 1 | 50
+GoPro/HERO5 Black/GOPR0020.GPR | unread | rawler decodes no GPR, so the photo does not open; darktable reads 3 mm and a crop factor of 5
+Sigma/DP1 Merrill/SDIM0555.X3F | unread | rawler decodes no X3F, so the photo does not open; Exiv2 reads none of its tags, so darktable has neither
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR | unread | rawler decodes no CFV-50c, so the photo does not open; darktable reads a focal length of 0 and finds no crop factor
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | unread | rawler decodes no high-efficiency NEF, so the photo does not open; darktable reads 18 mm and a crop factor of 1
