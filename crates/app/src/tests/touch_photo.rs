@@ -17,8 +17,8 @@
 //! The photo under a finger in Touch mode, through the app's frame (decision 94;
 //! `docs/gui.md`, Touch mode's gestures; `docs/pickers.md`, On the photo): a picker's
 //! words on the viewer bar, a long press with a picker on, which resets its area, a
-//! double-tap, the middle-click's zoom cycle with Select or Pan, and a swipe at Fit, which
-//! does nothing.
+//! double-tap, the middle-click's zoom cycle with Select or Pan, a swipe at Fit, which
+//! does nothing, and two fingers, which zoom and pan with every cursor.
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
@@ -249,5 +249,104 @@ fn a_swipe_at_fit_changes_neither_the_photo_nor_the_view() {
             !(commands.iter()).any(|c| matches!(c, Command::Open(_) | Command::View(_))),
             "{cursor:?}: {commands:?}"
         );
+    }
+}
+
+/// Two fingers down at `apart` either side of `centre` across, the first moving the
+/// pointer as egui-winit has it, then moved to each of `to`, a centre and how far apart,
+/// each a frame, and lifted.
+fn two_fingers(
+    harness: &mut Harness<'_, Bench>,
+    centre: egui::Pos2,
+    apart: f32,
+    to: &[(egui::Pos2, f32)],
+) {
+    let finger = |id: u64, phase, pos| egui::Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(id),
+        phase,
+        pos,
+        force: None,
+    };
+    let fingers = |centre: egui::Pos2, apart: f32| {
+        let half = egui::vec2(apart / 2.0, 0.0);
+        (centre - half, centre + half)
+    };
+    let (first, second) = fingers(centre, apart);
+    let press = egui::Event::PointerButton {
+        pos: first,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    };
+    // Each frame's events together, as egui-winit hands them over.
+    let mut frame = |events: Vec<egui::Event>| {
+        harness.input_mut().events.extend(events);
+        harness.step();
+    };
+    frame(vec![
+        egui::Event::PointerMoved(first),
+        press,
+        finger(0, TouchPhase::Start, first),
+        finger(1, TouchPhase::Start, second),
+    ]);
+    frame(Vec::new());
+    let mut last = (first, second);
+    for &(centre, apart) in to {
+        last = fingers(centre, apart);
+        frame(vec![
+            egui::Event::PointerMoved(last.0),
+            finger(0, TouchPhase::Move, last.0),
+            finger(1, TouchPhase::Move, last.1),
+        ]);
+    }
+    frame(vec![
+        finger(1, TouchPhase::End, last.1),
+        finger(0, TouchPhase::End, last.0),
+        egui::Event::PointerButton {
+            pos: last.0,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        },
+        egui::Event::PointerGone,
+    ]);
+    harness.run_steps(4);
+}
+
+/// Two fingers zoom and pan the photo with every cursor, a picker's too, which stays on
+/// (decision 94): spread apart at 100% they zoom in about their centre, and moved together
+/// the photo follows them.
+#[test]
+fn two_fingers_zoom_and_pan_with_every_cursor() {
+    for cursor in [cursors::Cursor::SELECT, cursors::Cursor::PAN, SPOT] {
+        let mut harness = if cursor == SPOT {
+            picking()
+        } else {
+            let mut harness = photo_live();
+            harness.state_mut().shell.cursors.mode.choose(cursor);
+            harness
+        };
+        let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+        harness.state_mut().shell.zoom.zoomed = hundred;
+        harness.run_steps(4);
+        let at = on_photo(&harness);
+        two_fingers(&mut harness, at, 200.0, &[(at, 250.0), (at, 300.0)]);
+        let pinched = zoomed(&harness);
+        let zoom::Scale::Factor(scale) = pinched.scale else {
+            panic!("{cursor:?}: {pinched:?}");
+        };
+        assert!(scale > 1.0, "{cursor:?}: {pinched:?}");
+        let left = at - egui::vec2(150.0, 0.0);
+        two_fingers(&mut harness, at, 200.0, &[(left, 200.0)]);
+        let panned = zoomed(&harness);
+        assert_eq!(panned.scale, pinched.scale, "{cursor:?}");
+        assert!(
+            panned.centre[0] > pinched.centre[0],
+            "the photo follows the fingers left: {cursor:?} {pinched:?} {panned:?}"
+        );
+        if cursor == SPOT {
+            assert_eq!(harness.state().mirror.pickers.active(), Some(SPOT_PICKER));
+        }
     }
 }

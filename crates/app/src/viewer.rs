@@ -817,7 +817,8 @@ pub fn pan_photo(
 /// (`docs/gui.md`, Zooming), each keeping the photo's point under the pointer still:
 /// Ctrl+scroll (Cmd+scroll on the Mac) anywhere in the slot, a mouse wheel's notch by
 /// [`zoom::notch`] and a smooth scroll or a pinch through `gesture` at `now`, a touch
-/// screen's pinch where its centre is in the slot; and middle-click on the photo,
+/// screen's pinch where its centre is in the slot, its fingers' move panning the photo
+/// with them (decision 94); and middle-click on the photo,
 /// darktable's cycle ([`zoom::middle_click`]), a colour picker on or not, since it takes
 /// the primary button alone, and where `double_taps`, in Touch mode with the Select or Pan
 /// cursor, a double-tap, the same cycle at the tap (decision 94). Otherwise a click or a
@@ -865,6 +866,15 @@ pub fn zoom_photo(
     let wheel = PointerZoom::take(ui);
     let Some(at) = pinch.or_else(|| ui.input(|i| i.pointer.hover_pos())) else {
         return zoomed;
+    };
+    // Two fingers move a zoomed photo with them, whatever the cursor: first, so the zoom
+    // about their centre keeps the point between them under them.
+    let moved = ui.input(|i| i.multi_touch().map(|touch| touch.translation_delta));
+    let zoomed = match moved {
+        Some(moved) if moved != egui::Vec2::ZERO => {
+            zoomed.panned(moved * ui.pixels_per_point(), room)
+        }
+        _ => zoomed,
     };
     let mut value = shown;
     for up in wheel.notches {
