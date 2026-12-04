@@ -114,6 +114,7 @@ section-about-process = Przetwarzanie
 section-about-output = Wyjście
 section-about-row = { $label }: { $value }
 choice-option-later = Pojawi się w jednej z kolejnych wersji
+end-item-later = { $promise } Pojawi się w jednej z kolejnych wersji.
 choice-option-unavailable = Niedostępne dla tego zdjęcia
 
 ## Zwijana grupa w narzędziu, zwijana sekcja darktable

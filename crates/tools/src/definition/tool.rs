@@ -400,12 +400,17 @@ impl ProcessingDefinition {
 
     /// Every action of the tool with whether it is not ported, in the page's order: each
     /// action at its rows' ends, a menu button's own and then each of its menu's, which is
-    /// as ported as its button (decision 107).
+    /// as ported as its button, and each compute (decision 107).
     pub fn action_ids(&self) -> Vec<(&'static str, bool)> {
         let mut ids = Vec::new();
-        for end in self.action_ends() {
-            ids.push((end.id, end.unported));
-            ids.extend(end.menu.iter().map(|item| (*item, end.unported)));
+        for end in self.rows().flat_map(Row::end) {
+            if let Some(end) = end.action() {
+                ids.push((end.id, end.unported));
+                ids.extend(end.menu.iter().map(|item| (*item, end.unported)));
+            }
+            if let Some(end) = end.compute() {
+                ids.push((end.id, end.unported));
+            }
         }
         ids
     }
@@ -419,14 +424,19 @@ impl ProcessingDefinition {
     }
 
     /// The tool's actions that run, with whether each is not ported, in the page's order:
-    /// each action at its rows' ends with no menu, and each item of a menu in its button's
-    /// place, the button running nothing (decision 107).
+    /// each action at its rows' ends with no menu, each item of a menu in its button's
+    /// place, the button running nothing, and each compute (decision 107).
     pub fn own_actions(&self) -> Vec<(&'static str, bool)> {
         let mut ids = Vec::new();
-        for end in self.action_ends() {
-            match end.menu {
-                [] => ids.push((end.id, end.unported)),
-                items => ids.extend(items.iter().map(|item| (*item, end.unported))),
+        for end in self.rows().flat_map(Row::end) {
+            if let Some(end) = end.action() {
+                match end.menu {
+                    [] => ids.push((end.id, end.unported)),
+                    items => ids.extend(items.iter().map(|item| (*item, end.unported))),
+                }
+            }
+            if let Some(end) = end.compute() {
+                ids.push((end.id, end.unported));
             }
         }
         ids

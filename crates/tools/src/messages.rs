@@ -516,6 +516,12 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
                 ids.extend(action(tool, item));
             }
         }
+        for found in row.end().iter().filter_map(End::compute) {
+            ids.extend(action(tool, found.id));
+        }
+        for found in row.end().iter().filter_map(End::mode) {
+            ids.extend([cursor(tool, found.id), cursor_how(tool, found.id)]);
+        }
         match row {
             Row::Group(found) => ids.push(group_title(tool, found.id, found.kind)),
             Row::Line {

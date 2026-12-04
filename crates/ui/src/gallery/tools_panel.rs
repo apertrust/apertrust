@@ -286,6 +286,8 @@ pub(super) fn tool_section(ui: &mut Ui) {
                     icon: Icon::Pick,
                     name: "Pick the centre on the photo",
                     active: false,
+                    enabled: true,
+                    tip: None,
                 })
                 .show(ui);
             ToggleRow::new("Automatic ratio", true)

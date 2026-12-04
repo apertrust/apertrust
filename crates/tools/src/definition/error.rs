@@ -212,7 +212,7 @@ pub enum DefinitionError {
     #[error("a line holds no end item")]
     EmptyLine,
     #[error(
-        "the row {0} has end items not drawn there yet: a choice and a setting take none, and a slider's is a picker or a warning"
+        "the row {0} has end items not drawn there yet: a choice and a setting take none, and a slider's is a picker, a warning or a mode"
     )]
     EndNotDrawn(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
@@ -311,4 +311,8 @@ pub enum DefinitionError {
         "the followed control {0}: the tool lacks it, it is listed twice, or its fallback is no option of a choice"
     )]
     Followed(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "the end item {0} chooses a cursor or computes a result, which nothing runs yet: it must be unported"
+    )]
+    EndNotBuilt(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
 }

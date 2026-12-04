@@ -60,8 +60,8 @@ pub use menus::{
 };
 pub use preset::{Coordinate, PickerKind, PresetRow, Space, View};
 pub use row::{
-    ActionEnd, ButtonIcon, Computed, Cut, End, Face, Fact, FactEnd, FieldRow, Group, GroupKind,
-    LineStart, ReadoutDef, Row, Tab,
+    ActionEnd, ButtonIcon, ComputeEnd, Computed, Cut, End, Face, Fact, FactEnd, FieldRow, Group,
+    GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab,
 };
 pub use setting_row::{Field, Fields, Separator, SettingRow, SettingWords, Word};
 pub use tool::{Followed, Lives, Picker, ProcessingDefinition, Published, Reset, ToolDefinition};

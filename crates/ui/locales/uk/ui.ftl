@@ -114,6 +114,7 @@ section-about-process = Обробка
 section-about-output = На виході
 section-about-row = { $label }: { $value }
 choice-option-later = З'явиться в одній із наступних версій
+end-item-later = { $promise } З'явиться в одній із наступних версій.
 choice-option-unavailable = Недоступно для цього знімка
 
 ## Згортана група в інструменті, згортаний розділ darktable

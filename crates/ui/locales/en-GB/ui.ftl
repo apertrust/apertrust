@@ -163,6 +163,8 @@ section-about-row = { $label }: { $value }
 # The tooltip of a choice's option drawn disabled, as one darktable lists that is not
 # ported yet.
 choice-option-later = Coming in a later version
+# An end item of a tool's row drawn disabled until what it runs is built: its promise, then why.
+end-item-later = { $promise } Coming in a later version.
 # The tooltip and description of a choice's option an edit from another photo holds,
 # which this photo does not list (decision 30).
 choice-option-unavailable = Not available for this photo

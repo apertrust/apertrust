@@ -557,10 +557,14 @@ impl<'a> Choice<'a> {
             marker.tip(tr.text(tip));
         }
         if let Some(quad) = self.quad {
-            let pressed = IconButton::new(quad.icon, quad.name)
+            let mut button = IconButton::new(quad.icon, quad.name);
+            if let Some(tip) = quad.tip {
+                button = button.tip_line(tip);
+            }
+            let pressed = button
                 .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
-                .enabled(self.enabled)
+                .enabled(self.enabled && quad.enabled)
                 .show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)))
                 .clicked();
             if pressed {

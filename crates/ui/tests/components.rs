@@ -1639,6 +1639,8 @@ fn two_rows() -> Harness<'static> {
                         icon: Icon::Pick,
                         name: "Pick a neutral",
                         active: false,
+                        enabled: true,
+                        tip: None,
                     })
                     .show(ui);
                 SliderRow::new("Exposure", 0.5, -4.0..=4.0)
@@ -2268,6 +2270,47 @@ fn nothing_in_a_value_field_turns_the_accent_while_its_value_is_edited() {
     assert!(drawn.contains(&c.text) && neutral(&drawn), "{drawn:?}");
 }
 
+/// A quad drawn disabled on a live slider, until what it runs is built: it takes no click,
+/// screen readers hear it disabled, its tooltip says why, and the slider still moves.
+#[test]
+fn a_slider_s_quad_can_be_disabled_with_its_reason() {
+    let mut harness = harness()
+        .with_size(egui::vec2(360.0, 60.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, actions: &mut Vec<SliderAction>| {
+                actions.extend(
+                    SliderRow::new("Rotation", 0.0, -180.0..=180.0)
+                        .soft_range(-10.0..=10.0)
+                        .quad(Quad {
+                            icon: Icon::Straighten,
+                            name: "Straighten",
+                            active: false,
+                            enabled: false,
+                            tip: Some("Drag along a line. Coming in a later version."),
+                        })
+                        .show(ui),
+                );
+            },
+            Vec::new(),
+        );
+    harness.run();
+    let quad = harness.get_by_role_and_label(Role::Button, "Straighten");
+    assert!(quad.accesskit_node().is_disabled());
+    let at = quad.rect().center();
+    click_at(&mut harness, at);
+    assert!(
+        !harness.state().contains(&SliderAction::Quad),
+        "{:?}",
+        harness.state()
+    );
+    harness.hover_at(at);
+    harness.run();
+    harness.get_by_label("Straighten\nDrag along a line. Coming in a later version.");
+    let slider = harness.get_by_role_and_label(Role::Slider, "Rotation");
+    assert!(!slider.accesskit_node().is_disabled());
+}
+
 /// Tab goes through a row as it reads: the marker, the quad, the track; the value field is
 /// a stop only while it is open.
 #[test]
@@ -2287,6 +2330,8 @@ fn tab_follows_the_slider_rows_reading_order() {
                         icon: Icon::Pick,
                         name,
                         active: false,
+                        enabled: true,
+                        tip: None,
                     });
                 }
                 row.show(ui);
@@ -2543,6 +2588,8 @@ fn dropdown(width: f32, quad: bool) -> Harness<'static, Dropdown> {
                         icon: Icon::Pick,
                         name: "Pick an illuminant on the photo",
                         active: state.picking,
+                        enabled: true,
+                        tip: None,
                     });
                 }
                 let action = row.show(ui);

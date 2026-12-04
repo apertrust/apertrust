@@ -464,6 +464,8 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 icon: Icon::Pick,
                 name: "Pick a neutral on the photo",
                 active: demo.controls.picking,
+                enabled: true,
+                tip: None,
             }),
             4 => row.track(Track::hue()).no_fill(),
             7 => row.no_fill().enabled(false),
@@ -699,6 +701,8 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
             icon: Icon::Pick,
             name: "Pick a neutral on the photo",
             active: demo.picking,
+            enabled: true,
+            tip: None,
         })
         .style(style)
         .show(ui)

@@ -373,6 +373,8 @@ fn a_long_label_s_marker_target_stops_before_the_quad() {
                     icon: Icon::Reset,
                     name: "Auto",
                     active: false,
+                    enabled: true,
+                    tip: None,
                 })
                 .show(ui);
         });

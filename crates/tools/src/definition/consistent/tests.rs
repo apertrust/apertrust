@@ -15,10 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Cut, DefinitionError,
-    End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart, Lives, Picker,
-    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator, SettingRow, Slider, Tab,
-    ToolDefinition, Track, View, Widget, is_id,
+    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate, Cut,
+    DefinitionError, End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart, Lives,
+    ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator,
+    SettingRow, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -1869,6 +1869,94 @@ fn ids_are_snake_case() {
     for id in ["", "Exposure", "white-balance", "_x", "x_", "a__b", "3d"] {
         assert!(!is_id(id), "{id}");
     }
+}
+
+/// A mode sits at a slider's end or a line's, a compute at a line's (decision 107), each
+/// with an id of its own, the compute's among the actions, and each unported until what it
+/// runs is built; the compute is one of the tool's actions, and both have their words.
+#[test]
+fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
+    const fn mode(id: &'static str, unported: bool) -> End {
+        End::Mode(ModeEnd {
+            id,
+            icon: ButtonIcon::Straighten,
+            unported,
+        })
+    }
+    const fn compute(id: &'static str, unported: bool) -> End {
+        End::Compute(ComputeEnd {
+            id,
+            face: Face::Text,
+            unported,
+        })
+    }
+    let contrast = || Row::Slider(Slider::new("contrast"));
+    let moded = Row::Slider(Slider::new("contrast").end(mode("straighten", true)));
+    let structure = line(
+        LineStart::Label("structure"),
+        None,
+        &[mode("vertical", true), compute("auto", true)],
+    );
+    assert_eq!(picking(&[], &[moded.clone(), structure.clone()]), Ok(()));
+    let definition = ProcessingDefinition {
+        pickers: &[],
+        ..page(with_mode(&[Row::Setting(CHART), moded, structure]))
+    };
+    assert_eq!(definition.own_actions(), [("auto", true)]);
+    assert_eq!(definition.action_ids(), [("auto", true)]);
+    let words = crate::messages::of(&definition);
+    for id in [
+        "tool-page-cursor-straighten",
+        "tool-page-cursor-straighten-how",
+        "tool-page-cursor-vertical",
+        "tool-page-action-auto-label",
+        "tool-page-action-auto-full",
+        "tool-page-action-auto-promise",
+    ] {
+        assert!(words.iter().any(|w| w == id), "{id}: {words:?}");
+    }
+    // Built before what it runs is.
+    for end in [mode("vertical", false), compute("auto", false)] {
+        let ported = line(LineStart::Label("structure"), None, &[end]);
+        assert_eq!(
+            picking(&[], &[contrast(), ported]),
+            Err(DefinitionError::EndNotBuilt(end.id()))
+        );
+    }
+    // A compute at a slider's end, which no slider draws.
+    let computed = Row::Slider(Slider::new("contrast").end(compute("auto", true)));
+    assert_eq!(
+        picking(&[], &[computed]),
+        Err(DefinitionError::EndNotDrawn("contrast"))
+    );
+    // Ids of their own.
+    let twice = line(
+        LineStart::Label("structure"),
+        None,
+        &[mode("vertical", true), mode("vertical", true)],
+    );
+    assert_eq!(
+        picking(&[], &[contrast(), twice]),
+        Err(DefinitionError::DuplicateAction("vertical"))
+    );
+    let shared = line(
+        LineStart::Label("structure"),
+        None,
+        &[compute("auto", true), action("auto", Face::Text, true)],
+    );
+    assert_eq!(
+        picking(&[], &[contrast(), shared]),
+        Err(DefinitionError::DuplicateAction("auto"))
+    );
+    let named = line(
+        LineStart::Label("structure"),
+        None,
+        &[mode("Vertical", true)],
+    );
+    assert_eq!(
+        picking(&[], &[contrast(), named]),
+        Err(DefinitionError::Id("Vertical"))
+    );
 }
 
 /// A control in no row is accepted where the follow writes list it (decision 126); a
