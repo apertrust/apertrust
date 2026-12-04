@@ -136,14 +136,17 @@ float divide(float a, float b)
 
 // The per-pixel function: `pin`, the point in the original image before its projective
 // division, to the input stage at the pipe's scale, less the bounds' corner
-// (ashift.c:3555-3560), sampled there (3563-3565). Differentiable in `pin`, through the
-// division and the interpolator's weights.
+// (ashift.c:3555-3560), sampled there (3563-3565). Scaled before it is divided, as
+// darktable's build computes (scale_in * x) / w where its source has (x / w) * scale_in
+// (docs/ports/ashift.md, Precision and special values), the same at a scale of 1.
+// Differentiable in `pin`, through the division and the interpolator's weights.
 [Differentiable]
 float4 warp(float3 pin, no_diff AshiftParams p)
 {
     bool divides = abs(detach(pin.z)) > W_FLOOR;
     float w = divides ? pin.z : 1.0;
-    float2 at = float2(divide(pin.x, w), divide(pin.y, w)) * p.scale_in - float2(p.bounds.xy);
+    float2 at = float2(divide(p.scale_in * pin.x, w), divide(p.scale_in * pin.y, w))
+        - float2(p.bounds.xy);
     float2 size = float2(p.bounds.zw);
     at = clamp(at, float2(-OUTSIDE), size + OUTSIDE);
     Pixel4c taps = pixel4c(Interpolator(p.interpolator), at, p.bounds.zw);

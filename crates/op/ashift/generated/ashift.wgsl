@@ -1393,7 +1393,7 @@ fn warp_0( _S262 : vec3<f32>) -> vec4<f32>
         w_6 = 1.0f;
     }
     var _S264 : vec2<u32> = params_0.ashift_0.bounds_0.zw;
-    var taps_1 : Pixel4c_0 = pixel4c_0(i32(params_0.ashift_0.interpolator_0), clamp(vec2<f32>(divide_0(_S262.x, w_6), divide_0(_S262.y, w_6)) * vec2<f32>(params_0.ashift_0.scale_in_0) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(-8.0f), vec2<f32>(_S264) + vec2<f32>(8.0f)), _S264);
+    var taps_1 : Pixel4c_0 = pixel4c_0(i32(params_0.ashift_0.interpolator_0), clamp(vec2<f32>(divide_0(params_0.ashift_0.scale_in_0 * _S262.x, w_6), divide_0(params_0.ashift_0.scale_in_0 * _S262.y, w_6)) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(-8.0f), vec2<f32>(_S264) + vec2<f32>(8.0f)), _S264);
     if(!divides_0)
     {
         return vec4<f32>(0.0f);
@@ -1453,60 +1453,59 @@ fn s_fwd_warp_0( _S269 : DiffPair_vectorx3Cfloatx2C3x3E_0) -> DiffPair_vectorx3C
         w_7 = 1.0f;
         s_diff_w_0 = 0.0f;
     }
-    var _S273 : DiffPair_float_0 = DiffPair_float_0( _S269.primal_0.x, _S269.differential_0.x );
+    var _S273 : DiffPair_float_0 = DiffPair_float_0( params_0.ashift_0.scale_in_0 * _S269.primal_0.x, _S269.differential_0.x * params_0.ashift_0.scale_in_0 );
     var _S274 : DiffPair_float_0 = DiffPair_float_0( w_7, s_diff_w_0 );
     var _S275 : DiffPair_float_0 = s_fwd_divide_0(_S273, _S274);
-    var _S276 : DiffPair_float_0 = DiffPair_float_0( _S269.primal_0.y, _S269.differential_0.y );
+    var _S276 : DiffPair_float_0 = DiffPair_float_0( params_0.ashift_0.scale_in_0 * _S269.primal_0.y, _S269.differential_0.y * params_0.ashift_0.scale_in_0 );
     var _S277 : DiffPair_float_0 = s_fwd_divide_0(_S276, _S274);
-    var _S278 : vec2<f32> = vec2<f32>(params_0.ashift_0.scale_in_0);
-    var _S279 : vec2<u32> = params_0.ashift_0.bounds_0.zw;
-    var _S280 : vec2<f32> = vec2<f32>(0.0f);
-    var _S281 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S275.primal_0, _S277.primal_0) * _S278 - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(_S275.differential_0, _S277.differential_0) * _S278 );
-    var _S282 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(-8.0f), _S280 );
-    var _S283 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S279) + vec2<f32>(8.0f), _S280 );
-    var _S284 : DiffPair_vectorx3Cfloatx2C2x3E_0 = _d_clamp_vector_0(_S281, _S282, _S283);
-    var _S285 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S284.primal_0, _S284.differential_0 );
-    var _S286 : DiffPair_Pixel4c_0 = s_fwd_pixel4c_0(i32(params_0.ashift_0.interpolator_0), _S285, _S279);
+    var _S278 : vec2<u32> = params_0.ashift_0.bounds_0.zw;
+    var _S279 : vec2<f32> = vec2<f32>(0.0f);
+    var _S280 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S275.primal_0, _S277.primal_0) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(_S275.differential_0, _S277.differential_0) );
+    var _S281 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(-8.0f), _S279 );
+    var _S282 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S278) + vec2<f32>(8.0f), _S279 );
+    var _S283 : DiffPair_vectorx3Cfloatx2C2x3E_0 = _d_clamp_vector_0(_S280, _S281, _S282);
+    var _S284 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S283.primal_0, _S283.differential_0 );
+    var _S285 : DiffPair_Pixel4c_0 = s_fwd_pixel4c_0(i32(params_0.ashift_0.interpolator_0), _S284, _S278);
     if(!divides_1)
     {
-        var _S287 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(0.0f), vec4<f32>(0.0f) );
-        return _S287;
+        var _S286 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(0.0f), vec4<f32>(0.0f) );
+        return _S286;
     }
-    var _S288 : DiffPair_Pixel4c_0 = DiffPair_Pixel4c_0( _S286.primal_0, _S286.differential_0 );
-    var _S289 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_interpolate_0(_S288, input_of_0());
-    var _S290 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S289.primal_0, _S289.differential_0 );
-    return _S290;
+    var _S287 : DiffPair_Pixel4c_0 = DiffPair_Pixel4c_0( _S285.primal_0, _S285.differential_0 );
+    var _S288 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_interpolate_0(_S287, input_of_0());
+    var _S289 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S288.primal_0, _S288.differential_0 );
+    return _S289;
 }
 
-fn along_0( _S291 : u32,  _S292 : vec3<f32>,  _S293 : vec2<u32>) -> vec4<f32>
+fn along_0( _S290 : u32,  _S291 : vec3<f32>,  _S292 : vec2<u32>) -> vec4<f32>
 {
-    var _S294 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S292, tangent_0(_S291, _S293) );
-    return s_fwd_warp_0(_S294).differential_0;
+    var _S293 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S291, tangent_0(_S290, _S292) );
+    return s_fwd_warp_0(_S293).differential_0;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn ashift_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
 {
-    var _S295 : u32 = id_1.x;
-    var _S296 : bool;
-    if((_S295 >= (params_0.pass_0.width_0)))
+    var _S294 : u32 = id_1.x;
+    var _S295 : bool;
+    if((_S294 >= (params_0.pass_0.width_0)))
     {
-        _S296 = true;
+        _S295 = true;
     }
     else
     {
-        _S296 = ((id_1.y) >= (params_0.pass_0.height_0));
+        _S295 = ((id_1.y) >= (params_0.pass_0.height_0));
     }
-    if(_S296)
+    if(_S295)
     {
         return;
     }
-    var i_2 : u32 = id_1.y * params_0.pass_0.width_0 + _S295;
-    var _S297 : vec2<u32> = id_1.xy;
-    var _S298 : vec3<f32> = source_0(_S297);
+    var i_2 : u32 = id_1.y * params_0.pass_0.width_0 + _S294;
+    var _S296 : vec2<u32> = id_1.xy;
+    var _S297 : vec3<f32> = source_0(_S296);
     var d_out_0 : vec3<f32> = derivative_in_0[i_2].xyz;
-    derivative_out_0[i_2] = vec4<f32>(dot(along_0(u32(0), _S298, _S297).xyz, d_out_0), dot(along_0(u32(1), _S298, _S297).xyz, d_out_0), dot(along_0(u32(2), _S298, _S297).xyz, d_out_0), dot(along_0(u32(3), _S298, _S297).xyz, d_out_0));
+    derivative_out_0[i_2] = vec4<f32>(dot(along_0(u32(0), _S297, _S296).xyz, d_out_0), dot(along_0(u32(1), _S297, _S296).xyz, d_out_0), dot(along_0(u32(2), _S297, _S296).xyz, d_out_0), dot(along_0(u32(3), _S297, _S296).xyz, d_out_0));
     return;
 }
 
@@ -1514,25 +1513,25 @@ fn ashift_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
 @workgroup_size(16, 16, 1)
 fn ashift_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
 {
-    var _S299 : u32 = id_2.x;
-    var _S300 : bool;
-    if((_S299 >= (params_0.pass_0.width_0)))
+    var _S298 : u32 = id_2.x;
+    var _S299 : bool;
+    if((_S298 >= (params_0.pass_0.width_0)))
     {
-        _S300 = true;
+        _S299 = true;
     }
     else
     {
-        _S300 = ((id_2.y) >= (params_0.pass_0.height_0));
+        _S299 = ((id_2.y) >= (params_0.pass_0.height_0));
     }
-    if(_S300)
+    if(_S299)
     {
         return;
     }
-    var i_3 : u32 = id_2.y * params_0.pass_0.width_0 + _S299;
+    var i_3 : u32 = id_2.y * params_0.pass_0.width_0 + _S298;
     var direction_0 : vec4<f32> = derivative_in_0[i_3];
-    var _S301 : vec2<u32> = id_2.xy;
-    var _S302 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( source_0(_S301), vec3<f32>(direction_0.x) * tangent_0(u32(0), _S301) + vec3<f32>(direction_0.y) * tangent_0(u32(1), _S301) + vec3<f32>(direction_0.z) * tangent_0(u32(2), _S301) + vec3<f32>(direction_0.w) * tangent_0(u32(3), _S301) );
-    derivative_out_0[i_3] = s_fwd_warp_0(_S302).differential_0;
+    var _S300 : vec2<u32> = id_2.xy;
+    var _S301 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( source_0(_S300), vec3<f32>(direction_0.x) * tangent_0(u32(0), _S300) + vec3<f32>(direction_0.y) * tangent_0(u32(1), _S300) + vec3<f32>(direction_0.z) * tangent_0(u32(2), _S300) + vec3<f32>(direction_0.w) * tangent_0(u32(3), _S300) );
+    derivative_out_0[i_3] = s_fwd_warp_0(_S301).differential_0;
     return;
 }
 
