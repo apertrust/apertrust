@@ -210,7 +210,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4.5 The Fluent ids `tool-…`, in `tools.ftl`.
   - [x] 4.6 The words people see and hear, in every language.
   - [x] 4.7 The sidecar's `apertrust:tool` and `apertrust:toolVersion`.
-  - [ ] 4.8 The agent kit's skills, agents and commands.
+  - [x] 4.8 The agent kit's skills, agents and commands.
 - [ ] Per-pixel steps fused into fewer GPU passes, once a spike measures how.
 - [ ] A fine-control popup for sliders, as darktable's (decision 42).
 - [x] The slider's marker as a setting, Triangle, Circle or Square, Square by default, kept whole at the track's ends (decision 75).
