@@ -572,13 +572,9 @@ fn a_draft_is_sent_when_a_tab_key_leaves_its_tab() {
     assert_eq!(metadata_sent(&mut harness), []);
 }
 
-/// Copy's name typed, the photo one of two copies, and Adjust chosen by its key, then the
-/// Photos tab again, with no press to end the field: the photo stays, so the draft stays in
-/// the field, nothing sent on leaving, and the field, drawn again and finding its focus
-/// lost, sends its `RenameCopy` itself, once (a draft of the photos left, never to the
-/// next, is dropped as the photos leave).
-#[test]
-fn a_copy_draft_stays_in_its_field_when_the_tab_is_left() {
+/// The bench of [`metadata_bench`] with its photo one of two copies, the tool revealed and
+/// `typed` typed into Copy with no press to end it: a draft, nothing sent yet.
+fn copy_typed(typed: &str) -> Harness<'static, Bench> {
     use apertrust_engine::session::{CopyState, MetadataState};
     let mut harness = metadata_bench();
     harness.state().queue(Event::Metadata(MetadataState {
@@ -597,24 +593,69 @@ fn a_copy_draft_stays_in_its_field_when_the_tab_is_left() {
     harness.run();
     harness.get_by_label("Copy").click();
     harness.run();
-    harness.get_by_label("Copy").type_text("Black and white");
+    harness.get_by_label("Copy").type_text(typed);
     harness.run();
+    harness
+}
+
+/// The `RenameCopy` commands the app sent since the test last looked.
+fn renames_sent(harness: &mut Harness<'_, Bench>) -> Vec<Command> {
+    let commands = harness.state_mut().take_commands().into_iter();
+    commands
+        .filter(|command| matches!(command, Command::RenameCopy { .. }))
+        .collect()
+}
+
+/// Copy's name typed, the photo one of two copies, and Adjust chosen by its key with no
+/// press to end the field: the photo stays, so the draft goes as Return sends it, one
+/// `RenameCopy`, and back in the Photos tab the field shows the name, nothing sent again.
+#[test]
+fn a_copy_draft_is_sent_when_its_tab_is_left() {
+    let mut harness = copy_typed("Black and white");
+    assert_eq!(renames_sent(&mut harness), []);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
     harness.run();
     assert_eq!(harness.state().shell.workspace.panel_tab, ADJUST);
-    let renames = |harness: &mut Harness<'_, Bench>| {
-        let commands = harness.state_mut().take_commands().into_iter();
-        commands
-            .filter(|command| matches!(command, Command::RenameCopy { .. }))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(renames(&mut harness), []);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
-    harness.run();
     let named = Command::RenameCopy {
         name: "Black and white".to_owned(),
     };
-    assert_eq!(renames(&mut harness), [named]);
+    assert_eq!(renames_sent(&mut harness), [named]);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    harness.run();
+    assert_eq!(renames_sent(&mut harness), []);
     let copy = harness.get_by_label("Copy").accesskit_node().value();
     assert_eq!(copy.as_deref(), Some("Black and white"));
+}
+
+/// Copy's name typed with no press to end the field, then Ctrl+E revealing Export in the
+/// Photos tab, which closes Metadata: the photo stays, so the draft goes as Return sends it.
+#[test]
+fn a_copy_draft_is_sent_as_export_s_reveal_closes_the_tool() {
+    let mut harness = copy_typed("Black and white");
+    assert_eq!(renames_sent(&mut harness), []);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
+    harness.run();
+    harness.run();
+    let shell = &harness.state().shell;
+    assert!(!shell.section_open(&metadata::definition().tool));
+    assert!(shell.section_open(&export::definition().tool));
+    let named = Command::RenameCopy {
+        name: "Black and white".to_owned(),
+    };
+    assert_eq!(renames_sent(&mut harness), [named]);
+}
+
+/// Copy's name typed with no press to end the field, then File › Close leaving the photo:
+/// `RenameCopy` names no photo, so the draft is dropped with the photo, never sent.
+#[test]
+fn a_copy_draft_is_dropped_as_its_photo_leaves() {
+    let mut harness = copy_typed("Black and white");
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .run_actions([ActionId::CLOSE], &ctx, &[]);
+    for _ in 0..3 {
+        harness.run();
+    }
+    assert_eq!(renames_sent(&mut harness), []);
 }
