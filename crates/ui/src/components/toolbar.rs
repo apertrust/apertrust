@@ -272,19 +272,20 @@ impl ToolbarButton {
     }
 
     /// A dot, `accent` and 6 points, at its icon's top end, labels on or off, while `says`
-    /// is some, translated: a line of its tooltip after its words and keys, its
-    /// description to screen readers and its item's tip under »: Import… while a card with
-    /// new photos is in, "EOS_DIGITAL: 214 new photos" (decision 85). The caller says it
-    /// once, politely, as it appears.
+    /// is some, translated: a line of its tooltip after its words and keys, and its
+    /// description to screen readers and its item's tip under » where no
+    /// [`why`](Self::why) takes their place: Import… while a card with new photos is in,
+    /// "EOS_DIGITAL: 214 new photos" (decision 85). The caller says it once, politely, as it
+    /// appears.
     pub fn dot(mut self, says: Option<String>) -> Self {
         self.dot = says;
         self
     }
 
     /// A line of its tooltip after its words and keys while `says` is some, translated, as
-    /// [`dot`](Self::dot) gives one, with no dot: its description to screen readers too, and
-    /// its item's tip under ». Apply edit's, what it applies: "Copied from IMG_2041.ARW: 5
-    /// tools" (decision 106).
+    /// [`dot`](Self::dot) gives one, with no dot, and likewise its description to screen
+    /// readers and its item's tip under », where no `why` takes their place. Apply edit's, what it applies: "Copied from
+    /// IMG_2041.ARW: 5 tools" (decision 106).
     pub fn tip(mut self, says: Option<String>) -> Self {
         self.tip = says;
         self
@@ -292,7 +293,9 @@ impl ToolbarButton {
 
     /// Why it cannot run while it is disabled, translated, where its action gives a reason:
     /// its tooltip's first line, before its words and keys, as a disabled control says why
-    /// first, which a tap shows in Touch mode (decision 94). Never shown while it can run.
+    /// first, which a tap shows in Touch mode (decision 94), and its description to screen
+    /// readers and its item's tip under », in place of [`dot`](Self::dot)'s and
+    /// [`tip`](Self::tip)'s words. Never shown while it can run.
     pub fn why(mut self, why: Option<String>) -> Self {
         self.why = why;
         self
@@ -301,13 +304,24 @@ impl ToolbarButton {
     /// Its reason while disabled, then its name: its tooltip's start, its keys after it;
     /// none while it can run or has no reason.
     fn reason_and_name(&self) -> Option<String> {
-        let why = self.why.as_deref().filter(|_| !self.enabled)?;
+        let why = self.reason()?;
         Some(format!("{why}\n{}", self.name))
+    }
+
+    /// Its reason while it is disabled; none while it can run or has no reason.
+    fn reason(&self) -> Option<&str> {
+        self.why.as_deref().filter(|_| !self.enabled)
     }
 
     /// What it says beyond its words: the dot's, then its own line's; none where neither.
     fn says(&self) -> Option<&str> {
         self.dot.as_deref().or(self.tip.as_deref())
+    }
+
+    /// Its description to screen readers, and its item's tip under »: its reason while it is
+    /// disabled, else what it [`says`](Self::says).
+    fn description(&self) -> Option<&str> {
+        self.reason().or_else(|| self.says())
     }
 
     /// The lines its tooltip has after its words and keys: the dot's, its own line, then its
@@ -1243,9 +1257,9 @@ impl<'a> Toolbar<'a> {
                             }
                         })
                         .inner;
-                    if let Some(says) = button.says() {
+                    if let Some(description) = button.description() {
                         ctx.accesskit_node_builder(response.id, |node| {
-                            node.set_description(says);
+                            node.set_description(description);
                         });
                     }
                     if menu_asked(&ctx, &response) {
@@ -1423,8 +1437,8 @@ impl<'a> Toolbar<'a> {
                                 if let Some(on) = button.toggled {
                                     item = item.checked(on);
                                 }
-                                if let Some(says) = button.says() {
-                                    item = item.tip(says);
+                                if let Some(description) = button.description() {
+                                    item = item.tip(description);
                                 }
                                 match keys(ToolbarAction::Button(button.id)) {
                                     Some(keys) => item.shortcut(keys),

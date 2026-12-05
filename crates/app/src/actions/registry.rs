@@ -375,15 +375,15 @@ fn browser_toggles(state: &State) -> bool {
     !state.browser_given && browser_anywhere(state)
 }
 
-/// What the Toolbar's Browser says it does, in its tooltip (decision 37): why it cannot run
-/// where something says ([`why_unavailable`]), else Hide the Browser while it is shown and
-/// Show the Browser while it is hidden. The message's id.
+/// What the Toolbar's Browser says it does, in its tooltip (decision 37): Hide the Browser
+/// while it is shown and Show the Browser while it is hidden; why it cannot run is its
+/// `why` ([`why_unavailable`]). The message's id.
 pub fn browser_tip(state: &State) -> &'static str {
-    why_unavailable(ActionId::BROWSER, state).unwrap_or(if state.browser.shown {
+    if state.browser.shown {
         "action-browser-hide"
     } else {
         "action-browser-show"
-    })
+    }
 }
 
 /// The Toolbar's Browser's icon, which shows where Browser Position puts the Browser.

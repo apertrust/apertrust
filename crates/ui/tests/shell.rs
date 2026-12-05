@@ -1503,6 +1503,49 @@ fn a_dotted_button_says_why_in_its_tooltip_and_description() {
     }
 }
 
+/// A disabled button's reason (decision 94) is its description to screen readers, in place
+/// of its tip, and still its tooltip's first line, the tip after its name; an enabled one's
+/// description is its tip, whatever reason it holds.
+#[test]
+fn a_disabled_button_s_reason_is_its_description() {
+    let (why, says) = (
+        "Close the open dialog first",
+        "Copied from IMG_2041.ARW: 5 tools",
+    );
+    for labels in [true, false] {
+        let mut harness = harness()
+            .with_size(egui::vec2(1200.0, 120.0))
+            .with_context_setup(|ctx| {
+                install(ctx);
+                ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+            })
+            .build_ui(move |ui| {
+                let mut entries = toolbar_entries(ui.ctx(), &["import"]);
+                // Import… disabled and Export… enabled, each with a reason and a tip.
+                for at in [1, 2] {
+                    if let Some(ToolbarEntry::Button(button)) = entries.get_mut(at) {
+                        let given = button.clone().why(Some(why.to_owned()));
+                        *button = given.tip(Some(says.to_owned()));
+                    }
+                }
+                Toolbar::new().entries(entries).labels(labels).show(ui);
+            });
+        harness.run();
+        let description = |name: &str| {
+            let button = harness.get_by_role_and_label(Role::Button, name);
+            button.accesskit_node().description()
+        };
+        assert_eq!(description("Import…").as_deref(), Some(why), "{labels}");
+        assert_eq!(description("Export…").as_deref(), Some(says), "{labels}");
+        harness
+            .get_by_role_and_label(Role::Button, "Import…")
+            .hover();
+        harness.run();
+        let tip = format!("{why}\nImport…\n{says}");
+        assert!(harness.query_by_label(&tip).is_some(), "{labels}");
+    }
+}
+
 #[test]
 fn tooltips_carry_the_keys_and_screen_readers_hear_them() {
     let mut harness = harness()
