@@ -736,6 +736,7 @@ fn every_event() -> Vec<Event> {
                     preset: "mode",
                     matching: Some("camera"),
                     available: vec!["camera", "custom"],
+                    custom: None,
                 }],
                 views: vec![CoordinateState {
                     view: "temperature",
@@ -772,6 +773,7 @@ fn every_event() -> Vec<Event> {
                     on: false,
                 }],
                 turned: true,
+                stage: None,
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

@@ -70,6 +70,7 @@ fn tool(id: &'static str, menus: &[MenuItem]) -> &'static ProcessingDefinition {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],

@@ -430,7 +430,8 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
         | Change::ResetTool { tool }
         | Change::Enable { tool, .. }
         | Change::Action { tool, .. }
-        | Change::ApplyPreset { tool, .. } => Some(tool),
+        | Change::ApplyPreset { tool, .. }
+        | Change::Typed { tool, .. } => Some(tool),
         Change::Preset { tool, item } if item.edits() => Some(tool),
         Change::Step(changes) => changes.iter().find_map(changed_by),
         _ => None,

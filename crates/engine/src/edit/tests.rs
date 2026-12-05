@@ -1119,3 +1119,36 @@ fn an_always_on_tool_is_refused_enable() {
     );
     assert!(edit.is_on(&OutputColourProfile) && edit.is_empty());
 }
+
+/// A preset row's option takes the tool's follow writes only where its row declares it
+/// (`PresetRow::follows`), in the same change: Following's grain writes its size, which
+/// Sample's look, writing grain and size itself, never takes, and the look of
+/// `Follow::Look`, writing grain alone, does.
+#[test]
+fn a_preset_row_that_follows_takes_the_follow_writes_and_another_none() {
+    use apertrust_tools::testing::{Follow, Following};
+    let image = testing::image();
+    let size = |edit: &Edit| {
+        edit.tool("sample")
+            .and_then(|tool| tool.get("size").cloned())
+    };
+    // Sample's grainy writes grain 50 and size coarse: no follow rewrites its size.
+    let mut edit = Edit::default();
+    edit.apply_preset(&Following(Follow::Size), "look", "grainy", &image)
+        .unwrap();
+    assert_eq!(size(&edit), Some(ControlValue::Choice(2)));
+    // Coarse writes grain 60 alone, and its follow write sets size coarse with it.
+    let mut edit = Edit::default();
+    edit.apply_preset(&Following(Follow::Look), "look", "coarse", &image)
+        .unwrap();
+    let grain = edit
+        .tool("sample")
+        .and_then(|tool| tool.get("grain").cloned());
+    assert_eq!(grain, Some(ControlValue::Number(60.0)));
+    assert_eq!(size(&edit), Some(ControlValue::Choice(2)));
+    // Untouched moves nothing, so nothing follows.
+    let mut edit = Edit::default();
+    edit.apply_preset(&Following(Follow::Look), "look", "untouched", &image)
+        .unwrap();
+    assert_eq!(size(&edit), None);
+}

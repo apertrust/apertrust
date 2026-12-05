@@ -464,9 +464,13 @@ fn dropdown_keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
                             .filter(|item| item.enabled)
                     };
                     // Several matches, or none that can be chosen: darktable keeps the list
-                    // open for more typing.
-                    if let Some(item) = chosen {
-                        return Some((Answer::Chosen(item.id.clone()), true));
+                    // open for more typing, but for a list that takes the text itself.
+                    match chosen {
+                        Some(item) => return Some((Answer::Chosen(item.id.clone()), true)),
+                        None if open.request.typed && !open.filter.is_empty() => {
+                            return Some((Answer::Typed(open.filter.clone()), true));
+                        }
+                        None => {}
                     }
                 }
                 Key::Backspace | Key::Delete => {
@@ -480,8 +484,14 @@ fn dropdown_keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
             Event::Text(text) => {
                 let before = open.filter.len();
                 for c in text.chars().filter(|c| !c.is_control()) {
-                    // A space starts nothing; the Space key chooses.
-                    if c != ' ' || !open.filter.is_empty() {
+                    // A space starts nothing; the Space key chooses. A list that takes typed
+                    // text keeps every character, matching an option or not.
+                    if c == ' ' && open.filter.is_empty() {
+                        continue;
+                    }
+                    if open.request.typed {
+                        open.filter.push(c);
+                    } else {
                         open.filter = filter::typed(entries, &open.filter, c);
                     }
                 }
@@ -579,6 +589,12 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
             None => open.request.name.clone(),
         };
         let dropdown = open.request.kind == Kind::Dropdown;
+        // A list that takes typed text shows what is typed on a line over its options.
+        let typed_line = if dropdown && open.request.typed && !open.filter.is_empty() {
+            t.sizes.menu_line
+        } else {
+            0.0
+        };
         let mut layout = Layout::of(ctx, &t, entries, level == 0, dropdown);
         // The frame's border and margin round the lines.
         let edge = t.spacing.xs + t.shape.popup_hairline;
@@ -593,7 +609,9 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                 // bottom would cut it.
                 let size = vec2(
                     layout.width + 2.0 * edge,
-                    entries.iter().map(|e| line_height(ctx, &t, e)).sum::<f32>() + 2.0 * edge,
+                    entries.iter().map(|e| line_height(ctx, &t, e)).sum::<f32>()
+                        + typed_line
+                        + 2.0 * edge,
                 );
                 let under = anchor.bottom() + t.spacing.xxs;
                 let over = anchor.top() - t.spacing.xxs - size.y;
@@ -639,6 +657,9 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                 .inner_margin(t.spacing.xs)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
+                    if typed_line > 0.0 {
+                        typed_text(ui, &t, &layout, &open.filter);
+                    }
                     for (index, entry) in entries.iter().enumerate() {
                         let open_below = level < deepest && open.path[level] == Some(index);
                         // The line keeps the item's id, so the focus stays on it as Option
@@ -969,6 +990,29 @@ impl Layout {
 
 /// How tall a line of an item is: the theme's `menu_line`, and with a second line under its
 /// words ([`Item::detail`](crate::popup::Item::detail())) the small text's height more.
+/// What is typed in a list that takes typed text, on its line over the options, where
+/// their words start: read as a label, which the keys never focus and the pointer never
+/// chooses.
+fn typed_text(ui: &mut Ui, t: &Theme, layout: &Layout, typed: &str) {
+    let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
+    let painter = ui.painter();
+    let galley = painter.layout_no_wrap(
+        typed.to_owned(),
+        FontId::proportional(t.text.body),
+        t.colors.text,
+    );
+    painter.galley(
+        pos2(
+            rect.left() + t.spacing.m + layout.check,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        t.colors.text,
+    );
+    ui.interact(rect, id, Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Label, true, typed));
+}
+
 fn line_height(ctx: &Context, t: &Theme, entry: &Entry) -> f32 {
     match entry {
         Entry::Item(item) if item.detail.is_some() => {

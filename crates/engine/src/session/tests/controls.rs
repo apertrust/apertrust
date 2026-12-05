@@ -862,6 +862,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -883,6 +884,9 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
         options: &["full"],
         controls: &["amount"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }],
     views: &[View {
         id: "scaled",
@@ -931,6 +935,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
         preset: "look",
         matching: None,
         available: Vec::new(),
+        custom: None,
     };
     assert_eq!(brittle.presets, [state]);
     let events = driven.run([

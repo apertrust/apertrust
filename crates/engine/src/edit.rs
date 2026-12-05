@@ -372,7 +372,10 @@ impl Edit {
     /// is one whose tool fails, giving values its controls refuse, a choice's option the
     /// photo does not list (decision 30), or panicking: every value is checked before any
     /// is set, so a refused option changes nothing. Applied, it turns a tool that is off
-    /// on (decisions 32 and 115). An option that recalls the tool's memory is refused, as with no
+    /// on (decisions 32 and 115). A row that declares it
+    /// ([`PresetRow::follows`](apertrust_tools::PresetRow::follows)) then takes the tool's
+    /// follow writes for the controls the option wrote, in the same change, as after a
+    /// control is set ([`Self::follow`]); one that fails refuses the option whole. An option that recalls the tool's memory is refused, as with no
     /// memory ([`Self::apply_preset_recalling`]).
     pub fn apply_preset(
         &mut self,
@@ -447,13 +450,17 @@ impl Edit {
             }
             checked.push((control, value.clone()));
         }
+        let before = row.follows.then(|| self.clone());
         let values = self.tools.entry(id.to_owned()).or_default();
         for (control, value) in checked {
             values.set(control, value);
             values.set_mark(control, Some(Mark::Kept));
         }
         self.switch_on(tool);
-        Ok(())
+        match before {
+            Some(before) => self.follow(&before, tool, row.controls, image),
+            None => Ok(()),
+        }
     }
 
     /// Writes what the tool's colour picker `picker` picked (decision 79; `docs/pickers.md`,

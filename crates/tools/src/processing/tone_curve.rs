@@ -136,6 +136,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: true,
     always_on: false,
+    reads_stage: false,
     controls: &[
         Control {
             id: LUMA,

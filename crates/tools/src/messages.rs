@@ -466,6 +466,18 @@ pub fn preset_option(tool: &str, preset: &str, option: &str) -> String {
     format!("tool-{tool}-preset-{preset}-option-{option}")
 }
 
+/// Why a preset row refused the text typed in it, one of its refusals
+/// ([`crate::PresetRow::typed`]): `tool-<tool>-preset-<preset>-refused-<refusal>`.
+pub fn preset_refusal(tool: &str, preset: &str, refusal: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-refused-{refusal}")
+}
+
+/// What a preset row that says its own Custom shows while the values hold none of its
+/// options ([`crate::PresetRow::custom`]): `tool-<tool>-preset-<preset>-custom`.
+pub fn preset_custom(tool: &str, preset: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-custom")
+}
+
 /// What a preset row shows while the values hold none of its options, the same in every
 /// tool: `preset-custom`, in `ui.ftl`.
 pub const PRESET_CUSTOM: &str = "preset-custom";
@@ -612,6 +624,10 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     for row in definition.preset_rows {
         ids.extend(preset(tool, row.id));
         ids.extend(row.options.iter().map(|o| preset_option(tool, row.id, o)));
+        ids.extend(row.typed.iter().map(|r| preset_refusal(tool, row.id, r)));
+        if row.custom {
+            ids.push(preset_custom(tool, row.id));
+        }
     }
     for used in Unit::ALL {
         let units = definition.controls.iter().map(|c| c.unit);

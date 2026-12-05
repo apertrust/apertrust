@@ -130,6 +130,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 editable: true,
                 groups: &groups,
                 pickers: &pickers,
+                panels: &crate::tool_panel::Panels::default(),
                 controls: Default::default(),
             };
             let inside = egui::UiBuilder::new().max_rect(panel.shrink(12.0));
