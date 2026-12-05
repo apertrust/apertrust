@@ -21,14 +21,17 @@ use super::*;
 const NONE: Running = Running {
     stoppable: 0,
     waiting: 0,
+    drafts: 0,
 };
 const EXPORT: Running = Running {
     stoppable: 1,
     waiting: 0,
+    drafts: 0,
 };
 const STUCK: Running = Running {
     stoppable: 0,
     waiting: 1,
+    drafts: 0,
 };
 const SAVED: Edit<'static> = Edit::Saved;
 
@@ -401,7 +404,17 @@ fn leaving_asks_through_the_alert_only_once_and_says_so() {
 #[test]
 fn the_quit_message_says_what_a_yes_does_to_the_jobs_running() {
     let ctx = context(Locale::EnGb);
-    let message = |stoppable, waiting| quit_request(&ctx, Running { stoppable, waiting }, SAVED);
+    let message = |stoppable, waiting| {
+        quit_request(
+            &ctx,
+            Running {
+                stoppable,
+                waiting,
+                drafts: 0,
+            },
+            SAVED,
+        )
+    };
     let stops = message(2, 0);
     assert_eq!(stops.title, "Quit while a job is running?");
     assert!(
@@ -432,11 +445,12 @@ fn quitting_waits_for_a_write_under_way_and_leaves_once_it_is_saved() {
     let mut guard = Guard::default();
     assert!(guard.holds_close(NONE, Edit::Writing));
     assert_eq!(guard.attempt(NONE, Edit::Writing), Attempt::Hold);
-    assert!(guard.waits_for_write());
+    assert!(!guard.waited(NONE, Edit::Writing));
     assert_eq!(guard.attempt(NONE, Edit::Writing), Attempt::Hold);
     // Written: Quit runs again and leaves.
+    assert!(guard.waited(NONE, SAVED));
     assert_eq!(guard.attempt(NONE, SAVED), Attempt::Leave);
-    assert!(!guard.waits_for_write());
+    assert!(!guard.waited(NONE, SAVED));
 }
 
 #[test]

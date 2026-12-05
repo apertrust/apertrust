@@ -367,7 +367,7 @@ pub fn quit_request(ctx: &egui::Context, running: Running, edit: Edit<'_>) -> Re
     let mut args = Args::new();
     args.set("error", why);
     let mut message = words.text_with("alert-quit-save-message", Some(&args));
-    if !running.none() {
+    if running.asks() {
         message = format!("{message}\n\n{jobs}");
     }
     Request::new(tr(ctx, "alert-quit-save-title"), message)
@@ -558,7 +558,8 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
 enum Phase {
     #[default]
     Idle,
-    /// Quit waits for a write of the edit under way, to know whether it failed.
+    /// Quit waits for a write of the edit under way, to know whether it failed, then for
+    /// the batches of the Metadata drafts it sent.
     Writing,
     /// The alert is up.
     Asking,
@@ -569,6 +570,13 @@ enum Phase {
     Skipped,
     /// The alert could not be shown this time: the next attempt leaves, then it is Idle.
     LeaveOnce,
+}
+
+/// Whether Quit waits without asking: for a write of the edit under way, to know whether it
+/// failed, then, the edit saved, for the batches of the Metadata drafts it sent while no
+/// other job runs.
+fn waits(running: Running, edit: Edit<'_>) -> bool {
+    edit == Edit::Writing || (edit == Edit::Saved && running.drafts > 0 && !running.asks())
 }
 
 /// What Quit or Close Window does now.
@@ -591,8 +599,10 @@ pub struct Guard {
 impl Guard {
     /// Quit, or Close Window on the main window, once no dialog is open: while a write of
     /// the edit is under way it waits for it; then with nothing running and the edit saved
-    /// the app leaves; with a job running or the last write failed it asks, once; after a
-    /// yes it waits for the jobs to end; while the alert is up it waits for the answer.
+    /// the app leaves, and with only its drafts' batches running it waits for them; with
+    /// another job running or the last write failed it asks, once; after a yes it waits for
+    /// the jobs to end, the drafts' among them; while the alert is up it waits for the
+    /// answer.
     pub fn attempt(&mut self, running: Running, edit: Edit<'_>) -> Attempt {
         match self.phase {
             Phase::Skipped => Attempt::Leave,
@@ -603,7 +613,7 @@ impl Guard {
             Phase::Asking => Attempt::Hold,
             Phase::Confirmed if running.none() => Attempt::Leave,
             Phase::Confirmed => Attempt::Hold,
-            Phase::Idle | Phase::Writing if edit == Edit::Writing => {
+            Phase::Idle | Phase::Writing if waits(running, edit) => {
                 self.phase = Phase::Writing;
                 Attempt::Hold
             }
@@ -618,10 +628,11 @@ impl Guard {
         }
     }
 
-    /// Whether Quit waits for a write of the edit: once it is confirmed or has failed,
-    /// Quit is to run again.
-    pub fn waits_for_write(&self) -> bool {
-        self.phase == Phase::Writing
+    /// Whether what Quit waited for without asking is over, for Quit to run again: the write
+    /// of the edit is confirmed or has failed, and its drafts' batches have ended or another
+    /// job runs, which it asks about.
+    pub fn waited(&self, running: Running, edit: Edit<'_>) -> bool {
+        self.phase == Phase::Writing && !waits(running, edit)
     }
 
     /// The alert's answer: yes keeps quitting, waiting for the jobs; anything else drops

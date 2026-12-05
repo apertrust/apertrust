@@ -313,21 +313,32 @@ impl App {
     /// they are still the session's (decision 110), before a command that leaves them: a
     /// batch is refused while the next photo opens.
     pub(crate) fn send_drafts(&mut self, ctx: &egui::Context) {
-        self.send_drafts_of(ctx, false);
+        self.send_drafts_of(ctx, false, false);
     }
 
     /// [`App::send_drafts`] as the Metadata tab is left, or a collapsed sheet draws no page,
     /// the photo staying: Copy's draft goes too, as `RenameCopy`, where the photo it began
     /// on is still the one open.
     pub(crate) fn send_tab_drafts(&mut self, ctx: &egui::Context) {
-        self.send_drafts_of(ctx, true);
+        self.send_drafts_of(ctx, true, false);
     }
 
-    fn send_drafts_of(&mut self, ctx: &egui::Context, staying: bool) {
+    /// [`App::send_drafts`] as Quit, Close Window or the window's close begins: a draft's
+    /// batch on several photos is noted in the jobs, for Quit to wait for it as for the
+    /// edit's write, never asking about it nor stopping it.
+    pub(crate) fn send_quit_drafts(&mut self, ctx: &egui::Context) {
+        self.send_drafts_of(ctx, false, true);
+    }
+
+    fn send_drafts_of(&mut self, ctx: &egui::Context, staying: bool, quitting: bool) {
         let staying = staying.then_some(&self.mirror);
         for command in self.metadata.drafts(ctx, &translator(ctx), staying) {
+            let batch = matches!(&command, Command::SetMetadata { photos, .. } if photos.len() > 1);
             let sent = command.clone();
             let number = self.send_edit(command);
+            if quitting && batch {
+                self.mirror.jobs.draft_sent(number);
+            }
             self.metadata.command_sent(&sent, number);
         }
     }

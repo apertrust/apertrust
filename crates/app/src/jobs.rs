@@ -77,6 +77,9 @@ struct Row {
     /// Whether it is on one of darktable's user queues, `UserForeground` or `UserExport`:
     /// quitting asks first while one runs.
     user: bool,
+    /// Whether it is the batch of a Metadata draft sent as Quit began: Quit waits for it
+    /// as for the edit's write, never asking about it nor stopping it.
+    draft: bool,
     phase: JobPhase,
     title: Message,
     progress: Progress,
@@ -111,12 +114,20 @@ pub struct Running {
     pub stoppable: usize,
     /// Those it cannot, or that were asked to stop and have not yet.
     pub waiting: usize,
+    /// The batches of Metadata drafts sent as Quit began, which it waits for without
+    /// asking, and never stops.
+    pub drafts: usize,
 }
 
 impl Running {
-    /// Whether none runs: quitting asks nothing.
+    /// Whether none runs: quitting waits for nothing.
     pub fn none(self) -> bool {
-        self.stoppable == 0 && self.waiting == 0
+        self.drafts == 0 && !self.asks()
+    }
+
+    /// Whether quitting asks about them: a job runs that is not a draft's.
+    pub fn asks(self) -> bool {
+        self.stoppable > 0 || self.waiting > 0
     }
 }
 
@@ -127,6 +138,9 @@ pub struct Mirror {
     /// The commands the app sent that start a job of the user's, by their numbers, until
     /// the job's `Added` names them: quitting waits for them.
     starting: Vec<u64>,
+    /// The Metadata drafts on several photos sent as Quit began, by their commands'
+    /// numbers, until their batch's `Added` names them ([`Mirror::draft_sent`]).
+    drafts: Vec<u64>,
     /// The jobs that opened the window ([`Show::Open`]) since the app last took them
     /// ([`Mirror::opened`]), for it to wait for before it closes itself.
     opened: Vec<u64>,
@@ -170,6 +184,7 @@ impl Mirror {
         Mirror {
             rows: Vec::new(),
             starting: Vec::new(),
+            drafts: Vec::new(),
             opened: Vec::new(),
             home,
             exports_ended: 0,
@@ -205,10 +220,17 @@ impl Mirror {
         self.starting.push(number);
     }
 
+    /// Notes a Metadata draft on several photos, sent as Quit began numbered `number`:
+    /// the batch its `Added` names is one Quit waits for without asking, and never stops.
+    pub fn draft_sent(&mut self, number: u64) {
+        self.drafts.push(number);
+    }
+
     /// The session refused the command numbered `number`: it starts no job, so quitting
     /// no longer waits for it.
     pub fn refused(&mut self, number: u64) {
         self.starting.retain(|starting| *starting != number);
+        self.drafts.retain(|draft| *draft != number);
     }
 
     /// Folds `event` in, and says what the window is to do about it.
@@ -226,6 +248,7 @@ impl Mirror {
     pub fn engine_stopped(&mut self) -> Show {
         let mut changed = !self.starting.is_empty();
         self.starting.clear();
+        self.drafts.clear();
         for row in self.rows.iter_mut().filter(|row| row.phase.active()) {
             changed = true;
             row.phase = JobPhase::Failed;
@@ -258,6 +281,8 @@ impl Mirror {
                 if let Some(number) = command {
                     self.starting.retain(|starting| *starting != number);
                 }
+                let draft = command.is_some_and(|number| self.drafts.contains(&number));
+                self.drafts.retain(|number| Some(*number) != command);
                 if *kind == "export" {
                     self.last_export = Some(*job);
                 }
@@ -274,6 +299,7 @@ impl Mirror {
                     id: *job,
                     kind,
                     user,
+                    draft,
                     phase: JobPhase::Queued,
                     title: title.clone(),
                     progress: *progress,
@@ -426,13 +452,16 @@ impl Mirror {
         let mut running = Running {
             stoppable: 0,
             waiting: self.starting.len(),
+            drafts: 0,
         };
         for row in self
             .rows
             .iter()
             .filter(|row| row.user && row.phase.active())
         {
-            if row.cancellable {
+            if row.draft {
+                running.drafts += 1;
+            } else if row.cancellable {
                 running.stoppable += 1;
             } else {
                 running.waiting += 1;
@@ -442,11 +471,11 @@ impl Mirror {
     }
 
     /// The user's jobs that are queued or running and can be stopped: what a confirmed quit
-    /// cancels.
+    /// cancels, never a draft's batch.
     pub fn stoppable(&self) -> Vec<JobId> {
         self.rows
             .iter()
-            .filter(|row| row.user && row.phase.active() && row.cancellable)
+            .filter(|row| row.user && row.phase.active() && row.cancellable && !row.draft)
             .map(|row| row.id)
             .collect()
     }
