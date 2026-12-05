@@ -309,13 +309,14 @@ impl App {
     }
 
     /// [`App::send_drafts`] as the Metadata tab is left, the photo staying: Copy's draft
-    /// stays in its field.
+    /// goes too, as `RenameCopy`, where the photo it began on is still the one open.
     pub(crate) fn send_tab_drafts(&mut self, ctx: &egui::Context) {
         self.send_drafts_of(ctx, true);
     }
 
-    fn send_drafts_of(&mut self, ctx: &egui::Context, keep_copy: bool) {
-        for command in self.metadata.drafts(ctx, &translator(ctx), keep_copy) {
+    fn send_drafts_of(&mut self, ctx: &egui::Context, staying: bool) {
+        let staying = staying.then_some(&self.mirror);
+        for command in self.metadata.drafts(ctx, &translator(ctx), staying) {
             let sent = command.clone();
             let number = self.send_edit(command);
             self.metadata.command_sent(&sent, number);

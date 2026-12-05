@@ -213,7 +213,7 @@ impl Fields {
         let photos = described(mirror);
         if photos != self.photos {
             // A draft of the photos left goes to them, never to the next (decision 110).
-            commands.extend(self.drafts(ctx, month_first, false));
+            commands.extend(self.drafts(ctx, month_first, None));
             *self = Fields {
                 photos,
                 pass: Some(pass),
@@ -233,31 +233,49 @@ impl Fields {
     }
 
     /// Every field's draft ended with no press, as the photos it began on leave the tool
-    /// (decision 110): what was typed, a date as Return makes one, sent to those photos;
-    /// none for Copy, whose `RenameCopy` names no photo, nor for nothing typed. Copy's draft
-    /// is dropped with the photos; with `keep_copy`, as the photos stay, it stays in its
-    /// well, untouched, for the field to commit as it is drawn again. `month_first` reads a
-    /// date as American English writes it.
+    /// (decision 110), or as its tab is left or its tool closed with the photos `staying`,
+    /// `mirror`'s: what was typed, a date as Return makes one, sent to those photos; nothing
+    /// for nothing typed. Copy's draft, whose `RenameCopy` names no photo, is dropped with
+    /// the photos; as they stay, it is committed as Return commits it where the photo it
+    /// began on is still the one open, else left in its well. `month_first` reads a date as
+    /// American English writes it.
     pub fn drafts(
         &mut self,
         ctx: &egui::Context,
         month_first: bool,
-        keep_copy: bool,
+        staying: Option<&Mirror>,
     ) -> Vec<Command> {
         let mut commands = Vec::new();
-        let ended: Vec<_> = if keep_copy {
-            (self
+        // Nothing being edited, as on most frames the closed tool asks: no photos to read.
+        if self.editing.is_empty() {
+            return commands;
+        }
+        let ended: Vec<_> = match staying.map(described) {
+            Some(open) => (self
                 .editing
-                .extract_if(|_, (property, ..)| *property != COPY_NAME))
-            .collect()
-        } else {
-            self.editing.drain().collect()
+                .extract_if(|_, (property, began, _)| *property != COPY_NAME || *began == open))
+            .collect(),
+            None => self.editing.drain().collect(),
         };
         for (id, (property, began, start)) in ended {
-            let typed = FieldWell::take(ctx, well_id(id));
-            let Some(mut typed) = typed.filter(|_| property != COPY_NAME) else {
+            let Some(mut typed) = FieldWell::take(ctx, well_id(id)) else {
                 continue;
             };
+            // Copy's, through Return's commit, only to the photo still open: `RenameCopy`
+            // names none, so as the photos leave it would rename the next one's copy.
+            if property == COPY_NAME {
+                if let Some(mirror) = staying {
+                    self.commit(
+                        None,
+                        property,
+                        typed,
+                        (began, &start),
+                        mirror,
+                        &mut commands,
+                    );
+                }
+                continue;
+            }
             let def = library_fields::field(property);
             if def.is_some_and(|def| def.kind == FieldKind::Date) {
                 match typed_date(&typed, month_first) {

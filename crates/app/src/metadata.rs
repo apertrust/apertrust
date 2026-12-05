@@ -469,16 +469,17 @@ impl Metadata {
     }
 
     /// Each field's draft ended with no press, sent to the photos it began on, before a
-    /// command that changes the photos described goes out (decision 110); with `keep_copy`,
-    /// as the photos stay, Copy's draft stays in its field.
+    /// command that changes the photos described goes out (decision 110), or as the tool's
+    /// tab is left or the tool closed with the photos `staying`, `mirror`'s, Copy's draft
+    /// then sent too where its photo is still the one open.
     pub fn drafts(
         &mut self,
         ctx: &egui::Context,
         words: &Translator,
-        keep_copy: bool,
+        staying: Option<&Mirror>,
     ) -> Vec<Command> {
         let month_first = words.locale() == apertrust_ui::Locale::EnUs;
-        self.fields.drafts(ctx, month_first, keep_copy)
+        self.fields.drafts(ctx, month_first, staying)
     }
 
     /// `command` went out numbered `number`, which a field written on several photos
@@ -1263,9 +1264,12 @@ impl UtilityTool for Metadata {
         self.drawn = true;
         // Closed with a field still being edited, as a reveal of another tool in its tab
         // closes it (`Shell::reveal_in`), the field is no longer drawn to see its focus
-        // leave: its draft goes to its photos as that would send it (decision 110).
+        // leave: its draft goes to its photos as that would send it, the photo staying
+        // (decision 110).
         if !head.open {
-            cx.commands.extend(self.drafts(ui.ctx(), cx.words, false));
+            let mirror = cx.mirror();
+            cx.commands
+                .extend(self.drafts(ui.ctx(), cx.words, Some(mirror)));
         }
         utility::panel(ui, self, cx, head, out);
         out.run.extend(self.take_ran());
