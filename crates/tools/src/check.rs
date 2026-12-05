@@ -188,6 +188,15 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
     },
+    /// An Adjust photo mode putting on the photo the controls of an operation the tool owns
+    /// no parameter of (decision 124).
+    #[error("its photo mode {mode} is of {operation}, which it owns no parameter of")]
+    AdjustOperation {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        mode: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+    },
     /// A picker reading a mosaic other than in its operation's space or denoised, which
     /// darktable's 4-channel conversions and B-spline cannot (decision 79).
     #[error("its picker {0} reads a mosaic, which it can only in its own space and not denoised")]
@@ -289,6 +298,14 @@ fn admit(
         let mosaic = found.manifest().slot.stage == Stage::Raw;
         if mosaic && (picker.space != Space::Operation || picker.denoise) {
             return Err(ToolError::PickerMosaic(picker.id));
+        }
+    }
+    for adjust in definition.adjust {
+        if !owns.iter().any(|owned| owned.operation == adjust.operation) {
+            return Err(ToolError::AdjustOperation {
+                mode: adjust.id,
+                operation: adjust.operation,
+            });
         }
     }
     Ok(())

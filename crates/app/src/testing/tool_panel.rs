@@ -558,6 +558,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         apertrust_tools::Control {

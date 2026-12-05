@@ -31,7 +31,7 @@ use apertrust_tools::{Base, ControlKind, Controls, Mark, ProcessingTool, Setting
 
 use super::{
     ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
-    StyleState, ToolState, Values, WarningState,
+    StyleState, ToolState, Values, WarningState, photo_mode,
 };
 use crate::edit::{self, panic_message};
 use crate::pipeline::{self, Limits, Pipe};
@@ -385,18 +385,20 @@ impl Open {
             }
         }
         // The edit's instances as the live frame shows them, every tool's that binds and
-        // `Hide` does not hide, as the render plans them.
-        let instances = edit::instances(&self.shown(), operations, tools, &self.image).instances;
-        let extent = pipeline::extent(&instances, &self.image)
-            .unwrap_or([self.image.width, self.image.height]);
+        // `Hide` does not hide, as the render plans them, with the Adjust photo mode on's
+        // view (decision 124): its extent the frame's.
+        let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
+        let instances = edit::instances(&self.shown(), operations, tools, &live).instances;
+        let extent =
+            pipeline::extent(&instances, &live).unwrap_or([self.image.width, self.image.height]);
         // Only a tool with a slider whose words follow the turn asks for it.
         for (state, tool) in tools_state.iter_mut().zip(tools) {
-            state.turned = tool.definition().follows_turn()
-                && turned(*tool, operations, &instances, &self.image);
+            state.turned =
+                tool.definition().follows_turn() && turned(*tool, operations, &instances, &live);
         }
         self.placed.extent = extent;
         for (at, row, shown) in shown_computed {
-            let value = computed(&instances, &self.image, self.raw.sensor, &shown);
+            let value = computed(&instances, &live, self.raw.sensor, &shown);
             tools_state[at].computed[row].value = value;
         }
         Values {

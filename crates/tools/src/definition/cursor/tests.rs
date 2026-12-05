@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    CursorDef, CursorGroup, DefinitionError, End, Gesture, LineStart, Picker, PickerKind,
-    ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
+    AdjustDef, CursorDef, CursorGroup, DefinitionError, End, Gesture, LineStart, Picker,
+    PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
 };
 use crate::testing::definition::{CHART, LEVEL, page, with_mode};
 
@@ -36,7 +36,8 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
-/// and one that only shows, `shown`, in a line of pickers.
+/// and one that only shows, `shown`, in a line of pickers; and an Adjust photo mode,
+/// `tilt`.
 fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     const DOT: Picker = Picker {
         id: "dot",
@@ -65,6 +66,11 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
             ..page.tool
         },
         pickers: &[LEVEL, DOT, SHOWN],
+        adjust: &[AdjustDef {
+            id: "tilt",
+            operation: "exposure",
+            view: None,
+        }],
         ..page
     }
     .check()
@@ -160,4 +166,53 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
     for (case, cursors, error) in refused {
         assert_eq!(with_cursors(&cursors), Err(error), "{case}");
     }
+}
+
+/// A tool's cursor may turn on an Adjust photo mode too (decision 124), with the same
+/// rules but for its group, which is never Pick, the pickers' alone.
+#[test]
+fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
+    let tilt = ToolCursor {
+        cursor: CursorDef {
+            id: "tilt",
+            group: CursorGroup::Mask,
+            key: None,
+            ..LEVEL_CURSOR.cursor
+        },
+        mode: "tilt",
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, tilt]), Ok(()));
+    let picking = ToolCursor {
+        cursor: CursorDef {
+            group: CursorGroup::Pick,
+            ..tilt.cursor
+        },
+        ..tilt
+    };
+    assert_eq!(
+        with_cursors(&[picking]),
+        Err(DefinitionError::CursorGroup("tilt"))
+    );
+    let gestures = ToolCursor {
+        cursor: CursorDef {
+            gestures: &[Gesture::Area],
+            ..tilt.cursor
+        },
+        ..tilt
+    };
+    assert_eq!(
+        with_cursors(&[gestures]),
+        Err(DefinitionError::CursorGestures("tilt"))
+    );
+    let twice = ToolCursor {
+        cursor: CursorDef {
+            id: "again",
+            ..tilt.cursor
+        },
+        ..tilt
+    };
+    assert_eq!(
+        with_cursors(&[tilt, twice]),
+        Err(DefinitionError::CursorsOfPicker("tilt"))
+    );
 }

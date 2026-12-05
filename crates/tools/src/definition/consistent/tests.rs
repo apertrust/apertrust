@@ -15,9 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate, Cut,
-    DefinitionError, End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart, Lives,
-    ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator,
+    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate,
+    Cut, DefinitionError, End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart,
+    Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator,
     SettingRow, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
@@ -1062,6 +1062,44 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
     }
 }
 
+/// A tool's pickers and Adjust photo modes share one namespace of snake_case ids, which
+/// clients name them by (decision 124).
+#[test]
+fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
+    let quad = [Row::Slider(
+        Slider::new("contrast").end(End::Picker("level")),
+    )];
+    let adjusting = |adjust: &[AdjustDef]| {
+        let mut all = vec![Row::Setting(CHART)];
+        all.extend(quad.iter().cloned());
+        ProcessingDefinition {
+            pickers: &[LEVEL],
+            adjust: Box::leak(adjust.into()),
+            ..page(with_mode(&all))
+        }
+        .check()
+    };
+    let tilt = AdjustDef {
+        id: "tilt",
+        operation: "exposure",
+        view: None,
+    };
+    assert_eq!(adjusting(&[tilt]), Ok(()));
+    let named = |id| AdjustDef { id, ..tilt };
+    assert_eq!(
+        adjusting(&[named("level")]),
+        Err(DefinitionError::DuplicatePhotoMode("level"))
+    );
+    assert_eq!(
+        adjusting(&[tilt, tilt]),
+        Err(DefinitionError::DuplicatePhotoMode("tilt"))
+    );
+    assert_eq!(
+        adjusting(&[named("Tilt")]),
+        Err(DefinitionError::Id("Tilt"))
+    );
+}
+
 #[test]
 fn a_picker_writes_the_tool_s_controls_and_reads_its_settings_each_once() {
     let quad = |picker| Row::Slider(Slider::new("contrast").end(End::Picker(picker)));
@@ -1080,7 +1118,7 @@ fn a_picker_writes_the_tool_s_controls_and_reads_its_settings_each_once() {
     assert_eq!(one(named), Err(DefinitionError::Id("Level")));
     assert_eq!(
         picking(&[LEVEL, LEVEL], &[quad("level")]),
-        Err(DefinitionError::DuplicatePicker("level"))
+        Err(DefinitionError::DuplicatePhotoMode("level"))
     );
     let writes = |writes| one(Picker { writes, ..LEVEL });
     let wrong = Err(DefinitionError::PickerWrites("level"));
@@ -1716,6 +1754,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         copy_safe: true,
         in_styles: false,
         publishes: &[],
+        adjust: &[],
         followed: &[],
         controls: &CONTROLS[..1],
         preset_rows: &[],
@@ -1801,6 +1840,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         copy_safe: true,
         in_styles: false,
         publishes: &[],
+        adjust: &[],
         followed: &[],
         controls,
         preset_rows: &[],
@@ -1973,6 +2013,7 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
             tabs,
             ..DEFINITION.tool
         },
+        adjust: &[],
         followed,
         ..DEFINITION
     };
@@ -2015,6 +2056,7 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
         );
     }
     let with_mode = ProcessingDefinition {
+        adjust: &[],
         followed: &[Followed {
             control: "mode",
             fallback: Some("hard"),

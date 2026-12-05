@@ -196,6 +196,7 @@ fn manifest(id: &'static str, order: f32) -> &'static Manifest {
         differentiable: false,
         radius: 0,
         default_enabled: true,
+        photo_mode_views: &[],
         provenance: None,
     }))
 }
@@ -555,6 +556,7 @@ static WITNESS_MANIFEST: Manifest = Manifest {
     differentiable: false,
     radius: 0,
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: None,
 };
 

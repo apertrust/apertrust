@@ -70,6 +70,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
         differentiable: false,
         radius: 0,
         default_enabled: false,
+        photo_mode_views: &[],
         provenance: None,
     }
 }

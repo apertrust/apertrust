@@ -82,7 +82,7 @@ What changes the frame and corrects the lens: where the pixels land.
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Crop | crop | `crop`, camera RGB 24.5 | Background only | Planned (Phase 3) | — |
-| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Built, switched: its page, its sliders and choices and the automatic crop's follow writes; Show on photo, the crop area and Straighten to come (#523, #524), its structure cursors and Auto the 0.2 follow-up, drawn disabled | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
+| Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Built, switched: its page, its sliders and choices, the automatic crop's follow writes and the session's uncropped view; Straighten, its gestures and the crop area to come (#524), its structure cursors and Auto the 0.2 follow-up, drawn disabled | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page; runs on every photo at auto, the photo's own orientation; its guides and presets to come | [page](orientation.md), [port](../ports/flip.md) |
 | Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
 | Chromatic aberrations | chromatic aberrations | `cacorrectrgb`, camera RGB 13.5 | Background only | Planned (Phase 3) | — |

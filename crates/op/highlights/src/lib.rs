@@ -52,6 +52,7 @@ static MANIFEST: Manifest = Manifest {
     // its reduction passes cover.
     radius: 1,
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "highlights",
         release: "5.6.2",

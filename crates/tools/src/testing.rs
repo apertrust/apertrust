@@ -155,6 +155,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         Control::number("brightness", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
@@ -459,6 +460,7 @@ pub struct Following(pub Follow);
 
 /// Sample's definition with `size` followed, its fallback fine (decision 126).
 static FALLBACK: ProcessingDefinition = ProcessingDefinition {
+    adjust: &[],
     followed: &[Followed {
         control: "size",
         fallback: Some("fine"),
@@ -569,6 +571,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[Control::flag("stray", false), Control::flag("panic", false)],
     preset_rows: &[],
@@ -664,6 +667,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[Control::number("amount", (0.0, 10.0), 0.1, 0.0, None)],
     preset_rows: &[],
@@ -727,6 +731,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         Control::number("x", (0.0, 100.0), 1.0, 20.0, None),

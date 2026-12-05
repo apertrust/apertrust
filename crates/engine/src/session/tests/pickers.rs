@@ -1096,6 +1096,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[Control {
         id: "red",
@@ -1628,6 +1629,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         Control {
@@ -3449,6 +3451,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[Control {
         id: "level",

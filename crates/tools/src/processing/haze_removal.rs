@@ -102,6 +102,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
+    adjust: &[],
     followed: &[],
 };
 

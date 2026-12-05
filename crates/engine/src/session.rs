@@ -122,6 +122,7 @@ mod import;
 mod memory;
 pub(crate) mod open;
 mod outbox;
+mod photo_mode;
 mod pickers;
 mod protocol;
 mod render;
@@ -157,7 +158,7 @@ pub use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 /// [`Event::Summary`] carries it.
 pub use apertrust_library::summary as facts;
 pub use apertrust_plugin::Value;
-use apertrust_plugin::{ImageContext, Operation, WarpInterpolator};
+use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 use apertrust_tools::check;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat,
@@ -181,8 +182,8 @@ use crate::jobs::{self, Background, Queue, Tasks};
 pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
-    FrameReading, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Shown, Stats,
-    ToolReading,
+    FrameReading, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, PickKeys,
+    PickerReading, Region, Shown, Stats, ToolReading,
 };
 #[cfg(test)]
 use crate::pipeline;
@@ -376,6 +377,9 @@ struct Engine {
     scopes: scopes::Scopes,
     /// The colour pickers (decision 79): view state, never in the edit.
     pickers: pickers::Pickers,
+    /// The photo mode on beyond the pickers', an Adjust one, and the one last told
+    /// (decision 124).
+    photo_modes: photo_mode::PhotoModes,
     /// The session's jobs and the GPU tasks they hand it (decision 57).
     jobs: Jobs,
     /// The disk cache the client handed the session, kept within its limit (decision 76).
@@ -648,6 +652,9 @@ struct Open {
     /// The tools `Hide` hides from the live frame ([`Command::Hide`]):
     /// view state, never in the edit, gone with the photo.
     hidden: BTreeSet<&'static str>,
+    /// The Adjust photo mode on's operation and view, which the live frame's plans alone
+    /// are given ([`Open::live_image`], decision 124); none where none is on.
+    photo_mode: Option<PhotoModeView>,
     /// The raw's histogram's failure, and the stale frame it leaves (decision 87).
     histogram: render::Histogram,
 }
@@ -931,6 +938,7 @@ impl Engine {
             applied: 0,
             writer,
             pickers: Default::default(),
+            photo_modes: Default::default(),
             scopes: scopes::Scopes::default(),
             jobs,
             cache: None,
@@ -1024,6 +1032,8 @@ impl Engine {
         if freeing {
             self.free_memory();
         }
+        // A picker a reading, a render or a failure turned off since its command.
+        self.tell_photo_mode(&mut events);
         // The selection, last, as the turn's commands, open and listing left it.
         if let Some(selection) = self.selection_event(&events) {
             events.push(selection);
@@ -1151,6 +1161,9 @@ impl Engine {
             view: self.view.zoom,
             placement: None,
         }));
+        // The photo mode on told again, the picker's off, since the turn's own telling
+        // went with its events.
+        self.photo_mode_told_again(&mut events);
         events.extend(self.selection_event(&events));
         events
     }
@@ -1313,14 +1326,16 @@ impl Engine {
                     turn.values |= changed;
                     turn.render |= changed;
                 }),
-                Command::PhotoMode(command) => self.picker(command, &mut events).map(|effect| {
-                    turn.merge_picker(&effect);
-                    // What a picker wrote, saved: a step of source Auto, as the log the
-                    // writer is handed holds only steps.
-                    if effect.save {
-                        self.step(StepSource::Auto, None);
-                    }
-                }),
+                Command::PhotoMode(command) => {
+                    self.photo_mode(command, &mut events).map(|effect| {
+                        turn.merge_picker(&effect);
+                        // What a picker wrote, saved: a step of source Auto, as the log the
+                        // writer is handed holds only steps.
+                        if effect.save {
+                            self.step(StepSource::Auto, None);
+                        }
+                    })
+                }
                 Command::CancelJob { job } => self.cancel_job(job),
                 Command::RetryJob { job } => self.retry(job),
                 Command::Export {
@@ -1552,6 +1567,7 @@ impl Engine {
                     error: Box::new(error),
                 })),
             }
+            self.tell_photo_mode(&mut events);
         }
         // Where the batch's commands' failures end and its facts begin: a `View`'s refusal,
         // which only its render finds, goes there.

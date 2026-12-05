@@ -56,6 +56,7 @@ static MANIFEST: Manifest = Manifest {
     // darktable's tiling border for RCD, 10, and Markesteijn 1-pass, 12.
     radius: 12,
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "demosaic",
         release: "5.6.2",

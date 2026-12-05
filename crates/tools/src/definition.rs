@@ -64,5 +64,8 @@ pub use row::{
     GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab,
 };
 pub use setting_row::{Field, Fields, Separator, SettingRow, SettingWords, Word};
-pub use tool::{Followed, Lives, Picker, ProcessingDefinition, Published, Reset, ToolDefinition};
+pub use tool::{
+    AdjustDef, Followed, Lives, PhotoModeDef, Picker, ProcessingDefinition, Published, Reset,
+    ToolDefinition,
+};
 pub use widget::{ChoiceStyle, Track, Widget};

@@ -49,6 +49,7 @@ static RIVAL: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[Control {
         id: "amount",
@@ -175,6 +176,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         Control {

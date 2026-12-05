@@ -323,6 +323,14 @@ impl Pickers {
         self.active.is_some()
     }
 
+    /// The picker `On` turned on, a photo mode of the person's (decision 124); none for a
+    /// one-shot pick's.
+    pub(super) fn on_picker(&self) -> Option<PhotoModeRef> {
+        (self.active)
+            .filter(|active| active.once.is_none())
+            .map(|active| active.picker)
+    }
+
     /// The latest reading `tool`'s picker measured, for the tests.
     #[cfg(test)]
     pub(super) fn latest_reading(&self, tool: &str) -> Option<&Reading> {
@@ -824,6 +832,8 @@ impl Engine {
             let mut edit = open.edit.clone();
             edit.unapplied.remove(id);
             edit.turn_on(found);
+            // Planned with the photo's own context: the Adjust photo mode on ends as the
+            // picker turns on (decision 124).
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
             let planned = bound
                 .instances
@@ -923,6 +933,12 @@ impl Engine {
         }
         if self.pickers.active.is_some() {
             self.picker_off(events);
+        }
+        // One photo mode on at a time (decision 124): an Adjust photo mode on ends, the
+        // viewport showing what it showed before it; a one-shot pick, never on itself,
+        // leaves it on.
+        if !once && self.set_adjust(None) {
+            (effect.values, effect.render) = (true, true);
         }
         let geometries = match turned {
             Some(geometries) => geometries,
@@ -1269,12 +1285,14 @@ impl Engine {
             // Nothing rendered yet: the first frame measures it.
             return;
         };
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        // As the live frame plans it (decision 124).
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
         let probing = probing(
             &mut self.pickers,
             pipeline.plan(),
             &bound.instances,
-            &open.image,
+            &live,
             through,
         );
         let Some(probing) = probing else {
@@ -1754,8 +1772,9 @@ impl Engine {
     /// edit gives them in the live frame, the tools `Hide` hides as if reset.
     fn geometries(&self) -> Result<Geometries, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
-        Ok(Geometries::of(&bound.instances, &open.image)?)
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        Ok(Geometries::of(&bound.instances, &live)?)
     }
 }
 

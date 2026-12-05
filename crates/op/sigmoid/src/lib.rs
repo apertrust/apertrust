@@ -55,6 +55,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     // Planned only while an edit chooses it as its tone mapper (decision 2).
     default_enabled: false,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "sigmoid",
         release: "5.6.2",

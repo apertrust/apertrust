@@ -45,6 +45,11 @@ pub struct Manifest {
     /// operation level.
     pub default_enabled: bool,
     pub provenance: Option<Provenance>,
+    /// The views it shows while an Adjust photo mode on asks for one (decision 124), each
+    /// a word whose meaning the operation gives through
+    /// [`ImageContext::photo_mode_view`](crate::ImageContext::photo_mode_view): rotate and
+    /// perspective's `uncropped`. None for most.
+    pub photo_mode_views: &'static [&'static str],
 }
 
 /// Where an operation runs: the stage whose data it reads, and its number in the

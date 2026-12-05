@@ -195,8 +195,8 @@ pub enum DefinitionError {
         coordinate: Id,
         rows: usize,
     },
-    #[error("two pickers are called {0}")]
-    DuplicatePicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("two photo modes are called {0}, pickers or Adjust photo modes")]
+    DuplicatePhotoMode(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0} writes a control the tool lacks, or one twice")]
     PickerWrites(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0} reads a setting the tool lacks, or one twice")]
@@ -257,17 +257,17 @@ pub enum DefinitionError {
     ToolbarItems,
     #[error("two cursors are called {0}")]
     DuplicateCursor(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the cursor {0} names no picker of the tool")]
+    #[error("the cursor {0} names no photo mode of the tool, a picker or an Adjust one")]
     CursorPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("two cursors pick with the picker {0}; a picker has one cursor at most")]
+    #[error("two cursors turn on the photo mode {0}; a photo mode has one cursor at most")]
     CursorsOfPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the cursor {0} is in a group other than Pick, a tool's cursors' one group")]
+    #[error("the cursor {0} is in another group than its photo mode's: Pick for a picker's alone")]
     CursorGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the picker cursor {0} declares gestures, which its picker's kinds decide")]
+    #[error("the cursor {0} declares gestures, which its photo mode decides")]
     CursorGestures(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} acts somewhere other than the Viewer alone")]
     CursorSurfaces(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the picker cursor {0} has amounts, which a picker cursor has none of")]
+    #[error("the cursor {0} has amounts, which a photo mode's cursor has none of")]
     CursorOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a utility declares cursors, which a utility has none of until the Colour readout's")]
     UtilityCursors,

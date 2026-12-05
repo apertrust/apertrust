@@ -257,6 +257,25 @@ pub struct ImageContext {
     /// hold, as orientation's turn before the tone equalizer; `None` where the output
     /// needs the whole stage, and outside a plan.
     pub window: Option<[u32; 4]>,
+    /// The Adjust photo mode on (decision 124): its operation and the view it asks of it,
+    /// set by the session in the viewport's plans alone, never in an export's, a
+    /// thumbnail's, a still's or the golden harness's, where darktable gives a module's
+    /// pipe its focus (`dt_iop_has_focus`). The operation reads its view through
+    /// [`ImageContext::photo_mode_view`] and gives it the meaning it declares, as rotate
+    /// and perspective takes its margins full under `uncropped`. `None` with no Adjust
+    /// photo mode on.
+    #[serde(default)]
+    pub photo_mode: Option<PhotoModeView>,
+}
+
+/// An Adjust photo mode's operation and view in a plan ([`ImageContext::photo_mode`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhotoModeView {
+    /// The operation whose controls the photo mode puts on the photo, by its id.
+    pub operation: String,
+    /// A word of that operation's
+    /// [`Manifest::photo_mode_views`](crate::Manifest::photo_mode_views), or none.
+    pub view: Option<String>,
 }
 
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
@@ -297,7 +316,18 @@ impl ImageContext {
             output_region: None,
             warp_interpolator: WarpInterpolator::Bicubic,
             window: None,
+            photo_mode: None,
         }
+    }
+
+    /// The view the Adjust photo mode on asks of `operation` ([`ImageContext::photo_mode`]):
+    /// `None` where no Adjust photo mode is on, or it is another operation's, or it asks
+    /// for none.
+    pub fn photo_mode_view(&self, operation: &str) -> Option<&str> {
+        let on = self.photo_mode.as_ref()?;
+        (on.operation == operation)
+            .then_some(on.view.as_deref())
+            .flatten()
     }
 
     /// The whole image at the pipe's scale that a whole-image pass covers and lays its

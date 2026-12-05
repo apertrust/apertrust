@@ -44,6 +44,7 @@ static MANIFEST: Manifest = Manifest {
     differentiable: false,
     radius: 0,
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: None,
 };
 
@@ -132,6 +133,7 @@ static OPTIONAL: Manifest = Manifest {
     differentiable: false,
     radius: 0,
     default_enabled: false,
+    photo_mode_views: &[],
     provenance: None,
 };
 
@@ -202,6 +204,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    adjust: &[],
     followed: &[],
     controls: &[
         Control {

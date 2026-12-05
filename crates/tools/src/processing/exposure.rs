@@ -313,6 +313,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     // Its effective exposure, which AgX's Read exposure reads (decision 107).
     publishes: &[EFFECTIVE_EXPOSURE],
+    adjust: &[],
     followed: &[],
 };
 

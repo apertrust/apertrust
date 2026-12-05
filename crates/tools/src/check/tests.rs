@@ -19,7 +19,8 @@ use apertrust_plugin::Value;
 
 use super::*;
 use crate::definition::{
-    End, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition,
+    AdjustDef, End, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Tab,
+    ToolDefinition,
 };
 use crate::testing::{self, Sample};
 
@@ -78,6 +79,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             copy_safe: true,
             in_styles: false,
             publishes: &[],
+            adjust: &[],
             followed: &[],
             controls: CONTROLS,
             preset_rows: &[],
@@ -239,6 +241,37 @@ fn a_picker_reads_an_operation_its_tool_drives_a_mosaic_as_it_is() {
     }
 }
 
+/// An Adjust photo mode puts on the photo the controls of an operation its tool owns a
+/// parameter of (decision 124).
+#[test]
+fn an_adjust_photo_mode_is_of_an_operation_its_tool_drives() {
+    let adjusting = |operation: &'static str| {
+        let mut tool = fake(
+            "adjusting",
+            &[Owned::new("exposure", "exposure")],
+            Vec::new(),
+        );
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            adjust: Box::leak(Box::new([AdjustDef {
+                id: "level",
+                operation,
+                view: None,
+            }])),
+            ..*tool.definition
+        }));
+        let (_, rejected) = accept(&[&tool], OPERATIONS);
+        rejected.into_iter().map(|r| r.error).collect::<Vec<_>>()
+    };
+    assert_eq!(adjusting("exposure"), []);
+    assert_eq!(
+        adjusting("grain"),
+        [ToolError::AdjustOperation {
+            mode: "level",
+            operation: "grain"
+        }]
+    );
+}
+
 #[test]
 fn rows_following_a_control_that_is_not_a_choice_or_a_toggle_are_refused() {
     const AMOUNT: &[Row] = &[Row::Slider(Slider::new("amount"))];
@@ -323,6 +356,7 @@ fn a_sweep_takes_a_followed_choice_s_fallback_and_finds_one_never_written() {
             Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
             Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
         ])),
+        adjust: &[],
         followed: &FOLLOWED,
         ..*tool.definition
     }));

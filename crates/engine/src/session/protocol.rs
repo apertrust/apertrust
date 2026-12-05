@@ -46,7 +46,7 @@ use crate::export_preview::ExportPreview;
 use crate::gpu::GpuContext;
 use crate::history::{BatchId, History, Note, RatingChange, StepId, StepSource};
 use crate::jobs::{JobEvent, JobId};
-use crate::picker::{PhotoModeCommand, PhotoModeRef, PickerReading};
+use crate::picker::{PhotoModeCommand, PhotoModeOn, PhotoModeRef, PickerReading};
 use crate::pipeline::PlanError;
 use crate::scopes::{Graphs, Reading};
 use crate::sidecar::{self, ViewOnly};
@@ -420,6 +420,14 @@ pub enum Command {
     /// same, nothing. Thumbnails and stills made with another stay until they are made
     /// again. Never a command on the edit: the edit does not store it.
     WarpInterpolator(WarpInterpolator),
+    /// The photo mode on (decision 124; `docs/session-protocol.md`, Photo modes): one at
+    /// a time, whatever its kind, turning one on turning the one before it off, told in
+    /// [`Event::PhotoMode`]. An Adjust photo mode's `On` and `Off` are taken with or
+    /// without a photo, on one open for viewing only too; it stays on across photos and
+    /// through every change of the edit, its view given to the live frame's plans alone,
+    /// the frame rendered again where its operation is in the shown edit; a picker's
+    /// commands for it are refused ([`SessionError::NotPick`]).
+    ///
     /// The active colour picker (decision 79; `docs/pickers.md`): turned on, its point or
     /// area moved, switched between them, reset or turned off, a tool's or the Colour
     /// picker's, and a tool's pickers' settings and channel. View state,
@@ -429,7 +437,7 @@ pub enum Command {
     /// [`Event::Picker`]; `On` refused before the photo is live ([`SessionError::NotLive`]),
     /// for a tool's picker on a photo open for viewing only ([`SessionError::ViewOnly`]) or
     /// while `Hide` hides a tool ([`SessionError::Hidden`]),
-    /// and for a picker no tool declares ([`SessionError::UnknownPhotoMode`]); a point, an
+    /// and for a photo mode no tool declares ([`SessionError::UnknownPhotoMode`]); a point, an
     /// area, a switch or a reset with no picker on ([`SessionError::NoPicker`]); a
     /// switch, a point for an area picker or an area for a point picker, of a tool's
     /// picker that takes one kind ([`SessionError::OneKind`]); a setting no picker of the
@@ -802,6 +810,13 @@ pub enum Event {
         through: u64,
         reading: Option<PickerReading>,
     },
+    /// The photo mode on, of any kind, or none (decision 124), as one turns on or off,
+    /// whatever turned it off: a picker turned on by `On`, a one-shot pick's being none,
+    /// or an Adjust photo mode. `through` is every command the session had applied then.
+    PhotoMode {
+        through: u64,
+        on: Option<PhotoModeOn>,
+    },
     /// `path` holds the edit as it stood after the first `through` commands
     /// ([`Session::send`] numbers them): written, or, where the file held it already,
     /// reported with no write, as after a cancel or a tool picker's completed command
@@ -916,6 +931,8 @@ pub enum Fact {
     Scopes,
     /// The active colour picker's reading: [`Event::Picker`].
     Picker,
+    /// The photo mode on: [`Event::PhotoMode`].
+    PhotoMode,
     /// The Export dialog's feedback: [`Event::ExportPreview`], the latest answer kept.
     ExportPreview,
     /// The Metadata tool's summary: [`Event::Summary`], the latest answer kept.
@@ -953,6 +970,7 @@ impl Event {
             Event::Frame(_) => Fact::Frame,
             Event::Scopes(_) => Fact::Scopes,
             Event::Picker { .. } => Fact::Picker,
+            Event::PhotoMode { .. } => Fact::PhotoMode,
             Event::ExportPreview { .. } => Fact::ExportPreview,
             Event::Summary { .. } => Fact::Summary,
             Event::Cache(_) => Fact::Cache,
@@ -1485,6 +1503,11 @@ pub enum SessionError {
     /// [`PhotoModeCommand::Settings`] named a setting none of the tool's pickers reads.
     #[error("no colour picker of the tool reads the setting {0}")]
     UnknownSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A picker's command for an Adjust photo mode (decision 124): its `On` with `area`,
+    /// `settings` or a `channel`, a [`PhotoModeCommand::Once`] naming one, or a point, an
+    /// area, a switch or a reset while one is on, which no picker is then.
+    #[error("an Adjust photo mode takes no picker's command")]
+    NotPick,
     /// A colour picker's point, area, switch or reset with no picker on, or with only a
     /// one-shot pick's ([`PhotoModeCommand::Once`]), which takes no moves.
     #[error("no colour picker is on")]
