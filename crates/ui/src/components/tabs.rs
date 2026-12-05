@@ -17,11 +17,13 @@
 //! A section's tabs: plain text over a thin line, each tab as wide as its name with a little
 //! room at each end, one after another from the row's start, the chosen one SemiBold and
 //! underlined (a tool's content tabs, a scope's views). When the row is too narrow for
-//! them, that room shrinks first, then the names in proportion to their widths, each cut
-//! at its end with an ellipsis, on one line.
+//! them, that room shrinks first, then the names in proportion to their widths, none below
+//! its first two characters and an ellipsis ([`super::shrink`]), each cut at its end with
+//! one, on one line.
 
-use egui::{Color32, FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
+use egui::{FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
+use super::shrink::{Shrinkable, shares};
 use super::{focus_ring, truncated};
 use crate::Tip as _;
 use crate::touch;
@@ -94,35 +96,35 @@ impl<'a> Tabs<'a> {
         };
         // Each name is measured as the chosen tab draws it, SemiBold, so choosing another
         // tab moves none of them.
-        let name_widths: Vec<f32> = self
+        let names: Vec<Shrinkable> = self
             .tabs
             .iter()
-            .map(|&name| {
-                ui.painter()
-                    .layout_no_wrap(name.to_owned(), font(true), Color32::PLACEHOLDER)
-                    .size()
-                    .x
-            })
+            .map(|&name| Shrinkable::of(ui.painter(), name, &font(true)))
             .collect();
         // Each tab has its padding at both ends: 8 points while the row has room, the
         // leftover room staying empty after the last tab; less, all tabs alike, down to 4,
         // when it hasn't. Only then do the names shrink, in proportion to their widths, as
-        // a dropdown row's label and box share theirs (darktable's `label / (label +
-        // value)`).
-        let names_width: f32 = name_widths.iter().sum();
+        // a dropdown row's label and option share theirs (darktable's `label / (label +
+        // value)`), none below its first two characters and an ellipsis.
+        let names_width: f32 = names.iter().map(|name| name.width).sum();
         let ends = 2.0 * self.tabs.len() as f32;
-        let (padding, scale) = if names_width + ends * t.spacing.xs <= row.width() {
-            (((row.width() - names_width) / ends).min(t.spacing.m), 1.0)
+        let (padding, name_widths) = if names_width + ends * t.spacing.xs <= row.width() {
+            (
+                ((row.width() - names_width) / ends).min(t.spacing.m),
+                names.iter().map(|name| name.width).collect(),
+            )
         } else {
             (
                 t.spacing.xs,
-                ((row.width() - ends * t.spacing.xs) / names_width).max(0.0),
+                shares(&names, row.width() - ends * t.spacing.xs),
             )
         };
         let mut start = row.left();
         let mut chosen = None;
-        for (i, (&name, &name_width)) in self.tabs.iter().zip(&name_widths).enumerate() {
-            let width = name_width * scale + 2.0 * padding;
+        for (i, ((&name, whole), &name_width)) in
+            self.tabs.iter().zip(&names).zip(&name_widths).enumerate()
+        {
+            let width = name_width + 2.0 * padding;
             let rect = Rect::from_min_size(pos2(start, row.top()), vec2(width, height));
             start += width;
             let enabled = !self.disabled.contains(&i);
@@ -142,9 +144,9 @@ impl<'a> Tabs<'a> {
                 t.colors.text_secondary
             };
             // One line: a shrunk tab's name is cut at its end with an ellipsis, and its
-            // tooltip says it whole, as screen readers do. A single letter stays whole.
-            let room = if scale < 1.0 {
-                name_width * scale
+            // tooltip says it whole, as screen readers do.
+            let room = if name_width < whole.width {
+                name_width
             } else {
                 f32::INFINITY
             };

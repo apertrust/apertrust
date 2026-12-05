@@ -71,6 +71,7 @@ mod segmented;
 mod setting_rows;
 pub mod settings;
 mod sheet;
+mod shrink;
 mod slider;
 mod steps;
 mod swatches;

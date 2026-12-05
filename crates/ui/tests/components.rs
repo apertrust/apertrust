@@ -2839,11 +2839,90 @@ fn a_long_label_and_long_options_share_one_line_at_the_narrowest_tools_panel() {
     }
 }
 
+/// What the text drawn for `text` shows, cut or whole.
+fn shown_text<State>(harness: &Harness<'_, State>, text: &str) -> String {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => Some(
+                shape
+                    .galley
+                    .rows
+                    .iter()
+                    .flat_map(|row| row.glyphs.iter().map(|glyph| glyph.chr))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{text} is not drawn"))
+}
+
+/// A short label beside a long option, too narrow for both: its share in proportion would
+/// leave it a letter and …, so it keeps its first two characters and … and the option,
+/// cut, gives up the rest.
+#[test]
+fn a_dropdown_row_s_label_keeps_its_first_two_characters_beside_a_long_option() {
+    const OPTIONS: [&str; 2] = [
+        "CAT16 (CIECAM16), the default for new edits",
+        "Linear Bradford (ICC v4)",
+    ];
+    let mut harness = harness()
+        .with_size(egui::vec2(200.0, 80.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(move |ui| {
+            ui.allocate_ui(egui::vec2(140.0, 40.0), |ui| {
+                Choice::new("Adaptation", &OPTIONS, 0)
+                    .style(ChoiceStyle::Blended)
+                    .show(ui);
+            });
+        });
+    harness.run();
+    assert_eq!(shown_text(&harness, "Adaptation"), "Ad…");
+    let option = shown_text(&harness, OPTIONS[0]);
+    assert!(
+        option.starts_with("CAT16") && option.ends_with('…'),
+        "{option}"
+    );
+}
+
+/// Too narrow for a long label and its widest option, whose floor holds the box: the
+/// floor is the widest of its options' floors, so choosing one with a narrower floor
+/// moves nothing.
+#[test]
+fn a_dropdown_row_s_box_keeps_its_floor_whichever_option_is_chosen() {
+    const OPTIONS: [&str; 2] = ["WWWWWWWW", "il"];
+    let mut harness = harness()
+        .with_size(egui::vec2(200.0, 80.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            move |ui, chosen: &mut usize| {
+                ui.allocate_ui(egui::vec2(140.0, 40.0), |ui| {
+                    Choice::new("Chromatic adaptation transform", &OPTIONS, *chosen)
+                        .name("Adaptation")
+                        .show(ui);
+                });
+            },
+            0,
+        );
+    harness.run();
+    let widest = named_box(&harness, "Adaptation");
+    assert_eq!(shown_text(&harness, OPTIONS[0]), "WW…");
+    *harness.state_mut() = 1;
+    harness.run();
+    assert_eq!(named_box(&harness, "Adaptation"), widest);
+    assert_eq!(shown_text(&harness, OPTIONS[1]), "il");
+}
+
 /// The dropdown row's box, as drawn: the one well-coloured fill in the row.
 fn drawn_box(harness: &Harness<'_, Dropdown>) -> egui::Rect {
-    let row = harness
-        .get_by_role_and_label(Role::ComboBox, ILLUMINANT)
-        .rect();
+    named_box(harness, ILLUMINANT)
+}
+
+/// The box of the dropdown row named `name`, as drawn: the one well-coloured fill in it.
+fn named_box<State>(harness: &Harness<'_, State>, name: &str) -> egui::Rect {
+    let row = harness.get_by_role_and_label(Role::ComboBox, name).rect();
     let sunken = Theme::default().colors.sunken;
     let mut boxes = harness
         .output()

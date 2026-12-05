@@ -49,8 +49,9 @@
 //!   again closes it.
 //! - When the label, a 12-point gap, the marker, the quad and the option at its widest
 //!   don't fit, the label and the option share what the gap, the marker and the quad leave
-//!   in proportion to their widths, as darktable's combo boxes do, and each is cut at its
-//!   end with …. The widest option decides, so a choice never changes the layout. The
+//!   in proportion to their widths, as darktable's combo boxes do, neither below its first
+//!   two characters and … ([`super::shrink`]), and each is cut at its end with …. The
+//!   widest option decides, so a choice never changes the layout. The
 //!   tooltip shows whatever is cut whole, and screen readers hear the whole label and
 //!   option.
 //! - An option that cannot be chosen, as one darktable lists that its operation does not
@@ -69,6 +70,7 @@ use egui::{
     Color32, FontId, Key, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::shrink::{Shrinkable, shares, width_of};
 use super::wheel::notches;
 use super::{
     IconButton, Mark, Quad, Wheel, dragging_other, field_inset, focus_ring, focus_ring_centred,
@@ -357,7 +359,7 @@ impl<'a> Choice<'a> {
             .options
             .iter()
             .chain(&self.none_chosen)
-            .map(|option| width_of(ui, option, &small))
+            .map(|option| width_of(ui.painter(), option, &small))
             .fold(0.0, f32::max);
         (widest.ceil() + box_padding(&t)).max(t.sizes.value_column)
     }
@@ -376,12 +378,16 @@ impl<'a> Choice<'a> {
         };
         let small = FontId::proportional(t.text.small);
         let body = FontId::proportional(t.text.body);
-        let widest = self
+        // The widest option, and the most any option keeps when cut, so that whichever is
+        // chosen keeps its first two characters.
+        let (widest, least) = self
             .options
             .iter()
             .chain(&self.none_chosen)
-            .map(|option| width_of(ui, option, &small))
-            .fold(0.0, f32::max);
+            .map(|option| Shrinkable::of(ui.painter(), option, &small))
+            .fold((0.0_f32, 0.0_f32), |(widest, least), option| {
+                (widest.max(option.width), least.max(option.least))
+            });
         // The option's place at its widest option: Boxed, the box, never narrower than a
         // value field; Blended, the text and its chevron alone.
         let blended = self.style == ChoiceStyle::Blended;
@@ -396,7 +402,11 @@ impl<'a> Choice<'a> {
         } else {
             option.max(t.sizes.value_column).max(self.min_box)
         };
-        let label_width = width_of(ui, self.label, &body);
+        let option = Shrinkable {
+            width: option,
+            least: (least.ceil() + padding).min(option),
+        };
+        let label_fit = Shrinkable::of(ui.painter(), self.label, &body);
         // A Blended row is a tool panel's one-line row, `panel_line` high; a Boxed one
         // keeps the option with a point of the row over and under it.
         let height = if blended {
@@ -408,7 +418,7 @@ impl<'a> Choice<'a> {
         let places = Places::across(
             row,
             &t,
-            label_width,
+            label_fit,
             option,
             self.mark.is_some(),
             self.quad.is_some(),
@@ -428,8 +438,8 @@ impl<'a> Choice<'a> {
         }
         .unwrap_or_default();
         let room = places.option.width() - padding;
-        let label_cut = label_width > places.label.width();
-        let current_cut = width_of(ui, current, &small) > room;
+        let label_cut = label_fit.width > places.label.width();
+        let current_cut = width_of(ui.painter(), current, &small) > room;
         let label =
             ui.painter()
                 .layout_job(truncated(self.label, body, places.label.width(), text));
@@ -771,14 +781,6 @@ fn paint_box(
     }
 }
 
-/// `text`'s width on one line in `font`.
-fn width_of(ui: &Ui, text: &str, font: &FontId) -> f32 {
-    ui.painter()
-        .layout_no_wrap(text.to_owned(), font.clone(), Color32::PLACEHOLDER)
-        .size()
-        .x
-}
-
 /// How far ⌄ sits from the box's end: the wireframe's 3 points of padding inside its
 /// 1-point border, as the browser draws it.
 const CHEVRON_END: f32 = 4.0;
@@ -811,10 +813,18 @@ struct Places {
 }
 
 impl Places {
-    /// `label` is the label's width and `option` the option's at its widest. When they
-    /// don't both fit beside the gap, the marker and the quad, they share the rest in
-    /// proportion to those widths, as darktable's combo boxes do.
-    fn across(row: Rect, t: &Theme, label: f32, option: f32, marker: bool, quad: bool) -> Places {
+    /// `label` is the label and `option` the option's place at its widest. When they don't
+    /// both fit beside the gap, the marker and the quad, they share the rest in proportion
+    /// to their widths, as darktable's combo boxes do, neither below its least
+    /// ([`super::shrink`]).
+    fn across(
+        row: Rect,
+        t: &Theme,
+        label: Shrinkable,
+        option: Shrinkable,
+        marker: bool,
+        quad: bool,
+    ) -> Places {
         let s = &t.sizes;
         // The marker's target, at least a target wide.
         let marker = if marker {
@@ -826,11 +836,7 @@ impl Places {
         let side = s.target_of(s.field);
         let buttons = if quad { side + t.spacing.xs } else { 0.0 };
         let room = (row.width() - t.spacing.l - marker - buttons).max(0.0);
-        let option = if label + option <= room {
-            option
-        } else {
-            room * option / (label + option)
-        };
+        let option = shares(&[label, option], room)[1];
         let centred = |start: f32, end: f32| {
             Rect::from_x_y_ranges(
                 start..=end,
