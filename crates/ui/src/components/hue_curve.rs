@@ -35,45 +35,39 @@
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
-//!   never by less than the last decimal shown; Delete resets it and Shift with Delete
-//!   resets them all. Other keys with Ctrl, and the arrows with another of the app's
-//!   modifiers, are left to the app.
+//!   never by less than the last decimal shown, each press with the modifiers it came with
+//!   and held within the range before the next, none during a drag; Delete resets it and
+//!   Shift with Delete resets them all. Other keys with Ctrl, and the arrows with another
+//!   of the app's modifiers, are left to the app.
 //! - **Screen readers:** the graph is a group named by its full name, described by its
 //!   keys; each node is a slider named by its node, the chosen one active.
 //!
 //! A drag reports every change and once more, marked done, on release, so history merges
 //! it into one step.
+//!
+//! It is a graph on the band graph ([`BandGraph`]), which owns the nodes, the keys, the
+//! wheel, the screen readers' sliders and the double-click; the graph supplies its nodes'
+//! places round the circle, its drag of one node, its background, grid and hue strip.
+//!
+//! [`BandGraph`]: super::band_graph::BandGraph
 
-use egui::accesskit::Action;
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
-use egui::os::OperatingSystem;
 use egui::{
-    Color32, EventFilter, Key, Pos2, Rect, Role, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder,
-    Vec2, WidgetInfo, pos2, vec2,
+    Color32, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
-use super::band_graph::{asked, node_id};
-use super::curve::pressed_once;
-use super::wheel::{Wheel, key_scale, notches};
-use super::{CurvePoint, focus_ring, keep_keys, under_pointer};
-use crate::Tip as _;
-use crate::i18n::Args;
-use crate::touch;
-use crate::{theme, translator};
+use super::band_graph::{self, BandGraph, Graph, Report};
+use super::wheel::Wheel;
+use crate::{Theme, Translator, theme};
 
 /// The graph's height over its width.
 const ASPECT: f32 = 0.5;
-/// How far each way of a node its slider reaches for screen readers: the outer edge of
-/// darktable's nodes (`_iop_colorequalizer_draw`), rings of radius 4, 3 wide.
-const REACH: f32 = 7.0;
 /// How near a node's height the pointer is on it: darktable's 10 points.
 const ON_NODE: f32 = 10.0;
 /// darktable's grid, 8 × 8 (`dt_draw_grid`).
 const GRID: usize = 8;
 /// One key press, unless the caller sets it.
 const STEP: f32 = 1.0;
-/// How dim a disabled graph is, as a disabled slider row.
-const DISABLED: f32 = 0.6;
 
 /// What the user did to the graph this frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,19 +82,10 @@ pub enum HueCurveAction {
 }
 
 pub struct HueCurve<'a> {
-    name: &'a str,
-    nodes: &'a [f32],
-    names: &'a [&'a str],
-    range: [f32; 2],
+    graph: BandGraph<'a>,
     offset: f32,
-    curve: Drawn<'a>,
     strip: Option<&'a [Color32]>,
     background: Option<(&'a [Color32], usize)>,
-    unit: Option<&'a str>,
-    step: f32,
-    decimals: usize,
-    wheel: Wheel,
-    enabled: bool,
 }
 
 impl<'a> HueCurve<'a> {
@@ -110,34 +95,23 @@ impl<'a> HueCurve<'a> {
     /// the graph's height, its ground in the middle.
     pub fn new(name: &'a str, nodes: &'a [f32], names: &'a [&'a str], range: [f32; 2]) -> Self {
         HueCurve {
-            name,
-            nodes,
-            names,
-            range,
+            graph: BandGraph::new(name, nodes, names, range, STEP),
             offset: 0.0,
-            curve: Drawn::Lines,
             strip: None,
             background: None,
-            unit: None,
-            step: STEP,
-            decimals: 2,
-            wheel: Wheel::Off,
-            enabled: true,
         }
     }
 
     /// The curve through the nodes, at evenly spaced hues over one circle from the first
     /// node to it again, at least two; without it the nodes are joined by straight lines.
     pub fn curve(mut self, samples: &'a [f32]) -> Self {
-        if samples.len() >= 2 {
-            self.curve = Drawn::Samples(samples);
-        }
+        self.graph = self.graph.curve(samples);
         self
     }
 
     /// No curve at all, as where the tool's code failed to give one.
     pub fn no_curve(mut self) -> Self {
-        self.curve = Drawn::Nothing;
+        self.graph = self.graph.no_curve();
         self
     }
 
@@ -171,68 +145,50 @@ impl<'a> HueCurve<'a> {
     /// The message that speaks a node's value with its unit, `$value` its number
     /// ("unit-degrees-value"); none speaks the number alone.
     pub fn unit(mut self, message: &'a str) -> Self {
-        self.unit = Some(message);
+        self.graph = self.graph.unit(message);
         self
     }
 
     /// How far one press of an arrow key or a notch of the wheel moves a node: 1 unless set.
     pub fn step(mut self, step: f32) -> Self {
-        self.step = step;
+        self.graph = self.graph.step(step);
         self
     }
 
     /// The decimals the nodes show, two unless set: no key, notch or screen reader's step
     /// moves a node by less than the last of them, as a slider row's never does.
     pub fn decimals(mut self, decimals: usize) -> Self {
-        self.decimals = decimals;
+        self.graph = self.graph.decimals(decimals);
         self
     }
 
     /// Where the graph takes the scroll wheel, as a slider row does; never unless set.
     pub fn wheel(mut self, wheel: Wheel) -> Self {
-        self.wheel = wheel;
+        self.graph = self.graph.wheel(wheel);
         self
     }
 
     /// A disabled graph is dimmed and ignores input.
     pub fn enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
+        self.graph = self.graph.enabled(enabled);
         self
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one widget's drawing and its input, in the order egui needs them"
-    )]
     pub fn show(self, ui: &mut Ui) -> Option<HueCurveAction> {
         let t = theme(ui.ctx());
-        let tr = translator(ui.ctx());
-        let first = self.names.first().copied().unwrap_or_default();
-        let id = ui.make_persistent_id(("hue curve", self.name, first));
-        let n = self.nodes.len();
-        let [low, high] = self.range;
+        let id = ui.make_persistent_id(("hue curve", self.graph.name(), self.graph.first_name()));
+        let n = self.graph.len();
+        let [low, high] = self.graph.range();
         if n < 2 || low.partial_cmp(&high) != Some(std::cmp::Ordering::Less) {
             return None;
         }
-        // A value that is not a number reads as the ground; none lies past the graph.
-        let ground = (low + high) / 2.0;
-        let within = |v: f32| {
-            if v.is_finite() {
-                v.clamp(low, high)
-            } else {
-                ground
-            }
-        };
-        let nodes: Vec<f32> = self.nodes.iter().map(|&v| within(v)).collect();
 
         // The graph across the whole width, as darktable aligns it with the sliders; the
         // hue strip under it.
         let width = ui.available_width();
         let graph_height = width * ASPECT;
-        let strip_gap = t.spacing.xs;
-        let strip_height = t.spacing.m;
         let (outer, _) = ui.allocate_exact_size(
-            vec2(width, graph_height + strip_gap + strip_height),
+            vec2(width, graph_height + t.spacing.xs + t.spacing.m),
             Sense::hover(),
         );
         if width <= 0.0 {
@@ -242,368 +198,176 @@ impl<'a> HueCurve<'a> {
             area: Rect::from_min_size(outer.min, vec2(width, graph_height)),
             offset: self.offset,
             n,
-            range: self.range,
+            range: self.graph.range(),
         };
+        self.graph.show(ui, id, outer, &Hue { curve: &self, plot })
+    }
+}
 
-        let mut state: State = ui.data(|d| d.get_temp(id)).unwrap_or_default();
-        state.selected = state.selected.filter(|&s| s < n);
-        state.drag = state.drag.filter(|drag| drag.node < n);
-        let sense = if self.enabled {
-            Sense::click_and_drag()
-        } else {
-            Sense::hover()
-        };
-        let response = ui.interact(plot.area, id, sense);
-        touch::disabled(&response, !self.enabled);
-        let down = response.is_pointer_button_down_on();
-        let pressed = down && ui.input(|i| i.pointer.primary_pressed());
-        let mut actions = Vec::new();
-        // The node the pointer is nearest across, and whether it is on it.
-        let hover = ui
-            .input(|i| i.pointer.interact_pos())
-            .filter(|&p| plot.area.contains(p))
-            .map(|p| {
-                let node = plot.nearest(p.x);
-                (node, (plot.y_at(nodes[node]) - p.y).abs() < ON_NODE)
-            });
+/// The hue curve on the band graph: its nodes round the circle, its drag of one node, its
+/// background and grid under the curve and its hue strip under the graph.
+struct Hue<'c, 'a> {
+    curve: &'c HueCurve<'a>,
+    plot: Plot,
+}
 
-        // The pointer: a press on a node starts a drag of it, which sets it to the
-        // pointer's height; the release ends it.
-        if self.enabled {
-            if pressed {
-                if !response.has_focus() {
-                    response.request_focus();
-                }
-                state.drag = match hover {
-                    Some((node, true)) => {
-                        state.selected = Some(node);
-                        Some(Drag {
-                            node,
-                            value: nodes[node],
-                            moved: false,
-                        })
-                    }
-                    _ => None,
-                };
-            }
-            if response.double_clicked() {
-                state.drag = None;
-                actions.push(match hover {
-                    Some((node, true)) => HueCurveAction::ResetNode(node),
-                    _ => HueCurveAction::Reset,
-                });
-            } else if let Some(drag) = state.drag.as_mut() {
-                if let Some(at) = ui.input(|i| i.pointer.interact_pos()) {
-                    let value = plot.value_at(at.y);
-                    if value != drag.value {
-                        drag.value = value;
-                        drag.moved = true;
-                        actions.push(drag.action(false));
-                    }
-                }
-                if !down {
-                    // One action a frame: the step this frame took ends the gesture with it.
-                    actions.clear();
-                    if drag.moved {
-                        actions.push(drag.action(true));
-                    }
-                    state.drag = None;
-                }
-            }
-            // The wheel steps the node nearest the pointer, as its slider's wheel does;
-            // `notches` runs every frame, as a slider's does, so it drops what was left of
-            // a notch once the pointer leaves the graph.
-            let turned = notches(ui, id, plot.area, self.wheel, state.drag.is_none());
-            if let (Some((node, _)), Some(turned)) = (hover, turned) {
-                let value = turned
-                    .steps
-                    .iter()
-                    .fold(nodes[node], |value, &(notches, steps)| {
-                        within(value + notches as f32 * self.nudge(steps as f32 * self.step))
-                    });
-                state.selected = Some(node);
-                if value != nodes[node] {
-                    actions.push(HueCurveAction::Move {
-                        node,
-                        value,
-                        done: true,
-                    });
-                }
-                response.request_focus();
-            }
-        } else {
-            state.drag = None;
-        }
+impl Graph for Hue<'_, '_> {
+    type Action = HueCurveAction;
+    type Drag = Drag;
 
-        // Keys: only those the app leaves a focused control, none with Ctrl but the arrows'
-        // tenth of a step (`docs/gui.md`, Keyboard and actions).
-        if self.enabled && response.has_focus() {
-            keep_keys(
-                ui.ctx(),
-                id,
-                EventFilter {
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    ..Default::default()
-                },
-            );
-            let current = state.selected.unwrap_or(0);
-            let os = ui.ctx().os();
-            let (choose, rise, reset, shift) = ui.input(|i| {
-                let command = i.modifiers.command || i.modifiers.ctrl;
-                let scale = key_scale(os, i.modifiers);
-                let mut rise = 0.0;
-                for (key, steps) in [
-                    (Key::ArrowUp, 1.0),
-                    (Key::ArrowRight, 1.0),
-                    (Key::ArrowDown, -1.0),
-                    (Key::ArrowLeft, -1.0),
-                ] {
-                    if let Some(scale) = scale
-                        && i.key_pressed(key)
-                    {
-                        rise += steps * scale as f32 * self.step;
-                    }
-                }
-                let choose = if command {
-                    None
-                } else if i.key_pressed(Key::Home) {
-                    Some(0)
-                } else if i.key_pressed(Key::End) {
-                    Some(n - 1)
-                } else if i.key_pressed(Key::PageUp) {
-                    Some(current.saturating_sub(1))
-                } else if i.key_pressed(Key::PageDown) {
-                    Some((current + 1).min(n - 1))
-                } else {
-                    None
-                };
-                // Once a press, as the curve resets.
-                let reset =
-                    !command && (pressed_once(i, Key::Delete) || pressed_once(i, Key::Backspace));
-                (choose, rise, reset, i.modifiers.shift)
-            });
-            if choose.is_some() || rise != 0.0 || reset {
-                state.selected = Some(choose.unwrap_or(current));
-            }
-            let chosen = state.selected.unwrap_or(current);
-            if reset {
-                state.drag = None;
-                actions.push(if shift {
-                    HueCurveAction::Reset
-                } else {
-                    HueCurveAction::ResetNode(chosen)
-                });
-            } else if rise != 0.0 && state.drag.is_none() {
-                // Not during a drag, as the wheel: its release would report the drag's
-                // value after the key's.
-                let value = within(nodes[chosen] + self.nudge(rise));
-                if value != nodes[chosen] {
-                    actions.push(HueCurveAction::Move {
-                        node: chosen,
-                        value,
-                        done: true,
-                    });
-                }
-            }
-        }
+    fn area(&self) -> Rect {
+        self.plot.area
+    }
 
-        // What screen readers hear: the graph as a group of sliders, one per node, the
-        // chosen one active; its description says what the keys do.
-        let keys = tr.text(if ui.ctx().os() == OperatingSystem::Mac {
+    fn beyond(&self) -> f32 {
+        0.0
+    }
+
+    fn wraps(&self) -> bool {
+        true
+    }
+
+    fn x_of(&self, k: i32) -> f32 {
+        self.plot.x_of(k)
+    }
+
+    fn y_at(&self, value: f32) -> f32 {
+        self.plot.y_at(value)
+    }
+
+    fn along(&self, x: f32) -> f32 {
+        self.plot.circle_at(x)
+    }
+
+    fn nearest(&self, x: f32) -> Option<usize> {
+        Some(self.plot.nearest(x))
+    }
+
+    fn on_node(&self) -> Option<f32> {
+        Some(ON_NODE)
+    }
+
+    fn takes_node(&self) -> bool {
+        true
+    }
+
+    fn description(&self, tr: &Translator, mac: bool) -> String {
+        tr.text(if mac {
             "hue-curve-keys-mac"
         } else {
             "hue-curve-keys"
-        });
-        response.widget_info(|| WidgetInfo::labeled(Role::Group, self.enabled, self.name));
-        let active = state.selected.map(|s| node_id(id, s).accesskit_id());
-        ui.ctx().accesskit_node_builder(id, |node| {
-            node.set_description(keys);
-            if let Some(active) = active {
-                node.set_active_descendant(active);
+        })
+    }
+
+    fn curve_colour(&self, t: &Theme) -> Color32 {
+        t.colors.text
+    }
+
+    /// A press on a node starts a drag of it.
+    fn press(&self, _: &Ui, node: Option<usize>, values: &[f32]) -> Option<Drag> {
+        node.map(|node| Drag {
+            node,
+            value: values[node],
+            moved: false,
+        })
+    }
+
+    /// The node to the pointer's height; the release ends the drag.
+    fn drag(
+        &self,
+        ui: &Ui,
+        _: &Response,
+        drag: &mut Drag,
+        _: &[f32],
+        down: bool,
+    ) -> (Option<HueCurveAction>, bool) {
+        let mut action = None;
+        if let Some(at) = ui.input(|i| i.pointer.interact_pos()) {
+            let value = self.plot.value_at(at.y);
+            if value != drag.value {
+                drag.value = value;
+                drag.moved = true;
+                action = Some(drag.action(false));
             }
-        });
-        let nodes_ui = ui.new_child(UiBuilder::new().max_rect(outer).accessibility_parent(id));
-        for (i, &value) in nodes.iter().enumerate() {
-            let centre = pos2(plot.x_of(i as i32), plot.y_at(value));
-            let node = nodes_ui.interact(
-                Rect::from_center_size(centre, Vec2::splat(2.0 * REACH)),
-                node_id(id, i),
-                Sense::hover(),
+        }
+        if !down {
+            // One action a frame: the step this frame took ends the gesture with it.
+            return (drag.moved.then(|| drag.action(true)), true);
+        }
+        (action, false)
+    }
+
+    fn held(&self, drag: &Drag, _: Option<usize>) -> Option<usize> {
+        Some(drag.node)
+    }
+
+    /// The background, or the sunken ground; the grid, the frame and the ground line.
+    fn paint_under(
+        &self,
+        painter: &Painter,
+        t: &Theme,
+        _: &Translator,
+        fade: &dyn Fn(Color32) -> Color32,
+    ) {
+        let area = self.plot.area;
+        match self.curve.background {
+            Some((colours, columns)) => {
+                painter.add(grid_mesh(area, colours, columns, &fade));
+            }
+            None => {
+                painter.rect_filled(area, 0.0, t.colors.sunken);
+            }
+        }
+        let grid = Stroke::new(t.shape.hairline, t.colors.divider);
+        for k in 1..GRID {
+            let f = k as f32 / GRID as f32;
+            painter.vline(area.left() + f * area.width(), area.y_range(), grid);
+            painter.hline(area.x_range(), area.top() + f * area.height(), grid);
+        }
+        painter.rect_stroke(area, 0.0, grid, StrokeKind::Inside);
+        painter.hline(
+            area.x_range(),
+            self.plot.y_at(band_graph::ground(self.plot.range)),
+            Stroke::new(t.shape.hairline, fade(t.colors.text_secondary)),
+        );
+    }
+
+    /// The hue strip under the graph.
+    fn paint_over(
+        &self,
+        painter: &Painter,
+        t: &Theme,
+        _: Option<Pos2>,
+        _: &dyn Fn(f32) -> f32,
+        fade: &dyn Fn(Color32) -> Color32,
+    ) {
+        if let Some(strip) = self.curve.strip {
+            let area = self.plot.area;
+            let under = Rect::from_min_size(
+                pos2(area.left(), area.bottom() + t.spacing.xs),
+                vec2(area.width(), t.spacing.m),
             );
-            let name = self.names.get(i).copied().unwrap_or_default();
-            node.widget_info(|| WidgetInfo::slider(self.enabled, f64::from(value), name));
-            let number = tr.format_number(f64::from(value), self.decimals, true);
-            let spoken = match self.unit {
-                Some(unit) => {
-                    let mut args = Args::new();
-                    args.set("value", number);
-                    tr.text_with(unit, Some(&args))
-                }
-                None => number,
-            };
-            let step = f64::from(self.step);
-            ui.ctx().accesskit_node_builder(node.id, |node| {
-                node.set_value(spoken);
-                node.set_min_numeric_value(f64::from(low));
-                node.set_max_numeric_value(f64::from(high));
-                node.set_numeric_value_step(step);
-                node.add_action(Action::SetValue);
-                node.add_action(Action::Increment);
-                node.add_action(Action::Decrement);
-            });
-            if self.enabled
-                && let Some(to) = asked(ui, node.id, value, self.step, |d| self.nudge(d))
-                && within(to) != value
-            {
-                state.selected = Some(i);
-                actions.push(HueCurveAction::Move {
-                    node: i,
-                    value: within(to),
+            let colours: Vec<Color32> = strip.iter().chain(strip).copied().collect();
+            painter.add(grid_mesh(under, &colours, strip.len(), &fade));
+        }
+    }
+
+    fn action(&self, report: Report<HueCurveAction>) -> HueCurveAction {
+        match report {
+            Report::Drag(action) => action,
+            // One node moves at a time but for several keys in one frame, of which the
+            // first node's move is reported.
+            Report::Set { from, to } => {
+                let node = (0..to.len()).find(|&i| to[i] != from[i]).unwrap_or(0);
+                HueCurveAction::Move {
+                    node,
+                    value: to[node],
                     done: true,
-                });
-            }
-        }
-
-        // Drawing.
-        if ui.is_rect_visible(outer) {
-            let fade = |c: Color32| {
-                if self.enabled {
-                    c
-                } else {
-                    c.gamma_multiply(DISABLED)
-                }
-            };
-            let painter = ui.painter_at(outer);
-            let focused = response.has_focus();
-            let dragging = state.drag.is_some();
-            let on = (hover.filter(|&(_, on)| on && self.enabled))
-                .filter(|_| under_pointer(ui, plot.area, Some(id)))
-                .map(|(i, _)| i);
-
-            match self.background {
-                Some((colours, columns)) => {
-                    painter.add(grid_mesh(plot.area, colours, columns, &fade));
-                }
-                None => {
-                    painter.rect_filled(plot.area, 0.0, t.colors.sunken);
                 }
             }
-            let grid = Stroke::new(t.shape.hairline, t.colors.divider);
-            for k in 1..GRID {
-                let f = k as f32 / GRID as f32;
-                painter.vline(
-                    plot.area.left() + f * plot.area.width(),
-                    plot.area.y_range(),
-                    grid,
-                );
-                painter.hline(
-                    plot.area.x_range(),
-                    plot.area.top() + f * plot.area.height(),
-                    grid,
-                );
-            }
-            painter.rect_stroke(plot.area, 0.0, grid, StrokeKind::Inside);
-            painter.hline(
-                plot.area.x_range(),
-                plot.y_at(ground),
-                Stroke::new(t.shape.hairline, fade(t.colors.text_secondary)),
-            );
-
-            // The curve, the bars and the nodes, inside the graph as darktable clips them.
-            let inside = painter.with_clip_rect(plot.area);
-            if !matches!(self.curve, Drawn::Nothing) {
-                let columns = plot.area.width().ceil().max(2.0) as usize;
-                let line: Vec<Pos2> = (0..=columns)
-                    .map(|k| {
-                        let x = plot.area.left() + plot.area.width() * k as f32 / columns as f32;
-                        pos2(x, plot.y_at(within(self.height_at(&nodes, &plot, x))))
-                    })
-                    .collect();
-                inside.line(line, Stroke::new(t.sizes.curve_line, fade(t.colors.text)));
-            }
-            // Each node where it lies, and again a circle either side, as darktable draws
-            // the first at both ends, where any of it shows.
-            let shows = plot.area.width() / 2.0 + CurvePoint::size(&t.sizes);
-            let drawn: Vec<(usize, Pos2)> = (-1..=n as i32)
-                .map(|k| (k.rem_euclid(n as i32) as usize, k))
-                .map(|(i, k)| (i, pos2(plot.x_of(k), plot.y_at(nodes[i]))))
-                .filter(|(_, p)| (p.x - plot.area.center().x).abs() <= shows)
-                .collect();
-            for &(_, p) in &drawn {
-                inside.line_segment(
-                    [pos2(p.x, plot.y_at(ground)), p],
-                    Stroke::new(t.sizes.curve_bar, fade(t.colors.slider_fill)),
-                );
-            }
-            for &(i, p) in &drawn {
-                CurvePoint {
-                    hovered: on == Some(i),
-                    dragged: state.drag.as_ref().is_some_and(|drag| drag.node == i),
-                    chosen: (focused || dragging) && state.selected == Some(i),
-                    lit: state.drag.as_ref().is_some_and(|drag| drag.node == i),
-                    focused,
-                }
-                .paint(&inside, p, &t, fade);
-            }
-            // With no node chosen yet, the graph itself shows the focus.
-            if focused && state.selected.is_none() {
-                focus_ring(&painter, plot.area, &t);
-            }
-            if let Some(strip) = self.strip {
-                let under = Rect::from_min_size(
-                    pos2(plot.area.left(), plot.area.bottom() + strip_gap),
-                    vec2(plot.area.width(), strip_height),
-                );
-                let colours: Vec<Color32> = strip.iter().chain(strip).copied().collect();
-                painter.add(grid_mesh(under, &colours, strip.len(), &fade));
-            }
+            Report::ResetNode(i) => HueCurveAction::ResetNode(i),
+            Report::Reset => HueCurveAction::Reset,
         }
-
-        if !actions.is_empty() {
-            // The caller applies what the graph reported; draw it on the next frame.
-            ui.ctx().request_repaint();
-        }
-        ui.data_mut(|d| d.insert_temp(id, state));
-        response.tip(tr.text("equalizer-tip"));
-
-        // One action a frame: resetting wins, then a node's reset, then a move.
-        actions.sort_by_key(|a| match a {
-            HueCurveAction::Reset => 0,
-            HueCurveAction::ResetNode(_) => 1,
-            HueCurveAction::Move { .. } => 2,
-        });
-        actions.into_iter().next()
-    }
-
-    /// A step's move, never less than the last decimal shown, as a slider row's.
-    fn nudge(&self, delta: f32) -> f32 {
-        let resolution = 10f32.powi(-(self.decimals as i32));
-        if delta != 0.0 && delta.abs() < resolution {
-            resolution.copysign(delta)
-        } else {
-            delta
-        }
-    }
-
-    /// The curve's value at `x` across the graph: the caller's samples over the circle from
-    /// the first node, or straight lines between the nodes.
-    fn height_at(&self, nodes: &[f32], plot: &Plot, x: f32) -> f32 {
-        let circle = plot.circle_at(x);
-        let (samples, periodic) = match self.curve {
-            Drawn::Samples(samples) => (samples, false),
-            Drawn::Lines | Drawn::Nothing => (nodes, true),
-        };
-        // Straight lines run from the last node back to the first.
-        let last = if periodic {
-            samples.len()
-        } else {
-            samples.len() - 1
-        };
-        let at = circle * last as f32;
-        let i = (at as usize).min(last - 1);
-        let next = samples[(i + 1) % samples.len()];
-        samples[i] + (next - samples[i]) * (at - i as f32)
     }
 }
 
@@ -630,7 +394,7 @@ impl Plot {
     /// The node nearest `x` across, darktable's `(x − x₀) / spacing + 0.5` round the circle.
     fn nearest(&self, x: f32) -> usize {
         let spacing = self.area.width() / self.n as f32;
-        (((x - self.x_of(0)) / spacing).round() as i32).rem_euclid(self.n as i32) as usize
+        band_graph::nearest(x, self.x_of(0), spacing, self.n, true)
     }
 
     /// The range's top at the graph's top, its bottom at its foot.
@@ -645,24 +409,6 @@ impl Plot {
         let share = ((y - self.area.top()) / self.area.height()).clamp(0.0, 1.0);
         high - share * (high - low)
     }
-}
-
-/// The curve the graph draws.
-#[derive(Clone, Copy)]
-enum Drawn<'a> {
-    /// The caller's samples, evenly spaced over the circle from the first node to it again.
-    Samples(&'a [f32]),
-    /// Straight lines between the nodes, round the circle.
-    Lines,
-    Nothing,
-}
-
-/// What the graph keeps between frames, in egui's memory. Never a value the caller owns.
-#[derive(Clone, Debug, Default)]
-struct State {
-    /// The node the keys act on.
-    selected: Option<usize>,
-    drag: Option<Drag>,
 }
 
 /// A drag under way: the node, and the value it has moved it to, unrounded, whatever the

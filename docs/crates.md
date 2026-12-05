@@ -1320,7 +1320,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 
 **`BandGraph`** (`components/band_graph.rs`), the core of a graph whose nodes sit at fixed places across, each one value in a range, as darktable's equalizers draw them: the nodes, the curve the caller samples, the bars and points, choosing a node (the hit test, round the circle where the graph wraps), the keys, the wheel, the double-click reset, a screen reader's slider per node, and the options every graph has (`curve`, `no_curve`, `step`, `decimals`, `wheel`, `enabled`). A graph on it supplies the trait `Graph`: where its nodes lie and whether they wrap, its reach, what a press and a drag do, what it paints under and over the nodes, its description and its own action. Its tests, on a graph of its own, hold the keys, the wheel, the double-click, the sliders and the hit test with and without wrap.
 
-**`Equalizer`:** darktable's tone equalizer graph of its bands, in the theme's tokens.
+**`Equalizer`:** darktable's tone equalizer graph of its bands, in the theme's tokens, on `BandGraph`.
 
 - −8 to +0 EV across, ±2 EV down; the tone bars; the curve the caller samples, in `warning` where no curve fits; the bands' bars and ring nodes.
 - A drag moves the bands around the pointer by darktable's falloff, settling them as the caller says, with a ring of the drag's reach under the pointer. A double-click resets them.
@@ -1329,7 +1329,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - The mask's histogram is `MaskHistogram` (bins, their EV range, the 5th and 95th percentiles), drawn in `graph_histogram` with darktable's warning signs; `None` until the engine measures it (decision 19).
 - Its open choices are in [docs/gui.md](gui.md), The equalizer.
 
-**`HueCurve`:** darktable's colour equalizer graph of one curve's nodes, in the theme's tokens but for its colours, which the caller gives.
+**`HueCurve`:** darktable's colour equalizer graph of one curve's nodes, in the theme's tokens but for its colours, which the caller gives, on `BandGraph`, its nodes wrapping round the hue circle.
 
 - The nodes around the hue circle across, from where the caller puts the first, their range down; the curve the caller samples over one circle; the bars and ring nodes; the background and the hue strip under it, colours that are data.
 - A press on a node and a drag move it to the pointer's height; a double-click resets it, or every node off them; the wheel steps the node nearest across, as a slider row's.

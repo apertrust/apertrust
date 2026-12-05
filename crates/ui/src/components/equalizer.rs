@@ -43,42 +43,35 @@
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
 //!   never by less than the last decimal shown, each press with the modifiers it came with
 //!   and held within the two stops before the next; Delete resets it and Shift with Delete
-//!   resets them all. Other keys with Ctrl, and the arrows with another of the app's
-//!   modifiers, are left to the app.
+//!   resets them all; no arrow moves a band during a drag. Other keys with Ctrl, and the
+//!   arrows with another of the app's modifiers, are left to the app.
 //! - **Screen readers:** the graph is a group named by its full name, described by its
 //!   keys and by where the mask overflows the bands, which darktable's sign says with no
 //!   words; each node is a slider named by its band, the chosen one active.
 //!
 //! A drag reports every change and once more, marked done, on release, so history merges
 //! it into one step.
+//!
+//! It is a graph on the band graph ([`BandGraph`]), which owns the nodes, the keys, the
+//! screen readers' sliders and the double-click; the graph supplies its axes, its drag by
+//! darktable's falloff, its histogram, warnings and reach ring.
+//!
+//! [`BandGraph`]: super::band_graph::BandGraph
 
-use egui::accesskit::Action;
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
-use egui::os::OperatingSystem;
 use egui::{
-    Align2, Color32, EventFilter, FontId, Key, Painter, Pos2, Rect, Role, Sense, Shape, Stroke,
-    StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui,
+    Vec2, pos2, vec2,
 };
 
-use super::band_graph::{asked, node_id};
-use super::curve::pressed_once;
-use super::keep_keys;
-use super::steps::take_presses;
-use super::wheel::key_scale;
-use super::{CurvePoint, focus_ring, under_pointer};
-use crate::Tip as _;
-use crate::i18n::Args;
-use crate::touch;
-use crate::{Theme, Translator, theme, translator};
+use super::band_graph::{self, BandGraph, Graph, REACH, Report};
+use crate::{Theme, Translator, theme};
 
 /// The correction the graph spans either way of its ground, EV: darktable's spans 4 EV.
 const SPAN: f32 = 2.0;
 /// The graph's height over its width: the wireframe's 160 over 256, at the Tools panel's
 /// 320 points.
 const ASPECT: f32 = 0.625;
-/// How far round a node the pointer still reaches it, and past the graph's edges: the
-/// outer edge of darktable's nodes (`area_draw`), rings of radius 4, 3 wide.
-const REACH: f32 = 7.0;
 /// The ring under the pointer: darktable's 1.5.
 const RING_WIDTH: f32 = 1.5;
 /// How close in x to a node the pointer must be to reach it: darktable's 0.45 of the
@@ -96,8 +89,6 @@ const WARNING: f32 = 18.0;
 const STEP: f32 = 0.01;
 /// darktable's default smoothing, √2.
 const SMOOTHING: f32 = std::f32::consts::SQRT_2;
-/// How dim a disabled graph is, as a disabled slider row.
-const DISABLED: f32 = 0.6;
 
 /// The histogram behind the bands: what the engine measured of the mask, as plain data.
 #[derive(Clone, Copy, Debug)]
@@ -140,17 +131,11 @@ pub enum EqualizerAction {
 pub type Settle<'a> = dyn Fn(&[f32]) -> Option<Vec<f32>> + 'a;
 
 pub struct Equalizer<'a> {
-    name: &'a str,
-    bands: &'a [f32],
-    names: &'a [&'a str],
-    curve: Drawn<'a>,
+    graph: BandGraph<'a>,
     settle: Option<&'a Settle<'a>>,
     failed: bool,
     smoothing: f32,
     histogram: Option<MaskHistogram<'a>>,
-    step: f32,
-    decimals: usize,
-    enabled: bool,
 }
 
 impl<'a> Equalizer<'a> {
@@ -159,17 +144,11 @@ impl<'a> Equalizer<'a> {
     /// the darkest first, each a node named by `names`, its band's full name.
     pub fn new(name: &'a str, bands: &'a [f32], names: &'a [&'a str]) -> Self {
         Equalizer {
-            name,
-            bands,
-            names,
-            curve: Drawn::Lines,
+            graph: BandGraph::new(name, bands, names, [-SPAN, SPAN], STEP).unit("unit-ev-value"),
             settle: None,
             failed: false,
             smoothing: SMOOTHING,
             histogram: None,
-            step: STEP,
-            decimals: 2,
-            enabled: true,
         }
     }
 
@@ -177,15 +156,13 @@ impl<'a> Equalizer<'a> {
     /// band's to the last's, at least two; without it the bands are joined by straight
     /// lines.
     pub fn curve(mut self, samples: &'a [f32]) -> Self {
-        if samples.len() >= 2 {
-            self.curve = Drawn::Samples(samples);
-        }
+        self.graph = self.graph.curve(samples);
         self
     }
 
     /// No curve at all, as where the tool's code failed to give one.
     pub fn no_curve(mut self) -> Self {
-        self.curve = Drawn::Nothing;
+        self.graph = self.graph.no_curve();
         self
     }
 
@@ -226,7 +203,7 @@ impl<'a> Equalizer<'a> {
 
     /// How far one press of an arrow key moves a node, EV: 0.01 unless set.
     pub fn step(mut self, step: f32) -> Self {
-        self.step = step;
+        self.graph = self.graph.step(step);
         self
     }
 
@@ -234,27 +211,20 @@ impl<'a> Equalizer<'a> {
     /// band by less than the last of them, as a slider row's never does, so a tenth of a
     /// step still moves.
     pub fn decimals(mut self, decimals: usize) -> Self {
-        self.decimals = decimals;
+        self.graph = self.graph.decimals(decimals);
         self
     }
 
     /// A disabled graph is dimmed and ignores input.
     pub fn enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
+        self.graph = self.graph.enabled(enabled);
         self
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one widget's drawing and its input, in the order egui needs them"
-    )]
     pub fn show(self, ui: &mut Ui) -> Option<EqualizerAction> {
         let t = theme(ui.ctx());
-        let tr = translator(ui.ctx());
-        let id = ui.make_persistent_id(("equalizer", self.name));
-        let n = self.bands.len();
-        // A value that is not a number reads as the ground; none lies past the graph.
-        let bands: Vec<f32> = self.bands.iter().map(|&v| within(v)).collect();
+        let id = ui.make_persistent_id(("equalizer", self.graph.name()));
+        let n = self.graph.len();
 
         // The wireframe's layout at the Tools panel's 320 points, 296 wide: the labels
         // across the top, 20 high; the tone bar at the start, 8 wide, 8 before the graph;
@@ -277,358 +247,231 @@ impl<'a> Equalizer<'a> {
         if n < 2 || graph_width <= 0.0 {
             return None;
         }
-
-        let mut state: State = ui.data(|d| d.get_temp(id)).unwrap_or_default();
-        state.selected = state.selected.filter(|&s| s < n);
-        let sense = if self.enabled {
-            Sense::click_and_drag()
-        } else {
-            Sense::hover()
+        let tone = Tone {
+            equalizer: &self,
+            plot,
+            outer,
         };
-        let response = ui.interact(plot.area.expand(REACH), id, sense);
-        touch::disabled(&response, !self.enabled);
-        let down = response.is_pointer_button_down_on();
-        let pressed = down && ui.input(|i| i.pointer.primary_pressed());
-        let mut actions = Vec::new();
+        self.graph.show(ui, id, outer, &tone)
+    }
+}
 
-        // The pointer: a press starts a drag from where it is, and each step of the pointer
-        // moves the bands; the release ends it.
-        if self.enabled {
-            if pressed {
-                if !response.has_focus() {
-                    response.request_focus();
-                }
-                let origin = ui.input(|i| i.pointer.press_origin());
-                state.drag = origin.map(|last| Drag {
-                    last,
-                    from: bands.clone(),
-                    to: bands.clone(),
-                    moved: false,
-                    ended: false,
-                });
-            }
-            if response.double_clicked() {
-                state.drag = None;
-                actions.push(EqualizerAction::Reset);
-            } else if let Some(drag) = state.drag.as_mut() {
-                // The pointer's last move before a release counts, as darktable's last
-                // motion event before its button's release does; leaving the graph ends the
-                // drag, as darktable's `area_enter_leave_notify` commits and ends it.
-                let at = ui.input(|i| i.pointer.interact_pos());
-                if let Some(at) = at
-                    && !response.rect.contains(at)
-                {
-                    drag.ended = true;
-                } else if let Some(at) = at
-                    && at != drag.last
-                {
-                    let exposure = plot.exposure_at(drag.last.x);
-                    let rise = (drag.last.y - at.y) / plot.area.height() * 2.0 * SPAN;
-                    drag.last = at;
-                    let before = drag.to.clone();
-                    let clamped = self.settle.is_none();
-                    if drag.raise(exposure, rise, self.smoothing, plot.first, clamped) {
-                        match self
-                            .settle
-                            .map_or_else(|| Some(drag.to.clone()), |f| f(&drag.to))
-                        {
-                            Some(settled) if settled.len() == n => {
-                                drag.to = settled.iter().map(|&v| within(v)).collect();
-                                if drag.to != before {
-                                    drag.moved = true;
-                                    actions.push(drag.action(false));
-                                }
-                            }
-                            // No curve fits the bands: as darktable, the step is undone and
-                            // the drag ends.
-                            _ => {
-                                drag.to = before;
-                                drag.ended = true;
-                            }
-                        }
-                    }
-                }
-                if !down || drag.ended {
-                    // One action a frame: the step this frame took ends the gesture with it.
-                    actions.retain(|action| !matches!(action, EqualizerAction::Move { .. }));
-                    if drag.moved {
-                        actions.push(drag.action(true));
-                    }
-                    state.drag = None;
-                }
-            }
-        } else {
-            state.drag = None;
-        }
+/// The tone equalizer on the band graph: its plot, its drag by darktable's falloff, its
+/// axes, histogram and warnings under the curve and its reach ring over it.
+struct Tone<'e, 'a> {
+    equalizer: &'e Equalizer<'a>,
+    plot: Plot,
+    /// The graph with its labels and tone bars.
+    outer: Rect,
+}
 
-        // Keys: only those the app leaves a focused control, none with Ctrl but the arrows'
-        // tenth of a step (`docs/gui.md`, Keyboard and actions).
-        if self.enabled && response.has_focus() {
-            keep_keys(
-                ui.ctx(),
-                id,
-                EventFilter {
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    ..Default::default()
-                },
-            );
-            let current = state.selected.unwrap_or(0);
-            let os = ui.ctx().os();
-            // Each press in order, with its own modifiers: a band's move is held to the
-            // range before the next, and a key that chooses a node chooses it for the moves
-            // after it. Keys with Ctrl but the arrows' tenth, and Alt's elsewhere, are the
-            // app's.
-            let mut chosen = current;
-            let mut moved = bands.clone();
-            let mut taken = false;
-            let keys = [
-                Key::ArrowUp,
-                Key::ArrowRight,
-                Key::ArrowDown,
-                Key::ArrowLeft,
-                Key::Home,
-                Key::End,
-                Key::PageUp,
-                Key::PageDown,
-            ];
-            ui.input_mut(|i| {
-                take_presses(i, &keys, |key, modifiers| {
-                    let steps = match key {
-                        Key::ArrowUp | Key::ArrowRight => 1.0,
-                        Key::ArrowDown | Key::ArrowLeft => -1.0,
-                        _ => 0.0,
-                    };
-                    if steps != 0.0 {
-                        let Some(scale) = key_scale(os, modifiers) else {
-                            return false;
-                        };
-                        let to = moved[chosen] + self.nudge(steps * scale as f32 * self.step);
-                        moved[chosen] = to.clamp(-SPAN, SPAN);
-                    } else if modifiers.command || modifiers.ctrl {
-                        return false;
-                    } else {
-                        chosen = match key {
-                            Key::Home => 0,
-                            Key::End => n - 1,
-                            Key::PageUp => chosen.saturating_sub(1),
-                            _ => (chosen + 1).min(n - 1),
-                        };
-                    }
-                    taken = true;
-                    true
-                });
-            });
-            // Once a press, as the curve resets.
-            let (reset, shift) = ui.input(|i| {
-                let command = i.modifiers.command || i.modifiers.ctrl;
-                let delete =
-                    !command && (pressed_once(i, Key::Delete) || pressed_once(i, Key::Backspace));
-                (delete, i.modifiers.shift)
-            });
-            if taken || reset {
-                state.selected = Some(chosen);
-            }
-            if reset {
-                state.drag = None;
-                actions.push(if shift {
-                    EqualizerAction::Reset
-                } else {
-                    EqualizerAction::ResetBand(chosen)
-                });
-            } else if moved != bands {
-                actions.push(EqualizerAction::Move {
-                    from: bands.clone(),
-                    to: moved,
-                    done: true,
-                });
-            }
-        }
+impl Graph for Tone<'_, '_> {
+    type Action = EqualizerAction;
+    type Drag = Drag;
 
-        // What screen readers hear: the graph as a group of sliders, one per band, the
-        // chosen one active; its description says what the keys do and where the mask
-        // overflows the bands.
-        let keys = tr.text(if ui.ctx().os() == OperatingSystem::Mac {
+    fn area(&self) -> Rect {
+        self.plot.area
+    }
+
+    /// Its nodes, at the graph's edges, are reached past them.
+    fn beyond(&self) -> f32 {
+        REACH
+    }
+
+    fn wraps(&self) -> bool {
+        false
+    }
+
+    fn x_of(&self, k: i32) -> f32 {
+        self.plot.x_at(self.plot.first + k as f32)
+    }
+
+    fn y_at(&self, value: f32) -> f32 {
+        self.plot.y_at(value)
+    }
+
+    fn along(&self, x: f32) -> f32 {
+        ((self.plot.exposure_at(x) - self.plot.first) / -self.plot.first).clamp(0.0, 1.0)
+    }
+
+    fn nearest(&self, x: f32) -> Option<usize> {
+        self.plot.near(x, self.equalizer.graph.len())
+    }
+
+    fn on_node(&self) -> Option<f32> {
+        None
+    }
+
+    /// A press anywhere drags the bands round the pointer, as darktable's.
+    fn takes_node(&self) -> bool {
+        false
+    }
+
+    /// What the keys do, after where the mask overflows the bands.
+    fn description(&self, tr: &Translator, mac: bool) -> String {
+        let keys = tr.text(if mac {
             "equalizer-keys-mac"
         } else {
             "equalizer-keys"
         });
-        let overflow = self
-            .histogram
-            .and_then(|h| overflow_text(&tr, h.overflows()));
-        let description = match overflow {
+        let overflow = (self.equalizer.histogram).and_then(|h| overflow_text(tr, h.overflows()));
+        match overflow {
             Some(overflow) => format!("{overflow} {keys}"),
             None => keys,
-        };
-        response.widget_info(|| WidgetInfo::labeled(Role::Group, self.enabled, self.name));
-        let active = state.selected.map(|s| node_id(id, s).accesskit_id());
-        ui.ctx().accesskit_node_builder(id, |node| {
-            node.set_description(description);
-            if let Some(active) = active {
-                node.set_active_descendant(active);
-            }
-        });
-        let nodes_ui = ui.new_child(UiBuilder::new().max_rect(outer).accessibility_parent(id));
-        for (i, &value) in bands.iter().enumerate() {
-            let node = nodes_ui.interact(
-                Rect::from_center_size(plot.node(i, value), Vec2::splat(2.0 * REACH)),
-                node_id(id, i),
-                Sense::hover(),
-            );
-            let name = self.names.get(i).copied().unwrap_or_default();
-            node.widget_info(|| WidgetInfo::slider(self.enabled, f64::from(value), name));
-            let mut args = Args::new();
-            args.set(
-                "value",
-                tr.format_number(f64::from(value), self.decimals, true),
-            );
-            let spoken = tr.text_with("unit-ev-value", Some(&args));
-            let step = f64::from(self.step);
-            ui.ctx().accesskit_node_builder(node.id, |node| {
-                node.set_value(spoken);
-                node.set_min_numeric_value(f64::from(-SPAN));
-                node.set_max_numeric_value(f64::from(SPAN));
-                node.set_numeric_value_step(step);
-                node.add_action(Action::SetValue);
-                node.add_action(Action::Increment);
-                node.add_action(Action::Decrement);
-            });
-            if self.enabled
-                && let Some(to) = asked(ui, node.id, value, self.step, |d| self.nudge(d))
-                && let Some(action) = set_band(&bands, i, to)
-            {
-                state.selected = Some(i);
-                actions.push(action);
-            }
         }
-
-        // Drawing.
-        if ui.is_rect_visible(outer) {
-            let fade = |c: Color32| {
-                if self.enabled {
-                    c
-                } else {
-                    c.gamma_multiply(DISABLED)
-                }
-            };
-            let painter = ui.painter_at(outer);
-            let pointer = under_pointer(ui, plot.area, Some(id))
-                .then(|| ui.input(|i| i.pointer.hover_pos()))
-                .flatten()
-                .filter(|_| self.enabled);
-            let dragging = state.drag.is_some();
-            let near = pointer.and_then(|p| plot.near(p.x, n));
-            let focused = response.has_focus();
-            self.draw_axes(&painter, &plot, outer, &t, &tr, fade);
-            if let Some(histogram) = self.histogram {
-                draw_histogram(&painter, &plot, histogram, fade(t.colors.graph_histogram));
-                let (low, high) = histogram.overflows();
-                let side = Vec2::splat(WARNING);
-                let inset = Vec2::splat(t.spacing.xxs);
-                if low {
-                    let at = Rect::from_min_size(plot.area.left_top() + inset, side);
-                    paint_warning(&painter, at, fade(t.colors.warning), t.colors.sunken);
-                }
-                if high {
-                    let corner = plot.area.right_top() + vec2(-inset.x - WARNING, inset.y);
-                    let at = Rect::from_min_size(corner, side);
-                    paint_warning(&painter, at, fade(t.colors.warning), t.colors.sunken);
-                }
-            }
-            let colour = if self.failed {
-                t.colors.warning
-            } else {
-                t.colors.text
-            };
-            let columns = plot.area.width().ceil().max(2.0) as usize;
-            let line: Vec<Pos2> = (0..=columns)
-                .map(|k| {
-                    let x = plot.area.left() + plot.area.width() * k as f32 / columns as f32;
-                    pos2(
-                        x,
-                        plot.y_at(self.height_at(&bands, plot.exposure_at(x), plot.first)),
-                    )
-                })
-                .collect();
-            if !matches!(self.curve, Drawn::Nothing) {
-                painter.line(line, Stroke::new(t.sizes.curve_line, fade(colour)));
-            }
-            let ground = plot.y_at(0.0);
-            for (i, &value) in bands.iter().enumerate() {
-                if value.abs() > 1e-6 {
-                    let node = plot.node(i, value);
-                    painter.line_segment(
-                        [pos2(node.x, ground), node],
-                        Stroke::new(t.sizes.curve_bar, fade(t.colors.slider_fill)),
-                    );
-                }
-            }
-            // A drag moves the bands round the pointer, no node of its own: the node it
-            // reaches is the one near the pointer.
-            for (i, &value) in bands.iter().enumerate() {
-                CurvePoint {
-                    hovered: near == Some(i),
-                    dragged: false,
-                    chosen: (focused || dragging) && state.selected == Some(i),
-                    lit: dragging && near == Some(i),
-                    focused,
-                }
-                .paint(&painter, plot.node(i, value), &t, fade);
-            }
-            // With no node chosen yet, the graph itself shows the focus.
-            if focused && state.selected.is_none() {
-                focus_ring(&painter, plot.area, &t);
-            }
-            // How far a drag reaches: a ring on the curve under the pointer.
-            if let Some(p) = pointer {
-                let exposure = plot.exposure_at(p.x);
-                let height = self.height_at(&bands, exposure, plot.first);
-                let radius = self.smoothing / std::f32::consts::SQRT_2 * plot.per_ev();
-                painter.circle_stroke(
-                    pos2(p.x, plot.y_at(height)),
-                    radius,
-                    Stroke::new(RING_WIDTH, t.colors.text),
-                );
-            }
-        }
-
-        if !actions.is_empty() {
-            // The caller applies what the graph reported; draw it on the next frame.
-            ui.ctx().request_repaint();
-        }
-        ui.data_mut(|d| d.insert_temp(id, state));
-        response.tip(tr.text("equalizer-tip"));
-
-        // One action a frame: resetting wins, then a band's reset, then a move.
-        actions.sort_by_key(|a| match a {
-            EqualizerAction::Reset => 0,
-            EqualizerAction::ResetBand(_) => 1,
-            EqualizerAction::Move { .. } => 2,
-        });
-        actions.into_iter().next()
     }
 
-    /// A key's move, never less than the last decimal shown, as a slider row's.
-    fn nudge(&self, delta: f32) -> f32 {
-        let resolution = 10f32.powi(-(self.decimals as i32));
-        if delta != 0.0 && delta.abs() < resolution {
-            resolution.copysign(delta)
+    fn curve_colour(&self, t: &Theme) -> Color32 {
+        if self.equalizer.failed {
+            t.colors.warning
         } else {
-            delta
+            t.colors.text
         }
     }
 
+    /// A drag from where the press was.
+    fn press(&self, ui: &Ui, _: Option<usize>, values: &[f32]) -> Option<Drag> {
+        let origin = ui.input(|i| i.pointer.press_origin());
+        origin.map(|last| Drag {
+            last,
+            from: values.to_vec(),
+            to: values.to_vec(),
+            moved: false,
+            ended: false,
+        })
+    }
+
+    /// Each step of the pointer moves the bands; the release ends the drag.
+    fn drag(
+        &self,
+        ui: &Ui,
+        response: &Response,
+        drag: &mut Drag,
+        values: &[f32],
+        down: bool,
+    ) -> (Option<EqualizerAction>, bool) {
+        let (plot, equalizer) = (&self.plot, self.equalizer);
+        let mut action = None;
+        // The pointer's last move before a release counts, as darktable's last motion event
+        // before its button's release does; leaving the graph ends the drag, as darktable's
+        // `area_enter_leave_notify` commits and ends it.
+        let at = ui.input(|i| i.pointer.interact_pos());
+        if let Some(at) = at
+            && !response.rect.contains(at)
+        {
+            drag.ended = true;
+        } else if let Some(at) = at
+            && at != drag.last
+        {
+            let exposure = plot.exposure_at(drag.last.x);
+            let rise = (drag.last.y - at.y) / plot.area.height() * 2.0 * SPAN;
+            drag.last = at;
+            let before = drag.to.clone();
+            let clamped = equalizer.settle.is_none();
+            if drag.raise(exposure, rise, equalizer.smoothing, plot.first, clamped) {
+                match equalizer
+                    .settle
+                    .map_or_else(|| Some(drag.to.clone()), |f| f(&drag.to))
+                {
+                    Some(settled) if settled.len() == values.len() => {
+                        drag.to = settled.iter().map(|&v| equalizer.graph.within(v)).collect();
+                        if drag.to != before {
+                            drag.moved = true;
+                            action = Some(drag.action(false));
+                        }
+                    }
+                    // No curve fits the bands: as darktable, the step is undone and the
+                    // drag ends.
+                    _ => {
+                        drag.to = before;
+                        drag.ended = true;
+                    }
+                }
+            }
+        }
+        if !down || drag.ended {
+            // One action a frame: the step this frame took ends the gesture with it.
+            return (drag.moved.then(|| drag.action(true)), true);
+        }
+        (action, false)
+    }
+
+    /// A drag moves the bands round the pointer, no node of its own: the node it reaches
+    /// is the one near the pointer.
+    fn held(&self, _: &Drag, hovered: Option<usize>) -> Option<usize> {
+        hovered
+    }
+
+    fn paint_under(
+        &self,
+        painter: &Painter,
+        t: &Theme,
+        tr: &Translator,
+        fade: &dyn Fn(Color32) -> Color32,
+    ) {
+        let plot = &self.plot;
+        self.draw_axes(painter, t, tr, fade);
+        if let Some(histogram) = self.equalizer.histogram {
+            draw_histogram(painter, plot, histogram, fade(t.colors.graph_histogram));
+            let (low, high) = histogram.overflows();
+            let side = Vec2::splat(WARNING);
+            let inset = Vec2::splat(t.spacing.xxs);
+            if low {
+                let at = Rect::from_min_size(plot.area.left_top() + inset, side);
+                paint_warning(painter, at, fade(t.colors.warning), t.colors.sunken);
+            }
+            if high {
+                let corner = plot.area.right_top() + vec2(-inset.x - WARNING, inset.y);
+                let at = Rect::from_min_size(corner, side);
+                paint_warning(painter, at, fade(t.colors.warning), t.colors.sunken);
+            }
+        }
+    }
+
+    /// How far a drag reaches: a ring on the curve under the pointer.
+    fn paint_over(
+        &self,
+        painter: &Painter,
+        t: &Theme,
+        pointer: Option<Pos2>,
+        curve: &dyn Fn(f32) -> f32,
+        _: &dyn Fn(Color32) -> Color32,
+    ) {
+        if let Some(p) = pointer {
+            let radius = self.equalizer.smoothing / std::f32::consts::SQRT_2 * self.plot.per_ev();
+            painter.circle_stroke(
+                pos2(p.x, self.plot.y_at(curve(p.x))),
+                radius,
+                Stroke::new(RING_WIDTH, t.colors.text),
+            );
+        }
+    }
+
+    fn action(&self, report: Report<EqualizerAction>) -> EqualizerAction {
+        match report {
+            Report::Drag(action) => action,
+            Report::Set { from, to } => EqualizerAction::Move {
+                from,
+                to,
+                done: true,
+            },
+            Report::ResetNode(i) => EqualizerAction::ResetBand(i),
+            Report::Reset => EqualizerAction::Reset,
+        }
+    }
+}
+
+impl Tone<'_, '_> {
     /// The labels, the tone bars at the start and under the graph, its ground, grid and
     /// frame, and its ground line at 0 EV.
     fn draw_axes(
         &self,
         painter: &Painter,
-        plot: &Plot,
-        outer: Rect,
         t: &Theme,
         tr: &Translator,
         fade: impl Fn(Color32) -> Color32,
     ) {
+        let (plot, outer) = (&self.plot, self.outer);
         let font = FontId::proportional(t.text.caption);
         let label = |value: f32| {
             // darktable's "%+.0f": +0, not 0.
@@ -639,7 +482,7 @@ impl<'a> Equalizer<'a> {
             }
         };
         let across = outer.top() + (plot.area.top() - outer.top() - t.spacing.xs) / 2.0;
-        for i in 0..self.bands.len() {
+        for i in 0..self.equalizer.graph.len() {
             let exposure = plot.first + i as f32;
             painter.text(
                 pos2(plot.x_at(exposure), across),
@@ -701,23 +544,6 @@ impl<'a> Equalizer<'a> {
             Stroke::new(t.shape.hairline, fade(t.colors.text_secondary)),
         );
     }
-
-    /// The curve's correction at `exposure`, EV: the caller's samples, or straight lines
-    /// between the bands, within the graph.
-    fn height_at(&self, bands: &[f32], exposure: f32, first: f32) -> f32 {
-        let samples = match self.curve {
-            Drawn::Samples(samples) => samples,
-            Drawn::Lines | Drawn::Nothing => bands,
-        };
-        let at = ((exposure - first) / -first).clamp(0.0, 1.0) * (samples.len() - 1) as f32;
-        let i = (at as usize).min(samples.len() - 2);
-        let y = samples[i] + (samples[i + 1] - samples[i]) * (at - i as f32);
-        if y.is_finite() {
-            y.clamp(-SPAN, SPAN)
-        } else {
-            0.0
-        }
-    }
 }
 
 /// The graph inside its frame, and how exposures and corrections map onto it.
@@ -746,33 +572,12 @@ impl Plot {
         self.first + (x - self.area.left()) / self.per_ev()
     }
 
-    fn node(&self, i: usize, value: f32) -> Pos2 {
-        pos2(self.x_at(self.first + i as f32), self.y_at(value))
-    }
-
     /// The node within reach of the pointer at `x`, as darktable's `area_motion_notify`
     /// finds it: within 0.45 of the nodes' spacing.
     fn near(&self, x: f32, n: usize) -> Option<usize> {
-        (0..n).find(|&i| (x - self.x_at(self.first + i as f32)).abs() < NEAR * self.per_ev())
+        let i = band_graph::nearest(x, self.x_at(self.first), self.per_ev(), n, false);
+        ((x - self.x_at(self.first + i as f32)).abs() < NEAR * self.per_ev()).then_some(i)
     }
-}
-
-/// The curve the graph draws.
-#[derive(Clone, Copy)]
-enum Drawn<'a> {
-    /// The caller's samples, evenly spaced over the bands' exposures.
-    Samples(&'a [f32]),
-    /// Straight lines between the bands.
-    Lines,
-    Nothing,
-}
-
-/// What the graph keeps between frames, in egui's memory. Never a value the caller owns.
-#[derive(Clone, Debug, Default)]
-struct State {
-    /// The node the keys act on.
-    selected: Option<usize>,
-    drag: Option<Drag>,
 }
 
 /// A drag under way: where the pointer was last, the bands where it found them, and the
@@ -823,29 +628,6 @@ impl Drag {
             done,
         }
     }
-}
-
-/// A band's correction within the graph, the ground where it is not a number.
-fn within(v: f32) -> f32 {
-    if v.is_finite() {
-        v.clamp(-SPAN, SPAN)
-    } else {
-        0.0
-    }
-}
-
-/// The bands with band `i` at `to`, within ±2 EV, if that moves it.
-fn set_band(bands: &[f32], i: usize, to: f32) -> Option<EqualizerAction> {
-    let to = to.clamp(-SPAN, SPAN);
-    (to != bands[i]).then(|| {
-        let mut moved = bands.to_vec();
-        moved[i] = to;
-        EqualizerAction::Move {
-            from: bands.to_vec(),
-            to: moved,
-            done: true,
-        }
-    })
 }
 
 /// Where the mask overflows the bands, in words, as darktable's signs show it.

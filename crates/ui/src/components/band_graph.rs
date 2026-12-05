@@ -45,7 +45,6 @@
 //!
 //! [`Equalizer`]: super::Equalizer
 //! [`HueCurve`]: super::HueCurve
-#![expect(dead_code, reason = "the equalizers' graphs are not yet on the core")]
 
 use egui::accesskit::{Action, ActionData};
 use egui::os::OperatingSystem;
@@ -63,8 +62,9 @@ use crate::i18n::Args;
 use crate::touch;
 use crate::{Theme, Translator, theme, translator};
 
-/// How far each way of a node its slider reaches for screen readers: the outer edge of
-/// darktable's nodes, rings of radius 4, 3 wide.
+/// How far each way of a node its slider reaches for screen readers, and how far past a
+/// graph's edges the pointer still reaches a node there where the graph says so
+/// ([`Graph::beyond`]): the outer edge of darktable's nodes, rings of radius 4, 3 wide.
 pub(super) const REACH: f32 = 7.0;
 /// How dim a disabled graph is, as a disabled slider row.
 const DISABLED: f32 = 0.6;
@@ -262,6 +262,11 @@ impl<'a> BandGraph<'a> {
     /// The first node's full name.
     pub(super) fn first_name(&self) -> &'a str {
         self.names.first().copied().unwrap_or_default()
+    }
+
+    /// The range the nodes take, the graph's height.
+    pub(super) fn range(&self) -> [f32; 2] {
+        self.range
     }
 
     /// How many nodes the graph has.
