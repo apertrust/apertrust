@@ -907,6 +907,104 @@ fn in_touch_mode_the_spinner_closes_the_jobs_card() {
     assert!(hosted.jobs_opened.is_empty() && hosted.jobs.is_none());
 }
 
+/// The spinner's expanded state, as screen readers hear it: whether the card it hangs is
+/// open, none where it opens a window.
+fn spinner_expanded(harness: &Harness<'_, Bench>) -> Option<bool> {
+    let spinner = harness.get_by_role_and_label(Role::Button, "Jobs");
+    spinner.accesskit_node().data().is_expanded()
+}
+
+/// Issue #1120: in Touch mode the spinner reports the card expanded while it is open and
+/// collapsed while it is not, opened from the spinner or View › Jobs and closed from the
+/// spinner; in Standard, where it opens a window, neither.
+#[test]
+fn in_touch_mode_the_spinner_says_whether_the_jobs_card_is_open() {
+    let mut harness = exporting(false);
+    assert_eq!(spinner_expanded(&harness), None);
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    assert_eq!(spinner_expanded(&harness), None, "the host's window");
+
+    let mut harness = exporting(true);
+    assert_eq!(spinner_expanded(&harness), Some(false));
+    for open in [true, false] {
+        harness.get_by_role_and_label(Role::Button, "Jobs").click();
+        harness.run();
+        assert_eq!(jobs_card(&harness).is_some(), open);
+        assert_eq!(spinner_expanded(&harness), Some(open), "{open}");
+    }
+    press_action(&mut harness, ActionId::SHOW_JOBS);
+    harness.run();
+    assert_eq!(spinner_expanded(&harness), Some(true), "View › Jobs");
+}
+
+/// Whether the focus is on the jobs card's first stop, the first of its widgets that takes
+/// the focus.
+fn on_first_stop(harness: &Harness<'_, Bench>) -> bool {
+    let card = harness.get_by_role_and_label(Role::Dialog, "Jobs");
+    let focus = egui::accesskit::Action::Focus;
+    let mut stops = card.query_all_by(|node| node.data().supports_action(focus));
+    stops.next().is_some_and(|stop| stop.is_focused())
+}
+
+/// Issue #1120: in Touch mode the jobs card opened from a key, Space or Enter on the
+/// spinner or View › Jobs's shortcut, takes the focus to its first stop, and closed from
+/// the spinner gives it back to the spinner; a tap on the spinner leaves the focus where it
+/// was.
+#[test]
+fn in_touch_mode_the_jobs_card_opened_from_a_key_takes_the_focus() {
+    let mut harness = exporting(true);
+    for key in [Key::Space, Key::Enter] {
+        harness.get_by_role_and_label(Role::Button, "Jobs").focus();
+        harness.run();
+        press_in_frame(&mut harness, Modifiers::NONE, key);
+        harness.run();
+        assert!(jobs_card(&harness).is_some(), "{key:?} opened it");
+        assert!(on_first_stop(&harness), "{key:?}: the card's first stop");
+        harness.get_by_role_and_label(Role::Button, "Jobs").click();
+        harness.run();
+        assert!(jobs_card(&harness).is_none(), "the spinner closed it");
+        let spinner = harness.get_by_role_and_label(Role::Button, "Jobs");
+        assert!(spinner.is_focused(), "{key:?}: given back to the spinner");
+    }
+
+    harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .focus();
+    harness.run();
+    press_action(&mut harness, ActionId::SHOW_JOBS);
+    harness.run();
+    assert!(jobs_card(&harness).is_some());
+    assert!(on_first_stop(&harness), "View › Jobs's shortcut");
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    assert!(jobs_card(&harness).is_none());
+
+    harness
+        .get_by_role_and_label(Role::Button, "Import…")
+        .focus();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    assert!(jobs_card(&harness).is_some());
+    assert!(!focus_in_dialog(&harness, "Jobs"), "a tap took the focus");
+}
+
+/// Issue #1120: in Touch mode the jobs card opened by View › Jobs's shortcut under a modal
+/// card, a name dialog, leaves the focus in the dialog, which keeps the keys.
+#[test]
+fn in_touch_mode_the_jobs_card_opened_under_a_modal_card_leaves_it_the_focus() {
+    let mut harness = exporting(true);
+    open_dialog(&mut harness, Opens::Name);
+    harness.run();
+    let before = focused(&harness);
+    assert!(before.is_some(), "the name dialog's field has the focus");
+    press_action(&mut harness, ActionId::SHOW_JOBS);
+    harness.run();
+    assert!(jobs_card(&harness).is_some());
+    assert_eq!(focused(&harness), before, "the jobs card took the focus");
+}
+
 /// Two jobs, an export running, which the card can cancel, and a finished one, which
 /// Clear Finished takes away.
 fn running_and_finished(harness: &mut Harness<'static, Bench>) {

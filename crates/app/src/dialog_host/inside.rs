@@ -41,8 +41,9 @@
 //! **The jobs window's card** is modal to nothing (decision 94): with no scrim, in an area
 //! of its own hung under the Toolbar's jobs spinner ([`hung`]), over the modal cards but an
 //! alert, so the photo and the tools stay in use while it is open, the focus left to
-//! whatever has it, and given back to what last had it off the card where the card goes
-//! with the focus in it. Tab and F6 reach it as the main window's own ([`jobs_layer`]).
+//! whatever has it but where a key asked for it with no modal card open, its first stop
+//! then taking the focus ([`Inside::open_jobs`]), and given back to what last had it off the card where the card
+//! goes with the focus in it. Tab and F6 reach it as the main window's own ([`jobs_layer`]).
 //! It is drawn here in Touch mode and on Android, as are the alerts on Android.
 
 use std::cell::Cell;
@@ -91,6 +92,9 @@ struct Open {
     /// It goes at the end of the next frame that draws it, a field of it having given up
     /// the keyboard to commit what it holds ([`Inside::gone`]).
     closing: bool,
+    /// Whether its first stop takes the focus as it is next drawn in sight: the jobs card
+    /// asked for from a key.
+    first: bool,
 }
 
 /// The dialogs drawn inside the main window, as [`Dialogs`] has the host's.
@@ -123,6 +127,7 @@ impl Inside {
             size: None,
             panel: None,
             closing: false,
+            first: false,
         });
         self.main = Some(main.clone());
         main.request_repaint();
@@ -263,6 +268,12 @@ impl Inside {
                     ui.allocate_exact_size(panel.size(), egui::Sense::hover());
                     card(ui, JOBS, open, below, panel, &t)
                 });
+            if open.first
+                && let Some(stop) = first_stop(main)
+            {
+                open.first = false;
+                main.memory_mut(|m| m.request_focus(stop));
+            }
             drawn.push((JOBS, card.inner));
             // Over whatever the person last pressed, an alert alone over it.
             let on_top = if self.open[ALERT].is_some() {
@@ -385,6 +396,11 @@ impl Dialogs for Inside {
         None
     }
 
+    /// Opens the jobs card, or asks it again: asked for by the person (`focus`) from a key,
+    /// the spinner's Space or Enter, View › Jobs's shortcut or a screen reader's press, never
+    /// the pointer, its first stop takes the focus, as the host's window takes it coming to
+    /// the front; a tap, the card opening by itself, or a key under a modal card, which keeps
+    /// the keys, leaves the focus where it is.
     fn open_jobs(
         &mut self,
         window: jobs::Window,
@@ -399,6 +415,11 @@ impl Dialogs for Inside {
                 }
             }
             None => self.put(JOBS, Box::new(window.inside()), main),
+        }
+        let keyed = focus && self.top().is_none() && !main.input(|i| i.pointer.any_click());
+        if keyed && let Some(open) = self.open[JOBS].as_mut() {
+            open.first = true;
+            main.request_repaint();
         }
     }
 
@@ -477,6 +498,18 @@ fn on_card(main: &egui::Context, focused: Option<egui::Id>) -> bool {
             let widget = (v.this_pass.widgets.get(id)).or_else(|| v.prev_pass.widgets.get(id));
             widget.is_some_and(|w| w.layer_id == jobs_layer())
         })
+    })
+}
+
+/// The jobs card's first stop as this frame drew it, the first of its widgets Tab reaches;
+/// none while it is measured unseen.
+fn first_stop(main: &egui::Context) -> Option<egui::Id> {
+    main.viewport(|v| {
+        (v.this_pass.widgets.get_layer(jobs_layer()))
+            .find(|w| {
+                w.enabled && w.visible && w.sense.is_focusable() && w.interact_rect.is_positive()
+            })
+            .map(|w| w.id)
     })
 }
 

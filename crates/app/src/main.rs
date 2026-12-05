@@ -139,8 +139,9 @@ use apertrust_engine::view::Placement;
 use apertrust_plugin::WarpInterpolator;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
-    BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
-    SheetRest, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom, keep_keys,
+    BrowserPosition, ButtonOrder, CaptionStyle, Jobs, Marker, MenuButtonStyle, RatingNotes,
+    ScopeView, SheetRest, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
+    keep_keys,
 };
 use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
@@ -1727,7 +1728,9 @@ impl eframe::App for App {
                     ui.ctx().request_repaint_after(from - now);
                 }
                 let saved = self.mirror.saving.state(now);
-                let (shell, jobs) = (&self.shell, &self.jobs_view);
+                let expanded = self.dialogs.spinner_expanded(ui.ctx());
+                let jobs = Jobs::new(&self.jobs_view).expanded(expanded);
+                let shell = &self.shell;
                 customise_dialog(ui, shell, |ui| {
                     shell.toolbar(ui, &drawn, saved, title_bar, caption, jobs)
                 })

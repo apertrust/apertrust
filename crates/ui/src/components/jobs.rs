@@ -22,7 +22,8 @@
 //!   is queued or running; with none, it shows the warning sign while a failed job is
 //!   left, and nothing otherwise: the finished rows wait in the window. It is named
 //!   "Jobs", with the count in its value ("2 running"), so its name stays the same as jobs
-//!   come and go; a click or Enter asks for the jobs window.
+//!   come and go; a click or Enter asks for the jobs window. Where it opens and closes a
+//!   card it hangs, Touch mode's, it says whether the card is open ([`Jobs::expanded`]).
 //! - **The window's content** ([`Jobs::window`]) is a function of a `Ui`, which the app's
 //!   dialog host draws in a window of its own: one row per job, newest first, stacked on a
 //!   sunken list, and a footer with Clear Finished. Every job's row is drawn alike from
@@ -382,6 +383,7 @@ pub struct RowMenu {
 pub struct Jobs<'a> {
     jobs: &'a [Job],
     file_manager: FileManager,
+    expanded: Option<bool>,
 }
 
 /// The spinner's circle.
@@ -423,7 +425,16 @@ impl<'a> Jobs<'a> {
         Jobs {
             jobs,
             file_manager: FileManager::default(),
+            expanded: None,
         }
+    }
+
+    /// Where the spinner opens and closes a card it hangs, as Touch mode's jobs window is
+    /// (decision 94), whether that card is open, which screen readers hear as expanded or
+    /// collapsed; none where it opens a window of its own.
+    pub fn expanded(mut self, expanded: Option<bool>) -> Self {
+        self.expanded = expanded;
+        self
     }
 
     /// Names the file manager on the button that shows a job's destination.
@@ -516,7 +527,12 @@ impl<'a> Jobs<'a> {
         let name = words.text("jobs-name");
         let value = self.spinner_value(&ctx);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
-        ctx.accesskit_node_builder(response.id, |node| node.set_value(value.as_str()));
+        ctx.accesskit_node_builder(response.id, |node| {
+            node.set_value(value.as_str());
+            if let Some(open) = self.expanded {
+                node.set_expanded(open);
+            }
+        });
         let mut args = Args::new();
         args.set("value", value.as_str());
         let response = response.tip(words.text_with("jobs-tip", Some(&args)));

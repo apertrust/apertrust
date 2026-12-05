@@ -1197,6 +1197,15 @@ impl AppDialogs {
         self.inside.jobs_shown().is_some()
     }
 
+    /// Whether the jobs card is open, where the spinner opens and closes one (`jobs::spinner`):
+    /// where the jobs window stays inside the main window, `main`'s, as
+    /// [`AppDialogs::open_jobs`] has it; none where the spinner opens the host's window.
+    pub fn spinner_expanded(&self, main: &egui::Context) -> Option<bool> {
+        let (host, inside) = (self.host.jobs_shown(), self.inside.jobs_shown());
+        self.stays_inside(host, inside, main)
+            .then_some(inside.is_some())
+    }
+
     /// Closes the jobs card inside the main window, if it is open.
     pub fn close_jobs_card(&mut self) {
         self.inside.close_jobs();
