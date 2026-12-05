@@ -309,7 +309,7 @@ pub struct Settings {
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,
     /// Where Help opens the Apertrust Guide, and the address the person agreed to open
-    /// (decision 97).
+    /// (decision 97); the sample photos' release Help gets (decision 129).
     pub help: Help,
     /// The display's profile, `display.profile`: `system`, or an ICC file's path
     /// (decision 26).
@@ -317,12 +317,14 @@ pub struct Settings {
 }
 
 /// Help's settings (decision 97): `help.url`, where it opens the Apertrust Guide, hidden,
-/// changed only in `settings.toml`; and `help.allowed`, the `help.url` the person agreed
-/// to open, none until they first do.
+/// changed only in `settings.toml`; `help.allowed`, the `help.url` the person agreed to
+/// open, none until they first do; and `samples.release`, the release of the sample photos
+/// Get Sample Photos… downloads, hidden too, none the build's own (decision 129).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Help {
     pub url: String,
     pub allowed: Option<String>,
+    pub samples: Option<u32>,
 }
 
 impl Default for Help {
@@ -330,6 +332,7 @@ impl Default for Help {
         Help {
             url: HELP_URL.default().to_owned(),
             allowed: None,
+            samples: None,
         }
     }
 }
@@ -577,6 +580,8 @@ impl Settings {
             help: Help {
                 url: store.get(&HELP_URL),
                 allowed: store.get(&HELP_ALLOWED),
+                // A whole number above 0 (`decimals = 0`, `above = 0`).
+                samples: store.get(&SAMPLES_RELEASE).map(|release| release as u32),
             },
             display_profile: store.get(&DISPLAY_PROFILE),
         }
@@ -685,6 +690,12 @@ impl Settings {
         }
         if s.display_profile != was.display_profile {
             store.set(&DISPLAY_PROFILE, s.display_profile.clone());
+        }
+        if s.help.samples != was.help.samples {
+            store.set(
+                &SAMPLES_RELEASE,
+                s.help.samples.map(|release| release as f32),
+            );
         }
         if s.viewer.margin != was.viewer.margin {
             store.set(&VIEWER_MARGIN, s.viewer.margin);

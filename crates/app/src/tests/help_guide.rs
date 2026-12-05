@@ -89,6 +89,7 @@ fn the_guide_opens_without_asking_once_its_address_was_agreed_to() {
     let mut harness = helped(settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     });
     harness.run();
     choose_guide(&mut harness);
@@ -125,6 +126,7 @@ fn the_guide_asks_again_at_an_address_not_agreed_to() {
     let mut harness = helped(settings::Help {
         url: "http://localhost:4321/".to_owned(),
         allowed: Some("https://guide.apertrust.org".to_owned()),
+        samples: None,
     });
     harness.run();
     choose_guide(&mut harness);
@@ -168,6 +170,7 @@ fn without_alerts_the_guide_runs_only_once_its_address_was_agreed_to() {
     let agreed = settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     };
     let mut harness = helped_on(os, FakeHost::on(os), agreed);
     harness.run();

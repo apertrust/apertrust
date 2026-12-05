@@ -168,8 +168,9 @@ impl App {
         }
     }
 
-    /// Sends an export job, which the jobs window follows by its events, and quitting
-    /// waits for until it is added.
+    /// Sends a command that starts a user's job, an export or the sample photos' download,
+    /// which the jobs window follows by its events, and quitting waits for until it is
+    /// added.
     pub(crate) fn send_job(&mut self, command: Command) -> u64 {
         let number = self.session.send(command);
         self.mirror.jobs.starting(number);

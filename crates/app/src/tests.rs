@@ -114,6 +114,7 @@ mod panning;
 mod photo_opening;
 mod quitting;
 mod reveals;
+mod sample_photos;
 mod scopes_section;
 mod second_start;
 mod select_mode;

@@ -68,6 +68,9 @@ pub(crate) enum Ask {
     /// Help: the Apertrust Guide's page of this topic, or its start page, opened, asked
     /// first unless its address was agreed to (decision 97).
     Help(Option<Topic>),
+    /// Get Sample Photos…: the sample photos' folder looked for, then opened or asked
+    /// about (decision 129).
+    GetSamples,
     /// Open…: the open dialog.
     Open,
     /// Open Folder…: the folder dialog.
@@ -96,7 +99,8 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, Open Recent, Close, Show Log and Help, Help asked outside
+    /// action, a tool's enable, Open Recent, Close, Show Log, Help and Get Sample Photos,
+    /// Help asked outside
     /// an action, by a tool's ⋯ say, at the frame's end. At the end of the frame: Open…,
     /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
     /// opens.
@@ -122,10 +126,11 @@ impl Ask {
             Ask::Close => (When::AfterAction, 13),
             Ask::ShowLog => (When::AfterAction, 14),
             Ask::Help(_) => (When::AfterAction, 15),
-            Ask::Open => (When::FrameEnd, 16),
-            Ask::OpenFolder => (When::FrameEnd, 17),
-            Ask::ImportFolder(_) => (When::FrameEnd, 18),
-            Ask::Locate(_) => (When::FrameEnd, 19),
+            Ask::GetSamples => (When::AfterAction, 16),
+            Ask::Open => (When::FrameEnd, 17),
+            Ask::OpenFolder => (When::FrameEnd, 18),
+            Ask::ImportFolder(_) => (When::FrameEnd, 19),
+            Ask::Locate(_) => (When::FrameEnd, 20),
         }
     }
 }
@@ -178,6 +183,7 @@ mod tests {
     fn several_asks_are_answered_in_the_one_order() {
         let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
         let asked = [
+            Ask::GetSamples,
             Ask::Help(None),
             Ask::ShowLog,
             Ask::Close,
@@ -226,6 +232,7 @@ mod tests {
                 "Close",
                 "ShowLog",
                 "Help(None)",
+                "GetSamples",
             ]
         );
         assert!(shell.take_asked().is_empty(), "each answered once");

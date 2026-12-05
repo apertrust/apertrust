@@ -78,6 +78,7 @@ impl Shell {
             // The app's, from the photo's history ([`App::shell_state`]).
             unreadable: false,
             discard_why: None,
+            samples_why: None,
             // The app's, from the photo ([`App::shell_state`]).
             exportable: photo,
             text: Focus::of(ctx) == Focus::Text,

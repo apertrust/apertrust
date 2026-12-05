@@ -1,0 +1,185 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Help › Get Sample Photos… (decision 129; `docs/gui.md`, Help; `docs/library.md`, The
+//! sample photos): Apertrust Sample Photos in the Pictures folder opened in folder mode,
+//! got first where it is not there.
+//!
+//! - **Whether the folder is there** is asked of the disk on a thread of its own, never the
+//!   interface's, as drops are ([`Samples::look`]); a later frame takes the answer.
+//! - **There already,** it opens as a drop of it would, nothing asked or downloaded.
+//! - **Else it asks first** ([`request`]): the size, the build's release's, or the release
+//!   `samples.release` names where it is another, and the folder; Get Photos and Cancel.
+//! - **Get Photos** sends `GetSamples`, whose job shows its progress and Cancel in the jobs
+//!   window; its answer, kept by its number ([`Samples::sent`]), opens the folder as a drop
+//!   of it would, or says why not in an alert ([`failed_request`]); a cancel says nothing.
+//! - **While they download,** the item brings the jobs window to the front, asking nothing
+//!   and sending nothing, so one download runs at a time ([`JOB`]).
+//! - **Where the platform shows no alert,** Windows' until its task dialog is built, or the
+//!   system names no Pictures folder, the item is drawn disabled, saying why ([`why_not`]).
+//!
+//! The app's side is `App::get_samples` and the steps after it (`app/samples.rs`).
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+use apertrust_engine::session::library::SamplesFailure;
+use apertrust_library::samples::{self, Release};
+use apertrust_ui::alert::{Request, Role};
+use apertrust_ui::i18n::Args;
+use apertrust_ui::{tr, translator};
+use eframe::egui;
+use eframe::egui::os::OperatingSystem;
+
+use crate::dialog_host;
+use crate::format::{self, home_relative};
+
+/// The message that says Get Sample Photos… asks first and cannot ask here yet.
+pub const NO_ALERT: &str = "samples-no-alert";
+/// The message that says the system names no Pictures folder for the sample photos.
+pub const NO_PICTURES: &str = "samples-no-pictures";
+/// The kind of the session's job that gets the sample photos.
+pub const JOB: &str = "samples";
+
+/// Why Get Sample Photos… cannot run on `os` with the Pictures folder `pictures`: it asks
+/// first, which needs the platform's alert, and needs a Pictures folder to put them in.
+pub fn why_not(os: OperatingSystem, pictures: Option<&Path>) -> Option<&'static str> {
+    if !dialog_host::platform::shows_alerts(os) {
+        Some(NO_ALERT)
+    } else if pictures.is_none() {
+        Some(NO_PICTURES)
+    } else {
+        None
+    }
+}
+
+/// Get Sample Photos… between the item and its end.
+#[derive(Default)]
+pub struct Samples {
+    /// The folder's look under way: the folder, and whether it is there, once asked.
+    looking: Option<Receiver<(PathBuf, bool)>>,
+    /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
+    pub sent: Option<u64>,
+}
+
+impl Samples {
+    /// Asks whether `folder` is there on a thread of its own, in place of a look under way;
+    /// `ctx` is asked for a frame once it has been.
+    pub fn look(&mut self, folder: PathBuf, ctx: &egui::Context) {
+        let (answer, looking) = mpsc::channel();
+        let ctx = ctx.clone();
+        let looked = std::thread::Builder::new()
+            .name("samples look".into())
+            .spawn(move || {
+                let there = folder.is_dir();
+                let _ = answer.send((folder, there));
+                ctx.request_repaint();
+            });
+        match looked {
+            Ok(_) => self.looking = Some(looking),
+            Err(e) => tracing::warn!(target: "control", "samples not looked for: no thread: {e}"),
+        }
+    }
+
+    /// The folder looked for and whether it is there, once the disk has said; nothing while
+    /// it has not, nor with no look.
+    pub fn looked(&mut self) -> Option<(PathBuf, bool)> {
+        match self.looking.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => None,
+            Ok(looked) => {
+                self.looking = None;
+                Some(looked)
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.looking = None;
+                None
+            }
+        }
+    }
+
+    /// Waits until the look under way has answered and its thread has asked for its frame,
+    /// so the next frame takes it.
+    #[cfg(test)]
+    pub fn wait(&mut self) {
+        if let Some(looking) = self.looking.take() {
+            let (answer, again) = mpsc::channel();
+            if let Ok(looked) = looking.recv() {
+                let _ = answer.send(looked);
+            }
+            // The thread's end, its sender dropped, comes after its ask.
+            let _ = looking.recv();
+            self.looking = Some(again);
+        }
+    }
+}
+
+/// "Get the sample photos?", naming the size of the release `setting` names, or its number
+/// where the build does not pin it, and the folder they go to in `pictures`, shown under
+/// `home` as `~/…`: Get Photos, the default, and Cancel, its answers index 0 and 1.
+pub fn request(
+    ctx: &egui::Context,
+    setting: Option<u32>,
+    pictures: &Path,
+    home: Option<&Path>,
+) -> Request {
+    let words = translator(ctx);
+    let mut args = Args::new();
+    args.set(
+        "folder",
+        home_relative(&samples::destination(pictures), home),
+    );
+    let message = match samples::other_release(setting) {
+        None => {
+            args.set("size", format::size(Release::pinned().size, &words));
+            words.text_with("alert-samples-message", Some(&args))
+        }
+        // Another than the build's, whose size only GitHub's API gives: named by its number.
+        Some(number) => {
+            args.set("release", number);
+            words.text_with("alert-samples-message-release", Some(&args))
+        }
+    };
+    Request::new(tr(ctx, "alert-samples-title"), message)
+        .button(tr(ctx, "alert-samples-button"), Role::Default)
+        .button(tr(ctx, "alert-cancel"), Role::Cancel)
+}
+
+/// "Can't get the sample photos", saying why, `failure`, with one button, which Return and
+/// Escape both press.
+pub fn failed_request(ctx: &egui::Context, failure: &SamplesFailure) -> Request {
+    let words = translator(ctx);
+    let mut args = Args::new();
+    let id = match failure {
+        SamplesFailure::Connection => "alert-samples-failed-connection",
+        SamplesFailure::Status { status } => {
+            args.set("status", *status);
+            "alert-samples-failed-server"
+        }
+        SamplesFailure::Damaged => "alert-samples-failed-damaged",
+        SamplesFailure::Release { number } => {
+            args.set("release", *number);
+            "alert-samples-failed-release"
+        }
+        SamplesFailure::File { path, reason } => {
+            args.set("path", path.display().to_string());
+            args.set("reason", reason.as_str());
+            "alert-samples-failed-file"
+        }
+    };
+    let message = words.text_with(id, Some(&args));
+    Request::new(tr(ctx, "alert-samples-failed-title"), message)
+        .button(tr(ctx, "alert-samples-failed-button"), Role::Cancel)
+}

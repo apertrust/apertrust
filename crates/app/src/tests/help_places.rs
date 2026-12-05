@@ -26,6 +26,7 @@ fn agreed() -> settings::Help {
     settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     }
 }
 

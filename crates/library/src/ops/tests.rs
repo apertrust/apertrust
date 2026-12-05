@@ -495,3 +495,124 @@ fn a_cancel_returns_at_once_while_a_call_into_the_folder_is_stuck() {
     drop(done);
     releaser.join().unwrap();
 }
+
+/// What `get_samples` tells for the command numbered 7, into `parent`, the build's release.
+fn got_samples(parent: &Path) -> Vec<LibraryEvent> {
+    let events = Mutex::new(Vec::new());
+    let downloader = Downloader::new("0.0.0");
+    let tell = |event| events.lock().unwrap().push(event);
+    get_samples(7, &downloader, None, parent, &tell, &mut |_, _| {}, &|| {
+        false
+    });
+    events.into_inner().unwrap()
+}
+
+#[test]
+fn the_sample_photos_there_already_are_told_got_with_nothing_downloaded() {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = parent.path().join(samples::FOLDER);
+    fs::create_dir(&folder).unwrap();
+    assert_eq!(
+        got_samples(parent.path()),
+        [LibraryEvent::SamplesGot { open: 7, folder }]
+    );
+}
+
+#[test]
+fn the_sample_photos_that_cannot_be_written_are_told_failed_with_the_path() {
+    let parent = tempfile::tempdir().unwrap();
+    // A file where the Pictures folder would be: nothing can go in it, nothing downloaded.
+    let file = parent.path().join("Pictures");
+    fs::write(&file, b"no folder").unwrap();
+    let events = got_samples(&file);
+    let [LibraryEvent::SamplesFailed { open: 7, failure }] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert!(
+        matches!(failure, SamplesFailure::File { path, .. } if path.starts_with(&file)),
+        "{failure:?}"
+    );
+}
+
+#[test]
+fn each_failure_of_the_sample_photos_is_told_as_a_client_words_it_and_a_cancel_not() {
+    use apertrust_base::download::Error as Download;
+    let url = || "https://example.org/photos.zip".to_owned();
+    let gone = || std::io::Error::from(std::io::ErrorKind::StorageFull);
+    let path = PathBuf::from("/Pictures/.Apertrust-Sample-Photos-1.zip");
+    let file = || SamplesFailure::File {
+        path: path.clone(),
+        reason: gone().to_string(),
+    };
+    let download = samples::Error::Download;
+    for (error, failure) in [
+        (download(Download::Cancelled), None),
+        (
+            download(Download::Connection {
+                url: url(),
+                reason: "refused".to_owned(),
+            }),
+            Some(SamplesFailure::Connection),
+        ),
+        (
+            download(Download::Status {
+                url: url(),
+                status: 404,
+            }),
+            Some(SamplesFailure::Status { status: 404 }),
+        ),
+        (
+            download(Download::Size {
+                url: url(),
+                expected: 2,
+                received: 1,
+            }),
+            Some(SamplesFailure::Damaged),
+        ),
+        (
+            download(Download::Checksum {
+                url: url(),
+                expected: "a".to_owned(),
+                received: "b".to_owned(),
+            }),
+            Some(SamplesFailure::Damaged),
+        ),
+        (samples::Error::Layout, Some(SamplesFailure::Damaged)),
+        (
+            samples::Error::Unsafe {
+                name: "../outside.raf".to_owned(),
+            },
+            Some(SamplesFailure::Damaged),
+        ),
+        (
+            samples::Error::Release {
+                number: 2,
+                reason: "no digest".to_owned(),
+            },
+            Some(SamplesFailure::Release { number: 2 }),
+        ),
+        (
+            download(Download::TooLong {
+                url: url(),
+                limit: 1,
+            }),
+            Some(SamplesFailure::Release { number: 2 }),
+        ),
+        (
+            download(Download::File {
+                path: path.clone(),
+                source: gone(),
+            }),
+            Some(file()),
+        ),
+        (
+            samples::Error::File {
+                path: path.clone(),
+                source: gone(),
+            },
+            Some(file()),
+        ),
+    ] {
+        assert_eq!(SamplesFailure::of(&error, 2), failure, "{error}");
+    }
+}

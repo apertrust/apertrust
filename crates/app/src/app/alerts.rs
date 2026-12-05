@@ -78,6 +78,7 @@ impl App {
                 }
             }
             alerts::Then::Help => self.help_answered(ctx),
+            alerts::Then::Samples => self.samples_confirmed(),
             alerts::Then::Told => {}
         }
         if purpose == alerts::Purpose::ClearMetadata {

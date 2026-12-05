@@ -452,6 +452,7 @@ job-import = Імпортування: { photo-count }
 job-delete = Видалення { $done } / { $total }
 job-thumbnails = Створення мініатюр
 job-folder = Читання { $folder }
+job-samples = Завантаження прикладів фото
 
 ## Очищення кешу: $kind — що очищається, thumbnails чи pipelines; $done — видалено записів
 ## із $total; $entries — скільки видалено, $size і $unit — скільки вони займали, одиниця
@@ -663,6 +664,10 @@ job-cause-cache-read = не вдалося прочитати теку кешу
 job-cause-exists = у місці призначення з'явився файл із такою назвою
 job-cause-folder-pattern = шаблон однієї з папок недійсний
 job-cause-on-source = місце призначення на джерелі
+job-cause-connection = не вдається зʼєднатися із сервером
+job-cause-server = сервер не надіслав файл
+job-cause-damaged = завантажений файл не той, що очікувався
+job-cause-release = для цього випуску немає завантаження
 
 ## Рядок завдання у вікні завдань: рядки і кнопки
 
@@ -1228,6 +1233,21 @@ alert-help-title = Відкрити посібник { app-name }?
 alert-help-message = Довідка відкриває посібник { app-name } за адресою { $address } у вашому веббраузері.
 alert-help-button = Відкрити
 help-no-alert = Довідка спершу питає, перш ніж уперше відкрити посібник { app-name } в інтернеті, а це питання тут поки не можна показати.
+
+action-get-sample-photos = Завантажити приклади фото…
+alert-samples-title = Завантажити приклади фото?
+alert-samples-message = { app-name } завантажить свої приклади фото, { $size }, у { $folder } і відкриє їх.
+alert-samples-message-release = { app-name } завантажить випуск { $release } своїх прикладів фото у { $folder } і відкриє їх.
+alert-samples-button = Завантажити
+alert-samples-failed-title = Не вдалося отримати приклади фото
+alert-samples-failed-connection = { app-name } не може зʼєднатися із сервером, звідки їх завантажують. Перевірте зʼєднання з інтернетом і спробуйте ще раз.
+alert-samples-failed-server = Сервер відповів { $status } замість прикладів фото. Спробуйте пізніше.
+alert-samples-failed-damaged = Завантажений файл не той, що очікувався, і його видалено. Спробуйте ще раз.
+alert-samples-failed-release = Випуск { $release } прикладів фото, який задає samples.release у settings.toml, не знайдено.
+alert-samples-failed-file = Не вдалося записати { $path }: { $reason }
+alert-samples-failed-button = Гаразд
+samples-no-alert = Завантаження прикладів фото спершу питає, а це питання тут поки не можна показати.
+samples-no-pictures = На цьому комп’ютері немає теки «Зображення», куди покласти приклади фото.
 
 ## Про Apertrust
 

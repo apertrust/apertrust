@@ -452,6 +452,7 @@ job-import = Importowanie: { photo-count }
 job-delete = Usuwanie { $done } / { $total }
 job-thumbnails = Tworzenie miniatur
 job-folder = Odczytywanie { $folder }
+job-samples = Pobieranie przykładowych zdjęć
 
 ## Czyszczenie pamięci podręcznej: $kind to, co jest czyszczone, thumbnails lub pipelines;
 ## $done to usunięte wpisy z $total; $entries to wpisy usunięte, $size i $unit, ile
@@ -667,6 +668,10 @@ job-cause-cache-read = nie można odczytać folderu pamięci podręcznej
 job-cause-exists = w miejscu docelowym pojawił się plik o tej nazwie
 job-cause-folder-pattern = jeden ze wzorców folderów jest nieprawidłowy
 job-cause-on-source = miejsce docelowe jest na źródle
+job-cause-connection = nie można połączyć się z serwerem
+job-cause-server = serwer nie wysłał pliku
+job-cause-damaged = pobrany plik nie jest oczekiwanym plikiem
+job-cause-release = to wydanie nie ma pliku do pobrania
 
 ## Wiersz zadania w oknie zadań: wiersze i przyciski
 
@@ -1232,6 +1237,21 @@ alert-help-title = Otworzyć przewodnik { app-name }?
 alert-help-message = Pomoc otwiera przewodnik { app-name } pod adresem { $address } w przeglądarce internetowej.
 alert-help-button = Otwórz
 help-no-alert = Pomoc najpierw pyta, zanim po raz pierwszy otworzy przewodnik { app-name } w internecie, a tego pytania nie da się tu jeszcze pokazać.
+
+action-get-sample-photos = Pobierz przykładowe zdjęcia…
+alert-samples-title = Pobrać przykładowe zdjęcia?
+alert-samples-message = { app-name } pobierze swoje przykładowe zdjęcia, { $size }, do { $folder } i otworzy je.
+alert-samples-message-release = { app-name } pobierze wydanie { $release } swoich przykładowych zdjęć do { $folder } i otworzy je.
+alert-samples-button = Pobierz zdjęcia
+alert-samples-failed-title = Nie można pobrać przykładowych zdjęć
+alert-samples-failed-connection = { app-name } nie może połączyć się z serwerem, z którego pochodzą. Sprawdź połączenie z internetem i spróbuj ponownie.
+alert-samples-failed-server = Serwer odpowiedział { $status } zamiast przykładowych zdjęć. Spróbuj później.
+alert-samples-failed-damaged = Pobrany plik nie jest oczekiwanym plikiem i został usunięty. Spróbuj ponownie.
+alert-samples-failed-release = Nie znaleziono wydania { $release } przykładowych zdjęć, które wskazuje samples.release w settings.toml.
+alert-samples-failed-file = Nie można zapisać { $path }: { $reason }
+alert-samples-failed-button = OK
+samples-no-alert = Pobieranie przykładowych zdjęć najpierw pyta, a tego pytania nie da się tu jeszcze pokazać.
+samples-no-pictures = Na tym komputerze nie ma folderu Obrazy, do którego można pobrać przykładowe zdjęcia.
 
 ## O programie Apertrust
 
