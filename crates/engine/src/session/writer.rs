@@ -34,7 +34,7 @@ use crate::sidecar::{self, Stamp};
 /// file, how many edits are still to write and whether the last write failed, so the
 /// engine can wait for one file and write a failed one again. It also reads sidecars for an
 /// export's snapshot (D12), in order with the writes: every edit handed over before the
-/// read is written first.
+/// read is written first, and none after it is seen ([`Reading`]).
 ///
 /// Before it writes the live photo's sidecar, it compares the file's size and modified
 /// time with those the session last read or it last wrote (`docs/history.md`, Behaviour):
@@ -47,13 +47,15 @@ use crate::sidecar::{self, Stamp};
 /// It keeps two lanes. The live photo's edits are one, the latest of each file; the queue,
 /// the reads, classifications and writes over a file as read, which a batch on many photos
 /// (decision 109) hands over one after another, is the other, run one order at a time in the
-/// order handed over. The thread writes edits, taking what was handed over meanwhile, until
-/// none is waiting, and only then runs the queue's next order, so an edit waits behind the
-/// order running alone, and a photo's close waits for its own writes alone. Every queued
-/// order still runs after every edit handed over before it; an edit handed over after it
-/// may go first, which is safe:
+/// order handed over, a read of many sidecars one sidecar a turn, its rest going back to the
+/// queue's end. The thread writes edits, taking what was handed over meanwhile, until none
+/// is waiting, and only then runs the queue's next order, so an edit waits behind the order
+/// running alone, and a photo's close waits for its own writes alone. Every queued order
+/// still runs after every edit handed over before it; an edit handed over after it may go
+/// first, which is safe:
 ///
-/// - edits of a file stay in their order, and the queue's orders in theirs;
+/// - edits of a file stay in their order, and the queue's orders in theirs, but for a read's
+///   rest, which reads each file before any write of it handed over after the read began;
 /// - a batch's write of a photo that opens since lands before the open reads the file, the
 ///   open's read queued after it, and from the open on the engine thread routes the batch
 ///   to the photo as opening, then live, never to the writer; as a backstop, a write of it
@@ -78,12 +80,18 @@ pub(super) struct Writer {
 pub(crate) struct Reads(Option<mpsc::Sender<Order>>);
 
 impl Reads {
-    /// Reads the sidecars at `paths`, once every edit handed over before is written; what
-    /// this returns hears them in their order, or that the writer has gone.
+    /// Reads the sidecars at `paths`, once every edit handed over before is written, one a
+    /// turn of the queue ([`Reading`]), none with a write handed over after the first was
+    /// read; what this returns hears them in their order, or that the writer has gone.
     pub(crate) fn read(&self, paths: Vec<PathBuf>) -> mpsc::Receiver<Vec<Snapshot>> {
         let (answer, answered) = mpsc::channel();
         if let Some(jobs) = &self.0 {
-            let _ = jobs.send(Order::Queued(Queued::Read { paths, answer }));
+            let reading = Reading {
+                read: paths.iter().map(|_| None).collect(),
+                paths,
+                answer,
+            };
+            let _ = jobs.send(Order::Queued(Queued::Read(reading)));
         }
         answered
     }
@@ -106,14 +114,54 @@ enum Order {
 enum Queued {
     /// Write a photo that is not live over its sidecar as read.
     WriteOver(WriteOver),
-    /// Read these sidecars and answer with them.
-    Read {
-        paths: Vec<PathBuf>,
-        answer: mpsc::Sender<Vec<Snapshot>>,
-    },
+    /// Read these sidecars, one a turn, and answer with them.
+    Read(Reading),
     /// Classify the sidecar of `photo` as a listing does, for the selection, tagged with the
     /// folder's open `open` (decision 37).
     Classify { photo: PathBuf, open: u64 },
+}
+
+/// A read of sidecars, as an export's snapshot of every photo it exports (D12): one sidecar
+/// a turn, the rest going back to the queue's end, so a close's classification and the next
+/// photo's read, handed over after it, wait behind one sidecar's read, not every one. It
+/// holds no write handed to the writer after its first was read: once begun, a sidecar it
+/// has still to read is read before any write of it, an edit's or a write over the file as
+/// read. Another program's change is read wherever that sidecar's turn finds it.
+struct Reading {
+    paths: Vec<PathBuf>,
+    /// What was read of each of `paths`, `None` until it is.
+    read: Vec<Option<Snapshot>>,
+    answer: mpsc::Sender<Vec<Snapshot>>,
+}
+
+impl Reading {
+    /// Reads its next sidecar not read yet; once every one is, answers with them in their
+    /// order and is done, else is what is left.
+    fn step(mut self) -> Option<Reading> {
+        if let Some(next) = self.read.iter().position(Option::is_none) {
+            self.read[next] = Some(Snapshot::read(&self.paths[next]));
+        }
+        if self.read.iter().any(Option::is_none) {
+            return Some(self);
+        }
+        // A job that has gone hears nothing.
+        let _ = self.answer.send(self.read.into_iter().flatten().collect());
+        None
+    }
+
+    /// Reads the sidecar at `path` now, before a write of it, where this has begun and not
+    /// read it yet. One not begun reads it in its turn: every write handed over before it
+    /// runs before it begins.
+    fn before_write(&mut self, path: &Path) {
+        if self.read.iter().all(Option::is_none) {
+            return;
+        }
+        for (at, read) in self.paths.iter().zip(&mut self.read) {
+            if at == path && read.is_none() {
+                *read = Some(Snapshot::read(path));
+            }
+        }
+    }
 }
 
 /// What the writer's thread has taken and not yet done, in its two lanes.
@@ -150,6 +198,16 @@ impl Lanes {
             #[cfg(test)]
             Order::Hold(permit) => {
                 let _ = permit.recv();
+            }
+        }
+    }
+
+    /// Reads the sidecar at `path` for each read begun that has still to read it, before a
+    /// write of it ([`Reading::before_write`]).
+    fn before_write(&mut self, path: &Path) {
+        for queued in &mut self.queue {
+            if let Queued::Read(reading) = queued {
+                reading.before_write(path);
             }
         }
     }
@@ -339,8 +397,9 @@ impl Writer {
     }
 
     /// Reads the sidecars at `paths` for an export's snapshot, once every edit handed over
-    /// before is written (D12); what this returns hears them in their order, or that the
-    /// writer has gone.
+    /// before is written (D12), one a turn of the queue, none with a write handed over after
+    /// the first was read ([`Reading`]); what this returns hears them in their order, or that
+    /// the writer has gone.
     pub(super) fn read(&self, paths: Vec<PathBuf>) -> mpsc::Receiver<Vec<Snapshot>> {
         self.reads().read(paths)
     }
@@ -530,25 +589,40 @@ fn run(
             lanes.take(order);
         }
         if !lanes.edits.is_empty() {
-            write_edits(std::mem::take(&mut lanes.edits), shared, files, outbox);
+            let edits = std::mem::take(&mut lanes.edits);
+            for (job, _) in &edits {
+                lanes.before_write(&job.path);
+            }
+            write_edits(edits, shared, files, outbox);
             // Edits handed over meanwhile go before the queue's next order too.
             continue;
         }
         if let Some(queued) = lanes.queue.pop_front() {
-            run_queued(queued, shared, files);
+            if let Queued::WriteOver(over) = &queued {
+                lanes.before_write(&over.path);
+            }
+            // A read's rest goes behind every order waiting, those handed over during its
+            // step among them.
+            if let Some(rest) = run_queued(queued, shared, files) {
+                for order in received.try_iter() {
+                    lanes.take(order);
+                }
+                lanes.queue.push_back(rest);
+            }
         }
     }
 }
 
-/// Runs an order of the queue, every edit handed over before it written.
-fn run_queued(queued: Queued, shared: &(Mutex<Writes>, Condvar), files: &Mutex<Files>) {
+/// Runs an order of the queue, every edit handed over before it written; a read reads one
+/// sidecar, and is what is left of it until it has read every one.
+fn run_queued(
+    queued: Queued,
+    shared: &(Mutex<Writes>, Condvar),
+    files: &Mutex<Files>,
+) -> Option<Queued> {
     match queued {
         Queued::WriteOver(over) => write_over(over, shared, files),
-        Queued::Read { paths, answer } => {
-            let read = paths.iter().map(|path| Snapshot::read(path)).collect();
-            // A job that has gone hears nothing.
-            let _ = answer.send(read);
-        }
+        Queued::Read(reading) => return reading.step().map(Queued::Read),
         Queued::Classify { photo, open } => {
             let state = library::sidecar_state(&sidecar::path_for(&photo));
             let told = {
@@ -564,6 +638,7 @@ fn run_queued(queued: Queued, shared: &(Mutex<Writes>, Condvar), files: &Mutex<F
             }
         }
     }
+    None
 }
 
 /// Counts `count` edits of `path` as done, and tells the engine, which may wait for them.
