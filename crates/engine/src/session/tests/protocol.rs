@@ -777,6 +777,7 @@ fn every_event() -> Vec<Event> {
                     on: false,
                 }],
                 turned: true,
+                stage: None,
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

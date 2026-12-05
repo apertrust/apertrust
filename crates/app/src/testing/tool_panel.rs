@@ -87,6 +87,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         actions: Vec::new(),
         warnings: Vec::new(),
         turned: false,
+        stage: None,
     };
     state.presets = presets(tool, &state);
     report_availability(tool, &mut state);
@@ -555,6 +556,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
