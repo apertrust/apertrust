@@ -97,6 +97,17 @@ pub(super) fn step(
     })
 }
 
+/// The first option that can be chosen whose words `typed` is, whatever the case: what
+/// Enter takes in a list that takes typed text, as darktable's editable combobox
+/// (`bauhaus.c:2479-2482`), anything else being the caller's to read.
+pub(super) fn whole_choice<'a>(entries: &'a [Entry], typed: &str) -> Option<&'a Item> {
+    let wanted = typed.to_lowercase();
+    entries.iter().find_map(|entry| match entry {
+        Entry::Item(item) if item.enabled && item.text.to_lowercase() == wanted => Some(item),
+        _ => None,
+    })
+}
+
 /// The only option that can be chosen and that `typed` matches, if there is exactly one:
 /// what Enter takes.
 pub(super) fn only_choice<'a>(entries: &'a [Entry], typed: &str) -> Option<&'a Item> {

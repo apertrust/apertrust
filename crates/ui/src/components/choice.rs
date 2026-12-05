@@ -96,7 +96,7 @@ pub enum ChoiceStyle {
 }
 
 /// What the user did to the row this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChoiceAction {
     /// Another option, by its index.
     Set(usize),
@@ -104,6 +104,9 @@ pub enum ChoiceAction {
     ToggleKeep,
     /// The quad was pressed.
     Quad,
+    /// Text that is no enabled option's words was typed in a list that takes it
+    /// ([`Choice::typed`]) and Enter pressed, for the caller to read.
+    Typed(String),
 }
 
 pub struct Choice<'a> {
@@ -134,6 +137,10 @@ pub struct Choice<'a> {
     /// The Boxed box's least width, so boxes in a column share one.
     min_box: f32,
     wheel: Wheel,
+    /// Whether its list takes typed text ([`Choice::typed`]).
+    typed: bool,
+    /// Why the caller refused the text last typed, shown while the row has the focus.
+    refused: Option<&'a str>,
 }
 
 impl<'a> Choice<'a> {
@@ -160,6 +167,8 @@ impl<'a> Choice<'a> {
             description: None,
             min_box: 0.0,
             wheel: Wheel::Off,
+            typed: false,
+            refused: None,
         }
     }
 
@@ -267,6 +276,19 @@ impl<'a> Choice<'a> {
         self
     }
 
+    /// Its list takes typed text, as darktable's editable combobox: every character typed
+    /// but a space before any is kept and filters the options, and Enter with an enabled
+    /// option's words, whatever the case, chooses it and with other text answers it
+    /// ([`ChoiceAction::Typed`]). `refused`, why
+    /// the caller refused the text last typed, draws the row's value in its error state
+    /// with the words as its tooltip while the row has the focus, which comes back to it
+    /// as the list closes.
+    pub fn typed(mut self, refused: Option<&'a str>) -> Self {
+        self.typed = true;
+        self.refused = refused;
+        self
+    }
+
     /// Where the row takes the scroll wheel, a notch an option ([`Wheel`]): nowhere unless
     /// given, as in the Settings dialog.
     pub fn wheel(mut self, wheel: Wheel) -> Self {
@@ -343,6 +365,9 @@ impl<'a> Choice<'a> {
             })
             .collect();
         let mut request = Request::dropdown(anchor, self.name, items);
+        if self.typed {
+            request = request.typed();
+        }
         if let Some(at) = self.separator.filter(|at| *at < request.entries.len()) {
             request.entries.insert(at, crate::popup::Entry::Separator);
         }
@@ -431,6 +456,14 @@ impl<'a> Choice<'a> {
             Sense::hover()
         };
         let response = ui.interact(row, id, sense);
+        // Text the caller refused draws the value in its error state while the row has the
+        // focus ([`Choice::typed`]).
+        let refused = self.refused.filter(|_| response.has_focus());
+        let value_colour = if refused.is_some() {
+            t.colors.error
+        } else {
+            text
+        };
         touch::disabled(&response, !self.enabled);
         let current = match self.selected {
             Some(i) => self.options.get(i).copied(),
@@ -468,7 +501,7 @@ impl<'a> Choice<'a> {
             );
 
             let option = places.option;
-            let chosen = painter.layout_job(truncated(current, small, room, text));
+            let chosen = painter.layout_job(truncated(current, small, room, value_colour));
             let chevron = Icon::ChevronDown.size();
             if blended {
                 // The option ends a gap before ⌄, whose stroke ends where slider values do.
@@ -479,7 +512,7 @@ impl<'a> Choice<'a> {
                         option.center().y - chosen.size().y / 2.0,
                     ),
                     chosen,
-                    text,
+                    value_colour,
                 );
                 Icon::ChevronDown.paint(
                     painter,
@@ -494,7 +527,7 @@ impl<'a> Choice<'a> {
                     focus_ring_centred(painter, row.expand2(vec2(t.spacing.xs, 0.0)), &t);
                 }
             } else {
-                let colours = (text, secondary);
+                let colours = (value_colour, secondary);
                 paint_box(
                     painter,
                     &t,
@@ -618,20 +651,28 @@ impl<'a> Choice<'a> {
         }
         // An option disabled since the list opened, or the whole row, is refused: the answer
         // is consumed and nothing is set.
-        if let Some(Answer::Chosen(chosen)) = popup::answer(ui.ctx(), list)
-            && let Ok(i) = chosen.parse::<usize>()
-            && self.selected != Some(i)
-            && self.enabled
-            && ui.is_enabled()
-            && !self.disabled_now(i)
-        {
-            action = Some(ChoiceAction::Set(i));
+        let can = self.enabled && ui.is_enabled();
+        match popup::answer(ui.ctx(), list) {
+            Some(Answer::Chosen(chosen)) => {
+                if let Ok(i) = chosen.parse::<usize>()
+                    && self.selected != Some(i)
+                    && can
+                    && !self.disabled_now(i)
+                {
+                    action = Some(ChoiceAction::Set(i));
+                }
+            }
+            Some(Answer::Typed(text)) if self.typed && can => {
+                action = Some(ChoiceAction::Typed(text));
+            }
+            Some(Answer::Typed(_) | Answer::Dismissed) | None => {}
         }
         // Whatever is cut shows whole in the tooltip, before the promise.
         let tip: Vec<&str> = [
             label_cut.then_some(self.label),
             current_cut.then_some(current),
             unlisted,
+            refused,
             self.promise,
         ]
         .into_iter()

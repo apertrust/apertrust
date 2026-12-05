@@ -2602,7 +2602,7 @@ fn dropdown(width: f32, quad: bool) -> Harness<'static, Dropdown> {
                             _ => Some(Mark::Kept),
                         };
                     }
-                    None => {}
+                    Some(ChoiceAction::Typed(_)) | None => {}
                 }
                 if action.is_some() {
                     state.last = action;
@@ -3335,7 +3335,7 @@ fn a_blended_row_opens_from_anywhere_but_its_marker_and_its_quad() {
         (quad.center(), ChoiceAction::Quad),
     ] {
         click_at(&mut harness, at);
-        assert_eq!(harness.state().last, Some(action));
+        assert_eq!(harness.state().last, Some(action.clone()));
         assert!(
             harness.query_by_label("Black body").is_none(),
             "{action:?} opens nothing"

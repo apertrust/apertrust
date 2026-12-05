@@ -2112,3 +2112,18 @@ fn a_photo_alone_lists_nothing_and_its_folder_opens_with_it_active() {
     assert_eq!(m.folder.active(), Some(1));
     assert!(matches!(m.photo, PhotoState::Open(_)));
 }
+
+/// A tool's code is handed the photo's context with the stage the session reports for
+/// that tool (`ToolState::stage`), as the session hands it; another tool's has none.
+#[test]
+fn a_tool_s_image_carries_the_stage_the_session_reports_for_it() {
+    let mut m = mirror();
+    m.apply(Event::Opened(photo(1)));
+    let mut values = report(0.0, 0);
+    values.tools[0].stage = Some([62, 84]);
+    m.apply(Event::Values(values));
+    let image = m.tool_image("exposure");
+    assert_eq!(image.stage, Some([62, 84]));
+    assert_eq!([image.width, image.height], [84, 62]);
+    assert_eq!(m.tool_image("grain").stage, None);
+}

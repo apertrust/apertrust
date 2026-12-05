@@ -179,6 +179,8 @@ impl App {
             |ui: &mut egui::Ui, id: &'static str, cx: &mut tool_panel::utility::Context<'_>| {
                 utility_section(ui, id, cx, &mut utilities, shell, &state, &mut asked);
             };
+        // A row's refusal of typed text ends as the focus leaves the row (#815).
+        (self.panels).forget_unfocused_refusal(ui.ctx().memory(|memory| memory.focused()));
         let (mirror, panels) = (&self.mirror, &self.panels);
         let tab = if page {
             edit_tab(

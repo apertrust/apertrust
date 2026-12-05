@@ -834,7 +834,7 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
   - A choice's kept marker is the mirror's and is sent as `Keep`.
   - Its unported options are disabled.
   - Only the options the session reports its photo lists are drawn. One the edit holds that the photo does not list comes last, chosen and disabled: "Not available for this photo" (`Choice::unlisted`, decision 30).
-- **Preset rows** show the option the session reports matched, or Custom, which is no option. The options the photo cannot have are disabled; a choice is sent as `ApplyPreset`, but for an option that turns a picker on (`PresetRow::pickers`, White balance's From image area), sent as its picker's `Change::PhotoMode` with `On` as an area, nothing while that picker is on, and disabled where the pickers cannot be pressed.
+- **Preset rows** show the option the session reports matched, or Custom, which is no option. The options the photo cannot have are disabled; a choice is sent as `ApplyPreset`, but for an option that turns a picker on (`PresetRow::pickers`, White balance's From image area), sent as its picker's `Change::PhotoMode` with `On` as an area, nothing while that picker is on, and disabled where the pickers cannot be pressed. Where the row takes typed text, the tool parses it and its writes are sent as one change, or its refusal is kept for the row while the row has the focus (`Change::Typed`).
 - **View rows** show a lossless view's coordinate as a slider, set, reset and kept as a control. While a change is pending, `Pending::show` moves the view's controls and coordinates as the session will, through the tool's `view` and `unview`; the coordinates shown stand in for the session's held ones.
 - **Unavailable controls.** A control another's value disables is drawn disabled, keeping its value, as the session reports, and while a change is pending at once through the tool's own `available` (decision 30).
 - **Custom rows:**
@@ -1177,7 +1177,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 
 **`ChoiceBox`**, a Boxed choice's box alone, its list the caller's, hung from it with `components::pull_down`: Collections' top line, whose list holds submenus.
 
-**`Choice`**, with a text of its own while no option is chosen, a tooltip of each option's own in the list (`option_tips`, decision 88), and an option the photo does not list shown last, disabled and described (`unlisted`), a separator before an option (`separator_before`, Settings' CPU after the graphics cards) and a description screen readers hear on the box (`description`, a Settings row's note). Two styles (decision 42, `Choice::style`):
+**`Choice`**, with a text of its own while no option is chosen, a tooltip of each option's own in the list (`option_tips`, decision 88), and an option the photo does not list shown last, disabled and described (`unlisted`), a separator before an option (`separator_before`, Settings' CPU after the graphics cards) and a description screen readers hear on the box (`description`, a Settings row's note), and typed text where its list takes it, answered on Enter where it is no enabled option's words, a refusal drawing the value in `error` (`Choice::typed`, `ChoiceAction::Typed`). Two styles (decision 42, `Choice::style`):
 
 - `ChoiceStyle::Boxed`, the default;
 - `Blended`, darktable's combobox: its option right-aligned with ⌄ after it, its stroke ending where slider values end, no box and no minimum width, the hover band across the row and the focus ring round it, and the kept marker a slider row has (`Choice::mark`, `ChoiceAction::ToggleKeep`).
@@ -1256,6 +1256,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - an item's alternate (`Item::alternate`), shown and chosen in its place while Alt (Option) is held, as macOS's alternate menu items, the line keeping its id so the focus stays; Enter with Alt alone is the popup's;
 - a radio item (`Item::radio`), one of a set whose one chosen is checked, `MenuItemRadio` to AccessKit, and a second line under an item's words in the small text in `text_secondary` (`Item::detail`), the line taller by it and the line its description to AccessKit; what screen readers call an item in place of its words (`Item::accessible_name`); a list holding either is drawn on the Mac too (`Request::has_details`, `Request::has_accessible_names`);
 - a request's opener (`Request::opened_by`) is the control the focus goes back to, set by `Choice` and `components::pull_down`, since a press leaves the focus on nothing;
+- a dropdown that takes typed text (`Request::typed`), darktable's editable combobox: every character kept, but a space before any, which chooses as in any list, and shown on a line over the options, Enter choosing an enabled option whose words it is, whatever the case, and answering any other text (`Answer::Typed`); drawn on the Mac too, AppKit's list having no field;
 - `components::pull_down`, a menu hung from a button, and `components::context_menu`, one opening at the pointer on a right-click, or under the control on the menu key or Shift+F10, are public for the app's own controls, and so are `components::announce`, words in a polite status that takes no room, which screen readers say as they come and change, and `components::field_inset`, where a field's text, a slider's value at rest and a Blended option end.
 
 ### The viewer bar and the Browser
@@ -1692,6 +1693,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 - `curve`: the curve a curve row or a band graph draws, as its operation renders it (decision 31); `curve_width`, how far a band graph's drag reaches; `curve_offset`, where a hue curve's first node sits across; `curve_paint`, a hue curve's strip and background (`CurvePaint`).
 - `fixed`: the parameters it owns that no control sets; `--param` and `Command::Set` on them are refused as fixed (`EditError::Fixed`).
 - `preset` and `matching`, for a preset row's options.
+- `typed`: the controls text typed in a preset row that takes it writes, or the row's refusal of it (`PresetRow::typed`).
 - `view` and `unview`, for a lossless view's coordinates (decision 2).
 - `follow`: the other controls darktable's GUI writes with one, which the session writes in the same change (decision 27).
 - `pick` (decision 79): what a picker makes of a `Reading`, its operation's input and output `Stats`, given the values, the image context, the tool's settings, the channel shown, the tool's last reading and the keys held: the controls it writes and what its panel shows (`Picked`, `Shown`, `Patch`). Pure; none by default; Exposure's is built (`Exposure::pick`, darktable's `_auto_set_exposure`); the session calls it as a reading is applied.
@@ -1699,7 +1701,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 ### Definitions
 
 - Controls are apart from rows.
-- **Preset rows** (`PresetRow`, `Row::Preset`): a list, never segmented, its options taking the follow writes where it declares them (`PresetRow::follows`).
+- **Preset rows** (`PresetRow`, `Row::Preset`): a list, never segmented, its options taking the follow writes where it declares them (`PresetRow::follows`), and typed text where it declares its parser's refusals (`PresetRow::typed`).
 - **Lossless views** (`View`, `Coordinate`): a `Row::Slider` naming a coordinate.
 - **The stage a tool reads** (`ProcessingDefinition::reads_stage`): the size of the stage its first operation reads, on the context the session hands that tool alone (`ImageContext::stage`), as Crop's aspect, its flip and its Size need.
 - **darktable's page** as darktable has it (decision 29): content tabs, groups holding their rows, `Row::Group(Group { id, kind, rows })` of two kinds, `GroupKind::Plain`, darktable's section label, and `GroupKind::Collapsible`, its collapsible section, a plain group inside a collapsible one the only nesting and a plain group never empty, both checked (decision 100), rows that follow a choice or toggle's mode (`Row::When`), a control's row per mode with words of its own (`Slider::label`), and rows before and after every tab's.

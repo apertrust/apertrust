@@ -132,6 +132,7 @@ pub fn section(
         editable,
         groups,
         pickers,
+        panels,
         controls: Default::default(),
     };
     let out = section.show(ui, |ui| {
@@ -196,6 +197,8 @@ pub(super) struct Page<'a> {
     pub(super) editable: bool,
     pub(super) groups: &'a dyn Fn(&str) -> bool,
     pub(super) pickers: &'a Pickers<'a>,
+    /// The app's state of the sections, which holds a typed row's refusal.
+    pub(super) panels: &'a Panels,
     /// Where each row of controls on the edit was drawn, which a photo opening says over
     /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
     /// usable and keep their own tips.
@@ -510,7 +513,11 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
     let matching = shown
         .matching
         .and_then(|matching| row.options.iter().position(|&option| option == matching));
-    let chosen = Choice::new(&label, &names, matching)
+    // Why the tool refused the text last typed, for a row that takes typed text.
+    let refused = (page.panels.refused(tool, id))
+        .filter(|why| !why.0.is_empty())
+        .map(|why| words.text(&messages::preset_refusal(tool, id, why.0)));
+    let mut chosen = Choice::new(&label, &names, matching)
         .name(&full)
         .promise(&promise)
         .style(parts::ChoiceStyle::Blended)
@@ -518,8 +525,18 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
         .none_chosen(&custom)
         .disabled_options(&unavailable, &unavailable_tip)
         // A row with no option the photo can have can't run, so it is drawn disabled.
-        .enabled(!shown.available.is_empty())
-        .show(ui);
+        .enabled(!shown.available.is_empty());
+    if !row.typed.is_empty() {
+        chosen = chosen.typed(refused.as_deref());
+    }
+    let chosen = chosen.show(ui);
+    if let Some(ChoiceAction::Typed(text)) = &chosen {
+        changes.push(Change::Typed {
+            tool,
+            preset: id,
+            text: text.clone(),
+        });
+    }
     if let Some(ChoiceAction::Set(chosen)) = chosen {
         let option = row.options[chosen];
         match picker_of(option) {
@@ -834,7 +851,8 @@ fn choice_row(
                     });
                     None
                 }
-                Some(ChoiceAction::Quad) | None => None,
+                // A control's list takes no typed text.
+                Some(ChoiceAction::Quad | ChoiceAction::Typed(_)) | None => None,
             }
         }
         // Every option, in the definition's order: those the photo does not list drawn

@@ -91,7 +91,8 @@ impl Shell {
         popup::show(ctx);
         match popup::answer(ctx, Toolbar::menu_popup())? {
             popup::Answer::Chosen(id) => menus::chosen(&self.registry, &id),
-            popup::Answer::Dismissed => None,
+            // A menu takes no typed text.
+            popup::Answer::Dismissed | popup::Answer::Typed(_) => None,
         }
     }
 
