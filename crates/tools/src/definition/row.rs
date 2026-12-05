@@ -476,8 +476,8 @@ pub enum ButtonIcon {
     PrimariesMenu,
     /// darktable's camera (`dtgtk_cairo_paint_camera`): AgX's Read exposure.
     Camera,
-    /// A line between two dots: Rotate and perspective's Straighten, darktable's horizon
-    /// quad.
+    /// A tilted line over a dotted level one with the angle between them: Rotate and
+    /// perspective's Straighten, in place of darktable's horizon quad.
     Straighten,
     /// Two converging uprights, two converging levels and a grid's four lines: Rotate and
     /// perspective's structure cursors, Vertical, Horizontal and Rectangle.

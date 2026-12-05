@@ -157,9 +157,9 @@ pub enum Icon {
     /// darktable's camera: AgX's Read exposure, which reads the exposure the camera and
     /// the Exposure tool give.
     Camera,
-    /// Rotate and perspective's cursors (decision 107): Straighten, a line between two
-    /// dots; Vertical, two converging uprights; Horizontal, two converging levels;
-    /// Rectangle, a grid's four lines.
+    /// Rotate and perspective's cursors (decision 107): Straighten, a tilted line over a
+    /// dotted level one with the angle between them; Vertical, two converging uprights;
+    /// Horizontal, two converging levels; Rectangle, a grid's four lines.
     Straighten,
     StructureVertical,
     StructureHorizontal,
