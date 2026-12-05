@@ -204,6 +204,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         options: &["untouched", "grainy", "camera"],
         controls: &["brightness", "grain", "size"],
         pickers: &[],
+        follows: false,
     }],
     views: &[View {
         id: "pair",
@@ -517,8 +518,9 @@ fn patch(stats: &Stats) -> Shown {
 /// [`Sample`] with follow writes (decision 27), as Colour calibration's illuminant writes
 /// its light: its grain writes what [`Follow`] says, right or wrong as a bug may make it,
 /// for the tests that the session writes them in the same change and refuses a tool's
-/// wrong ones. Its page, binding, look and pair are Sample's; with [`Follow::Fallback`] its
-/// definition lists `size` followed, its fallback fine (decision 126).
+/// wrong ones. Its binding and pair are Sample's, and its page and look too but with
+/// [`Follow::Look`] (`LOOK_FOLLOWS`); with [`Follow::Fallback`] its definition lists
+/// `size` followed, its fallback fine (decision 126).
 pub struct Following(pub Follow);
 
 /// Sample's definition with `size` followed, its fallback fine (decision 126).
@@ -527,6 +529,19 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
     followed: &[Followed {
         control: "size",
         fallback: Some("fine"),
+    }],
+    ..DEFINITION
+};
+
+/// Sample's definition with a look whose option writes grain alone and takes the follow
+/// writes (`PresetRow::follows`), as Crop's Aspect does.
+static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
+    preset_rows: &[PresetRow {
+        id: "look",
+        options: &["untouched", "coarse"],
+        controls: &["grain"],
+        pickers: &[],
+        follows: true,
     }],
     ..DEFINITION
 };
@@ -548,12 +563,16 @@ pub enum Follow {
     /// Nothing for grain; for `size` but fine, fine, its declared fallback, as darktable's
     /// failed automatic crop sets its own crop mode off.
     Fallback,
+    /// As [`Follow::Size`], its look's coarse writing grain alone at 60 %, its row taking
+    /// the follow writes (`PresetRow::follows`), so size follows it.
+    Look,
 }
 
 impl ProcessingTool for Following {
     fn definition(&self) -> &'static ProcessingDefinition {
         match self.0 {
             Follow::Fallback => &FALLBACK,
+            Follow::Look => &LOOK_FOLLOWS,
             _ => &DEFINITION,
         }
     }
@@ -574,6 +593,22 @@ impl ProcessingTool for Following {
         Sample.unview(view, coordinates, image)
     }
 
+    /// Sample's look, but with [`Follow::Look`] its own: untouched and coarse, grain at its
+    /// default and at 60 %.
+    fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
+        if self.0 != Follow::Look {
+            return Sample.preset(preset, option, image);
+        }
+        let grain = match (preset, option) {
+            ("look", "untouched") => self.defaults(image).number("grain"),
+            ("look", "coarse") => 60.0,
+            _ => return None,
+        };
+        let mut values = Controls::new();
+        values.set("grain", ControlValue::Number(grain));
+        Some(values)
+    }
+
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {
         let mut writes = Controls::new();
         if self.0 == Follow::Fallback {
@@ -586,7 +621,7 @@ impl ProcessingTool for Following {
             return writes;
         }
         match self.0 {
-            Follow::Size => {
+            Follow::Size | Follow::Look => {
                 let coarse = values.number("grain") > 50.0;
                 writes.set(
                     "size",

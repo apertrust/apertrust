@@ -884,6 +884,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
         options: &["full"],
         controls: &["amount"],
         pickers: &[],
+        follows: false,
     }],
     views: &[View {
         id: "scaled",

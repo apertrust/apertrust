@@ -288,7 +288,9 @@ pub trait ProcessingTool: Send + Sync {
     /// its options here. An option takes no follow writes ([`Self::follow`]), as
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
-    /// balance's Settings writes `preset` with its coefficients.
+    /// balance's Settings writes `preset` with its coefficients; but on a row that declares
+    /// [`PresetRow::follows`], planned for Crop's Aspect (#815), the controls it changes take
+    /// them.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {
         None
     }
@@ -374,8 +376,9 @@ pub trait ProcessingTool: Send + Sync {
     /// moves. Each within its range, and never `control` itself, nor another control the
     /// same command set. Pure, as [`Self::bind`] is: the session writes them in the same
     /// change, each kept, as the command's own, after a control or a coordinate is set or
-    /// reset; never after a preset row's option, which writes every control it keeps in
-    /// step itself ([`Self::preset`]). None, as provided.
+    /// reset; after a preset row's option only where the row declares
+    /// [`PresetRow::follows`], for each control the option changed, any other writing
+    /// every control it keeps in step itself ([`Self::preset`]). None, as provided.
     fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> Controls {
         Controls::new()
     }

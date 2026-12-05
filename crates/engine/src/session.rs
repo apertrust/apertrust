@@ -2013,8 +2013,9 @@ impl Engine {
                 option,
             } => {
                 // An option's values are the tool's own, every control it describes,
-                // so they take no follow writes, as darktable's `_preset_tune_callback`
-                // writes its parameters without `gui_changed`.
+                // so they take no follow writes, but on a row that declares
+                // `PresetRow::follows`, as darktable's `_preset_tune_callback` writes
+                // its parameters without `gui_changed`.
                 // An option the tool's memory gives writes it back, as user modified does.
                 let memory = (self.open.as_ref())
                     .and_then(|open| open.memories.get(tool.as_str()).cloned())

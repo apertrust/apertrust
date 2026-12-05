@@ -127,8 +127,8 @@ pub enum Command {
     /// it lacks, a value of another kind and a choice's option the photo does not list are
     /// refused, as [`Command::SetControl`] refuses them; a number outside its range is
     /// brought inside, as a saved edit's is as it is read. Its values are the tool's own,
-    /// so they take no follow writes, as [`Command::ApplyPreset`]'s take none; the tool is
-    /// redrawn, as darktable's `gui_update` runs after a preset. It completes a change,
+    /// so they take no follow writes, as [`Command::ApplyPreset`]'s take none but on a row
+    /// that declares `PresetRow::follows`; the tool is redrawn, as darktable's `gui_update` runs after a preset. It completes a change,
     /// one step of the tool, which saves the edit.
     SetTool { tool: String, values: ToolValues },
     /// Turn a tool on, with the values it kept and darktable's defaults for every control
