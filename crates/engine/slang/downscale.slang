@@ -24,8 +24,8 @@
 // source, its demosaic tile, that holds their footprints: the same sums in the same
 // order as the whole image's. `main_region` writes into a buffer that holds one region
 // of the output alone, at the output origin and with the rows its uniforms give: the
-// zoomed view's detail between Fit and 100% (decision 99), and crop's first region once
-// built. The engine's own pass, after demosaic; not a darktable port: no golden case and
+// zoomed view's detail between Fit and 100% (decision 99), and with geometry the region
+// the first operation after the raw stage reads (decision 16). The engine's own pass, after demosaic; not a darktable port: no golden case and
 // no derivatives. Its footprints and sums are
 // box_downscale.slang's, which an operation that downscales what it computes at full
 // resolution shares (decision 15).

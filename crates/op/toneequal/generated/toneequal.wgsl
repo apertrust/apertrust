@@ -72,8 +72,8 @@ struct MaskParams_std140_0
     @align(4) grid_height_0 : u32,
     @align(16) input_width_0 : u32,
     @align(4) input_height_0 : u32,
-    @align(8) pad3_0 : u32,
-    @align(4) pad4_0 : u32,
+    @align(8) window_x_0 : u32,
+    @align(4) window_y_0 : u32,
     @align(16) a_0 : vec4<f32>,
     @align(16) b_0 : vec4<f32>,
 };
@@ -316,9 +316,14 @@ fn Bands_x24init_0( t0_1 : f32,  t1_1 : f32,  t2_1 : f32,  t3_1 : f32) -> Bands_
     return _S22;
 }
 
+fn corner_0() -> vec2<u32>
+{
+    return vec2<u32>(params_0.pass_0.origin_x_0 - params_0.mask_0.window_x_0, params_0.pass_0.origin_y_0 - params_0.mask_0.window_y_0);
+}
+
 fn place_0( id_0 : vec3<u32>) -> vec2<u32>
 {
-    return vec2<u32>(params_0.pass_0.origin_x_0 + id_0.x, params_0.pass_0.origin_y_0 + id_0.y);
+    return corner_0() + id_0.xy;
 }
 
 fn pow0_0( x_1 : f32,  y_1 : f32) -> f32
@@ -784,18 +789,18 @@ fn eigf_downsample(@builtin(global_invocation_id) id_3 : vec3<u32>)
     }
     var _S126 : vec2<u32> = vec2<u32>(_S122.width_1, _S122.height_1);
     var t_5 : Taps_0 = bilinear_0(id_3.xy, _S126, vec2<u32>(_S124, _S122.grid_height_0));
-    var _S127 : u32 = params_0.pass_0.origin_x_0;
-    var _S128 : u32 = params_0.pass_0.origin_y_0;
-    var _S129 : u32 = _S122.input_width_0;
+    var corner_1 : vec2<u32> = corner_0();
+    var _S127 : u32 = _S122.input_width_0;
     var size_0 : vec2<u32> = vec2<u32>(_S122.input_width_0, _S122.input_height_0);
-    var owned_0 : vec2<u32> = select(size_0, size_0 - vec2<u32>(u32(1)), ((vec2<u32>(params_0.pass_0.origin_x_0, params_0.pass_0.origin_y_0) + size_0) < _S126));
-    if(((t_5.x_prev_0) < (params_0.pass_0.origin_x_0)))
+    var owned_0 : vec2<u32> = select(size_0, size_0 - vec2<u32>(u32(1)), ((corner_1 + size_0) < _S126));
+    var _S128 : u32 = corner_1.x;
+    if(((t_5.x_prev_0) < _S128))
     {
         _S125 = true;
     }
     else
     {
-        _S125 = ((t_5.y_prev_0) < _S128);
+        _S125 = ((t_5.y_prev_0) < (corner_1.y));
     }
     if(_S125)
     {
@@ -803,7 +808,7 @@ fn eigf_downsample(@builtin(global_invocation_id) id_3 : vec3<u32>)
     }
     else
     {
-        _S125 = ((t_5.x_prev_0) >= (_S127 + owned_0.x));
+        _S125 = ((t_5.x_prev_0) >= (_S128 + owned_0.x));
     }
     if(_S125)
     {
@@ -811,16 +816,17 @@ fn eigf_downsample(@builtin(global_invocation_id) id_3 : vec3<u32>)
     }
     else
     {
-        _S125 = ((t_5.y_prev_0) >= (_S128 + owned_0.y));
+        _S125 = ((t_5.y_prev_0) >= (corner_1.y + owned_0.y));
     }
     if(_S125)
     {
         return;
     }
-    var north_0 : u32 = (t_5.y_prev_0 - _S128) * _S129;
-    var south_0 : u32 = (t_5.y_next_0 - _S128) * _S129;
-    var west_0 : u32 = t_5.x_prev_0 - _S127;
-    var east_0 : u32 = t_5.x_next_0 - _S127;
+    var _S129 : u32 = corner_1.y;
+    var north_0 : u32 = (t_5.y_prev_0 - _S129) * _S127;
+    var south_0 : u32 = (t_5.y_next_0 - _S129) * _S127;
+    var west_0 : u32 = t_5.x_prev_0 - _S128;
+    var east_0 : u32 = t_5.x_next_0 - _S128;
     var _S130 : f32 = compensated_0(input_0[north_0 + west_0].xyz, &(_S122));
     var _S131 : f32 = compensated_0(input_0[north_0 + east_0].xyz, &(_S122));
     var _S132 : f32 = compensated_0(input_0[south_0 + west_0].xyz, &(_S122));

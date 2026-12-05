@@ -258,8 +258,9 @@ pub(super) struct Tiling {
     /// downscale takes.
     pub(super) output: [u32; 2],
     pub(super) tiles: Vec<ViewportTile>,
-    /// A detail's region of that output below 1, which its image holds alone (decision
-    /// 99); `None` for the viewport, whose image is the whole output.
+    /// The region of that output its image holds alone: a detail's below 1 (decision
+    /// 99), or with geometry the viewport's first region (decision 16); `None` for a
+    /// viewport without geometry, whose image is the whole output.
     pub(super) region: Option<[u32; 4]>,
 }
 
@@ -281,10 +282,11 @@ pub(super) fn viewport_tiles(source: [u32; 2], output: [u32; 2], edge: u32) -> V
     region_tiles(source, output, [0, 0, output[0], output[1]], edge)
 }
 
-/// [`viewport_tiles`] of `region` of the output alone, a detail's below 1 (decision 99):
+/// [`viewport_tiles`] of `region` of the output alone, a detail's below 1 (decision 99)
+/// or the viewport's first region with geometry (decision 16):
 /// its output pixels cut into tiles of about `edge` pixels of the source the region's
 /// footprints cover, each covering exactly its own footprints.
-fn region_tiles(
+pub(super) fn region_tiles(
     source: [u32; 2],
     output: [u32; 2],
     region: [u32; 4],
@@ -338,6 +340,18 @@ pub(super) struct Regions {
     /// In an export at a size, its resample in the stage its place gives, walked back
     /// through the geometries after it (decision 56).
     pub(super) at_size: Option<AtSize>,
+}
+
+impl Regions {
+    /// In the viewport, the region of the developed image at its scale that its downscale
+    /// writes alone, where the first operation after the raw stage reads less than all of
+    /// it, as before crop's window (decision 16); `None` where it reads all of it, as
+    /// after a quarter turn alone, whose downscale makes the whole image as without
+    /// geometry.
+    pub(super) fn first_region(&self) -> Option<[u32; 4]> {
+        let [width, height] = self.start.scaled;
+        (self.region != [0, 0, width, height]).then_some(self.region)
+    }
 }
 
 /// An operation's place after the raw stage, with geometry (decision 16).
@@ -513,8 +527,12 @@ pub(super) fn regions(
         });
     }
     let mut wanted = output;
-    // What the whole output, untiled, needs of each stage: `wanted`, but in a tile.
-    let mut needed = [0, 0, stage_scaled[0], stage_scaled[1]];
+    // What the whole output, untiled, needs of each stage: `wanted`, but in a tile. A
+    // first round's plans, which leave out the geometries after their operation, start
+    // from the window the whole plan needs of their last stage, which their caller gives
+    // them (decision 16), so every operation in them, before a geometry they hold too,
+    // covers its own part of it.
+    let mut needed = (image.window).unwrap_or([0, 0, stage_scaled[0], stage_scaled[1]]);
     // Before the resample, up to the first geometry the walk meets there that is not of
     // whole pixels, what the untiled resample reads, taken back through any turn, which
     // is that geometry's bounds (decision 25). Where the resample makes its whole stage,

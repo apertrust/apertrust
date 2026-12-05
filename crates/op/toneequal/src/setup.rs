@@ -183,10 +183,14 @@ pub struct Geometry {
     /// Pixels at the pipe's scale per pixel at full resolution.
     pub scale: f32,
     /// The whole image at the pipe's scale, which the mask covers in every pipe
-    /// (decision 15).
+    /// (decision 15), or before a geometry that keeps part of it, as crop's window, that
+    /// part (decision 16).
     pub whole: [u32; 2],
     /// The part of it the operation's input holds: all of it, or an export's tile.
     pub input: [u32; 2],
+    /// Where `whole` lies in the operation's stage at the pipe's scale: 0 for the whole
+    /// stage, the window's corner before such a geometry.
+    pub corner: [u32; 2],
 }
 
 impl Geometry {
@@ -197,6 +201,7 @@ impl Geometry {
             scale: 1.0,
             whole: [width, height],
             input: [width, height],
+            corner: [0, 0],
         }
     }
 }
@@ -239,9 +244,12 @@ pub struct Mask {
 /// EIGF's grid (`fast_eigf_surface_blur()`) for the whole image at the pipe's scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Grid {
-    /// The whole image at the pipe's scale, W × H, and the part the input holds.
+    /// The whole image at the pipe's scale, W × H, or the window of it, and the part the
+    /// input holds.
     pub whole: [u32; 2],
     pub input: [u32; 2],
+    /// The window's corner in the stage at the pipe's scale, 0 without one.
+    pub corner: [u32; 2],
     /// darktable's radius, truncated at full resolution, times the pipe's scale: EIGF's
     /// `sigma` (decision 15).
     pub sigma: f32,
@@ -377,6 +385,7 @@ impl Prepared {
         let [width, height] = grid.map_or([0; 2], |grid| grid.whole);
         let [grid_width, grid_height] = grid.map_or([0; 2], |grid| grid.size);
         let [input_width, input_height] = grid.map_or([0; 2], |grid| grid.input);
+        let [window_x, window_y] = grid.map_or([0; 2], |grid| grid.corner);
         let d = grid.map_or(Deriche::new(1.0), |grid| grid.deriche);
         let mut words: Vec<[u8; 4]> = Vec::with_capacity(MASK_SIZE / 4);
         let uint = |v: u32| v.to_le_bytes();
@@ -400,8 +409,8 @@ impl Prepared {
             uint(grid_height),
             uint(input_width),
             uint(input_height),
-            uint(0),
-            uint(0),
+            uint(window_x),
+            uint(window_y),
         ]);
         words.extend([d.a0, d.a1, d.a2, d.a3, d.b1, d.b2, d.coefp, d.coefn].map(float));
         let bytes = words.concat();
@@ -643,6 +652,7 @@ fn mask(settings: &Settings, geometry: &Geometry) -> Result<Mask, NotPorted> {
         Grid {
             whole: geometry.whole,
             input: geometry.input,
+            corner: geometry.corner,
             sigma,
             size,
             grid_sigma,

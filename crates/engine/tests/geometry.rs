@@ -355,22 +355,22 @@ fn regions_run_backward_through_a_turn_and_a_window() {
     assert_eq!(region(op(&tile, "exposure")), [17, 29, 30, 40]);
     assert_eq!(region(op(&tile, "colorout")), [10, 20, 30, 40]);
 
-    // The viewport fits the windowed image, cutting the turn's input out of the
-    // downscale.
+    // The viewport fits the windowed image, its downscale making only the turn's input,
+    // with no copy cutting it out after.
     let viewport = plan(Pipe::Viewport {
         width: 40,
         height: 40,
     });
     let ids: Vec<&str> = viewport.operations.iter().map(|op| op.id).collect();
-    assert_eq!(ids[3..7], ["demosaic", "downscale", "region", "turn"]);
+    assert_eq!(ids[3..6], ["demosaic", "downscale", "turn"]);
     let (_, output) = viewport.output();
     assert_eq!((output.width, output.height), (29, 40));
     // At 40 / 83 the developed image is 47 by 37, and the window's corner at that
-    // scale (3, 4).
-    assert_eq!(
-        op(&viewport, "downscale").output_desc.region(),
-        [0, 0, 47, 37]
-    );
+    // scale (3, 4), which the turn reads turned back: 40 by 29 at (4, 5).
+    let downscale = op(&viewport, "downscale");
+    assert_eq!(downscale.passes[0].entry_point, "main_region");
+    assert_eq!(downscale.output_desc.region(), [4, 5, 40, 29]);
+    assert_eq!(downscale.output_desc.scaled_extent, [47, 37]);
     assert_eq!(region(op(&viewport, "turn")), [3, 4, 29, 40]);
 
     // Keys follow the window: moving it changes every key from demosaic on.
@@ -391,6 +391,37 @@ fn regions_run_backward_through_a_turn_and_a_window() {
         let upstream = a.output_desc.format.is_mosaic();
         assert_eq!(a.key == b.key, upstream, "{}", a.id);
     }
+}
+
+#[test]
+fn a_window_change_restarts_at_demosaic_and_a_later_change_does_not() {
+    // The viewport's downscale makes the window's part alone, its corner in its uniforms:
+    // moving the window moves its key, so a drag of it restarts at demosaic's cache
+    // point, and a change after the window keeps it (decision 16; `docs/engine.md`,
+    // Drags).
+    let raw = photo();
+    let downscale = |window: &Window, exposure: f32| {
+        let mut instances = raw.instances();
+        for instance in &mut instances {
+            if instance.operation.manifest().id == "exposure" {
+                instance.params.set("exposure", Value::Float(exposure));
+            }
+        }
+        instances.extend([instance(&Turn), instance(window)]);
+        let pipe = Pipe::Viewport {
+            width: 40,
+            height: 40,
+        };
+        let plan =
+            pipeline::plan(&instances, &raw.image(), raw.sensor(), pipe, &Limits::NONE).unwrap();
+        (op(&plan, "demosaic").key, op(&plan, "downscale").key)
+    };
+    let (demosaic, at) = downscale(&WINDOW, 0.5);
+    // The same size, so the same scale, its corner at (5, 4) of the turned image there.
+    let (kept, moved) = downscale(&Window([12, 9, 61, 83]), 0.5);
+    assert_eq!(kept, demosaic);
+    assert_ne!(moved, at);
+    assert_eq!(downscale(&WINDOW, 1.5), (demosaic, at));
 }
 
 /// The quarter turn, but asking for row strips, which a geometry's passes never take.
@@ -453,46 +484,126 @@ fn a_plan_with_geometry_refuses_what_it_cannot_place() {
         refused(&[instance(&Turn)], unplaced),
         "the input: an RGBA image whose extent is not set"
     );
-    // Whole-image passes cover their stage, which the tone equalizer's before crop's
-    // window would have to cover only in part (decision 16).
+    // Whole-image passes before crop's window cover only that part of their stage, from
+    // an operation that says they do (decision 16): the tone equalizer, answering no.
     let window = Window([3, 5, 15, 12]);
+    let uncovered = Instance {
+        operation: &Uncovered,
+        params: tone_equalizer(),
+    };
     assert_eq!(
-        refused(
-            &[instance(&ToneEqual), instance(&window)],
-            ImageDesc::rgba(37, 23)
-        ),
+        refused(&[uncovered, instance(&window)], ImageDesc::rgba(37, 23)),
         "toneequal: whole-image passes before a geometry that keeps part of their stage are \
          not planned yet"
     );
 }
 
+/// The tone equalizer, but not saying that its whole-image passes cover the window.
+struct Uncovered;
+
+impl Operation for Uncovered {
+    fn manifest(&self) -> &'static Manifest {
+        ToneEqual.manifest()
+    }
+
+    fn schema(&self) -> &'static Schema {
+        ToneEqual.schema()
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        ToneEqual.kernel()
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        ToneEqual.prepare(params, image, input)
+    }
+}
+
 #[test]
-fn a_viewport_too_large_to_bind_is_named_by_its_frame() {
+fn a_tight_window_of_a_large_photo_fits_where_its_developed_image_would_not() {
     // A 100 by 80 window of the 752 by 500 photo, fitted at a half: the developed image
-    // at that scale, 376 by 250, binds more than 512 KiB, though the frame is 50 by 40.
+    // at that scale, 376 by 250, would bind more than 512 KiB, but the downscale makes the
+    // window alone, 50 by 40 (decision 16).
     let raw = Raw::bayer((767, 514), [2, 3, 762, 508], [5, 6, 752, 500]);
-    let window = Window([0, 0, 100, 80]);
-    let mut instances = raw.instances();
-    instances.push(instance(&window));
     let limits = Limits {
         binding: 512 << 10,
         buffer: u64::MAX,
         offset_alignment: 256,
         budget: pipeline::BUDGET,
     };
+    let plan = |window: Window, pipe| {
+        let mut instances = raw.instances();
+        instances.push(instance(&window));
+        pipeline::plan(&instances, &raw.image(), raw.sensor(), pipe, &limits)
+    };
     let pipe = Pipe::Viewport {
         width: 50,
         height: 40,
     };
-    match pipeline::plan(&instances, &raw.image(), raw.sensor(), pipe, &limits) {
+    let fits = plan(Window([0, 0, 100, 80]), pipe).unwrap();
+    assert!(fits.tiled.is_some(), "the developed image is tiled");
+    for downscale in fits.operations.iter().filter(|op| op.id == "downscale") {
+        assert_eq!(downscale.output_desc.region(), [0, 0, 50, 40]);
+    }
+    assert!(fits.binds_within(&limits));
+
+    // A window whose frame itself binds more than that is still refused, named by its
+    // frame: 500 by 400 at a half is 250 by 200, 800,000 bytes.
+    let pipe = Pipe::Viewport {
+        width: 250,
+        height: 200,
+    };
+    match plan(Window([0, 0, 500, 400]), pipe) {
         Err(error @ PlanError::Viewport { .. }) => {
             assert!(
-                error.to_string().contains(" 50×40 viewport's size"),
+                error.to_string().contains(" 250×200 viewport's size"),
                 "{error}"
             );
         }
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn a_tiled_viewport_of_a_window_off_the_corner_equals_the_untiled_one() {
+    let gpu = gpu();
+    // A 500 by 360 window at (151, 97) of the 752 by 500 photo, fitted at a quarter:
+    // under a 512 KiB binding the downscale writes its 125 by 90 region in several tiles,
+    // under the GPU's own in one.
+    let raw = Raw::bayer((767, 514), [2, 3, 762, 508], [5, 6, 752, 500]);
+    let window = Window([151, 97, 500, 360]);
+    let mut instances = raw.instances();
+    instances.push(instance(&window));
+    let pipe = Pipe::Viewport {
+        width: 125,
+        height: 90,
+    };
+    let render = |limits: &Limits, tiled: bool| {
+        let plan = pipeline::plan(&instances, &raw.image(), raw.sensor(), pipe, limits).unwrap();
+        let downscales = plan.operations.iter().filter(|op| op.id == "downscale");
+        assert_eq!(
+            downscales.count() > 1,
+            tiled,
+            "the downscale in several tiles"
+        );
+        let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, raw.upload(&gpu))).unwrap();
+        pipeline.render(&gpu).unwrap();
+        let output = pipeline.output();
+        assert_eq!((output.width(), output.height()), (125, 90));
+        output.download(&gpu).unwrap()
+    };
+    let small = Limits {
+        binding: 512 << 10,
+        ..Limits::of(&gpu)
+    };
+    let whole = render(&Limits::of(&gpu), false);
+    let tiled = render(&small, true);
+    assert_eq!(first_difference(&tiled, &whole), None);
 }
 
 #[test]
@@ -614,30 +725,49 @@ fn a_tiled_export_through_geometry_equals_the_whole_one() {
 fn a_tiled_export_through_a_turn_and_the_tone_equalizer_equals_the_whole_one() {
     // The default pipeline, the turn and the tone equalizer: each tile's plan runs the
     // turn's pass ahead of the tone equalizer's first round, as orientation will on every
-    // raw (decision 16).
+    // raw (decision 16). With the window after them, the round's plans, which hold the
+    // turn and leave the window out, work the window back through the turn: the tone
+    // equalizer covers the window, and haze removal before the turn, in its own round
+    // and in the tone equalizer's, the window turned back.
     let gpu = gpu();
     let raw = photo();
-    let mut instances = raw.instances();
-    instances.extend([
-        instance(&Turn),
-        Instance {
-            operation: &ToneEqual,
-            params: tone_equalizer(),
-        },
-    ]);
-    let whole = raw.export(&gpu, &instances, Tiling::Whole);
-    assert_eq!((whole.desc.width, whole.desc.height), (76, 98));
-    for size in [[24, 20], [37, 29]] {
-        let tiled = raw.export(&gpu, &instances, Tiling::Tiles(size));
-        assert_eq!(tiled.rounds, 2, "{size:?}");
-        if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
-            panic!(
-                "tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
-                i % 76,
-                i / 76,
-                tiled.pixels[i],
-                whole.pixels[i]
-            );
+    let tone = Instance {
+        operation: &ToneEqual,
+        params: tone_equalizer(),
+    };
+    let cases = [
+        (vec![instance(&Turn), tone.clone()], [76, 98], 2),
+        (
+            vec![instance(&Turn), tone.clone(), instance(&WINDOW)],
+            [61, 83],
+            2,
+        ),
+        (
+            vec![haze_removal(0.6), instance(&Turn), tone, instance(&WINDOW)],
+            [61, 83],
+            3,
+        ),
+    ];
+    for (extra, [width, height], rounds) in cases {
+        let ids: Vec<&str> = (extra.iter())
+            .map(|instance| instance.operation.manifest().id)
+            .collect();
+        let mut instances = raw.instances();
+        instances.extend(extra);
+        let whole = raw.export(&gpu, &instances, Tiling::Whole);
+        assert_eq!((whole.desc.width, whole.desc.height), (width, height));
+        for size in [[24, 20], [37, 29]] {
+            let tiled = raw.export(&gpu, &instances, Tiling::Tiles(size));
+            assert_eq!(tiled.rounds, rounds, "{ids:?}, {size:?}");
+            if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
+                panic!(
+                    "{ids:?}, tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                    i as u32 % width,
+                    i as u32 / width,
+                    tiled.pixels[i],
+                    whole.pixels[i]
+                );
+            }
         }
     }
 }
@@ -699,7 +829,8 @@ fn the_viewport_of_a_turned_photo_is_its_export_downscaled() {
         &Limits::of(&gpu),
     )
     .unwrap();
-    assert!(plan.operations.iter().any(|op| op.id == "region"));
+    // The downscale makes the turn's input alone, so no copy cuts it out.
+    assert!(plan.operations.iter().all(|op| op.id != "region"));
     let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, raw.upload(&gpu))).unwrap();
     pipeline.render(&gpu).unwrap();
     let output = pipeline.output();
@@ -779,7 +910,9 @@ fn first_difference(a: &[[f32; 4]], b: &[[f32; 4]]) -> Option<usize> {
 fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
     // Each operation with whole-image passes after a geometry renders what it renders on
     // the turned or windowed image without one: its passes cover its stage's extent at
-    // the pipe's scale (decision 16). The tone equalizer comes before crop's window.
+    // the pipe's scale (decision 16). The tone equalizer comes before crop's window, so
+    // its passes cover the window, as darktable's export computes its mask on its
+    // `roi_in`, which is the same.
     let gpu = gpu();
     let size = [64, 44];
     let source = scene(size);
@@ -799,11 +932,14 @@ fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
     ];
     for operation in &operations {
         let id = operation.operation.manifest().id;
-        let mut geometries = vec![(instance(&Turn), turned(&source, size), [44, 64])];
-        if id != "toneequal" {
-            let moved = windowed(&source, size[0], window.0);
-            geometries.push((instance(&window), moved, [40, 36]));
-        }
+        let geometries = [
+            (instance(&Turn), turned(&source, size), [44, 64]),
+            (
+                instance(&window),
+                windowed(&source, size[0], window.0),
+                [40, 36],
+            ),
+        ];
         for (geometry, moved, [width, height]) in geometries {
             let name = geometry.operation.manifest().id;
             let with = [geometry, operation.clone()];
@@ -963,6 +1099,54 @@ fn haze_removal_before_a_window_covers_it() {
     let at = estimate(&with);
     assert_ne!(estimate(&[haze_removal(0.6), instance(&moved_window)]), at);
     assert_eq!(estimate(&[haze_removal(0.9), instance(&window)]), at);
+}
+
+#[test]
+fn the_tone_equalizers_mask_follows_the_window() {
+    // Before the window its mask covers the window (decision 16): its whole-image passes
+    // laid out as the window and told its corner, so moving the window moves their key,
+    // and a band's change, which leaves their bytes as they are, keeps it.
+    let size = [64, 44];
+    let image = ImageContext::full(size[0], size[1]);
+    let pipe = Pipe::Viewport {
+        width: 20,
+        height: 18,
+    };
+    let mask = |bands: [f32; 9], window: &Window| {
+        let mut tone = toneequal::settings(&tone_equalizer());
+        tone.bands = bands;
+        let instances = [
+            Instance {
+                operation: &ToneEqual,
+                params: toneequal::values(&tone),
+            },
+            instance(window),
+        ];
+        let input = ImageDesc::rgba(size[0], size[1]);
+        let plan = pipeline::plan(&instances, &image, input, pipe, &Limits::NONE).unwrap();
+        let tone = op(&plan, "toneequal");
+        let window_words = |pass: &Pass| {
+            let word = |i: usize| {
+                let at = toneequal::CURVE_SIZE + 4 * i;
+                u32::from_le_bytes(pass.params[at..at + 4].try_into().unwrap())
+            };
+            [word(12), word(13), word(18), word(19)]
+        };
+        let words: Vec<[u32; 4]> = tone.passes.iter().map(window_words).collect();
+        (tone.whole_image.unwrap().key, words)
+    };
+    let bands = toneequal::settings(&tone_equalizer()).bands;
+    let window = Window([6, 4, 40, 36]);
+    let (at, words) = mask(bands, &window);
+    // At a half, the window is 20 by 18 at (3, 2).
+    assert!(
+        words.iter().all(|&words| words == [20, 18, 3, 2]),
+        "{words:?}"
+    );
+    let (moved, _) = mask(bands, &Window([10, 4, 40, 36]));
+    assert_ne!(moved, at);
+    let (kept, _) = mask([0.5; 9], &window);
+    assert_eq!(kept, at);
 }
 
 #[test]

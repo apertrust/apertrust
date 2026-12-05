@@ -351,7 +351,8 @@ async fn render_export(
     // without the geometry make (decision 16). Before one that keeps part of the stage,
     // as crop's window, the run covers that part, the window the untiled plan told it, at
     // full size and at full resolution before an export's resample alike: its tiles are
-    // of the window, and its plans are told it.
+    // of the window, and its plans are told it, which they work back through a geometry
+    // they hold, as orientation's turn before the tone equalizer.
     let stage_of = |run: &str| {
         whole
             .operations

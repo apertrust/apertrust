@@ -242,12 +242,21 @@ impl Operation for ToneEqual {
             Filter::None | Filter::Eigf | Filter::AveragedEigf
         )
     }
+
+    /// Its mask covers the window a geometry after it keeps, as darktable's export
+    /// computes it on its `roi_in` (decision 16; `docs/ports/toneequal.md`, Neighbourhood
+    /// and scale).
+    fn whole_image_covers_window(&self, _params: &ParamValues) -> bool {
+        true
+    }
 }
 
 /// Where the operation runs. darktable's radius comes from `piece->iwidth` and
 /// `iheight`, the pipe's input: for a raw its readout as decoded, before rawprepare's
 /// crop. The mask covers the whole image at the pipe's scale, its input's stage
-/// (decision 16), of which the input is all or, in a tile of an export, a part.
+/// (decision 16), of which the input is all or, in a tile of an export, a part; before
+/// a geometry that keeps part of the stage, as crop's window, that part,
+/// `ImageContext::window`, as darktable's export computes it on its `roi_in`.
 fn geometry(image: &ImageContext, input: &ImageDesc) -> Geometry {
     let full = image
         .camera
@@ -255,11 +264,16 @@ fn geometry(image: &ImageContext, input: &ImageDesc) -> Geometry {
         .map_or([image.width, image.height], |camera| {
             [camera.width, camera.height]
         });
+    let (corner, whole) = match image.window {
+        Some([x, y, width, height]) => ([x, y], [width, height]),
+        None => ([0, 0], image.whole_image(input)),
+    };
     Geometry {
         full,
         scale: image.scale,
-        whole: image.whole_image(input),
+        whole,
         input: [input.width, input.height],
+        corner,
     }
 }
 
@@ -389,6 +403,38 @@ mod tests {
             },
         );
         assert_eq!((turned.whole, turned.full), ([100, 200], [200, 100]));
+    }
+
+    #[test]
+    fn a_window_lays_its_mask_out_as_the_window() {
+        // Before a geometry that keeps part of its stage, its mask covers the window the
+        // planner gives it, at its corner (decision 16); the radius is still measured on
+        // the pipe's input.
+        let image = ImageContext {
+            window: Some([30, 20, 120, 60]),
+            ..ImageContext::full(200, 100)
+        };
+        let tile = ImageDesc {
+            origin: [64, 32],
+            extent: [200, 100],
+            scaled_extent: [200, 100],
+            ..ImageDesc::rgba(41, 21)
+        };
+        let windowed = geometry(&image, &tile);
+        assert_eq!(windowed.whole, [120, 60]);
+        assert_eq!(windowed.corner, [30, 20]);
+        assert_eq!(windowed.input, [41, 21]);
+        assert_eq!(windowed.full, [200, 100]);
+        let grid = prepare(&settings(&SCHEMA.defaults()), &windowed)
+            .unwrap()
+            .mask
+            .grid
+            .unwrap();
+        assert_eq!((grid.whole, grid.corner), ([120, 60], [30, 20]));
+        assert_eq!(
+            geometry(&ImageContext::full(200, 100), &tile).corner,
+            [0, 0]
+        );
     }
 
     #[test]
