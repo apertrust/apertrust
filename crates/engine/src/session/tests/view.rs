@@ -1534,6 +1534,9 @@ fn a_view_at_100_with_the_tone_equalizer_renders_its_round() {
         panic!("the mask held: {:?}", held(&driven));
     };
     assert_ne!(changed, first);
+    // The fitted frame the detail went out without, rendered now, as the engine thread does
+    // once nothing waits: else a pan `OVERVIEW_LAG` after the change renders it too.
+    follow(&mut driven);
     // A pan past the margin: the region's passes alone, in their chunks.
     let turns = driven.gpu.gate.turns();
     let events = driven.run([zoom(ViewScale::Factor(1.0), [0.8, 0.5])]);
