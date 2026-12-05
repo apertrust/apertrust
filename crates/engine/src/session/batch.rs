@@ -220,7 +220,8 @@ impl Change {
 /// list against the open photo (decision 109). What each command does on each route is
 /// its own: `Rate` and `SetMetadata` set the active photo directly on [`Self::Unnamed`]
 /// and [`Self::Active`], `ApplyStyle` and `ApplyEdit` make even the active photo alone
-/// named a batch, and the session ending sets the open photo alone.
+/// named a batch; as the session ends, `Rate` and `SetMetadata` take each route as in a
+/// turn, and `ApplyStyle` and `ApplyEdit` set the open photo alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PhotoRoute {
     /// None named: the active photo's own command.
@@ -618,6 +619,49 @@ impl Engine {
         // values.
         self.tell_again_over(forgotten.as_slice());
         Ok(effect)
+    }
+
+    /// The batches still to end as the session ends, so a Metadata draft sent as the app
+    /// quits reaches every photo it began on (decision 110): each setting fields, a
+    /// rating's or the Metadata tool's, that the client did not cancel, carried out, whether
+    /// a turn started it or the end did (`Engine::apply_edits`), each photo its job hands
+    /// over routed as a turn routes it, written over its file as read, no photo open by
+    /// now; the rest, a style, a copied edit or a batch's move, cancelled first, as the
+    /// jobs' end cancels any job it can. The photos handed over and not routed then are
+    /// dropped, their workers hearing the engine stopped (decision 109).
+    pub(super) fn carry_out_batches(&mut self, inbox: &mpsc::Receiver<Inbox>) {
+        let carried = |pending: &Pending| {
+            pending.change.sets_fields()
+                && pending.action == BatchAction::Applied
+                && !pending.state().cancelled
+        };
+        for pending in self.batches.pending.clone() {
+            if carried(&pending) {
+                continue;
+            }
+            // One not yet started ends here, as a cancel while queued ends it.
+            let job = pending.state().job;
+            match job {
+                Some(job) => {
+                    let _ = self.cancel_job(job);
+                }
+                None => {
+                    let _ = pending.end(true);
+                }
+            }
+        }
+        while self.batches.pending.iter().any(|pending| carried(pending)) {
+            match inbox.recv_timeout(crate::compute::POLL_INTERVAL) {
+                Ok(Inbox::Route(route)) => self.batches.routes.push(*route),
+                Ok(Inbox::Task(waiting)) => self.jobs.background.add(waiting),
+                _ => {}
+            }
+            // What they tell goes nowhere: the client has gone.
+            self.take_routes();
+            self.start_waiting();
+            self.jobs.step(&self.gpu);
+        }
+        self.batches.routes.clear();
     }
 
     /// [`Command::ApplyStyle`] or [`Command::ApplyEdit`] naming `photos`, `style` what it
