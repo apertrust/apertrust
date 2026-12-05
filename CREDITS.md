@@ -103,7 +103,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - bitflags 1.3.2: MIT/Apache-2.0
 - bitflags 2.13.2: MIT OR Apache-2.0
 - bitstream-io 4.10.0: MIT/Apache-2.0
-- blake3 1.8.7: CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception
+- blake3 1.8.9: CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception
 - block2 0.5.1: MIT
 - block2 0.6.2: MIT
 - blocking 1.7.0: Apache-2.0 OR MIT
@@ -131,7 +131,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - colorchoice 1.0.5: MIT OR Apache-2.0
 - combine 4.6.9: MIT
 - concurrent-queue 2.5.0: Apache-2.0 OR MIT
-- constant_time_eq 0.4.2: CC0-1.0 OR MIT-0 OR Apache-2.0
+- constant_time_eq 0.6.2: CC0-1.0 OR MIT-0 OR Apache-2.0
 - core-foundation 0.9.4: MIT OR Apache-2.0
 - core-foundation-sys 0.8.7: MIT OR Apache-2.0
 - core-graphics 0.23.2: MIT OR Apache-2.0
@@ -436,7 +436,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - syn 2.0.119: MIT OR Apache-2.0
 - syn 3.0.10: MIT OR Apache-2.0
 - synstructure 0.14.0: MIT
-- sysinfo 0.40.4: MIT
+- sysinfo 0.40.5: MIT
 - target-features 0.1.6: MIT OR Apache-2.0
 - tempfile 3.27.0: MIT OR Apache-2.0
 - thiserror 1.0.69: MIT OR Apache-2.0
