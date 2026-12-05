@@ -38,6 +38,7 @@
 use egui::{FontId, Key, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::grid_cell::paint_labels;
+use super::shrink::width_of;
 use super::{
     ColourLabel, ColourLabels, IconButton, RatingNotes, copy_asked, focus_ring_centred, keep_keys,
     middle_cut, rating_notes, truncated,
@@ -128,7 +129,7 @@ impl<'a> FactList<'a> {
         let t = theme(ui.ctx());
         let font = FontId::proportional(t.text.small);
         let widest = (labels.into_iter())
-            .map(|label| width_of(ui, &font, label))
+            .map(|label| width_of(ui.painter(), label, &font))
             .fold(0.0, f32::max);
         widest.min(ui.available_width() * LABEL_SHARE).ceil()
     }
@@ -220,13 +221,6 @@ fn keyed(ui: &Ui, at: usize, count: usize) -> Option<usize> {
         return Some(count - 1);
     }
     None
-}
-
-fn width_of(ui: &Ui, font: &FontId, text: &str) -> f32 {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE);
-    galley.size().x
 }
 
 /// One row as drawn this frame.

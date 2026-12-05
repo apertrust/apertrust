@@ -875,51 +875,90 @@ fn at_the_tools_panel_s_usual_width_the_padding_gives_way_before_the_names() {
     }
 }
 
-/// Colour calibration's seven tabs at the Tools panel's narrowest, 240 points: 4 points at
-/// each end, the names sharing the rest in proportion to their widths, one after another
-/// on one row, each cut at its end with an ellipsis; a single letter, R, G or B, cannot be
-/// cut and stays whole in its tab.
-#[test]
-fn at_the_narrowest_tools_panel_the_tabs_shrink_in_proportion_on_one_row() {
-    for locale in [Locale::Uk, Locale::Pseudo] {
-        let names = calibration_tabs(locale);
-        let mut wide = tabbed(names.clone(), 600.0, locale);
-        wide.run();
-        let (natural, _) = tab_rects(&wide, &names);
-        // A name's own width: its tab's at full width, less 8 points at each end.
-        let name_width = |i: usize| natural[i].width() - 16.0;
-        let mut harness = tabbed(names.clone(), 240.0, locale);
-        harness.run();
-        let (tabs, row) = tab_rects(&harness, &names);
-        let share = (tabs[0].width() - 8.0) / name_width(0);
-        assert!(share < 0.8, "{locale:?}: {share}");
-        for (i, name) in names.iter().enumerate() {
-            let tab = tabs[i];
-            assert!(
-                ((tab.width() - 8.0) / name_width(i) - share).abs() < 1e-3,
-                "{locale:?}: {name} is {tab:?}, {natural:?} at full width"
-            );
-            assert_eq!(tab.y_range(), row.y_range(), "{locale:?}: {name}");
-            let drawn = drawn_name(&harness, name);
-            assert_eq!(
-                drawn.galley.elided,
-                name.chars().count() > 1,
-                "{locale:?}: {name}"
-            );
-            // One line, where a wrapped name would run under the tab's line.
-            assert_eq!(drawn.galley.rows.len(), 1, "{locale:?}: {name}");
-            let drawn = drawn.visual_bounding_rect();
-            assert!(
-                tab.contains_rect(drawn),
-                "{locale:?}: {name} drawn over {drawn:?}, outside its tab {tab:?}"
-            );
-        }
-        assert_eq!(tabs[0].left(), row.left());
-        for pair in tabs.windows(2) {
-            assert!((pair[1].left() - pair[0].right()).abs() < 0.01, "{tabs:?}");
-        }
-        assert!(tabs[6].right() <= row.right() + 0.01, "{tabs:?} in {row:?}");
+/// What a drawn name shows, cut or whole.
+fn shown(drawn: &TextShape) -> String {
+    drawn
+        .galley
+        .rows
+        .iter()
+        .flat_map(|row| row.glyphs.iter().map(|glyph| glyph.chr))
+        .collect()
+}
+
+/// The tabs one after another on one row from its start, inside it, each name drawn on
+/// one line inside its tab, where a wrapped name would run under the tab's line.
+fn on_one_row<State>(harness: &Harness<'_, State>, names: &[String]) {
+    let (tabs, row) = tab_rects(harness, names);
+    for (name, tab) in names.iter().zip(&tabs) {
+        assert_eq!(tab.y_range(), row.y_range(), "{name}");
+        let drawn = drawn_name(harness, name);
+        assert_eq!(drawn.galley.rows.len(), 1, "{name}");
+        let drawn = drawn.visual_bounding_rect();
+        assert!(
+            tab.contains_rect(drawn),
+            "{name} drawn over {drawn:?}, outside its tab {tab:?}"
+        );
     }
+    assert_eq!(tabs[0].left(), row.left());
+    for pair in tabs.windows(2) {
+        assert!((pair[1].left() - pair[0].right()).abs() < 0.01, "{tabs:?}");
+    }
+    let last = tabs[tabs.len() - 1];
+    assert!(last.right() <= row.right() + 0.01, "{tabs:?} in {row:?}");
+}
+
+/// Colour calibration's seven Ukrainian tabs at the Tools panel's narrowest, 240 points: 4
+/// points at each end, the names sharing the rest in proportion to their widths, none below
+/// its first two characters and an ellipsis, each cut at its end with one; a single letter,
+/// R, G or B, and CAT, no wider than "CA…", stay whole with their padding.
+#[test]
+fn at_the_narrowest_tools_panel_the_tabs_shrink_in_proportion_down_to_two_characters() {
+    let names = calibration_tabs(Locale::Uk);
+    let mut wide = tabbed(names.clone(), 600.0, Locale::Uk);
+    wide.run();
+    let (natural, _) = tab_rects(&wide, &names);
+    // A name's own width: its tab's at full width, less 8 points at each end.
+    let name_width = |i: usize| natural[i].width() - 16.0;
+    let mut harness = tabbed(names.clone(), 240.0, Locale::Uk);
+    harness.run();
+    let (tabs, _) = tab_rects(&harness, &names);
+    let ratio = |i: usize| (tabs[i].width() - 8.0) / name_width(i);
+    // The names that give way all keep one share of their widths, the least.
+    let share = (0..names.len()).map(ratio).fold(f32::INFINITY, f32::min);
+    assert!(share < 0.8, "{share}");
+    let mut floored = 0;
+    for (i, name) in names.iter().enumerate() {
+        let drawn = drawn_name(&harness, name);
+        let start: String = name.chars().take(2).collect();
+        if i < 4 {
+            assert!((ratio(i) - 1.0).abs() < 1e-3, "{name} {:?}", tabs[i]);
+            assert!(!drawn.galley.elided, "{name}");
+            assert_eq!(shown(&drawn), *name);
+        } else if (ratio(i) - share).abs() < 1e-3 {
+            assert!(drawn.galley.elided, "{name}");
+            assert!(shown(&drawn).starts_with(&start), "{name}");
+        } else {
+            // More than its share, which would leave less than its floor: just that.
+            assert_eq!(shown(&drawn), format!("{start}…"), "{name}");
+            floored += 1;
+        }
+    }
+    // Сірий, whose share would show "С…".
+    assert_eq!(floored, 1, "{tabs:?}");
+    on_one_row(&harness, &names);
+}
+
+/// Where even the names' floors don't fit, as the pseudo-locale's bracketed ones at 240
+/// points, they share the row in proportion to them, still on one row inside it.
+#[test]
+fn where_even_the_floors_do_not_fit_the_tabs_stay_on_one_row() {
+    let names = calibration_tabs(Locale::Pseudo);
+    let mut harness = tabbed(names.clone(), 240.0, Locale::Pseudo);
+    harness.run();
+    for name in &names {
+        assert!(drawn_name(&harness, name).galley.elided, "{name}");
+    }
+    on_one_row(&harness, &names);
 }
 
 #[test]

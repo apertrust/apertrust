@@ -20,7 +20,10 @@
 //! like a changed golden image, and accepted with `UPDATE_SNAPSHOTS=1 cargo test -p
 //! apertrust-ui --test font_size`.
 
-use apertrust_ui::components::{CursorWell, SaveState, TabBar, Toolbar, WellCursor, WellGroup};
+use apertrust_ui::components::{
+    Choice, ChoiceStyle, CursorWell, Mark, PanelBody, Quad, SaveState, Section, TabBar, Toolbar,
+    WellCursor, WellGroup,
+};
 use apertrust_ui::gallery::{Gallery, toolbar_entries};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, FontSizes, Icon, Locale, Mode, Theme};
@@ -127,6 +130,118 @@ fn a_tool_s_section_at_the_largest_font_size() {
         );
     harness.run();
     harness.snapshot("font-size-200-tool-section");
+}
+
+/// Colour calibration's section in Touch mode, 360 points wide as on a tablet, its type at
+/// 200%, photographed with its Adaptation and Illuminant rows: its seven tabs too wide for
+/// the line, each name keeping at least its first two characters and its padding, R, G and
+/// B whole.
+#[test]
+fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
+    let say = |id: &str| {
+        apertrust_ui::Translator::new(Locale::EnGb).text(&format!("tool-channelmixerrgb-{id}"))
+    };
+    let names = [
+        "cat",
+        "red",
+        "green",
+        "blue",
+        "colourfulness",
+        "brightness",
+        "grey",
+    ]
+    .map(|tab| say(&format!("tab-{tab}")));
+    let tab_names = names.clone();
+    let mut harness = harness()
+        .with_size(egui::vec2(384.0, 240.0))
+        .with_context_setup(|ctx| {
+            install(ctx);
+            apertrust_ui::set_mode(ctx, Mode::Touch);
+        })
+        .build_ui(move |ui| {
+            let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            let tabs = tab_names.each_ref().map(String::as_str);
+            let adaptations = [
+                "cat16",
+                "linear_bradford",
+                "non_linear_bradford",
+                "xyz",
+                "none",
+            ]
+            .map(|option| say(&format!("control-adaptation-option-{option}")));
+            let adaptations = adaptations.each_ref().map(String::as_str);
+            let illuminants = ["pipeline", "a", "d", "e", "f", "led", "planckian", "custom"]
+                .map(|option| say(&format!("control-illuminant-option-{option}")));
+            let illuminants = illuminants.each_ref().map(String::as_str);
+            let (adaptation, illuminant) = (
+                say("control-adaptation-label"),
+                say("control-illuminant-label"),
+            );
+            egui::Frame::new().inner_margin(12.0).show(ui, |ui| {
+                ui.set_width(360.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                PanelBody::new().show(ui, |ui| {
+                    Section::new("Colour calibration", true)
+                        .edits()
+                        .tabs(&tabs, 0)
+                        .show(ui, |ui| {
+                            Choice::new(&adaptation, &adaptations, 0)
+                                .style(ChoiceStyle::Blended)
+                                .mark(Mark::None)
+                                .show(ui);
+                            Choice::new(&illuminant, &illuminants, 2)
+                                .style(ChoiceStyle::Blended)
+                                .mark(Mark::None)
+                                .quad(Quad {
+                                    icon: Icon::Pick,
+                                    name: "Illuminant from area",
+                                    active: false,
+                                    enabled: true,
+                                    tip: None,
+                                })
+                                .show(ui);
+                        });
+                });
+            });
+        });
+    harness.run();
+    let xs = apertrust_ui::theme(&harness.ctx).spacing.xs;
+    for name in &names {
+        let tab = harness.get_by_role_and_label(Role::Tab, name).rect();
+        let (shown, drawn) = drawn(&harness, name);
+        let start: String = name.chars().take(2).collect();
+        // Never "…" alone: its first two characters at least, a single letter whole.
+        assert!(shown.starts_with(&start), "{name} shows {shown}");
+        // Its padding kept at each end, R, G and B's included.
+        assert!(
+            drawn.left() >= tab.left() + xs - 0.01 && drawn.right() <= tab.right() - xs + 0.01,
+            "{name} drawn over {drawn:?} in {tab:?}"
+        );
+    }
+    harness.snapshot("font-size-200-colour-calibration");
+}
+
+/// What the text drawn for `text` shows, cut or whole, and where.
+fn drawn<State>(harness: &egui_kittest::Harness<'_, State>, text: &str) -> (String, egui::Rect) {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => Some((
+                shape
+                    .galley
+                    .rows
+                    .iter()
+                    .flat_map(|row| row.glyphs.iter().map(|glyph| glyph.chr))
+                    .collect(),
+                shape.galley.rect.translate(shape.pos.to_vec2()),
+            )),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{text} is not drawn"))
 }
 
 /// The default Toolbar with its labels, at a full window's width, its words at 200%.
