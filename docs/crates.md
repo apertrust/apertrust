@@ -1634,6 +1634,7 @@ Colour maths shared by operations, the numerical helpers their ports share once 
 - linear Rec709 of XYZ D50 (`xyz_to_rec709_d50`) and an illuminant's colour for the screen (`illuminants::illuminant_xy_to_rgb`), Colour calibration's swatch;
 - darktable's white balance model (`white_balance`), which White balance's view uses: temperature and tint of coefficients through the camera's matrix, black-body and CIE daylight spectra over the CIE 1931 observer, lcms2's daylight locus restated with no lcms2, and darktable's pseudoinverse, in `f64`;
 - darktable UCS's gamut table (`ucs::gamut_lut`), which the colour equalizer's setup uses and colour balance rgb's is to.
+- Planned, the display's transform (`DisplayTransform`, decision 26; [gui.md](gui.md#display-colour)): from sRGB or the edit's output profile to the display's, through moxcms, a 33³ 3D LUT over sRGB-encoded values, `None` where every cell is within 0.5/255 of its input, and its tetrahedral lookup on the CPU, the reference the viewport's shader is tested against; the app applies it.
 
 **Numerical helpers:**
 

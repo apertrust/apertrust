@@ -54,9 +54,9 @@ Distortion, chromatic aberration and vignetting corrections use lensfun's lens d
 
 ### Colour management: moxcms, validated against lcms2
 
-The pure-Rust moxcms is used behind a small colour-management interface in the engine. lcms2 is the reference it is validated against in CI, never shipped (decision 5).
+The pure-Rust moxcms is used behind a small colour-management interface in `apertrust-color`. lcms2 is the reference it is validated against in CI, never shipped (decision 5).
 
-- In a GPU-resident pipeline, per-pixel conversion runs in the engine's own kernels. The library parses ICC profiles (camera input, display, export) and builds transforms, so correctness on real-world profiles matters more than speed.
+- Per-pixel conversion runs on the GPU: in the engine's own kernels for the pipe, and in the viewport's shader for the display, the app converting the interface's colours on the CPU (decision 26). The library parses ICC profiles (camera input, display, export) and builds transforms, so correctness on real-world profiles matters more than speed.
 - Pure Rust means no C dependency on three platforms or in Flatpak.
 - moxcms is pre-1.0 with breaking releases; lcms2 has decades of production use, darktable's included.
 - **The validation gate:** CI runs both libraries on a corpus of real profiles (camera, calibrated display, printer, ICC v4 LUT-based) and compares the transforms. Golden tests catch any difference against darktable, which uses lcms2. Profiles where moxcms fails are fixed upstream.

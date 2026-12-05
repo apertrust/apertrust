@@ -84,10 +84,10 @@ Rejected:
 
 ## Display colour
 
-The viewport has two output modes behind one abstraction: app-managed as the baseline everywhere, system-managed where the OS supports it.
+The window has two output modes behind one abstraction (decision 26): app-managed as the baseline, system-managed where the OS supports it.
 
-1. **App-managed:** the engine converts to the display's ICC profile, using moxcms, and outputs 8- or 10-bit, as darktable does. It works everywhere, X11 included.
-2. **System-managed:** the engine hands the OS linear float16 tagged with its colour space, and the compositor maps it to the display. The only route to real HDR and EDR headroom.
+1. **App-managed** (planned): the app converts the photo and the interface to the display's ICC profile on the way to the screen, with moxcms, into the 8-bit surface eframe configures. The engine and the pipe never do. It works everywhere, X11 included.
+2. **System-managed** (Phase 7): the window hands the OS linear float16 tagged with its colour space, and the compositor maps it to the display. The only route to real HDR and EDR headroom.
 
 | Platform | wgpu backend | System-managed path |
 | --- | --- | --- |
@@ -101,7 +101,28 @@ wgpu does not expose surface colour-space control on every backend, so `apertrus
 - The system-managed paths land there in Phase 7.
 - With egui, UI colours are authored in sRGB and need converting when the surface is extended-linear, or panels look oversaturated on P3 displays.
 
-**The output profile operations see** (decision 26). In every pipe but an export with a profile of its own, operations that gamut-map against the output profile (filmic rgb's v6 and v7, AgX's "export profile") see the edit's output profile, Output colour profile's, which colorout writes, never the display's, as darktable's darkroom would. The viewport then computes what the export does (principle 2), and the display path converts colorout's output to the display, soft-proofing the export. Today the viewport draws its display buffer as sRGB, right for the default sRGB output; the conversion from any other profile is needed before the Output colour profile tool lets an edit choose one.
+**The app-managed conversion** (decision 26, planned). eframe's painter, and the dialog windows' `egui_wgpu::winit::Painter`, draw egui straight into the surface texture and present it, with no step after the last draw, so the conversion happens where the colours leave egui, in two places that together cover the window:
+
+```mermaid
+flowchart LR
+    pipe["the pipe<br/>output profile"] --> buffer["display buffer"]
+    buffer --> shader["viewport's shader<br/>filter, LUT, encode"]
+    ui["egui's shapes<br/>and textures"] --> hook["output_hook<br/>colours converted"]
+    shader --> surface["window surface"]
+    hook --> surface
+```
+
+- **The transform:** `DisplayTransform` in `apertrust-color`, made with moxcms, perceptual intent and black-point compensation off, as darktable's display transform: a 3D LUT over sRGB-encoded values, 33³, measured against 65³ when built. The photo's source is the edit's output profile, the interface's sRGB. Where every cell is within 0.5/255 of its input, as for an sRGB display or none known, there is no transform: nothing runs and every pixel is as before.
+- **The photo:** the viewport's shader looks the LUT up after its filter and before it encodes, reading it from a storage buffer and interpolating it itself, tetrahedral or trilinear, never by hardware filtering (decision 16's reason). The callback writes the LUT in its `prepare`, so it changes in the same submission as the frame.
+- **The interface and every image egui draws:** one egui context plugin per window (`egui::Plugin::output_hook`), on the main window's context and each dialog window's. It walks every shape with `epaint::shape_transform::adjust_colors`, each colour unpremultiplied, converted and premultiplied again, and converts each texture of `textures_delta` as it is uploaded, the font atlas skipped, since its coverage is white and the text's colour is converted.
+- **A paint callback** converts its own pixels with one shared WGSL function; a plugin's callback of its own follows the same rule. eframe's clear colour is converted where `App::clear_color` gives it.
+- **A change of profile:** the new transform is built off the UI thread and swapped in before a frame's run, so no frame is half old, half new. Shapes follow on the next frame by themselves; texture caches (icons, thumbnails, the opening picture) fold a generation number into their keys and upload again.
+- **Blending** happens in the display's encoding, so partly covered edges of saturated colours, and translucent overlays over the photo, may differ by up to about 5/255 from a compositor's conversion of the final frame. The photo's own pixels are exact.
+- **Cost:** while a transform is set, the hook's walk on the UI thread, estimated at 1 to 3 ms a redrawn frame at 4K on the M4 and measured first; if it is too high, converted text is cached across frames. The LUT on the photo is under 0.2 ms of GPU time there. With no transform, nothing.
+- **Tests:** the kittest snapshots run the plugin, since it sits on the context, so every existing snapshot stays unchanged and one with a Display P3 profile shows the interface and the photo converted.
+- **The display's profile** comes first from the setting `display.profile`: `system`, sRGB until a platform reads one, or an ICC file's path, as `--conf display.profile=PATH`. Reading each monitor's profile, and following a window to another screen, come with each platform; where the system already converts the window, the app does not convert again ([Open questions](#open-questions)).
+
+**The output profile operations see** (decision 26). In every pipe but an export with a profile of its own, operations that gamut-map against the output profile (filmic rgb's v6 and v7, AgX's "export profile") see the edit's output profile, Output colour profile's, which colorout writes, never the display's, as darktable's darkroom would. The viewport then computes what the export does (principle 2), and the app converts colorout's output to the display on the way to the screen, soft-proofing the export; the scopes count the frame in the output profile, never the display's. Today the viewport draws its display buffer as sRGB, right for the default sRGB output; the conversion from any other profile is needed before the Output colour profile tool lets an edit choose one.
 
 ## Layers
 
@@ -6010,6 +6031,8 @@ What is still undecided in the interface. Each says what the app does meanwhile.
 - [x] **An item that picks at the pointer** (decision 91): settled by decision 104, no such item; a picker cursor turns its tool's picker on at the area it holds, and a click or drag there is the live picker's (built, 104.5 and 104.6) ([cursors.md](cursors.md#a-cursor), [pickers.md](pickers.md#on-the-photo)).
 - **A tool's action on a photo it cannot change** (decision 91): a processing tool's generated `tool-<tool>-<action>` is available while the photo takes edits, a utility's registry actions having their own availability (decision 93), live and not open for viewing only, and does not ask whether its own control can take a change on that photo, as its row in the panel may. Every built tool's buttons apply to every photo, so nothing differs yet. Settled when a tool's action first cannot run on a photo that takes edits, by an availability the tool declares or the app derives from its definition; meanwhile an item is shown wherever the photo takes edits.
 - [x] **Ctrl+F for Find Tool… and Search Photos…:** settled by decision 96, Ctrl+F kept for View › Search Photos…, the more important search, unassigned until it is built, and Find Tool… on Ctrl+Shift+F ([Finding a tool](#finding-a-tool), [View](#view)).
+- **Display colour where the system converts** (decision 26): the app must not convert a window the system already converts, as Windows does with Auto Color Management or HDR on, KWin with an output profile and Mutter outside its default mode; how each is detected is settled with each platform's part. Meanwhile the display's profile comes from `display.profile` alone.
+- **Display colour on macOS** (decision 26): wgpu 30 configures an sRGB surface's Metal layer with no colour space, which Apple documents as not colour-matched, so an untagged eframe window is not converted (another raw editor on egui and wgpu reports previews more saturated on a P3 screen than its exports in Preview). `tag_window` tags each window sRGB every frame, which should make ColorSync convert and the app's transform none. To be checked on the M4 with Digital Color Meter's native values on the P3 panel: a pure sRGB red reads about (234, 51, 35) where ColorSync converts and (255, 0, 0) where it does not, in the main window, a dialog window and the frame after a resize. Where it does not, macOS takes the app's conversion too, or the surface asks for its colour space through wgpu 30's `SurfaceColorSpace`. Meanwhile macOS relies on the tag.
 - **Native popups' repaint** (decision 40): whether the window repaints while a native popup is open waits for a spike on the M4.
 - [x] **The focused tool** (decision 98): settled, Apertrust has none. A tool's controls on the photo, as crop's frame or rotate and perspective's lines, are to show while one of its Adjust photo modes is on instead, one photo mode on at a time (decision 124, planned with Straighten, #524): the session holds the photo mode on and gives its view to the viewport's plans (built), and sends its marks mapped through the geometries after its operation, so no input-to-frame map is carried by the frame (planned, [engine.md](engine.md#points)); a picker turns off as [pickers.md](pickers.md#turning-off) says, and darktable's `focus` element, `<focused>` and "prefer focused" are not ported (decision 98's deviation 23).
 - **A write per shortcut step** (decision 98): each step is a completed change, as each wheel notch over a row is, so held keys write the edit often. Recommended: measured with the wheel's build, writes coalesced in the writer if needed, never by changing the history's steps. Meanwhile each change is written as any other.
