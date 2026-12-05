@@ -71,7 +71,7 @@
 use std::collections::BTreeMap;
 
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
-use apertrust_tools::{Controls, Curve, Track, messages};
+use apertrust_tools::{Controls, Curve, Track, Typed, messages};
 use apertrust_ui::Translator;
 use apertrust_ui::components::{self as parts, PickerAction};
 use eframe::egui;
@@ -143,6 +143,14 @@ pub enum Change {
         preset: &'static str,
         option: &'static str,
     },
+    /// Text typed in a preset row that takes it ([`apertrust_tools::PresetRow::typed`]),
+    /// matching no single option: the app sends what the tool parses it into as
+    /// `SetControl`s, one change, or keeps the tool's refusal for the row.
+    Typed {
+        tool: &'static str,
+        preset: &'static str,
+        text: String,
+    },
     /// The section opened or closed: the app's own state; `shift`, Shift held on the
     /// header, does the opposite of Open one processing tool at a time.
     Toggle { tool: &'static str, shift: bool },
@@ -201,6 +209,9 @@ pub const GROUP_OPEN: bool = false;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panels {
     tabs: BTreeMap<&'static str, usize>,
+    /// The tool's refusal of the text last typed in a preset row, by tool and row: shown
+    /// as the row's error state until another change of the tool.
+    refused: Option<(&'static str, &'static str, Typed)>,
 }
 
 impl Panels {
@@ -213,6 +224,23 @@ impl Panels {
         if let Change::Tab { tool, tab } = *change {
             self.tabs.insert(tool, tab);
         }
+    }
+
+    /// Why `tool` refused the text last typed in its preset row `preset`, if it did.
+    pub fn refused(&self, tool: &str, preset: &str) -> Option<Typed> {
+        self.refused
+            .filter(|&(at, row, _)| at == tool && row == preset)
+            .map(|(_, _, why)| why)
+    }
+
+    /// Keeps `why`, the tool's refusal of the text typed in its preset row `preset`.
+    pub fn refuse(&mut self, tool: &'static str, preset: &'static str, why: Typed) {
+        self.refused = Some((tool, preset, why));
+    }
+
+    /// Ends the refusal shown, as any change but typed text does.
+    pub fn forget_refusal(&mut self) {
+        self.refused = None;
     }
 }
 

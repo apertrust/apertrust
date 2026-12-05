@@ -69,7 +69,7 @@ pub use definition::{
     LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem,
     ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition, Published,
     Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Unit, View, Widget, Word,
+    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word,
     check_menus, check_section, check_toolbar, slider_step,
 };
 use on_photo::{OperationGesture, Stage};
@@ -291,6 +291,16 @@ pub trait ProcessingTool: Send + Sync {
     /// balance's Settings writes `preset` with its coefficients.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {
         None
+    }
+
+    /// The controls `text`, typed in the preset row `preset` and matching no single option,
+    /// writes on this photo, each within its range, or why the tool refuses it, one of the
+    /// row's refusals ([`PresetRow::typed`]): Crop's ratio typed as `7:5` or `1.4`,
+    /// darktable's `_event_aspect_presets_changed`. The app sends them as `SetControl`s, one
+    /// change, so they take the tool's follow writes. Pure, as [`Self::preset`] is. Only
+    /// a row that takes typed text asks; refused, as provided, with no words.
+    fn typed(&self, _preset: &str, _text: &str, _image: &ImageContext) -> Result<Controls, Typed> {
+        Err(Typed(""))
     }
 
     /// The option of the preset row `preset` whose values `values` hold, `values` being

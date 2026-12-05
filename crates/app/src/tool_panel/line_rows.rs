@@ -149,8 +149,14 @@ pub fn action_writes(
         .iter()
         .find(|found| found.definition().tool.id == tool);
     let writes = found.and_then(|found| found.action(action, values, read, image));
+    gesture(writes.as_ref())
+}
+
+/// `writes` as one gesture of `SetControl`s: every write but the last `done: false`, and
+/// the last `done: true`, so they are one change and one history step.
+pub fn gesture(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue, bool)> {
     let writes: Vec<(&'static str, ControlValue)> = writes
-        .iter()
+        .into_iter()
         .flat_map(Controls::iter)
         .map(|(control, value)| (control, value.clone()))
         .collect();

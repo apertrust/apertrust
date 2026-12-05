@@ -76,7 +76,19 @@ pub struct PresetRow {
     /// (`crop.c:1035`, `:1071`). False for a row whose options write every control
     /// themselves, as darktable's presets do, White balance's Settings among them.
     pub follows: bool,
+    /// The refusals of the text the row takes typed, as darktable's editable combobox
+    /// (`dt_bauhaus_combobox_set_editable`), each the id of its words
+    /// ([`crate::messages::preset_refusal`]); empty for a row that takes no typed text, as
+    /// every row but Crop's Aspect. Where it takes some, text no single option matches is
+    /// the tool's to parse ([`crate::ProcessingTool::typed`]), refused with one of these.
+    pub typed: &'static [&'static str],
 }
+
+/// Why a tool refused the text typed in a preset row ([`crate::ProcessingTool::typed`]):
+/// one of the row's refusals ([`PresetRow::typed`]), which names the words the field's
+/// tooltip shows, as darktable's message for a ratio it cannot read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Typed(pub &'static str);
 
 /// A lossless view of some of the tool's controls, every one a number (decision 2):
 /// coordinates that are an exact, invertible change of coordinates of them, or fewer

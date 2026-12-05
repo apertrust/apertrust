@@ -388,3 +388,15 @@ fn a_cursor_implies_its_words() {
             .any(|id| id.starts_with("tool-exposure-cursor-exposure-"))
     );
 }
+
+/// A preset row that takes typed text implies the words of each of its refusals.
+#[test]
+fn a_typed_preset_row_implies_its_refusals() {
+    use crate::testing::{Follow, Following};
+    let ids = of(Following(Follow::Look).definition());
+    assert!(
+        ids.iter()
+            .any(|id| id == "tool-sample-preset-look-refused-number"),
+        "{ids:?}"
+    );
+}
