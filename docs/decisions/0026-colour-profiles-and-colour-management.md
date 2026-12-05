@@ -2,7 +2,7 @@
 
 ## Context
 
-How does Apertrust turn camera RGB into its working space and the working space into an output profile exactly as darktable does, which profile do operations that gamut-map against the output see, and how does the picture reach a display that may be wide-gamut or HDR? darktable builds its profiles with lcms2, a C library ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)).
+How does Apertrust turn camera RGB into its working space and the working space into an output profile exactly as darktable does, which profile do operations that gamut-map against the output see, and how do the picture and the interface reach a display that may be wide-gamut or HDR? darktable builds its profiles with lcms2, a C library ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)). eframe's painter draws egui straight into the window's surface, the photo inside it through the viewport's paint callback, with no step between the last draw and the present.
 
 ## Decision
 
@@ -27,12 +27,24 @@ How does Apertrust turn camera RGB into its working space and the working space 
 **Which profile each pipe uses:**
 
 - **An export:** the edit's profile, or the export's chosen one, which overrides colorout's `type` for that export only, never the edit (planned with the export dialog's profile and the CLI's). AgX's "export profile" then reads the edit's own profile, as darktable's does.
-- **The viewport and stills:** the edit's output profile, never the display's, so the screen soft-proofs the export and the viewport computes what the export does. The display path converts colorout's output to the display. Until it converts from any profile, the Output colour profile tool lets an edit choose only sRGB.
+- **The viewport and stills:** the edit's output profile, never the display's, so the screen soft-proofs the export and the viewport computes what the export does. The app converts colorout's output to the display on the way to the screen (below). Until it converts from any profile, the Output colour profile tool lets an edit choose only sRGB.
+- **The scopes** are counted from the frame in the output profile, never the display's, so a display's profile changes none of them.
 
 **Display colour, in two tiers behind one abstraction:**
 
-1. **App-managed**, the baseline everywhere, X11 included: the engine converts to the display's ICC profile with moxcms and outputs 8 or 10 bits.
+1. **App-managed**, the baseline, X11 included (built, from `display.profile`): the app converts on the way to the screen, never the engine or the pipe, into the 8-bit surface eframe configures. Its two places, below, cover the whole window.
 2. **System-managed** where the OS supports it (Phase 7): linear float16 tagged with its colour space, the compositor mapping it to the display, the only route to HDR and EDR headroom. FP16 scRGB on Windows; `CAMetalLayer` with rgba16Float in extended linear Display P3 on macOS; the Wayland colour-management protocol where the compositor supports it.
+
+**The app-managed conversion** (built):
+
+- **The transform,** `DisplayTransform` in `apertrust-color`, from moxcms: perceptual intent, black-point compensation off, as darktable's display transform; a 3D LUT over sRGB-encoded values, 33³, measured against 65³ when built. The photo's source is the edit's output profile, the interface's sRGB.
+- **No transform** where the display is sRGB or none is known, judged by the LUT (every cell within 0.5/255 of its input): nothing runs, and the output is identical to the unconverted one.
+- **The photo:** in the viewport's shader, after the viewport's filter and before it encodes, the LUT read from a storage buffer and interpolated in the shader, tetrahedral or trilinear, never by hardware filtering, whose precision differs between GPUs (the reason of [0016](0016-geometry-for-operations-that-move-pixels.md)).
+- **The interface and every image egui draws:** one egui context plugin per window, its `egui::Plugin::output_hook` converting every shape's colours with `epaint::shape_transform::adjust_colors`, each unpremultiplied, converted and premultiplied again, and each texture of `textures_delta` as it is uploaded, the font atlas skipped (its coverage is white, tinted by the shape's colour, which is converted). It is registered on the main window's context and on every dialog window's.
+- **A paint callback** converts its own pixels with one shared WGSL function, the viewport's photo among them; eframe's clear colour is converted where the app gives it.
+- **A change of profile** builds the new transform off the UI thread and swaps it in before a frame's run, so no frame is half old, half new. Texture caches (icons, thumbnails, the opening picture) fold a generation number into their keys and upload again.
+- **Blending happens in the display's encoding,** so partly covered edges of saturated colours and translucent overlays may differ by up to about 5/255 from a compositor's conversion of the final frame (sRGB red at 50% over black on an 8-bit Display P3 display: green 0.100 against 0.080). The photo's own pixels are exact: the callback draws them with no blend.
+- **Its cost,** only while a transform is set, measured at 4K ([gui.md](../gui.md#display-colour)): the hook 0.09 ms a frame on the UI thread of a Ryzen 7 8845HS, so converted text needs no cache, and 26 ms for each 1024 × 1024 thumbnail uploaded; the shader nothing measurable on an RTX 5060 and 5.7 ms on lavapipe.
 
 `apertrust-display`, an FFI crate, reaches the native layer where wgpu does not: today `tag_window` tags the Mac's Metal layer sRGB or Display P3 every frame, since wgpu leaves it untagged and macOS would show it unmanaged. Interface colours are authored in sRGB and converted when the surface is extended-linear.
 
@@ -50,9 +62,16 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - The display profile in the viewport, as darktable's darkroom has it: differs between displays and from the export.
 - The working profile everywhere: up to 10 ΔE2000 from darktable's sRGB export with filmic's gamut mapping.
 - A single display path: no HDR, or no X11.
+- **The display conversion at each source** (theme colours on the CPU, images as they are uploaded, the photo in its shader): about 32 files compute colours outside the theme, each converted by hand, and a missed one shows only on a wide-gamut display, silently.
+- **A last full-window pass** (egui into an offscreen texture, one LUT pass to the surface): exact blending and nothing to miss, but eframe's painter, and the dialog windows' `egui_wgpu::winit::Painter`, render straight into the surface texture, so it needs a painter of Apertrust's own for every window and the main window off eframe, or a patched egui-wgpu; about 1 ms of GPU time and a 16-bit offscreen target each frame at 4K. Left for Phase 7's extended-linear surfaces, if egui-wgpu gains a hook after its last pass.
+- **The photo and thumbnails only:** the colour widgets (hue bars, swatches, a picker's patches) would not match the photo.
 
 ## Consequences
 
 - The raw stage and colorin match darktable to a mean under 4e-7 on the raws whose decoders and matrices agree.
 - Before an edit can choose another output profile, the display path converts from the edit's profile.
+- **The display's profile** comes from a setting first, `display.profile` (`system`, sRGB until a platform reads one, or an ICC file's path); reading each monitor's profile and following a window to another screen are the platforms' parts that follow.
+- **Where the system already converts the window,** the app must not convert again: Windows with Auto Color Management or HDR on, KWin with an output profile, Mutter outside its default mode. How each is detected is decided with each platform's part.
+- **macOS:** wgpu 30 configures an sRGB surface's Metal layer with no colour space, which Apple documents as not colour-matched, so an untagged eframe window is not converted by ColorSync: another raw editor on egui and wgpu reports previews more saturated on a P3 screen than its exports in Preview. `tag_window` tags each window's layer sRGB every frame, which should make ColorSync convert, the app's transform then none. To be checked on the M4: a pure sRGB red, read with Digital Color Meter's native values on the P3 panel, about (234, 51, 35) where ColorSync converts and (255, 0, 0) where it does not, in the main window, a dialog window and the frame after a resize. Where it does not, macOS takes the app's conversion too, or the surface asks for its colour space through wgpu 30's `SurfaceColorSpace`.
+- The kittest snapshots run the plugin, since it sits on the context: with no transform they are unchanged, and a snapshot with a Display P3 profile shows the interface and the photo converted.
 - An export writes darktable's sRGB profile as lcms2 saves it ([0056](0056-export-as-an-engine-job.md)).

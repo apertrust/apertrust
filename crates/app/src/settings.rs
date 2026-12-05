@@ -311,6 +311,9 @@ pub struct Settings {
     /// Where Help opens the Apertrust Guide, and the address the person agreed to open
     /// (decision 97).
     pub help: Help,
+    /// The display's profile, `display.profile`: `system`, or an ICC file's path
+    /// (decision 26).
+    pub display_profile: String,
 }
 
 /// Help's settings (decision 97): `help.url`, where it opens the Apertrust Guide, hidden,
@@ -480,6 +483,7 @@ impl Default for Settings {
             card_connected: IMPORT_CARD_CONNECTED.default(),
             import: Import::default(),
             help: Help::default(),
+            display_profile: DISPLAY_PROFILE.default().to_owned(),
         }
     }
 }
@@ -574,6 +578,7 @@ impl Settings {
                 url: store.get(&HELP_URL),
                 allowed: store.get(&HELP_ALLOWED),
             },
+            display_profile: store.get(&DISPLAY_PROFILE),
         }
     }
 
@@ -677,6 +682,9 @@ impl Settings {
         }
         if s.help.allowed != was.help.allowed {
             store.set(&HELP_ALLOWED, s.help.allowed.clone());
+        }
+        if s.display_profile != was.display_profile {
+            store.set(&DISPLAY_PROFILE, s.display_profile.clone());
         }
         if s.viewer.margin != was.viewer.margin {
             store.set(&VIEWER_MARGIN, s.viewer.margin);

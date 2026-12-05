@@ -2003,6 +2003,8 @@ impl Inner {
         } = asked;
         let zoom = from.zoom_factor();
         let ctx = context(&from, &self.proxy, slot.viewport());
+        // Its colours converted as the main window's (decision 26).
+        crate::display_colour::install_like(&ctx, &from, format!("{slot:?}").to_lowercase());
         let title = dialog.title(&from);
         let os = from.os();
         // Decided once, from the main window: X11 or Wayland is known only at run time.
@@ -2301,7 +2303,7 @@ impl Open {
         } else {
             self.dialog.look(&t).background
         };
-        let clear = background.to_normalized_gamma_f32();
+        let clear = crate::display_colour::clear(&self.ctx, background.to_normalized_gamma_f32());
         let mut textures = output.textures_delta;
         self.painter.paint_and_update_textures(
             ViewportId::ROOT,

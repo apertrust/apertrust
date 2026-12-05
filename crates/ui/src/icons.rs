@@ -725,10 +725,50 @@ struct File {
     lucide: Option<&'static str>,
 }
 
-/// Rendered icons, by icon, size in pixels, size in points and stroke in points, kept for
-/// the session.
-#[derive(Clone, Default)]
-struct Cache(HashMap<(Icon, u32, u32, u32), TextureHandle>);
+/// Textures kept for the session by `K`, made at the display transform's generation, so
+/// that they are made again once it changes (`display_generation`).
+#[derive(Clone)]
+struct Kept<K> {
+    generation: u64,
+    textures: HashMap<K, TextureHandle>,
+}
+
+impl<K> Default for Kept<K> {
+    fn default() -> Self {
+        Kept {
+            generation: 0,
+            textures: HashMap::new(),
+        }
+    }
+}
+
+impl<K: Clone + Eq + std::hash::Hash + Send + Sync + 'static> Kept<K> {
+    /// The texture kept in `ctx` under `id` for `key`, none where it was made at another
+    /// generation, which leaves none kept.
+    fn get(ctx: &egui::Context, id: Id, key: &K) -> Option<TextureHandle> {
+        let generation = crate::display_generation(ctx);
+        ctx.data_mut(|d| {
+            let kept = d.get_temp_mut_or_default::<Kept<K>>(id);
+            if kept.generation != generation {
+                *kept = Kept {
+                    generation,
+                    textures: HashMap::new(),
+                };
+            }
+            kept.textures.get(key).cloned()
+        })
+    }
+
+    fn insert(ctx: &egui::Context, id: Id, key: K, texture: TextureHandle) {
+        ctx.data_mut(|d| {
+            let kept = d.get_temp_mut_or_default::<Kept<K>>(id);
+            kept.textures.insert(key, texture);
+        });
+    }
+}
+
+/// Rendered icons, by icon, size in pixels, size in points and stroke in points.
+type Cache = Kept<(Icon, u32, u32, u32)>;
 
 fn texture(
     ctx: &egui::Context,
@@ -739,9 +779,7 @@ fn texture(
 ) -> Option<TextureHandle> {
     let id = Id::unique("apertrust-ui icons");
     let key = (icon, pixels, points.to_bits(), stroke.to_bits());
-    if let Some(texture) =
-        ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).0.get(&key).cloned())
-    {
+    if let Some(texture) = Cache::get(ctx, id, &key) {
         return Some(texture);
     }
     let image = render_stroked(icon, pixels, points, stroke)?;
@@ -750,11 +788,7 @@ fn texture(
         image,
         TextureOptions::LINEAR,
     );
-    ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Cache>(id)
-            .0
-            .insert(key, texture.clone())
-    });
+    Cache::insert(ctx, id, key, texture.clone());
     Some(texture)
 }
 
@@ -834,12 +868,7 @@ impl Picture {
     fn texture(self, ctx: &egui::Context, pixels: u32) -> Option<TextureHandle> {
         let id = Id::unique("apertrust-ui pictures");
         let key = (self.name, pixels);
-        let cached = ctx.data_mut(|d| {
-            d.get_temp_mut_or_default::<PictureCache>(id)
-                .0
-                .get(&key)
-                .cloned()
-        });
+        let cached = PictureCache::get(ctx, id, &key);
         if cached.is_some() {
             return cached;
         }
@@ -854,18 +883,13 @@ impl Picture {
             image,
             TextureOptions::LINEAR,
         );
-        ctx.data_mut(|d| {
-            d.get_temp_mut_or_default::<PictureCache>(id)
-                .0
-                .insert(key, texture.clone())
-        });
+        PictureCache::insert(ctx, id, key, texture.clone());
         Some(texture)
     }
 }
 
-/// Rendered pictures, by name and width in pixels, kept for the session.
-#[derive(Clone, Default)]
-struct PictureCache(HashMap<(&'static str, u32), TextureHandle>);
+/// Rendered pictures, by name and width in pixels.
+type PictureCache = Kept<(&'static str, u32)>;
 
 #[cfg(test)]
 mod tests;

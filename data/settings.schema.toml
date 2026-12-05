@@ -757,6 +757,16 @@ kind = "boolean"
 default = false
 applies = "at-once"
 
+# The display's ICC profile, which the app converts the photo and the interface to on the
+# way to the screen (decision 26): system, the display's own, sRGB until a platform reads
+# one, or the path of an ICC file. Hidden: on no page of Settings yet, changed only in
+# settings.toml or for a run with --conf display.profile=PATH.
+[display.profile]
+owner = "app"
+kind = "text"
+default = "system"
+applies = "at-once"
+
 # Where Help opens the Apertrust Guide (decision 97): the address the URL starts with,
 # before the version, the language and the topic; a / at its end is dropped. Hidden: on
 # no page of Settings, changed only in settings.toml, for a mirror or a copy of the Guide

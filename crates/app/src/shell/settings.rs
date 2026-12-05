@@ -69,6 +69,7 @@ impl Shell {
             card_connected: self.import.card_connected,
             import: self.import.settings.clone(),
             help: self.help.clone(),
+            display_profile: self.display_profile.clone(),
         }
     }
 
@@ -76,8 +77,8 @@ impl Shell {
     /// window, `ctx`'s: the theme, the language, the interface's size and mode, the sliders'
     /// marker, the menu button, the system's title bar, the tab names, what the wheel does
     /// over the Tools panel, whether one processing tool is open at a time, square
-    /// thumbnails and whether Export asks before overwriting. The engine's settings are the session's at
-    /// its next start, and nothing of the shell's.
+    /// thumbnails, whether Export asks before overwriting and the display's profile. The
+    /// engine's settings are the session's at its next start, and nothing of the shell's.
     pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
         if settings.theme != self.theme {
             self.theme = settings.theme;
@@ -129,6 +130,9 @@ impl Shell {
         self.import.settings.clone_from(&settings.import);
         self.import.card_connected = settings.card_connected;
         self.import.opens = settings.import_opens;
+        // The display's profile, whose transform the app builds and swaps in at its next
+        // frame (`display_colour::follow`).
+        self.display_profile.clone_from(&settings.display_profile);
         ctx.request_repaint();
     }
 

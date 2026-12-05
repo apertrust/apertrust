@@ -65,6 +65,7 @@ mod cursors;
 mod customise;
 mod dialog_host;
 mod dialogs;
+mod display_colour;
 mod dropped;
 mod export;
 mod export_again;
@@ -334,9 +335,12 @@ struct App {
     /// Quit is to run again before the next frame: the quit alert was answered yes, or
     /// could not be shown.
     quit_again: bool,
+    /// The conversion to the display's profile the main window took as its frame began,
+    /// for its clear colour (decision 26).
+    display: display_colour::Taken,
     /// The texture of the mirror's picture of a photo opening, with its generation
     /// (decision 77).
-    picture: Option<(u64, egui::TextureHandle)>,
+    picture: viewer::KeptPicture,
     /// That picture fading out over the photo's first live frame, its texture taken from
     /// `picture` (decision 77).
     fade: Option<fade::Fade>,
@@ -557,6 +561,9 @@ struct Shell {
     /// Where Help opens the Apertrust Guide, and the address the person agreed to open
     /// (`help.url`, `help.allowed`; decision 97).
     help: settings::Help,
+    /// The display's profile, `display.profile`, which the windows' colours are converted
+    /// to (decision 26).
+    display_profile: String,
     /// The Styles tool's own state: the styles read, Find style's text, the folders open.
     styles: styles::tool::Kept,
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
@@ -716,6 +723,7 @@ impl Shell {
             style_mode_given: false,
             rating_notes: settings.rating_notes.clone(),
             help: settings.help.clone(),
+            display_profile: settings.display_profile.clone(),
             styles: styles::tool::Kept::default(),
             copied: None,
             drawn_menus: os != OperatingSystem::Mac,
@@ -1070,6 +1078,9 @@ impl App {
             .map(|declared| declared.id().to_owned());
         let metadata = metadata::Metadata::new(shell.kept_metadata.clone()).given(given);
         prepare(ctx, &shell, settings.scale);
+        // The main window's colours converted to the display's profile, which the first
+        // frame asks for (decision 26).
+        let display = display_colour::install(ctx, &display_colour::Display::default(), "main");
         let Launch {
             reopen_last,
             restart,
@@ -1131,6 +1142,7 @@ impl App {
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
             quit_again: false,
+            display,
             picture: None,
             fade: None,
             picker_said: pickers::Said::default(),
@@ -1975,11 +1987,21 @@ impl eframe::App for App {
         self.run_menu_choices(ctx);
         self.import_from_card(ctx);
         self.other_outputs(&mut taken, ctx);
+        // The display's profile, Settings' change included, built off this thread and
+        // swapped in before a later frame.
+        display_colour::follow(ctx, &self.shell.display_profile);
         self.close_windows(ctx);
         // Rule 7: Quit again only after every other action of the frame.
         self.settle_and_quit(taken.quit, jobs_hold, ctx);
         // Rule 8: the Undo and Redo words last.
         self.name_undo_redo(ctx);
+    }
+
+    /// eframe's default, converted to the display's profile as the frame's colours are
+    /// (decision 26).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        let eframe = egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180);
+        self.display.clear(eframe.to_normalized_gamma_f32())
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {

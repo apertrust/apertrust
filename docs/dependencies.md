@@ -54,9 +54,11 @@ Distortion, chromatic aberration and vignetting corrections use lensfun's lens d
 
 ### Colour management: moxcms, validated against lcms2
 
-The pure-Rust moxcms is used behind a small colour-management interface in the engine. lcms2 is the reference it is validated against in CI, never shipped (decision 5).
+The pure-Rust moxcms is used behind a small colour-management interface in `apertrust-color`. lcms2 is the reference it is validated against in CI, never shipped (decision 5).
 
-- In a GPU-resident pipeline, per-pixel conversion runs in the engine's own kernels. The library parses ICC profiles (camera input, display, export) and builds transforms, so correctness on real-world profiles matters more than speed.
+- **Built:** moxcms 0.8.1, the version `image` brings already, a dependency of `apertrust-color` alone, and of the app's tests, where it reads an ICC file and makes the display's transform (`display::DisplayTransform`, decision 26), tested against known values with profiles moxcms writes in the test. Planned: the validation gate below.
+
+- Per-pixel conversion runs on the GPU: in the engine's own kernels for the pipe, and in the viewport's shader for the display, the app converting the interface's colours on the CPU (decision 26). The library parses ICC profiles (camera input, display, export) and builds transforms, so correctness on real-world profiles matters more than speed.
 - Pure Rust means no C dependency on three platforms or in Flatpak.
 - moxcms is pre-1.0 with breaking releases; lcms2 has decades of production use, darktable's included.
 - **The validation gate:** CI runs both libraries on a corpus of real profiles (camera, calibrated display, printer, ICC v4 LUT-based) and compares the transforms. Golden tests catch any difference against darktable, which uses lcms2. Profiles where moxcms fails are fixed upstream.
@@ -86,7 +88,7 @@ Decision 111: Apertrust opens the images darktable reads, each through a Rust de
 | Tier | Format | Crate | Licence | Note |
 | --- | --- | --- | --- | --- |
 | 1 | JPEG | jpeg-decoder 0.3.2 or zune-jpeg 0.5.15 | MIT OR Apache-2.0; MIT OR Apache-2.0 OR Zlib | Both in the tree already (the export's tests; `image` through rawler and eframe); the one nearer libjpeg-turbo's decode, darktable's, is taken. EXIF and XMP through rawler's `formats::jfif` |
-| 1 | ICC profiles | moxcms | BSD-3-Clause OR Apache-2.0 | Decision 26's, already in the tree through `image`; added directly with the display colour's first part |
+| 1 | ICC profiles | moxcms 0.8.1 | BSD-3-Clause OR Apache-2.0 | Decision 26's, a dependency of `apertrust-color` since the display's transform |
 | 2 | TIFF | tiff 0.11.3 | MIT | In the tree through `image` |
 | 2 | PNG | png 0.18.1 | MIT OR Apache-2.0 | Already a dependency |
 | 3 | WebP | image-webp 0.2.4 | MIT OR Apache-2.0 | |

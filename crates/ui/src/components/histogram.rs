@@ -1186,13 +1186,15 @@ fn channels_colours(channels: &[(Color32, &[f32])]) -> Vec<Color32> {
 }
 
 /// The textures a graph is drawn from, made again only when what they show changes, as
-/// `key` tells. New counts of the same size go into the textures already allocated.
+/// `key` tells, or the display's transform does (`display_generation`). New counts of the
+/// same size go into the textures already allocated.
 fn textures(
     ctx: &egui::Context,
     id: Id,
     key: u64,
     make: impl FnOnce() -> Vec<ColorImage>,
 ) -> Vec<TextureHandle> {
+    let key = (key, crate::display_generation(ctx));
     let cached = ctx.data(|d| d.get_temp::<Textures>(id));
     if let Some(cached) = &cached
         && cached.key == key
@@ -1234,10 +1236,11 @@ fn textures(
     handles
 }
 
-/// A graph's textures and what they were made from, in egui's memory.
+/// A graph's textures, what they were made from and the display transform's generation
+/// they were made at, in egui's memory.
 #[derive(Clone)]
 struct Textures {
-    key: u64,
+    key: (u64, u64),
     handles: Vec<TextureHandle>,
 }
 

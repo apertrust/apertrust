@@ -82,7 +82,7 @@ struct Opening {
     shell: Shell,
     mirror: Mirror,
     rendering: Instant,
-    picture: Option<(u64, egui::TextureHandle)>,
+    picture: viewer::KeptPicture,
 }
 
 fn opening_scene(folder: &crate::testing::settings::Folder) -> Harness<'static, Opening> {
@@ -220,7 +220,7 @@ struct Places {
     mirror: Mirror,
     zoom: zoom::Zoomed,
     before: Option<[u32; 2]>,
-    picture: Option<(u64, egui::TextureHandle)>,
+    picture: viewer::KeptPicture,
     drawn: Option<egui::Rect>,
     placed: Option<Placed>,
     placement: Option<Placement>,

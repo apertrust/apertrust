@@ -25,14 +25,21 @@
 //! at 100%, nothing resampled, the photo's offset a whole number of physical pixels; the
 //! mean of each 2×2 block at Small; smoothly between 100% and 200%, and for a frame
 //! rendered for another size or scale, as while the window resizes; a sharp square from
-//! 200% on (decision 99).
+//! 200% on (decision 99). The shader then converts the photo to the display's profile
+//! where the window converts (decision 26), through the transform's LUT in a buffer of its
+//! own, interpolated in the shader (`display_colour.wgsl`).
 
 use apertrust_engine::view::{FramePlace, Placement};
 use eframe::egui;
 use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, RenderState, ScreenDescriptor};
 use eframe::wgpu;
 
-const SHADER: &str = include_str!("viewport.wgsl");
+use crate::display_colour::{self, Conversion};
+
+const SHADER: &str = concat!(
+    include_str!("viewport.wgsl"),
+    include_str!("display_colour.wgsl")
+);
 
 /// The frame buffers bound at once: the two the session alternates for the frame, and the
 /// two for its overview (decision 99).
@@ -43,6 +50,10 @@ struct Resources {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     decode: bool,
+    /// The display transform's LUT, every bound frame's, and the transform last written
+    /// into it.
+    lut: wgpu::Buffer,
+    written: Conversion,
     /// The frame buffers drawn last, each with its own view, since the overview and the
     /// frame are both drawn in one pass.
     bound: Vec<Bound>,
@@ -105,6 +116,8 @@ struct View {
     scale: [f32; 2],
     sampling: u32,
     decode: u32,
+    convert: u32,
+    padding: u32,
 }
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
@@ -250,6 +263,7 @@ impl Resources {
             entries: &[
                 entry(0, wgpu::BufferBindingType::Uniform),
                 entry(1, wgpu::BufferBindingType::Storage { read_only: true }),
+                entry(2, wgpu::BufferBindingType::Storage { read_only: true }),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -284,16 +298,26 @@ impl Resources {
             multiview_mask: None,
             cache: None,
         });
+        let grid = apertrust_color::display::GRID;
+        let lut = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("viewport display transform"),
+            size: (grid * grid * grid * size_of::<[f32; 3]>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         Resources {
             pipeline,
             layout,
             decode: format.is_srgb(),
+            lut,
+            written: None,
             bound: Vec::new(),
         }
     }
 
     /// Writes where `photo`'s frame goes and how it is drawn into the view of its buffer,
-    /// binding the buffer if it is new.
+    /// binding the buffer if it is new, and the display's transform into the LUT if it
+    /// changed.
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, photo: &Photo) {
         let Photo {
             buffer,
@@ -301,7 +325,16 @@ impl Resources {
             shown,
             size,
             view,
+            conversion,
         } = photo;
+        if let Some(lut) = conversion
+            && !self
+                .written
+                .is_some_and(|written| std::ptr::eq(written, *lut))
+        {
+            queue.write_buffer(&self.lut, 0, bytemuck::cast_slice(lut.cells()));
+            self.written = Some(lut);
+        }
         let uniform = View {
             origin: *origin,
             shown: *shown,
@@ -310,6 +343,8 @@ impl Resources {
             scale: view.scale,
             sampling: view.filter.code(),
             decode: u32::from(self.decode),
+            convert: u32::from(conversion.is_some()),
+            padding: 0,
         };
         let at = match self.bound.iter().position(|bound| bound.buffer == *buffer) {
             // The most recent again, so a buffer drawn every frame is never the one let go.
@@ -336,6 +371,10 @@ impl Resources {
                         wgpu::BindGroupEntry {
                             binding: 1,
                             resource: buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: self.lut.as_entire_binding(),
                         },
                     ],
                 });
@@ -366,7 +405,8 @@ impl Resources {
 
 /// Draws the frame in `buffer`, `size` pixels, over the photo area `area`, whose corners
 /// lie on the physical pixel grid, as `shown` maps it there; where the frame does not
-/// reach, what is under it shows. `painter`'s clip rect cuts it.
+/// reach, what is under it shows. `painter`'s clip rect cuts it. It is converted to the
+/// display's profile as the window's other colours are this frame.
 pub fn paint(
     painter: &egui::Painter,
     area: egui::Rect,
@@ -385,6 +425,7 @@ pub fn paint(
         ],
         size,
         view: shown,
+        conversion: display_colour::conversion(painter.ctx()),
     };
     painter.add(egui_wgpu::Callback::new_paint_callback(area, callback));
 }
@@ -398,6 +439,8 @@ struct Photo {
     /// The frame's size.
     size: [u32; 2],
     view: Shown,
+    /// The display's transform, the window's this frame.
+    conversion: Conversion,
 }
 
 impl CallbackTrait for Photo {

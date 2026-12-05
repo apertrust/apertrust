@@ -134,6 +134,9 @@ libm = "0.2.16"
 # (decision 47): /var/lib/dbus/machine-id, else /etc/machine-id, on Linux, gethostuuid
 # on macOS, the registry's MachineGuid on Windows, with no `unsafe` of Apertrust's.
 machine-uid = "0.6.0"
+# ICC profiles, pure Rust (decision 26): the display's transform in apertrust-color; the
+# version `image` brings already, pre-1.0 and so taken a release at a time.
+moxcms = "0.8.1"
 # The Mac's native menu bar, the app's on macOS only; without GTK, its Linux backend
 # (docs/gui.md, The menus; decision 39).
 muda = { version = "0.22.0", default-features = false }

@@ -20,8 +20,10 @@
 // reads its own frame pixel, nothing resampled; at half, at Small, the mean of a 2×2
 // block; from 200% the frame pixel it falls in, a sharp square; otherwise between the four
 // round where it falls, as for a frame rendered for another size or scale. Where the frame
-// does not reach, nothing is drawn, so what is under it shows. A render shader of the
-// window's, not a kernel: it has no derivatives and stays WGSL.
+// does not reach, nothing is drawn, so what is under it shows. The pixel, sRGB-encoded, is
+// then converted to the display's profile where the window converts (display_colour.wgsl,
+// joined to this file). A render shader of the window's, not a kernel: it has no
+// derivatives and stays WGSL.
 
 struct View {
     // The area, in the window's physical pixels: its top-left corner and its size.
@@ -39,11 +41,17 @@ struct View {
     sampling: u32,
     // 1 when the window's format encodes to sRGB itself, so the frame is decoded first.
     decode: u32,
+    // 1 when the frame is converted to the display's profile through `display_lut`.
+    convert: u32,
+    // To the struct's alignment, a vec2's.
+    padding: u32,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
 // RGBA in the output profile's encoding, rows top to bottom.
 @group(0) @binding(1) var<storage, read> pixels: array<vec4<f32>>;
+// The display transform's LUT (display_colour.wgsl), read where `view.convert` is 1.
+@group(0) @binding(2) var<storage, read> display_lut: array<f32>;
 
 // One triangle over the whole viewport egui sets for the callback.
 @vertex
@@ -112,6 +120,9 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         let top = mix(texel(i), texel(vec2<i32>(b.x, i.y)), f.x);
         let bottom = mix(texel(vec2<i32>(i.x, b.y)), texel(b), f.x);
         rgb = mix(top, bottom, f.y);
+    }
+    if view.convert != 0u {
+        rgb = display_convert(rgb);
     }
     if view.decode != 0u {
         rgb = srgb_to_linear(rgb);

@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the design system's tests and the app's share: [`harness`], the one way a test
-//! makes an egui_kittest harness, whose snapshots draw on the one GPU device its test
-//! binary opens, and a finger's touches ([`touch`], [`long_press`], [`tap`]).
+//! What the design system's tests and the app's share: [`harness`], with
+//! [`harness_installing`] the one way a test makes an egui_kittest harness, whose snapshots
+//! draw on the one GPU device its test binary opens, and a finger's touches ([`touch`],
+//! [`long_press`], [`tap`]).
 //!
 //! egui_kittest's own harness opens a wgpu instance and device for each harness that
 //! renders. Tests run in parallel, and a new Vulkan instance listing its adapters has the
@@ -35,12 +36,25 @@ use egui_kittest::{Harness, HarnessBuilder, LazyRenderer};
 
 /// egui_kittest's harness builder, its snapshots drawn on the test binary's one device,
 /// opened by the first harness that renders; a harness that never renders opens none.
+pub fn harness<State>() -> HarnessBuilder<State> {
+    harness_installing(|_| {})
+}
+
+/// [`harness`], `install` given its renderer's state as it is made, before its first
+/// frame: for the paint callbacks' resources, which the app keeps in egui's renderer, as
+/// the viewport's.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place a harness is made, with the binary's shared device"
 )]
-pub fn harness<State>() -> HarnessBuilder<State> {
-    Harness::builder().renderer(LazyRenderer::new(renderer))
+pub fn harness_installing<State>(
+    install: impl FnOnce(&RenderState) + 'static,
+) -> HarnessBuilder<State> {
+    Harness::builder().renderer(LazyRenderer::new(move || {
+        let state = render_state();
+        install(&state);
+        WgpuTestRenderer::from_render_state(state)
+    }))
 }
 
 /// The test binary's one device, which every harness draws on, opened as it is first
@@ -55,18 +69,18 @@ fn shared() -> &'static RenderState {
     DEVICE.get_or_init(open)
 }
 
-/// A renderer of its own, as each harness needs, on the binary's device.
-fn renderer() -> WgpuTestRenderer {
+/// A renderer's state of its own, as each harness needs, on the binary's device.
+fn render_state() -> RenderState {
     let shared = shared();
     let renderer = egui_wgpu::Renderer::new(
         &shared.device,
         shared.target_format,
         RendererOptions::PREDICTABLE,
     );
-    WgpuTestRenderer::from_render_state(RenderState {
+    RenderState {
         renderer: Arc::new(RwLock::new(renderer)),
         ..shared.clone()
-    })
+    }
 }
 
 /// The device egui_kittest would open, on the adapter it would choose, with wgpu's debug

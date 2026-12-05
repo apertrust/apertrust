@@ -10,6 +10,8 @@ publish.workspace = true
 
 [dependencies]
 libm.workspace = true
+moxcms.workspace = true
+thiserror.workspace = true
 
 # The GPU test of the shared Slang modules runs their test kernels on the engine's GPU
 # context.

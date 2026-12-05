@@ -364,3 +364,19 @@ fn names_are_unique() {
     names.dedup();
     assert_eq!(names.len(), Icon::ALL.len());
 }
+
+/// The app converts each image to the display's profile as it is uploaded (decision 26), so
+/// an icon or a picture kept from before a new transform is made again.
+#[test]
+fn icons_and_pictures_are_made_again_for_a_new_display_transform() {
+    let ctx = egui::Context::default();
+    let source = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#FF0000"/></svg>"##;
+    let picture = Picture::new("test", source);
+    let icon = || texture(&ctx, Icon::ALL[0], 16, 16.0, STROKE).unwrap().id();
+    let (icon_made, picture_made) = (icon(), picture.texture(&ctx, 10).unwrap().id());
+    assert_eq!(icon(), icon_made);
+    assert_eq!(picture.texture(&ctx, 10).unwrap().id(), picture_made);
+    crate::set_display_generation(&ctx, 1);
+    assert_ne!(icon(), icon_made);
+    assert_ne!(picture.texture(&ctx, 10).unwrap().id(), picture_made);
+}

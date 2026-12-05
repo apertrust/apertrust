@@ -124,13 +124,22 @@ pub struct Textures {
     /// Each thumbnail's texture, by its cell's key and size, with the generation the
     /// thumbnail came at.
     textures: HashMap<(CellKey, u32), (u64, egui::TextureHandle)>,
+    /// The display transform's generation they were made at (decision 26).
+    display: u64,
 }
 
 impl Textures {
     /// Brings the textures in line with `folder`, once its generation has changed: a
     /// texture for each thumbnail that has come, and none for another folder's or for
-    /// photos alone no longer open.
+    /// photos alone no longer open. Each is made again once the display's transform
+    /// changes.
     pub fn sync(&mut self, ctx: &egui::Context, folder: &FolderState) {
+        let display = apertrust_ui::display_generation(ctx);
+        if self.display != display {
+            self.display = display;
+            self.textures.clear();
+            self.generation = None;
+        }
         if self.generation == Some(folder.generation()) {
             return;
         }
