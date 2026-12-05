@@ -61,6 +61,10 @@ tracing-subscriber = { workspace = true, optional = true }
 # The read past the system's cache, and macOS's sync where a share refuses `F_FULLFSYNC`.
 rustix = { workspace = true, optional = true }
 
+[target.'cfg(unix)'.dev-dependencies]
+# The `fs` module, which the tests build without its feature.
+rustix.workspace = true
+
 [dev-dependencies]
 # The generator's and the folders' tests, which build them without their features.
 directories.workspace = true
