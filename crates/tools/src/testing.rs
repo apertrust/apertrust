@@ -29,7 +29,7 @@ use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 use crate::definition::{
     AdjustDef, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Gesture, Group,
     GroupKind, LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row,
-    SettingRow, Slider, Space, Tab, ToolDefinition, Unit, View, slider_step,
+    SettingRow, Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
@@ -205,6 +205,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         controls: &["brightness", "grain", "size"],
         pickers: &[],
         follows: false,
+        typed: &[],
     }],
     views: &[View {
         id: "pair",
@@ -533,7 +534,8 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
 };
 
 /// Sample's definition with a look whose option writes grain alone and takes the follow
-/// writes (`PresetRow::follows`), as Crop's Aspect does.
+/// writes (`PresetRow::follows`), and which takes a grain typed as a number, refused as
+/// `number` (`PresetRow::typed`), as Crop's Aspect does both.
 static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
     preset_rows: &[PresetRow {
         id: "look",
@@ -541,6 +543,7 @@ static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
         controls: &["grain"],
         pickers: &[],
         follows: true,
+        typed: &["number"],
     }],
     ..DEFINITION
 };
@@ -606,6 +609,19 @@ impl ProcessingTool for Following {
         let mut values = Controls::new();
         values.set("grain", ControlValue::Number(grain));
         Some(values)
+    }
+
+    /// With [`Follow::Look`], a grain typed in its look as a number, from 0 to 100;
+    /// anything else refused as `number`.
+    fn typed(&self, preset: &str, text: &str, _: &ImageContext) -> Result<Controls, Typed> {
+        let grain = (self.0 == Follow::Look && preset == "look")
+            .then(|| text.trim().parse::<f32>().ok())
+            .flatten()
+            .filter(|grain| (0.0..=100.0).contains(grain))
+            .ok_or(Typed("number"))?;
+        let mut values = Controls::new();
+        values.set("grain", ControlValue::Number(grain));
+        Ok(values)
     }
 
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {

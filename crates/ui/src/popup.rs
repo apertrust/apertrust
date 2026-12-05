@@ -252,6 +252,12 @@ pub struct Request {
     /// The control that opened it, which the focus goes back to as it closes. None gives
     /// it back to what had the focus as it opened, which a press leaves with nothing.
     pub opener: Option<Id>,
+    /// A dropdown that takes typed text, as darktable's editable combobox
+    /// (`dt_bauhaus_combobox_set_editable`): every character typed but a space before any
+    /// is kept, shown on a line of its own over the options, which it still filters, and
+    /// Enter with text no single enabled option matches answers it ([`Answer::Typed`]).
+    /// Always drawn: AppKit's list has no field to type in.
+    pub typed: bool,
 }
 
 impl Request {
@@ -265,6 +271,7 @@ impl Request {
             entries,
             expanded: None,
             opener: None,
+            typed: false,
         }
     }
 
@@ -279,7 +286,14 @@ impl Request {
             entries: items.into_iter().map(Entry::Item).collect(),
             expanded: None,
             opener: None,
+            typed: false,
         }
+    }
+
+    /// A dropdown that takes typed text ([`Request::typed`]).
+    pub fn typed(mut self) -> Self {
+        self.typed = true;
+        self
     }
 
     /// A press anywhere in `control`, which holds the anchor, is not outside the popup.
@@ -354,6 +368,9 @@ pub enum Answer {
     Chosen(String),
     /// It closed with nothing chosen: Escape, Tab, a press outside it, or [`close`].
     Dismissed,
+    /// A dropdown that takes typed text ([`Request::typed`]) closed on Enter with this
+    /// text, which no single enabled option it lists matches, for the control to read.
+    Typed(String),
 }
 
 /// A popup service that shows some requests itself (decision 40): on the Mac the app's,

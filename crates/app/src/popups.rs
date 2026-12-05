@@ -52,6 +52,7 @@ impl Service for Native {
     /// accessible name of their own, which AppKit's menus have no place for.
     fn takes(&self, request: &Request) -> bool {
         matches!(request.kind, Kind::PullDown | Kind::Dropdown)
+            && !request.typed
             && !request.has_details()
             && !request.has_accessible_names()
     }
