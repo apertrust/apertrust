@@ -240,3 +240,49 @@ fn the_import_sheet_s_help_opens_its_page() {
     harness.run();
     assert!(harness.state().stand.urls().is_empty(), "nothing opens");
 }
+
+/// Settings open on `os` with Help's settings `help`, its window drawn as the host draws
+/// it, and the bench.
+fn in_settings(
+    os: OperatingSystem,
+    help: settings::Help,
+) -> (Harness<'static, Bench>, egui_kittest::Harness<'static>) {
+    let host = FakeHost::on(os);
+    let mut harness = helped_on(os, host.clone(), help);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().answer(Ask::Settings, &ctx);
+    harness.run();
+    let window = host.draw(os);
+    (harness, window)
+}
+
+/// Settings' footer starts with Help, which opens the Guide's page of the page shown,
+/// `settings/<page>`; on Windows, its address not yet agreed to, it is drawn disabled,
+/// saying why, and opens nothing.
+#[test]
+fn settings_help_opens_the_page_shown() {
+    let (mut harness, mut window) = in_settings(OperatingSystem::Nix, agreed());
+    window.get_by_role_and_label(Role::Button, "Help").click();
+    window.run();
+    harness.run();
+    assert_eq!(harness.state().stand.urls(), [page("settings/general")]);
+    window.get_by_label("Storage").click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Help").click();
+    window.run();
+    harness.run();
+    let urls = [page("settings/general"), page("settings/storage")];
+    assert_eq!(harness.state().stand.urls(), urls);
+
+    let (mut harness, mut window) =
+        in_settings(OperatingSystem::Windows, settings::Help::default());
+    let help = window.get_by_role_and_label(Role::Button, "Help");
+    assert!(help.accesskit_node().is_disabled());
+    let why = help.accesskit_node().description().unwrap_or_default();
+    assert!(why.contains("can’t be shown here yet"), "{why}");
+    help.click();
+    window.run();
+    harness.run();
+    assert!(harness.state().stand.urls().is_empty(), "nothing opens");
+}

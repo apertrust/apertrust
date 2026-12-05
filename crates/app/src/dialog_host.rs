@@ -357,6 +357,9 @@ pub enum Output {
     Storage(crate::storage::Asked),
     /// Settings' Restart now was pressed, for the app to run its `restart` action.
     Restart,
+    /// A dialog's footer's Help was pressed: the Apertrust Guide's page of this topic,
+    /// Settings' of the page it shows (decision 97).
+    Help(apertrust_tools::help::Topic),
     /// Where a modeless window, `dialog`, was left as it closed, for it to open there next
     /// time ([`Dialog::placed`]).
     Placed { dialog: KeptWindow, at: Position },

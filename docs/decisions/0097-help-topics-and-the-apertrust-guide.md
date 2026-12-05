@@ -22,7 +22,7 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 
 **Asking first.** The first time a person chooses Help, the app asks whether to open the Apertrust Guide online, naming the address. Open opens it and keeps that address in the setting `help.allowed`, which the app keeps by itself, so Help opens it at once from then on; a new `help.url` asks again. Declined, nothing opens and nothing is kept: the next Help asks again, so the question is also where the Guide's address is said (built). Where the platform shows no alert, Windows' until its task dialog is built, Help runs only where it would not ask, `help.allowed` being `help.url`, its items drawn disabled otherwise, saying why, as Discard History's are; it never opens without asking (built).
 
-**Where Help is** (built but for Settings, a dialog and the `help` action, planned):
+**Where Help is** (built but for a dialog and the `help` action, planned; Settings' button in its footer, which the Mac's window does not have):
 
 | Place | How | Topic |
 | --- | --- | --- |
@@ -90,6 +90,6 @@ The Viewer has no Help item of its own, and the Browser's is the browser bar's o
 
 - `apertrust-tools`: `Topic` and a tool's topic from its kind and id (built); `ToolDefinition::help` (planned).
 - `apertrust-ui`: `HelpButton` (built).
-- The app: the `help` module, `Guide`, `Intent::Help` and asking first; `Platform::open_url`; the action `guide` in the Help menu; the hidden settings `help.url` and `help.allowed`; the action `section-help`, Help in a tool's ⋯; their messages in every language (built). `Place`, `every_topic` and `--list-help-topics`, with the test holding every tool and place to a topic (built). Help in the browser bar's options, the Tools panel's ⋮, the Toolbar's right-click menu and the Import sheet (built). The action `help` for what has the focus; Help in Settings and the dialogs that need one (planned).
+- The app: the `help` module, `Guide`, `Intent::Help` and asking first; `Platform::open_url`; the action `guide` in the Help menu; the hidden settings `help.url` and `help.allowed`; the action `section-help`, Help in a tool's ⋯; their messages in every language (built). `Place`, `every_topic` and `--list-help-topics`, with the test holding every tool and place to a topic (built). Help in the browser bar's options, the Tools panel's ⋮, the Toolbar's right-click menu, the Import sheet and Settings' footer on Windows and Linux (built). The action `help` for what has the focus; Help in the dialogs that need one (planned).
 - The repository `apertrust/apertrust-guide`: Astro with Starlight, the topic redirects and the 404 page, the versioned build and its deployment to `guide.apertrust.org` on GitHub Pages (built); the CI against the app's topics, fixed heading ids, a stub page for every topic, then the content (planned).
 - gui.md's Help menu, ⋯, the browser bar's options, the Tools panel's ⋮ and the toolbar menu list the items; the roadmap lists the work.
