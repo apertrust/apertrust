@@ -48,7 +48,7 @@ pub use kernels::{DOWNSCALE, KERNELS, REGION, RESAMPLE};
 pub(crate) use kernels::{Kernels, compile, scratch_buffer, scratch_size};
 use kernels::{Resources, bind_group, uniform_block, workgroups};
 use plan::resolve;
-pub(crate) use plan::{AsRegion, from_source, geometries, input_profile, plan_as};
+pub(crate) use plan::{AsRegion, from_source, geometries, geometries_from, input_profile, plan_as};
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
     PlanError, PlannedOperation, Resample, WholeImage, Window, detail_instances, extent, plan,

@@ -186,7 +186,7 @@ pub enum PhotoModeCommand {
     Off,
     /// A tool's picker on for one reading of `region`, applied, then off.
     Once { mode: PhotoModeRef, region: Region, keys: PickKeys, settings: Vec<(&'static str, ControlValue)>, channel: Option<&'static str> },
-    /// Planned with #524: a gesture of the Adjust photo mode on (decision 124).
+    /// A gesture of the Adjust photo mode on (decision 124).
     Gesture { gesture: PhotoGesture, done: bool },
 }
 ```

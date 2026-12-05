@@ -1083,6 +1083,8 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
         id: "tilt",
         operation: "exposure",
         view: None,
+        gestures: &[],
+        secondary: &[],
     };
     assert_eq!(adjusting(&[tilt]), Ok(()));
     let named = |id| AdjustDef { id, ..tilt };

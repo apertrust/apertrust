@@ -46,6 +46,8 @@ use std::time::Instant;
 use apertrust_base::wire::Id;
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Kernel, PassHeader};
 use apertrust_tools::ControlValue;
+use apertrust_tools::on_photo::Mark;
+pub use apertrust_tools::on_photo::PhotoGesture;
 pub use apertrust_tools::pick::{PickKeys, Reading, Region, Shown, Stats};
 use serde::{Deserialize, Serialize};
 
@@ -106,10 +108,15 @@ pub enum PhotoModeRef {
 }
 
 /// The photo mode on, `Event::PhotoMode`'s (decision 124): a fact, `None` while none is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PhotoModeOn {
     pub mode: PhotoModeRef,
     pub kind: PhotoModeKind,
+    /// An Adjust photo mode's controls on the photo, its tool's marks
+    /// (`ProcessingTool::marks`) mapped forward through every geometry after its operation,
+    /// 0 to 1 across the photo as the viewport shows it; none while no photo is live, and
+    /// none for a picker, whose area a client draws from its reading.
+    pub marks: Vec<Mark>,
 }
 
 /// What a photo mode does (decision 124); the Mask kind comes with layers.
@@ -122,8 +129,9 @@ pub enum PhotoModeKind {
 }
 
 /// What a client asks of the photo mode on (decisions 79 and 124): view state, never a
-/// command on the edit. `On` and `Off` are every kind's; the rest are the pickers'. Points
-/// are in the photo's coordinates, each clamped to 0 to 1.
+/// command on the edit, though a pick and a gesture write it. `On` and `Off` are every
+/// kind's, `Gesture` the Adjust kind's; the rest are the pickers'. A picker's points are in
+/// the photo's coordinates, each clamped to 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PhotoModeCommand {
@@ -191,6 +199,14 @@ pub enum PhotoModeCommand {
     /// The photo mode on off, a picker's point and area kept for its next `On`; with none
     /// on, nothing.
     Off,
+    /// A gesture of the Adjust photo mode on, its points 0 to 1 across the photo as the
+    /// viewport shows it with the photo mode on: mapped to the photo mode's operation, its
+    /// tool's `ProcessingTool::gesture` says what it writes, which the session applies as
+    /// `SetControl`s of source You, a drag's steps one change its release, `done`,
+    /// completes, one history step, merging as any control's change does. Refused with no
+    /// photo mode on that takes it, before the photo is live, on a photo open for viewing
+    /// only and while `Hide` hides a tool.
+    Gesture { gesture: PhotoGesture, done: bool },
     /// A one-shot pick, as a picker cursor's click or drag sends it (decision 104): a
     /// tool's picker on for one reading of `region`, its pick applied, then off again. An
     /// area is read as sent; a point as darktable's click reads it, an area picker reading

@@ -726,7 +726,8 @@ impl Engine {
             | PhotoModeCommand::Once { .. }
             | PhotoModeCommand::Off
             | PhotoModeCommand::Settings { .. }
-            | PhotoModeCommand::Channel { .. } => unreachable!("handled above"),
+            | PhotoModeCommand::Channel { .. }
+            | PhotoModeCommand::Gesture { .. } => unreachable!("handled above, or by the turn"),
         };
         let after = (active.area, places.of_kind(active.area, &geometries));
         let mut effect = PickerEffect {
@@ -1764,7 +1765,7 @@ impl Engine {
     }
 
     /// Whether the photo is live (decision 77): open, its raw uploaded, no open under way.
-    fn live(&self) -> bool {
+    pub(super) fn live(&self) -> bool {
         self.opening.is_none() && (self.open.as_ref()).is_some_and(|open| open.raw.input.is_some())
     }
 

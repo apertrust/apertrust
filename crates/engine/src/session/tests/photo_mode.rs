@@ -36,12 +36,14 @@ const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
 const STRAIGHTENING: PhotoModeOn = PhotoModeOn {
     mode: STRAIGHTEN,
     kind: PhotoModeKind::Adjust,
+    marks: Vec::new(),
 };
 
 /// What `Event::PhotoMode` tells while the Colour picker's picker is on.
 const COLOUR_PICKING: PhotoModeOn = PhotoModeOn {
     mode: PhotoModeRef::ColourPicker,
     kind: PhotoModeKind::Pick,
+    marks: Vec::new(),
 };
 
 /// A photo rotated 2° in a session with `tools`, its largest area cropping it as the
@@ -95,7 +97,7 @@ fn told(events: &[Event]) -> Vec<Option<PhotoModeOn>> {
     events
         .iter()
         .filter_map(|e| match e {
-            Event::PhotoMode { on, .. } => Some(*on),
+            Event::PhotoMode { on, .. } => Some(on.clone()),
             _ => None,
         })
         .collect()

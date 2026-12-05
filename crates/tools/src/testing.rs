@@ -27,10 +27,11 @@ pub(crate) mod definition;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Group, GroupKind,
-    LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row, SettingRow, Slider,
-    Space, Tab, ToolDefinition, Unit, View, slider_step,
+    AdjustDef, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Gesture, Group,
+    GroupKind, LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row,
+    SettingRow, Slider, Space, Tab, ToolDefinition, Unit, View, slider_step,
 };
+use crate::on_photo::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
@@ -81,7 +82,12 @@ use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolVa
 ///   grain, with `command` fine, writing nothing for a reading that equals the tool's last,
 ///   as RGB levels' picks; and `show`, a point or an area read at exposure's input and
 ///   output, kept on as the tool changes, which writes nothing and shows the output's
-///   patch, as RGB curve's show colour.
+///   patch, as RGB curve's show colour;
+/// - `nudge`, an Adjust photo mode on the exposure operation, as Straighten is on rotate and
+///   perspective's (decision 124): a drag moves brightness by 4 EV across the operation's
+///   output, a step past its range writing nothing, and its secondary drag is no gesture
+///   of it; its one mark
+///   is the drag under way, a line from its press to the pointer.
 ///
 /// The look's row and brightness's are before every tab's, shown whichever is open. The
 /// Grain tab is a plain group holding grain, size and coarseness, then the spread and show
@@ -89,6 +95,9 @@ use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolVa
 /// group with method and bias, then the pair's coordinates, the sum's track over a soft
 /// range of 50 to 150 %, as darktable's sliders have one.
 pub struct Sample;
+
+/// Sample's Adjust photo mode.
+pub const NUDGE: &str = "nudge";
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
@@ -155,7 +164,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
-    adjust: &[],
+    adjust: &[AdjustDef {
+        id: NUDGE,
+        operation: "exposure",
+        view: None,
+        gestures: &[Gesture::Area],
+        secondary: &[],
+    }],
     followed: &[],
     controls: &[
         Control::number("brightness", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
@@ -298,6 +313,53 @@ impl ProcessingTool for Sample {
             }
         }
         settings
+    }
+
+    /// Its nudge's drag moves brightness by 4 EV across the operation's output, from where
+    /// it stood as the drag began, back at its press to that value; a step past its range
+    /// writes nothing, as a crop area too small does.
+    fn gesture(
+        &self,
+        mode: &str,
+        gesture: &OperationGesture,
+        _: Stage,
+        values: &Controls,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        let OperationGesture::Drag {
+            from,
+            to,
+            secondary: false,
+            ..
+        } = gesture
+        else {
+            return None;
+        };
+        let moved = values.number("brightness") + 4.0 * (to.output[0] - from.output[0]);
+        if mode != NUDGE || !(-3.0..=4.0).contains(&moved) {
+            return None;
+        }
+        let mut writes = Controls::new();
+        writes.set("brightness", ControlValue::Number(moved));
+        Some(writes)
+    }
+
+    /// Its nudge's drag under way, a line from its press to the pointer.
+    fn marks(
+        &self,
+        mode: &str,
+        _: Option<&Controls>,
+        under_way: Option<&OperationGesture>,
+        _: &ImageContext,
+    ) -> Vec<Mark> {
+        match (mode, under_way) {
+            (NUDGE, Some(OperationGesture::Drag { from, to, .. })) => vec![Mark {
+                shape: Shape::Line([from.output, to.output]),
+                style: Style::Normal,
+                grabs: false,
+            }],
+            _ => Vec::new(),
+        }
     }
 
     /// Coarseness acts only on coarse grain that is on (decision 30).

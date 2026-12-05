@@ -148,6 +148,8 @@ fn its_page_is_in_the_tool_s_own_order() {
             id: "straighten",
             operation: "ashift",
             view: Some(ashift::UNCROPPED),
+            gestures: &[],
+            secondary: &[],
         }]
     );
     assert!(matches!(

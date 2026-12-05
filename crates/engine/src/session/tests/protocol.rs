@@ -314,6 +314,14 @@ pub(super) fn every_command() -> Vec<Command> {
         }),
         Command::PhotoMode(PhotoModeCommand::Channel { channel: None }),
         Command::PhotoMode(PhotoModeCommand::Off),
+        Command::PhotoMode(PhotoModeCommand::Gesture {
+            gesture: PhotoGesture::Drag {
+                from: [0.25, 0.5],
+                to: [-0.125, 1.25],
+                secondary: true,
+            },
+            done: false,
+        }),
         Command::PhotoMode(PhotoModeCommand::Once {
             mode: tool_picker,
             region: Region::Point([0.5, 0.5]),
@@ -471,7 +479,7 @@ fn command_variant(command: &Command) -> Option<usize> {
     })
 }
 
-const PICKER_VARIANTS: usize = 9;
+const PICKER_VARIANTS: usize = 10;
 
 /// Each picker command's variant; a new one takes the next index and raises the count.
 fn picker_variant(command: &PhotoModeCommand) -> usize {
@@ -485,6 +493,7 @@ fn picker_variant(command: &PhotoModeCommand) -> usize {
         PhotoModeCommand::Channel { .. } => 6,
         PhotoModeCommand::Off => 7,
         PhotoModeCommand::Once { .. } => 8,
+        PhotoModeCommand::Gesture { .. } => 9,
     }
 }
 
@@ -861,6 +870,23 @@ fn every_event() -> Vec<Event> {
                     mode: "straighten",
                 },
                 kind: PhotoModeKind::Adjust,
+                marks: vec![
+                    on_photo::Mark {
+                        shape: on_photo::Shape::Outline(vec![
+                            [0.125, 0.25],
+                            [0.875, 0.25],
+                            [0.875, 0.75],
+                            [0.125, 0.75],
+                        ]),
+                        style: on_photo::Style::Crop,
+                        grabs: true,
+                    },
+                    on_photo::Mark {
+                        shape: on_photo::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
+                        style: on_photo::Style::Normal,
+                        grabs: false,
+                    },
+                ],
             }),
         },
         Event::PhotoMode {
@@ -868,6 +894,7 @@ fn every_event() -> Vec<Event> {
             on: Some(PhotoModeOn {
                 mode: PhotoModeRef::ColourPicker,
                 kind: PhotoModeKind::Pick,
+                marks: Vec::new(),
             }),
         },
         Event::PhotoMode {
@@ -1508,6 +1535,7 @@ fn every_event() -> Vec<Event> {
             SessionError::Hidden,
             SessionError::NotReady,
             SessionError::NotPick,
+            SessionError::NoGesture,
             SessionError::Pickers("mapping failed".to_owned()),
             SessionError::NotInCollection { photo: other() },
             SessionError::NoPreviousSelection,
@@ -1783,7 +1811,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 46;
+const SESSION_ERROR_VARIANTS: usize = 47;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -1834,6 +1862,7 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::UnknownField { .. } => 43,
         SessionError::FieldValue { .. } => 44,
         SessionError::NotPick => 45,
+        SessionError::NoGesture => 46,
     }
 }
 
@@ -2125,6 +2154,17 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (Command::PhotoMode(PhotoModeCommand::Off), Access::Person),
+        (
+            Command::PhotoMode(PhotoModeCommand::Gesture {
+                gesture: PhotoGesture::Drag {
+                    from: [0.25, 0.5],
+                    to: [0.75, 0.5],
+                    secondary: false,
+                },
+                done: true,
+            }),
+            Access::Person,
+        ),
         (
             Command::PhotoMode(PhotoModeCommand::Once {
                 mode: tool_picker,

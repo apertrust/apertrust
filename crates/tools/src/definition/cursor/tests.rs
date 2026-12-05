@@ -70,6 +70,8 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
             id: "tilt",
             operation: "exposure",
             view: None,
+            gestures: &[],
+            secondary: &[],
         }],
         ..page
     }

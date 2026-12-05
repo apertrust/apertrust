@@ -244,6 +244,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         id: "straighten",
         operation: ASHIFT,
         view: Some("uncropped"),
+        gestures: &[],
+        secondary: &[],
     }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[

@@ -46,6 +46,7 @@ pub mod check;
 mod definition;
 pub mod help;
 pub mod messages;
+pub mod on_photo;
 pub mod pick;
 pub mod processing;
 pub mod settings;
@@ -71,6 +72,7 @@ pub use definition::{
     Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Unit, View, Widget, Word,
     check_menus, check_section, check_toolbar, slider_step,
 };
+use on_photo::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 
@@ -454,6 +456,45 @@ pub trait ProcessingTool: Send + Sync {
         _keys: PickKeys,
     ) -> Option<Picked> {
         None
+    }
+
+    /// What the gesture `gesture` on the photo writes while the tool's Adjust photo mode
+    /// `mode` of [`ProcessingDefinition::adjust`] is on (decision 124): each control it sets
+    /// with its new value, which the session applies as `SetControl`s of source You, a
+    /// drag's steps one change its release completes, one history step, and the follow
+    /// writes after them. `gesture`'s points are at the photo mode's operation, its input
+    /// and output as the live frame plans them, whose sizes `stage` gives; `values` are every
+    /// control, the edit's over the defaults, as the drag began, so each step of a drag is
+    /// worked from the same start and the last one alone counts. Pure, as [`Self::bind`]
+    /// is, so the tool's tests drive it with points and no GPU. `None`, as provided, for a
+    /// gesture that writes nothing, as a step that would leave a crop area too small.
+    fn gesture(
+        &self,
+        _mode: &str,
+        _gesture: &OperationGesture,
+        _stage: Stage,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Controls> {
+        None
+    }
+
+    /// The tool's controls on the photo while its Adjust photo mode `mode` is on (decision
+    /// 124), in its operation's output, 0 to 1 across it, which the session maps forward
+    /// to the photo as the viewport shows it and sends with the photo mode: Rotate and
+    /// perspective's crop area, and the line Straighten draws. `values` are every control,
+    /// the edit's over the defaults, `None` while the tool is off, whose controls are then
+    /// on the photo only as a gesture under way draws them; `under_way` is the drag still
+    /// held, its points as [`Self::gesture`] reads them. Pure, as [`Self::bind`] is. None,
+    /// as provided.
+    fn marks(
+        &self,
+        _mode: &str,
+        _values: Option<&Controls>,
+        _under_way: Option<&OperationGesture>,
+        _image: &ImageContext,
+    ) -> Vec<on_photo::Mark> {
+        Vec::new()
     }
 
     /// Whether `picker` can start with the tool's settings as the client keeps them
