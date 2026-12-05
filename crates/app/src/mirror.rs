@@ -382,8 +382,9 @@ impl Mirror {
     /// The open photo's rating where the rating's actions can run on it (decision 110):
     /// open, the session having told it, and not for viewing only unless several photos are
     /// selected, when it decides which way a toggle goes and the batch skips and names it;
-    /// none else, and the rating's actions rest. They rest too while a selection command is
-    /// not yet told, Previous Selection among them, which may have made another photo
+    /// none else, and the rating's actions rest unless no photo is open and the folder's
+    /// photos are selected (`selection::rateable`). They rest too while a selection command
+    /// is not yet told, Previous Selection among them, which may have made another photo
     /// active, so a rating never reaches a photo it was not worked out for. The rating told
     /// with the changes sent since laid over it, as the session will have it once they land.
     pub fn rateable(&self) -> Option<Rating> {

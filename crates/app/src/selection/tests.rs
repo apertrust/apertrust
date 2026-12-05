@@ -1036,6 +1036,58 @@ fn an_export_of_several_takes_every_selected_photo_in_the_browser_s_order() {
     assert_eq!(exported_count(&f.m), 1);
 }
 
+/// With no photo open, the rating's actions act on the folder's selected photos, one
+/// among them, from the rating they share, a view-only photo, which the batch skips,
+/// never deciding which way a toggle goes (decision 110).
+#[test]
+fn with_none_open_the_rating_is_the_selection_s_less_its_view_only_photos() {
+    use apertrust_engine::session::Rating;
+    let mut f = Folder::new("a");
+    let folder = PathBuf::from("/photos");
+    f.m.folder.opening(folder.clone(), 100);
+    let name = "photos".to_owned();
+    f.m.apply(Event::Library(LibraryEvent::Opened {
+        open: 100,
+        name,
+        folder,
+        card: None,
+    }));
+    let red = Rating {
+        labels: 0b1,
+        ..Rating::default()
+    };
+    let newer = EditState::Unreadable("not an .apxmp".to_owned());
+    let photos = [
+        ("a", EditState::None, red),
+        ("b", EditState::None, red),
+        ("c", newer, Rating::default()),
+    ]
+    .map(|(name, edit, rating)| Photo {
+        name: format!("{name}.ARW"),
+        size: 1,
+        modified: None,
+        edit,
+        rating,
+        fields: Default::default(),
+    })
+    .to_vec();
+    f.m.apply(Event::Library(LibraryEvent::Listed {
+        open: 100,
+        photos,
+        done: true,
+    }));
+    f.m.closing();
+    f.told(&["a", "b", "c"], None);
+    assert_eq!(batched(&f.m), [at("a"), at("b"), at("c")]);
+    assert_eq!(rateable(&f.m), Some(red));
+    f.told(&["b"], None);
+    assert_eq!(batched(&f.m), [at("b")]);
+    assert_eq!(rateable(&f.m), Some(red));
+    // Only a view-only photo: nothing the batch would change.
+    f.told(&["c"], None);
+    assert_eq!(rateable(&f.m), None);
+}
+
 /// A batch on several photos marks each photo it changed edited as its change lands
 /// (decision 109), and its end is the app's to say, a reaction.
 #[test]

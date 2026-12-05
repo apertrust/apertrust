@@ -331,3 +331,68 @@ fn with_a_photo_open_an_action_on_the_batch_bar_acts_on_every_selected_photo() {
     };
     assert_eq!(sent(&mut harness), [rated]);
 }
+
+/// Selects `names` in Select mode with no photo open, as the session tells it.
+fn selecting_with_none_open(names: &[&str]) -> Harness<'static, Bench> {
+    let mut harness = selecting();
+    for name in names {
+        tap(&mut harness, name);
+    }
+    told(&mut harness, names, None);
+    assert_eq!(harness.state().mirror.photo.asked(), None, "nothing open");
+    sent(&mut harness);
+    harness
+}
+
+/// Chooses `item` in the batch bar's submenu `button`.
+fn choose(harness: &mut Harness<'_, Bench>, button: &str, item: &str) {
+    let bar = harness.get_by_role_and_label(Role::Toolbar, "Batch bar");
+    bar.get_by_role_and_label(Role::Button, button).click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, item)
+        .click();
+    harness.run();
+}
+
+/// With no photo open, Rating ▸ 3 stars on the batch bar rates every selected photo, one
+/// as well as several (#1118).
+#[test]
+fn with_no_photo_open_rating_on_the_batch_bar_rates_every_selected_photo() {
+    for names in [&["b.ARW"][..], &["b.ARW", "c.ARW"]] {
+        let mut harness = selecting_with_none_open(names);
+        choose(&mut harness, "Rating", "3 stars");
+        let rated = Command::Rate {
+            photos: names.iter().map(|name| photo(name)).collect(),
+            change: RatingChange::Stars(3),
+        };
+        assert_eq!(sent(&mut harness), [rated], "{names:?}");
+    }
+}
+
+/// With no photo open, a colour label on the batch bar turns on for every selected photo
+/// unless every one has it, as darktable's does on a list, and off where every one does.
+#[test]
+fn with_no_photo_open_a_label_turns_on_unless_every_selected_photo_has_it() {
+    let mut harness = selecting_with_none_open(&["b.ARW", "c.ARW"]);
+    let red = |harness: &Harness<'_, Bench>, name: &str| {
+        let rating = apertrust_engine::session::Rating {
+            labels: 0b1,
+            ..Default::default()
+        };
+        let photo = photo(name);
+        harness.state().queue(Event::Rated { photo, rating });
+    };
+    red(&harness, "b.ARW");
+    harness.run();
+    let label = |on| Command::Rate {
+        photos: ["b.ARW", "c.ARW"].map(photo).to_vec(),
+        change: RatingChange::Label { label: 0, on },
+    };
+    choose(&mut harness, "Colour Label", "Red label");
+    assert_eq!(sent(&mut harness), [label(true)]);
+    red(&harness, "c.ARW");
+    harness.run();
+    choose(&mut harness, "Colour Label", "Red label");
+    assert_eq!(sent(&mut harness), [label(false)]);
+}
