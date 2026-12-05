@@ -83,11 +83,12 @@
 //!   opens its dialog (`styles`); and Discard History…, which asks first, as Edit's does,
 //!   each available as [`options`] says;
 //! - the rocker at the end of a step's line of a tool that is not always on, switched or on
-//!   by default, under the pointer or with the focus, none at rest (decision 115): the
-//!   header rocker's second control, the same `Rocker`, On or Off as the tool renders, a
-//!   click, Space or Enter turning it on or off as the header's does ([`Pressed::Enable`],
-//!   `Command::Enable`), the tool's name struck through on its lines while it is off; none
-//!   on a step of an always-on tool, nor on one after the history's end.
+//!   by default, under the pointer or with the focus, its line's or its own, none at rest
+//!   (decision 115): the header rocker's second control, the same `Rocker`, On or Off as
+//!   the tool renders, a click, Space or Enter turning it on or off as the header's does
+//!   ([`Pressed::Enable`], `Command::Enable`), the tool's name struck through on its lines
+//!   while it is off; none on a step of an always-on tool, nor on one after the history's
+//!   end.
 //!
 
 use std::collections::HashSet;
@@ -1525,11 +1526,13 @@ fn line_row(
     if response.gained_focus() {
         response.scroll_to_me(None);
     }
-    // The rocker, under the pointer and with the focus, the line's or its own last frame; the
-    // pointer over it is still over the line. Drawn as the line passes the focus on with
-    // Tab, it takes it next.
+    // The rocker, under the pointer and with the focus, the line's or its own; the pointer
+    // over it is still over the line. Drawn as the line passes the focus on with Tab, it
+    // takes it, the window's Tab giving it after the frame: its widget's id is kept from the
+    // frame that drew it, so it stays drawn while it has the focus.
     let rocker_id = id.with("rocker");
-    let rocker_focused = ui.data(|d| d.get_temp::<bool>(rocker_id)).unwrap_or(false);
+    let rocker_widget = ui.data(|d| d.get_temp::<egui::Id>(rocker_id));
+    let rocker_focused = rocker_widget.is_some_and(|widget| ui.memory(|m| m.has_focus(widget)));
     let over = under_pointer(ui, rect, Some(id));
     let focused = focused || response.has_focus() || rocker_focused;
     // None on a step after the end, which does not apply.
@@ -1746,8 +1749,9 @@ fn line_row(
             .max_rect(area)
             .accessibility_parent(response.id);
         let clicked = rocker_button(&mut ui.new_child(builder), tool, on, editable);
-        let focused = clicked.has_focus();
-        ui.data_mut(|d| d.insert_temp(rocker_id, focused));
+        if rocker_widget != Some(clicked.id) {
+            ui.data_mut(|d| d.insert_temp(rocker_id, clicked.id));
+        }
         clicked
     });
     // A context click on the rocker, a right-click or a Control-click on the Mac, is the
@@ -1760,8 +1764,8 @@ fn line_row(
             let toggles = clicked.clicked() && editable && rocker_context.is_none();
             toggles.then_some(toggled(rocker))
         });
-    if rocker.is_none() && rocker_focused {
-        ui.data_mut(|d| d.remove::<bool>(rocker_id));
+    if rocker.is_none() && rocker_widget.is_some() {
+        ui.data_mut(|d| d.remove::<egui::Id>(rocker_id));
     }
     // A screen reader's Expand on a closed group, or Collapse on an open one.
     let disclosed = shown.open.is_some_and(|open| {
