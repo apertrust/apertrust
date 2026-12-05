@@ -716,7 +716,8 @@ fn try_again_sends_retry_job_and_its_row_takes_the_failed_one_s_place() {
         mirror.running(),
         Running {
             stoppable: 1,
-            waiting: 0
+            waiting: 0,
+            drafts: 0,
         }
     );
 }
@@ -1460,7 +1461,8 @@ fn quitting_counts_the_jobs_on_the_user_queues_that_have_not_ended() {
         mirror.running(),
         Running {
             stoppable: 2,
-            waiting: 1
+            waiting: 1,
+            drafts: 0,
         }
     );
     assert_eq!(mirror.stoppable(), [jobs[0], jobs[2]]);
@@ -1476,7 +1478,8 @@ fn an_export_sent_and_not_yet_added_is_waited_for_until_its_job_is() {
         mirror.running(),
         Running {
             stoppable: 0,
-            waiting: 1
+            waiting: 1,
+            drafts: 0,
         }
     );
     assert!(mirror.stoppable().is_empty());
@@ -1485,7 +1488,8 @@ fn an_export_sent_and_not_yet_added_is_waited_for_until_its_job_is() {
         mirror.running(),
         Running {
             stoppable: 1,
-            waiting: 0
+            waiting: 0,
+            drafts: 0,
         }
     );
 }
@@ -1503,7 +1507,8 @@ fn a_job_that_ended_no_longer_counts_and_one_asked_to_stop_waits_until_it_has() 
         mirror.running(),
         Running {
             stoppable: 0,
-            waiting: 1
+            waiting: 1,
+            drafts: 0,
         }
     );
     assert!(mirror.stoppable().is_empty());

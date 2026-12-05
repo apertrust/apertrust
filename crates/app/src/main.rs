@@ -1315,8 +1315,11 @@ impl App {
             // In the Browser's sort as an earlier action may have left it, which Next Photo
             // and Previous Photo read.
             self.mirror.folder.sort(self.shell.browser.sort);
-            // A field's draft goes to its photos before an action that leaves them.
-            if LEAVES_PHOTOS.contains(&id) || ActionId::OPEN_RECENT.contains(&id) {
+            // A field's draft goes to its photos before an action that leaves them, Quit's
+            // waited for as the edit is.
+            if matches!(id, ActionId::QUIT | ActionId::CLOSE_WINDOW) {
+                self.send_quit_drafts(ctx);
+            } else if LEAVES_PHOTOS.contains(&id) || ActionId::OPEN_RECENT.contains(&id) {
                 self.send_drafts(ctx);
             }
             // A pan or a zoom an earlier action made goes first, so a turn or another photo
@@ -2174,12 +2177,12 @@ impl App {
     }
 
     /// A close asked of the window sends the Metadata tool's drafts first, as Quit does
-    /// (decision 110), so their write holds it below. Then the main window's close button,
-    /// held while a job the user started runs or the edit is not on disk, for Quit to wait
-    /// or ask: returns whether it was.
+    /// (decision 110), so their write and their batches hold it below. Then the main
+    /// window's close button, held while a job the user started runs or the edit is not on
+    /// disk, for Quit to wait or ask: returns whether it was.
     fn hold_close_asked(&mut self, ctx: &egui::Context) -> bool {
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.send_drafts(ctx);
+            self.send_quit_drafts(ctx);
         }
         let edit = quit_edit(&self.mirror.saving);
         let holds = self.quit.holds_close(self.mirror.jobs.running(), edit);
@@ -2272,14 +2275,15 @@ impl App {
 
     /// The window's placement settled for Quit ([`settle`]), then Quit again: a dialog it
     /// closed has gone (`quit`), the person said yes to the quit alert, the jobs that were
-    /// left to finish have, the close held for them (`jobs_hold`), or the write it waited
-    /// for is confirmed or has failed.
+    /// left to finish have, the close held for them (`jobs_hold`), or what it waited for
+    /// without asking is over ([`alerts::Guard::waited`]).
     fn settle_and_quit(&mut self, quit: bool, jobs_hold: bool, ctx: &egui::Context) {
         let size = ctx.input(|i| i.viewport_rect().size()) * ctx.zoom_factor();
         let placed = self.start.keeps_placement(size);
         settle(quit, placed, &mut self.shell, &mut self.keeper, ctx);
-        let finished = self.quit.confirmed() && self.mirror.jobs.running().none();
-        let written = self.quit.waits_for_write() && !self.mirror.saving.writing();
+        let running = self.mirror.jobs.running();
+        let finished = self.quit.confirmed() && running.none();
+        let written = self.quit.waited(running, quit_edit(&self.mirror.saving));
         if quit || jobs_hold || std::mem::take(&mut self.quit_again) || finished || written {
             self.run_actions([ActionId::QUIT], ctx, &[]);
         }
