@@ -67,6 +67,10 @@ pub struct Results {
     /// room more, and at Fit before the detail itself.
     parked: Vec<Held>,
     parked_at: f64,
+    /// What the fitted pipeline last counted the detail at with nothing parked, every tool
+    /// on, and its scale (`Self::count_beside`): at least which it counts the detail while
+    /// results are parked at that scale (`Self::counted_beside`).
+    beside: Option<(f64, u64)>,
     /// The kernels the detail's pipeline and its rounds compiled, which each new one takes.
     kernels: Kernels,
     /// The tile search's outcomes, by what decides them ([`Tiles::plan`]): which budget the
@@ -165,13 +169,43 @@ impl Results {
         self.parked_at == scale
     }
 
-    /// The memory the parked results take that a detail at `scale` keeps: none at another
-    /// scale, which lets them go.
-    pub(crate) fn parked_bytes_at(&self, scale: f64) -> u64 {
-        if self.parked_at(scale) {
-            self.parked_bytes()
-        } else {
-            0
+    /// What the fitted pipeline counts the detail of the region plan `region`, as planned,
+    /// at beside it: its bytes, with the results parked at its scale or about to be, those
+    /// its plan no longer runs, and while there are any, at least what it counted with
+    /// nothing parked, with their tools on. So turning a tool with whole-image passes off
+    /// and on again leaves the fitted pipeline as it was, rendering nothing again from the
+    /// raw stage, and its round the room it needs (#1106).
+    pub(crate) fn counted_beside(&self, region: &Plan) -> u64 {
+        let planned = pipeline::detail_bytes(region);
+        let Pipe::Detail { scale, .. } = region.pipe else {
+            return planned;
+        };
+        if !self.parked_at(scale) {
+            return planned;
+        }
+        // Those whose operation runs again, its tool back on, are in `planned` already.
+        let runs = pipeline::runs(&region.operations, 0);
+        let leaving = (self.held.iter()).filter(|held| held.parks());
+        let parking = (self.parked.iter())
+            .chain(leaving)
+            .filter(|held| !runs.contains(&held.id))
+            .map(Held::bytes);
+        let (count, parked) = parking.fold((0, 0), |(n, sum), bytes| (n + 1, sum + bytes));
+        if count == 0 {
+            return planned;
+        }
+        let on = (self.beside)
+            .filter(|&(at, _)| at == scale)
+            .map_or(0, |(_, on)| on);
+        (planned + parked).max(on)
+    }
+
+    /// Keeps `counted`, what the fitted pipeline counted the detail at `scale` at, where
+    /// the last plan left nothing parked: the bytes of the detail's plan over the untiled
+    /// fitted plan's source, never the raw stage's output a tiled one leaves it.
+    pub(crate) fn count_beside(&mut self, scale: f64, counted: u64) {
+        if self.parked.is_empty() {
+            self.beside = Some((scale, counted));
         }
     }
 
@@ -184,10 +218,7 @@ impl Results {
     /// The memory the parked results' buffers take, which the detail holds beside its plan's:
     /// each made at its size, as a round makes them.
     pub(crate) fn parked_bytes(&self) -> u64 {
-        (self.parked.iter())
-            .flat_map(|held| held.sizes.iter().flatten())
-            .map(|&size| scratch_size(size))
-            .sum()
+        self.parked.iter().map(Held::bytes).sum()
     }
 
     /// Lets the parked results go where a round's tile takes the room they hold
@@ -212,8 +243,7 @@ impl Results {
         for entry in held.into_iter().chain(std::mem::take(&mut self.parked)) {
             if runs.contains(&entry.id) {
                 self.held.push(entry);
-            } else if same && entry.key.is_some() && !entry.borrowed && !entry.lent.contains(&true)
-            {
+            } else if same && entry.parks() {
                 self.parked.push(entry);
             }
         }
@@ -533,6 +563,19 @@ fn log_tile(id: &str, (tile, count): (usize, usize), rendered: &Timings, chunks:
 }
 
 impl Held {
+    /// Whether it is parked where its operation leaves the plan: its round has run, with
+    /// buffers of its own, none borrowed or lent by the fitted pipeline.
+    fn parks(&self) -> bool {
+        self.key.is_some() && !self.borrowed && !self.lent.contains(&true)
+    }
+
+    /// The memory its buffers take, each made at its size, as a round makes them.
+    fn bytes(&self) -> u64 {
+        (self.sizes.iter().flatten())
+            .map(|&size| scratch_size(size))
+            .sum()
+    }
+
     /// The fitted pipeline's result for `run`, its full-resolution part's, keyed `part`:
     /// of its scratch `buffers`, those `sizes` asks.
     fn borrowed(
@@ -861,6 +904,48 @@ mod tests {
     use apertrust_plugin::{ImageContext, ImageDesc, Operation};
 
     use super::*;
+
+    /// The detail counted beside the fitted pipeline as its tool comes back on: its plan's
+    /// bytes, the result parked for it counted once, in the plan, as with nothing parked
+    /// (#1106). The Colour equalizer's on a 16 MP photo, its result parked, 2 GiB.
+    #[test]
+    fn a_result_parked_for_a_tool_back_on_is_counted_once() {
+        let (width, height) = (4928, 3264);
+        let image = ImageContext::full(width, height);
+        let source = ImageDesc::rgba(width, height);
+        let params = ColorEqual
+            .schema()
+            .resolve(&colorequal::values(&Settings::default()));
+        let after = [Instance {
+            operation: &ColorEqual,
+            params: params.expect("darktable's defaults"),
+        }];
+        let limits = Limits {
+            budget: 8 << 30,
+            ..Limits::NONE
+        };
+        let region = Pipe::Detail {
+            region: [0, 0, 1984, 1856],
+            scale: 1.0,
+        };
+        let region = pipeline::plan(&after, &image, source, region, &limits).expect("a plan");
+        let results = Results {
+            parked: vec![Held {
+                id: pipeline::runs(&region.operations, 0)[0],
+                key: Some(1),
+                sizes: vec![Some(2 << 30)],
+                buffers: vec![None],
+                borrowed: false,
+                lent: vec![false],
+            }],
+            parked_at: 1.0,
+            ..Results::default()
+        };
+        assert_eq!(
+            results.counted_beside(&region),
+            pipeline::detail_bytes(&region)
+        );
+    }
 
     /// A round planned with a result parked beside it: where its tiles fit beside the parked
     /// result, it keeps it; where the ceiling leaves no room beside it, the tiles are planned

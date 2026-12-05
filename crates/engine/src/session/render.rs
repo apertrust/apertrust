@@ -468,16 +468,24 @@ impl Engine {
             Ok(Some((region, scale, planned)))
         };
         let mut detail = plan_detail(&plan);
+        // What the fitted pipeline counts the detail at with nothing parked: its plan over
+        // the untiled plan's source, before a tiled one takes the raw stage's output.
+        let counted = match &detail {
+            Ok(Some((_, _, planned))) => Some(pipeline::detail_bytes(planned)),
+            _ => None,
+        };
         // One budget for both pipelines (decision 99): where the detail takes them past it,
         // the fitted pipeline gives up demosaic's full-resolution image first, its plan
         // tiled within the budget less the detail and its other buffers, and the detail
         // starts from the raw stage's output it keeps; what passes the budget still is
         // logged.
-        if let Ok(Some((_, scale, planned))) = &detail {
-            // With the results its detail keeps parked at that scale, the tools turned off.
-            let parked =
-                (open.viewport.detail.as_ref()).map_or(0, |d| d.results.parked_bytes_at(*scale));
-            let own = pipeline::detail_bytes(planned) + parked;
+        if let Ok(Some((_, _, planned))) = &detail {
+            // With the results its detail keeps parked, the tools turned off, at least as it
+            // was counted with them on.
+            let own = (open.viewport.detail.as_ref()).map_or_else(
+                || pipeline::detail_bytes(planned),
+                |d| d.results.counted_beside(planned),
+            );
             let beside = pipeline::fitted_beside(&plan, own, &limits);
             let tiled = beside.and_then(|within| {
                 pipeline::plan(instances, image, open.raw.sensor, pipe, &within).ok()
@@ -658,6 +666,9 @@ impl Engine {
                     break 'detail;
                 }
             };
+            if let Some(counted) = counted {
+                results.count_beside(scale, counted);
+            }
             // During a gesture, a change that would rerun a whole-image round leaves the
             // detail as it is, pending, and the frame is the fitted one, as at Fit (decision
             // 99): the drag runs no round, and the detail, its rounds run, follows the
