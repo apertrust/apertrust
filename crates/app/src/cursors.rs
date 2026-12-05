@@ -981,6 +981,7 @@ fn group_name(group: CursorGroup) -> &'static str {
         CursorGroup::Select => "select",
         CursorGroup::Pan => "pan",
         CursorGroup::Pick => "pick",
+        CursorGroup::Geometry => "geometry",
         CursorGroup::Mask => "mask",
         CursorGroup::Retouch => "retouch",
         CursorGroup::Annotate => "annotate",

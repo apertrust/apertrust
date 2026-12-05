@@ -342,8 +342,9 @@ pub enum End {
     /// slider's end alone, its id snake_case and unique among the tool's warnings, its
     /// message `tool-<tool>-warning-<id>` ([`crate::messages::warning`]).
     Warning(&'static str),
-    /// A cursor of the tool's, its button choosing it, lit while it is chosen (decisions 104
-    /// and 107), as Rotate and perspective's Straighten: on a slider's end or a line's.
+    /// One of the tool's Adjust photo modes, its button turning it on and off, lit while it
+    /// is on (decisions 107 and 124), as Rotate and perspective's Straighten, on a slider's
+    /// end. One on a line is still drawn as coming later (#526).
     Mode(ModeEnd),
     /// A result the tool's operation computes from the photo, which the tool writes as one
     /// change (decision 107), as Rotate and perspective's Auto: on a line's end. An action
@@ -352,14 +353,14 @@ pub enum End {
     Compute(ComputeEnd),
 }
 
-/// An [`End::Mode`]: the cursor it chooses, by its id, its words a cursor's
+/// An [`End::Mode`]: the Adjust photo mode it turns on, by its id, its words its cursor's
 /// (`tool-<tool>-cursor-<id>` and `-how`, [`crate::messages::cursor`]), and its icon.
-/// Until the tool's cursors of this kind are built it is unported: drawn disabled, saying
-/// it comes in a later version, and [`ProcessingDefinition::check`] refuses one that is
-/// not.
+/// Until the tool declares that photo mode ([`ProcessingDefinition::adjust`]) it is
+/// unported: drawn disabled, saying it comes in a later version, and
+/// [`ProcessingDefinition::check`] refuses one that is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModeEnd {
-    /// snake_case, unique among the tool's modes and cursors.
+    /// snake_case, unique among the tool's modes, and no cursor's but its photo mode's own.
     pub id: &'static str,
     pub icon: ButtonIcon,
     pub unported: bool,
