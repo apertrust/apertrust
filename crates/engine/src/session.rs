@@ -161,7 +161,7 @@ pub use apertrust_plugin::Value;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 use apertrust_tools::check;
 pub use apertrust_tools::{
-    ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat,
+    ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat, on_photo,
 };
 use apertrust_tools::{Controls, Moment, ProcessingTool};
 
@@ -182,8 +182,8 @@ use crate::jobs::{self, Background, Queue, Tasks};
 pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
-    FrameReading, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, PickKeys,
-    PickerReading, Region, Shown, Stats, ToolReading,
+    FrameReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef,
+    PickKeys, PickerReading, Region, Shown, Stats, ToolReading,
 };
 #[cfg(test)]
 use crate::pipeline;
@@ -1326,6 +1326,16 @@ impl Engine {
                     turn.values |= changed;
                     turn.render |= changed;
                 }),
+                // A gesture writes the edit through its tool, as a change on it: an earlier
+                // batch still to reach the active photo applied to it first, and the values
+                // reported, failed or not.
+                Command::PhotoMode(PhotoModeCommand::Gesture { gesture, done }) => {
+                    turn.values = true;
+                    let caught = self.catch_up(None, &mut events);
+                    turn.merge(caught);
+                    let applied = self.photo_mode_gesture(gesture, done, at);
+                    applied.map(|effect| turn.merge(effect))
+                }
                 Command::PhotoMode(command) => {
                     self.photo_mode(command, &mut events).map(|effect| {
                         turn.merge_picker(&effect);
@@ -1666,6 +1676,7 @@ impl Engine {
     /// turn changed told, and what the turn's commands asked of it dropped.
     fn leave_photo(&mut self, turn: &mut Turn, events: &mut Vec<Event>) {
         self.picker_off(events);
+        self.forget_drag();
         self.pickers.forget_photo();
         events.extend(self.rated_closing(&turn.rating));
         turn.photo_changed();

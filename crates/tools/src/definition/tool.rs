@@ -20,8 +20,8 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, Computed, Control, ControlKind, End, MenuItem, PickerKind, PresetRow, Range,
-    ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
+    ActionEnd, Computed, Control, ControlKind, End, Gesture, MenuItem, PickerKind, PresetRow,
+    Range, ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
 };
 #[cfg(doc)]
 use super::{MOST_ON_TOOLBAR, Place, Section};
@@ -289,6 +289,15 @@ pub struct AdjustDef {
     /// What the viewport shows while it is on: a word its operation's manifest lists in
     /// `photo_mode_views`, which the engine's tests hold it to, or none.
     pub view: Option<&'static str>,
+    /// The gestures a press on the photo makes while it is on, which a client sends as
+    /// `PhotoModeCommand::Gesture` and the session takes ([`Self::takes`]): [`Gesture::Area`]
+    /// or [`Gesture::Shape`] for a drag. None for one that takes no press.
+    pub gestures: &'static [Gesture],
+    /// The gestures a secondary press makes while it is on, the right press, Control and
+    /// the press on the Mac or a long press on touch, which the photo's menu then leaves
+    /// to it: Straighten's line, a [`Gesture::Shape`]. None for one that takes no
+    /// secondary press, where it opens the photo's menu.
+    pub secondary: &'static [Gesture],
 }
 
 /// One of the tool's photo modes, of either kind it declares (decision 124;

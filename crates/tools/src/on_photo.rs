@@ -1,0 +1,134 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! An Adjust photo mode's gestures and marks (decision 124; `docs/cursors.md`, Photo
+//! modes): a press on the photo a client sends to the photo mode on, where its tool reads
+//! it, and the tool's controls on the photo, which a client draws. The engine's session
+//! maps the points between the photo as the viewport shows it and the photo mode's
+//! operation, and calls the tool's pure [`crate::ProcessingTool::gesture`] and
+//! [`crate::ProcessingTool::marks`]; plain data, so they move into the protocol unchanged.
+
+use serde::{Deserialize, Serialize};
+
+use crate::definition::{AdjustDef, Gesture};
+
+/// A gesture on the photo for the Adjust photo mode on, as a client sends it: its points 0
+/// to 1 across the photo as the viewport shows it with the photo mode on, uncropped while
+/// Straighten is, at every zoom, (0, 0) its top left; outside 0 to 1 over the Viewer around
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "data")]
+pub enum PhotoGesture {
+    /// A drag from the press, `from`, to the pointer now, `to`: each step of it while held,
+    /// and its release. `secondary` for the secondary press: the right press, Control and
+    /// the press on the Mac, a long press on touch.
+    Drag {
+        #[serde(deserialize_with = "apertrust_base::wire::finite")]
+        from: [f32; 2],
+        #[serde(deserialize_with = "apertrust_base::wire::finite")]
+        to: [f32; 2],
+        secondary: bool,
+    },
+}
+
+impl AdjustDef {
+    /// Whether it takes `gesture`, as its declaration lists the gestures of each press: a
+    /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`].
+    pub fn takes(&self, gesture: &PhotoGesture) -> bool {
+        let PhotoGesture::Drag { secondary, .. } = gesture;
+        let listed = if *secondary {
+            self.secondary
+        } else {
+            self.gestures
+        };
+        (listed.iter()).any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+    }
+}
+
+/// A point of a gesture at the photo mode's operation, as the live frame plans it: 0 to 1
+/// across its input and across its output, each at full resolution, mapped back from the
+/// photo through every geometry after the operation and then through its own. A point no
+/// geometry has a place for stays where the one before left it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct At {
+    pub input: [f32; 2],
+    pub output: [f32; 2],
+}
+
+/// A gesture as its tool reads it ([`crate::ProcessingTool::gesture`]): a [`PhotoGesture`]
+/// with its points at the photo mode's operation, its press mapped once as it began, so
+/// a step that changes the geometry leaves it where it was pressed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum OperationGesture {
+    /// A drag from the press to the pointer now, `secondary` for the secondary press,
+    /// `done` for its release. `from` is the press measured in the operation as it is now,
+    /// at the same distance in pixels from its centre as it was pressed; `pressed` the
+    /// press as it was mapped then, which the values as the drag began describe, for what
+    /// a tool decides once for the whole drag, as whether it moves a crop area.
+    Drag {
+        from: At,
+        pressed: At,
+        to: At,
+        secondary: bool,
+        done: bool,
+    },
+}
+
+/// The photo mode's operation's input and output at full resolution, in pixels, as the
+/// live frame plans them: what a tool measures a gesture's angles and lengths in, the
+/// points of [`At`] being shares of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stage {
+    pub input: [u32; 2],
+    pub output: [u32; 2],
+}
+
+/// One of a tool's controls on the photo, as its [`crate::ProcessingTool::marks`] gives
+/// it, 0 to 1 across its operation's output, and as the session sends it, mapped forward
+/// through every geometry after the operation, 0 to 1 across the photo as the viewport
+/// shows it with the photo mode on. A client draws every photo mode's marks with the
+/// on-photo overlay, running no tool code (`docs/gui.md`, On-photo overlays).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub shape: Shape,
+    pub style: Style,
+    /// Whether a press on it grabs it: the move pointer over it.
+    pub grabs: bool,
+}
+
+/// What a mark draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "data")]
+pub enum Shape {
+    /// A straight line from one end to the other, with a circle at each, as Straighten's
+    /// line while it is drawn.
+    Line([[f32; 2]; 2]),
+    /// A closed outline through its corners in order, as a crop area's.
+    Outline(Vec<[f32; 2]>),
+}
+
+/// How a mark is drawn: the overlay's closed list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Style {
+    /// The overlay's line, at its normal weight.
+    Normal,
+    /// A crop area: its outline the overlay's line, the photo outside it darkened, as
+    /// darktable's `gui_post_expose` draws rotate and perspective's (`ashift.c:4130-4198`).
+    Crop,
+}
+
+#[cfg(test)]
+mod tests;

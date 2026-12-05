@@ -426,7 +426,9 @@ pub enum Command {
     /// without a photo, on one open for viewing only too; it stays on across photos and
     /// through every change of the edit, its view given to the live frame's plans alone,
     /// the frame rendered again where its operation is in the shown edit; a picker's
-    /// commands for it are refused ([`SessionError::NotPick`]).
+    /// commands for it are refused ([`SessionError::NotPick`]). Its gestures write the
+    /// edit through its tool, a drag one history step ([`PhotoModeCommand::Gesture`]),
+    /// and its marks, its tool's controls on the photo, ride in the fact.
     ///
     /// The active colour picker (decision 79; `docs/pickers.md`): turned on, its point or
     /// area moved, switched between them, reset or turned off, a tool's or the Colour
@@ -720,7 +722,8 @@ impl Command {
                 | PhotoModeCommand::Reset
                 | PhotoModeCommand::Settings { .. }
                 | PhotoModeCommand::Channel { .. }
-                | PhotoModeCommand::Off => Access::Person,
+                | PhotoModeCommand::Off
+                | PhotoModeCommand::Gesture { .. } => Access::Person,
                 PhotoModeCommand::Once { .. } => Access::EditOpenPhoto,
             },
             // It can stop, or run again, an export, a folder's open or a cache's Clear.
@@ -1512,6 +1515,11 @@ pub enum SessionError {
     /// one-shot pick's ([`PhotoModeCommand::Once`]), which takes no moves.
     #[error("no colour picker is on")]
     NoPicker,
+    /// A [`PhotoModeCommand::Gesture`] with no photo mode on that takes it: none on, a
+    /// picker, or an Adjust photo mode whose declaration lists no such gesture
+    /// (`AdjustDef::takes`, decision 124).
+    #[error("no photo mode on takes that gesture")]
+    NoGesture,
     /// A tool's picker that takes one kind, `takes`, was asked for the other (decision
     /// 105): a [`PhotoModeCommand::Switch`], a [`PhotoModeCommand::Point`] for an area
     /// picker or a [`PhotoModeCommand::Area`] for a point picker. The picker stays at its

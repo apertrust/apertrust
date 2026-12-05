@@ -1128,7 +1128,17 @@ pub(crate) fn geometries(
     instances: &[Instance],
     image: &ImageContext,
 ) -> Result<Vec<Map>, PlanError> {
-    let mut extent = [image.width, image.height];
+    geometries_from(instances, image, [image.width, image.height])
+}
+
+/// [`geometries`] of `instances` starting from an image of `extent` at full resolution, a
+/// stage after the developed image: those after a photo mode's operation, from its output
+/// (decision 124).
+pub(crate) fn geometries_from(
+    instances: &[Instance],
+    image: &ImageContext,
+    mut extent: [u32; 2],
+) -> Result<Vec<Map>, PlanError> {
     let mut maps = Vec::new();
     for instance in instances {
         if instance.operation.manifest().slot.stage == Stage::Raw {

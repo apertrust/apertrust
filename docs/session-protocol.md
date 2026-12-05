@@ -102,7 +102,7 @@ The app sends commands from its frame and drains in `App::logic`, its `wake` `eg
 | `PhotoMode(Settings { tool, settings })` | The settings `tool`'s pickers read, kept, and the tool's latest reading measured, darktable's `picked_color`, applied again as a completed change where its picker reads one of them; refused for a setting none reads, `UnknownSetting`, and a pick refused turns the tool's picker off; settings that leave the tool's picker on not ready turn it off, applying nothing (`NotReady`'s rule, decision 88) | no | `Person` |
 | `PhotoMode(Channel { channel })` | The channel tab the active picker's tool shows, kept for its next pick, applying nothing; with no picker on, nothing | no | `Person` |
 | `PhotoMode(Off)` | The photo mode on off, `Event::PhotoMode` with none; a picker's also `Event::Picker` with no reading, through this command, its places kept for its next `On`, a pick's change under way completed; an Adjust photo mode's view leaving the plans, the frame rendered again where it changed; with none on, nothing. The session also turns a picker off as another photo opens or the photo closes, and a tool's as a command on the edit changes its tool, unless it is darktable's keep-active; an Adjust photo mode only `Off` and another `On` end (decision 124) | no | `Person` |
-| `PhotoMode(Gesture { gesture, done })` | Planned with Straighten (#524): a gesture of the Adjust photo mode on, `PhotoGesture::Drag { from, to, secondary }` first, its points 0 to 1 across the photo as the viewport shows it with the photo mode on; the session maps them to the photo mode's operation and applies what the tool's pure `ProcessingTool::gesture` writes, a drag's `done: false` steps one change its release completes, one step; refused with no photo mode on that takes it, `NoGesture`, and as a picker's moves are, `NotLive`, `ViewOnly` and `Hidden` (decision 124) | no, though it writes the edit | `Person` |
+| `PhotoMode(Gesture { gesture, done })` | A gesture of the Adjust photo mode on, `PhotoGesture::Drag { from, to, secondary }` first, its points 0 to 1 across the photo as the viewport shows it with the photo mode on; the session maps them to the photo mode's operation's input and output, a drag's press once as it begins, and applies what the tool's pure `ProcessingTool::gesture` writes, worked from the tool's values as the drag began, a drag's `done: false` steps one change its release completes, one step of source You, merging with the change before it as any control's change does; refused with no photo mode on that takes it, `NoGesture`, and as a picker's moves are, `NotLive`, `ViewOnly` and `Hidden` (decision 124) | no, though it writes the edit | `Person` |
 | `PhotoMode(Once { mode, region, keys, settings, channel })` | A one-shot pick, for scripts, the MCP and assistants (decisions 79 and 104; the app sends it from nowhere, its picker cursors sending `On`): the tool's picker on for one reading of `region`, in the photo's coordinates, an area read as sent and a point as darktable's click reads it, an area picker reading the area a press there starts; its pick applied and the picker off again, its tool's turning on and the pick's writes one completed change of source Auto and one step, which never merges, or none where neither changes anything; the picker's own point and area untouched; a picker on turned off first and an Adjust photo mode on left on, the pick never on itself nor told in `Event::PhotoMode`; answered by `Saved` as `On` is; refused with `On`'s reasons, the Colour picker's picker as `UnknownPhotoMode` and an Adjust photo mode as `NotPick` ([pickers.md](pickers.md#a-one-shot-pick)) | no, though it writes the edit | `EditOpenPhoto` |
 | `CancelJob { job }` | Cancels a job with a progress; refused for one that cannot be cancelled (decision 57) | no | `Organise` |
 | `RetryJob { job }` | Runs what a failed job offered to try again, once, as if sent now, its `Added` naming this command and the job it `retries`; refused for one with no retry kept, `NotRetryable` (decision 72) | no | `Organise` |
@@ -156,14 +156,24 @@ pub enum PhotoModeRef {
 pub struct PhotoModeOn {
     pub mode: PhotoModeRef,
     pub kind: PhotoModeKind, // Pick, Adjust; Mask planned with layers
-    // Planned with #524: marks: Vec<Mark>, its controls on the photo, 0 to 1 across the photo as the viewport shows it.
+    /// An Adjust photo mode's controls on the photo, 0 to 1 across the photo as the viewport
+    /// shows it; none for a picker.
+    pub marks: Vec<Mark>,
+}
+
+/// One control on the photo: its shape, drawn as which kind of mark, and whether a drag
+/// pressed on it takes hold of it.
+pub struct Mark {
+    pub shape: Shape, // Line([[f32; 2]; 2]) or Outline(Vec<[f32; 2]>)
+    pub style: Style, // Normal, or Crop: the area outside it shaded
+    pub grabs: bool,
 }
 ```
 
-- **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; planned with #524, `Gesture` for the Adjust kind and later the Mask kind.
-- **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and, with #524, as its marks change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
+- **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; `Gesture` for the Adjust kind, and later the Mask kind.
+- **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
 - **What ends one,** by kind: every kind `Off` and another `On`; a picker also as another photo opens or its tool changes by anything but its picks; an Adjust photo mode nothing else, kept across photos and with no photo open; a mask's, planned, as another photo opens or its layer is removed.
-- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, and the fact with no marks. Planned with #524: `Gesture`, the marks, and the app following the fact for every kind.
+- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, and the fact with its marks. Planned with #524: the app following the fact for every kind, drawing the marks and sending the gestures.
 
 ### The selection
 

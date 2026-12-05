@@ -22,6 +22,7 @@ use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
 
 use super::*;
+use on_photo::{Mark, Shape, Style};
 
 static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
 static BOTH: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Exposure];
@@ -36,12 +37,14 @@ const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
 const STRAIGHTENING: PhotoModeOn = PhotoModeOn {
     mode: STRAIGHTEN,
     kind: PhotoModeKind::Adjust,
+    marks: Vec::new(),
 };
 
 /// What `Event::PhotoMode` tells while the Colour picker's picker is on.
 const COLOUR_PICKING: PhotoModeOn = PhotoModeOn {
     mode: PhotoModeRef::ColourPicker,
     kind: PhotoModeKind::Pick,
+    marks: Vec::new(),
 };
 
 /// A photo rotated 2° in a session with `tools`, its largest area cropping it as the
@@ -90,15 +93,25 @@ fn off() -> Command {
     photo_mode(PhotoModeCommand::Off)
 }
 
-/// What each `Event::PhotoMode` in `events` tells, in order.
+/// What each `Event::PhotoMode` in `events` tells, in order, its marks apart, which
+/// `photo_gestures.rs` holds.
 fn told(events: &[Event]) -> Vec<Option<PhotoModeOn>> {
     events
         .iter()
         .filter_map(|e| match e {
-            Event::PhotoMode { on, .. } => Some(*on),
+            Event::PhotoMode { on, .. } => Some(on.clone().map(|on| PhotoModeOn {
+                marks: Vec::new(),
+                ..on
+            })),
             _ => None,
         })
         .collect()
+}
+
+/// Whether Straighten stays on through `events`: each `Event::PhotoMode` in them, told as
+/// its marks change, tells it on.
+fn kept(events: &[Event]) -> bool {
+    told(events).iter().all(|on| *on == Some(STRAIGHTENING))
 }
 
 /// With its margins cropping, Straighten on gives the uncropped extent and frame, as
@@ -114,6 +127,28 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
     let events = driven.run([on(STRAIGHTEN, false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(told(&events), [Some(STRAIGHTENING)]);
+    // Its marks the crop area, inside the uncropped photo, which no press grabs in Largest
+    // area.
+    let crop = (events.iter()).find_map(|e| match e {
+        Event::PhotoMode { on: Some(on), .. } => Some(on.marks.clone()),
+        _ => None,
+    });
+    let Some(
+        [
+            Mark {
+                shape: Shape::Outline(corners),
+                style: Style::Crop,
+                grabs: false,
+            },
+        ],
+    ) = crop.as_deref()
+    else {
+        panic!("{crop:?}");
+    };
+    assert!(
+        (corners.iter().flatten()).all(|v| *v > 0.0 && *v < 1.0),
+        "{corners:?}"
+    );
     let uncropped = values(&events).extent;
     assert!(
         uncropped[0] > cropped[0] && uncropped[1] > cropped[1],
@@ -135,12 +170,12 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
     assert_eq!(values(&events).extent, cropped);
     assert_eq!(frame(&driven.gpu, &events), cropped_frame);
 
-    // Kept across photos: the next open is uncropped, and nothing is told of it.
+    // Kept across photos: the next open is uncropped, and only its marks are told.
     driven.run([on(STRAIGHTEN, false)]);
     let mut events = driven.open(&path);
     events.extend(driven.settle());
     assert_eq!(values(&events).extent, uncropped);
-    assert_eq!(told(&events), []);
+    assert!(kept(&events), "{events:?}");
     remove(&path);
 }
 
@@ -278,7 +313,7 @@ fn straighten_stays_on_across_photos_and_changes_to_the_edit() {
         },
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(told(&events), []);
+    assert!(kept(&events), "{events:?}");
     let events = driven.run([Command::Enable {
         tool: "ashift".to_owned(),
         on: true,
@@ -287,10 +322,10 @@ fn straighten_stays_on_across_photos_and_changes_to_the_edit() {
 
     let mut events = driven.open(&path);
     events.extend(driven.settle());
-    assert_eq!(told(&events), []);
+    assert!(kept(&events), "{events:?}");
     assert_eq!(values(&events).extent, uncropped);
     let events = driven.run([Command::Close]);
-    assert_eq!(told(&events), []);
+    assert!(kept(&events), "{events:?}");
     assert_eq!(told(&driven.run([off()])), [None]);
     remove(&path);
 }

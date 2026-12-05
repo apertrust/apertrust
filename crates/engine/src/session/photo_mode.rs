@@ -20,17 +20,22 @@
 //! is kept here, across photos and with no photo open, and only `Off` and another `On` end
 //! it. Its operation and view go to the live frame's plans alone as
 //! `ImageContext::photo_mode` ([`Open::live_image`]), never an export's, a thumbnail's or a
-//! still's. [`Event::PhotoMode`] tells which is on as it changes.
+//! still's. Its gestures write the edit through its tool, mapped from the photo to its
+//! operation ([`Around`]), and its tool's marks, mapped back, ride in [`Event::PhotoMode`],
+//! which tells which is on as it changes.
 
 use std::borrow::Cow;
+use std::time::Instant;
 
-use apertrust_plugin::{ImageContext, PhotoModeView};
-use apertrust_tools::AdjustDef;
+use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
+use apertrust_tools::on_photo::{At, Mark, OperationGesture, Shape, Stage};
+use apertrust_tools::{AdjustDef, Controls};
 
 use super::pickers::PickerEffect;
-use super::{Engine, Event, Open, SessionError};
+use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource};
 use crate::edit;
-use crate::picker::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
+use crate::picker::{PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
+use crate::pipeline::{self, Map};
 
 /// The photo modes' state beyond the pickers', which the session keeps for its life.
 #[derive(Default)]
@@ -38,8 +43,24 @@ pub(super) struct PhotoModes {
     /// The Adjust photo mode on, by its tool's id and its declaration; never while a
     /// picker is on.
     adjust: Option<(&'static str, &'static AdjustDef)>,
+    /// The Adjust photo mode's drag under way, until its release.
+    drag: Option<Drag>,
     /// The photo mode [`Event::PhotoMode`] last told.
     told: Option<PhotoModeOn>,
+}
+
+/// A drag of the Adjust photo mode on, under way.
+struct Drag {
+    /// Its press as sent, the photo's coordinates, which tells its steps from another drag's.
+    press: [f32; 2],
+    /// Its tool's every control as it began, which each of its steps is worked from.
+    began: Controls,
+    /// Its press mapped as it began, and the operation's stage then, which it is measured
+    /// in.
+    from: At,
+    stage: Stage,
+    /// As its tool last read it.
+    under_way: OperationGesture,
 }
 
 impl Engine {
@@ -76,6 +97,8 @@ impl Engine {
                 return Err(SessionError::NotPick);
             }
             PhotoModeCommand::Off if adjusting => return Ok(self.adjust_on(None, events)),
+            // The turn applies a gesture as a change of the edit (`Self::photo_mode_gesture`).
+            PhotoModeCommand::Gesture { .. } => return Err(SessionError::NoGesture),
             PhotoModeCommand::Point { .. }
             | PhotoModeCommand::Area { .. }
             | PhotoModeCommand::Switch
@@ -95,6 +118,170 @@ impl Engine {
             | PhotoModeCommand::Channel { .. } => {}
         }
         self.picker(command, events)
+    }
+
+    /// [`PhotoModeCommand::Gesture`], sent at `at`: what the Adjust photo mode on's tool
+    /// writes for it, its points mapped to the photo mode's operation, a drag's press once
+    /// as it begins and kept at the same distance from the operation's centre as its steps
+    /// change the operation's extents, applied as a `Step` of source You of a `SetControl`
+    /// for each control written, `done` on the release, so a drag's steps are one change of
+    /// a gesture its release completes, one history step, which merges with the change
+    /// before it as any control's change does. A release that writes nothing completes the
+    /// steps before it. Refused with no photo mode on that takes it, before the photo is live, on
+    /// a photo open for viewing only and while `Hide` hides a tool, as a picker's `On` is.
+    pub(super) fn photo_mode_gesture(
+        &mut self,
+        gesture: PhotoGesture,
+        done: bool,
+        at: Instant,
+    ) -> Result<Effect, SessionError> {
+        let (id, adjust) = (self.photo_modes.adjust)
+            .filter(|(_, adjust)| adjust.takes(&gesture))
+            .ok_or(SessionError::NoGesture)?;
+        if !self.live() {
+            return Err(SessionError::NotLive);
+        }
+        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
+        if let Some(view_only) = &open.view_only {
+            return Err(SessionError::ViewOnly(view_only.clone()));
+        }
+        if !open.hidden.is_empty() {
+            return Err(SessionError::Hidden);
+        }
+        let tool = edit::tool(&self.tools, id)?;
+        let around = self.around(adjust.operation)?;
+        let PhotoGesture::Drag {
+            from: press,
+            to,
+            secondary,
+        } = gesture;
+        // A step from the same press goes on with the drag, its press where it was mapped as
+        // it began, before its steps moved the geometry; any other begins one.
+        let (began, from, stage) = match self.photo_modes.drag.take() {
+            Some(Drag {
+                press: pressed,
+                began,
+                from,
+                stage,
+                under_way: OperationGesture::Drag { secondary: was, .. },
+            }) if pressed == press && was == secondary => (began, from, stage),
+            _ => (
+                open.edit.every(tool, &open.image),
+                around.at(press),
+                around.stage,
+            ),
+        };
+        let mapped = OperationGesture::Drag {
+            from: restaged(from, stage, around.stage),
+            pressed: from,
+            to: around.at(to),
+            secondary,
+            done,
+        };
+        let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &open.image);
+        let gesture_on = (open.gesture.as_ref()).is_some_and(|under_way| under_way.tool == id);
+        if !done {
+            self.photo_modes.drag = Some(Drag {
+                press,
+                began,
+                from,
+                stage,
+                under_way: mapped,
+            });
+        }
+        let commands: Vec<_> = (writes.iter().flat_map(Controls::iter))
+            .filter(|(_, value)| match value {
+                apertrust_tools::ControlValue::Number(number) => number.is_finite(),
+                _ => true,
+            })
+            .map(|(control, value)| Command::SetControl {
+                tool: id.to_owned(),
+                control: control.to_owned(),
+                value: value.clone(),
+                done,
+            })
+            .collect();
+        if commands.is_empty() {
+            // The release of a drag whose steps wrote completes them as one step.
+            if done && gesture_on {
+                self.end_gesture();
+                return Ok(Effect {
+                    save: true,
+                    ..Effect::default()
+                });
+            }
+            return Ok(Effect::default());
+        }
+        let step = Command::Step {
+            source: StepSource::You,
+            note: None,
+            commands,
+        };
+        self.apply_edit(step, at)
+    }
+
+    /// The live frame's geometries around `operation`, a photo mode's, as the shown edit
+    /// plans them with the photo mode's view, the tools `Hide` hides as if reset.
+    fn around(&self, operation: &str) -> Result<Around, SessionError> {
+        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
+        let live = open.live_image();
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let instances = &bound.instances;
+        let order = |id: &str| (self.operations.iter()).position(|op| op.manifest().id == id);
+        let place = order(operation);
+        // The instances before the operation's place, its own, and those after it.
+        let split = (instances.iter())
+            .position(|instance| order(instance.operation.manifest().id) >= place)
+            .unwrap_or(instances.len());
+        let own = (instances.get(split))
+            .is_some_and(|instance| instance.operation.manifest().id == operation);
+        let after = if own { split + 1 } else { split };
+        let before =
+            pipeline::geometries_from(&instances[..split], &live, [live.width, live.height])?;
+        let input =
+            (before.last()).map_or([live.width, live.height], |(input, g)| g.extent(*input));
+        let own = pipeline::geometries_from(&instances[split..after], &live, input)?.pop();
+        let output = (own.as_ref()).map_or(input, |(input, g)| g.extent(*input));
+        let after = pipeline::geometries_from(&instances[after..], &live, output)?;
+        let extent = (after.last()).map_or(output, |(input, g)| g.extent(*input));
+        Ok(Around {
+            stage: Stage { input, output },
+            own: own.map(|(_, geometry)| geometry),
+            after,
+            extent,
+        })
+    }
+
+    /// The Adjust photo mode on's marks, its tool's controls on the photo
+    /// (`ProcessingTool::marks`), mapped forward to the photo as the viewport shows it, a
+    /// point that is not a number leaving its mark out; none while no photo is live.
+    fn adjust_marks(&self, id: &str, adjust: &AdjustDef) -> Vec<Mark> {
+        let (Some(open), true) = (&self.open, self.live()) else {
+            return Vec::new();
+        };
+        let (Ok(tool), Ok(around)) = (edit::tool(&self.tools, id), self.around(adjust.operation))
+        else {
+            return Vec::new();
+        };
+        let values = (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image));
+        let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
+        let marks = tool.marks(adjust.id, values.as_ref(), under_way.as_ref(), &open.image);
+        let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
+        (marks.into_iter())
+            .map(|mark| Mark {
+                shape: match mark.shape {
+                    Shape::Line(ends) => Shape::Line(ends.map(|end| around.forward(end))),
+                    Shape::Outline(corners) => {
+                        Shape::Outline(corners.into_iter().map(|c| around.forward(c)).collect())
+                    }
+                },
+                ..mark
+            })
+            .filter(|mark| match &mark.shape {
+                Shape::Line(ends) => ends.iter().all(finite),
+                Shape::Outline(corners) => corners.iter().all(finite),
+            })
+            .collect()
     }
 
     /// `tool`'s Adjust photo mode `mode`, with its tool's id as the session holds it; none
@@ -135,6 +322,7 @@ impl Engine {
         adjust: Option<(&'static str, &'static AdjustDef)>,
     ) -> bool {
         self.photo_modes.adjust = adjust;
+        self.photo_modes.drag = None;
         let view = self.photo_mode_view();
         let Some(open) = &mut self.open else {
             return false;
@@ -160,12 +348,13 @@ impl Engine {
     }
 
     /// The photo mode on, of either kind: a picker turned on by `On`, a one-shot pick's
-    /// being no photo mode of the person's; or the Adjust photo mode.
+    /// being no photo mode of the person's; or the Adjust photo mode, with its marks.
     fn photo_mode_on(&self) -> Option<PhotoModeOn> {
         if let Some(mode) = self.pickers.on_picker() {
             return Some(PhotoModeOn {
                 mode,
                 kind: PhotoModeKind::Pick,
+                marks: Vec::new(),
             });
         }
         let (tool, adjust) = self.photo_modes.adjust?;
@@ -175,16 +364,22 @@ impl Engine {
                 mode: adjust.id,
             },
             kind: PhotoModeKind::Adjust,
+            marks: self.adjust_marks(tool, adjust),
         })
     }
 
-    /// [`Event::PhotoMode`] where the photo mode on differs from the one last told, through
-    /// every command applied: after each command, and as the turn ends, whatever turned it
-    /// on or off.
+    /// The Adjust photo mode's drag under way dropped, as the photo it was on is left.
+    pub(super) fn forget_drag(&mut self) {
+        self.photo_modes.drag = None;
+    }
+
+    /// [`Event::PhotoMode`] where the photo mode on, or its marks, differ from those last
+    /// told, through every command applied: after each command, and as the turn ends,
+    /// whatever turned it on or off or moved its marks.
     pub(super) fn tell_photo_mode(&mut self, events: &mut Vec<Event>) {
         let on = self.photo_mode_on();
         if on != self.photo_modes.told {
-            self.photo_modes.told = on;
+            self.photo_modes.told = on.clone();
             events.push(Event::PhotoMode {
                 through: self.applied,
                 on,
@@ -195,12 +390,88 @@ impl Engine {
     /// [`Event::PhotoMode`] whatever was told last, as a panicked turn's events are lost.
     pub(super) fn photo_mode_told_again(&mut self, events: &mut Vec<Event>) {
         let on = self.photo_mode_on();
-        self.photo_modes.told = on;
+        self.photo_modes.told = on.clone();
         events.push(Event::PhotoMode {
             through: self.applied,
             on,
         });
     }
+}
+
+/// The live frame's geometries around a photo mode's operation: what maps a point between
+/// the photo as the viewport shows it and the operation's input and output, each map at
+/// full resolution, as darktable's `dt_dev_distort_transform_plus` composes them from the
+/// module's place.
+struct Around {
+    /// The operation's input and output.
+    stage: Stage,
+    /// Its own map, from its input to its output; none where it is not planned or moves
+    /// no pixel.
+    own: Option<Box<dyn Geometry>>,
+    /// Every map after it, each with its input's extent, in pipeline order.
+    after: Vec<Map>,
+    /// The photo as the viewport shows it, at full resolution.
+    extent: [u32; 2],
+}
+
+impl Around {
+    /// A point 0 to 1 across the photo at the operation: back through every map after it to
+    /// its output, then through its own to its input. A map with no place for it leaves it
+    /// where it is, outside the photo too, as a drag over the Viewer around it.
+    fn at(&self, point: [f32; 2]) -> At {
+        let mut at = pixels(point, self.extent);
+        for (input, geometry) in self.after.iter().rev() {
+            at = geometry.backward(*input, at).unwrap_or(at);
+        }
+        let output = share(at, self.stage.output);
+        if let Some(own) = &self.own {
+            at = own.backward(self.stage.input, at).unwrap_or(at);
+        }
+        At {
+            input: share(at, self.stage.input),
+            output,
+        }
+    }
+
+    /// A point 0 to 1 across the operation's output on the photo: forward through every
+    /// map after it.
+    fn forward(&self, point: [f32; 2]) -> [f32; 2] {
+        let mut at = pixels(point, self.stage.output);
+        for (input, geometry) in &self.after {
+            at = geometry.forward(*input, at).unwrap_or(at);
+        }
+        share(at, self.extent)
+    }
+}
+
+/// `at`, measured in `then`, measured in `now` at the same distance in pixels from the
+/// centre of the operation's input and output: a drag's press, as its steps change the
+/// extents, as rotate and perspective's turn grows its uncropped output about its centre.
+/// Where a side is unchanged the point is kept exactly, so a drag back at its press, or a
+/// line of no length, reaches its tool as one.
+fn restaged(at: At, then: Stage, now: Stage) -> At {
+    let restage = |point: [f32; 2], then: [u32; 2], now: [u32; 2]| {
+        [0, 1].map(|a| {
+            if then[a] == now[a] {
+                return point[a];
+            }
+            0.5 + (point[a] - 0.5) * then[a] as f32 / now[a].max(1) as f32
+        })
+    };
+    At {
+        input: restage(at.input, then.input, now.input),
+        output: restage(at.output, then.output, now.output),
+    }
+}
+
+/// `point`, 0 to 1 across an image of `extent`, in its pixels.
+fn pixels(point: [f32; 2], extent: [u32; 2]) -> [f32; 2] {
+    [0, 1].map(|a| point[a] * extent[a] as f32)
+}
+
+/// `at`, in the pixels of an image of `extent`, 0 to 1 across it.
+fn share(at: [f32; 2], extent: [u32; 2]) -> [f32; 2] {
+    [0, 1].map(|a| at[a] / extent[a].max(1) as f32)
 }
 
 impl Open {
