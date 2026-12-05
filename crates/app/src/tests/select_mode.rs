@@ -180,33 +180,89 @@ fn in_select_mode_taps_select_and_deselect() {
     assert_eq!(harness.state().mirror.photo.asked(), Some(&*photo("d.ARW")));
 }
 
-/// A slide from one thumbnail across the next ones adds each photo it crosses, from the
-/// one it began on to the one under the finger.
-#[test]
-fn in_select_mode_a_slide_selects_a_run() {
-    let mut harness = selecting();
+/// Slides from the thumbnail of `from` to that of `to` in eight steps, the finger held
+/// there; returns where it is.
+fn slide(harness: &mut Harness<'_, Bench>, from: &str, to: &str) -> egui::Pos2 {
     let at = |harness: &Harness<'_, Bench>, name: &str| {
         let cell = harness.get_by_role_and_label(Role::ListItem, name);
         cell.rect().center()
     };
-    let (from, to) = (at(&harness, "b.ARW"), at(&harness, "d.ARW"));
+    let (from, to) = (at(harness, from), at(harness, to));
     harness.drag_at(from);
     harness.run();
     for step in 1..=8 {
         harness.hover_at(from + (to - from) * (step as f32 / 8.0));
         harness.run();
     }
-    harness.drop_at(to);
-    harness.run();
+    to
+}
+
+/// A slide from one thumbnail across the next ones adds each photo it crosses, from the
+/// one it began on to the one under the finger, shown as it goes and sent as the finger
+/// lifts, one `Set` of the photos selected.
+#[test]
+fn in_select_mode_a_slide_selects_a_run() {
+    let mut harness = selecting();
+    let to = slide(&mut harness, "b.ARW", "d.ARW");
+    let marked = |harness: &Harness<'_, Bench>| NAMES.map(|name| selected(harness, name));
+    let run = [false, true, true, true, false];
+    assert_eq!(marked(&harness), run, "shown as it goes");
     assert_eq!(
         sent(&mut harness),
-        [add("b.ARW"), add("c.ARW"), add("d.ARW")]
+        [],
+        "nothing sent while the finger is down"
     );
-    for (name, run) in [("a.ARW", false), ("b.ARW", true), ("c.ARW", true)] {
-        assert_eq!(selected(&harness, name), run, "{name}");
-    }
-    assert!(selected(&harness, "d.ARW"));
-    assert!(!selected(&harness, "e.ARW"));
+    harness.drop_at(to);
+    harness.run();
+    let photos = ["b.ARW", "c.ARW", "d.ARW"].map(photo).to_vec();
+    let set = Command::Selection(SelectionCommand::Set(photos));
+    assert_eq!(sent(&mut harness), [set]);
+    assert_eq!(marked(&harness), run, "kept as sent");
+}
+
+/// One slide across three photos is one change of the selection: Select › Previous
+/// Selection after it puts back the selection from before it, the session keeping the
+/// selection from before its last change (decision 90).
+#[test]
+fn in_select_mode_previous_selection_after_a_slide_puts_back_the_selection_before_it() {
+    let mut harness = selecting();
+    // The session's selection and the one from before its last change, as it keeps them.
+    let (mut now, mut earlier) = (Vec::new(), None);
+    harness.state().record.answer(move |command, through| {
+        let Command::Selection(command) = command else {
+            return Vec::new();
+        };
+        let next = match command {
+            SelectionCommand::Add(photo) => [now.clone(), vec![photo.clone()]].concat(),
+            SelectionCommand::Set(photos) => photos.clone(),
+            SelectionCommand::Previous => Option::clone(&earlier).expect("an earlier one"),
+            other => panic!("not sent here: {other:?}"),
+        };
+        let before = std::mem::replace(&mut now, next);
+        if !before.is_empty() {
+            earlier = Some(before);
+        }
+        let selection = apertrust_engine::session::Selection {
+            photos: now.clone(),
+            active: None,
+            previous: earlier.is_some(),
+            through,
+        };
+        vec![Event::Selection(selection)]
+    });
+    tap(&mut harness, "a.ARW");
+    let to = slide(&mut harness, "b.ARW", "d.ARW");
+    harness.drop_at(to);
+    harness.run();
+    harness.run();
+    let marked = |harness: &Harness<'_, Bench>| NAMES.map(|name| selected(harness, name));
+    assert_eq!(marked(&harness), [true, true, true, true, false]);
+    sent(&mut harness);
+    press_action(&mut harness, ActionId::PREVIOUS_SELECTION);
+    harness.run();
+    let previous = Command::Selection(SelectionCommand::Previous);
+    assert_eq!(sent(&mut harness), [previous]);
+    assert_eq!(marked(&harness), [true, false, false, false, false]);
 }
 
 /// The batch bar shows while Select mode is on, its count following the selection as each

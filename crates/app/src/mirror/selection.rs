@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The selection as the mirror shows it (decision 37): the session's last fact, with the
-//! selection commands and opens the app sent that no fact includes yet laid over it, and
-//! the photo a Previous Selection made active followed once a fact includes it.
+//! selection commands and opens the app sent that no fact includes yet laid over it, then
+//! the photos a slide in Select mode under way has added, sent only as it ends, and the
+//! photo a Previous Selection made active followed once a fact includes it.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -162,18 +163,47 @@ impl Mirror {
         }
     }
 
+    /// A slide in Select mode under way has crossed `photos` (decision 94): each not yet
+    /// selected is shown selected from now on, laid over the rest, though nothing is sent
+    /// until the slide ends ([`Mirror::slid`]), so the whole slide is one change of the
+    /// selection.
+    pub fn sliding<'a>(&mut self, photos: impl IntoIterator<Item = &'a PathBuf>) {
+        let added: Vec<PathBuf> = (photos.into_iter())
+            .filter(|photo| !self.is_selected(photo))
+            .cloned()
+            .collect();
+        if !added.is_empty() {
+            self.selected.slide.extend(added);
+            self.lay_over();
+        }
+    }
+
+    /// Whether a slide in Select mode has added photos not yet sent ([`Mirror::sliding`]).
+    pub fn slide_under_way(&self) -> bool {
+        !self.selected.slide.is_empty()
+    }
+
+    /// The slide under way ends: the photos it added are no longer laid over apart, for the
+    /// command that sends them to lay them over in their place.
+    pub fn slid(&mut self) {
+        self.selected.slide.clear();
+        self.lay_over();
+    }
+
     /// Lays `ask`, numbered `number`, over the selection until a fact includes it.
     pub(super) fn ask(&mut self, number: u64, ask: Ask) {
         self.selected.asked.push(Asked { number, ask });
         self.lay_over();
     }
 
-    /// `selected_shown`: the session's selection, each command not yet told applied in order.
+    /// `selected_shown`: the session's selection, each command not yet told applied in order,
+    /// then the photos a slide under way added.
     pub(super) fn lay_over(&mut self) {
         let mut photos = self.selected.told.clone();
         for asked in &self.selected.asked {
             asked.ask.apply(&mut photos);
         }
+        photos.extend(self.selected.slide.iter().cloned());
         self.selected.shown = photos;
     }
 }
@@ -191,8 +221,11 @@ pub(super) struct Selected {
     /// was asked for or closed since: once one does, the photo the session made active is
     /// shown ([`Mirror::follow`]).
     pub(super) previous: Option<u64>,
-    /// `told` with `asked` laid over it, as the session will make it: what the cells mark
-    /// ([`Mirror::is_selected`]).
+    /// The photos a slide in Select mode under way added, not sent until it ends
+    /// ([`Mirror::sliding`]).
+    slide: HashSet<PathBuf>,
+    /// `told` with `asked` and `slide` laid over it, as the session will make it: what the
+    /// cells mark ([`Mirror::is_selected`]).
     shown: HashSet<PathBuf>,
 }
 
