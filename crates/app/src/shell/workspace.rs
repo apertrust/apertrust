@@ -23,7 +23,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
-use apertrust_engine::session::PickerRef;
+use apertrust_engine::session::PhotoModeRef;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{FindBar, FindBarAction, PanelTab, TabBar, TabBarAction};
 use apertrust_ui::{Translator, components, popup, theme, tr, translator};
@@ -740,7 +740,7 @@ impl Shell {
     /// since the last call, by the rule its own header's close follows ([`cursors::closed`];
     /// decision 104): a header's toggle, a reveal or Find Tool…'s, whichever opened it; or
     /// a reveal that closed the tab's other sections ([`Shell::reveal_in`]).
-    pub(crate) fn closed_picker(&mut self, active: Option<PickerRef>) -> Option<cursors::Ended> {
+    pub(crate) fn closed_picker(&mut self, active: Option<PhotoModeRef>) -> Option<cursors::Ended> {
         let closed = std::mem::take(&mut self.workspace.closed);
         closed.iter().find_map(|tool| cursors::closed(tool, active))
     }

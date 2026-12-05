@@ -32,7 +32,7 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    picker: "level",
+    mode: "level",
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
@@ -81,14 +81,14 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        picker: "dot",
+        mode: "dot",
     };
     let shown = ToolCursor {
         cursor: CursorDef {
             id: "shown",
             ..dot.cursor
         },
-        picker: "shown",
+        mode: "shown",
     };
     assert_eq!(with_cursors(&[]), Ok(()));
     assert_eq!(with_cursors(&[LEVEL_CURSOR, dot, shown]), Ok(()));
@@ -98,7 +98,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
         cursor
     };
     let naming = |picker| ToolCursor {
-        picker,
+        mode: picker,
         ..LEVEL_CURSOR
     };
     let refused: Vec<(&str, Vec<ToolCursor>, DefinitionError)> = vec![

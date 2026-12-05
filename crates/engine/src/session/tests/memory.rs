@@ -255,10 +255,10 @@ fn a_picker_turned_on_after_a_free_gets_its_reading() {
     driven.open(&path);
     turn(&mut driven, [Command::FreeMemory]);
     assert!(viewport(&driven).pipeline.is_none());
-    let on = Command::Picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    let on = Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "sample",
-            picker: "brightness",
+            mode: "brightness",
         },
         area: true,
         keys: PickKeys::default(),

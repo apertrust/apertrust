@@ -1068,8 +1068,8 @@ fn the_scopes_and_the_colour_picker_read_the_overview() {
     let path = scratch("detail-measured");
     let mut driven = cut(Driven::new(&[&Sample]));
     driven.open(&path);
-    let colour_picker = Command::Picker(PickerCommand::On {
-        picker: PickerRef::ColourPicker,
+    let colour_picker = Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::ColourPicker,
         area: true,
         keys: PickKeys::default(),
         settings: Vec::new(),

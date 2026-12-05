@@ -92,14 +92,14 @@ pub const DEFAULT_AREA: Region = Region::Area([0.02, 0.02, 0.98, 0.98]);
 /// A picker, by its owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
-pub enum PickerRef {
+pub enum PhotoModeRef {
     /// A tool's picker, by its tool's id and the picker's id in its definition
     /// (`ProcessingDefinition::pickers`).
     Tool {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         tool: Id,
         #[serde(deserialize_with = "apertrust_base::wire::id")]
-        picker: Id,
+        mode: Id,
     },
     /// The Colour picker's, darktable's primary picker with no module.
     ColourPicker,
@@ -109,8 +109,8 @@ pub enum PickerRef {
 /// command on the edit. Points are in the photo's coordinates, each clamped to 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
-pub enum PickerCommand {
-    /// Turns `picker` on, the one on before it off: an area with `area` where the picker
+pub enum PhotoModeCommand {
+    /// Turns `mode` on, the one on before it off: an area with `area` where the picker
     /// takes both, else a point; a picker of one kind, that kind. It starts at the
     /// picker's last point or area this session, else darktable's default. A tool's
     /// picker turns its tool on, makes its operation the edited instance, and has its
@@ -119,7 +119,7 @@ pub enum PickerCommand {
     /// tool shows. Refused before the photo is live, and for a tool's picker on a
     /// photo open for viewing only.
     On {
-        picker: PickerRef,
+        mode: PhotoModeRef,
         area: bool,
         keys: PickKeys,
         #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
@@ -181,7 +181,7 @@ pub enum PickerCommand {
     /// are left as they were. A picker on is turned off first. Refused as `On` is, and for
     /// the Colour picker's picker, which writes nothing.
     Once {
-        picker: PickerRef,
+        mode: PhotoModeRef,
         region: Region,
         keys: PickKeys,
         #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
@@ -199,7 +199,7 @@ pub struct PickerReading {
     /// changes nothing brings no reading with a newer `through`: a client must not wait
     /// for one.
     pub through: u64,
-    pub picker: PickerRef,
+    pub mode: PhotoModeRef,
     /// As drawn, in the photo's coordinates: an area the average of its sorted corners,
     /// as darktable's `dt_color_picker_transform_box` draws it.
     pub region: Region,

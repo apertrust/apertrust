@@ -28,8 +28,8 @@ use apertrust_tools::{ControlKind, Row, SettingRow, TOOLS};
 /// reference row's two (`Row::Reference`, decision 88), its L and its photo's path, each
 /// optional, none until a pick measures one and none again once cleared. Kept by the app
 /// as darktable keeps its darktablerc, never in an edit, and sent with
-/// `PickerCommand::On` and `Settings`, a photo's path never. One `--conf` gives keeps its
-/// value for the run, as the store keeps it (decision 43): a set of it is refused, a
+/// `PhotoModeCommand::On` and `Settings`, a photo's path never. One `--conf` gives keeps
+/// its value for the run, as the store keeps it (decision 43): a set of it is refused, a
 /// measured value's too, and its row is drawn disabled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolSettings {

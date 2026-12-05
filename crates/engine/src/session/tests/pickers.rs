@@ -28,13 +28,13 @@ use apertrust_tools::{End, Picker, PickerKind, Space};
 use super::*;
 use crate::picker::{DEFAULT_AREA, DEFAULT_POINT, pixels};
 
-fn picker(command: PickerCommand) -> Command {
-    Command::Picker(command)
+fn picker(command: PhotoModeCommand) -> Command {
+    Command::PhotoMode(command)
 }
 
 fn on(area: bool) -> Command {
-    picker(PickerCommand::On {
-        picker: PickerRef::ColourPicker,
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::ColourPicker,
         area,
         keys: PickKeys::default(),
         settings: Vec::new(),
@@ -49,8 +49,8 @@ fn on_tool(id: &'static str, area: bool) -> Command {
 
 /// `On` for the picker `id` of `tool`.
 fn on_picker(tool: &'static str, id: &'static str, area: bool) -> Command {
-    picker(PickerCommand::On {
-        picker: PickerRef::Tool { tool, picker: id },
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool { tool, mode: id },
         area,
         keys: PickKeys::default(),
         settings: Vec::new(),
@@ -59,7 +59,7 @@ fn on_picker(tool: &'static str, id: &'static str, area: bool) -> Command {
 }
 
 fn point(at: [f32; 2]) -> Command {
-    picker(PickerCommand::Point {
+    picker(PhotoModeCommand::Point {
         at,
         done: true,
         keys: PickKeys::default(),
@@ -67,7 +67,7 @@ fn point(at: [f32; 2]) -> Command {
 }
 
 fn area(from: [f32; 2], to: [f32; 2]) -> Command {
-    picker(PickerCommand::Area {
+    picker(PhotoModeCommand::Area {
         from,
         to,
         done: true,
@@ -187,7 +187,7 @@ fn every_command_measures_the_frame_shown_under_its_region() {
     let check = |driven: &mut Driven, commands: Vec<Command>, region: Region| {
         let reading = driven.reading(commands);
         assert!(same(reading.region, region), "{reading:?}");
-        assert_eq!(reading.picker, PickerRef::ColourPicker);
+        assert_eq!(reading.mode, PhotoModeRef::ColourPicker);
         // The frame shown, measured with no render, with every command so far.
         assert_eq!(reading.through, driven.engine.applied);
         let want = expected(&pixels_, size, reading.region);
@@ -203,7 +203,7 @@ fn every_command_measures_the_frame_shown_under_its_region() {
     );
     check(
         &mut driven,
-        vec![picker(PickerCommand::Switch)],
+        vec![picker(PhotoModeCommand::Switch)],
         DEFAULT_AREA,
     );
     // An area by its corners in any order, then back to the last point.
@@ -211,23 +211,23 @@ fn every_command_measures_the_frame_shown_under_its_region() {
     check(&mut driven, vec![area([0.6, 0.7], [0.1, 0.2])], moved);
     check(
         &mut driven,
-        vec![picker(PickerCommand::Switch)],
+        vec![picker(PhotoModeCommand::Switch)],
         Region::Point([0.25, 0.5]),
     );
     // A reset takes the kind measured back to its default, the other kind kept.
     check(
         &mut driven,
-        vec![picker(PickerCommand::Reset)],
+        vec![picker(PhotoModeCommand::Reset)],
         DEFAULT_POINT,
     );
-    check(&mut driven, vec![picker(PickerCommand::Switch)], moved);
+    check(&mut driven, vec![picker(PhotoModeCommand::Switch)], moved);
     check(
         &mut driven,
-        vec![picker(PickerCommand::Reset)],
+        vec![picker(PhotoModeCommand::Reset)],
         DEFAULT_AREA,
     );
     // A reading that changes nothing a client shows is not sent again.
-    let events = driven.run([picker(PickerCommand::Reset)]);
+    let events = driven.run([picker(PhotoModeCommand::Reset)]);
     assert!(
         events.is_empty() && driven.picked().is_empty(),
         "{events:?}"
@@ -245,7 +245,7 @@ fn every_command_measures_the_frame_shown_under_its_region() {
         vec![point([0.75, 0.25])],
         Region::Point([0.75, 0.25]),
     );
-    let events = driven.run([picker(PickerCommand::Off)]);
+    let events = driven.run([picker(PhotoModeCommand::Off)]);
     assert!(matches!(readings(&events)[..], [None]), "{events:?}");
     assert!(driven.picked().is_empty());
     check(
@@ -347,23 +347,23 @@ fn on_is_refused_before_the_photo_is_live_and_a_move_with_no_picker_on() {
     // A picker no tool declares, and one of a tool the session lacks.
     assert_eq!(
         refused(&driven.run([on_tool("contrast", true)])),
-        "UnknownPicker"
+        "UnknownPhotoMode"
     );
     assert_eq!(
         refused(&driven.run([on_picker("exposure", "exposure", true)])),
-        "UnknownPicker"
+        "UnknownPhotoMode"
     );
     // Settings no picker of the tool reads.
     let unread = vec![("target", ControlValue::Number(50.0))];
     let mut tool = on_tool("brightness", true);
-    if let Command::Picker(PickerCommand::On {
+    if let Command::PhotoMode(PhotoModeCommand::On {
         settings: asked, ..
     }) = &mut tool
     {
         *asked = unread.clone();
     }
     assert_eq!(refused(&driven.run([tool])), "UnknownSetting(\"target\")");
-    let settings = picker(PickerCommand::Settings {
+    let settings = picker(PhotoModeCommand::Settings {
         tool: "sample",
         settings: unread,
     });
@@ -375,12 +375,12 @@ fn on_is_refused_before_the_photo_is_live_and_a_move_with_no_picker_on() {
     for command in [
         point([0.5, 0.5]),
         area([0.1, 0.1], [0.2, 0.2]),
-        picker(PickerCommand::Switch),
-        picker(PickerCommand::Reset),
+        picker(PhotoModeCommand::Switch),
+        picker(PhotoModeCommand::Reset),
     ] {
         assert_eq!(refused(&driven.run([command])), "NoPicker");
     }
-    assert!(driven.run([picker(PickerCommand::Off)]).is_empty());
+    assert!(driven.run([picker(PhotoModeCommand::Off)]).is_empty());
     assert!(driven.picked().is_empty());
     remove(&path);
 
@@ -615,7 +615,7 @@ fn number(values: &Values, tool: &str, id: &str) -> f32 {
 }
 
 fn moved(from: [f32; 2], to: [f32; 2], done: bool) -> Command {
-    picker(PickerCommand::Area {
+    picker(PhotoModeCommand::Area {
         from,
         to,
         done,
@@ -658,11 +658,11 @@ fn a_tool_picker_applies_its_first_reading_and_each_move_never_an_edit_upstream(
     assert_eq!(changes.count(), 1, "{picked:?}");
     let applied = values(&picked);
     let first = readings(&picked)[0].as_ref().expect("a reading");
-    let brightness_picker = PickerRef::Tool {
+    let brightness_picker = PhotoModeRef::Tool {
         tool: "sample",
-        picker: "brightness",
+        mode: "brightness",
     };
-    assert_eq!(first.picker, brightness_picker);
+    assert_eq!(first.mode, brightness_picker);
     assert!(same(first.region, DEFAULT_AREA), "{first:?}");
     let output = part.output.expect("its output read");
     assert!(part.input.is_some());
@@ -790,7 +790,7 @@ fn a_drag_is_one_change_completed_by_its_release_or_by_turning_off() {
     driven.run([moved([0.2, 0.2], [0.6, 0.6], false)]);
     driven.picked();
     assert!(driven.writes().is_empty());
-    let events = driven.run([picker(PickerCommand::Off)]);
+    let events = driven.run([picker(PhotoModeCommand::Off)]);
     assert!(matches!(readings(&events)[..], [None]), "{events:?}");
     assert_eq!(written(&driven.writes()).len(), 1);
     remove(&path);
@@ -861,7 +861,7 @@ fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps()
     // `Off` ends it through itself.
     driven.run([on_tool("show", true)]);
     driven.picked();
-    let events = driven.run([picker(PickerCommand::Off)]);
+    let events = driven.run([picker(PhotoModeCommand::Off)]);
     assert_eq!(end(&events), Some(driven.engine.applied));
     remove(&path);
 }
@@ -1033,7 +1033,7 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
     };
     // `spread` with the red channel shown: red's spread, denoised, in percent.
     let mut on = on_tool("spread", true);
-    if let Command::Picker(PickerCommand::On { channel, .. }) = &mut on {
+    if let Command::PhotoMode(PhotoModeCommand::On { channel, .. }) = &mut on {
         *channel = Some("red");
     }
     driven.run([on]);
@@ -1041,7 +1041,7 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
     let part = latest(&picked);
     assert_eq!(grain(&picked), spread(part, 0).clamp(0.0, 100.0));
     // Another channel shown changes nothing, until the next reading applied.
-    let events = driven.run([picker(PickerCommand::Channel {
+    let events = driven.run([picker(PhotoModeCommand::Channel {
         channel: Some("blue"),
     })]);
     assert!(
@@ -1052,7 +1052,7 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
         command: false,
         shift: true,
     };
-    driven.run([picker(PickerCommand::Area {
+    driven.run([picker(PhotoModeCommand::Area {
         from: [0.2, 0.2],
         to: [0.7, 0.7],
         done: true,
@@ -1067,7 +1067,7 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
         ControlValue::Choice(2)
     );
     // No settings: kept, and nothing applied, since no picker of Sample reads one.
-    let events = driven.run([picker(PickerCommand::Settings {
+    let events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "sample",
         settings: Vec::new(),
     })]);
@@ -1195,7 +1195,7 @@ fn an_area_picker_refuses_a_switch_and_a_point() {
     let mut driven = Driven::new(&[&Sample]);
     driven.open(&path);
     assert_eq!(
-        refused(&driven.run([picker(PickerCommand::Switch)])),
+        refused(&driven.run([picker(PhotoModeCommand::Switch)])),
         "NoPicker"
     );
     driven.run([on_tool("brightness", true)]);
@@ -1203,7 +1203,7 @@ fn an_area_picker_refuses_a_switch_and_a_point() {
     driven.run([moved([0.1, 0.1], [0.4, 0.5], true)]);
     driven.picked();
     driven.writes();
-    for command in [picker(PickerCommand::Switch), point([0.5, 0.5])] {
+    for command in [picker(PhotoModeCommand::Switch), point([0.5, 0.5])] {
         let events = driven.run([command]);
         assert_eq!(refused(&events), "OneKind { takes: Area }");
         assert!(!changed(&events), "{events:?}");
@@ -1226,7 +1226,7 @@ fn an_area_picker_refuses_a_switch_and_a_point() {
     driven.run([moved([0.2, 0.2], [0.5, 0.5], false)]);
     driven.picked();
     assert_eq!(
-        refused(&driven.run([picker(PickerCommand::Switch)])),
+        refused(&driven.run([picker(PhotoModeCommand::Switch)])),
         "OneKind { takes: Area }"
     );
     driven.run([moved([0.2, 0.2], [0.6, 0.6], false)]);
@@ -1247,7 +1247,10 @@ fn a_point_picker_refuses_an_area_and_both_kinds_still_switch() {
     driven.open(&path);
     driven.run([on_picker("dot", "red", false)]);
     driven.picked();
-    for command in [area([0.1, 0.1], [0.4, 0.5]), picker(PickerCommand::Switch)] {
+    for command in [
+        area([0.1, 0.1], [0.4, 0.5]),
+        picker(PhotoModeCommand::Switch),
+    ] {
         let events = driven.run([command]);
         assert_eq!(refused(&events), "OneKind { takes: Point }");
         assert!(!changed(&events), "{events:?}");
@@ -1260,14 +1263,14 @@ fn a_point_picker_refuses_an_area_and_both_kinds_still_switch() {
     driven.open(&path);
     driven.run([on_tool("spread", true)]);
     driven.picked();
-    let events = driven.run([picker(PickerCommand::Switch)]);
+    let events = driven.run([picker(PhotoModeCommand::Switch)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let picked = driven.picked();
     let reading = readings(&picked)[0].as_ref().expect("a reading");
     assert!(matches!(reading.region, Region::Point(_)), "{reading:?}");
     assert!(reading.tool.is_some(), "{reading:?}");
     driven.reading([on(true)]);
-    let reading = driven.reading([picker(PickerCommand::Switch)]);
+    let reading = driven.reading([picker(PhotoModeCommand::Switch)]);
     assert!(matches!(reading.region, Region::Point(_)), "{reading:?}");
     remove(&path);
 }
@@ -1721,7 +1724,7 @@ impl ProcessingTool for Configured {
 }
 
 fn gain(gain: f32) -> Command {
-    picker(PickerCommand::Settings {
+    picker(PhotoModeCommand::Settings {
         tool: "configured",
         settings: vec![("gain", ControlValue::Number(gain))],
     })
@@ -2056,7 +2059,7 @@ fn a_write_never_answers_a_pick_still_to_come() {
             })
             .max()
     };
-    let settings = picker(PickerCommand::Settings {
+    let settings = picker(PhotoModeCommand::Settings {
         tool: "sample",
         settings: Vec::new(),
     });
@@ -2120,10 +2123,10 @@ fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() 
     let mut driven = Driven::new(&[&Exposure]);
     let opened = driven.open(&path);
     let before = number(values(&opened), "exposure", "exposure");
-    let mut events = driven.run([picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    let mut events = driven.run([picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "exposure",
+            mode: "exposure",
         },
         area: true,
         keys: PickKeys::default(),
@@ -2145,7 +2148,7 @@ fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() 
         }
     }
     // The latest reading again, by a target that gives a value.
-    let events = driven.run([picker(PickerCommand::Settings {
+    let events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "exposure",
         settings: mapping(50.0),
     })]);
@@ -2169,10 +2172,10 @@ fn toward_reference(lightness: Option<f32>) -> Vec<(&'static str, ControlValue)>
 
 /// Exposure's `picker` turned on as an area with these settings.
 fn on_exposure(id: &'static str, settings: Vec<(&'static str, ControlValue)>) -> Command {
-    picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: id,
+            mode: id,
         },
         area: true,
         keys: PickKeys::default(),
@@ -2205,7 +2208,7 @@ fn exposure_s_picker_waits_for_a_reference_and_turns_off_when_it_goes() {
     let picked = number(values(&events), "exposure", "exposure");
     assert_ne!(picked, before);
     // The reference cleared: off, nothing applied.
-    let events = driven.run([picker(PickerCommand::Settings {
+    let events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "exposure",
         settings: toward_reference(None),
     })]);
@@ -2428,7 +2431,7 @@ fn the_reference_picker_hands_its_lightness_back_and_makes_no_step() {
             assert_eq!(number(values, "exposure", "exposure"), before);
         }
     }
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
     assert_eq!(steps(&driven), start);
     remove(&path);
 }
@@ -2534,7 +2537,7 @@ fn a_tool_picker_applies_no_reading_while_a_tool_is_hidden() {
     // The Colour picker's turns on while a tool is hidden.
     driven.run([hide("flip", true)]);
     let reading = driven.reading([on(false)]);
-    assert_eq!(reading.picker, PickerRef::ColourPicker);
+    assert_eq!(reading.mode, PhotoModeRef::ColourPicker);
     remove(&path);
 }
 
@@ -2624,7 +2627,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     assert_eq!(after.len(), before.len() + 1, "{after:?}");
     assert_eq!(after.last(), Some(&StepSource::Auto));
     assert_eq!(saved(&driven), Some(preset("spot")));
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
 
     // Undo, then Redo: shown again, user modified, the file still holding from image area.
     let undone = driven.run([Command::Undo]);
@@ -2739,7 +2742,7 @@ fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
         );
     }
     assert_ne!(number(values(&events), "temperature", "red"), 1.0);
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
     remove(&path);
 }
 
@@ -2775,7 +2778,7 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
     let mut events = driven.run([on_picker("temperature", "spot", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
     driven.writes();
     if reopen {
         driven.open(&scratch(&format!("{name}-other")));
@@ -2849,8 +2852,8 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
 
 /// `Once` for the picker `id` of `tool`, reading `region`.
 fn once(tool: &'static str, id: &'static str, region: Region) -> Command {
-    picker(PickerCommand::Once {
-        picker: PickerRef::Tool { tool, picker: id },
+    picker(PhotoModeCommand::Once {
+        mode: PhotoModeRef::Tool { tool, mode: id },
         region,
         keys: PickKeys::default(),
         settings: Vec::new(),
@@ -3140,21 +3143,21 @@ fn a_one_shot_pick_is_refused_with_on_s_reasons() {
     driven.open(&path);
     driven.writes();
     let before = sources(&driven);
-    let colour = picker(PickerCommand::Once {
-        picker: PickerRef::ColourPicker,
+    let colour = picker(PhotoModeCommand::Once {
+        mode: PhotoModeRef::ColourPicker,
         region: at,
         keys: PickKeys::default(),
         settings: Vec::new(),
         channel: None,
     });
     let mut unread = once("sample", "brightness", at);
-    if let Command::Picker(PickerCommand::Once { settings, .. }) = &mut unread {
+    if let Command::PhotoMode(PhotoModeCommand::Once { settings, .. }) = &mut unread {
         *settings = vec![("target", ControlValue::Number(50.0))];
     }
     let cases = [
-        (once("sample", "contrast", at), "UnknownPicker"),
-        (once("exposure", "exposure", at), "UnknownPicker"),
-        (colour, "UnknownPicker"),
+        (once("sample", "contrast", at), "UnknownPhotoMode"),
+        (once("exposure", "exposure", at), "UnknownPhotoMode"),
+        (colour, "UnknownPhotoMode"),
         (unread, "UnknownSetting(\"target\")"),
     ];
     for (command, reason) in cases {
@@ -3178,7 +3181,7 @@ fn a_one_shot_pick_is_refused_with_on_s_reasons() {
     let mut driven = Driven::new(&[&Exposure]);
     driven.open(&path);
     let mut not_ready = once("exposure", "exposure", at);
-    if let Command::Picker(PickerCommand::Once { settings, .. }) = &mut not_ready {
+    if let Command::PhotoMode(PhotoModeCommand::Once { settings, .. }) = &mut not_ready {
         *settings = toward_reference(None);
     }
     assert_eq!(refused(&driven.run([not_ready])), "NotReady");
@@ -3238,7 +3241,7 @@ fn a_one_shot_pick_maps_its_region_through_the_geometry() {
     let want = latest(&picked);
     let read = once_read.tool.expect("its tool part");
     assert_eq!(bits(&read.input.unwrap()), bits(&want.input.unwrap()));
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
     // An area picker's click: as tall in the turned photo's pixels as 2 % of its width.
     driven.run([once("sample", "brightness", Region::Point(at))]);
     let picked = driven.picked();
@@ -3320,8 +3323,8 @@ fn a_one_shot_pick_takes_no_moves() {
     for command in [
         point([0.5, 0.5]),
         area([0.1, 0.1], [0.2, 0.2]),
-        picker(PickerCommand::Switch),
-        picker(PickerCommand::Reset),
+        picker(PhotoModeCommand::Switch),
+        picker(PhotoModeCommand::Reset),
     ] {
         let events = driven.run([command]);
         assert!(
@@ -3369,7 +3372,7 @@ fn a_one_shot_pick_ended_early_saves_its_turning_on_as_a_step_of_its_own() {
     // Each with the tool of the person's step that follows, if any, and whether the pick
     // still writes after it.
     let cases: [(&str, Command, Option<&str>, bool); 6] = [
-        ("off", picker(PickerCommand::Off), None, false),
+        ("off", picker(PhotoModeCommand::Off), None, false),
         ("open", Command::Open(other.clone()), None, false),
         ("close", Command::Close, None, false),
         (
@@ -3657,10 +3660,10 @@ fn the_pickers_failing_send_the_step_a_held_one_shot_made() {
 
 /// Colour calibration's picker on the CAT tab, with the area colour mapping's settings.
 fn on_illuminant(settings: Vec<(&'static str, ControlValue)>) -> Command {
-    picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "channelmixerrgb",
-            picker: "illuminant",
+            mode: "illuminant",
         },
         area: true,
         keys: PickKeys::default(),
@@ -3749,7 +3752,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     assert_eq!(after.last(), Some(&StepSource::Auto));
 
     // A target of colour: the latest reading applied again toward it, one step more.
-    let mut events = driven.run([picker(PickerCommand::Settings {
+    let mut events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "channelmixerrgb",
         settings: area_mapping(false, 20.0),
     })]);
@@ -3765,7 +3768,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
 
     // Measure mode: settings sent hand none back and write nothing.
     let counted = steps(&driven).len();
-    let events = driven.run([picker(PickerCommand::Settings {
+    let events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "channelmixerrgb",
         settings: area_mapping(true, 20.0),
     })]);
@@ -3783,7 +3786,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         }
     }
     // Its `On` hands the target back, with no step.
-    driven.run([picker(PickerCommand::Off)]);
+    driven.run([picker(PhotoModeCommand::Off)]);
     let mut events = driven.run([on_illuminant(area_mapping(true, 20.0))]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -3855,10 +3858,10 @@ fn colour_balance(values: &Values) -> Controls {
 
 /// `On` for Colour balance RGB's picker `id`, an area, `command` held.
 fn on_colour_balance(id: &'static str, command: bool) -> Command {
-    picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "colorbalancergb",
-            picker: id,
+            mode: id,
         },
         area: true,
         keys: PickKeys {
@@ -3960,7 +3963,7 @@ fn the_same_area_with_other_keys_is_applied_again() {
     driven.run([on_colour_balance("global_hue", false)]);
     driven.picked();
     let pressed = |command| {
-        picker(PickerCommand::Area {
+        picker(PhotoModeCommand::Area {
             from: [0.2, 0.2],
             to: [0.5, 0.5],
             done: true,

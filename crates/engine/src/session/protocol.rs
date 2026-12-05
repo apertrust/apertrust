@@ -46,7 +46,7 @@ use crate::export_preview::ExportPreview;
 use crate::gpu::GpuContext;
 use crate::history::{BatchId, History, Note, RatingChange, StepId, StepSource};
 use crate::jobs::{JobEvent, JobId};
-use crate::picker::{PickerCommand, PickerReading, PickerRef};
+use crate::picker::{PhotoModeCommand, PhotoModeRef, PickerReading};
 use crate::pipeline::PlanError;
 use crate::scopes::{Graphs, Reading};
 use crate::sidecar::{self, ViewOnly};
@@ -429,12 +429,12 @@ pub enum Command {
     /// [`Event::Picker`]; `On` refused before the photo is live ([`SessionError::NotLive`]),
     /// for a tool's picker on a photo open for viewing only ([`SessionError::ViewOnly`]) or
     /// while `Hide` hides a tool ([`SessionError::Hidden`]),
-    /// and for a picker no tool declares ([`SessionError::UnknownPicker`]); a point, an
+    /// and for a picker no tool declares ([`SessionError::UnknownPhotoMode`]); a point, an
     /// area, a switch or a reset with no picker on ([`SessionError::NoPicker`]); a
     /// switch, a point for an area picker or an area for a point picker, of a tool's
     /// picker that takes one kind ([`SessionError::OneKind`]); a setting no picker of the
     /// tool reads ([`SessionError::UnknownSetting`]).
-    Picker(PickerCommand),
+    PhotoMode(PhotoModeCommand),
     /// Cancel a job, as its progress's cancel does (decision 57): a queued job never
     /// runs, and a running one stops at its body's next check, its GPU task dropped
     /// before its next step. Refused for a job that cannot be cancelled
@@ -604,7 +604,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
         | Command::Hide { .. }
-        | Command::Picker(_)
+        | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -701,19 +701,19 @@ impl Command {
                 .fold(Access::EditOpenPhoto, Access::max),
             Command::UndoBatch { .. } => Access::Photos,
             Command::Hide { .. } | Command::Scopes(_) => Access::Person,
-            Command::Picker(picker) => match picker {
-                PickerCommand::On {
-                    picker: PickerRef::ColourPicker | PickerRef::Tool { .. },
+            Command::PhotoMode(picker) => match picker {
+                PhotoModeCommand::On {
+                    mode: PhotoModeRef::ColourPicker | PhotoModeRef::Tool { .. },
                     ..
                 }
-                | PickerCommand::Point { .. }
-                | PickerCommand::Area { .. }
-                | PickerCommand::Switch
-                | PickerCommand::Reset
-                | PickerCommand::Settings { .. }
-                | PickerCommand::Channel { .. }
-                | PickerCommand::Off => Access::Person,
-                PickerCommand::Once { .. } => Access::EditOpenPhoto,
+                | PhotoModeCommand::Point { .. }
+                | PhotoModeCommand::Area { .. }
+                | PhotoModeCommand::Switch
+                | PhotoModeCommand::Reset
+                | PhotoModeCommand::Settings { .. }
+                | PhotoModeCommand::Channel { .. }
+                | PhotoModeCommand::Off => Access::Person,
+                PhotoModeCommand::Once { .. } => Access::EditOpenPhoto,
             },
             // It can stop, or run again, an export, a folder's open or a cache's Clear.
             Command::CancelJob { .. } | Command::RetryJob { .. } => Access::Organise,
@@ -1237,7 +1237,7 @@ pub struct PresetState {
     /// viewing only; a panel draws the others disabled, and [`Command::ApplyPreset`]
     /// refuses them. An option that turns a picker on (`PresetRow::pickers`) is listed
     /// wherever the photo can be edited, as a picker can start there: a client sends
-    /// `PickerCommand::On` for it, and `ApplyPreset` refuses it.
+    /// `PhotoModeCommand::On` for it, and `ApplyPreset` refuses it.
     #[serde(deserialize_with = "apertrust_base::wire::id::vec")]
     pub available: Vec<&'static str>,
 }
@@ -1476,34 +1476,34 @@ pub enum SessionError {
     /// its frames stay at Fit, as [`Frame::place`] says (decision 99).
     #[error("the photo stays at Fit: {0}")]
     Zoom(String),
-    /// [`PickerCommand::On`] or [`PickerCommand::Once`] named a picker no tool declares,
-    /// or one whose operation the plan lacks once its tool is on; `Once`, the Colour
-    /// picker's too.
-    #[error("no tool has that colour picker")]
-    UnknownPicker,
-    /// [`PickerCommand::On`], [`PickerCommand::Once`] or [`PickerCommand::Settings`] named
-    /// a setting none of the tool's pickers reads.
+    /// [`PhotoModeCommand::On`] or [`PhotoModeCommand::Once`] named a picker no tool
+    /// declares, or one whose operation the plan lacks once its tool is on; `Once`, the
+    /// Colour picker's too.
+    #[error("no tool has that photo mode")]
+    UnknownPhotoMode,
+    /// [`PhotoModeCommand::On`], [`PhotoModeCommand::Once`] or
+    /// [`PhotoModeCommand::Settings`] named a setting none of the tool's pickers reads.
     #[error("no colour picker of the tool reads the setting {0}")]
     UnknownSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A colour picker's point, area, switch or reset with no picker on, or with only a
-    /// one-shot pick's ([`PickerCommand::Once`]), which takes no moves.
+    /// one-shot pick's ([`PhotoModeCommand::Once`]), which takes no moves.
     #[error("no colour picker is on")]
     NoPicker,
     /// A tool's picker that takes one kind, `takes`, was asked for the other (decision
-    /// 105): a [`PickerCommand::Switch`], a [`PickerCommand::Point`] for an area picker or
-    /// a [`PickerCommand::Area`] for a point picker. The picker stays at its kind and place,
-    /// a drag under way going on.
+    /// 105): a [`PhotoModeCommand::Switch`], a [`PhotoModeCommand::Point`] for an area
+    /// picker or a [`PhotoModeCommand::Area`] for a point picker. The picker stays at its
+    /// kind and place, a drag under way going on.
     #[error("the colour picker takes only {}", kind_words(.takes))]
     OneKind { takes: apertrust_tools::PickerKind },
-    /// [`PickerCommand::On`] or [`PickerCommand::Once`] named a tool's picker while the
-    /// `Hide` hides a tool ([`Command::Hide`]): its reading would be the view's,
+    /// [`PhotoModeCommand::On`] or [`PhotoModeCommand::Once`] named a tool's picker while
+    /// the `Hide` hides a tool ([`Command::Hide`]): its reading would be the view's,
     /// not the edit's, and what it wrote would reach the edit and its exports (decision 78).
     #[error("a tool is hidden in the view")]
     Hidden,
-    /// [`PickerCommand::On`] or [`PickerCommand::Once`] named a tool's picker that cannot
-    /// start with the settings it carries ([`apertrust_tools::ProcessingTool::picker_ready`],
-    /// decision 88), as Exposure's toward a reference with none set, so a script cannot pick
-    /// toward nothing.
+    /// [`PhotoModeCommand::On`] or [`PhotoModeCommand::Once`] named a tool's picker that
+    /// cannot start with the settings it carries
+    /// ([`apertrust_tools::ProcessingTool::picker_ready`], decision 88), as Exposure's
+    /// toward a reference with none set, so a script cannot pick toward nothing.
     #[error("the colour picker cannot start with these settings")]
     NotReady,
     /// The colour pickers could not be measured or read back; they are off for the rest

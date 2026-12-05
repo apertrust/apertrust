@@ -1315,9 +1315,9 @@ pub(super) fn show_toolbar(
 }
 
 /// White balance's picker, as the mirror shows it on and off.
-pub(super) const SPOT_PICKER: PickerRef = PickerRef::Tool {
+pub(super) const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "temperature",
-    picker: "spot",
+    mode: "spot",
 };
 
 /// The picker turned on as its button or Settings' from image area turns it on
@@ -1335,7 +1335,7 @@ pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
 /// The `Off`s sent since the last look.
 pub(super) fn offs(harness: &mut Harness<'_, Bench>) -> usize {
     let commands = harness.state_mut().take_commands();
-    let off = Command::Picker(PickerCommand::Off);
+    let off = Command::PhotoMode(PhotoModeCommand::Off);
     commands.iter().filter(|c| **c == off).count()
 }
 

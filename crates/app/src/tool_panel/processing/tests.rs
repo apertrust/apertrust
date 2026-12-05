@@ -25,7 +25,7 @@ use crate::testing::tool_panel::{
 use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::*;
-use apertrust_engine::session::{PickerRef, ToolState};
+use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
@@ -975,14 +975,14 @@ const WHITE_BALANCE_SETTINGS: &str = "White balance settings";
 
 const FROM_IMAGE_AREA: &str = "From image area";
 
-const SPOT: PickerRef = PickerRef::Tool {
+const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     tool: "temperature",
-    picker: "spot",
+    mode: "spot",
 };
 
 /// What choosing From image area in White balance's Settings sends, with the picker
 /// `on` and the pickers pressable unless `why` says why not.
-fn from_image_area(on: Option<PickerRef>, why: Option<&'static str>) -> Vec<Change> {
+fn from_image_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
     harness.state_mut().on = on;
     harness.state_mut().why = why;
@@ -1039,7 +1039,7 @@ fn from_image_area_turns_white_balance_s_picker_on() {
     assert!(
         matches!(
             changes[..],
-            [Change::Picker {
+            [Change::PhotoMode {
                 tool: "temperature",
                 picker: "spot",
                 action: PickerAction::On { area: true },

@@ -583,7 +583,11 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     for picker in definition.pickers {
         ids.extend(picker_words(definition, picker));
     }
-    for crate::ToolCursor { cursor, picker } in definition.tool.cursors {
+    for crate::ToolCursor {
+        cursor,
+        mode: picker,
+    } in definition.tool.cursors
+    {
         ids.push(self::cursor(tool, cursor.id));
         let follows = definition
             .picker(picker)

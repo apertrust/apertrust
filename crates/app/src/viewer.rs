@@ -22,7 +22,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use apertrust_engine::session::{Command, Frame, PickerRef};
+use apertrust_engine::session::{Command, Frame, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
 use apertrust_tools::PickerKind;
 use apertrust_ui::components::{
@@ -581,10 +581,10 @@ impl App {
         };
         let words = translator(ui.ctx());
         let declared = match picker {
-            PickerRef::Tool { tool, picker } => (self.mirror.tools().iter())
+            PhotoModeRef::Tool { tool, mode: picker } => (self.mirror.tools().iter())
                 .find(|m| m.definition().tool.id == tool)
                 .map(|m| (m.definition(), picker)),
-            PickerRef::ColourPicker => None,
+            PhotoModeRef::ColourPicker => None,
         };
         let name = (declared.map(|(definition, picker)| pickers::name(&words, definition, picker)))
             .unwrap_or_default();

@@ -26,7 +26,7 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::page::draw_row;
 use crate::tool_panel::processing::{Page, section};
 use crate::tool_panel::*;
-use apertrust_engine::session::PickerRef;
+use apertrust_engine::session::PhotoModeRef;
 use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
@@ -98,9 +98,9 @@ fn photograph_pickers(which: Builtin, name: &str) {
     use crate::pickers::{OnPhoto, label as picker_label, name as picker_name, on_photo};
     use apertrust_engine::session::Region;
 
-    const BRIGHTNESS: PickerRef = PickerRef::Tool {
+    const BRIGHTNESS: PhotoModeRef = PhotoModeRef::Tool {
         tool: "sample",
-        picker: "brightness",
+        mode: "brightness",
     };
     let state = untouched(&Sample);
     let mut harness = harness()
@@ -199,7 +199,7 @@ struct Targeted {
     picked: Picked,
     changes: Vec<Change>,
     /// The picker on, the photo open, and whether a reference's photo is gone.
-    on: Option<PickerRef>,
+    on: Option<PhotoModeRef>,
     photo: Option<std::path::PathBuf>,
     gone: bool,
     /// Exposure as the session reports it, where it is not its default.
@@ -337,9 +337,9 @@ fn exposure_s_picker_target_and_lightness_are_live_and_say_what_a_pick_will_do()
             .toggled()
     };
     assert_eq!(toggled(&harness), Some(egui::accesskit::Toggled::False));
-    harness.state_mut().on = Some(PickerRef::Tool {
+    harness.state_mut().on = Some(PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     });
     harness.run();
     assert_eq!(toggled(&harness), Some(egui::accesskit::Toggled::True));
@@ -446,9 +446,9 @@ fn a_tool_setting_conf_gives_is_drawn_disabled() {
 }
 
 /// Exposure's picker, which the board's B states turn on.
-const EXPOSURE_PICKER: PickerRef = PickerRef::Tool {
+const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
-    picker: "exposure",
+    mode: "exposure",
 };
 
 /// Exposure's manual page on a colour raw with a camera bias and a held-back exposure,
@@ -578,9 +578,9 @@ fn illuminant_reading(measured: bool) -> apertrust_engine::session::PickerReadin
     };
     apertrust_engine::session::PickerReading {
         through: 3,
-        picker: PickerRef::Tool {
+        mode: PhotoModeRef::Tool {
             tool: "channelmixerrgb",
-            picker: "illuminant",
+            mode: "illuminant",
         },
         region: apertrust_engine::session::Region::Area([0.2, 0.2, 0.4, 0.4]),
         tool: Some(apertrust_engine::session::ToolReading {
@@ -757,7 +757,7 @@ fn colour_calibration_s_cat_tab_after_a_pick() {
 /// picker `on` on.
 struct Balanced {
     tab: usize,
-    on: Option<PickerRef>,
+    on: Option<PhotoModeRef>,
     changes: Vec<Change>,
 }
 
@@ -845,7 +845,7 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
         .get_by_role_and_label(Role::Button, "Power hue: pick from the photo")
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
-    let pressed = |picker, command| Change::Picker {
+    let pressed = |picker, command| Change::PhotoMode {
         tool: "colorbalancergb",
         picker,
         action: PickerAction::On { area: command },
@@ -878,9 +878,9 @@ fn colour_balance_rgb_s_pickers() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = balanced(which, 1);
-        harness.state_mut().on = Some(PickerRef::Tool {
+        harness.state_mut().on = Some(PhotoModeRef::Tool {
             tool: "colorbalancergb",
-            picker: "global_hue",
+            mode: "global_hue",
         });
         harness.run();
         harness.snapshot(format!("colour-balance-rgb-pickers-{theme}"));
@@ -937,7 +937,7 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
         .get_by_role_and_label(Role::Button, "Auto tune levels: pick from the photo")
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
-    let pressed = |picker, command| Change::Picker {
+    let pressed = |picker, command| Change::PhotoMode {
         tool: "agx",
         picker,
         action: PickerAction::On { area: command },
@@ -958,9 +958,9 @@ fn agx_s_settings_with_its_pickers() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = toned(which);
-        harness.state_mut().on = Some(PickerRef::Tool {
+        harness.state_mut().on = Some(PhotoModeRef::Tool {
             tool: "agx",
-            picker: "range",
+            mode: "range",
         });
         harness.run();
         harness.snapshot(format!("agx-settings-pickers-{theme}"));
@@ -1098,9 +1098,9 @@ fn a_pick_with_no_last_pick_takes_the_shown_one_away() {
     let mut picked = last_picked(true, true, false);
     assert!(picked.last("exposure").is_some());
     let mut reference = exposure_reading();
-    reference.picker = PickerRef::Tool {
+    reference.mode = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "reference",
+        mode: "reference",
     };
     reference.through = 4;
     let shown = reference.tool.as_mut().unwrap().picked.as_mut().unwrap();
@@ -1195,7 +1195,7 @@ fn with_no_reference_exposure_s_picker_waits_and_the_row_offers_its_own() {
     let asked = |change: Option<&Change>| {
         matches!(
             change,
-            Some(Change::Picker {
+            Some(Change::PhotoMode {
                 tool: "exposure",
                 picker: "reference",
                 action: PickerAction::On { .. },
@@ -1333,9 +1333,9 @@ fn photograph_reference(
         let mut harness = targeted_with(Picked::default(), which, referenced(reference));
         let state = harness.state_mut();
         state.camera = true;
-        state.on = measuring.then_some(PickerRef::Tool {
+        state.on = measuring.then_some(PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "reference",
+            mode: "reference",
         });
         state.photo = this_photo.then(|| REFERENCE_PHOTO.into());
         state.gone = gone;

@@ -58,7 +58,7 @@
 //!   system's `PickerButton`: on a slider's quad in its quad mode, and in a line of pickers
 //!   as toggle buttons at the row's end, each on while its picker is the active one, and
 //!   disabled with the reason on a photo not yet live or open for viewing only. A press
-//!   comes back as [`Change::Picker`]. Only the tools whose pick is built draw theirs
+//!   comes back as [`Change::PhotoMode`]. Only the tools whose pick is built draw theirs
 //!   ([`PICKING`](picker_rows::PICKING)): a quad with nothing behind it is not drawn.
 //! - Values, defaults and marks come from the mirror, a control that can change nothing on
 //!   the photo, or that another control's value disables (decision 30), is drawn disabled
@@ -154,10 +154,10 @@ pub enum Change {
         tool: &'static str,
         group: &'static str,
     },
-    /// A colour picker's button pressed, with the keys held: `PickerCommand::On`, or `Off`
-    /// for the picker on, since `On` for it would start it again (`docs/pickers.md`,
+    /// A colour picker's button pressed, with the keys held: `PhotoModeCommand::On`, or
+    /// `Off` for the picker on, since `On` for it would start it again (`docs/pickers.md`,
     /// Against darktable).
-    Picker {
+    PhotoMode {
         tool: &'static str,
         picker: &'static str,
         action: PickerAction,
@@ -165,7 +165,7 @@ pub enum Change {
     },
     /// One of the tool's settings, kept by the app in its settings, never in the edit
     /// (decision 29): `done` on the last change of a gesture, when the app sends the
-    /// tool's settings as `PickerCommand::Settings`.
+    /// tool's settings as `PhotoModeCommand::Settings`.
     Setting {
         tool: &'static str,
         setting: &'static str,
@@ -173,7 +173,7 @@ pub enum Change {
         done: bool,
     },
     /// A reference cleared, ⋯ › Clear Reference (decision 88): both its settings gone from
-    /// the app's, which sends the tool's settings as `PickerCommand::Settings`.
+    /// the app's, which sends the tool's settings as `PhotoModeCommand::Settings`.
     ClearReference {
         tool: &'static str,
         lightness: &'static str,
