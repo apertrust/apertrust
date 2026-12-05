@@ -15,16 +15,18 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The layouts with type at Android's largest Font size, 200% (decisions 94 and 122): the
-//! Tools panel's sections, a tool's rows and the Toolbar, photographed, each height holding
-//! its text. A changed image is reviewed like a
-//! changed golden image, and accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui
-//! --test font_size`.
+//! Tools panel's sections, a tool's rows, the Toolbar and the Settings dialog's rows and a
+//! list they open, photographed, each height holding its text. A changed image is reviewed
+//! like a changed golden image, and accepted with `UPDATE_SNAPSHOTS=1 cargo test -p
+//! apertrust-ui --test font_size`.
 
 use apertrust_ui::components::{CursorWell, SaveState, TabBar, Toolbar, WellCursor, WellGroup};
 use apertrust_ui::gallery::{Gallery, toolbar_entries};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, FontSizes, Icon, Mode, Theme};
+use apertrust_ui::{Builtin, FontSizes, Icon, Locale, Mode, Theme};
+use egui::accesskit::Role;
 use egui_kittest::SnapshotResults;
+use egui_kittest::kittest::Queryable as _;
 
 /// What Android 14 makes of the built-in themes' type sizes at 200%, its table for that step
 /// (`FontScaleConverterFactory`): large text growing less than small.
@@ -158,6 +160,44 @@ fn the_toolbar_at_the_largest_font_size() {
                     .show(ui);
             });
         harness.run();
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}
+
+/// The Settings dialog's rows, the gallery's, in Standard mode with their type at 200%: each
+/// row, its box and its label holding their text; then Theme's list open, each line holding
+/// its words.
+#[test]
+fn the_settings_rows_at_the_largest_font_size() {
+    let mut results = SnapshotResults::new();
+    for (open, name) in [
+        (false, "font-size-200-settings"),
+        (true, "font-size-200-settings-list"),
+    ] {
+        let mut gallery = Gallery::new(Builtin::Dark);
+        let mut harness = harness()
+            .with_size(egui::vec2(600.0, 1240.0))
+            .with_context_setup(|ctx| {
+                install(ctx);
+                apertrust_ui::set_locale(ctx, Locale::EnGb);
+            })
+            .build_ui(move |ui| {
+                let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                egui::Frame::new()
+                    .inner_margin(20.0)
+                    .show(ui, |ui| gallery.show_settings(ui));
+            });
+        harness.run();
+        if open {
+            harness
+                .get_by_role_and_label(Role::ComboBox, "Theme")
+                .click();
+            harness.run();
+        }
         harness.snapshot(name);
         results.extend_harness(&mut harness);
     }

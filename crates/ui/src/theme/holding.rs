@@ -68,6 +68,13 @@ impl Sizes {
             panel_line: holding(self.panel_line, text.body, spacing.s),
             // A section's header, its title Medium: 4 points above and below.
             section_header: holding(self.section_header, text.section_title, spacing.m),
+            // A line of a popup's list: 4 points above and below, as a row.
+            menu_line: holding(self.menu_line, text.body, 2.0 * spacing.xs),
+            // A Settings row's box, a combo, a segmented well, a field: 3 points above and
+            // below, as a one-line row; the row 4 more above and below its box, which it
+            // centres.
+            setting_control: holding(self.setting_control, text.body, spacing.s),
+            setting_row: holding(self.setting_row, text.body, spacing.s + 2.0 * spacing.xs),
             ..self.clone()
         }
     }
@@ -147,13 +154,23 @@ mod tests {
         assert_eq!(standard.row, 32.5 + 8.0);
         assert_eq!(standard.panel_line, 32.5 + 6.0);
         assert!((standard.section_header - (35.1 + 8.0)).abs() < 1e-4);
-        // Touch mode's 44-point top line and 48-point line and header hold them already.
+        // The Settings dialog's: a popup's line as a row, a box 3 points round its text and
+        // a row 4 more round its box.
+        assert_eq!(standard.menu_line, 32.5 + 8.0);
+        assert_eq!(standard.setting_control, 32.5 + 6.0);
+        assert_eq!(standard.setting_row, 32.5 + 6.0 + 8.0);
+        // Touch mode's 44-point top line, box and popup line, 48-point line and header and
+        // 52-point Settings row hold them already.
         let touch = grown(Mode::Touch);
         let own = theme.in_mode(Mode::Touch).sizes;
         assert_eq!(touch.field, 32.5);
         assert_eq!(
             (touch.slider_row, touch.panel_line, touch.section_header),
             (own.slider_row, own.panel_line, own.section_header)
+        );
+        assert_eq!(
+            (touch.menu_line, touch.setting_control, touch.setting_row),
+            (own.menu_line, own.setting_control, own.setting_row)
         );
         assert_eq!(touch.row, 40.5);
         // Every other size is as it was.
