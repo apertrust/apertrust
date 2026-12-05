@@ -141,15 +141,16 @@ fn its_page_is_in_the_tool_s_own_order() {
     }));
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     // Straighten's button names its Adjust photo mode, the operation's margins full in the
-    // viewport while it is on (decision 124); the Structure line's have none yet (#526).
+    // viewport while it is on, taking a drag and a secondary drag (decision 124); the
+    // Structure line's have none yet (#526).
     assert_eq!(
         DEFINITION.adjust,
         [AdjustDef {
             id: "straighten",
             operation: "ashift",
             view: Some(ashift::UNCROPPED),
-            gestures: &[],
-            secondary: &[],
+            gestures: &[Gesture::Area],
+            secondary: &[Gesture::Shape],
         }]
     );
     assert!(matches!(

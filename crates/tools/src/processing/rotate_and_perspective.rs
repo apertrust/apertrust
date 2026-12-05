@@ -39,7 +39,8 @@
 //! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
 //! tool's state (`ToolState::turned`). Straighten and the Structure line's Vertical,
 //! Horizontal, Rectangle and Auto are drawn disabled until their cursors and Auto are
-//! built.
+//! built; Straighten's gestures and marks, which the session applies and sends, are in
+//! `straighten.rs`.
 
 use apertrust_color::perspective::{
     DEFAULT_F_LENGTH, Fit, MODES, Margins, Params, crop, photo_lens,
@@ -49,9 +50,10 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Curve, End, Face,
-    Followed, Group, GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider, Tab,
-    ToolDefinition, Unit,
+    Followed, Gesture, Group, GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider,
+    Tab, ToolDefinition, Unit,
 };
+use crate::on_photo::{Mark, OperationGesture, Stage};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct RotateAndPerspective;
@@ -64,6 +66,9 @@ pub const ASHIFT: &str = "ashift";
 const CROP_MODES: [&str; 3] = ["off", "largest_area", "original_format"];
 const OFF: u32 = 0;
 const LARGEST_AREA: u32 = 1;
+
+/// Straighten, its Adjust photo mode.
+pub const STRAIGHTEN: &str = "straighten";
 
 /// The lens model's specific option, of [`MODES`].
 const SPECIFIC: u32 = 1;
@@ -181,7 +186,7 @@ static ROWS: [Row; 4] = [
     Row::Slider(
         Slider::new("rotation")
             .soft(-10.0, 10.0)
-            .end(mode("straighten", ButtonIcon::Straighten)),
+            .end(mode(STRAIGHTEN, ButtonIcon::Straighten)),
     ),
     Row::Choice {
         control: "cropmode",
@@ -239,13 +244,14 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     publishes: &[],
     // Straighten (decision 124): the operation's margins full in the viewport while it is
-    // on, the photo uncropped with its crop area; its gestures come with #524.
+    // on, the photo uncropped with its crop area; a drag rotating or moving the crop area,
+    // a secondary drag drawing a line (`straighten.rs`).
     adjust: &[AdjustDef {
-        id: "straighten",
+        id: STRAIGHTEN,
         operation: ASHIFT,
         view: Some("uncropped"),
-        gestures: &[],
-        secondary: &[],
+        gestures: &[Gesture::Area],
+        secondary: &[Gesture::Shape],
     }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[
@@ -406,7 +412,36 @@ impl ProcessingTool for RotateAndPerspective {
         }
         writes
     }
+
+    /// Straighten's gestures (`straighten.rs`).
+    fn gesture(
+        &self,
+        mode: &str,
+        gesture: &OperationGesture,
+        stage: Stage,
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<Controls> {
+        (mode == STRAIGHTEN)
+            .then(|| straighten::gesture(gesture, stage, values, image.width, image.height))?
+    }
+
+    /// Straighten's crop area, and its line while drawn (`straighten.rs`).
+    fn marks(
+        &self,
+        mode: &str,
+        values: Option<&Controls>,
+        under_way: Option<&OperationGesture>,
+        _image: &ImageContext,
+    ) -> Vec<Mark> {
+        if mode != STRAIGHTEN {
+            return Vec::new();
+        }
+        straighten::marks(values, under_way)
+    }
 }
+
+mod straighten;
 
 #[cfg(test)]
 mod tests;

@@ -38,7 +38,7 @@ The interface keeps "picker" for the Pick kind: the picker button, a picker curs
 
 ### Straighten
 
-The first Adjust photo mode, Rotate and perspective's, at the end of its Rotation row, each gesture one history step, the margins following ([Rotate and perspective](../tools/rotate-and-perspective.md#straighten)):
+The first Adjust photo mode, Rotate and perspective's, at the end of its Rotation row, each gesture one change, its release one history step of source You merging with the change before it as any control's change does, the margins following ([Rotate and perspective](../tools/rotate-and-perspective.md#straighten)):
 
 - **a drag inside the crop area moves it,** darktable's `crop_adjust`, in Original format alone, where darktable moves it (`ashift.c:4833`);
 - **a drag elsewhere rotates the photo about its centre,** over the photo or the Viewer around it, a manual adjustment of Rotation, live; in Largest area and Off, where the crop area cannot move, a drag anywhere rotates;
@@ -61,6 +61,6 @@ The first Adjust photo mode, Rotate and perspective's, at the end of its Rotatio
 
 - **Renamed, one mechanical commit before #523's engine work:** `Command::Picker` to `Command::PhotoMode`, `PickerCommand` to `PhotoModeCommand`, `PickerRef` to `PhotoModeRef` with `Tool { tool, mode }`, `On`'s and `Once`'s `picker` to `mode`, `PickerReading::picker` to `mode`, `UnknownPicker` to `UnknownPhotoMode`, the app's `Change::Picker` to `Change::PhotoMode` and `ToolCursor::picker` to `mode`. `Event::Picker`, `PickerReading`, `NoPicker`, `OneKind`, `NotReady`, `PickKeys`, `End::Picker`, `End::Mode` and the engine's `picker` module keep their names, the Pick kind's or the button's.
 - **Built with #523:** `ProcessingDefinition::adjust` (`AdjustDef { id, operation, view }`) and `photo_modes()`, Straighten's declaration, `Manifest::photo_mode_views`, `ImageContext::photo_mode`, the session's one photo mode on across kinds in `session/photo_mode.rs`, `On` and `Off` for an Adjust photo mode kept across photos, `NotPick`, and the `PhotoMode` fact with no marks.
-- **Built with #524:** `Gesture` and `PhotoGesture::Drag`, `NoGesture`, `AdjustDef::gestures` and `secondary`, `ProcessingTool::gesture` and `marks`, the marks in the fact.
-- **Planned with #524:** Straighten's three gestures; the app following the `PhotoMode` fact for every kind, `End::Mode` and Straighten's cursor sending `On` and `Off`, Esc and another cursor ending any kind, the right press, and the marks drawn. With #526 the structure cursors' `uncorrected` view and where their lines are kept; with crop's port its frame; with layers the Mask kind.
+- **Built with #524:** `Gesture` and `PhotoGesture::Drag`, `NoGesture`, `AdjustDef::gestures` and `secondary`, `ProcessingTool::gesture` and `marks`, the marks in the fact; Straighten's three gestures and its marks, in `apertrust-tools`.
+- **Planned with #524:** the app following the `PhotoMode` fact for every kind, `End::Mode` and Straighten's cursor sending `On` and `Off`, Esc and another cursor ending any kind, the right press, and the marks drawn. With #526 the structure cursors' `uncorrected` view and where their lines are kept; with crop's port its frame; with layers the Mask kind.
 - `docs/pickers.md`, `docs/cursors.md`, `docs/session-protocol.md`, `docs/events.md`, `docs/engine.md` (Geometry), `docs/plugins.md`, `docs/gui.md`, `docs/layers.md`, `docs/crates.md` and the tool's page describe it.
