@@ -24,7 +24,7 @@ use apertrust_tools::processing::rotate_and_perspective::{
     ASHIFT, RotateAndPerspective, STRAIGHTEN,
 };
 use apertrust_tools::testing::NUDGE;
-use on_photo::{Mark, Shape, Style};
+use photo_modes::{Mark, Shape, Style};
 
 use super::*;
 
@@ -64,7 +64,7 @@ fn brightness(events: &[Event]) -> ControlValue {
 }
 
 /// The marks each `Event::PhotoMode` in `events` tells, in order.
-fn marks(events: &[Event]) -> Vec<Vec<on_photo::Mark>> {
+fn marks(events: &[Event]) -> Vec<Vec<photo_modes::Mark>> {
     (events.iter())
         .filter_map(|e| match e {
             Event::PhotoMode { on: Some(on), .. } => Some(on.marks.clone()),
@@ -217,9 +217,9 @@ fn a_gesture_is_refused_with_no_photo_mode_on_that_takes_it() {
 #[test]
 fn marks_ride_in_the_fact_as_they_change() {
     let (path, mut driven) = nudging("gesture-marks");
-    let line = |from: f32, to: f32| on_photo::Mark {
-        shape: on_photo::Shape::Line([[from, 0.5], [to, 0.5]]),
-        style: on_photo::Style::Normal,
+    let line = |from: f32, to: f32| photo_modes::Mark {
+        shape: photo_modes::Shape::Line([[from, 0.5], [to, 0.5]]),
+        style: photo_modes::Style::Normal,
         grabs: false,
     };
     let events = driven.run([drag(0.25, 0.5, false, false)]);

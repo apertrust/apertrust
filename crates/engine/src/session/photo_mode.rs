@@ -28,7 +28,7 @@ use std::borrow::Cow;
 use std::time::Instant;
 
 use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
-use apertrust_tools::on_photo::{At, Mark, OperationGesture, Shape, Stage};
+use apertrust_tools::photo_modes::{At, Mark, OperationGesture, Shape, Stage};
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::pickers::PickerEffect;

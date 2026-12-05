@@ -161,7 +161,7 @@ pub use apertrust_plugin::Value;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 use apertrust_tools::check;
 pub use apertrust_tools::{
-    ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat, on_photo,
+    ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat, photo_modes,
 };
 use apertrust_tools::{Controls, Moment, ProcessingTool};
 
