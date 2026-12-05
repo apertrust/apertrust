@@ -331,6 +331,42 @@ fn keyboard_reset_cancels_a_held_drag() {
 }
 
 #[test]
+fn an_arrow_moves_no_band_during_a_held_drag() {
+    // As on the colour equalizer: the drag's release would report its bands after the
+    // key's, undoing the key's move.
+    let mut harness = graph([0.0; 9]);
+    let plot = plot(&harness);
+    harness.hover_at(at(plot, -4.0, 0.0));
+    harness.step();
+    harness.drag_at(at(plot, -4.0, 0.0));
+    harness.step();
+    harness.hover_at(at(plot, -4.0, 1.0));
+    harness.step();
+    press(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    harness.drop_at(at(plot, -4.0, 1.0));
+    harness.step();
+    let expected: Vec<f32> = (0..9)
+        .map(|i| falloff(i as f32 - 4.0, std::f32::consts::SQRT_2))
+        .collect();
+    assert!(
+        close(&harness.state().bands, &expected),
+        "{:?}",
+        harness.state().bands
+    );
+    let actions = &harness.state().actions;
+    assert!(
+        matches!(
+            actions[..],
+            [
+                EqualizerAction::Move { done: false, .. },
+                EqualizerAction::Move { done: true, .. }
+            ]
+        ),
+        "{actions:?}"
+    );
+}
+
+#[test]
 fn visible_edge_nodes_can_be_dragged_from_their_outer_half() {
     let mut harness = graph([0.0; 9]);
     let plot = plot(&harness);
