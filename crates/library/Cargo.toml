@@ -20,24 +20,33 @@ apertrust-raw.workspace = true
 # Its `fs` part: removes the temporaries of writes that never ended from a folder it lists
 # (decision 53); its `variables`, darktable's variables and `Places`, which Import's
 # folder patterns expand (decision 85); and its settings part, for the types of Import's
-# generated statics and the store a client reads them from (decision 43).
-apertrust-base = { workspace = true, features = ["fs", "variables"] }
+# generated statics and the store a client reads them from (decision 43); and its
+# `download`, the downloader the sample photos come through (decision 129).
+apertrust-base = { workspace = true, features = ["download", "fs", "variables"] }
 # The hash of a sidecar's bytes and of the machine id, and later the photo's fingerprint
 # (decisions 47 and 53).
 blake3.workspace = true
 # A clock's time as an XMP Date (decision 47).
 chrono.workspace = true
+# The sample photos' deflate, on its default backend in Rust, miniz_oxide, as the rest of
+# the tree has it: zip's `deflate-flate2` leaves the backend to its user (decision 129).
+flate2.workspace = true
 # The machine id drawn at random where the system's cannot be read.
 getrandom.workspace = true
 # The sidecar's XML (decision 54, layer 1).
 quick-xml.workspace = true
 # The commands, events and errors the session protocol carries (decision 108).
 serde.workspace = true
+# GitHub API's answer for a release of the sample photos other than the build's (decision
+# 129).
+serde_json.workspace = true
 # The volumes mounted, their names, mount points, removable flags and free space, for
 # Import's Source and preview (decision 85).
 sysinfo.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+# The sample photos' zip, read with its deflate alone (decision 129).
+zip.workspace = true
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # The system's machine id, which the machine id hashes with the user (decision 47);
@@ -49,6 +58,8 @@ machine-uid.workspace = true
 apertrust-base = { workspace = true, features = ["codegen"] }
 
 [dev-dependencies]
+# The sample photos' tests' SHA-256 of the zips they make.
+sha2.workspace = true
 tempfile.workspace = true
 
 [lints]

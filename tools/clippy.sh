@@ -35,9 +35,7 @@
 # Every other platform than the machine's gets tools/stand-in-cc.sh as its C compiler and
 # archiver: ring, the downloader's TLS (decision 129), compiles C with the target's C
 # headers, which only that platform's own tools have; clippy never links, so empty objects
-# do. Each platform's run also checks apertrust-base with its `download` feature, which no
-# shipped crate turns on yet, so that the downloader is checked as a library, not only as
-# its tests build it.
+# do.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -67,9 +65,7 @@ failed=()
 for target in "${targets[@]}"; do
   echo "clippy: $target"
   if [[ "$target" == "$host" ]]; then
-    { cargo clippy --workspace --all-targets -- -D warnings &&
-      cargo clippy -p apertrust-base --features download --all-targets -- -D warnings; } ||
-      failed+=("$target")
+    cargo clippy --workspace --all-targets -- -D warnings || failed+=("$target")
   else
     rustup target add "$target"
     if [[ "$target" == *-android ]]; then
@@ -87,9 +83,7 @@ for target in "${targets[@]}"; do
     else
       export "CC_${target//-/_}=$stand_in" "AR_${target//-/_}=$stand_in"
     fi
-    { cargo clippy --workspace --all-targets --target "$target" -- -D warnings &&
-      cargo clippy -p apertrust-base --features download --all-targets --target "$target" \
-        -- -D warnings; } ||
+    cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
       failed+=("$target")
   fi
 done

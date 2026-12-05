@@ -98,12 +98,14 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - atspi-common 0.13.0: Apache-2.0 OR MIT
 - atspi-proxies 0.13.0: Apache-2.0 OR MIT
 - backtrace 0.3.77: MIT OR Apache-2.0
+- base64 0.23.1: MIT OR Apache-2.0
 - bit-set 0.10.0: Apache-2.0 OR MIT
 - bit-vec 0.9.1: Apache-2.0 OR MIT
 - bitflags 1.3.2: MIT/Apache-2.0
 - bitflags 2.13.2: MIT OR Apache-2.0
 - bitstream-io 4.10.0: MIT/Apache-2.0
 - blake3 1.8.9: CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception
+- block-buffer 0.12.1: MIT OR Apache-2.0
 - block2 0.5.1: MIT
 - block2 0.6.2: MIT
 - blocking 1.7.0: Apache-2.0 OR MIT
@@ -131,6 +133,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - colorchoice 1.0.5: MIT OR Apache-2.0
 - combine 4.6.9: MIT
 - concurrent-queue 2.5.0: Apache-2.0 OR MIT
+- const-oid 0.10.3: Apache-2.0 OR MIT
 - constant_time_eq 0.6.2: CC0-1.0 OR MIT-0 OR Apache-2.0
 - core-foundation 0.9.4: MIT OR Apache-2.0
 - core-foundation-sys 0.8.7: MIT OR Apache-2.0
@@ -144,9 +147,11 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - crossbeam-epoch 0.9.21: MIT OR Apache-2.0
 - crossbeam-utils 0.8.23: MIT OR Apache-2.0
 - crunchy 0.2.4: MIT
+- crypto-common 0.2.2: MIT OR Apache-2.0
 - cursor-icon 1.2.0: MIT OR Apache-2.0 OR Zlib
 - dary_heap 0.3.9: MIT OR Apache-2.0
 - data-url 0.3.2: MIT OR Apache-2.0
+- digest 0.11.3: MIT OR Apache-2.0
 - directories 6.0.0: MIT OR Apache-2.0
 - dirs-sys 0.5.0: MIT OR Apache-2.0
 - dispatch 0.2.0: MIT
@@ -204,6 +209,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - futures-task 0.3.34: MIT OR Apache-2.0
 - futures-util 0.3.34: MIT OR Apache-2.0
 - gethostname 1.1.0: Apache-2.0
+- getrandom 0.2.17: MIT OR Apache-2.0
 - getrandom 0.3.4: MIT OR Apache-2.0
 - getrandom 0.4.3: MIT OR Apache-2.0
 - gimli 0.34.0: MIT OR Apache-2.0
@@ -219,6 +225,9 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - heck 0.5.0: MIT OR Apache-2.0
 - hermit-abi 0.5.3: MIT OR Apache-2.0
 - hex 0.4.3: MIT OR Apache-2.0
+- http 1.6.0: MIT OR Apache-2.0
+- httparse 1.10.1: MIT OR Apache-2.0
+- hybrid-array 0.4.15: MIT OR Apache-2.0
 - iana-time-zone 0.1.65: MIT OR Apache-2.0
 - iana-time-zone-haiku 0.1.2: MIT OR Apache-2.0
 - icu_calendar 2.4.0: Unicode-3.0
@@ -251,6 +260,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - is_terminal_polyfill 1.70.2: MIT OR Apache-2.0
 - itertools 0.14.0: MIT OR Apache-2.0
 - itertools 0.15.0: MIT OR Apache-2.0
+- itoa 1.0.19: MIT OR Apache-2.0
 - jni 0.22.4: MIT OR Apache-2.0
 - jni-macros 0.22.4: MIT OR Apache-2.0
 - jni-sys 0.3.1: MIT OR Apache-2.0
@@ -305,6 +315,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - ndk 0.9.0: MIT OR Apache-2.0
 - ndk-context 0.1.1: MIT OR Apache-2.0
 - ndk-sys 0.6.0+11769913: MIT OR Apache-2.0
+- nix 0.32.0: MIT
 - no_std_io2 0.9.4: Apache-2.0 OR MIT
 - nohash-hasher 0.2.0: Apache-2.0 OR MIT
 - nom 8.0.0: MIT
@@ -393,6 +404,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - resvg 0.50.0: Apache-2.0 OR MIT
 - rfd 0.18.0: MIT
 - rgb 0.8.53: MIT
+- ring 0.17.14: Apache-2.0 AND ISC
 - rle-decode-fast 1.0.3: MIT OR Apache-2.0
 - roxmltree 0.21.2: MIT OR Apache-2.0
 - rustc-demangle 0.1.28: MIT/Apache-2.0
@@ -400,6 +412,9 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - rustc-hash 2.1.3: Apache-2.0 OR MIT
 - rustix 0.38.44: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - rustix 1.1.6: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+- rustls 0.23.48: Apache-2.0 OR ISC OR MIT
+- rustls-pki-types 1.16.0: MIT OR Apache-2.0
+- rustls-webpki 0.103.17: ISC
 - rustversion 1.0.23: MIT OR Apache-2.0
 - scoped-tls 1.0.1: MIT/Apache-2.0
 - scopeguard 1.2.0: MIT OR Apache-2.0
@@ -409,9 +424,11 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - serde 1.0.229: MIT OR Apache-2.0
 - serde_core 1.0.229: MIT OR Apache-2.0
 - serde_derive 1.0.229: MIT OR Apache-2.0
+- serde_json 1.0.154: MIT OR Apache-2.0
 - serde_repr 0.1.21: MIT OR Apache-2.0
 - serde_spanned 0.6.9: MIT OR Apache-2.0
 - serde_spanned 1.1.3: MIT OR Apache-2.0
+- sha2 0.11.3: MIT OR Apache-2.0
 - sharded-slab 0.1.7: MIT
 - signal-hook-registry 1.4.8: MIT OR Apache-2.0
 - simd-adler32 0.3.10: MIT
@@ -432,6 +449,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - static_assertions 1.1.0: MIT OR Apache-2.0
 - strict-num 0.1.1: MIT
 - strsim 0.11.1: MIT
+- subtle 2.6.1: BSD-3-Clause
 - svgtypes 0.16.2: Apache-2.0 OR MIT
 - syn 2.0.119: MIT OR Apache-2.0
 - syn 3.0.10: MIT OR Apache-2.0
@@ -467,6 +485,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - tracing-subscriber 0.3.23: MIT
 - tree_magic_mini 3.2.2: MIT
 - type-map 0.5.1: MIT/Apache-2.0
+- typed-path 0.13.0: MIT OR Apache-2.0
+- typenum 1.20.1: MIT OR Apache-2.0
 - uds_windows 1.2.1: MIT
 - unic-langid 0.9.6: MIT OR Apache-2.0
 - unic-langid-impl 0.9.6: MIT OR Apache-2.0
@@ -476,14 +496,19 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - unicode-properties 0.1.4: MIT/Apache-2.0
 - unicode-segmentation 1.13.3: MIT OR Apache-2.0
 - unicode-width 0.2.3: MIT OR Apache-2.0
+- untrusted 0.9.0: ISC
+- ureq 3.6.0: MIT OR Apache-2.0
+- ureq-proto 0.7.2: MIT OR Apache-2.0
 - url 2.5.9: MIT OR Apache-2.0
 - usvg 0.50.0: Apache-2.0 OR MIT
+- utf8-zero 0.8.1: MIT OR Apache-2.0
 - utf8_iter 1.1.0: Apache-2.0 OR MIT
 - utf8parse 0.2.2: Apache-2.0 OR MIT
 - utf_types 1.0.0: Apache-2.0 OR MIT
 - uuid 1.29.0: Apache-2.0 OR MIT
 - vello_common 0.2.0: Apache-2.0 OR MIT
 - vello_cpu 0.2.0: Apache-2.0 OR MIT
+- wasi 0.11.1+wasi-snapshot-preview1: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - wasip2 1.0.4+wasi-0.2.12: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - wasm-bindgen 0.2.129: MIT OR Apache-2.0
 - wasm-bindgen-futures 0.4.79: MIT OR Apache-2.0
@@ -504,6 +529,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - web-sys 0.3.106: MIT OR Apache-2.0
 - web-time 1.1.0: MIT OR Apache-2.0
 - webbrowser 1.2.6: MIT OR Apache-2.0
+- webpki-roots 1.0.12: CDLA-Permissive-2.0
 - weezl 0.1.12: MIT OR Apache-2.0
 - wgpu 30.0.2: MIT OR Apache-2.0
 - wgpu-core 30.0.1: MIT OR Apache-2.0
@@ -564,9 +590,13 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - zerocopy-derive 0.8.63: BSD-2-Clause OR Apache-2.0 OR MIT
 - zerofrom 0.1.8: Unicode-3.0
 - zerofrom-derive 0.1.8: Unicode-3.0
+- zeroize 1.9.2: Apache-2.0 OR MIT
+- zeroize_derive 1.5.0: Apache-2.0 OR MIT
 - zerotrie 0.2.5: Unicode-3.0
 - zerovec 0.11.9: Unicode-3.0
 - zerovec-derive 0.11.7: Unicode-3.0
+- zip 9.9.0: MIT
+- zmij 1.0.23: MIT
 - zune-core 0.5.3: MIT OR Apache-2.0 OR Zlib
 - zune-jpeg 0.5.15: MIT OR Apache-2.0 OR Zlib
 - zvariant 5.15.1: MIT

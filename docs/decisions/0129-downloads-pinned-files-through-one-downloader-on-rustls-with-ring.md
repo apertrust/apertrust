@@ -19,7 +19,7 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 - connect and read timeouts; retries with backoff on 5xx, 408, 429 and timeouts, never on another 4xx;
 - the size checked as the bytes arrive, the SHA-256 at the end, then a rename into place through `apertrust_base::fs`, [0043](0043-settings-and-apertrusts-folders.md)'s safe write where a file is replaced.
 
-**The libraries** (built but zip, planned with the sample photos):
+**The libraries** (built):
 
 | Crate | Licence | Role |
 | --- | --- | --- |
@@ -28,17 +28,17 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 | `ring` 0.17 | Apache-2.0 AND ISC | rustls's cryptography provider; compiles C and assembly from BoringSSL |
 | `webpki-roots` 1 | CDLA-Permissive-2.0 | The trusted certificates, Mozilla's list (MPL-2.0), built into the binary: the same on every platform, nothing more on Android; updated with each release |
 | `sha2` | MIT OR Apache-2.0 | The SHA-256 |
-| `zip` | MIT | The sample photos' zip: default features off and `deflate-flate2` alone, over the `flate2` already in the tree, since its defaults bring bzip2 and zstd, C libraries |
+| `zip` 9 | MIT | The sample photos' zip: default features off and `deflate-flate2` alone, over the `flate2` already in the tree on its backend in Rust, miniz_oxide, since its defaults bring bzip2 and zstd, C libraries |
 
 **Two approvals, the maintainer's:**
 
 - **ring is an exception to [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)**, recorded there as ONNX Runtime's is. It is reversible: rustls takes its provider as a setting, so graviola, a provider in pure Rust, could replace ring in that one place. rustls marks ring's provider deprecated, since 0.23.48, for its lack of post-quantum key exchange, so TLS agrees on a classical one: enough here, since what is fetched is public and its integrity is the pinned SHA-256, not TLS's.
 - **webpki-roots' licence, CDLA-Permissive-2.0, is allowed in `deny.toml`**; the change lands with the code.
 
-**The sample photos, the first user** (planned): `apertrust-library`'s `samples` module.
+**The sample photos, the first user:** `apertrust-library`'s `samples` module (built), `samples.release` and the item (planned).
 
 - **The build pins one release** of the sample repository by its number `N`, tagged `photos-N`, a counter raised whenever anything in its zip changes, with the zip's size and SHA-256, and downloads `https://github.com/apertrust/apertrust-sample-photos/releases/download/photos-N/Apertrust-Sample-Photos-N.zip`.
-- **`samples.release`,** a hidden setting with no Settings row, as `help.url`, is by default the build's number. Set to another, the app reads that release's size and digest from GitHub's API (`/repos/apertrust/apertrust-sample-photos/releases/tags/photos-N`, the asset's `size` and `digest`) and checks the zip against them, so a new set can be tried before a commit pins it.
+- **`samples.release`,** a hidden setting with no Settings row, as `help.url`, is unset by default, which is the build's number. Set to another, the app reads that release's size and digest from GitHub's API (`/repos/apertrust/apertrust-sample-photos/releases/tags/photos-N`, the asset's `size` and `digest`) and checks the zip against them, so a new set can be tried before a commit pins it.
 - **Unpacking:** into a temporary folder beside the destination, a zip with an entry whose path leaves that folder refused, then renamed to Apertrust Sample Photos in the platform's Pictures folder and opened in folder mode. Where that folder is already there, the item opens it and downloads nothing; replacing it with a newer set is planned.
 - **The item,** Help › Get Sample Photos…, asks first, with the size and the destination: Get Photos and Cancel. The download is a background job with its progress and Cancel; a failure is an alert with its reason ([0041](0041-dialogs-as-native-modal-windows.md)). A first-run assistant, when there is one, offers it through the same module.
 

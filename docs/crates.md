@@ -1468,7 +1468,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
-| `download` | the downloader of pinned files over ureq and rustls with ring ([The downloader](#the-downloader)); turns on `fs` | none yet; the library is to, for the sample photos, and later the AI code (decision 129) |
+| `download` | the downloader of pinned files over ureq and rustls with ring ([The downloader](#the-downloader)); turns on `fs` | the library, for the sample photos, and through it the app and the CLI; later the AI code (decision 129) |
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
@@ -1986,7 +1986,7 @@ Metadata ([docs/gui.md](gui.md#the-build-in-steps), The Export tool).
 
 ## apertrust-library
 
-One photo, folders and optional Libraries (decisions 46, 47, 52 to 55 and 101), with no GPU. It depends on quick-xml, thiserror, tracing, blake3, chrono, machine-uid, getrandom, `apertrust-base`'s `fs` and `variables` parts and its settings, whose generator its `build.rs` runs, sysinfo's disk part, and `apertrust-raw`, never on the engine, tools, plugin or wgpu.
+One photo, folders and optional Libraries (decisions 46, 47, 52 to 55 and 101), with no GPU. It depends on quick-xml, thiserror, tracing, blake3, chrono, machine-uid, getrandom, `apertrust-base`'s `fs`, `variables` and `download` parts and its settings, whose generator its `build.rs` runs, sysinfo's disk part, zip with its deflate alone over flate2, serde_json, and `apertrust-raw`, never on the engine, tools, plugin or wgpu.
 
 A rendered thumbnail's version is the library's, for the engine and the index alike: `thumbnails::rendered_version` and `rendered_matches`, with `THUMBNAIL_RENDER_VERSION`, and `UNALTERED`, `rendered_unaltered`, `unaltered_version` and `unaltered_facts` for a photo with no edit, whose version records the raw's facts, where the render came from (`Origin`: `Opened`, made from the live photo and shown at every size, or `Rule`, shown where the rule shows one, as an entry written before the origin was recorded reads), and the raw's size and modified time (`RawStamp`, `raw_stamp`) ([cache.md](cache.md#thumbnails)). So is darktable's raw-thumbnail setting, `thumbnails::RawThumbnails`, the `Choice` of the engine's `library.raw_thumbnails_from`, with darktable's levels (`LEVELS`, `level`), what its rule reads of a raw (`RawFacts`) and `shows_render` ([library.md](library.md#thumbnails)).
 
@@ -2180,6 +2180,17 @@ Where Import puts a photo (decision 85): Folder, then Subfolder worked out for i
 - `Patterns::uses()`: which of the import's time, the photo's capture time and its camera or file name each pattern reads (`Uses`), told from its variables, nested ones included (`Pattern::reads`), never from what they expand to.
 - `import::destination::taken(exif, modified, now)`: the photo's capture time for its patterns, its EXIF's, else its file's modified time on the local clock (`import::destination::local`), as darktable's import takes it, else the import's time; `import::destination::deepest_existing(path)`, the deepest folder of a path that is there.
 
+### samples
+
+The sample photos (decision 129; [library.md](library.md#the-sample-photos)), with no interface of their own yet: Help › Get Sample Photos… is planned.
+
+- `Release { number, url, size, sha256 }`: a release of `apertrust/apertrust-sample-photos`, its zip `Apertrust-Sample-Photos-N.zip` at its tag `photos-N`. `Release::pinned()`, the build's, its number, size and SHA-256 written in `samples.rs` alone; `Release::from_github(downloader, number)`, another's size and SHA-256 from GitHub's API, the asset of the zip's name with its `size` and `digest` (`sha256:` and the hex digits), read through `Downloader::read`, a missing asset or digest an error.
+- `samples::release(downloader, setting)`: the release `samples.release` names, the app's hidden setting (planned), a whole number above 0: the pinned one where it is unset or the build's number, else read from the API.
+- `samples::get(downloader, release, parent, progress, cancel)`: the folder `samples::destination(parent)`, `parent` joined with `samples::FOLDER`, Apertrust Sample Photos, returned at once where it is there; else the zip fetched beside it as `.Apertrust-Sample-Photos-N.zip` (`Downloader::fetch`, `progress` and `cancel` passed through), unpacked into `.Apertrust Sample Photos.unpacking` beside it, each file synced, and its one top folder renamed to the destination. An entry that is a link, or whose name is absolute (from `/`, `\` or a drive) or holds a `..`, even one zip's `enclosed_name` would take back in, is refused. The zip and the hidden folder are removed whatever happens, so a failure or a cancel leaves no folder at the destination; a cancelled download keeps its partial file, which the next `get` resumes. The caller names `parent`, the Pictures folder, which the app finds as it does for darktable's variables.
+- `samples::Error`: `Download`, the downloader's, `Release`, `Zip`, `Unsafe` (the entry's name), `Layout` (a zip that is not one folder) and `File`.
+- Blocking, on its caller's thread, a job's (decision 57).
+- Tested against a server on 127.0.0.1 with zips made in the test, never the Internet (`samples/tests.rs`): the whole flow, a folder there already returned with no request, six names that could leave the folder refused with nothing left, a zip of two files refused, a wrong SHA-256 leaving no folder, another release read from the API's answer, and one without its zip or digest an error. Unpacking the published release 1, 326 MB and 32 files, took 4.7 s on the M4.
+
 ### Planned
 
 - Apertrust's own rendered thumbnails of the other photos; then bulk listing (with spike L1).
@@ -2188,7 +2199,6 @@ Where Import puts a photo (decision 85): Folder, then Subfolder worked out for i
 - darktable's `.xmp`'s keywords and its history (decision 51).
 - Include subfolders, a folder's `.apertrust/` albums and smart albums, and Move to… and Copy to…, on the checked copy (decision 101, steps 19 to 19d); then, in Phase 5, the saved index, folder records, Libraries, Keep Available Offline and Keep Edits on This Computer (steps 21 to 33).
 - A storage interface only when a second backend comes, the server's, later, if asked (decisions 54 and 71).
-- **The sample photos** (decision 129): `samples`, a pinned release of `apertrust/apertrust-sample-photos` (or `samples.release`'s, checked against GitHub's API), downloaded through base's `download`, its zip read with `zip`'s deflate alone, unpacked beside its destination and renamed to Apertrust Sample Photos in the Pictures folder ([library.md](library.md#the-sample-photos)).
 - **Built-in presets** (decision 106): Import's two, and in phase 2 darktable's presets of each ported tool, embedded by `presets` as Export's are.
 
 ## Planned crates

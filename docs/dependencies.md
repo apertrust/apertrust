@@ -4,7 +4,7 @@ How a dependency is chosen and tracked, the main libraries Apertrust builds on a
 
 ## Choosing one
 
-- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; AGENTS.md lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60); planned, ring, rustls's cryptography provider for downloads, compiled in (decision 129, [Downloads](#downloads-ureq-rustls-with-ring-and-webpki-roots)); and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
+- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; AGENTS.md lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60); ring, rustls's cryptography provider for downloads, compiled in (decision 129, [Downloads](#downloads-ureq-rustls-with-ring-and-webpki-roots)); and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
 - **A compatible licence.** Every licence must be compatible with GPLv3. `cargo deny check` checks it against `deny.toml`; run it before you add a dependency.
 - **Maintained.** Prefer a crate with a history of releases and an active maintainer.
 - **Real.** Check that the crate exists on [crates.io](https://crates.io) under that exact name before you add it. AI tools sometimes suggest crates that do not exist, or names close to real ones.
@@ -143,7 +143,7 @@ Decision 122; [crates.md](crates.md#android-experimental). On Android, `apertrus
 
 ### Downloads: ureq, rustls with ring, and webpki-roots
 
-Decision 129. Every download, the sample photos first and later the models and acceleration packs, is a pinned file (its URL fixed to a release or a commit, its size and SHA-256) fetched by `apertrust-base`'s `download` module, built, behind its `download` feature, so only the crates that download build these; no shipped crate turns it on yet, the sample photos the first to (planned):
+Decision 129. Every download, the sample photos first and later the models and acceleration packs, is a pinned file (its URL fixed to a release or a commit, its size and SHA-256) fetched by `apertrust-base`'s `download` module, built, behind its `download` feature, so only the crates that download build these: `apertrust-library`, for the sample photos, and through it the app and the command line:
 
 | Crate | Licence | Why |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Decision 129. Every download, the sample photos first and later the models and a
 | ring 0.17 | Apache-2.0 AND ISC | rustls's cryptography provider: C and assembly from BoringSSL, compiled with the target's C compiler and headers, Windows on Arm's with clang; the maintainer's exception to decision 5 |
 | webpki-roots 1 | CDLA-Permissive-2.0 | Mozilla's trusted certificates (MPL-2.0) built into the binary, the same on every platform and nothing more on Android; updated with each release |
 | sha2 | MIT OR Apache-2.0 | The SHA-256 a file is checked against |
-| zip | MIT | Planned: the sample photos' zip, default features off and `deflate-flate2` alone, over the `flate2` already in the tree; its defaults bring bzip2 and zstd, C libraries |
+| zip 9 | MIT | The sample photos' zip, default features off and `deflate-flate2` alone, over the `flate2` already in the tree on its default backend in Rust, miniz_oxide, which the library names since `deflate-flate2` leaves the backend to its user; its defaults bring bzip2 and zstd, C libraries |
 
 - **ring's provider is deprecated by rustls** since 0.23.48, for its lack of post-quantum key exchange, so TLS agrees on a classical one; the downloader allows the deprecation in its one place that sets the provider.
 - **ring is reversible:** rustls takes its provider as a setting, so graviola, a provider in pure Rust (x86-64 and arm64 only), could replace it in one place and end the exception.

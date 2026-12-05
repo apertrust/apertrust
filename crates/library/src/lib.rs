@@ -29,8 +29,9 @@
 //! the destination's trees walked for the copies of a source's photos,
 //! [`import::settings`], its settings, and [`import::destination`], where it puts each
 //! photo; [`ops`], the commands and events
-//! clients see (layer 4), opening a folder first, and [`thumbnails`], what a photo's
-//! thumbnails are kept by in the disk cache.
+//! clients see (layer 4), opening a folder first, [`thumbnails`], what a photo's
+//! thumbnails are kept by in the disk cache, and [`samples`], the sample photos downloaded
+//! into the Pictures folder (decision 129).
 
 mod reads;
 
@@ -43,6 +44,7 @@ pub mod index;
 pub mod listing;
 pub mod ops;
 pub mod presets;
+pub mod samples;
 pub mod sidecar;
 pub mod summary;
 #[cfg(any(test, feature = "testing"))]

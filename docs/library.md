@@ -8,7 +8,7 @@ The library is how Apertrust finds photos and keeps what is known about them: on
 
 - **Built:** folder mode's first part. A folder is listed and its sidecars read into an index in memory, opened through the session as a job, and shown in Collections' Folders, in the Tools panel's Photos tab, and in the Browser. The `.apxmp`, version 2, the one the engine writes, with its history ([Version 2](#version-2)), version 1 still read, and the XMP layer under it are built, as are the safe write, the preset and style files ([Outside the layers](#four-layers)) and `apertrust-cli library scan`. The code is in `crates/library/src/`: `listing`, `index`, `sidecar`, `presets`, `xmp` and `ops`. The ways in to it are built in the app: one photo from a terminal, Open With and a double-click, each opening the photo alone ([One photo](#one-photo)), Open Recent, what was open last reopened at the start, and the start window in place of the main window with nothing open ([gui.md](gui.md#the-start-window)).
 - **In progress:** thumbnails ([Thumbnails](#thumbnails)): the camera's embedded pictures, the cache and the live photo's own renders are built; the other photos' renders remain.
-- **Planned:** the rest of folder mode in Phases 2 and 3, Include subfolders, a folder's albums and Move to… and Copy to… among it; [the sample photos](#the-sample-photos), downloaded and opened (decision 129); Libraries and the index across folders in Phase 5 ([The steps](#the-steps)); the server later, if asked ([A server](#a-server)).
+- **Planned:** the rest of folder mode in Phases 2 and 3, Include subfolders, a folder's albums and Move to… and Copy to… among it; opening [the sample photos](#the-sample-photos) from Help (decision 129), their download built; Libraries and the index across folders in Phase 5 ([The steps](#the-steps)); the server later, if asked ([A server](#a-server)).
 
 ## What the library is
 
@@ -302,12 +302,12 @@ flowchart LR
 
 ### The sample photos
 
-Decision 129, planned: the `samples` module, Help › Get Sample Photos…'s ([gui.md](gui.md#help)), and a first-run assistant's when there is one.
+Decision 129: the `samples` module, built, which Help › Get Sample Photos… is to use ([gui.md](gui.md#help), planned), and a first-run assistant when there is one.
 
 - **One pinned release:** the build names a release of `apertrust/apertrust-sample-photos` by its number `N`, tagged `photos-N` and raised whenever anything in its zip changes, with the zip's size and SHA-256, and downloads `https://github.com/apertrust/apertrust-sample-photos/releases/download/photos-N/Apertrust-Sample-Photos-N.zip` through `apertrust-base`'s downloader, as a job with its progress and Cancel.
-- **Another release, to try one:** the hidden setting `samples.release`, by default the build's number; set to another, the size and digest come from GitHub's API (`/repos/apertrust/apertrust-sample-photos/releases/tags/photos-N`, the asset's `size` and `digest`).
-- **Where it goes:** unpacked into a temporary folder beside the destination, a zip with an entry whose path leaves it refused, then renamed to Apertrust Sample Photos in the platform's Pictures folder and opened in folder mode.
-- **Already there:** the item opens that folder and downloads nothing; replacing it with a newer set is planned.
+- **Another release, to try one:** the hidden setting `samples.release`, unset by default, the build's number; set to another, the size and digest come from GitHub's API (`/repos/apertrust/apertrust-sample-photos/releases/tags/photos-N`, the asset's `size` and `digest`).
+- **Where it goes:** the zip downloaded beside the destination under a hidden name, its partial file resumed by the next try; unpacked into a hidden folder beside the destination, a zip with an entry that could leave it refused (a link, or a name that is absolute or holds a `..`), then its one top folder renamed to Apertrust Sample Photos in the platform's Pictures folder, which the client names, and opened in folder mode (planned). The zip and the hidden folder are removed either way, so a failure or a cancel leaves no folder at the destination.
+- **Already there:** that folder is returned at once and nothing downloaded, so the item opens it; replacing it with a newer set is planned.
 
 ### A Library
 
