@@ -100,20 +100,16 @@ pub const WIDTH: f32 = 960.0;
 const PAGES: f32 = 200.0;
 /// The height of the page list and of the page beside it.
 const BODY: f32 = 640.0;
-/// A group title's line, the artboard's.
-const GROUP_LINE: f32 = 26.0;
 /// The room between one group's last row and the next group's title, the artboard's.
 const GROUP_GAP: f32 = 14.0;
 /// The page list's padding above Find a setting and between it and the pages, the
 /// artboard's.
 const LIST_PADDING: f32 = 10.0;
-/// A page's line in the list: a row's 26 points (`sizes.row`) and 5 more above and below,
-/// so the icons and names breathe.
-const PAGE_LINE: f32 = 36.0;
+/// What a page's line in the list has above and below a row's height (`sizes.row`), so
+/// the icons and names breathe.
+const PAGE_BREATH: f32 = 5.0;
 /// How far a page's icon sits in from its line's start, the artboard's.
 const PAGE_INSET: f32 = 10.0;
-/// A page's icon, before its name.
-const PAGE_ICON: f32 = 16.0;
 /// Between a page's icon and its name.
 const PAGE_ICON_GAP: f32 = 8.0;
 /// Find a setting's id, as Ctrl+F (Cmd+F) gives it the focus.
@@ -709,10 +705,13 @@ impl Settings {
         let mut chosen = None;
         let mut moved = None;
         let top = search.bottom() + LIST_PADDING;
+        let page_line = page_line(t);
+        // A page's icon, before its name.
+        let icon_side = t.sizes.icon_large;
         for (i, page) in Page::ALL.into_iter().enumerate() {
             let rect = Rect::from_min_size(
-                pos2(inner.left(), top + i as f32 * PAGE_LINE),
-                vec2(inner.width(), PAGE_LINE),
+                pos2(inner.left(), top + i as f32 * page_line),
+                vec2(inner.width(), page_line),
             );
             let enabled = self.holds(page, ctx.os());
             let found = self.query.trim().is_empty() || self.finds(page, &words, ctx.os());
@@ -740,16 +739,16 @@ impl Settings {
             }
             let icon = page_icon(page);
             let icon = if shown { icon.filled() } else { icon };
-            let at = pos2(rect.left() + PAGE_INSET, rect.center().y - PAGE_ICON / 2.0);
+            let at = pos2(rect.left() + PAGE_INSET, rect.center().y - icon_side / 2.0);
             icon.paint(
                 &painter,
-                Rect::from_min_size(at, vec2(PAGE_ICON, PAGE_ICON)),
+                Rect::from_min_size(at, vec2(icon_side, icon_side)),
                 colour,
             );
             let text = painter.layout_no_wrap(name, font.clone(), colour);
             painter.galley(
                 pos2(
-                    rect.left() + PAGE_INSET + PAGE_ICON + PAGE_ICON_GAP,
+                    rect.left() + PAGE_INSET + icon_side + PAGE_ICON_GAP,
                     rect.center().y - text.size().y / 2.0,
                 ),
                 text,
@@ -903,12 +902,20 @@ impl Settings {
     }
 }
 
+/// A page's line in the list: a row's height (`sizes.row`) and [`PAGE_BREATH`] above and
+/// below, and a list's line (`sizes.menu_line`) at least, 44 in Touch mode.
+fn page_line(t: &Theme) -> f32 {
+    (t.sizes.row + 2.0 * PAGE_BREATH).max(t.sizes.menu_line)
+}
+
 /// A group's title, `name`, on a line of its own across `content`, drawn as a tool's group
 /// titles are (`group_label_text`: 11-point Medium capitals, a little apart, in
 /// `text_secondary`), centred on the line, then a `divider` hairline to the line's end. No
-/// chevron: a page's groups are always open.
+/// chevron: a page's groups are always open. The line is a row high (`sizes.row`), and a
+/// tool's one-line row (`sizes.panel_line`) at least, 48 in Touch mode.
 fn group_title(ui: &mut Ui, t: &Theme, name: &str, content: f32) {
-    let (line, response) = ui.allocate_exact_size(vec2(content, GROUP_LINE), Sense::hover());
+    let high = t.sizes.row.max(t.sizes.panel_line);
+    let (line, response) = ui.allocate_exact_size(vec2(content, high), Sense::hover());
     let colour = t.colors.text_secondary;
     let galley = ui
         .painter()

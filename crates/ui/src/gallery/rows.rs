@@ -855,7 +855,10 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
             for on in [false, true] {
                 let mut on = on;
                 ui.allocate_ui(
-                    vec2(t.sizes.setting_switch_width, t.sizes.setting_control),
+                    vec2(
+                        t.sizes.target_of(t.sizes.setting_switch_width),
+                        t.sizes.setting_control,
+                    ),
                     |ui| {
                         SettingSwitch::new(&mut on, "Sample").state(state).show(ui);
                     },

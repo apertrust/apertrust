@@ -26,7 +26,7 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Theme};
+use apertrust_ui::{Builtin, Mode, Theme};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::{Event, Id, Key, Modifiers, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -87,6 +87,11 @@ struct State {
 }
 
 fn rows(path: &str) -> Harness<'static, State> {
+    rows_in(path, Mode::Standard)
+}
+
+/// [`rows`] in `mode`.
+fn rows_in(path: &str, mode: Mode) -> Harness<'static, State> {
     let state = State {
         path: path.to_owned(),
         name: "Wedding".to_owned(),
@@ -95,7 +100,10 @@ fn rows(path: &str) -> Harness<'static, State> {
     };
     let mut harness = harness()
         .with_size(vec2(480.0, 320.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            apertrust_ui::set_mode(ctx, mode);
+        })
         .build_ui_state(
             |ui, state: &mut State| {
                 ui.allocate_ui(vec2(state.width, 300.0), |ui| {
@@ -305,6 +313,31 @@ fn a_disabled_row_draws_no_warning_button_and_says_why() {
     // Its ⌄ and folder button are drawn disabled, never hidden.
     let folder = harness.get_by_role_and_label(Role::Button, "Choose a folder");
     assert!(folder.accesskit_node().is_disabled());
+}
+
+/// Decision 94: in Touch mode the path row's warning button, its ⌄ and its folder button
+/// are each a target 44 points each way at least, the warning sign at its own size, and
+/// stay within the row; in Standard the warning button is a field high.
+#[test]
+fn the_path_row_s_buttons_are_44_point_targets_in_touch_mode() {
+    let side = |harness: &Harness<'_, State>, name: &str| {
+        let rect = harness.get_by_role_and_label(Role::Button, name).rect();
+        (rect.width(), rect.height(), rect.right())
+    };
+    let standard = rows_in("$(YEAR)$(MONT)", Mode::Standard);
+    assert_eq!(side(&standard, PROBLEM).1, 18.0);
+    let harness = rows_in("$(YEAR)$(MONT)", Mode::Touch);
+    let field = harness
+        .get_by_role_and_label(Role::TextInput, "Subfolder")
+        .rect();
+    for name in [PROBLEM, "Subfolders", "Choose a folder"] {
+        let (width, height, right) = side(&harness, name);
+        assert!(
+            width >= 44.0 && height >= 44.0,
+            "{name}: {width} × {height}"
+        );
+        assert!(right <= field.left() + 296.0, "{name} ends at {right}");
+    }
 }
 
 /// The gallery's Setting rows, `width` points wide, in `which`, at twice the

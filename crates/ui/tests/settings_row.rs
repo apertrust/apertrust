@@ -531,3 +531,87 @@ fn a_narrow_row_keeps_its_label_out_of_the_control() {
         }
     }
 }
+
+/// Decision 94: in Touch mode every settings control of the gallery's Settings section, and
+/// each part of one a finger presses, is a target 44 points each way at least, within the
+/// row's 320-point column: the combos, the slider's track and value, each segmented option,
+/// the switches, the chips, the fields, the number's − and +, the folder button, Show and
+/// Clear, and Find a setting. A label is the row's own, no control.
+#[test]
+fn every_settings_control_is_a_44_point_target_in_touch_mode() {
+    use apertrust_ui::gallery::Gallery;
+    use apertrust_ui::{Builtin, Mode};
+    use egui::accesskit::Action;
+    use egui_kittest::kittest::By;
+    let mut gallery = Gallery::new(Builtin::Dark);
+    let mut harness = harness()
+        .with_size(vec2(600.0, 1600.0))
+        .with_context_setup(|ctx| {
+            install(ctx, Theme::builtin(Builtin::Dark));
+            apertrust_ui::set_mode(ctx, Mode::Touch);
+        })
+        .build_ui(move |ui| {
+            egui::Frame::new()
+                .inner_margin(20.0)
+                .show(ui, |ui| gallery.show_settings(ui));
+        });
+    harness.run();
+    let controls: Vec<(String, egui::Rect)> = harness
+        .query_all(By::new().predicate(|node| {
+            node.data().supports_action(Action::Focus) && node.role() != Role::Label
+        }))
+        .map(|node| {
+            let name = node.accesskit_node().label().unwrap_or_default();
+            (
+                format!("{:?} {name}", node.accesskit_node().role()),
+                node.rect(),
+            )
+        })
+        .collect();
+    assert!(controls.len() > 20, "the controls: {controls:?}");
+    let small: Vec<_> = (controls.iter())
+        .filter(|(_, rect)| rect.width() < 44.0 || rect.height() < 44.0)
+        .collect();
+    assert!(small.is_empty(), "smaller than a target: {small:?}");
+    // The column: the theme's combo fills it, at the row's end.
+    let combo = harness
+        .get_by_role_and_label(Role::ComboBox, "Theme")
+        .rect();
+    assert_eq!(combo.width(), 320.0);
+}
+
+/// Decision 94: in Touch mode a settings row is 52 points high, its control a 44-point box
+/// 4 points in from its top, and its changed mark a target 44 points wide from where it is
+/// drawn, short of the column.
+#[test]
+fn a_row_and_its_changed_mark_take_touch_mode_s_sizes() {
+    let mut harness = harness()
+        .with_size(vec2(640.0, 80.0))
+        .with_context_setup(|ctx| {
+            install(ctx, Theme::default());
+            apertrust_ui::set_mode(ctx, apertrust_ui::Mode::Touch);
+        })
+        .build_ui(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let top = ui.cursor().top();
+            SettingRow::new("theme", "Theme")
+                .changed("Dark")
+                .show(ui, |ui| Combo::new("Theme", &THEMES, Some(1)).show(ui));
+            let high = ui.cursor().top() - top;
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::unique("touch row"), (top, high)));
+        });
+    harness.run();
+    let (top, high): (f32, f32) = harness
+        .ctx
+        .data(|d| d.get_temp(egui::Id::unique("touch row")))
+        .expect("drawn");
+    assert_eq!(high, 52.0);
+    let combo = harness
+        .get_by_role_and_label(Role::ComboBox, "Theme")
+        .rect();
+    assert_eq!((combo.top() - top, combo.height()), (4.0, 44.0));
+    let mark = harness.get_by_role_and_label(Role::Button, MARK).rect();
+    assert_eq!((mark.width(), mark.height()), (44.0, 52.0));
+    assert!(mark.right() <= combo.left(), "{mark:?} into {combo:?}");
+}

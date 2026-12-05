@@ -15,10 +15,11 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! An action in a settings row, as Storage's Clear: a button `sizes.setting_control` high
-//! at the column's end, `raised` with no frame, its words in `text` at the body
-//! size, the same under the pointer and `button_pressed` while pressed. Its fact, as a
-//! size, comes before it in `text_secondary`, cut at its end where it does not fit, whole
-//! in its tooltip. To screen readers a button named by its full name, its fact a label.
+//! and at least a target wide ([`crate::theme::Sizes::target_of`]) at the column's end,
+//! `raised` with no frame, its words in `text` at the body size, the same under the pointer
+//! and `button_pressed` while pressed. Its fact, as a size, comes before it in
+//! `text_secondary`, cut at its end where it does not fit, whole in its tooltip. To screen
+//! readers a button named by its full name, its fact a label.
 
 use egui::{Color32, Rect, Response, Role, Sense, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
@@ -80,7 +81,8 @@ impl<'a> Button<'a> {
         let height = t.sizes.setting_control;
         let painter = undimmed_painter(ui);
         let words = painter.layout_no_wrap(self.text.to_owned(), body(&t), Color32::PLACEHOLDER);
-        let width = words.size().x + 2.0 * t.spacing.m;
+        // At least a target wide, however short its words.
+        let width = t.sizes.target_of(words.size().x + 2.0 * t.spacing.m);
         let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let place = Rect::from_min_size(
             pos2(strip.right() - width, strip.top()),

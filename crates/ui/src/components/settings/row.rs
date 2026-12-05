@@ -15,20 +15,22 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A row of the Settings dialog (`docs/gui.md`, The Settings dialog): one line,
-//! `sizes.setting_row` high (32), with no band under the pointer: the controls are the
-//! targets.
+//! `sizes.setting_row` high (32, 52 in Touch mode), with no band under the pointer: the
+//! controls are the targets.
 //!
 //! - **The label** at the start, in `text`, its help the row's tooltip. A label too long
 //!   for its room wraps; a row that grows, as chips or a text area make it, keeps its label
 //!   on its first line. A row that names a thing drawn by a mark elsewhere, a rating's star,
 //!   the reject or a colour label, draws that mark before its label ([`RowGlyph`]), an
 //!   icon `sizes.icon` square in the label's colour or the label's dot.
-//! - **The control** in one column at the end, `sizes.setting_column` wide (260), a box
-//!   centred on the first line: the caller draws it in the `Ui` it is handed. A read-only
-//!   row's value may take the room its label leaves too ([`SettingRow::read_only`]).
+//! - **The control** in one column at the end, `sizes.setting_column` wide (260, 320 in
+//!   Touch mode), a box centred on the first line: the caller draws it in the `Ui` it is
+//!   handed. A read-only row's value may take the room its label leaves too
+//!   ([`SettingRow::read_only`]).
 //! - **The changed mark** after the label, where a tool's kept marker sits: ● in
 //!   `kept_marker` while the value is off its default, nothing at it. It is a button whose
-//!   click resets the value, its tooltip and its name the default's ("Reset to Dark").
+//!   click resets the value, its tooltip and its name the default's ("Reset to Dark"), its
+//!   press a target wide at least from where it is drawn, short of the column.
 //!   A double-click on the label resets too, as darktable's does, and so do Delete on the
 //!   focused label and Reset in the label's right-click menu.
 //! - **After a restart:** "· after a restart" follows the label, or its mark, in
@@ -320,7 +322,16 @@ impl<'a> SettingRow<'a> {
             args.set("value", default);
             let reset_to = words.text_with("settings-reset-to", Some(&args));
             let rect = Rect::from_min_size(pos2(x, top.y), vec2(t.sizes.marker_column, line));
-            let mark = ui.interact(rect, self.id.with("mark"), Sense::click());
+            // Its target at least a target wide from where it is drawn, short of the column
+            // beside it.
+            let end = if stacked {
+                column_end
+            } else {
+                column_left - t.spacing.xs
+            };
+            let reach = t.sizes.target_of(rect.width()).min(end - x);
+            let reach = Rect::from_min_size(rect.min, vec2(reach.max(rect.width()), line));
+            let mark = ui.interact(reach, self.id.with("mark"), Sense::click());
             paint_keep_marker(ui.painter(), rect.center(), true, false, &t, |c| c);
             if mark.has_focus() {
                 super::ring(ui.painter(), rect.shrink(t.spacing.xxs), &t);

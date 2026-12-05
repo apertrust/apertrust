@@ -753,10 +753,10 @@ pub fn refusal(
     (taken.iter().any(|taken| taken == name)).then(|| words.text_with(clash, Some(args)))
 }
 
-/// A name dialog's Name: its label, the field, given the focus as the dialog first draws
-/// (`focused`), its edge the error's while `refused` refuses a name typed, and under it
-/// why, the text that disables the dialog's button. Returns whether Return was pressed in
-/// it.
+/// A name dialog's Name: its label, the field, a target high at least (44 in Touch mode),
+/// given the focus as the dialog first draws (`focused`), its edge the error's while
+/// `refused` refuses a name typed, and under it why, the text that disables the dialog's
+/// button. Returns whether Return was pressed in it.
 pub fn name_rows(
     ui: &mut egui::Ui,
     name: &mut String,
@@ -769,6 +769,7 @@ pub fn name_rows(
     ui.add(Label::new(&label).selectable(false));
     let id = ui.make_persistent_id("preset name");
     let (field, typed) = TextField::new(id, &label, name)
+        .height(t.sizes.target_of(t.sizes.field))
         .error(refused(name).is_some() && !name.is_empty())
         .show(ui);
     if !*focused {
@@ -787,14 +788,17 @@ pub fn name_rows(
     enter
 }
 
-/// A name dialog's Description, optional: its label and the field.
+/// A name dialog's Description, optional: its label and the field, a target high at least.
 pub fn description_rows(ui: &mut egui::Ui, description: &mut String) {
-    let words = translator(ui.ctx());
+    let (t, words) = (theme(ui.ctx()), translator(ui.ctx()));
     let label = words.text("presets-description");
     ui.add(Label::new(&label).selectable(false));
     let hint = words.text("presets-description-hint");
     let id = ui.make_persistent_id("preset description");
-    let (_, typed) = TextField::new(id, &label, description).hint(&hint).show(ui);
+    let (_, typed) = TextField::new(id, &label, description)
+        .height(t.sizes.target_of(t.sizes.field))
+        .hint(&hint)
+        .show(ui);
     if let Some(typed) = typed {
         *description = typed;
     }
@@ -936,8 +940,8 @@ impl SheetContent for NameDialog {
 }
 
 /// The dialog's two buttons at the end of a row, in the platform's order, the first the
-/// default, each `(words, enabled)`: returns which was clicked. Their width is the last
-/// pass's, as `dialog_host::buttons` measures it.
+/// default, each `(words, enabled)`, a target high at least: returns which was clicked.
+/// Their width is the last pass's, as `dialog_host::buttons` measures it.
 fn buttons(ui: &mut egui::Ui, buttons: [(&str, bool); 2]) -> Option<usize> {
     let id = ui.make_persistent_id("preset buttons");
     let width: Option<f32> = ui.data(|d| d.get_temp(id));
@@ -945,9 +949,13 @@ fn buttons(ui: &mut egui::Ui, buttons: [(&str, bool); 2]) -> Option<usize> {
     let row = ui.horizontal(|ui| {
         ui.add_space((ui.available_width() - width.unwrap_or(0.0)).max(0.0));
         let start = ui.cursor().min.x;
+        // A target high at least, 44 in Touch mode.
+        let t = theme(ui.ctx());
+        let high = t.sizes.target_of(t.sizes.control);
         for i in ButtonOrder::platform().arrange(buttons.len(), 0, Some(1)) {
             let (words, enabled) = buttons[i];
             if Button::new(words)
+                .height(high)
                 .primary(i == 0)
                 .enabled(enabled)
                 .show(ui)

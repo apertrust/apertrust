@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A list of a choice in a settings row, as the log's categories: a toggle chip per option,
-//! `sizes.control` high (22), wrapping in a well the column wide, `sunken` with no frame,
-//! 3 points in from its edge and `spacing.xs` between chips. An on chip is
+//! `sizes.control` high (22) and at least a target each way, 44 in Touch mode
+//! ([`crate::theme::Sizes::target_of`]), wrapping in a well the column wide, `sunken` with
+//! no frame, 3 points in from its edge and `spacing.xs` between chips. An on chip is
 //! `button` in `text_strong`; an off one has no fill and `text_secondary`, under the
 //! pointer too. A chip's words are cut at their end where the well cannot hold them, whole
 //! in its tooltip. A click or Space turns one on or off. To screen readers the well is a
@@ -55,7 +56,9 @@ impl<'a> Chips<'a> {
         let t = theme(ui.ctx());
         let enabled = ui.is_enabled();
         let width = ui.available_width();
-        let high = t.sizes.control;
+        // A chip grows to a target in Touch mode, never its target alone, which would run
+        // over its neighbours.
+        let high = t.sizes.target_of(t.sizes.control);
         let gap = t.spacing.xs;
         let pad = t.spacing.m;
         let painter = undimmed_painter(ui);
@@ -74,7 +77,7 @@ impl<'a> Chips<'a> {
         let (mut x, mut y) = (0.0, 0.0);
         let mut places = Vec::with_capacity(words.len());
         for galley in &words {
-            let chip = (galley.size().x + 2.0 * pad).min(room);
+            let chip = t.sizes.target_of(galley.size().x + 2.0 * pad).min(room);
             if x > 0.0 && x + chip > room {
                 x = 0.0;
                 y += high + gap;

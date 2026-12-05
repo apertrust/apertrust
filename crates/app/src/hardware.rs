@@ -1127,7 +1127,9 @@ pub fn waiting(ui: &mut Ui, t: &Theme, content: f32, failed: Option<&str>) -> bo
             ))
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
+    // A target high at least, 44 in Touch mode.
     let button = apertrust_ui::components::Button::new(&restart)
+        .height(t.sizes.target_of(t.sizes.control))
         .tip(&tip)
         .show(&mut row);
     button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &restart));

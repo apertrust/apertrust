@@ -17,8 +17,9 @@
 //! A choice of two to four short options in a settings row: a well the column wide and
 //! `sizes.setting_control` high, `sunken` with no frame, the options sharing its
 //! width. The chosen one is filled `button` in `text_strong`, the others in
-//! `text_secondary`, with no plate under the pointer. To screen readers a radio group named by
-//! the row's label, each option a radio button.
+//! `text_secondary`, with no plate under the pointer. Each option's target is at least a
+//! target high ([`crate::theme::Sizes::target_of`]), the well's whole height in Touch mode.
+//! To screen readers a radio group named by the row's label, each option a radio button.
 //!
 //! In the high-contrast theme, where `button` and the well are both black, the chosen one is
 //! outlined with `button_edge`.
@@ -75,7 +76,13 @@ impl<'a> Segmented<'a> {
             } else {
                 Sense::hover()
             };
-            let response = inside.interact(rect, group.id.with(i), sense);
+            // Each option at least a target high, the well's height in Touch mode.
+            let reach = vec2(rect.width(), t.sizes.target_of(rect.height()));
+            let response = inside.interact(
+                Rect::from_center_size(rect.center(), reach),
+                group.id.with(i),
+                sense,
+            );
             let on = self.selected == Some(i);
             if on {
                 painter.rect_filled(rect, t.shape.radius_small, t.colors.button);

@@ -315,11 +315,14 @@ impl About {
             })
             .sum::<f32>()
             + gap;
+        // A target high at least, 44 in Touch mode.
+        let t = theme(ui.ctx());
+        let high = t.sizes.target_of(t.sizes.control);
         ui.horizontal(|ui| {
             ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
             let mut step = Step::Stay;
             for ((page, _), name) in pages.into_iter().zip(&names) {
-                let button = Button::new(name).show(ui);
+                let button = Button::new(name).height(high).show(ui);
                 if self.take_focus(page) {
                     button.request_focus();
                 }
@@ -344,7 +347,11 @@ impl About {
             _ => "about-credits",
         };
         let header = ui.horizontal(|ui| {
-            let back = IconButton::new(Icon::Back, &tr(&ctx, "about-back")).show(ui);
+            // A target each way at least, 44 in Touch mode, its icon at its own size.
+            let name = tr(&ctx, "about-back");
+            let back = IconButton::new(Icon::Back, &name);
+            let side = t.sizes.target_of(back.side(ui));
+            let back = back.size(side).show(ui);
             if self.take_focus(page) {
                 back.request_focus();
             }

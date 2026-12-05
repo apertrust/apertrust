@@ -2377,7 +2377,9 @@ fn touch_chosen_sets_the_dialog_s_own_mode() {
         apertrust_ui::Mode::Standard
     );
     harness.get_by_label("Touch").click();
-    harness.run();
+    // Touch's rows make the page taller than the dialog: its scroll bar fades in over the
+    // frames after.
+    harness.run_steps(12);
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Set("interface.mode", "touch".into()))

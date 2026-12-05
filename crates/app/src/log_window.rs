@@ -241,6 +241,7 @@ impl Window {
                 ui.add(egui::Label::new(text).wrap());
                 ui.add_space(t.spacing.xxs);
                 if Button::new(&tr(&ctx, "log-open-settings"))
+                    .height(t.sizes.target_of(t.sizes.control))
                     .show(ui)
                     .clicked()
                 {
@@ -279,7 +280,7 @@ impl Window {
             ctx.request_repaint();
         }
         // The lines take what the footer, its margins and its rule leave.
-        let footer = t.sizes.row + 2.0 * t.spacing.m + t.shape.separator_width;
+        let footer = footer_line(t) + 2.0 * t.spacing.m + t.shape.separator_width;
         let used = ui.cursor().min.y - top;
         let lines = (size.y - used - footer).max(FEWEST * ROW);
         self.lines_area(ui, t, vec2(size.x, lines));
@@ -432,12 +433,15 @@ impl Window {
                 .layout_no_wrap(said.clone(), font, t.colors.text)
                 .size()
                 .x;
-            let size = vec2(width + 2.0 * t.spacing.m, t.sizes.control);
+            let size = vec2(
+                width + 2.0 * t.spacing.m,
+                t.sizes.target_of(t.sizes.control),
+            );
             let area = scope.inner;
             let at = area.max - size - vec2(t.spacing.xxl, t.spacing.l);
             // Over the lines, in a child that moves nothing after it.
             let mut over = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_size(at, size)));
-            if Button::new(&said).show(&mut over).clicked() {
+            if Button::new(&said).height(size.y).show(&mut over).clicked() {
                 self.to_end = true;
                 self.newer = 0;
                 ctx.request_repaint();
@@ -472,7 +476,7 @@ impl Window {
         let buttons: Option<f32> = ui.data(|d| d.get_temp(id));
         let gap = t.spacing.l;
         let (line, _) =
-            ui.allocate_exact_size(vec2(ui.available_width(), t.sizes.row), Sense::hover());
+            ui.allocate_exact_size(vec2(ui.available_width(), footer_line(t)), Sense::hover());
         let end = buttons.unwrap_or(0.0);
         let room = (line.width() - end - gap).max(0.0);
         let with_note = counts_width + gap + note_width <= room;
@@ -499,7 +503,11 @@ impl Window {
             .into_iter()
             .enumerate()
         {
-            if Button::new(&words).show(&mut right).clicked() {
+            if Button::new(&words)
+                .height(t.sizes.target_of(t.sizes.control))
+                .show(&mut right)
+                .clicked()
+            {
                 pressed = Some(i);
             }
         }
@@ -511,6 +519,11 @@ impl Window {
         }
         pressed
     }
+}
+
+/// The footer's line: a row high, and a target at least, 44 in Touch mode, for its buttons.
+fn footer_line(t: &Theme) -> f32 {
+    t.sizes.target_of(t.sizes.row)
 }
 
 /// The footer's counts, `kept` lines and `shown` of them, in the language of `words`, the

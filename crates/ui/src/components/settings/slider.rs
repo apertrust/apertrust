@@ -23,11 +23,12 @@
 //! - **The thumb**, a capsule 20 × 12 centred on the value, inside the track's ends, in
 //!   `text_secondary`; `text` under the pointer and while dragged.
 //! - **The value** at the end, in `text_strong`, with its unit, at the number's decimals.
-//! - **Pointer:** a press on the track jumps there and a drag follows the pointer, the
-//!   thumb and the value moving with it; the value is set once, where the button is let
-//!   go, so a setting that applies at once, as Interface size, changes once. Either end of
-//!   the travel is the range's end exactly. It takes no wheel: the wheel scrolls the page,
-//!   whatever is under the pointer.
+//! - **Pointer:** the track is the target, at least a target high round it
+//!   ([`crate::theme::Sizes::target_of`]), the whole box in Touch mode; a press on it
+//!   jumps there and a drag follows the pointer, the thumb and the value moving with it;
+//!   the value is set once, where the button is let go, so a setting that applies at once,
+//!   as Interface size, changes once. Either end of the travel is the range's end exactly.
+//!   It takes no wheel: the wheel scrolls the page, whatever is under the pointer.
 //! - **Keys:** ← and → step by its step, Shift ten steps and the finer modifier (Ctrl,
 //!   Option on the Mac) a tenth where its decimals show one; Home and End go to its ends.
 //! - **Typing:** a click on the value makes it a field, the number selected and the unit
@@ -237,7 +238,12 @@ impl<'a> Slider<'a> {
         } else {
             Sense::hover()
         };
-        let response = ui.interact(track, id, sense);
+        // Its target the track, at least a target high round it, in the box's height.
+        let reach = Rect::from_center_size(
+            track.center(),
+            vec2(track.width(), t.sizes.target_of(track.height())),
+        );
+        let response = ui.interact(reach, id, sense);
         touch::disabled(&response, !enabled);
         let mut shown = self.value;
         // Where the pointer holds the thumb: shown while the button is down, and set only as

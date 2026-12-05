@@ -345,8 +345,10 @@ fn the_keys_owner_for_the_next_escape_is_noted_last() {
 }
 
 /// The dialogs inside the main window drawn after the panels, over the room the Toolbar
-/// left this frame: with Settings inside in Touch mode, the mode turned to Standard
-/// lowers the Toolbar, and Settings is centred below it in that same frame.
+/// left this frame: with the log window inside in Touch mode, the mode turned to Standard
+/// lowers the Toolbar, and the log's card, which takes the room below the Toolbar whatever
+/// its content's size, is centred below it in that same frame. Settings would not do: its
+/// card is centred by the size its content took the frame before, which the mode changes.
 #[test]
 fn the_dialogs_inside_are_drawn_below_this_frame_s_toolbar() {
     let settings = Settings {
@@ -360,7 +362,7 @@ fn the_dialogs_inside_are_drawn_below_this_frame_s_toolbar() {
         1.0,
     );
     harness.run();
-    press_action(&mut harness, ActionId::SETTINGS);
+    press_action(&mut harness, ActionId::SHOW_LOG);
     harness.run();
     let touch = toolbar(&harness).bottom();
     let ctx = harness.ctx.clone();
@@ -371,9 +373,7 @@ fn the_dialogs_inside_are_drawn_below_this_frame_s_toolbar() {
     let mut below = harness.ctx.content_rect();
     below.min.y = toolbar(&harness).bottom();
     assert!(below.top() < touch, "the Toolbar shorter");
-    let shown = harness
-        .get_by_role_and_label(Role::Dialog, "Settings")
-        .rect();
+    let shown = harness.get_by_role_and_label(Role::Dialog, "Log").rect();
     assert!(
         (shown.center() - below.center()).length() < 1.0,
         "{shown:?} in {below:?}"
