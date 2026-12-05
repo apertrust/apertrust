@@ -17,6 +17,8 @@ eframe.workspace = true
 egui-winit.workspace = true
 egui_commonmark.workspace = true
 apertrust-base = { workspace = true, features = ["cache", "folders", "log"] }
+# The display's transform from an ICC profile (decision 26).
+apertrust-color.workspace = true
 apertrust-display.workspace = true
 apertrust-engine.workspace = true
 # The Export dialog's settings, its choices, the variables it lists and the size it computes.
@@ -76,6 +78,9 @@ apertrust-base = { workspace = true, features = ["jobs"] }
 apertrust-tools = { workspace = true, features = ["testing"] }
 # `build_eframe`: the tests run the app's own `logic` and `ui` (decision 120).
 egui_kittest = { workspace = true, features = ["eframe"] }
+# A display's ICC profile written for the tests of display colour (decision 26), as
+# `apertrust-color`'s are.
+moxcms.workspace = true
 naga.workspace = true
 # The app icon's platform files, rendered from its SVGs by `examples/icons.rs`
 # (tools/build-icons.sh), and the disk image's background by `examples/dmg_background.rs`

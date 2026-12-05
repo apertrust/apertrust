@@ -20,6 +20,7 @@
 
 pub mod actions;
 pub mod dialog_host;
+pub mod display_colour;
 pub mod dropped;
 pub mod export_again;
 pub mod hardware;

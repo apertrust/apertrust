@@ -270,6 +270,7 @@ name = "apertrust"
 version = "0.0.0"
 dependencies = [
  "apertrust-base",
+ "apertrust-color",
  "apertrust-display",
  "apertrust-engine",
  "apertrust-export",
@@ -286,6 +287,7 @@ dependencies = [
  "egui-winit",
  "egui_commonmark",
  "egui_kittest",
+ "moxcms",
  "muda",
  "naga",
  "png",

@@ -200,6 +200,7 @@ fn everything() -> Settings {
             url: "http://localhost:4321".to_owned(),
             allowed: Some("http://localhost:4321".to_owned()),
         },
+        display_profile: "/Library/ColorSync/Profiles/Display P3.icc".to_owned(),
     }
 }
 
@@ -373,6 +374,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 url: "https://guide.apertrust.org".to_owned(),
                 allowed: None,
             },
+            // The display's own profile, sRGB until a platform reads one (decision 26).
+            display_profile: "system".to_owned(),
         }
     );
     // What the app takes where nothing is kept.
@@ -471,6 +474,9 @@ shown = false
 sort = \"file-name\"
 square_thumbnails = true
 thumbnails = \"large\"
+
+[display]
+profile = \"/Library/ColorSync/Profiles/Display P3.icc\"
 
 [edit.groups.exposure]
 area_exposure_mapping = true
