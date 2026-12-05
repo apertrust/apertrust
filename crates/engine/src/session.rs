@@ -1199,18 +1199,18 @@ impl Engine {
         events
     }
 
-    /// The session's end: saves a change never completed, carries out the batches of fields
-    /// still to end ([`Self::carry_out_batches`]), then ends the jobs, stepping
-    /// the GPU tasks that still come through `inbox` until they have ended, and waits for
-    /// the writer. A panic saving the edit still ends the jobs first, `inbox` going before
-    /// the control waits for its workers, and goes on once they have.
+    /// The session's end: saves a change never completed, carries out the batches on
+    /// several photos still to end ([`Self::carry_out_batches`]), then ends the jobs,
+    /// stepping the GPU tasks that still come through `inbox` until they have ended, and
+    /// waits for the writer. A panic saving the edit still ends the jobs first, `inbox`
+    /// going before the control waits for its workers, and goes on once they have.
     fn finish(mut self, inbox: mpsc::Receiver<Inbox>) {
         let saved = catch_unwind(AssertUnwindSafe(|| {
             self.save_unsaved();
             self.thumbnails.rendered.cancel_all(&self.jobs.control);
             self.close();
-            // The batches of fields still to end, every photo written; the others'
-            // photos handed over and not routed dropped (decision 109).
+            // The batches still to end, every photo written; the moves' photos handed
+            // over and not routed dropped (decision 109).
             self.carry_out_batches(&inbox);
             // Every write handed over, every photo's, before the jobs end.
             self.writer.flush(None);
@@ -1370,10 +1370,7 @@ impl Engine {
                     tools,
                     photos,
                 } if !photos.is_empty() => {
-                    let style = batch::Owned {
-                        applied: styles::Applied::Style { name, file, mode },
-                        tools,
-                    };
+                    let style = (styles::Applied::Style { name, file, mode }, tools);
                     let applied = self.style_batch(style, photos, &mut events);
                     applied.map(|effect| turn.merge(effect))
                 }
@@ -1382,10 +1379,7 @@ impl Engine {
                     tools,
                     photos,
                 } if !photos.is_empty() => {
-                    let edit = batch::Owned {
-                        applied: styles::Applied::Copied { from },
-                        tools,
-                    };
+                    let edit = (styles::Applied::Copied { from }, tools);
                     let applied = self.style_batch(edit, photos, &mut events);
                     applied.map(|effect| turn.merge(effect))
                 }
@@ -1758,18 +1752,22 @@ impl Engine {
             self.applied += 1;
             // A refused change is refused as it would have been; no one is told.
             // The rating, the Metadata fields and the copy's name are no command on the
-            // edit: set as a turn sets them, for the end to save. One naming other photos
-            // is a batch, as in a turn, refused whole while the photo opens (`may_batch`),
-            // which the end carries out before it ends (`Engine::carry_out_batches`).
+            // edit: set as a turn sets them, for the end to save. A command naming photos
+            // takes its route as in a turn: a batch where a rating or the fields name other
+            // photos, or a style or a copied edit names any, refused whole while the photo
+            // opens (`may_batch`), which the end carries out before it ends
+            // (`Engine::carry_out_batches`).
             let names_others = |engine: &Self, photos: &[PathBuf]| {
                 matches!(engine.route_photos(photos), PhotoRoute::Batch { .. })
             };
             // Earlier batches still to come on the active photo first, as in a turn, so the
-            // end never carries one out over a field set after it (decision 109).
-            if matches!(
-                command,
-                Command::Rate { .. } | Command::SetMetadata { .. } | Command::RenameCopy { .. }
-            ) {
+            // end never carries one out over a change made after it (decision 109).
+            if on_edit(&command)
+                || matches!(
+                    command,
+                    Command::Rate { .. } | Command::SetMetadata { .. } | Command::RenameCopy { .. }
+                )
+            {
                 let _ = self.catch_up(None, &mut Vec::new());
             }
             let _ = match command {
@@ -1793,6 +1791,24 @@ impl Engine {
                     }
                 }
                 Command::RenameCopy { name } => self.rename_copy(&name, at).map(drop),
+                Command::ApplyStyle {
+                    name,
+                    file,
+                    mode,
+                    tools,
+                    photos,
+                } if !photos.is_empty() => {
+                    let style = (styles::Applied::Style { name, file, mode }, tools);
+                    self.style_batch(style, photos, &mut Vec::new()).map(drop)
+                }
+                Command::ApplyEdit {
+                    from,
+                    tools,
+                    photos,
+                } if !photos.is_empty() => {
+                    let edit = (styles::Applied::Copied { from }, tools);
+                    self.style_batch(edit, photos, &mut Vec::new()).map(drop)
+                }
                 // Every other through `apply_edit`: the edit's commands, and the rest, which
                 // have nothing to do here; those taken above never reach here.
                 command @ (Command::Open(_)
@@ -2025,14 +2041,8 @@ impl Engine {
             Command::Truncate { after } => return self.rewrite(history::Rewrite::Truncate(after)),
             Command::DiscardHistory => return self.rewrite(history::Rewrite::Discard),
             Command::Step { commands, .. } => return self.apply_step(commands),
-            // Naming photos but not this one, as the session ending applies its last
-            // commands: nothing here (decision 109).
-            Command::ApplyStyle { photos, .. } | Command::ApplyEdit { photos, .. }
-                if self.route_photos(&photos) == PhotoRoute::Batch { active: false } =>
-            {
-                return Ok(Effect::default());
-            }
-            // `photos` named, it reaches here for the active photo alone, as a batch's.
+            // One naming photos is a batch, in a turn and as the session ends, which reaches
+            // here naming none for the active photo alone (decision 109).
             Command::ApplyStyle {
                 name,
                 file,
