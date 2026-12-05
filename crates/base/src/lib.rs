@@ -36,6 +36,10 @@
 //! - `jobs`, behind the `jobs` feature, which the engine and the library turn on:
 //!   darktable's control jobs, its queues, priorities, workers, progress and cancel
 //!   (decision 57), knowing nothing of images or the GPU.
+//! - `download`, behind the `download` feature, which only the crates that download turn
+//!   on (decision 129): the downloader, a pinned file fetched by its URL, size and SHA-256,
+//!   resumed, tried again and checked, and a short answer read, over HTTPS with rustls on
+//!   ring, its one place that sets the cryptography provider.
 //! - `fs`: `fs::file_name`, a file's name or the whole path where it has none; and, behind the `fs`
 //!   feature, which the sidecar, the export and the library turn on (decision 53), the
 //!   safe write, a file replaced whole through a hidden temporary and a rename, with the
@@ -63,6 +67,8 @@
 pub mod build;
 #[cfg(any(feature = "cache", test))]
 pub mod cache;
+#[cfg(any(feature = "download", test))]
+pub mod download;
 #[cfg(any(feature = "folders", test))]
 pub mod folders;
 pub mod fs;

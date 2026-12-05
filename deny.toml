@@ -27,6 +27,10 @@ allow = [
     "BSD-3-Clause",
     "BSL-1.0",
     "CC0-1.0",
+    # webpki-roots' certificate list, Mozilla's, which the downloader builds in, allowed by
+    # the maintainer on 2026-12-05 (decision 129). A permissive data licence: a program
+    # that ships the list makes the licence's text available with it.
+    "CDLA-Permissive-2.0",
     "GPL-3.0-only",
     "GPL-3.0-or-later",
     # jpeg-encoder's forward DCT, the Independent JPEG Group's, allowed by the user on

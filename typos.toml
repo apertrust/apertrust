@@ -24,6 +24,8 @@ extend-ignore-re = [
   '\b[0-9a-f]{7,40}\b',
   # A word ending in a Unicode escape, as Caf\u{e9}, read only up to it.
   '\b[A-Za-z]+\\u\{[0-9A-Fa-f]{1,6}\}',
+  # MSVC's flag naming an object file, -FoFILE, as tools/stand-in-cc.sh reads it.
+  '[-/?]Fo',
 ]
 
 # Whole names, exactly as written, so the same letters elsewhere are still checked.

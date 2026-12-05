@@ -35,6 +35,10 @@ cache = ["fs"]
 # darktable's variables and the person's folders they read (decision 85), for the export's
 # path and the import's patterns: the export and the library.
 variables = ["dep:thiserror"]
+# The downloader (decision 129): a pinned file fetched, resumed, retried and checked
+# against its size and SHA-256, and a short answer read, over HTTPS with rustls on ring,
+# for the crates that download alone.
+download = ["fs", "dep:rustls", "dep:sha2", "dep:thiserror", "dep:ureq"]
 # `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device:
 # the engine's and the design system's, for their tests and their clients' alone, never a
 # shipped build.
@@ -45,9 +49,13 @@ testing = []
 tempfile = { workspace = true, optional = true }
 # The platform's user data and cache folders, the folders' defaults.
 directories = { workspace = true, optional = true }
+# The downloader's TLS, its cryptography provider ring, set in `download` alone.
+rustls = { workspace = true, optional = true }
 # The session protocol's serde helpers, `wire`, and the jobs' and the cache's commands and
 # events, which the protocol carries (decision 108).
 serde.workspace = true
+# The downloader's check of each pinned file.
+sha2 = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 # The settings file's reading and writing, the store's (decision 43).
 toml.workspace = true
@@ -56,6 +64,9 @@ toml_edit = { workspace = true, optional = true }
 tracing.workspace = true
 tracing-log = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
+# The downloader's HTTP, blocking, on its caller's thread, with Mozilla's trusted
+# certificates built in.
+ureq = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # The read past the system's cache, and macOS's sync where a share refuses `F_FULLFSYNC`.
@@ -66,11 +77,15 @@ rustix = { workspace = true, optional = true }
 rustix.workspace = true
 
 [dev-dependencies]
-# The generator's and the folders' tests, which build them without their features.
+# The generator's, the folders' and the downloader's tests, which build them without their
+# features.
 directories.workspace = true
+rustls.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true
+ureq.workspace = true
 # The wire helpers' tests.
 serde_json.workspace = true
 

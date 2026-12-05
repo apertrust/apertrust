@@ -1468,7 +1468,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
-| `download` | planned: the downloader of pinned files over ureq and rustls with ring ([Planned](#planned-3)) | the library, for the sample photos, and later the AI code (decision 129) |
+| `download` | the downloader of pinned files over ureq and rustls with ring ([The downloader](#the-downloader)); turns on `fs` | none yet; the library is to, for the sample photos, and later the AI code (decision 129) |
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
@@ -1592,13 +1592,23 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 - `Places`, the person's home, Pictures and desktop folders and login name, and the folder open in the app (`open_folder`, decision 85), which a client sends beside a pattern, the engine reading no platform folder (decision 43); the app fills the folder open for Import and Export, the CLI leaves it empty.
 - It uses `wire::Id`, serde and thiserror alone.
 
+### The downloader
+
+`download`, behind the `download` feature (decision 129): every download a pinned file, over ureq 3 and rustls with ring, webpki-roots' certificates built in, and sha2 ([dependencies.md](dependencies.md#downloads-ureq-rustls-with-ring-and-webpki-roots)).
+
+- `Downloader::new(version)`: one agent for a program, its `User-Agent` `Apertrust/<version>`, as GitHub's API asks; ring set as rustls's provider there alone; 15 s to connect and 30 s for each read.
+- `Downloader::fetch(&Pinned { url, size, sha256 }, destination, progress, cancel)`: a partial file beside the destination, `NAME.<the SHA-256's first 12 hex digits>.part`, resumed with a `Range` request where the server answers 206 from the byte asked, else started again from a 200; the size checked as the bytes arrive, more than pinned refused at once, the SHA-256 at the end, a wrong one deleting the partial file; then synced and renamed into place through `fs::persist_retrying`. `progress` gets the bytes done and the total, `cancel` is asked between reads and pauses, and a cancel keeps the partial file for the next fetch.
+- `Downloader::read(url, limit)`: a short answer whole, such as GitHub API's, refused past `limit` bytes.
+- Three tries more, 1, 2 then 4 s apart, after a 5xx, 408 or 429, a timeout or a dropped connection; never after another 4xx.
+- `Error` says what a person needs: `Connection` (no connection), `Status` (the server's answer), `Size`, `Checksum`, `TooLong`, `Cancelled`, `File`, and `Pin`, a pinned SHA-256 that is not 64 hex digits.
+- Blocking, on its caller's thread: a job's body (decision 57) runs it, handing it `Context::set_progress` and `Context::cancelled`.
+- Tested against a server the test runs on 127.0.0.1, never the Internet: a whole file, a resume (206), a server ignoring the range (200), a wrong size and a wrong SHA-256 refused with nothing left, a 503 tried again, a 404 not, a cancel, and a short answer's limit.
+
 ### Planned
 
 **The cache folder and the cache,** with thumbnails (decisions 43 and 76; [cache.md](cache.md)):
 
 - `cache`, beside what its feature holds: `KINDS` taking `indexes`, kept or limited by the folders it covers, and `offline` in place of `libraries` and `copies` (decision 101); clearing indexes, one skipped while another process holds its `lock` file; `CacheCommand::Remove { index }` beside `Limit`, `Sizes` and `Clear { kind }`, and each kept index in `CacheEvent`, with the library's step 23; the offline thumbnails with step 27.
-
-**The downloader** (decision 129): `download`, every download a pinned file, its URL fixed to a release or a commit, its size and SHA-256 checked; a job with its progress and Cancel, a resumable `.part` beside the destination named with the hash's first 12 hex digits, connect and read timeouts, retries with backoff on 5xx, 408, 429 and timeouts, the hash checked, then a rename into place through `fs`; over ureq 3 and rustls with ring, webpki-roots' certificates built in, and sha2 ([dependencies.md](dependencies.md#downloads-ureq-rustls-with-ring-and-webpki-roots-planned)). Its tests run against a local HTTP server, never the Internet.
 
 ## apertrust-plugin
 

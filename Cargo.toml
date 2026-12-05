@@ -155,12 +155,18 @@ resvg = { version = "0.50.0", default-features = false }
 # `F_NOCACHE` and `F_FULLFSYNC`, Linux's `posix_fadvise`, with no `unsafe`; tempfile
 # builds it already.
 rustix = { version = "1.1.6", default-features = false, features = ["fs", "std"] }
+# TLS for the downloader (apertrust-base's download, decision 129): ring its cryptography
+# provider, set in base alone; never aws-lc-rs, its default, a large C library.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # The session protocol's types (decision 108) and the design system's; `rc` for the `Arc`
 # fields they carry, each read back as an `Arc` of its own.
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 # JSON, for the session protocol's round-trip tests (apertrust-engine and apertrust-base);
 # later the MCP adapter's (decision 108).
 serde_json = "1.0.154"
+# The downloader's SHA-256, each pinned file's check (apertrust-base's download, decision
+# 129).
+sha2 = "0.11.3"
 # The volumes mounted and their free space for Import (apertrust-library, decision 85): its
 # disk part alone, the system's own calls on macOS, Linux and Windows, with no `unsafe` of
 # Apertrust's; with `linux-netdevs`, Linux's CIFS and NFS mounts, a NAS among them, which
@@ -178,6 +184,11 @@ tracing = "0.1.44"
 tracing-log = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "env-filter", "tracing-log"] }
 unic-langid = "0.9.6"
+# Blocking HTTP for the downloader, on its caller's thread (apertrust-base's download,
+# decision 129): rustls with the provider base sets, and with `rustls-webpki-roots` Mozilla's
+# trusted certificates built in, webpki-roots (CDLA-Permissive-2.0, allowed by deny.toml);
+# without its default `rustls`, which brings aws-lc-rs.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 wgpu = "30.0.1"
 # The app's Windows resources (crates/app/build.rs), through the SDK's own rc.exe; without
 # its `toml` feature, which reads a manifest's metadata the build script does not use.

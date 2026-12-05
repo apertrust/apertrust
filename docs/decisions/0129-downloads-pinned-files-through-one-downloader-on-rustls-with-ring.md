@@ -12,14 +12,14 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 
 **Every download is a pinned file** the build names: its URL, fixed (a release's asset or a commit, never "latest" or a branch), its size in bytes and its SHA-256. A file whose size or hash differs is refused and deleted.
 
-**One downloader for every download:** `apertrust-base`'s `download` module, behind a `download` feature as base's other parts are, so only the crates that download build its libraries. Base is the lowest crate the app, the CLI and the AI code all reach, so there is no new crate ([0065](0065-names-and-crates.md)). For each file:
+**One downloader for every download** (built): `apertrust-base`'s `download` module, behind a `download` feature as base's other parts are, so only the crates that download build its libraries. Base is the lowest crate the app, the CLI and the AI code all reach, so there is no new crate ([0065](0065-names-and-crates.md)). For each file:
 
 - it runs as a background job ([0057](0057-jobs-as-darktables-control-jobs.md)) with its progress and Cancel;
 - it writes a partial file beside its destination, named with the first 12 hex digits of its SHA-256 and ending `.part`, and resumes it with a range request where the server allows one, else starts again;
 - connect and read timeouts; retries with backoff on 5xx, 408, 429 and timeouts, never on another 4xx;
 - the size checked as the bytes arrive, the SHA-256 at the end, then a rename into place through `apertrust_base::fs`, [0043](0043-settings-and-apertrusts-folders.md)'s safe write where a file is replaced.
 
-**The libraries** (planned):
+**The libraries** (built but zip, planned with the sample photos):
 
 | Crate | Licence | Role |
 | --- | --- | --- |
