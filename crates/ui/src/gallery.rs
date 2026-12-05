@@ -38,8 +38,8 @@ use crate::{set_locale, set_theme};
 
 use cells::{SheetDemo, grid_cells, sheet};
 use controls::{
-    ControlsDemo, button_states, controls, header_slots, slider_curves, slider_markers,
-    slider_warnings,
+    ControlsDemo, button_states, controls, curve_points, header_slots, slider_curves,
+    slider_markers, slider_warnings,
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
@@ -288,6 +288,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Slider markers");
         slider_markers(ui, &mut self.demo.controls);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Curve points");
+        curve_points(ui, &t);
         ui.add_space(t.spacing.l);
         heading(ui, "Settings controls");
         settings_controls(ui, &t, &mut self.demo.rows.settings);
