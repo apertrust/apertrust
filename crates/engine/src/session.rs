@@ -1186,21 +1186,25 @@ impl Engine {
         events
     }
 
-    /// The session's end: saves a change never completed, then ends the jobs, stepping
+    /// The session's end: saves a change never completed, carries out the batches of fields
+    /// still to end ([`Self::carry_out_batches`]), then ends the jobs, stepping
     /// the GPU tasks that still come through `inbox` until they have ended, and waits for
     /// the writer. A panic saving the edit still ends the jobs first, `inbox` going before
     /// the control waits for its workers, and goes on once they have.
     fn finish(mut self, inbox: mpsc::Receiver<Inbox>) {
-        // A batch job's photos handed over and not routed: dropped, their workers hearing
-        // the engine stopped, so the jobs' end waits for none (decision 109).
-        self.batches.routes.clear();
         let saved = catch_unwind(AssertUnwindSafe(|| {
             self.save_unsaved();
             self.thumbnails.rendered.cancel_all(&self.jobs.control);
             self.close();
+            // The batches of fields still to end, every photo written; the others'
+            // photos handed over and not routed dropped (decision 109).
+            self.carry_out_batches(&inbox);
             // Every write handed over, every photo's, before the jobs end.
             self.writer.flush(None);
         }));
+        // After a panic above, the photos handed over and not routed are dropped too, so
+        // their workers hear the engine stopped and the jobs' end waits for none.
+        self.batches.routes.clear();
         // The tree's walk is cancelled first: the shutdown would too, but a walk is never
         // what the session waits for.
         if let Some(walk) = self.folders.walk.take() {
@@ -1727,26 +1731,40 @@ impl Engine {
             self.applied += 1;
             // A refused change is refused as it would have been; no one is told.
             // The rating, the Metadata fields and the copy's name are no command on the
-            // edit: set as a turn sets them, for the end to save, the open photo's alone,
-            // which no job started now outlives. A batch naming others is refused whole
-            // while the photo opens, as a turn refuses it (`may_batch`).
-            let sets_open = |engine: &Self, photos: &[PathBuf]| match engine.route_photos(photos) {
-                PhotoRoute::Unnamed | PhotoRoute::Active => true,
-                PhotoRoute::Batch { active } => active && engine.may_batch().is_ok(),
+            // edit: set as a turn sets them, for the end to save. One naming other photos
+            // is a batch, as in a turn, refused whole while the photo opens (`may_batch`),
+            // which the end carries out before it ends (`Engine::carry_out_batches`).
+            let names_others = |engine: &Self, photos: &[PathBuf]| {
+                matches!(engine.route_photos(photos), PhotoRoute::Batch { .. })
             };
+            // Earlier batches still to come on the active photo first, as in a turn, so the
+            // end never carries one out over a field set after it (decision 109).
+            if matches!(
+                command,
+                Command::Rate { .. } | Command::SetMetadata { .. } | Command::RenameCopy { .. }
+            ) {
+                let _ = self.catch_up(None, &mut Vec::new());
+            }
             let _ = match command {
-                Command::Rate { photos, change } if sets_open(self, &photos) => {
-                    self.rate(change, at).map(drop)
-                }
+                Command::Rate { photos, change } if names_others(self, &photos) => self
+                    .batch_to(batch::Change::Rate(change), photos, &mut Vec::new())
+                    .map(drop),
+                Command::Rate { change, .. } => self.rate(change, at).map(drop),
                 Command::SetMetadata {
                     photos,
                     fields,
                     values,
-                } if sets_open(self, &photos) => {
+                } => {
                     let set = fields::MetadataSet { fields, values };
-                    self.set_metadata(&set, at).map(drop)
+                    match names_others(self, &photos) {
+                        // Refused whole before any photo is changed, as in a turn.
+                        true => fields::wanted(None, &set).and_then(|_| {
+                            self.batch_to(batch::Change::Metadata(set), photos, &mut Vec::new())
+                                .map(drop)
+                        }),
+                        false => self.set_metadata(&set, at).map(drop),
+                    }
                 }
-                Command::Rate { .. } | Command::SetMetadata { .. } => Ok(()),
                 Command::RenameCopy { name } => self.rename_copy(&name, at).map(drop),
                 // Every other through `apply_edit`: the edit's commands, and the rest, which
                 // have nothing to do here; those taken above never reach here.

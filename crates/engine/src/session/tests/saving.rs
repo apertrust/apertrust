@@ -390,6 +390,67 @@ fn fields_sent_as_the_client_drops_its_handle_are_saved() {
     remove(&path);
 }
 
+/// A title and a rating on three photos, the open one among them, sent just before the
+/// handle drops, as the app sends a Metadata draft as it quits: the session's end carries
+/// both batches out, every photo's sidecar holding them, the open photo's and the others'
+/// (decision 110).
+#[test]
+fn batches_sent_as_the_client_drops_its_handle_reach_every_photo() {
+    let path = scratch("dropped-batches");
+    let others: Vec<PathBuf> = ["other0.ARW", "other1.ARW"]
+        .iter()
+        .map(|name| {
+            let photo = path.with_file_name(name);
+            std::fs::write(&photo, b"a raw").unwrap();
+            photo
+        })
+        .collect();
+    let photos = [vec![path.clone()], others.clone()].concat();
+    let gpu = gpu();
+    let (session, wakes) = start_with(&gpu, &[&Sample], synthetic);
+    session.send(Command::Resize {
+        width: 40,
+        height: 40,
+    });
+    open_live(&session, &wakes, &path);
+    let (told, mut heard) = Heard::start();
+    let (long, permit) = Synthetic::new("long", Queue::UserBackground, 1, &told).gated(1);
+    session.send(Command::Test(TestCommand::Synthetic(long)));
+    heard.until(&Told::Began("long", 1));
+    session.send(Command::SetMetadata {
+        photos: photos.clone(),
+        values: Vec::new(),
+        fields: vec![("dc:title".to_owned(), Some("Morning market".to_owned()))],
+    });
+    session.send(Command::Rate {
+        photos: photos.clone(),
+        change: RatingChange::Stars(3),
+    });
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        drop(permit);
+    });
+    drop(session);
+    drop(wakes);
+    letting_go.join().unwrap();
+    for photo in &photos {
+        let xml = std::fs::read_to_string(sidecar::path_for(photo));
+        let xml = xml.unwrap_or_else(|_| panic!("{} written", photo.display()));
+        let saved = sidecar::Edits::parse(&xml, 0).unwrap();
+        let copy = &saved.copies[0];
+        let title = apertrust_library::fields::value(&copy.fields, "dc:title");
+        assert_eq!(
+            title.map(|value| value.shown()).as_deref(),
+            Some("Morning market"),
+            "{}",
+            photo.display()
+        );
+        let stars = Rating::of(&copy.fields).stars;
+        assert_eq!(stars, 3, "{}", photo.display());
+    }
+    remove(&path);
+}
+
 #[test]
 fn commands_queued_when_the_client_drops_its_handle_are_saved() {
     let path = scratch("dropped");

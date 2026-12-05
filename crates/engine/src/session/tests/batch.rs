@@ -2514,6 +2514,96 @@ fn undo_leaves_a_title_set_back_to_the_batch_s_value_since() {
     remove(&active);
 }
 
+/// A title and three stars on three photos, the open one among them, taken in a turn just
+/// before the session ends, as the app sends a Metadata draft as it quits with no alert to
+/// ask, the title's job holding its first photo handed over: the end carries both batches
+/// out, every photo's sidecar holding them (decision 110).
+#[test]
+fn batches_of_fields_a_turn_started_are_carried_out_as_the_session_ends() {
+    let active = scratch("batch-fields-at-end");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let events = driven.run([titled(&named, Some("Tram 28")), three_stars(&named)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    // Taken in as the engine thread's loop takes it while the client drops its handle.
+    let route = next_route(&mut driven);
+    driven.engine.batches.routes.push(route);
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    for photo in &named {
+        assert_eq!(
+            saved_title(photo).as_deref(),
+            Some("Tram 28"),
+            "{}",
+            photo.display()
+        );
+        assert_eq!(saved_rating(photo).stars, 3, "{}", photo.display());
+    }
+    remove(&active);
+}
+
+/// A title and three stars on three photos, the open one among them, set as the client
+/// drops its handle, as the session's end applies what is still queued: each a batch, which
+/// the end carries out, every photo's sidecar holding them (decision 110).
+#[test]
+fn batches_set_as_the_session_ends_reach_every_photo() {
+    let active = scratch("batch-fields-ending");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let sent = [titled(&named, Some("Tram 28")), three_stars(&named)];
+    driven
+        .engine
+        .apply_edits(sent.map(|command| (Instant::now(), command)).to_vec());
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    for photo in &named {
+        assert_eq!(
+            saved_title(photo).as_deref(),
+            Some("Tram 28"),
+            "{}",
+            photo.display()
+        );
+        assert_eq!(saved_rating(photo).stars, 3, "{}", photo.display());
+    }
+    remove(&active);
+}
+
+/// A title and three stars on two other photos, then the second opened before either job
+/// reaches it, and its own title and two stars set as the client drops its handle: the end
+/// carries the batches out, but the photo keeps the title and rating set on it after them
+/// (decision 109).
+#[test]
+fn fields_set_as_the_session_ends_land_after_earlier_batches_on_the_photo() {
+    let active = scratch("batch-fields-after");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let events = driven.run([titled(&others, Some("Tram 28")), three_stars(&others)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.open(&others[1]);
+    let mine = [
+        titled(&[], Some("Lisbon")),
+        Command::Rate {
+            photos: Vec::new(),
+            change: RatingChange::Stars(2),
+        },
+    ];
+    driven
+        .engine
+        .apply_edits(mine.map(|command| (Instant::now(), command)).to_vec());
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    assert_eq!(saved_title(&others[0]).as_deref(), Some("Tram 28"));
+    assert_eq!(saved_rating(&others[0]).stars, 3);
+    assert_eq!(saved_title(&others[1]).as_deref(), Some("Lisbon"));
+    assert_eq!(saved_rating(&others[1]).stars, 2);
+    remove(&active);
+}
+
 /// `ApplyEdit` of an edit copied from [`COPIED_FROM`], Grain at `strength`, on `photos`.
 fn copied(strength: f32, photos: &[PathBuf]) -> Command {
     Command::ApplyEdit {
