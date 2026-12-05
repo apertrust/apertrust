@@ -562,6 +562,7 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     match popup::answer(&ctx, menu) {
         Some(Answer::Chosen(id)) => demo.last = format!("Menu: {id}"),
         Some(Answer::Dismissed) => demo.last = "Menu: dismissed".to_owned(),
+        Some(Answer::Typed(text)) => demo.last = format!("Menu: typed {text}"),
         None => {}
     }
     ui.add_space(t.spacing.s);

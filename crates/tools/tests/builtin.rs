@@ -909,6 +909,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         controls: &["tone", "grid"],
         pickers: &[],
         follows: false,
+        typed: &[],
     }],
     views: &[],
     pickers: &[],
