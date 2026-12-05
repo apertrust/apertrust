@@ -91,6 +91,8 @@ impl Pending {
     /// outside shown clamped, as the session will store it (decision 30,
     /// [`follow_ranges`]).
     pub fn show(&self, tool: &dyn ProcessingTool, state: &mut ToolState, image: &ImageContext) {
+        // The stage the session reports for a tool that reads one, as it hands it.
+        let image = &*image.with_stage(state.stage);
         let definition = tool.definition();
         let before = values(state);
         match *self {

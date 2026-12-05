@@ -46,6 +46,7 @@ static RIVAL: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -173,6 +174,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -1116,5 +1118,126 @@ fn the_values_report_the_turn_after_a_tool_that_asks_for_it() {
     assert!(!turned(&events, "flip"));
     let events = driven.run([orientation("rotate_180")]);
     assert!(!turned(&events, "ashift"));
+    remove(&path);
+}
+
+thread_local! {
+    /// The stage [`Staged`]'s `follow` was last handed, on this thread: a `Driven` engine
+    /// runs on its test's.
+    static FOLLOWED_AT: std::cell::Cell<Option<[u32; 2]>> = const { std::cell::Cell::new(None) };
+}
+
+/// A tool that reads the stage its operation, vignetting, reads
+/// (`ProcessingDefinition::reads_stage`): after Orientation, so its stage turns with the
+/// photo. It binds nothing, and its `follow` records the stage it is handed.
+struct Staged;
+
+static STAGED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "staged",
+        ..RIVAL.tool
+    },
+    reads_stage: true,
+    ..RIVAL
+};
+
+static STAGED_OWNS: [Owned; 1] = [Owned::new("vignette", "scale")];
+
+impl ProcessingTool for Staged {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &STAGED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &STAGED_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn follow(&self, _: &str, _: &Controls, image: &ImageContext) -> Controls {
+        FOLLOWED_AT.with(|at| at.set(image.stage));
+        Controls::new()
+    }
+}
+
+/// A tool that reads its stage is told it, as the edit leaves the developed image before its
+/// operation: the photo's size, turned where its EXIF turns it; in its state, and on the
+/// context its code is handed as a control changes. Another tool is told none.
+#[test]
+fn a_tool_that_reads_its_stage_is_told_it_as_orientation_turns_it() {
+    for (file, stage) in [("synthetic.ARW", [84, 62]), ("portrait.ARW", [62, 84])] {
+        let path = scratch("staged").with_file_name(file);
+        let mut driven = Driven::new(&[&Sample, &Staged]);
+        let mut events = driven.run([
+            Command::Open(path.clone()),
+            Command::Resize {
+                width: 40,
+                height: 40,
+            },
+        ]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let state = |events: &[Event], tool: &str| {
+            let tools = &values(events).tools;
+            (tools.iter().find(|state| state.tool == tool))
+                .unwrap_or_else(|| panic!("{tool} in {tools:?}"))
+                .stage
+        };
+        assert_eq!(state(&events, "staged"), Some(stage), "{file}");
+        assert_eq!(state(&events, "sample"), None, "{file}");
+        FOLLOWED_AT.with(|at| at.set(None));
+        let events = driven.run([Command::SetControl {
+            tool: "staged".to_owned(),
+            control: "amount".to_owned(),
+            value: ControlValue::Number(0.5),
+            done: true,
+        }]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_eq!(
+            FOLLOWED_AT.with(std::cell::Cell::get),
+            Some(stage),
+            "{file}"
+        );
+        remove(&path);
+    }
+}
+/// Sample, Orientation and [`Staged`].
+static TURNING: [&dyn ProcessingTool; 3] = [
+    &Sample,
+    &apertrust_tools::processing::orientation::Orientation,
+    &Staged,
+];
+
+/// A tool's stage is the edit's, as its commands read it, whatever `Hide` hides: the
+/// photo the person turned with Orientation, then Orientation hidden, its stage still
+/// turned.
+#[test]
+fn a_tool_s_stage_is_the_edit_s_while_orientation_is_hidden() {
+    let path = scratch("staged-hidden");
+    let mut driven = Driven::new(&TURNING);
+    driven.open(&path);
+    let stage = |events: &[Event]| {
+        let tools = &values(events).tools;
+        (tools.iter().find(|state| state.tool == "staged"))
+            .unwrap()
+            .stage
+    };
+    let events = driven.run([Command::SetControl {
+        tool: "flip".to_owned(),
+        control: "orientation".to_owned(),
+        // rotate_cw_90, a quarter turn.
+        value: ControlValue::Choice(6),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(stage(&events), Some([62, 84]));
+    let events = driven.run([Command::Hide {
+        tool: "flip".to_owned(),
+        hidden: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(stage(&events), Some([62, 84]));
     remove(&path);
 }
