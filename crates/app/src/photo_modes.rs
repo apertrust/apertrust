@@ -21,7 +21,7 @@
 //! among them, are [`crate::pickers`]'s, an Adjust photo mode's presses and marks on the
 //! photo [`mod@adjust`]'s.
 
-use apertrust_engine::session::on_photo::Mark;
+use apertrust_engine::session::photo_modes::Mark;
 use apertrust_engine::session::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
 use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 

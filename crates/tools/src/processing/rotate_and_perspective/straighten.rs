@@ -26,7 +26,7 @@
 use apertrust_color::perspective::{Margins, crop_adjust, straightening};
 
 use super::{MARGINS, fit_extent, params};
-use crate::on_photo::{At, Mark, OperationGesture, Shape, Stage, Style};
+use crate::photo_modes::{At, Mark, OperationGesture, Shape, Stage, Style};
 use crate::{ControlValue, Controls};
 
 /// Automatic cropping's Original format, the one whose crop area a drag moves.

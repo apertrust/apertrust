@@ -1383,7 +1383,7 @@ pub(super) fn told(harness: &mut Harness<'_, Bench>, on: Option<(PhotoModeRef, P
 pub(super) fn told_marks(
     harness: &mut Harness<'_, Bench>,
     on: Option<(PhotoModeRef, PhotoModeKind)>,
-    marks: Vec<apertrust_engine::session::on_photo::Mark>,
+    marks: Vec<apertrust_engine::session::photo_modes::Mark>,
 ) {
     let through = harness.state().record.count();
     let on = on.map(|(mode, kind)| PhotoModeOn { mode, kind, marks });

@@ -22,7 +22,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use apertrust_engine::session::on_photo::PhotoGesture;
+use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys};
 use apertrust_tools::AdjustDef;
 use apertrust_ui::components::PickerAction;

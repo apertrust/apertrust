@@ -37,7 +37,7 @@
 //!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
 //!   ([`Said`]).
 
-use apertrust_engine::session::on_photo::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
 use apertrust_ui::i18n::Args;
