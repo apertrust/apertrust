@@ -8,7 +8,7 @@ It is darktable's rotate and perspective in the first pass (decision 2), one pag
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 
-**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, and its warp interpolator setting (decision 123, #525); Straighten and the Structure line drawn disabled, saying they come in a later version. To come: Show on photo (#523), the crop area on the photo and the Straighten cursor (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
+**Status:** built: the tool, its page, its controls and the automatic crop's follow writes (#522), in `apertrust-tools`, its warp interpolator setting (decision 123, #525), and Straighten's Adjust photo mode in the session with its uncropped view (#523, decision 124), `PhotoModeCommand::On` naming it, which nothing in the app sends yet; Straighten and the Structure line drawn disabled, saying they come in a later version. To come: Straighten's cursor and button, its gestures, the crop area on the photo and the uncropped view while it is on (#524); Structure's cursors, Auto and Loupe in the 0.2 follow-up (#526).
 
 - Its rows are tests in `crates/tools/tests/rotate_and_perspective.rs` and beside the tool's source, `crates/tools/src/processing/rotate_and_perspective/tests.rs`: J0 to J3, J6, J7, J9 and J13 built, J10 the session's (`crates/engine/src/session/tests/values.rs`) and the panel's, J4 the golden cases' and the operation's, J5 the definition's, J8, J11 and J12 with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -61,9 +61,9 @@ darktable's `gui_changed` recomputes the margins on every change of a control (`
 
 The follow writes' margins are a function of the controls and the photo's size alone, so they come out the same, bit for bit, whatever order and path reached the controls ([J7](#invariants)). The crop drag in Original format (below) moves the margins until the next change of a control, which fits again from the centre, as darktable's does.
 
-## Show on photo
+## The uncropped view
 
-A toggle in the tool's header (decision 124; sub-issue 14, #523), in place of darktable's focus: one tool's on at a time, turning another's off. While it is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with the crop area drawn over it; an export always crops. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
+The tool's controls are on the photo while one of its Adjust photo modes is on (decision 124), in place of darktable's focus: Straighten in 0.1, Vertical, Horizontal and Rectangle with the 0.2 follow-up. While Straighten is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone, with [the crop area](#on-the-photo) drawn over it; an export, a thumbnail and a still always crop, and the edit's margins are untouched. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`). Straighten is declared `{ id: "straighten", operation: "ashift", view: Some("uncropped") }` in `ProcessingDefinition::adjust`, and the session gives the view to the viewport's plans while it is on (built); the app is to send `PhotoModeCommand::On` naming it from its button and its cursor, and `Off` as it ends (#524; [session-protocol.md](../session-protocol.md#photo-modes)). There is no toggle of its own: Esc, a second press of Straighten's button or another cursor chosen, a picker's among them, crops the photo again.
 
 ## Sliders against darktable
 
@@ -90,7 +90,7 @@ darktable's labels, option names and tooltips from its catalogue, in British Eng
 | Rotation | Обертання | Obrót | label |
 | Rotate image. | Повернути зображення. | Obróć obraz. | the tooltip's first line; its second, the right-drag, is Straighten's |
 | Straighten | Вирівняти | Wyprostuj | Apertrust's |
-| Drag along a line that should be level or upright. | Проведіть уздовж лінії, яка має бути горизонтальною або вертикальною. | Przeciągnij wzdłuż linii, która powinna być pozioma lub pionowa. | Apertrust's (`docs/cursors.md`) |
+| Drag to rotate, or right-drag along a line that should be level or upright. | Перетягніть, щоб обернути, або перетягніть правою кнопкою вздовж лінії, яка має бути горизонтальною або вертикальною. | Przeciągnij, aby obrócić, albo przeciągnij prawym przyciskiem wzdłuż linii, która powinna być pozioma lub pionowa. | Apertrust's (`docs/cursors.md`), Straighten's tooltip, planned with its cursor (#524): the locale files hold the earlier words until then |
 | Automatic cropping | Автоматичне кадрування | Automatyczne kadrowanie | label |
 | Off, Largest area, Original format | Вимкнено, Найбільший розмір, Оригінальний формат | Wyłączony, Największy obszar, Oryginalny format | options |
 | Automatically crop to avoid black edges. | Автоматично обрізати, щоб уникнути чорних країв. | Przytnij automatycznie, by pozbyć się czarnych obwódek. | tooltip |
@@ -125,7 +125,7 @@ darktable's Ukrainian catalogue also has "Корекція по вертикал
 
 ## Invariants
 
-A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), then the margins, Show on photo, the lens model's rows, the labels, Straighten, the insane-data case and the fixed parameter.
+A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), then the margins, the uncropped view, the lens model's rows, the labels, Straighten, the insane-data case and the fixed parameter.
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -137,10 +137,10 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 | J5 | On a layer | | The definition | Background only: never offered on a layer, as it changes the image's geometry | Exact | CPU |
 | J6 | On at darktable's defaults | Every control's default made explicit; the tool on at its defaults, and off | The parameters bound (`check::switched_defaults`); the plan | Its defaults bind `ashift`'s defaults for the photo exactly, the focal length and crop factor the photo's, else 28 mm and 1, `orthocorr` 100; off, `ashift` is not planned | Exact | CPU: a colour raw's context with and without a focal length and crop factor, and an image that is not a raw |
 | J7 | The margins for given controls | Rotation 3° with each crop mode; both lens shifts at their soft ends; Specific at 2000 mm; settings whose fit fails | The margins the follow writes store; Automatic cropping | Off: full. Largest area and Original format: `apertrust_color::perspective`'s fit for the controls and the operation's input size, bit for bit, whatever order and path reached the controls. A failed fit: full margins, Automatic cropping Off and one notice | Exact | CPU |
-| J8 | Show on photo | On, with Rotation 3° and Largest area | The viewport's extent and frame; the export; the edit | The viewport uncropped, the operation's margins full; the export cropped; the edit's margins unchanged | Exact | The small raw through the viewport and the export |
+| J8 | The uncropped view | Straighten chosen with Rotation 3° and Largest area, then left by Esc | The viewport's extent and frame; the export; the edit | While it is chosen the viewport uncropped, the operation's margins full; left, cropped again; the export cropped throughout; the edit's margins unchanged | Exact | The small raw through the viewport and the export |
 | J9 | The lens model's rows | Generic and Specific; in Generic, Focal length, Crop factor and Aspect adjust moved | Which rows show (`Row::When`); the frame | The three rows only in Specific; in Generic their values leave the frame as it was | Exact | CPU; the small raw |
 | J10 | The lens shifts' labels | Each of Orientation's eight on a 3:2 and a 3:1 photo, and before the first render a raw its EXIF turns a quarter and one it mirrors | The two labels | Swapped exactly where darktable's test holds: on 3:2 the quarter turns and both mirrors, not transpose, transverse or the half turn; on 3:1 the quarter turns, transpose and transverse, not the mirrors or the half turn; before the first render only for the quarter turn | Exact | CPU |
-| J11 | The Straighten cursor | Drags of 30 points at −50°, −10°, 0°, 30°, 46° and 89° on the frame, with Orientation turned and not; a drag of 20 points | The rotation written; the history | darktable's `_calculate_straightening` restated: the line taken back to the tool's output, then levelled or set upright, whichever is nearer; under 25 points nothing; one change, one history step, the margins following | Exact | CPU; the app's frame tests |
+| J11 | The Straighten cursor | Right-drags of 30 points at −50°, −10°, 0°, 30°, 46° and 89° on the frame, with Orientation turned and not; a right-drag of 20 points; drags outside the crop area sweeping −5° and 5° about the centre, with Orientation turned, mirrored and not; in Original format, a drag inside the crop area, and one leaving a rectangle under 1% | The rotation written; the margins; the history | A right-drag: darktable's `_calculate_straightening` restated, the line taken back to the tool's output, then levelled or set upright, whichever is nearer, under 25 points nothing, and no photo menu. A drag outside: Rotation changed by the angle swept, the photo turning with the pointer on screen. A drag inside: darktable's `crop_adjust` restated, the rectangle under 1% refused. Each one change, one history step, the margins following | Exact | CPU; the app's frame tests |
 | J12 | Insane data | Settings whose output is under 4 pixels wide or high | The plan; the frame; `-d pipe` | `ashift` runs no pass and the frame is as at the identity; `-d pipe` reports it | Exact | CPU; the small raw |
 | J13 | Lens dependence | `--param ashift.orthocorr=50`; `Command::Set` of it | The answer; the parameter bound | Refused, as a parameter of an operation an unedited photo does not run (`EditError::Optional`); never set, so at 100 | Exact | CPU |
 
@@ -152,24 +152,27 @@ From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V
 
 **The marks** are the on-photo overlays' one language: white at 80%, 1 point over a 3-point black halo at 40%; hovered or dragged 2 over 6; dashed 4 on 4, the secondary weight, for a structure line beyond its end circles, to the photo's edges; circles for points. No hue tells line kinds apart, where darktable's green, blue and red do: each cursor holds only its own lines, so its name says what they are. The keyboard focus is the one colour, an amber ring.
 
-**The crop area,** while Show on photo is on: the photo outside it darkened and its outline drawn, as darktable's `gui_post_expose` (`ashift.c:4130-4198`). In Original format it moves with the pointer, darktable's `crop_adjust`: its centre follows, its aspect is the photo's, its size the largest that fits, a rectangle under 1% of the photo refused; released, one history step. Which cursor moves it is open ([Open questions](#open-questions)).
+**The crop area,** while Straighten is on: the photo outside it darkened and its outline drawn, as darktable's `gui_post_expose` (`ashift.c:4130-4198`). In Original format a drag inside it moves it, darktable's `crop_adjust`: its centre follows, its aspect is the photo's, its size the largest that fits, a rectangle under 1% of the photo refused; released, one history step. In Largest area and Off it cannot move.
 
 ### Straighten
 
-Built in 0.1 (sub-issue 15, #524).
+Planned for 0.1 (sub-issue 15, #524): a `Mode` at the end of the Rotation row and a cursor of the Geometry group, two doors to its Adjust photo mode (decisions 104, 107 and 124). While it is on, the photo is uncropped with its crop area ([The uncropped view](#the-uncropped-view)).
 
-- **Press, drag, release** along a line that should be level or upright: Rotation is set so that the line is level, or upright where it is nearer vertical, darktable's right-drag (`_calculate_straightening`, `ashift.c:4070-4110`; `button_released`, 5060-5072). One history step, the margins following. A drag under 25 points changes nothing.
-- **While dragging,** the line with a circle at each end, and the angle beside the pointer, "1.20°", as darktable's.
-- **The echo** names the change, "Rotation adjusted by 1.20° to 3.40°", darktable's toast, while the tool is out of sight (decision 118).
-- **The viewer bar:** "Straighten · drag along a line that should be level or upright · Esc when done".
-- **Keys:** Esc leaves the cursor, the well showing Select. Scroll, pinch and A held zoom and pan, as with every cursor.
+- **A drag inside the crop area** moves it, in Original format alone, as darktable's `crop_adjust` ([the crop area](#on-the-photo)).
+- **A drag elsewhere,** over the photo or the Viewer around it, rotates the photo about its centre: Rotation changes by the angle the pointer sweeps about the photo's centre on screen, taken back to the tool's output as a line is, so a turned or mirrored photo still turns with the pointer, held to −180° to 180°. Live, each move a change; released, one history step, the margins following. In Largest area and Off, where the crop area cannot move, a drag anywhere rotates. Apertrust's own gesture: darktable's module rotates only by its slider and its line.
+- **A right-drag,** Control-drag on the Mac, a long press then a drag on touch, along a line that should be level or upright: on release Rotation is set so that the line is level, or upright where it is nearer vertical, darktable's right-drag (`_calculate_straightening`, `ashift.c:4070-4110`; `button_released`, 5060-5072). One history step, the margins following. A drag under 25 points changes nothing. A right press never opens the photo's menu while Straighten is on: the cursor's own gesture, as a structure cursor's right-click is (decision 107).
+- **While dragging,** a line with a circle at each end and its angle beside the pointer, "1.20°", as darktable's; a rotation with Rotation's value beside the pointer.
+- **The echo** names either gesture's change, "Rotation adjusted by 1.20° to 3.40°", darktable's toast, while the tool is out of sight (decision 118).
+- **The viewer bar:** "Straighten · drag to rotate · right-drag along a line that should be level or upright · Esc when done"; in Original format "Straighten · drag inside the crop to move it, outside to rotate · right-drag along a line that should be level or upright · Esc when done".
+- **Keys:** Esc leaves the cursor wherever the focus is, a field being typed in or an open list keeping the first Esc, the well showing Select and the photo cropped again; so does a second press of the button. Scroll, pinch and A held zoom and pan, as with every cursor.
+- **Pickers:** turning Straighten on ends a picker on, and a picker turning on ends Straighten; one photo mode on at a time (decision 124). Straighten stays on across photos, and through another tool's change, as darktable's focus does, until Esc, its button or its face again, or another cursor or picker.
 
 ### Vertical, Horizontal and Rectangle
 
 The 0.2 follow-up (#526): drawn disabled in 0.1.
 
 - **Choosing one** puts its lines on the photo: Vertical two upright lines at a third and two thirds of the width, Horizontal two level lines at a third and two thirds of the height, Rectangle four corners at the thirds. Where the cursor was used on this photo before, its lines are where they were left. Nothing is fitted yet.
-- **While one is chosen** the Viewer shows the photo uncorrected, with its lines, so they can be laid on the photo's own edges; once it is left, corrected.
+- **While one is chosen** the Viewer shows the photo uncorrected, its Adjust photo mode's `uncorrected` view (decision 124), with its lines, so they can be laid on the photo's own edges; once it is left, corrected.
 - **A line** is solid between its two end circles (hollow, 14 points across, a 2-point dot at the centre) and dashed beyond them to the photo's edges, so its fit along the whole edge can be judged. Nothing is drawn from scratch: a cursor has only its two lines, or its four corners.
 - **Hovering or dragging an end circle** grows it to 64 points with the loupe at the Loupe setting, the photo under it magnified and a fine crosshair where the dot was; with Loupe Off it only takes the thick weight.
 - **Dragging an end** moves it, a line keeping its kind: Vertical's stay within 45° of upright, Horizontal's within 45° of level. **Dragging a line's middle** moves it whole, its angle kept; on Rectangle, an edge and its two corners.
@@ -204,7 +207,7 @@ darktable's own mouse actions map to these gestures in the [port](../ports/ashif
 - **Values** show darktable's digits in the language's number format: Rotation "+0.00°", the lens shifts "+0.000", Shear "+0.000", Focal length "28 mm", Crop factor "1.00", Aspect adjust "1.00". A slider whose range spans zero is signed, as darktable's is.
 - **The chosen cursor's button** is lit in the accent, as Crop's is; Auto takes the icon of the kind chosen or used last.
 - **Keyboard:** every slider is a `SliderRow`, stepping by darktable's step, Shift ten steps and Ctrl a tenth, Option on the Mac, never less than the last decimal shown.
-- **While closed** the section shows its title and buttons, Show on photo among them; its options hold Reset, Copy Settings and Paste Settings, Show on Photo, checked while it is on, then the layout's items.
+- **While closed** the section shows its title and buttons; its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
 - **In the photo's right-click menu:** nothing; while a structure cursor is chosen the right-click is that cursor's reset ([Vertical, Horizontal and Rectangle](#vertical-horizontal-and-rectangle)).
 
 ## Gaps
@@ -219,10 +222,10 @@ What darktable's page has or does that the tool does not, in 0.1:
 
 Their options are in the [port's](../ports/ashift.md#open-questions):
 
-1. Which cursor drags the crop area in Original format.
+1. Settled: Straighten's drag inside the crop area moves it in Original format (decision 124; [Straighten](#straighten)).
 2. How the structure cursors' lines are stored in the edit, and a darktable edit with more drawn lines.
 3. Whether each drag of a line's end is a history step, as darktable's release is, or merges into Apply.
-4. Whether choosing a structure cursor turns Show on photo on, and whether turning it off chooses Select.
+4. Settled: the structure cursors' uncorrected view is each one's Adjust photo mode's declared view, `uncorrected` (decision 124); where their lines are kept for each photo is settled with the 0.2 follow-up.
 5. Loupe's home: a row of this tool or the Geometry group's settings.
 6. Whether Auto's found lines are shown and editable.
 7. Which fit Vertical's and Horizontal's Apply run with lines of both kinds.
