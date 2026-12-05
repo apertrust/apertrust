@@ -1318,6 +1318,8 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - Page Up and Page Down choose points, the arrows move them, a tenth with Ctrl (Option on the Mac), Insert or + adds, Delete removes, Shift+Delete resets.
 - Its open choices are in [docs/gui.md](gui.md), The curve.
 
+**`BandGraph`** (`components/band_graph.rs`), the core of a graph whose nodes sit at fixed places across, each one value in a range, as darktable's equalizers draw them: the nodes, the curve the caller samples, the bars and points, choosing a node (the hit test, round the circle where the graph wraps), the keys, the wheel, the double-click reset, a screen reader's slider per node, and the options every graph has (`curve`, `no_curve`, `step`, `decimals`, `wheel`, `enabled`). A graph on it supplies the trait `Graph`: where its nodes lie and whether they wrap, its reach, what a press and a drag do, what it paints under and over the nodes, its description and its own action. Its tests, on a graph of its own, hold the keys, the wheel, the double-click, the sliders and the hit test with and without wrap.
+
 **`Equalizer`:** darktable's tone equalizer graph of its bands, in the theme's tokens.
 
 - −8 to +0 EV across, ±2 EV down; the tone bars; the curve the caller samples, in `warning` where no curve fits; the bands' bars and ring nodes.

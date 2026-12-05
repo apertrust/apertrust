@@ -5200,6 +5200,26 @@ The widgets drawn with egui's painter rather than built from other components. E
   - while the pointer is over the plot or it has focus, the input and output of the point at hand, or of the pointer, in the top-left corner, or the bottom-right when that is where it is, on a translucent backing so the curve and histogram show through;
   - a disabled curve at 60%, as a disabled slider row.
 
+### The band graph
+
+`BandGraph` (`crates/ui/src/components/band_graph.rs`) is the editor under [the equalizer](#the-equalizer) and [the hue curve](#the-hue-curve), darktable's graphs whose nodes sit at fixed places across, each one value in a range. It owns, once, what such a graph does; a graph on it supplies the rest as a `Graph`. darktable's other graphs of this kind, colour zones' and the wavelet curves', are to be graphs on it too.
+
+- **What it owns:**
+  - the model: the nodes' values, names and range, the range's middle the ground; the curve through them, the caller's samples evenly spaced along the nodes, straight lines between them, or none (`no_curve`); a bar from the ground to each node off it; the nodes as [a graph's point](#how-the-rows-are-laid-out) (`CurvePoint`);
+  - choosing a node: the node nearest the pointer across, round the circle where the graph wraps, within the reach the graph gives across and up; the chosen node kept in egui's memory, with the focus ring round it while focused, or round the graph while none is chosen;
+  - a press focusing the graph and starting the graph's drag, taking the node it is on where the graph's drag takes one; a double-click resetting that node, or every node where it is on none or the graph takes no node;
+  - the wheel stepping the node nearest across as a slider row's wheel does, where the graph takes the wheel (`wheel`), never during a drag;
+  - the keys: Page Up and Page Down choosing the previous and the next node, Home and End the first and the last; the arrows moving the chosen one by its step (Shift ten, Ctrl a tenth, Option on the Mac), up and right raising it, never by less than the last decimal shown (`decimals`), each press with the modifiers it came with and held within the range before the next, none during a drag; Delete resetting it and Shift+Delete every node; other keys with Ctrl, and the arrows with another of the app's modifiers, left to the app;
+  - screen readers: a group named by the graph's full name, described as the graph says; each node a slider named by its node's full name, its value with its unit, the range and the step, and the Increment, Decrement and SetValue actions; the chosen one the active descendant;
+  - the options every graph has: the curve or none, the step, the decimals, the wheel, whether it is enabled; a disabled graph at 60 %, ignoring input; the tooltip, darktable's "Double-click to reset the curve.";
+  - one report a frame: a reset, then a node's reset, then a move.
+- **What a graph supplies** (`Graph`):
+  - where its nodes lie: its area and how far past it the pointer still reaches it, node `k`'s place across, a value's height, how far along the nodes a place across lies, and whether the nodes wrap round a circle, the first again past the last, each then drawn again a circle either side and all clipped to the graph;
+  - its reach: across, the node nearest the pointer's place, within the share of the spacing the graph gives; up, how near the node's height the pointer must be, or anywhere up the graph;
+  - what a press and a drag do: whether a press takes the node it is on, the drag it starts, each step of it and what it reports, and the node it moves, drawn larger and in the accent;
+  - what it paints under the curve, its ground, grid and frame among them, and over the nodes; the curve's colour;
+  - its description for screen readers, and its own action, made from the core's report, so its callers keep its action type.
+
 ### The equalizer
 
 `Equalizer` (`crates/ui/src/components/equalizer.rs`) is darktable's tone equalizer graph (`src/iop/toneequal.c`, `_init_drawing`, `area_draw`, `area_motion_notify` and `set_new_params_interactive`) in Apertrust's theme, as the wireframe's "Component · Side panel · first pass" board draws it on the Tone equalizer's Advanced tab: the registry's `Widget::Equalizer`, which the renderer draws for a `Row::Custom` naming it. The tool's own choices are in [tools/tone-equalizer.md](tools/tone-equalizer.md), Design choices.
