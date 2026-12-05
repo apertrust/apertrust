@@ -561,6 +561,51 @@ fn the_history_rocker_turns_a_tool_on_by_default_that_is_off_on() {
     assert_eq!(harness.state().changes, [on]);
 }
 
+/// Tab from a step's line, moved after the frame through the window's regions, reaches
+/// the line's rocker, which stays drawn while it has the focus, and Tab again the next
+/// line; Shift+Tab walks back from the next line and from the rocker to the line.
+#[test]
+fn tab_from_a_history_line_reaches_its_rocker_then_the_next_line() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.state().open_sized([6000, 4000]);
+    harness.run();
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
+    let steps = vec![
+        crate::testing::history::step(7, &["exposure"], None),
+        crate::testing::history::step(8, &["grain"], None),
+        crate::testing::history::step(9, &["vignette"], None),
+    ];
+    let history = crate::testing::history::history(3, steps, None, None);
+    harness.state().queue(Event::History(history));
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TreeItem, "Step 2: Grain")
+        .focus();
+    harness.run();
+    let mut tab = |modifiers| {
+        harness.key_press_modifiers(modifiers, Key::Tab);
+        harness.run();
+        focused_name(&harness)
+    };
+    let walked = [
+        tab(Modifiers::NONE),
+        tab(Modifiers::NONE),
+        tab(Modifiers::SHIFT),
+        tab(Modifiers::NONE),
+        tab(Modifiers::SHIFT),
+    ];
+    assert_eq!(
+        walked,
+        [
+            "Apply Grain",
+            "Step 1: Exposure",
+            "Step 2: Grain",
+            "Apply Grain",
+            "Step 2: Grain",
+        ]
+    );
+}
+
 /// A click on the History tab in the tab bar runs its action and shows the History
 /// section, as the Tools panel draws it.
 #[test]
