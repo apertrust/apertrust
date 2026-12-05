@@ -78,20 +78,21 @@ fn changes_of_several_commands_are_sent_as_one_step() {
     assert!(!completes(&gesture));
 }
 
+/// A change to Twin in [`changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report`],
+/// through a control's row or a coordinate's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Step {
+    Set(&'static str, f32),
+    Reset(&'static str),
+    Keep(&'static str, bool),
+    ResetTool,
+}
+
 #[test]
 fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
     use apertrust_engine::edit::{self, Edit, Held};
     use apertrust_engine::session::{ControlState, CoordinateState, ToolState};
     use apertrust_tools::testing::{self, Twin};
-
-    /// A change to Twin, through a control's row or a coordinate's.
-    #[derive(Debug, Clone, Copy, PartialEq)]
-    enum Step {
-        Set(&'static str, f32),
-        Reset(&'static str),
-        Keep(&'static str, bool),
-        ResetTool,
-    }
 
     let image = testing::image();
     let tools: &[&dyn ProcessingTool] = &[&Twin];
@@ -159,6 +160,7 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
                 actions: Vec::new(),
                 warnings: Vec::new(),
                 turned: false,
+                stage: None,
             }],
             settings: Vec::new(),
             edited,
@@ -333,6 +335,7 @@ fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
             actions: Vec::new(),
             warnings: Vec::new(),
             turned: false,
+            stage: None,
         }],
         settings: Vec::new(),
         edited: false,

@@ -144,6 +144,11 @@ impl App {
                 let PhotoState::Open(photo) = &self.mirror.photo else {
                     return;
                 };
+                // The stage the session reports for a tool that reads one, as it hands it.
+                let stage = (self.mirror.values.tools.iter())
+                    .find(|state| state.tool == tool)
+                    .and_then(|state| state.stage);
+                let image = photo.image.with_stage(stage);
                 // The facts it reads, from the publishing tools as the mirror shows them, so
                 // a button and its registry action, which both come here, read the same.
                 let read = tool_panel::line_rows::published(
@@ -159,7 +164,7 @@ impl App {
                     action,
                     &values,
                     &read,
-                    &photo.image,
+                    &image,
                     self.view_only(),
                 );
                 for (control, value, done) in writes {

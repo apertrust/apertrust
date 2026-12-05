@@ -266,6 +266,15 @@ pub struct ImageContext {
     /// photo mode on.
     #[serde(default)]
     pub photo_mode: Option<PhotoModeView>,
+    /// For a tool's pure functions alone, a tool that reads it
+    /// (`ProcessingDefinition::reads_stage`): the size at full resolution of the stage its
+    /// first operation reads, as the edit's operations before it leave the developed image
+    /// in an export, Crop's input after Orientation's turn. The session sets it on the
+    /// context it hands that tool and reports it with the tool's state, which the app sets
+    /// on its own copy for the tool's calls. `None` in every plan: `prepare`, `defaults`
+    /// and `geometry` never read it.
+    #[serde(default)]
+    pub stage: Option<[u32; 2]>,
 }
 
 /// An Adjust photo mode's operation and view in a plan ([`ImageContext::photo_mode`]).
@@ -317,6 +326,19 @@ impl ImageContext {
             warp_interpolator: WarpInterpolator::Bicubic,
             window: None,
             photo_mode: None,
+            stage: None,
+        }
+    }
+
+    /// This context for a tool that reads the stage its first operation reads, with
+    /// `stage` set ([`Self::stage`]): borrowed as it is where `stage` is `None`.
+    pub fn with_stage(&self, stage: Option<[u32; 2]>) -> std::borrow::Cow<'_, ImageContext> {
+        match stage {
+            Some(_) => std::borrow::Cow::Owned(ImageContext {
+                stage,
+                ..self.clone()
+            }),
+            None => std::borrow::Cow::Borrowed(self),
         }
     }
 

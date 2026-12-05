@@ -1884,8 +1884,9 @@ impl Engine {
                 value,
                 done,
             } => {
-                let changed = self.change_holding(|edit, held, tools, _, image| {
+                let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(tool, edit, tools, operations, image);
                     let before = edit.clone();
                     if tool.definition().coordinate(&control).is_some() {
                         edit.set_coordinate(held, tool, &control, value, image)?;
@@ -1899,8 +1900,9 @@ impl Engine {
             }
             Command::ResetControl { tool, control } => {
                 // A reset is a change to the default, with its follow writes.
-                let changed = self.change_holding(|edit, held, tools, _, image| {
+                let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(tool, edit, tools, operations, image);
                     let before = edit.clone();
                     if tool.definition().coordinate(&control).is_some() {
                         edit.reset_coordinate(held, tool, &control, image)?;
@@ -1986,8 +1988,9 @@ impl Engine {
                 let memory = (self.open.as_ref())
                     .and_then(|open| open.memories.get(tool.as_str()).cloned())
                     .unwrap_or_default();
-                let changed = self.change(|edit, tools, _, image| {
+                let changed = self.change(|edit, tools, operations, image| {
                     let found = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(found, edit, tools, operations, image);
                     edit.apply_preset_recalling(found, &preset, &option, &memory, image)
                 })?;
                 (changed, true)
