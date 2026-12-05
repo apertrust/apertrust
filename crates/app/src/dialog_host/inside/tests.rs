@@ -327,20 +327,22 @@ fn job_in(phase: JobPhase) -> Job {
     Job::new(1, phase, JobMessage::new("job-thumbnails"))
 }
 
-/// Opens the jobs card from the spinner, with job 1 running.
+/// Opens the jobs card with job 1 running, as it opens by itself: no key asked for it, so
+/// it leaves the focus where it is.
 fn open_jobs(harness: &mut Harness<'static, Main>) {
     let ctx = harness.ctx.clone();
     let window = jobs::Window::new(vec![job_in(JobPhase::Running)]);
     harness
         .state_mut()
         .inside
-        .open_jobs(window, None, &ctx, true);
+        .open_jobs(window, None, &ctx, false);
     harness.run();
 }
 
 /// Decision 94: the jobs card hangs under the jobs spinner, its end on the spinner's, with
 /// no scrim: a press on the photo beside it reaches the photo and leaves it open, and it is
-/// modeless and never takes the focus, holding none of the main window's actions.
+/// modeless, opened by itself leaving the focus where it is, and holds none of the main
+/// window's actions.
 #[test]
 fn the_jobs_card_hangs_under_the_spinner_modal_to_nothing() {
     let mut harness = with_photo();

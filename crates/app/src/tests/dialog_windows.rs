@@ -646,7 +646,7 @@ fn the_jobs_spinner_asks_for_the_window_and_is_there_only_while_there_are_jobs()
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
             .build_ui(|ui| {
                 let state = shell.state(ui.ctx(), true, false);
-                let top = shell.toolbar(ui, &state, SaveState::None, None, None, &jobs);
+                let top = shell.toolbar(ui, &state, SaveState::None, None, None, Jobs::new(&jobs));
                 asked.borrow_mut().extend(top);
             });
         harness.run();

@@ -216,9 +216,10 @@ fn field(os: OperatingSystem) -> Harness<'static, Field> {
                 let now = state(&ctx, &field.shell);
                 let keys = actions::read(&ctx, field.shell.bound(), &now);
                 field.shell.close_menu(&keys.pressed);
-                let top = field
-                    .shell
-                    .toolbar(ui, &now, SaveState::None, None, None, &[]);
+                let top =
+                    field
+                        .shell
+                        .toolbar(ui, &now, SaveState::None, None, None, Jobs::new(&[]));
                 let name = ui.label("Name");
                 let response = ui.text_edit_singleline(&mut field.text);
                 let response = response.labelled_by(name.id);

@@ -114,7 +114,8 @@ impl Shell {
     /// carries its keys. With `title_bar`, the room the window's buttons take at its start,
     /// it is the window's title bar; with `caption`, it draws the caption buttons at its
     /// end, Restore in place of Maximise where `caption` says the window is maximised.
-    /// Returns what was asked for, to run after the frame.
+    /// `jobs` are the spinner's, the platform's file manager named here. Returns what was
+    /// asked for, to run after the frame.
     pub(crate) fn toolbar(
         &self,
         ui: &mut egui::Ui,
@@ -122,7 +123,7 @@ impl Shell {
         saved: SaveState<'_>,
         title_bar: Option<f32>,
         caption: Option<bool>,
-        jobs: &[apertrust_ui::components::Job],
+        jobs: Jobs<'_>,
     ) -> Option<FromToolbar> {
         let ctx = ui.ctx().clone();
         let words = translator(&ctx);
@@ -229,7 +230,7 @@ impl Shell {
             .labels(self.labels_shown())
             .menu_button(self.drawn_menus)
             .menu_button_style(self.menu_button)
-            .jobs(Jobs::new(jobs).file_manager(reveal::FILE_MANAGER))
+            .jobs(jobs.file_manager(reveal::FILE_MANAGER))
             .saved(saved);
         if let Some(inset) = title_bar {
             bar = bar.title_bar(true).start_inset(inset);
@@ -306,7 +307,7 @@ impl Shell {
         saved: SaveState<'_>,
         title_bar: Option<f32>,
         caption: Option<bool>,
-        jobs: &[apertrust_ui::components::Job],
+        jobs: Jobs<'_>,
     ) -> Option<FromToolbar> {
         let ctx = ui.ctx().clone();
         let words = translator(&ctx);
@@ -405,7 +406,7 @@ impl Shell {
             .labels(self.labels_shown())
             .menu_button(self.drawn_menus)
             .menu_button_style(self.menu_button)
-            .jobs(Jobs::new(jobs).file_manager(reveal::FILE_MANAGER))
+            .jobs(jobs.file_manager(reveal::FILE_MANAGER))
             .saved(saved)
             .customising(edit);
         if let Some(inset) = title_bar {

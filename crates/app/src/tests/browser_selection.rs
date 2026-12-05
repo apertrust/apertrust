@@ -58,7 +58,8 @@ fn browsing() -> Harness<'static, Browsing> {
                 let now = state(&ctx, browsing);
                 let keys = actions::read(&ctx, browsing.shell.bound(), &now);
                 browsing.shell.close_menu(&keys.pressed);
-                let top = (browsing.shell).toolbar(ui, &now, SaveState::None, None, None, &[]);
+                let top =
+                    (browsing.shell).toolbar(ui, &now, SaveState::None, None, None, Jobs::new(&[]));
                 let mut run = keys.pressed;
                 if let Some(FromToolbar::Action(id)) = top {
                     run.push(id);
