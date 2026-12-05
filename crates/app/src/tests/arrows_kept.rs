@@ -186,19 +186,19 @@ fn an_arrow_right_after_tab_stays_with_the_widget() {
 /// photo, then ↑ in the very next frame: the mark moves up, and the focus stays on it.
 #[test]
 fn an_arrow_right_after_tab_moves_the_picker_s_mark() {
-    use apertrust_engine::session::{PickerRef, Region};
+    use apertrust_engine::session::{PhotoModeRef, Region};
     let mut harness = harness()
         .with_size(egui::vec2(800.0, 600.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
-            |ui, sent: &mut Vec<PickerCommand>| {
+            |ui, sent: &mut Vec<PhotoModeCommand>| {
                 let above =
                     egui::Rect::from_min_size(egui::pos2(100.0, 40.0), egui::vec2(400.0, 30.0));
                 ui.put(above, egui::Button::new("Above"));
                 let photo =
                     egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(400.0, 300.0));
                 let on = pickers::OnPhoto {
-                    picker: PickerRef::ColourPicker,
+                    picker: PhotoModeRef::ColourPicker,
                     kind: PickerKind::Point,
                     area: photo,
                     photo,
@@ -224,7 +224,7 @@ fn an_arrow_right_after_tab_moves_the_picker_s_mark() {
     press_in_frame(&mut harness, Modifiers::NONE, Key::ArrowUp);
     harness.run();
     assert_eq!(focused(&harness), Some(pickers::photo_id()));
-    let up = PickerCommand::Point {
+    let up = PhotoModeCommand::Point {
         at: [0.5, 0.5 - 1.0 / 300.0],
         done: true,
         keys: Default::default(),

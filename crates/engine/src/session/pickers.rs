@@ -31,7 +31,7 @@
 //! The session applies a tool's reading itself, through the tool's pure
 //! [`apertrust_tools::ProcessingTool::pick`]: the first after the picker turns on and each
 //! after its region moves, never one an edit upstream caused, a drag's readings one
-//! gesture. A one-shot pick ([`PickerCommand::Once`]) is a tool's picker on for one
+//! gesture. A one-shot pick ([`PhotoModeCommand::Once`]) is a tool's picker on for one
 //! reading of its own region, applied with its tool's turning on as one step, then off.
 //! A failure turns the pickers off for the session, never the frame.
 
@@ -47,9 +47,9 @@ use crate::compute::ComputeError;
 use crate::edit::{self, EditError, panic_message};
 use crate::history::{StepSource, Wrote};
 use crate::picker::{
-    self, Cfa, DEFAULT_AREA, DEFAULT_POINT, FrameReading, Geometries, Group, Layout, PickKeys,
-    PickerCommand, PickerReading, PickerRef, Place, Reading, Recorded, Reducer, Region, Stats,
-    ToolReading,
+    self, Cfa, DEFAULT_AREA, DEFAULT_POINT, FrameReading, Geometries, Group, Layout,
+    PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Place, Reading, Recorded, Reducer,
+    Region, Stats, ToolReading,
 };
 use crate::pipeline::{self, Instance, Plan, Probe};
 
@@ -66,7 +66,7 @@ pub(super) struct Pickers {
     active: Option<Active>,
     /// Each picker's last point and area this session, kept as it turns off for its next
     /// `On`.
-    places: BTreeMap<PickerRef, Places>,
+    places: BTreeMap<PhotoModeRef, Places>,
     /// The frame's reduction and its readback, made with the first measurement.
     pub(super) reducer: Option<Reducer<Sampled>>,
     /// The reduction at a tool picker's operation, made as the first turns on.
@@ -110,11 +110,11 @@ pub(super) struct Pickers {
 /// The picker on, and whether it measures its area rather than its point.
 #[derive(Debug, Clone, Copy)]
 struct Active {
-    picker: PickerRef,
+    picker: PhotoModeRef,
     area: bool,
     /// A tool's picker's state; `None` for the Colour picker's.
     tool: Option<OnTool>,
-    /// A one-shot pick's place ([`PickerCommand::Once`]), in the original image's
+    /// A one-shot pick's place ([`PhotoModeCommand::Once`]), in the original image's
     /// coordinates: what it reads in place of the picker's kept point and area, which it
     /// leaves as they were.
     once: Option<Place>,
@@ -182,7 +182,7 @@ impl Places {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Sampled {
     pub(super) through: u64,
-    picker: PickerRef,
+    picker: PhotoModeRef,
     region: Region,
 }
 
@@ -191,7 +191,7 @@ pub(super) struct Sampled {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Probed {
     pub(super) through: u64,
-    picker: PickerRef,
+    picker: PhotoModeRef,
     region: Region,
     /// The reading's application, where it is due.
     due: Option<Due>,
@@ -619,29 +619,29 @@ pub(super) fn probing(
 }
 
 impl Engine {
-    /// [`super::Command::Picker`]: what it changes beyond the pickers' state.
+    /// [`super::Command::PhotoMode`]: what it changes beyond the pickers' state.
     /// A `Picker` with no reading goes into `events` as a picker turns off.
     pub(super) fn picker(
         &mut self,
-        command: PickerCommand,
+        command: PhotoModeCommand,
         events: &mut Vec<Event>,
     ) -> Result<PickerEffect, SessionError> {
         let command = match command {
-            PickerCommand::Off => {
+            PhotoModeCommand::Off => {
                 self.picker_off(events);
                 return Ok(PickerEffect::default());
             }
-            PickerCommand::Channel { channel } => {
+            PhotoModeCommand::Channel { channel } => {
                 if let Some(on) = (self.pickers.active.as_mut()).and_then(|a| a.tool.as_mut()) {
                     on.channel = channel;
                 }
                 return Ok(PickerEffect::default());
             }
-            PickerCommand::Settings { tool, settings } => {
+            PhotoModeCommand::Settings { tool, settings } => {
                 return self.picker_settings(tool, settings, events);
             }
-            PickerCommand::On {
-                picker,
+            PhotoModeCommand::On {
+                mode: picker,
                 area,
                 keys,
                 settings,
@@ -650,8 +650,8 @@ impl Engine {
                 let start = Start::Kept { area };
                 return self.picker_on(picker, start, keys, settings, channel, events);
             }
-            PickerCommand::Once {
-                picker,
+            PhotoModeCommand::Once {
+                mode: picker,
                 region,
                 keys,
                 settings,
@@ -671,9 +671,9 @@ impl Engine {
         if let Some(takes @ (PickerKind::Area | PickerKind::Point)) =
             active.tool.map(|on| on.picker.kind)
             && match command {
-                PickerCommand::Switch => true,
-                PickerCommand::Point { .. } => takes == PickerKind::Area,
-                PickerCommand::Area { .. } => takes == PickerKind::Point,
+                PhotoModeCommand::Switch => true,
+                PhotoModeCommand::Point { .. } => takes == PickerKind::Area,
+                PhotoModeCommand::Area { .. } => takes == PickerKind::Point,
                 _ => false,
             }
         {
@@ -684,15 +684,15 @@ impl Engine {
         let before = (active.area, places.of_kind(active.area, &geometries));
         let pressed = matches!(
             command,
-            PickerCommand::Point { .. } | PickerCommand::Area { .. }
+            PhotoModeCommand::Point { .. } | PhotoModeCommand::Area { .. }
         );
         let (done, keys) = match command {
-            PickerCommand::Point { at, done, keys } => {
+            PhotoModeCommand::Point { at, done, keys } => {
                 places.point = Some(Place::of(Region::Point(at), &geometries));
                 active.area = false;
                 (done, keys)
             }
-            PickerCommand::Area {
+            PhotoModeCommand::Area {
                 from,
                 to,
                 done,
@@ -702,23 +702,23 @@ impl Engine {
                 active.area = true;
                 (done, keys)
             }
-            PickerCommand::Switch => {
+            PhotoModeCommand::Switch => {
                 active.area = !active.area;
                 (true, PickKeys::default())
             }
-            PickerCommand::Reset if active.area => {
+            PhotoModeCommand::Reset if active.area => {
                 places.area = Some(Place::of(DEFAULT_AREA, &geometries));
                 (true, PickKeys::default())
             }
-            PickerCommand::Reset => {
+            PhotoModeCommand::Reset => {
                 places.point = Some(Place::of(DEFAULT_POINT, &geometries));
                 (true, PickKeys::default())
             }
-            PickerCommand::On { .. }
-            | PickerCommand::Once { .. }
-            | PickerCommand::Off
-            | PickerCommand::Settings { .. }
-            | PickerCommand::Channel { .. } => unreachable!("handled above"),
+            PhotoModeCommand::On { .. }
+            | PhotoModeCommand::Once { .. }
+            | PhotoModeCommand::Off
+            | PhotoModeCommand::Settings { .. }
+            | PhotoModeCommand::Channel { .. } => unreachable!("handled above"),
         };
         let after = (active.area, places.of_kind(active.area, &geometries));
         let mut effect = PickerEffect {
@@ -760,14 +760,14 @@ impl Engine {
         Ok(effect)
     }
 
-    /// [`PickerCommand::On`], and [`PickerCommand::Once`] as `start` says.
+    /// [`PhotoModeCommand::On`], and [`PhotoModeCommand::Once`] as `start` says.
     #[expect(
         clippy::too_many_lines,
         reason = "turning one picker on, step by step (decision 79)"
     )]
     fn picker_on(
         &mut self,
-        picker: PickerRef,
+        picker: PhotoModeRef,
         start: Start,
         keys: PickKeys,
         settings: Vec<(&'static str, ControlValue)>,
@@ -782,8 +782,8 @@ impl Engine {
         }
         let once = matches!(start, Start::Once(_));
         // The Colour picker's picker writes nothing: no one-shot pick of it.
-        if once && picker == PickerRef::ColourPicker {
-            return Err(SessionError::UnknownPicker);
+        if once && picker == PhotoModeRef::ColourPicker {
+            return Err(SessionError::UnknownPhotoMode);
         }
         // A one-shot pick measures no frame part.
         let mut effect = PickerEffect {
@@ -794,9 +794,9 @@ impl Engine {
         // The maps the region goes through, of the edit as it will stand: taken before
         // anything is written, so a failure leaves the edit as it was.
         let mut turned = None;
-        if let PickerRef::Tool {
+        if let PhotoModeRef::Tool {
             tool: id,
-            picker: name,
+            mode: name,
         } = picker
         {
             let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
@@ -808,11 +808,11 @@ impl Engine {
             if !open.hidden.is_empty() {
                 return Err(SessionError::Hidden);
             }
-            let found = edit::tool(&self.tools, id).map_err(|_| SessionError::UnknownPicker)?;
+            let found = edit::tool(&self.tools, id).map_err(|_| SessionError::UnknownPhotoMode)?;
             let declared = found
                 .definition()
                 .picker(name)
-                .ok_or(SessionError::UnknownPicker)?;
+                .ok_or(SessionError::UnknownPhotoMode)?;
             check_settings(found.definition().pickers, &settings)?;
             if !ready(found, name, &settings) {
                 return Err(SessionError::NotReady);
@@ -830,7 +830,7 @@ impl Engine {
                 .iter()
                 .any(|instance| instance.operation.manifest().id == declared.operation);
             if !planned {
-                return Err(SessionError::UnknownPicker);
+                return Err(SessionError::UnknownPhotoMode);
             }
             turned = Some(Geometries::of(&bound.instances, &open.image)?);
             if self.pickers.probe.is_none() {
@@ -956,9 +956,9 @@ impl Engine {
         Ok(effect)
     }
 
-    /// [`PickerCommand::Settings`]: the settings kept, and the tool's latest reading measured
-    /// applied again where the picker that read it reads one of them, as one completed
-    /// change, as darktable's settings callbacks apply `picked_color` again
+    /// [`PhotoModeCommand::Settings`]: the settings kept, and the tool's latest reading
+    /// measured applied again where the picker that read it reads one of them, as one
+    /// completed change, as darktable's settings callbacks apply `picked_color` again
     /// (`exposure.c:1171-1175`). A pick refused turns the tool's picker off where it is
     /// on, as a reading's refused pick does.
     fn picker_settings(
@@ -1060,9 +1060,9 @@ impl Engine {
         })
     }
 
-    /// Turns the active picker off, as [`PickerCommand::Off`] does, as another photo opens
-    /// and as the photo closes: a `Picker` with no reading where one was on, and a pick's gesture
-    /// under way closed, its edit handed to the writer.
+    /// Turns the active picker off, as [`PhotoModeCommand::Off`] does, as another photo
+    /// opens and as the photo closes: a `Picker` with no reading where one was on, and a
+    /// pick's gesture under way closed, its edit handed to the writer.
     pub(super) fn picker_off(&mut self, events: &mut Vec<Event>) {
         if self.pickers.active.is_some() {
             let gesture = self.pickers.gesture.is_some();
@@ -1447,8 +1447,8 @@ impl Engine {
     }
 
     /// Turns a one-shot pick's picker off once its one reading is handled
-    /// ([`PickerCommand::Once`]): applied, with nothing to apply, or missing what it reads,
-    /// the step its drag made sent before the picker's end.
+    /// ([`PhotoModeCommand::Once`]): applied, with nothing to apply, or missing what it
+    /// reads, the step its drag made sent before the picker's end.
     fn once_over(&mut self, events: &mut Vec<Event>) {
         let once = (self.pickers.active).is_some_and(|active| active.once.is_some());
         if once && self.pickers.complete(self.pickers.drag) {
@@ -1685,18 +1685,24 @@ impl Engine {
 
     /// Sends the active picker's reading, its parts the latest, where it changes what the
     /// client was sent last.
-    fn send(&mut self, through: u64, picker: PickerRef, region: Region, events: &mut Vec<Event>) {
+    fn send(
+        &mut self,
+        through: u64,
+        picker: PhotoModeRef,
+        region: Region,
+        events: &mut Vec<Event>,
+    ) {
         let pickers = &mut self.pickers;
         let reading = PickerReading {
             through,
-            picker,
+            mode: picker,
             region,
             tool: pickers.tool.clone(),
             frame: pickers.frame,
         };
         let changed = pickers.sent.as_ref().is_none_or(|sent| {
-            (sent.picker, sent.region, &sent.tool, sent.frame)
-                != (reading.picker, reading.region, &reading.tool, reading.frame)
+            (sent.mode, sent.region, &sent.tool, sent.frame)
+                != (reading.mode, reading.region, &reading.tool, reading.frame)
         });
         if changed {
             pickers.sent = Some(reading.clone());
@@ -1708,7 +1714,7 @@ impl Engine {
     }
 
     /// Whether `picker` is the one on.
-    fn on(&self, picker: PickerRef) -> bool {
+    fn on(&self, picker: PhotoModeRef) -> bool {
         self.pickers
             .active
             .is_some_and(|active| active.picker == picker)

@@ -173,9 +173,9 @@ fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
     );
     // Taken once.
     assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
-    let exposure_picker = PickerRef::Tool {
+    let exposure_picker = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "spot",
+        mode: "spot",
     };
     let mut shell = one_tool_at_a_time(true);
     shell.toggle_section(exposure, false);

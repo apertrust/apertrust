@@ -565,9 +565,9 @@ fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
         Some(cursors::Ended::Closed("temperature".to_owned()))
     );
     assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
-    let exposure_picker = PickerRef::Tool {
+    let exposure_picker = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "spot",
+        mode: "spot",
     };
     let mut shell = one_tool_at_a_time(false);
     shell.reveal("exposure");

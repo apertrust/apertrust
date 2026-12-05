@@ -18,10 +18,10 @@
 //! keeps of it, its marks over the photo and the commands the pointer and the keys send
 //! there, the viewer bar's words, and the live region that reads a pick out.
 //!
-//! The session measures and applies every pick; the app sends `Command::Picker` and draws
-//! what `Event::Picker` says. What the app asked since the last reading shows at once: a
-//! picker turned on or off, and the region a drag or a key sent, until a reading includes
-//! it, so nothing waits for the GPU.
+//! The session measures and applies every pick; the app sends `Command::PhotoMode` and
+//! draws what `Event::Picker` says. What the app asked since the last reading shows at
+//! once: a picker turned on or off, and the region a drag or a key sent, until a reading
+//! includes it, so nothing waits for the GPU.
 //!
 //! - **On the photo** ([`on_photo`]): the active point or area as the design system's
 //!   [`PickerMarks`] draw it, labelled with its tool's name, and the picker's icon beside
@@ -48,7 +48,7 @@ use std::time::{Duration, Instant};
 
 use apertrust_engine::picker::{DEFAULT_AREA, DEFAULT_POINT};
 use apertrust_engine::session::{
-    Command, ControlValue, PickKeys, PickerCommand, PickerReading, PickerRef, Region, Values,
+    Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Values,
 };
 use apertrust_tools::pick::{LastPick, PRESSED, Patch, PickWarnings, Shown};
 use apertrust_tools::{
@@ -75,7 +75,7 @@ pub struct Mirror {
     reading: Option<PickerReading>,
     /// The picker the app turned on, with whether it measures an area, or off (`None`), by
     /// its command's number, until a reading or an end through it says so or it is refused.
-    asked: Option<(u64, Option<(PickerRef, bool)>)>,
+    asked: Option<(u64, Option<(PhotoModeRef, bool)>)>,
     /// The commands the session's last `Event::Picker` is through: where it turned the
     /// picker off, the command that turned it off.
     through: Option<u64>,
@@ -83,7 +83,7 @@ pub struct Mirror {
     sent: Option<(u64, Region)>,
     /// Each picker's last point and area this session, as the session keeps them across
     /// photos: where `Switch` goes, shown before its reading arrives.
-    places: BTreeMap<PickerRef, Places>,
+    places: BTreeMap<PhotoModeRef, Places>,
 }
 
 /// A picker's last point and area, each with the command it is through.
@@ -115,10 +115,10 @@ impl Mirror {
 
     /// The picker on, as the app shows it: the one it asked for, until the session answers,
     /// else the session's.
-    pub fn active(&self) -> Option<PickerRef> {
+    pub fn active(&self) -> Option<PhotoModeRef> {
         match self.asked {
             Some((_, asked)) => asked.map(|(picker, _)| picker),
-            None => self.reading.as_ref().map(|reading| reading.picker),
+            None => self.reading.as_ref().map(|reading| reading.mode),
         }
     }
 
@@ -130,7 +130,7 @@ impl Mirror {
             return Some(region);
         }
         let reading = self.reading.as_ref()?;
-        (reading.picker == active).then_some(reading.region)
+        (reading.mode == active).then_some(reading.region)
     }
 
     /// Whether the active picker measures an area: its region's kind, or before its first
@@ -151,7 +151,7 @@ impl Mirror {
 
     /// The command numbered `number` turned `picker` on, measuring an area where its flag
     /// says, or the picker off (`None`).
-    pub fn asked(&mut self, number: u64, picker: Option<(PickerRef, bool)>) {
+    pub fn asked(&mut self, number: u64, picker: Option<(PhotoModeRef, bool)>) {
         self.asked = Some((number, picker));
         self.sent = None;
     }
@@ -187,7 +187,7 @@ impl Mirror {
             self.sent = None;
         }
         if let Some(reading) = &reading {
-            (self.places.entry(reading.picker).or_default()).keep(through, reading.region);
+            (self.places.entry(reading.mode).or_default()).keep(through, reading.region);
         }
         self.reading = reading;
         self.through = Some(through);
@@ -264,7 +264,7 @@ impl Picked {
             self.seen = None;
             return None;
         };
-        let PickerRef::Tool { tool, picker } = reading.picker else {
+        let PhotoModeRef::Tool { tool, mode: picker } = reading.mode else {
             return None;
         };
         let shown = reading.tool.as_ref()?.picked.as_ref()?;
@@ -377,10 +377,10 @@ impl Picked {
 }
 
 /// The region a picker command moves the active picker to, if it moves it.
-pub fn moved_to(command: &PickerCommand) -> Option<Region> {
+pub fn moved_to(command: &PhotoModeCommand) -> Option<Region> {
     match *command {
-        PickerCommand::Point { at, .. } => Some(Region::Point(at)),
-        PickerCommand::Area { from, to, .. } => Some(Region::Area([
+        PhotoModeCommand::Point { at, .. } => Some(Region::Point(at)),
+        PhotoModeCommand::Area { from, to, .. } => Some(Region::Area([
             from[0].min(to[0]),
             from[1].min(to[1]),
             from[0].max(to[0]),
@@ -395,20 +395,20 @@ pub fn moved_to(command: &PickerCommand) -> Option<Region> {
 /// reads one, or `Off` for the picker on, since `On` for it would start it again
 /// (`docs/pickers.md`, Against darktable).
 pub fn pressed(
-    picker: PickerRef,
+    picker: PhotoModeRef,
     action: PickerAction,
     keys: PickKeys,
     settings: Vec<(&'static str, ControlValue)>,
-) -> PickerCommand {
+) -> PhotoModeCommand {
     match action {
-        PickerAction::On { area } => PickerCommand::On {
-            picker,
+        PickerAction::On { area } => PhotoModeCommand::On {
+            mode: picker,
             area,
             keys,
             settings,
             channel: None,
         },
-        PickerAction::Off => PickerCommand::Off,
+        PickerAction::Off => PhotoModeCommand::Off,
     }
 }
 
@@ -417,26 +417,28 @@ pub fn pressed(
 /// applies a reading, a pick for the live region to wait for.
 #[derive(Debug)]
 pub struct Showing {
-    asked: Option<Option<(PickerRef, bool)>>,
+    asked: Option<Option<(PhotoModeRef, bool)>>,
     moved: Option<Region>,
     /// `Switch` or `Reset`, which move the picker where the mirror knows.
-    kind: Option<PickerCommand>,
+    kind: Option<PhotoModeCommand>,
     applies: bool,
 }
 
 impl Showing {
     /// What `command` shows, its picker among `tools`.
-    pub fn of(command: &PickerCommand, tools: &[&dyn ProcessingTool]) -> Showing {
+    pub fn of(command: &PhotoModeCommand, tools: &[&dyn ProcessingTool]) -> Showing {
         let asked = match *command {
-            PickerCommand::On { picker, area, .. } => {
+            PhotoModeCommand::On {
+                mode: picker, area, ..
+            } => {
                 let kind = declared(tools, picker).map(|(_, declared)| declared.kind);
                 let area = kind.map_or(area, |kind| measures_area(kind, area));
                 Some(Some((picker, area)))
             }
-            PickerCommand::Off => Some(None),
+            PhotoModeCommand::Off => Some(None),
             _ => None,
         };
-        let kind = matches!(command, PickerCommand::Switch | PickerCommand::Reset);
+        let kind = matches!(command, PhotoModeCommand::Switch | PhotoModeCommand::Reset);
         Showing {
             asked,
             moved: moved_to(command),
@@ -485,10 +487,10 @@ impl Showing {
 
 /// Where `command` moves a picker at `region`, `switched` where `Switch` takes it: a move
 /// to its place, `Switch` to its other kind's, `Reset` to its kind's default.
-pub fn follow(command: &PickerCommand, region: Region, switched: Region) -> Region {
+pub fn follow(command: &PhotoModeCommand, region: Region, switched: Region) -> Region {
     match command {
-        PickerCommand::Switch => switched,
-        PickerCommand::Reset => match region {
+        PhotoModeCommand::Switch => switched,
+        PhotoModeCommand::Reset => match region {
             Region::Point(_) => DEFAULT_POINT,
             Region::Area(_) => DEFAULT_AREA,
         },
@@ -498,27 +500,27 @@ pub fn follow(command: &PickerCommand, region: Region, switched: Region) -> Regi
 
 /// Whether the session applies a tool picker's reading after `command`
 /// (`docs/pickers.md`, What a pick writes): what the live region waits for.
-pub fn applies(command: &PickerCommand) -> bool {
+pub fn applies(command: &PhotoModeCommand) -> bool {
     matches!(
         command,
-        PickerCommand::On { .. }
-            | PickerCommand::Point { .. }
-            | PickerCommand::Area { .. }
-            | PickerCommand::Switch
-            | PickerCommand::Reset
+        PhotoModeCommand::On { .. }
+            | PhotoModeCommand::Point { .. }
+            | PhotoModeCommand::Area { .. }
+            | PhotoModeCommand::Switch
+            | PhotoModeCommand::Reset
     )
 }
 
 /// Whether `command` completes a change where its pick writes, as the session saves it:
 /// `On`, `Switch`, `Reset`, and a move's release (`docs/pickers.md`, What a pick writes).
-pub fn completes(command: &PickerCommand) -> bool {
+pub fn completes(command: &PhotoModeCommand) -> bool {
     matches!(
         command,
-        PickerCommand::On { .. }
-            | PickerCommand::Switch
-            | PickerCommand::Reset
-            | PickerCommand::Point { done: true, .. }
-            | PickerCommand::Area { done: true, .. }
+        PhotoModeCommand::On { .. }
+            | PhotoModeCommand::Switch
+            | PhotoModeCommand::Reset
+            | PhotoModeCommand::Point { done: true, .. }
+            | PhotoModeCommand::Area { done: true, .. }
     )
 }
 
@@ -526,13 +528,13 @@ pub fn completes(command: &PickerCommand) -> bool {
 /// which the session answers with a write or the edit reported held: a tool picker's
 /// command that [`completes`] one, and `Settings`, which applies its tool's latest reading
 /// again whether its picker is on or not; never the Colour picker's, which writes nothing.
-pub fn completes_edit(command: &PickerCommand, active: Option<PickerRef>) -> bool {
+pub fn completes_edit(command: &PhotoModeCommand, active: Option<PhotoModeRef>) -> bool {
     let picker = match command {
-        PickerCommand::Settings { .. } => return true,
-        PickerCommand::On { picker, .. } => Some(*picker),
+        PhotoModeCommand::Settings { .. } => return true,
+        PhotoModeCommand::On { mode: picker, .. } => Some(*picker),
         _ => active,
     };
-    matches!(picker, Some(PickerRef::Tool { .. })) && completes(command)
+    matches!(picker, Some(PhotoModeRef::Tool { .. })) && completes(command)
 }
 
 /// Whether a picker of `kind` turned on with `area` measures an area: one kind, that
@@ -574,9 +576,9 @@ pub fn mac_right_click(modifiers: Modifiers, mac: bool) -> bool {
 /// A tool's picker and its definition, among `tools`.
 fn declared<'m>(
     tools: &'m [&'m dyn ProcessingTool],
-    picker: PickerRef,
+    picker: PhotoModeRef,
 ) -> Option<(&'m ProcessingDefinition, &'static apertrust_tools::Picker)> {
-    let PickerRef::Tool { tool, picker } = picker else {
+    let PhotoModeRef::Tool { tool, mode: picker } = picker else {
         return None;
     };
     let found = tools.iter().find(|m| m.definition().tool.id == tool)?;
@@ -624,7 +626,7 @@ pub fn label(words: &Translator, definition: &ProcessingDefinition, picker: &str
 /// `pick-exposure`, else the pipette.
 pub fn badge(definition: &ProcessingDefinition, picker: &str) -> Icon {
     (definition.tool.cursors.iter())
-        .find(|cursor| cursor.picker == picker)
+        .find(|cursor| cursor.mode == picker)
         .map_or(Icon::Pick, |cursor| {
             crate::cursors::icon(cursor.cursor.icon)
         })
@@ -919,7 +921,7 @@ pub fn bar_words(
     tools: &[&dyn ProcessingTool],
     settings: &ToolSettings,
     open: Option<&std::path::Path>,
-    picker: PickerRef,
+    picker: PhotoModeRef,
     area: bool,
     hands: Hands,
 ) -> Option<(String, String)> {
@@ -983,7 +985,7 @@ pub fn photo_id() -> egui::Id {
 pub fn focus_photo(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.insert_temp(photo_id().with("focus"), true);
-        d.remove::<(PickerRef, u64)>(photo_id().with("give back"));
+        d.remove::<(PhotoModeRef, u64)>(photo_id().with("give back"));
     });
 }
 
@@ -995,27 +997,27 @@ const GIVE_BACK: u64 = 2;
 
 /// Asks `picker`'s button to take the focus back as it is next drawn, within [`GIVE_BACK`]
 /// frames: Esc on the photo.
-fn give_back(ctx: &egui::Context, picker: PickerRef) {
+fn give_back(ctx: &egui::Context, picker: PhotoModeRef) {
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(photo_id().with("give back"), (picker, pass)));
 }
 
 /// Whether `picker`'s button takes the focus back now, which it then has.
-pub fn takes_back(ctx: &egui::Context, picker: PickerRef) -> bool {
+pub fn takes_back(ctx: &egui::Context, picker: PhotoModeRef) -> bool {
     let id = photo_id().with("give back");
-    let Some((asked, at)) = ctx.data(|d| d.get_temp::<(PickerRef, u64)>(id)) else {
+    let Some((asked, at)) = ctx.data(|d| d.get_temp::<(PhotoModeRef, u64)>(id)) else {
         return false;
     };
     let late = ctx.cumulative_pass_nr() > at + GIVE_BACK;
     if late || asked == picker {
-        ctx.data_mut(|d| d.remove::<(PickerRef, u64)>(id));
+        ctx.data_mut(|d| d.remove::<(PhotoModeRef, u64)>(id));
     }
     asked == picker && !late
 }
 
 /// The active picker over the photo this frame.
 pub struct OnPhoto<'a> {
-    pub picker: PickerRef,
+    pub picker: PhotoModeRef,
     /// The kinds it declares, both for the Colour picker's: one kind it keeps on the photo,
     /// both it switches (decision 105).
     pub kind: PickerKind,
@@ -1100,7 +1102,7 @@ fn resets(secondary: bool, long_touched: bool, touch: bool, region: Region) -> b
 #[derive(Debug, Default, PartialEq)]
 pub struct PhotoPicked {
     /// The commands the pointer and the keys sent, in order.
-    pub commands: Vec<PickerCommand>,
+    pub commands: Vec<PhotoModeCommand>,
     /// While a drag holds the pointer past the photo area's edge, how far past, in points:
     /// the view moves that far towards it each frame, as darktable's
     /// (`src/views/darkroom.c:3895-3902`).
@@ -1204,7 +1206,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
         let to = at(pos);
         let followed = match press.drag {
             Drag::Point { .. } => {
-                commands.push(PickerCommand::Point {
+                commands.push(PhotoModeCommand::Point {
                     at: to,
                     done: false,
                     keys,
@@ -1213,7 +1215,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             }
             Drag::Area { held, .. } => {
                 let to = at_least_a_pixel(held, to, pixel);
-                commands.push(PickerCommand::Area {
+                commands.push(PhotoModeCommand::Area {
                     from: held,
                     to,
                     done: false,
@@ -1242,7 +1244,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
         && !(long && reset)
     {
         match ended.drag {
-            Drag::Point { last } => commands.push(PickerCommand::Point {
+            Drag::Point { last } => commands.push(PhotoModeCommand::Point {
                 at: last,
                 done: true,
                 keys,
@@ -1250,7 +1252,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             Drag::Area {
                 last: Some((from, to)),
                 ..
-            } => commands.push(PickerCommand::Area {
+            } => commands.push(PhotoModeCommand::Area {
                 from,
                 to,
                 done: true,
@@ -1261,7 +1263,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
         }
     }
     if reset {
-        commands.push(PickerCommand::Reset);
+        commands.push(PhotoModeCommand::Reset);
     }
     // The crosshair, the move pointer over a corner a press would take and while an area
     // is dragged.
@@ -1299,7 +1301,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
             let Some(command) = key_command(key, on.kind, region, pixel) else {
                 continue;
             };
-            if command == PickerCommand::Off {
+            if command == PhotoModeCommand::Off {
                 give_back(&ctx, on.picker);
             } else {
                 keyed = true;
@@ -1463,7 +1465,7 @@ fn revealed(on: &OnPhoto, region: Region, overlay: &Overlay) -> Option<Rect> {
 /// it, the click's area, of the size on screen it has at Fit, where it is
 /// [`Region::pressed`]'s (decision 105).
 fn pressed_on(
-    commands: &mut Vec<PickerCommand>,
+    commands: &mut Vec<PhotoModeCommand>,
     on: &OnPhoto,
     at: [f32; 2],
     pos: Pos2,
@@ -1473,17 +1475,17 @@ fn pressed_on(
     let keys = pick_keys(modifiers);
     if mac_right_click(modifiers, mac) {
         if matches!(on.region, Region::Area(_)) {
-            commands.push(PickerCommand::Reset);
+            commands.push(PhotoModeCommand::Reset);
         }
         return None;
     }
     if on.kind == PickerKind::PointArea && command_alone(modifiers, mac) {
-        commands.push(PickerCommand::Switch);
+        commands.push(PhotoModeCommand::Switch);
         return None;
     }
     let area = match on.region {
         Region::Point(_) => {
-            commands.push(PickerCommand::Point {
+            commands.push(PhotoModeCommand::Point {
                 at,
                 done: false,
                 keys,
@@ -1513,7 +1515,7 @@ fn pressed_on(
     let half = [PRESSED * scale, PRESSED * aspect * scale];
     let [left, top, right, bottom] = Region::around(at, half);
     let (from, to) = ([left, top], [right, bottom]);
-    commands.push(PickerCommand::Area {
+    commands.push(PhotoModeCommand::Area {
         from,
         to,
         done: false,
@@ -1538,9 +1540,9 @@ fn on_corner(on: &OnPhoto, pos: Pos2) -> bool {
 
 /// The picker's place after `command`, at `region` with `switched` its other kind's, and
 /// its other kind's then: a switch trades them.
-fn followed(command: &PickerCommand, region: Region, switched: Region) -> (Region, Region) {
+fn followed(command: &PhotoModeCommand, region: Region, switched: Region) -> (Region, Region) {
     let next = follow(command, region, switched);
-    if *command == PickerCommand::Switch {
+    if *command == PhotoModeCommand::Switch {
         (next, region)
     } else {
         (next, switched)
@@ -1614,7 +1616,7 @@ fn key_command(
     kind: PickerKind,
     region: Region,
     pixel: [f32; 2],
-) -> Option<PickerCommand> {
+) -> Option<PhotoModeCommand> {
     let keys = PickKeys::default();
     let delta = |step: Step, by: f32| match step {
         Step::Left => [-by * pixel[0], 0.0],
@@ -1625,7 +1627,7 @@ fn key_command(
     Some(match (key, region) {
         (PickerKey::Move(step, by), Region::Point(at)) => {
             let [dx, dy] = delta(step, by);
-            PickerCommand::Point {
+            PhotoModeCommand::Point {
                 at: [(at[0] + dx).clamp(0.0, 1.0), (at[1] + dy).clamp(0.0, 1.0)],
                 done: true,
                 keys,
@@ -1636,7 +1638,7 @@ fn key_command(
             // The whole area, held inside the photo at its size.
             let dx = dx.clamp(-left, 1.0 - right);
             let dy = dy.clamp(-top, 1.0 - bottom);
-            PickerCommand::Area {
+            PhotoModeCommand::Area {
                 from: [left + dx, top + dy],
                 to: [right + dx, bottom + dy],
                 done: true,
@@ -1647,7 +1649,7 @@ fn key_command(
             let [dx, dy] = delta(step, by);
             let right = (right + dx).clamp((left + pixel[0]).min(1.0), 1.0);
             let bottom = (bottom + dy).clamp((top + pixel[1]).min(1.0), 1.0);
-            PickerCommand::Area {
+            PhotoModeCommand::Area {
                 from: [left, top],
                 to: [right, bottom],
                 done: true,
@@ -1655,10 +1657,10 @@ fn key_command(
             }
         }
         (PickerKey::Resize(..), Region::Point(_)) => return None,
-        (PickerKey::Switch, _) if kind == PickerKind::PointArea => PickerCommand::Switch,
+        (PickerKey::Switch, _) if kind == PickerKind::PointArea => PhotoModeCommand::Switch,
         (PickerKey::Switch, _) => return None,
-        (PickerKey::Reset, _) => PickerCommand::Reset,
-        (PickerKey::Off, _) => PickerCommand::Off,
+        (PickerKey::Reset, _) => PhotoModeCommand::Reset,
+        (PickerKey::Off, _) => PhotoModeCommand::Off,
     })
 }
 
@@ -1711,7 +1713,7 @@ pub const RESTS: Duration = Duration::from_millis(500);
 #[derive(Debug, Default)]
 pub struct Said {
     /// The picker its pick and its words are about.
-    picker: Option<PickerRef>,
+    picker: Option<PhotoModeRef>,
     rest: Option<Rest>,
     text: String,
 }
@@ -1734,7 +1736,7 @@ impl Said {
 
     /// The picker on is `active`, as the mirror shows it: another, or none, as it turns off
     /// or the photo is left, forgets the pick waiting and what was said.
-    pub fn follow(&mut self, active: Option<PickerRef>) {
+    pub fn follow(&mut self, active: Option<PhotoModeRef>) {
         if active != self.picker {
             *self = Said {
                 picker: active,
@@ -1746,7 +1748,7 @@ impl Said {
     /// The command numbered `number`, which applies a reading, was sent at `now` for
     /// `picker`, the values shown being `values`: the moves of one gesture are read out
     /// once, against the values before its first.
-    pub fn moved(&mut self, number: u64, now: Instant, picker: PickerRef, values: &Values) {
+    pub fn moved(&mut self, number: u64, now: Instant, picker: PhotoModeRef, values: &Values) {
         self.follow(Some(picker));
         let before = match self.rest.take() {
             Some(rest) => rest.before,
@@ -1790,8 +1792,8 @@ impl Said {
 }
 
 /// The controls of `picker`'s tool, as `values` show them.
-pub fn tool_values(picker: PickerRef, values: &Values) -> Vec<(&'static str, ControlValue)> {
-    let PickerRef::Tool { tool, .. } = picker else {
+pub fn tool_values(picker: PhotoModeRef, values: &Values) -> Vec<(&'static str, ControlValue)> {
+    let PhotoModeRef::Tool { tool, .. } = picker else {
         return Vec::new();
     };
     values
@@ -1820,7 +1822,7 @@ pub fn said(
 ) -> String {
     // A picker with a Last pick row says that row's words, its warnings first (decision
     // 88).
-    if let Some((definition, declared)) = declared(tools, reading.picker) {
+    if let Some((definition, declared)) = declared(tools, reading.mode) {
         let has_row = (definition.rows())
             .any(|row| matches!(row, Row::LastPick { picker } if *picker == declared.id));
         let picked = reading.tool.as_ref().and_then(|tool| tool.picked.as_ref());
@@ -1832,8 +1834,8 @@ pub fn said(
             return said.said();
         }
     }
-    let now = tool_values(reading.picker, values);
-    let changed: Vec<String> = declared(tools, reading.picker)
+    let now = tool_values(reading.mode, values);
+    let changed: Vec<String> = declared(tools, reading.mode)
         .map(|(definition, declared)| {
             declared
                 .writes

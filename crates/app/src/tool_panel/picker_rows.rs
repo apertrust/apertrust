@@ -19,7 +19,7 @@
 //! pickers with its readout, a reference row and the last pick's, and a picker's input
 //! and target patches.
 
-use apertrust_engine::session::{ControlValue, PickerRef};
+use apertrust_engine::session::{ControlValue, PhotoModeRef};
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, SettingRow, messages};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -54,7 +54,7 @@ pub struct Pickers<'a> {
     /// The tools whose pickers are drawn ([`PICKING`]).
     pub drawn: &'a [&'a str],
     /// The picker on, as the app shows it.
-    pub on: Option<PickerRef>,
+    pub on: Option<PhotoModeRef>,
     /// Whether they can be pressed: the photo live and not open for viewing only.
     pub enabled: bool,
     /// Why not, where there is a reason to tell: the photo opening, or open for viewing
@@ -159,7 +159,7 @@ pub(super) fn reference_row(
             words.text_with(photo_id, Some(&args))
         }
     });
-    let measuring_now = page.pickers.on == Some(PickerRef::Tool { tool, picker });
+    let measuring_now = page.pickers.on == Some(PhotoModeRef::Tool { tool, mode: picker });
     let shown = match reference {
         _ if measuring_now => Reference::Measuring(&measuring),
         Some(l) => Reference::Set {
@@ -392,7 +392,7 @@ impl<'a> Page<'a> {
             self.pickers.photo,
             "promise",
         );
-        let this = PickerRef::Tool { tool, picker: id };
+        let this = PhotoModeRef::Tool { tool, mode: id };
         let ready = self.tool.picker_ready(id, &settings.of(tool));
         let unready = (!ready).then(|| self.words.text(&messages::picker_unavailable(tool, id)));
         // The button is named by its action: where its words follow a setting, what a pick
@@ -426,7 +426,7 @@ impl<'a> Page<'a> {
         action: PickerAction,
     ) -> Change {
         let keys = crate::pickers::pick_keys(ui.input(|i| i.modifiers));
-        Change::Picker {
+        Change::PhotoMode {
             tool: self.tool.definition().tool.id,
             picker,
             action,

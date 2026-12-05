@@ -34,7 +34,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 
    | Item | What it does | darktable's |
    | --- | --- | --- |
-   | `Picker(id)` | Turns a picker of `ProcessingDefinition::pickers` on and off ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)), as `Quad::Picker` and `Row::Pickers`' buttons do. A picker declared one-shot (`Picker::once`) is never left on: a press sends `PickerCommand::Once` over the whole photo (79.17), as RGB levels' Auto | 17 quads; the pickers on AgX's, Colour calibration's, RGB curve's and RGB levels' lines; RGB levels' Auto |
+   | `Picker(id)` | Turns a picker of `ProcessingDefinition::pickers` on and off ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)), as `Quad::Picker` and `Row::Pickers`' buttons do. A picker declared one-shot (`Picker::once`) is never left on: a press sends `PhotoModeCommand::Once` over the whole photo (79.17), as RGB levels' Auto | 17 quads; the pickers on AgX's, Colour calibration's, RGB curve's and RGB levels' lines; RGB levels' Auto |
    | `Action` | A pure action, `ProcessingTool::action` on the values shown and the photo, one change. Its face is an icon or a text. It may open a menu of several actions in place of running one, as AgX's Reset primaries does (`agx.c:2280-2288`, `:2100-2121`) | Orientation's four buttons, AgX's three, crop's aspect flip, lens correction's scale to 1 |
    | `Compute` | A result the tool's operation computes from the photo, which the tool's `apply` writes as one change (rule 4) | The tone equalizer's wands, demosaic's capture sharpen radius, Rotate and perspective's Auto, which finds lines and fits its kind, the colour checker's validate and recompute |
    | `Mode` | Chooses a cursor of the tool's ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)), its button a second door to it (rule 7) | Rotate and perspective's Straighten, Vertical, Horizontal and Rectangle |
@@ -50,7 +50,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 4. **`Compute` is shaped like a pick.**
    - The session asks the tool's operation for a named result on the current render, as `Operation::computed` gives a computed value ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)).
    - The tool's pure `apply` turns the result and the tool's values into the controls it writes, one change and one history step, as a pick's reading is applied.
-   - What darktable computes that a picker can do is a picker. RGB levels' Auto is a one-shot pick over the whole photo, its button a `Picker` end item of a picker declared one-shot, sending `PickerCommand::Once` (79.17), and its Auto region an area picker (`rgblevels.c:1081-1097`).
+   - What darktable computes that a picker can do is a picker. RGB levels' Auto is a one-shot pick over the whole photo, its button a `Picker` end item of a picker declared one-shot, sending `PhotoModeCommand::Once` (79.17), and its Auto region an area picker (`rgblevels.c:1081-1097`).
    - What needs no pixels is an action. Lens correction's autoscale is a pure action given the lens data and the photo's size (`lens.cc:4211-4219`).
    - Each compute comes with its tool's port.
 5. **Modifier variants are actions of their own.** Each variant has its own id, as `tool-ashift-apply_rotation` beside `tool-ashift-apply`, the Apply of Rotate and perspective's structure cursors, darktable's fit variants.

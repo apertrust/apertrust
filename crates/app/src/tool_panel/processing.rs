@@ -21,7 +21,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_engine::session::{ControlValue, LabelValue, Mark, PickerRef, ToolState};
+use apertrust_engine::session::{ControlValue, LabelValue, Mark, PhotoModeRef, ToolState};
 use apertrust_tools::{
     ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, GroupKind, LineStart,
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
@@ -524,7 +524,7 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
         let option = row.options[chosen];
         match picker_of(option) {
             Some(picker) => {
-                let this = PickerRef::Tool { tool, picker };
+                let this = PhotoModeRef::Tool { tool, mode: picker };
                 if pickers.on != Some(this) {
                     let on = PickerAction::On { area: true };
                     changes.push(page.pressed(ui, picker, on));

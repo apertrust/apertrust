@@ -73,9 +73,9 @@
 //! histogram and the waveform when asked. A scopes failure never costs a frame: it is
 //! reported once, and the session goes on without them.
 //!
-//! While a colour picker is on ([`Command::Picker`], decision 79; [`crate::picker`]), the
-//! frame is measured under it in a submission of its own after the scopes' count, and on
-//! the frame shown when its point or area moves, read back the same way and sent as
+//! While a colour picker is on ([`Command::PhotoMode`], decision 79; [`crate::picker`]),
+//! the frame is measured under it in a submission of its own after the scopes' count, and
+//! on the frame shown when its point or area moves, read back the same way and sent as
 //! [`Event::Picker`] after the frame it measured. A tool's picker is measured at its
 //! operation in the viewport pipe too, in the render's own encoder or, when its area moves
 //! with no edit, by a sample-only render, and the session applies its readings through the
@@ -181,7 +181,7 @@ use crate::jobs::{self, Background, Queue, Tasks};
 pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
-    FrameReading, PickKeys, PickerCommand, PickerReading, PickerRef, Region, Shown, Stats,
+    FrameReading, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Shown, Stats,
     ToolReading,
 };
 #[cfg(test)]
@@ -257,7 +257,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
-        | Command::Picker(_)
+        | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -311,7 +311,7 @@ fn history_move(command: &Command) -> bool {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
-        | Command::Picker(_)
+        | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -1313,7 +1313,7 @@ impl Engine {
                     turn.values |= changed;
                     turn.render |= changed;
                 }),
-                Command::Picker(command) => self.picker(command, &mut events).map(|effect| {
+                Command::PhotoMode(command) => self.picker(command, &mut events).map(|effect| {
                     turn.merge_picker(&effect);
                     // What a picker wrote, saved: a step of source Auto, as the log the
                     // writer is handed holds only steps.
@@ -1798,7 +1798,7 @@ impl Engine {
                 | Command::RetrySave
                 | Command::Scopes(_)
                 | Command::WarpInterpolator(_)
-                | Command::Picker(_)
+                | Command::PhotoMode(_)
                 | Command::CancelJob { .. }
                 | Command::RetryJob { .. }
                 | Command::Export { .. }
@@ -2029,7 +2029,7 @@ impl Engine {
             | Command::Scopes(_)
             | Command::WarpInterpolator(_)
             | Command::Hide { .. }
-            | Command::Picker(_)
+            | Command::PhotoMode(_)
             | Command::CancelJob { .. }
             | Command::RetryJob { .. }
             | Command::Export { .. }

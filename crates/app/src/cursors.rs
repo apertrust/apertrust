@@ -38,7 +38,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use apertrust_engine::session::{Command, ControlValue, PickerRef, Values};
+use apertrust_engine::session::{Command, ControlValue, PhotoModeRef, Values};
 use apertrust_tools::{
     CursorDef, CursorGroup, CursorGroupDef, Gesture, ProcessingTool, Row, Surface,
 };
@@ -215,7 +215,7 @@ impl Registry {
                 entries.push(Entry {
                     cursor,
                     def: &found.cursor,
-                    picker: Some(found.picker),
+                    picker: Some(found.mode),
                 });
             }
         }
@@ -298,7 +298,7 @@ pub struct Mode {
 /// photo it was turned on for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Following {
-    pub picker: PickerRef,
+    pub picker: PhotoModeRef,
     pub cursor: Option<Cursor>,
     pub open: Option<u64>,
 }
@@ -307,7 +307,7 @@ pub struct Following {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Turned {
     /// The picker on now.
-    pub on: Option<PickerRef>,
+    pub on: Option<PhotoModeRef>,
     /// The picker on before, and why it turned off, where the app knows.
     pub off: Option<(Following, Option<Ended>)>,
 }
@@ -373,10 +373,10 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
 /// it is toggled. The Colour picker's stays on as built.
 pub fn ended_by(
     change: &crate::tool_panel::Change,
-    active: Option<PickerRef>,
+    active: Option<PhotoModeRef>,
     open: impl Fn(&str) -> bool,
 ) -> Option<Ended> {
-    let Some(PickerRef::Tool { tool: on, .. }) = active else {
+    let Some(PhotoModeRef::Tool { tool: on, .. }) = active else {
         return None;
     };
     match change {
@@ -394,9 +394,13 @@ pub fn cleared_by(
     tools: &[&dyn ProcessingTool],
     tool: &str,
     settings: &[(&str, ControlValue)],
-    active: Option<PickerRef>,
+    active: Option<PhotoModeRef>,
 ) -> Option<Ended> {
-    let Some(PickerRef::Tool { tool: on, picker }) = active else {
+    let Some(PhotoModeRef::Tool {
+        tool: on,
+        mode: picker,
+    }) = active
+    else {
         return None;
     };
     let found = tools.iter().find(|t| t.definition().tool.id == on)?;
@@ -406,9 +410,11 @@ pub fn cleared_by(
 /// Why `tool`'s section closing turns the picker `active` off: where it is that tool's, as
 /// its own header closes it or, with Open one processing tool at a time, another's opening
 /// (`Shell::closed_picker`).
-pub fn closed(tool: &str, active: Option<PickerRef>) -> Option<Ended> {
+pub fn closed(tool: &str, active: Option<PhotoModeRef>) -> Option<Ended> {
     match active {
-        Some(PickerRef::Tool { tool: on, .. }) if on == tool => Some(Ended::Closed(on.to_owned())),
+        Some(PhotoModeRef::Tool { tool: on, .. }) if on == tool => {
+            Some(Ended::Closed(on.to_owned()))
+        }
         _ => None,
     }
 }
@@ -431,8 +437,8 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
 }
 
 /// The cursor of `picker`, a tool's picker with one in the registry.
-pub fn cursor_of(picker: PickerRef) -> Option<Cursor> {
-    let PickerRef::Tool { tool, picker } = picker else {
+pub fn cursor_of(picker: PhotoModeRef) -> Option<Cursor> {
+    let PhotoModeRef::Tool { tool, mode: picker } = picker else {
         return None;
     };
     (registry().entries())
@@ -495,13 +501,13 @@ impl Mode {
     /// The picker the person's choice of its cursor, since this was last asked, turns on,
     /// as its button's `On` does, unless it is on already, `active`: its cursor chosen again
     /// leaves it on (`docs/cursors.md`, Keys).
-    pub fn asked_picker(&mut self, active: Option<PickerRef>) -> Option<PickerRef> {
+    pub fn asked_picker(&mut self, active: Option<PhotoModeRef>) -> Option<PhotoModeRef> {
         let cursor = self.turn_on.take()?;
         let picker = registry().entry(cursor)?.picker;
         let (Owner::Tool(tool), Some(picker)) = (cursor.owner, picker) else {
             return None;
         };
-        let picker = PickerRef::Tool { tool, picker };
+        let picker = PhotoModeRef::Tool { tool, mode: picker };
         (active != Some(picker)).then_some(picker)
     }
 
@@ -519,16 +525,16 @@ impl Mode {
     /// Whether the person's choice of a cursor since this was last asked ends the tool's
     /// picker on, `active`: one other than its own cursor, Select by Esc among them
     /// (`docs/cursors.md`, A cursor). The Colour picker's stays on as built.
-    pub fn ends(&mut self, active: Option<PickerRef>) -> bool {
+    pub fn ends(&mut self, active: Option<PhotoModeRef>) -> bool {
         let chose = std::mem::take(&mut self.chose);
         chose
-            && matches!(active, Some(PickerRef::Tool { .. }))
+            && matches!(active, Some(PhotoModeRef::Tool { .. }))
             && active.and_then(cursor_of) != Some(self.chosen)
     }
 
     /// Whether `cursor`'s face pressed again ends the picker on, `active`: its own picker's
     /// cursor, as a second press on its picker button does (`docs/cursors.md`, The well).
-    pub fn again(&self, cursor: Cursor, active: Option<PickerRef>) -> bool {
+    pub fn again(&self, cursor: Cursor, active: Option<PhotoModeRef>) -> bool {
         active.and_then(cursor_of) == Some(cursor)
     }
 
@@ -554,7 +560,7 @@ impl Mode {
     /// the latest noted before it, as an `Off` the app sent before an `On`.
     pub fn follow(
         &mut self,
-        on: Option<PickerRef>,
+        on: Option<PhotoModeRef>,
         open: Option<u64>,
         through: Option<u64>,
     ) -> Option<Turned> {
@@ -591,7 +597,7 @@ impl Mode {
     /// wherever the focus is ([`crate::Shell::find_keys`]).
     pub fn picking(&self) -> bool {
         self.following
-            .is_some_and(|f| matches!(f.picker, PickerRef::Tool { .. }))
+            .is_some_and(|f| matches!(f.picker, PhotoModeRef::Tool { .. }))
     }
 
     /// What screen readers hear of a picker turning on or off: `text`, said politely.
@@ -714,10 +720,10 @@ pub fn turned_words(
     let before = (turned.off.as_ref())
         .filter(|(_, why)| *why != Some(Ended::Asked))
         .and_then(|(before, why)| match before.picker {
-            PickerRef::Tool { tool, .. } => {
+            PhotoModeRef::Tool { tool, .. } => {
                 Some((before, why, tool, picker_name(words, tools, before.picker)?))
             }
-            PickerRef::ColourPicker => None,
+            PhotoModeRef::ColourPicker => None,
         });
     if let Some(on) = turned.on {
         let Some(name) = picker_name(words, tools, on) else {
@@ -772,9 +778,9 @@ pub fn turned_words(
 fn picker_name(
     words: &Translator,
     tools: &[&dyn ProcessingTool],
-    picker: PickerRef,
+    picker: PhotoModeRef,
 ) -> Option<String> {
-    let PickerRef::Tool { tool, picker: id } = picker else {
+    let PhotoModeRef::Tool { tool, mode: id } = picker else {
         return None;
     };
     if let Some(cursor) = cursor_of(picker) {

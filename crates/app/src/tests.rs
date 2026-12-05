@@ -52,8 +52,8 @@ use crate::window::window_shadow;
 use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{
-    CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, PickKeys, PickerCommand,
-    PickerRef, SessionError, StepSource, Values,
+    CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, PhotoModeCommand,
+    PhotoModeRef, PickKeys, SessionError, StepSource, Values,
 };
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;

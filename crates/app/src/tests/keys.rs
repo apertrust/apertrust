@@ -61,7 +61,7 @@ struct Picking {
     shell: Shell,
     kind: PickerKind,
     pressed: Vec<ActionId>,
-    sent: Vec<PickerCommand>,
+    sent: Vec<PhotoModeCommand>,
 }
 
 /// With the picker on the photo focused, its keys reach it before the app's actions,
@@ -71,7 +71,7 @@ struct Picking {
 /// one that takes a point alone keeps it from Next Photo all the same (decision 105).
 #[test]
 fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
-    use apertrust_engine::session::{PickerRef, Region};
+    use apertrust_engine::session::{PhotoModeRef, Region};
     let settings = Settings {
         keys: BTreeMap::from([(
             "settings".to_owned(),
@@ -100,7 +100,7 @@ fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
                         egui::vec2(400.0, 300.0),
                     );
                     let on = pickers::OnPhoto {
-                        picker: PickerRef::ColourPicker,
+                        picker: PhotoModeRef::ColourPicker,
                         kind: picking.kind,
                         area: photo,
                         photo,
@@ -152,20 +152,20 @@ fn the_focused_picker_takes_its_keys_before_the_app_s_actions() {
             harness.run();
         }
         assert_eq!(harness.state().pressed, []);
-        let point = |x: f32, y: f32| PickerCommand::Point {
+        let point = |x: f32, y: f32| PhotoModeCommand::Point {
             at: [x, y],
             done: true,
             keys: Default::default(),
         };
-        let switched = (kind == PickerKind::PointArea).then_some(PickerCommand::Switch);
+        let switched = (kind == PickerKind::PointArea).then_some(PhotoModeCommand::Switch);
         let sent: Vec<_> = [
             Some(point(0.5 + 1.0 / 400.0, 0.5)),
             switched,
             Some(point(0.5 - 1.0 / 400.0, 0.5)),
-            Some(PickerCommand::Reset),
+            Some(PhotoModeCommand::Reset),
             Some(point(0.5, 0.5 - 1.0 / 300.0)),
-            Some(PickerCommand::Reset),
-            Some(PickerCommand::Off),
+            Some(PhotoModeCommand::Reset),
+            Some(PhotoModeCommand::Off),
         ]
         .into_iter()
         .flatten()

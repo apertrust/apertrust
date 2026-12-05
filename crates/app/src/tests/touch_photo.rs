@@ -77,7 +77,7 @@ fn picking() -> Harness<'static, Bench> {
     let through = harness.state().record.count();
     let reading = PickerReading {
         through,
-        picker: SPOT_PICKER,
+        mode: SPOT_PICKER,
         region: DEFAULT_AREA,
         tool: None,
         frame: None,
@@ -90,11 +90,11 @@ fn picking() -> Harness<'static, Bench> {
 }
 
 /// The picker commands sent since the last look.
-fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
+fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PhotoModeCommand> {
     let commands = harness.state_mut().take_commands();
     (commands.into_iter())
         .filter_map(|command| match command {
-            Command::Picker(command) => Some(command),
+            Command::PhotoMode(command) => Some(command),
             _ => None,
         })
         .collect()
@@ -121,8 +121,8 @@ fn a_long_press_with_a_picker_on_resets_its_area_and_opens_no_menu() {
         matches!(
             sent.as_slice(),
             [
-                PickerCommand::Area { done: false, .. },
-                PickerCommand::Reset
+                PhotoModeCommand::Area { done: false, .. },
+                PhotoModeCommand::Reset
             ]
         ),
         "{sent:?}"
@@ -216,7 +216,7 @@ fn a_double_tap_with_a_picker_on_is_the_picker_s_and_zooms_nothing() {
     assert_eq!(zoomed(&harness), zoom::Zoomed::FIT);
     let sent = picker_commands(&mut harness);
     let areas = (sent.iter())
-        .filter(|command| matches!(command, PickerCommand::Area { .. }))
+        .filter(|command| matches!(command, PhotoModeCommand::Area { .. }))
         .count();
     assert_eq!(areas, 4, "two taps, each pressed and let go: {sent:?}");
 }

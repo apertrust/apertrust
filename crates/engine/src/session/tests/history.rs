@@ -495,10 +495,10 @@ fn a_picker_turned_on_among_the_default_steps_applies_them() {
     let all = planned(&driven);
     driven.run([Command::GoTo { step: None }]);
     assert!(!planned(&driven).contains(&"exposure"));
-    let events = driven.run([Command::Picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    let events = driven.run([Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "exposure",
+            mode: "exposure",
         },
         area: true,
         keys: PickKeys::default(),
@@ -517,7 +517,7 @@ fn a_picker_turned_on_among_the_default_steps_applies_them() {
     assert_eq!((after.steps.len(), after.end), (2, 2));
     assert_eq!(after.steps[1].changes[0].tool, "exposure");
     assert_eq!(fold(&driven), edit(&driven));
-    driven.run([Command::Picker(PickerCommand::Off)]);
+    driven.run([Command::PhotoMode(PhotoModeCommand::Off)]);
     driven.writes();
     let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
     assert_eq!((read.log.steps().len(), read.log.end()), (2, 2));
@@ -534,10 +534,10 @@ fn a_one_shot_pick_among_the_default_steps_is_one_step() {
     let (_, _) = opened_with_defaults(&mut driven, &path);
     let all = planned(&driven);
     driven.run([Command::GoTo { step: None }]);
-    let events = driven.run([Command::Picker(PickerCommand::Once {
-        picker: PickerRef::Tool {
+    let events = driven.run([Command::PhotoMode(PhotoModeCommand::Once {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "exposure",
+            mode: "exposure",
         },
         region: Region::Point([0.5, 0.5]),
         keys: PickKeys::default(),

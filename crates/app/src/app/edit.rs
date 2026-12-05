@@ -22,7 +22,7 @@
 use std::time::Instant;
 
 use apertrust_engine::session::{
-    Command, ControlValue, PickerCommand, PickerRef, StepSource, Values,
+    Command, ControlValue, PhotoModeCommand, PhotoModeRef, StepSource, Values,
 };
 use apertrust_tools::ProcessingTool;
 use apertrust_ui::components::PickerAction;
@@ -88,7 +88,7 @@ impl App {
                 | Change::Action { .. }
                 | Change::Step(_)
                 | Change::Preset { .. }
-                | Change::Picker {
+                | Change::PhotoMode {
                     action: PickerAction::On { .. },
                     ..
                 }
@@ -183,14 +183,14 @@ impl App {
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),
             Change::Preset { tool, item } => self.preset(tool, item, ctx),
-            Change::Picker {
+            Change::PhotoMode {
                 tool,
                 picker,
                 action,
                 keys,
             } => {
                 let settings = self.shell.tool_settings.of(tool);
-                let picker = PickerRef::Tool { tool, picker };
+                let picker = PhotoModeRef::Tool { tool, mode: picker };
                 let command = pickers::pressed(picker, action, keys, settings);
                 self.send_picker(command, ctx);
             }
@@ -214,7 +214,7 @@ impl App {
                 self.shell.tool_settings.set(tool, setting, value);
                 if done {
                     let settings = self.shell.tool_settings.of(tool);
-                    self.send_picker(PickerCommand::Settings { tool, settings }, ctx);
+                    self.send_picker(PhotoModeCommand::Settings { tool, settings }, ctx);
                 }
             }
             // Both go together (decision 88); a picker toward it turns off in the session.
@@ -227,7 +227,7 @@ impl App {
                 let settings = self.shell.tool_settings.of(tool);
                 let active = self.mirror.pickers.active();
                 let ending = cursors::cleared_by(self.mirror.tools(), tool, &settings, active);
-                let number = self.send_picker(PickerCommand::Settings { tool, settings }, ctx);
+                let number = self.send_picker(PhotoModeCommand::Settings { tool, settings }, ctx);
                 if let Some(why) = ending {
                     self.shell.cursors.mode.ending(number, why);
                 }
@@ -249,7 +249,7 @@ impl App {
     pub(crate) fn send_edit(&mut self, command: Command) -> u64 {
         // Why a tool's picker on turns off in the session, said as it does.
         let ending = match self.mirror.pickers.active() {
-            Some(PickerRef::Tool { tool, .. }) => cursors::ending_of(&command, tool),
+            Some(PhotoModeRef::Tool { tool, .. }) => cursors::ending_of(&command, tool),
             _ => None,
         };
         let completes = completes(&command);

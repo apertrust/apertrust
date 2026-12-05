@@ -37,10 +37,10 @@ fn live(driven: &mut Driven) -> &mut Pipeline {
 
 /// `On` for [`Sample`]'s picker `show`, which reads exposure's input and output.
 fn show() -> Command {
-    Command::Picker(PickerCommand::On {
-        picker: PickerRef::Tool {
+    Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
             tool: "sample",
-            picker: "show",
+            mode: "show",
         },
         area: false,
         keys: PickKeys::default(),

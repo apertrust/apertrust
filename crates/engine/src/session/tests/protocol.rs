@@ -183,9 +183,9 @@ pub(super) fn every_command() -> Vec<Command> {
         param: "flat_field".to_owned(),
         value: Value::Choice(1),
     };
-    let tool_picker = PickerRef::Tool {
+    let tool_picker = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
     let keys = PickKeys {
         command: true,
@@ -281,48 +281,48 @@ pub(super) fn every_command() -> Vec<Command> {
         })),
         Command::Scopes(None),
         Command::WarpInterpolator(WarpInterpolator::Lanczos3),
-        Command::Picker(PickerCommand::On {
-            picker: PickerRef::ColourPicker,
+        Command::PhotoMode(PhotoModeCommand::On {
+            mode: PhotoModeRef::ColourPicker,
             area: true,
             keys: PickKeys::default(),
             settings: Vec::new(),
             channel: None,
         }),
-        Command::Picker(PickerCommand::On {
-            picker: tool_picker,
+        Command::PhotoMode(PhotoModeCommand::On {
+            mode: tool_picker,
             area: false,
             keys,
             settings: settings.clone(),
             channel: Some("luminance"),
         }),
-        Command::Picker(PickerCommand::Point {
+        Command::PhotoMode(PhotoModeCommand::Point {
             at: [0.5, 0.25],
             done: false,
             keys,
         }),
-        Command::Picker(PickerCommand::Area {
+        Command::PhotoMode(PhotoModeCommand::Area {
             from: [0.125, 0.25],
             to: [0.75, 0.875],
             done: true,
             keys,
         }),
-        Command::Picker(PickerCommand::Switch),
-        Command::Picker(PickerCommand::Reset),
-        Command::Picker(PickerCommand::Settings {
+        Command::PhotoMode(PhotoModeCommand::Switch),
+        Command::PhotoMode(PhotoModeCommand::Reset),
+        Command::PhotoMode(PhotoModeCommand::Settings {
             tool: "exposure",
             settings: settings.clone(),
         }),
-        Command::Picker(PickerCommand::Channel { channel: None }),
-        Command::Picker(PickerCommand::Off),
-        Command::Picker(PickerCommand::Once {
-            picker: tool_picker,
+        Command::PhotoMode(PhotoModeCommand::Channel { channel: None }),
+        Command::PhotoMode(PhotoModeCommand::Off),
+        Command::PhotoMode(PhotoModeCommand::Once {
+            mode: tool_picker,
             region: Region::Point([0.5, 0.5]),
             keys,
             settings: settings.clone(),
             channel: Some("luminance"),
         }),
-        Command::Picker(PickerCommand::Once {
-            picker: PickerRef::ColourPicker,
+        Command::PhotoMode(PhotoModeCommand::Once {
+            mode: PhotoModeRef::ColourPicker,
             region: Region::Area([0.0, 0.0, 1.0, 1.0]),
             keys,
             settings,
@@ -452,7 +452,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::Hide { .. } => 24,
         Command::RetrySave => 25,
         Command::Scopes(_) => 26,
-        Command::Picker(_) => 27,
+        Command::PhotoMode(_) => 27,
         Command::CancelJob { .. } => 28,
         Command::RetryJob { .. } => 29,
         Command::Export { .. } => 30,
@@ -474,17 +474,17 @@ fn command_variant(command: &Command) -> Option<usize> {
 const PICKER_VARIANTS: usize = 9;
 
 /// Each picker command's variant; a new one takes the next index and raises the count.
-fn picker_variant(command: &PickerCommand) -> usize {
+fn picker_variant(command: &PhotoModeCommand) -> usize {
     match command {
-        PickerCommand::On { .. } => 0,
-        PickerCommand::Point { .. } => 1,
-        PickerCommand::Area { .. } => 2,
-        PickerCommand::Switch => 3,
-        PickerCommand::Reset => 4,
-        PickerCommand::Settings { .. } => 5,
-        PickerCommand::Channel { .. } => 6,
-        PickerCommand::Off => 7,
-        PickerCommand::Once { .. } => 8,
+        PhotoModeCommand::On { .. } => 0,
+        PhotoModeCommand::Point { .. } => 1,
+        PhotoModeCommand::Area { .. } => 2,
+        PhotoModeCommand::Switch => 3,
+        PhotoModeCommand::Reset => 4,
+        PhotoModeCommand::Settings { .. } => 5,
+        PhotoModeCommand::Channel { .. } => 6,
+        PhotoModeCommand::Off => 7,
+        PhotoModeCommand::Once { .. } => 8,
     }
 }
 
@@ -815,9 +815,9 @@ fn every_event() -> Vec<Event> {
             through: 10,
             reading: Some(PickerReading {
                 through: 10,
-                picker: PickerRef::Tool {
+                mode: PhotoModeRef::Tool {
                     tool: "exposure",
-                    picker: "exposure",
+                    mode: "exposure",
                 },
                 region: Region::Area([0.125, 0.25, 0.75, 0.875]),
                 tool: Some(ToolReading {
@@ -1478,7 +1478,7 @@ fn every_event() -> Vec<Event> {
             SessionError::Gpu("out of memory".to_owned()),
             SessionError::Scopes("mapping failed".to_owned()),
             SessionError::Zoom("demosaic refuses the region".to_owned()),
-            SessionError::UnknownPicker,
+            SessionError::UnknownPhotoMode,
             SessionError::UnknownSetting("target"),
             SessionError::NoPicker,
             SessionError::OneKind {
@@ -1788,7 +1788,7 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::Gpu(_) => 20,
         SessionError::Scopes(_) => 21,
         SessionError::Zoom(_) => 22,
-        SessionError::UnknownPicker => 23,
+        SessionError::UnknownPhotoMode => 23,
         SessionError::UnknownSetting(_) => 24,
         SessionError::NoPicker => 25,
         SessionError::OneKind { .. } => 26,
@@ -1854,9 +1854,9 @@ fn every_command_round_trips_through_json() {
     );
     let carried = |pick: fn(&Command) -> Option<usize>| all.iter().filter_map(move |c| pick(c));
     every_variant(
-        "PickerCommand",
+        "PhotoModeCommand",
         carried(|command| match command {
-            Command::Picker(picker) => Some(picker_variant(picker)),
+            Command::PhotoMode(picker) => Some(picker_variant(picker)),
             _ => None,
         }),
         PICKER_VARIANTS,
@@ -1896,9 +1896,9 @@ fn every_command_round_trips_through_json() {
 )]
 fn every_command_states_its_access() {
     let tool = || "exposure".to_owned();
-    let tool_picker = PickerRef::Tool {
+    let tool_picker = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
     let rate = |photos| Command::Rate {
         photos,
@@ -2051,8 +2051,8 @@ fn every_command_states_its_access() {
             Access::Organise,
         ),
         (
-            Command::Picker(PickerCommand::On {
-                picker: PickerRef::ColourPicker,
+            Command::PhotoMode(PhotoModeCommand::On {
+                mode: PhotoModeRef::ColourPicker,
                 area: false,
                 keys: PickKeys::default(),
                 settings: Vec::new(),
@@ -2061,8 +2061,8 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (
-            Command::Picker(PickerCommand::On {
-                picker: tool_picker,
+            Command::PhotoMode(PhotoModeCommand::On {
+                mode: tool_picker,
                 area: true,
                 keys: PickKeys::default(),
                 settings: Vec::new(),
@@ -2071,7 +2071,7 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (
-            Command::Picker(PickerCommand::Point {
+            Command::PhotoMode(PhotoModeCommand::Point {
                 at: [0.5, 0.5],
                 done: true,
                 keys: PickKeys::default(),
@@ -2079,7 +2079,7 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (
-            Command::Picker(PickerCommand::Area {
+            Command::PhotoMode(PhotoModeCommand::Area {
                 from: [0.0, 0.0],
                 to: [1.0, 1.0],
                 done: true,
@@ -2087,23 +2087,23 @@ fn every_command_states_its_access() {
             }),
             Access::Person,
         ),
-        (Command::Picker(PickerCommand::Switch), Access::Person),
-        (Command::Picker(PickerCommand::Reset), Access::Person),
+        (Command::PhotoMode(PhotoModeCommand::Switch), Access::Person),
+        (Command::PhotoMode(PhotoModeCommand::Reset), Access::Person),
         (
-            Command::Picker(PickerCommand::Settings {
+            Command::PhotoMode(PhotoModeCommand::Settings {
                 tool: "exposure",
                 settings: Vec::new(),
             }),
             Access::Person,
         ),
         (
-            Command::Picker(PickerCommand::Channel { channel: None }),
+            Command::PhotoMode(PhotoModeCommand::Channel { channel: None }),
             Access::Person,
         ),
-        (Command::Picker(PickerCommand::Off), Access::Person),
+        (Command::PhotoMode(PhotoModeCommand::Off), Access::Person),
         (
-            Command::Picker(PickerCommand::Once {
-                picker: tool_picker,
+            Command::PhotoMode(PhotoModeCommand::Once {
+                mode: tool_picker,
                 region: Region::Point([0.5, 0.5]),
                 keys: PickKeys::default(),
                 settings: Vec::new(),
@@ -2330,9 +2330,9 @@ fn every_command_states_its_access() {
         |pick: fn(&Command) -> Option<usize>| rows.iter().filter_map(move |(c, _)| pick(c));
     every_variant("Command", indices(command_variant), COMMAND_VARIANTS);
     every_variant(
-        "PickerCommand",
+        "PhotoModeCommand",
         indices(|command| match command {
-            Command::Picker(picker) => Some(picker_variant(picker)),
+            Command::PhotoMode(picker) => Some(picker_variant(picker)),
             _ => None,
         }),
         PICKER_VARIANTS,
@@ -2365,7 +2365,7 @@ fn every_command_states_its_access() {
 
 /// A command on the edit needs at least [`Access::EditOpenPhoto`]; more where it names
 /// photos, as `ApplyStyle` may, or a `Step` holds `Reset`. Not every command needing it is
-/// on the edit: `Picker(Once)` is not.
+/// on the edit: `PhotoMode(Once)` is not.
 #[test]
 fn every_command_on_the_edit_needs_at_least_edit_open_photo() {
     for command in every_command() {
@@ -2524,19 +2524,20 @@ fn the_json_is_tagged_by_type() {
 #[test]
 fn an_optional_id_left_out_reads_as_none() {
     let command: Command =
-        serde_json::from_str(r#"{"type":"Picker","data":{"type":"Channel","data":{}}}"#).unwrap();
+        serde_json::from_str(r#"{"type":"PhotoMode","data":{"type":"Channel","data":{}}}"#)
+            .unwrap();
     assert_eq!(
         command,
-        Command::Picker(PickerCommand::Channel { channel: None })
+        Command::PhotoMode(PhotoModeCommand::Channel { channel: None })
     );
     let command: Command = serde_json::from_str(
-        r#"{"type":"Picker","data":{"type":"On","data":{"picker":{"type":"ColourPicker"},"area":true,"keys":{"command":false,"shift":false},"settings":[]}}}"#,
+        r#"{"type":"PhotoMode","data":{"type":"On","data":{"mode":{"type":"ColourPicker"},"area":true,"keys":{"command":false,"shift":false},"settings":[]}}}"#,
     )
     .unwrap();
     assert_eq!(
         command,
-        Command::Picker(PickerCommand::On {
-            picker: PickerRef::ColourPicker,
+        Command::PhotoMode(PhotoModeCommand::On {
+            mode: PhotoModeRef::ColourPicker,
             area: true,
             keys: PickKeys::default(),
             settings: Vec::new(),
@@ -2574,7 +2575,7 @@ fn a_number_past_an_f32_is_refused() {
         r#"{"type":"Set","data":{"operation":"rawprepare","param":"x","value":{"type":"Float","data":1e39}}}"#.to_owned(),
         r#"{"type":"View","data":{"scale":{"type":"Factor","data":1e39},"centre":[0.5,0.5]}}"#.to_owned(),
         r#"{"type":"View","data":{"scale":{"type":"Fit"},"centre":[1e39,0.5]}}"#.to_owned(),
-        r#"{"type":"Picker","data":{"type":"Point","data":{"at":[0.5,1e39],"done":true,"keys":{"command":false,"shift":false}}}}"#.to_owned(),
+        r#"{"type":"PhotoMode","data":{"type":"Point","data":{"at":[0.5,1e39],"done":true,"keys":{"command":false,"shift":false}}}}"#.to_owned(),
     ] {
         let error = read(&json).unwrap_err();
         assert!(

@@ -296,9 +296,9 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
     let on = |harness: &mut Harness<'_, Bench>, picker: Option<&'static str>| {
         let number = harness.state().commands().len() as u64 + 100;
         let picker = picker.map(|picker| {
-            let on = PickerRef::Tool {
+            let on = PhotoModeRef::Tool {
                 tool: "colorbalancergb",
-                picker,
+                mode: picker,
             };
             (on, true)
         });
@@ -416,11 +416,11 @@ fn a_picker_cursor_that_cannot_act_is_never_chosen() {
 }
 
 /// The picker commands sent since the last look.
-fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
+fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PhotoModeCommand> {
     let commands = harness.state_mut().take_commands();
     (commands.into_iter())
         .filter_map(|command| match command {
-            Command::Picker(command) => Some(command),
+            Command::PhotoMode(command) => Some(command),
             _ => None,
         })
         .collect()
@@ -434,8 +434,8 @@ fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PickerCommand> {
 #[test]
 fn a_picker_cursor_turns_its_picker_on_and_off() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
-    let on = |harness: &Harness<'_, Bench>| PickerCommand::On {
-        picker: SPOT_PICKER,
+    let on = |harness: &Harness<'_, Bench>| PhotoModeCommand::On {
+        mode: SPOT_PICKER,
         area: true,
         keys: PickKeys::default(),
         settings: harness.state().shell.tool_settings.of("temperature"),
@@ -460,7 +460,7 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
         .get_by_role_and_label(Role::RadioButton, face)
         .click();
     harness.run();
-    assert_eq!(picker_commands(&mut harness), [PickerCommand::Off]);
+    assert_eq!(picker_commands(&mut harness), [PhotoModeCommand::Off]);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     // Its face, Pick's active cursor, while it is off.
     harness
@@ -479,12 +479,12 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
         .click();
     harness.run();
     let sent = picker_commands(&mut harness);
-    let exposure = PickerRef::Tool {
+    let exposure = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
     assert!(
-        matches!(sent.as_slice(), [PickerCommand::On { picker, area: true, .. }] if *picker == exposure),
+        matches!(sent.as_slice(), [PhotoModeCommand::On { mode: picker, area: true, .. }] if *picker == exposure),
         "{sent:?}"
     );
     assert_eq!(chosen(&harness).id, "exposure");
@@ -506,9 +506,9 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
 /// cursor chosen as it turns on and named by its own words (decision 104).
 #[test]
 fn exposure_s_reference_cursor_turns_its_picker_on() {
-    let reference = PickerRef::Tool {
+    let reference = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "reference",
+        mode: "reference",
     };
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();

@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 use apertrust_engine::session::{
-    ControlState, FrameReading, PickKeys, PickerCommand, PickerReading, PickerRef, Region,
+    ControlState, FrameReading, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region,
     ToolState, Values,
 };
 use apertrust_tools::testing::Sample;
@@ -42,17 +42,17 @@ const POINTER: Hands = Hands::Pointer { mac: false };
 
 /// `testing::Sample`'s pickers: brightness's quad, an area; and the row's spread and
 /// show, each a point or an area.
-const BRIGHTNESS: PickerRef = PickerRef::Tool {
+const BRIGHTNESS: PhotoModeRef = PhotoModeRef::Tool {
     tool: "sample",
-    picker: "brightness",
+    mode: "brightness",
 };
-const SPREAD: PickerRef = PickerRef::Tool {
+const SPREAD: PhotoModeRef = PhotoModeRef::Tool {
     tool: "sample",
-    picker: "spread",
+    mode: "spread",
 };
-const SHOW: PickerRef = PickerRef::Tool {
+const SHOW: PhotoModeRef = PhotoModeRef::Tool {
     tool: "sample",
-    picker: "show",
+    mode: "show",
 };
 
 /// The pickers' buttons, by their full names: Sample has no messages, so its words are
@@ -83,11 +83,11 @@ struct Scene {
     said: Said,
     values: Values,
     number: u64,
-    sent: Vec<PickerCommand>,
+    sent: Vec<PhotoModeCommand>,
 }
 
 impl Scene {
-    fn send(&mut self, command: PickerCommand, ctx: &egui::Context) {
+    fn send(&mut self, command: PhotoModeCommand, ctx: &egui::Context) {
         let showing = Showing::of(&command, TOOLS);
         self.number += 1;
         showing.sent(
@@ -186,14 +186,14 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                     })
                     .inner;
                 for change in changes {
-                    if let Change::Picker {
+                    if let Change::PhotoMode {
                         tool,
                         picker,
                         action,
                         keys,
                     } = change
                     {
-                        let picker = PickerRef::Tool { tool, picker };
+                        let picker = PhotoModeRef::Tool { tool, mode: picker };
                         scene.send(pressed(picker, action, keys, Vec::new()), &ctx);
                     }
                 }
@@ -211,7 +211,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                 let Some((picker, region)) = shown else {
                     return;
                 };
-                let PickerRef::Tool { picker: id, .. } = picker else {
+                let PhotoModeRef::Tool { mode: id, .. } = picker else {
                     return;
                 };
                 let words = apertrust_ui::translator(&ctx);
@@ -256,10 +256,10 @@ fn scene() -> Harness<'static, Scene> {
 
 /// The session's reading of `picker` at `region`, through `through`, its frame's mean
 /// a warm grey.
-fn reading(picker: PickerRef, region: Region, through: u64) -> PickerReading {
+fn reading(picker: PhotoModeRef, region: Region, through: u64) -> PickerReading {
     PickerReading {
         through,
-        picker,
+        mode: picker,
         region,
         tool: None,
         frame: Some(FrameReading {
@@ -280,7 +280,7 @@ fn answer(harness: &mut Harness<'_, Scene>, region: Region) {
     harness.run();
 }
 
-fn sent(harness: &mut Harness<'_, Scene>) -> Vec<PickerCommand> {
+fn sent(harness: &mut Harness<'_, Scene>) -> Vec<PhotoModeCommand> {
     std::mem::take(&mut harness.state_mut().sent)
 }
 
@@ -291,9 +291,9 @@ fn toggled(harness: &Harness<'_, Scene>, name: &str) -> Option<Toggled> {
         .toggled()
 }
 
-fn on(picker: PickerRef, area: bool, keys: PickKeys) -> PickerCommand {
-    PickerCommand::On {
-        picker,
+fn on(picker: PhotoModeRef, area: bool, keys: PickKeys) -> PhotoModeCommand {
+    PhotoModeCommand::On {
+        mode: picker,
         area,
         keys,
         settings: Vec::new(),
@@ -350,7 +350,7 @@ fn the_panel_s_buttons_show_the_picker_on_and_turn_it_on_and_off() {
 
     harness.get_by_role_and_label(Role::Button, QUAD).click();
     harness.run();
-    assert_eq!(sent(&mut harness), [PickerCommand::Off]);
+    assert_eq!(sent(&mut harness), [PhotoModeCommand::Off]);
     assert_eq!(toggled(&harness, QUAD), Some(Toggled::False));
     assert!(!shown_on_the_photo(&harness));
 
@@ -408,7 +408,7 @@ fn a_dragged_point_sends_its_steps_then_its_release() {
     answer(&mut harness, Region::Point([0.5, 0.5]));
     sent(&mut harness);
     drag(&mut harness, at(0.25, 0.5), at(0.3, 0.75));
-    let point = |at, done| PickerCommand::Point {
+    let point = |at, done| PhotoModeCommand::Point {
         at,
         done,
         keys: PickKeys::default(),
@@ -461,7 +461,7 @@ fn a_pinch_ends_a_drag_where_it_was() {
     harness.event(egui::Event::PointerMoved(moved));
     harness.event(touch(0, egui::TouchPhase::Move, moved));
     harness.run();
-    let point = |at, done| PickerCommand::Point {
+    let point = |at, done| PhotoModeCommand::Point {
         at,
         done,
         keys: PickKeys::default(),
@@ -482,7 +482,7 @@ fn an_area_is_dragged_by_its_corner_or_drawn_anew() {
     harness.run();
     answer(&mut harness, DEFAULT_AREA);
     sent(&mut harness);
-    let area = |from, to, done| PickerCommand::Area {
+    let area = |from, to, done| PhotoModeCommand::Area {
         from,
         to,
         done,
@@ -518,7 +518,7 @@ fn an_area_is_dragged_by_its_corner_or_drawn_anew() {
     drag(&mut harness, outside, outside);
     assert!(matches!(
         sent(&mut harness)[..],
-        [PickerCommand::Area { from, .. }, _] if from != [0.98, 0.98]
+        [PhotoModeCommand::Area { from, .. }, _] if from != [0.98, 0.98]
     ));
 }
 
@@ -528,8 +528,8 @@ fn photo_at(pos: egui::Pos2) -> [f32; 2] {
     [p.x, p.y]
 }
 
-fn area(from: [f32; 2], to: [f32; 2], done: bool) -> PickerCommand {
-    PickerCommand::Area {
+fn area(from: [f32; 2], to: [f32; 2], done: bool) -> PhotoModeCommand {
+    PhotoModeCommand::Area {
         from,
         to,
         done,
@@ -538,7 +538,7 @@ fn area(from: [f32; 2], to: [f32; 2], done: bool) -> PickerCommand {
 }
 
 /// The click's area round the photo's middle, as a press there sends it.
-fn clicked(done: bool) -> PickerCommand {
+fn clicked(done: bool) -> PhotoModeCommand {
     let [left, top, right, bottom] = Region::pressed([0.5, 0.5], 400.0 / 300.0);
     area([left, top], [right, bottom], done)
 }
@@ -663,7 +663,7 @@ fn a_point_follows_only_past_6_points() {
     harness.run();
     answer(&mut harness, Region::Point([0.5, 0.5]));
     sent(&mut harness);
-    let point = |at, done| PickerCommand::Point {
+    let point = |at, done| PhotoModeCommand::Point {
         at,
         done,
         keys: PickKeys::default(),
@@ -731,7 +731,7 @@ fn a_long_press_resets_the_area_in_touch_mode_alone() {
         let lifted = sent(&mut harness);
         match mode {
             Mode::Touch => {
-                assert_eq!(held, [clicked(false), PickerCommand::Reset]);
+                assert_eq!(held, [clicked(false), PhotoModeCommand::Reset]);
                 assert_eq!(lifted, []);
             }
             Mode::Standard => {
@@ -749,7 +749,7 @@ fn a_long_press_resets_the_area_in_touch_mode_alone() {
     apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
     harness.run();
     sent(&mut harness);
-    let point = |done| PickerCommand::Point {
+    let point = |done| PhotoModeCommand::Point {
         at: [0.5, 0.5],
         done,
         keys: PickKeys::default(),
@@ -789,7 +789,7 @@ const COMMAND: PickKeys = PickKeys {
 #[test]
 fn ctrl_click_is_a_click_on_one_kind_and_a_right_click_resets_an_area() {
     let with_command = |done| match clicked(done) {
-        PickerCommand::Area { from, to, done, .. } => PickerCommand::Area {
+        PhotoModeCommand::Area { from, to, done, .. } => PhotoModeCommand::Area {
             from,
             to,
             done,
@@ -807,7 +807,7 @@ fn ctrl_click_is_a_click_on_one_kind_and_a_right_click_resets_an_area() {
     assert_eq!(
         sent(&mut harness),
         [
-            PickerCommand::Reset,
+            PhotoModeCommand::Reset,
             with_command(false),
             with_command(true)
         ]
@@ -824,7 +824,7 @@ fn ctrl_click_is_a_click_on_one_kind_and_a_right_click_resets_an_area() {
     assert_eq!(
         sent(&mut harness),
         [
-            PickerCommand::Reset,
+            PhotoModeCommand::Reset,
             with_command(false),
             with_command(true)
         ]
@@ -844,7 +844,7 @@ fn ctrl_click_is_a_click_on_one_kind_and_a_right_click_resets_an_area() {
         answer(&mut harness, DEFAULT_AREA);
         sent(&mut harness);
         click(&mut harness, PointerButton::Primary, command);
-        assert_eq!(sent(&mut harness), [PickerCommand::Switch], "{os:?}");
+        assert_eq!(sent(&mut harness), [PhotoModeCommand::Switch], "{os:?}");
         answer(&mut harness, Region::Point([0.5, 0.5]));
         click(&mut harness, PointerButton::Secondary, Modifiers::NONE);
         if os == OperatingSystem::Mac {
@@ -860,13 +860,13 @@ fn alone(
     kind: PickerKind,
     region: Region,
     os: OperatingSystem,
-) -> Harness<'static, Vec<PickerCommand>> {
+) -> Harness<'static, Vec<PhotoModeCommand>> {
     let mut harness = harness()
         .with_size(vec2(760.0, 400.0))
         .with_os(os)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
-            move |ui, sent: &mut Vec<PickerCommand>| {
+            move |ui, sent: &mut Vec<PhotoModeCommand>| {
                 let on = OnPhoto {
                     picker: SPREAD,
                     kind,
@@ -894,7 +894,7 @@ fn alone(
 /// carrying `command`, and Space on its focused node does nothing.
 #[test]
 fn a_point_picker_s_ctrl_click_moves_the_point_and_space_does_nothing() {
-    let point = |done| PickerCommand::Point {
+    let point = |done| PhotoModeCommand::Point {
         at: [0.5, 0.5],
         done,
         keys: COMMAND,
@@ -931,7 +931,7 @@ fn the_keys_move_resize_reset_and_end_it() {
     sent(&mut harness);
     assert!(on_the_photo(&harness).is_focused());
     let (x, y) = (1.0 / 400.0_f32, 1.0 / 300.0_f32);
-    let area = |from, to| PickerCommand::Area {
+    let area = |from, to| PhotoModeCommand::Area {
         from,
         to,
         done: true,
@@ -962,12 +962,12 @@ fn the_keys_move_resize_reset_and_end_it() {
     }
     assert_eq!(
         sent(&mut harness),
-        [PickerCommand::Reset, PickerCommand::Reset]
+        [PhotoModeCommand::Reset, PhotoModeCommand::Reset]
     );
     harness.key_press(Key::Escape);
     harness.run();
     harness.run();
-    assert_eq!(sent(&mut harness), [PickerCommand::Off]);
+    assert_eq!(sent(&mut harness), [PhotoModeCommand::Off]);
     assert!(!shown_on_the_photo(&harness));
     assert!(
         harness
@@ -997,7 +997,7 @@ fn screen_readers_move_the_picker_on_the_photo() {
     }));
     harness.run();
     let (x, y) = (1.0 / 400.0_f32, 1.0 / 300.0_f32);
-    let point = |at| PickerCommand::Point {
+    let point = |at| PhotoModeCommand::Point {
         at,
         done: true,
         keys: PickKeys::default(),
@@ -1127,7 +1127,7 @@ fn a_release_where_the_move_left_it_waits_for_no_reading_of_its_own() {
     let ctx = egui::Context::default();
     let values = values();
     let (mut mirror, mut said) = (Mirror::default(), Said::default());
-    let send = |number, command: PickerCommand, mirror: &mut Mirror, said: &mut Said| {
+    let send = |number, command: PhotoModeCommand, mirror: &mut Mirror, said: &mut Said| {
         Showing::of(&command, TOOLS).sent(number, mirror, said, &values, &ctx);
     };
     send(
@@ -1137,7 +1137,7 @@ fn a_release_where_the_move_left_it_waits_for_no_reading_of_its_own() {
         &mut said,
     );
     mirror.apply(1, Some(reading(SHOW, Region::Point([0.5, 0.5]), 1)));
-    let point = |done| PickerCommand::Point {
+    let point = |done| PhotoModeCommand::Point {
         at: [0.3, 0.3],
         done,
         keys: PickKeys::default(),
@@ -1173,8 +1173,8 @@ fn a_switch_or_a_reset_shows_at_once_and_the_keys_after_it_follow() {
     assert_eq!(
         sent(&mut harness),
         [
-            PickerCommand::Switch,
-            PickerCommand::Area {
+            PhotoModeCommand::Switch,
+            PhotoModeCommand::Area {
                 from: [0.02 + x, 0.02],
                 to: [0.98 + x, 0.98],
                 done: true,
@@ -1185,7 +1185,7 @@ fn a_switch_or_a_reset_shows_at_once_and_the_keys_after_it_follow() {
     // Switched back before any reading: the point it left.
     harness.key_press(Key::Space);
     harness.run();
-    assert_eq!(sent(&mut harness), [PickerCommand::Switch]);
+    assert_eq!(sent(&mut harness), [PhotoModeCommand::Switch]);
     assert_eq!(
         harness.state().mirror.region(),
         Some(Region::Point([0.5, 0.5]))
@@ -1245,7 +1245,7 @@ fn a_press_and_a_move_in_one_frame_take_the_corner_pressed() {
     harness.run();
     assert_eq!(
         sent(&mut harness),
-        [PickerCommand::Area {
+        [PhotoModeCommand::Area {
             from: [0.02, 0.02],
             to: [0.5, 0.5],
             done: false,
@@ -1420,7 +1420,7 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
             TOOLS,
             &settings,
             None,
-            PickerRef::ColourPicker,
+            PhotoModeRef::ColourPicker,
             true,
             POINTER
         ),
@@ -1477,9 +1477,9 @@ fn in_touch_mode_the_viewer_bar_says_a_finger_s_words() {
 fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     use apertrust_tools::processing::exposure::Exposure;
     let tools: &[&dyn ProcessingTool] = &[&Exposure];
-    let exposure = PickerRef::Tool {
+    let exposure = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
     let mut settings = ToolSettings::default();
     let bar = |settings: &ToolSettings, locale| {
@@ -1566,9 +1566,9 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     )
     .unwrap();
     assert_eq!(name, "Exposure · Match an area to IMG_2041 (L 62 %)");
-    let reference = PickerRef::Tool {
+    let reference = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "reference",
+        mode: "reference",
     };
     let (name, _) = bar_words(&words, tools, &settings, None, reference, true, POINTER).unwrap();
     assert_eq!(
@@ -1658,9 +1658,9 @@ fn the_live_region_says_the_last_pick_row_s_words() {
     };
     let reading = PickerReading {
         through: 3,
-        picker: PickerRef::Tool {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "exposure",
+            mode: "exposure",
         },
         region: Region::Area([0.2, 0.2, 0.4, 0.4]),
         tool: Some(ToolReading {
@@ -1691,7 +1691,7 @@ fn zoomed(zoom: f32, region: Region) -> Harness<'static, (Region, PhotoPicked)> 
             move |ui, (region, picked): &mut (Region, PhotoPicked)| {
                 let photo = Rect::from_center_size(PHOTO.center(), PHOTO.size() * zoom);
                 let on = OnPhoto {
-                    picker: PickerRef::ColourPicker,
+                    picker: PhotoModeRef::ColourPicker,
                     kind: PickerKind::PointArea,
                     area: PHOTO,
                     photo,
@@ -1727,7 +1727,7 @@ fn shifted_right(area: [f32; 4]) -> Option<Rect> {
 }
 
 /// Whether A is held, the commands sent and the picker's region.
-type Pointing = (bool, Vec<PickerCommand>, Region);
+type Pointing = (bool, Vec<PhotoModeCommand>, Region);
 
 /// The crosshair over the photo while a picker is on, from either door, the move
 /// pointer over an area's corner; while A is held the pan has the pointer: a drag under
@@ -1741,7 +1741,7 @@ fn the_crosshair_shows_and_a_held_gives_the_pointer_to_the_pan() {
         .build_ui_state(
             |ui, (panning, sent, region): &mut Pointing| {
                 let on = OnPhoto {
-                    picker: PickerRef::ColourPicker,
+                    picker: PhotoModeRef::ColourPicker,
                     kind: PickerKind::PointArea,
                     area: PHOTO,
                     photo: PHOTO,
@@ -1774,7 +1774,7 @@ fn the_crosshair_shows_and_a_held_gives_the_pointer_to_the_pan() {
     harness.run();
     let ended = std::mem::take(&mut harness.state_mut().1);
     assert!(
-        matches!(ended[..], [PickerCommand::Point { done: true, .. }]),
+        matches!(ended[..], [PhotoModeCommand::Point { done: true, .. }]),
         "{ended:?}"
     );
     harness.drop_at(at + vec2(40.0, 0.0));
@@ -2041,7 +2041,7 @@ fn clicked_over(photo: Rect, press: Pos2) -> [f32; 4] {
         .with_size(vec2(760.0, 400.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
-            move |ui, sent: &mut Vec<PickerCommand>| {
+            move |ui, sent: &mut Vec<PhotoModeCommand>| {
                 let on = OnPhoto {
                     picker: BRIGHTNESS,
                     kind: PickerKind::Area,
@@ -2065,7 +2065,7 @@ fn clicked_over(photo: Rect, press: Pos2) -> [f32; 4] {
     drag(&mut harness, press, press);
     match harness.state()[..] {
         [
-            PickerCommand::Area {
+            PhotoModeCommand::Area {
                 from: [left, top],
                 to: [right, bottom],
                 done: false,
@@ -2134,7 +2134,7 @@ fn a_picker_drag_past_the_edge_moves_the_view() {
     let photo = Rect::from_center_size(PHOTO.center(), PHOTO.size() * 4.0);
     let corner = (PHOTO.right_top() - photo.min) / photo.size();
     let last = picked.commands.last();
-    let followed = PickerCommand::Point {
+    let followed = PhotoModeCommand::Point {
         at: [corner.x, corner.y],
         done: false,
         keys: PickKeys::default(),
@@ -2321,23 +2321,23 @@ fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
 #[test]
 fn settings_and_a_tool_pick_complete_a_change_on_the_edit() {
     use crate::pickers::completes_edit;
-    use apertrust_engine::session::PickerCommand;
-    let settings = PickerCommand::Settings {
+    use apertrust_engine::session::PhotoModeCommand;
+    let settings = PhotoModeCommand::Settings {
         tool: "exposure",
         settings: Vec::new(),
     };
-    let exposure = PickerRef::Tool {
+    let exposure = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
-    for active in [None, Some(exposure), Some(PickerRef::ColourPicker)] {
+    for active in [None, Some(exposure), Some(PhotoModeRef::ColourPicker)] {
         assert!(completes_edit(&settings, active), "{active:?}");
     }
-    assert!(completes_edit(&PickerCommand::Reset, Some(exposure)));
+    assert!(completes_edit(&PhotoModeCommand::Reset, Some(exposure)));
     assert!(!completes_edit(
-        &PickerCommand::Reset,
-        Some(PickerRef::ColourPicker)
+        &PhotoModeCommand::Reset,
+        Some(PhotoModeRef::ColourPicker)
     ));
-    assert!(!completes_edit(&PickerCommand::Reset, None));
-    assert!(!completes_edit(&PickerCommand::Off, Some(exposure)));
+    assert!(!completes_edit(&PhotoModeCommand::Reset, None));
+    assert!(!completes_edit(&PhotoModeCommand::Off, Some(exposure)));
 }

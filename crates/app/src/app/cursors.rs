@@ -22,7 +22,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use apertrust_engine::session::{Command, PickKeys, PickerCommand, PickerRef};
+use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeRef, PickKeys};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
 use eframe::egui;
@@ -35,16 +35,16 @@ impl App {
     /// picker turned on, with the focus moved to the photo, or off, and a region moved; the
     /// live region waits for the reading of a command that applies one, and the save
     /// state, for a command that completes a change, for the values its pick reports.
-    pub(crate) fn send_picker(&mut self, command: PickerCommand, ctx: &egui::Context) -> u64 {
+    pub(crate) fn send_picker(&mut self, command: PhotoModeCommand, ctx: &egui::Context) -> u64 {
         // The person's own `Off`, from the picker's button or its keys on the photo, is
         // said by nothing more (decision 104).
-        let off = command == PickerCommand::Off;
+        let off = command == PhotoModeCommand::Off;
         let showing = pickers::Showing::of(&command, self.mirror.tools());
         // A tool's pick is a change on the edit, which the session answers with a
         // write, or the edit reported held where it wrote nothing; the Colour picker's
         // writes nothing.
         let completes = pickers::completes_edit(&command, self.mirror.pickers.active());
-        let number = self.session.send(Command::Picker(command));
+        let number = self.session.send(Command::PhotoMode(command));
         if off {
             self.shell
                 .cursors
@@ -86,11 +86,12 @@ impl App {
         if self.shell.cursors.mode.ends(active) {
             self.picker_off(cursors::Ended::Asked, ctx);
         }
-        if let Some(PickerRef::Tool { tool, picker }) = self.shell.cursors.mode.asked_picker(active)
+        if let Some(PhotoModeRef::Tool { tool, mode: picker }) =
+            self.shell.cursors.mode.asked_picker(active)
         {
             let action = PickerAction::On { area: true };
             let keys = PickKeys::default();
-            let change = Change::Picker {
+            let change = Change::PhotoMode {
                 tool,
                 picker,
                 action,
@@ -115,7 +116,7 @@ impl App {
 
     /// Turns the picker on off, screen readers hearing `why` as it does.
     pub(crate) fn picker_off(&mut self, why: cursors::Ended, ctx: &egui::Context) {
-        let number = self.send_picker(PickerCommand::Off, ctx);
+        let number = self.send_picker(PhotoModeCommand::Off, ctx);
         self.shell.cursors.mode.ending(number, why);
     }
 }

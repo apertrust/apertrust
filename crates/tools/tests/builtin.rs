@@ -338,7 +338,7 @@ fn the_built_in_tools_declare_their_picker_cursors() {
         .flat_map(|definition| {
             definition.tool.cursors.iter().map(|declared| {
                 let cursor = &declared.cursor;
-                (definition.tool.id, cursor.id, declared.picker, cursor.key)
+                (definition.tool.id, cursor.id, declared.mode, cursor.key)
             })
         })
         .collect();

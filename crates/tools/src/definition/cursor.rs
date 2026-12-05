@@ -84,14 +84,14 @@ pub enum Surface {
     Browser,
 }
 
-/// A tool's picker cursor: chosen exactly while `picker` is on; choosing it turns `picker`
+/// A tool's picker cursor: chosen exactly while `mode` is on; choosing it turns `mode`
 /// on, as the picker's button does, and a press on the photo is the picker's.
 #[derive(Debug, Clone, Copy)]
 pub struct ToolCursor {
     /// Its declaration, with no gestures: its picker's kinds decide what a press does.
     pub cursor: CursorDef,
     /// One of the tool's pickers ([`ProcessingDefinition::pickers`]).
-    pub picker: &'static str,
+    pub mode: &'static str,
 }
 
 impl ProcessingDefinition {
@@ -101,7 +101,11 @@ impl ProcessingDefinition {
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
         let mut pickers = BTreeSet::new();
-        for ToolCursor { cursor, picker } in self.tool.cursors {
+        for ToolCursor {
+            cursor,
+            mode: picker,
+        } in self.tool.cursors
+        {
             if !is_id(cursor.id) {
                 return Err(DefinitionError::Id(cursor.id));
             }

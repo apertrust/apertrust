@@ -26,7 +26,7 @@
 //!
 //! This crate opens no folder or file of settings, as the engine opens none (decision 43):
 //! the app opens a store on [`registry::ALL`] with its own settings, and sends the values
-//! with the commands that use them (`PickerCommand::On` and `Settings`).
+//! with the commands that use them (`PhotoModeCommand::On` and `Settings`).
 
 use apertrust_base::settings::Declared;
 

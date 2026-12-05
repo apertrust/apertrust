@@ -833,17 +833,17 @@ fn a_refused_try_again_leaves_nothing_for_quitting_to_wait_for() {
 /// what it still sends.
 #[test]
 fn the_mirror_keeps_the_photo_s_picker() {
-    use apertrust_engine::session::{PickerReading, PickerRef, Region};
+    use apertrust_engine::session::{PhotoModeRef, PickerReading, Region};
 
-    let exposure = PickerRef::Tool {
+    let exposure = PhotoModeRef::Tool {
         tool: "exposure",
-        picker: "exposure",
+        mode: "exposure",
     };
     let reading = |through| Event::Picker {
         through,
         reading: Some(PickerReading {
             through,
-            picker: exposure,
+            mode: exposure,
             region: Region::Area([0.02, 0.02, 0.98, 0.98]),
             tool: None,
             frame: None,

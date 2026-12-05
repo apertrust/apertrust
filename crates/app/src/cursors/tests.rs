@@ -268,17 +268,17 @@ fn a_picker_cursor_says_why_it_cannot_act() {
     }
 }
 
-const SPOT_PICKER: PickerRef = PickerRef::Tool {
+const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "temperature",
-    picker: "spot",
+    mode: "spot",
 };
-const EXPOSURE_PICKER: PickerRef = PickerRef::Tool {
+const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
-    picker: "exposure",
+    mode: "exposure",
 };
-const REFERENCE_PICKER: PickerRef = PickerRef::Tool {
+const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
-    picker: "reference",
+    mode: "reference",
 };
 
 fn spot() -> Cursor {
@@ -336,9 +336,9 @@ fn the_mode_follows_the_picker_on() {
     assert_eq!(mode.chosen(), exposure);
     mode.follow(Some(REFERENCE_PICKER), Some(1), None);
     assert_eq!(mode.chosen().id, "reference");
-    let agx = PickerRef::Tool {
+    let agx = PhotoModeRef::Tool {
         tool: "agx",
-        picker: "white",
+        mode: "white",
     };
     mode.follow(Some(agx), Some(1), None);
     assert_eq!(mode.chosen(), Cursor::SELECT);
@@ -350,9 +350,9 @@ fn the_mode_follows_the_picker_on() {
     mode.follow(None, Some(1), None);
     assert_eq!(mode.chosen(), Cursor::PAN);
     // The Colour picker's stays on as built.
-    mode.follow(Some(PickerRef::ColourPicker), Some(1), None);
+    mode.follow(Some(PhotoModeRef::ColourPicker), Some(1), None);
     mode.choose(Cursor::SELECT);
-    assert!(!mode.ends(Some(PickerRef::ColourPicker)));
+    assert!(!mode.ends(Some(PhotoModeRef::ColourPicker)));
     assert!(!mode.picking());
 }
 
@@ -383,9 +383,9 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     );
     // A picker with no cursor: its tool's title and its own name.
     let agx = Turned {
-        on: Some(PickerRef::Tool {
+        on: Some(PhotoModeRef::Tool {
             tool: "agx",
-            picker: "white",
+            mode: "white",
         }),
         off: None,
     };
@@ -640,7 +640,7 @@ fn what_ends_a_picker_is_named() {
         None
     );
     assert_eq!(
-        ended_by(&change("exposure"), Some(PickerRef::ColourPicker), open),
+        ended_by(&change("exposure"), Some(PhotoModeRef::ColourPicker), open),
         None
     );
     assert_eq!(ended_by(&change("exposure"), None, open), None);

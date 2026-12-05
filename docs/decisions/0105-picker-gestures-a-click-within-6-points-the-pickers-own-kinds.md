@@ -38,7 +38,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
      - a press on a corner of the area shown resizes it.
 3. **The click's area keeps a fixed size on screen.** It is the area's size at Fit, at every zoom: its half side is 2 % of the photo's width at Fit, in points, and it is as tall on screen.
    - The app works it out from the view and sends it as `Area`.
-   - The session's `Region::pressed`, and with it `PickerCommand::Once`, keeps darktable's 2 % of the photo, so scripts pick as before.
+   - The session's `Region::pressed`, and with it `PhotoModeCommand::Once`, keeps darktable's 2 % of the photo, so scripts pick as before.
    - At Fit the two are the same area.
 4. **No switch on the photo.**
    - Ctrl-click (Cmd-click on the Mac) is a plain click carrying `PickKeys::command`, for every picker. Colour balance RGB's hue picker and RGB curve's create curve read that key.

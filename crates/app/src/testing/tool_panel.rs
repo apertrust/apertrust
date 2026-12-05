@@ -26,7 +26,7 @@ use crate::tool_panel::picker_rows::{PICKING, Pickers};
 use crate::tool_panel::processing::section;
 use crate::tool_panel::{Change, GROUP_OPEN, Panels};
 use apertrust_engine::session::{
-    ActionState, ControlState, ControlValue, CoordinateState, Mark, PickerRef, PresetState,
+    ActionState, ControlState, ControlValue, CoordinateState, Mark, PhotoModeRef, PresetState,
     ToolState, WarningState,
 };
 use apertrust_plugin::ImageContext;
@@ -254,7 +254,7 @@ pub(crate) struct Panel {
     pub(crate) groups: BTreeMap<&'static str, bool>,
     pub(crate) changes: Vec<Change>,
     /// The picker on, and why the pickers cannot be pressed.
-    pub(crate) on: Option<PickerRef>,
+    pub(crate) on: Option<PhotoModeRef>,
     pub(crate) why: Option<&'static str>,
     /// ⋯'s entries, as the shell gives them; none by default.
     pub(crate) options: Vec<popup::Entry>,
@@ -421,7 +421,7 @@ pub(crate) const THEMES: [(Builtin, &str); 2] =
 /// AgX as a section draws it, its pickers drawn, on its Settings tab, the picker `on`
 /// on.
 pub(crate) struct Toned {
-    pub(crate) on: Option<PickerRef>,
+    pub(crate) on: Option<PhotoModeRef>,
     pub(crate) changes: Vec<Change>,
     /// AgX's values as the panel shows them.
     pub(crate) state: ToolState,
@@ -481,9 +481,9 @@ pub(crate) fn exposure_reading() -> apertrust_engine::session::PickerReading {
     };
     apertrust_engine::session::PickerReading {
         through: 3,
-        picker: PickerRef::Tool {
+        mode: PhotoModeRef::Tool {
             tool: "exposure",
-            picker: "exposure",
+            mode: "exposure",
         },
         region: apertrust_engine::session::Region::Area([0.2, 0.2, 0.4, 0.4]),
         tool: Some(apertrust_engine::session::ToolReading {
