@@ -175,6 +175,11 @@ impl App {
                 selection::open_for_menu(i, &order, alone, &mut self.mirror, send);
             }
         }
+        // A slide in Select mode is sent as the finger lifts, one change of the selection.
+        if !ui.input(|input| input.pointer.primary_down()) {
+            let session = &self.session;
+            selection::slide_ended(&mut self.mirror, &mut |command| session.send(command));
+        }
         let id = ui.make_persistent_id("thumbnail menu");
         let chosen = self.thumbnail_menu(ui.ctx(), id, menu);
         let id = ui.make_persistent_id("browser menu");

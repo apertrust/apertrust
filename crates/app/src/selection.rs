@@ -30,7 +30,8 @@
 //!   the active photo and opening none; with the active photo alone selected too.
 //! - **In Select mode,** Touch mode's (decision 94), a tap is Ctrl-click's toggle, and a
 //!   slide across the thumbnails adds the run from the one it began on to the one under
-//!   the finger, each photo of it not yet selected.
+//!   the finger, each photo of it not yet selected: shown at once, sent as the finger
+//!   lifts as one change of the selection ([`slide_ended`]).
 //!
 //! Each command is shown at once in the mirror's selection, by the session's rules, until
 //! the session tells one that includes it ([`Mirror::selecting`]), so a gesture before that
@@ -85,7 +86,7 @@ pub(crate) fn browse(
         BrowserAction::Slide { from, to } => {
             if !alone {
                 let run = order.iter().take(from.max(to) + 1).skip(from.min(to));
-                slide(run, mirror, send);
+                mirror.sliding(run);
             }
             return;
         }
@@ -134,18 +135,17 @@ pub(crate) fn browse(
     }
 }
 
-/// A slide in Select mode across `run`, the photos it has crossed: each not yet selected
-/// added, the active photo staying as it is.
-fn slide<'a>(
-    run: impl Iterator<Item = &'a PathBuf>,
-    mirror: &mut Mirror,
-    send: &mut SendCommand<'_>,
-) {
-    for path in run {
-        if !mirror.is_selected(path) {
-            select(SelectionCommand::Add(path.clone()), mirror, send);
-        }
+/// A slide in Select mode ends, the finger lifted: the photos it added ([`Mirror::sliding`])
+/// are sent as one change of the selection, a `Set` of the photos shown selected, the
+/// active photo among them, so Select › Previous Selection puts back the selection from
+/// before the slide; one that added none sends nothing.
+pub(crate) fn slide_ended(mirror: &mut Mirror, send: &mut SendCommand<'_>) {
+    if !mirror.slide_under_way() {
+        return;
     }
+    let photos = in_order(mirror);
+    mirror.slid();
+    select(SelectionCommand::Set(photos), mirror, send);
 }
 
 /// A click on the Browser's empty space: selects nothing, closing the active photo as
@@ -523,6 +523,12 @@ pub(crate) fn batched(mirror: &Mirror) -> Vec<PathBuf> {
     if mirror.selection_pending() || mirror.selected_count() < 2 {
         return Vec::new();
     }
+    in_order(mirror)
+}
+
+/// The photos shown selected, in the Browser's order, the active photo first where the
+/// listing lacks it; none with no collection.
+fn in_order(mirror: &Mirror) -> Vec<PathBuf> {
     let Some(collection) = collection(mirror) else {
         return Vec::new();
     };

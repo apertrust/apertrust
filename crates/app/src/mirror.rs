@@ -234,8 +234,8 @@ pub struct Mirror {
     /// The selection and the active photo, the session's (decision 37), as it last told
     /// them, the latest by its `through`: empty before it tells any.
     pub selection: Selection,
-    /// The selection shown: `selection`'s photos with the commands sent since laid over
-    /// them, and a Previous Selection under way.
+    /// The selection shown: `selection`'s photos with the commands sent since and a slide
+    /// under way laid over them, and a Previous Selection under way.
     selected: Selected,
     /// The session's view and its placement (decision 99), shared by every client of the
     /// session, as it last told them, the latest by its `through`: none before it tells any.
