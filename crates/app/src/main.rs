@@ -89,6 +89,7 @@ mod mirror;
 mod opening;
 mod parts;
 mod paths;
+mod photo_modes;
 mod pickers;
 mod platform;
 mod popups;
@@ -1904,7 +1905,7 @@ impl eframe::App for App {
         // A picker whose tool another's opening closed this frame turns off, as its own
         // close turns it off.
         if let Some(why) = self.shell.closed_picker(self.mirror.pickers.active()) {
-            self.picker_off(why, &ctx);
+            self.photo_mode_off(why, &ctx);
         }
         // The scopes count what the section now shows: its tab, whether it is open, the
         // graph.
@@ -1930,12 +1931,13 @@ impl eframe::App for App {
     /// choices, untested as the tests have no native menus, and the fourth's before the
     /// dialogs' outputs; steps no rule orders may move:
     ///
-    /// 1. The picker on is followed before the drain and again after it, so one the engine
-    ///    refuses before its first reading is seen to turn on and off (decision 104).
+    /// 1. The photo mode on is followed before the drain and again after it, so a picker
+    ///    the engine refuses before its first reading is seen to turn on and off
+    ///    (decision 104).
     /// 2. The jobs a task window started are noted before the drain, so a job's `Added`
     ///    never comes before its note (decision 113).
-    /// 3. The drain comes before every step that reads the mirror, but the picker's first
-    ///    follow (rule 1), and before `ui`.
+    /// 3. The drain comes before every step that reads the mirror, but the photo mode's
+    ///    first follow (rule 1), and before `ui`.
     /// 4. An alert answered comes before the close is held, the dialogs' outputs and the
     ///    menus' choices: its answer may release what it held.
     /// 5. A close asked of the window sends the Metadata tool's drafts before the close is
@@ -1951,18 +1953,18 @@ impl eframe::App for App {
         self.start_marker.frame(ctx);
         self.follow_pinch(ctx, frame);
         self.take_opened(ctx, frame);
-        // Rule 1: the picker on followed before the drain, and again after it, so one the
-        // engine refuses before its first reading is seen to turn on and off, and its
-        // turn-off, the text the frame then draws, is said (decision 104).
-        self.shell.follow_picker(&self.mirror, &translator(ctx));
+        // Rule 1: the photo mode on followed before the drain, and again after it, so a
+        // picker the engine refuses before its first reading is seen to turn on and off,
+        // and its turn-off, the text the frame then draws, is said (decision 104).
+        self.shell.follow_photo_mode(&self.mirror, &translator(ctx));
         // Rule 2: the jobs a task window started noted before the drain.
         self.note_started_jobs();
         // Rule 3: what the engine reported first, so the actions and the frame see it.
         self.drain(ctx);
         self.let_go_left(ctx);
-        // The picker on as the cursors' well follows it, observed before any frame, the
+        // The photo mode on as the cursors' well follows it, observed before any frame, the
         // start window's after File › Close included (decision 104).
-        self.shell.follow_picker(&self.mirror, &translator(ctx));
+        self.shell.follow_photo_mode(&self.mirror, &translator(ctx));
         self.look_again(ctx);
         // Rule 4: an alert answered before anything else it may have held.
         self.answer_alert(ctx);

@@ -18,7 +18,7 @@ use super::*;
 
 /// The built-in registry: Select, Pan, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance RGB's four hue pickers', in
-/// its page's order.
+/// its page's order, then Geometry with Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
@@ -46,6 +46,7 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("colorbalancergb", "midtones_hue"),
                 ]
             ),
+            (CursorGroup::Geometry, vec![tool("ashift", "straighten")]),
         ]
     );
 }
@@ -146,13 +147,13 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
         "chosen as its picker turns on"
     );
     assert!(!mode.ends(None));
-    assert_eq!(mode.asked_picker(None), Some(SPOT_PICKER));
-    assert_eq!(mode.asked_picker(None), None, "asked once");
+    assert_eq!(mode.asked_mode(None), Some(SPOT_PICKER));
+    assert_eq!(mode.asked_mode(None), None, "asked once");
     mode.follow(Some(SPOT_PICKER), Some(1), None);
     assert_eq!(mode.chosen(), spot());
     // Chosen again while its picker is on: left on.
     mode.choose(spot());
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), None);
     assert!(!mode.ends(Some(SPOT_PICKER)));
     // Another picker's cursor, from White balance's: that picker, its own `On` turning
     // White balance's off in the session, so nothing ends it first.
@@ -162,11 +163,11 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
     };
     mode.choose(exposure);
     assert!(!mode.ends(Some(SPOT_PICKER)));
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
     // Pan after it in the same frame: Pan, ending the picker, and no picker turned on.
     mode.choose(exposure);
     mode.choose(Cursor::PAN);
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), None);
     assert!(mode.ends(Some(SPOT_PICKER)));
 }
 
@@ -276,6 +277,10 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
     mode: "exposure",
 };
+const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "ashift",
+    mode: "straighten",
+};
 const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
     mode: "reference",
@@ -307,7 +312,7 @@ fn the_mode_follows_the_picker_on() {
     );
     assert_eq!(mode.chosen(), spot());
     assert_eq!(mode.active(CursorGroup::Pick), Some(spot()));
-    assert!(mode.picking());
+    assert!(mode.in_photo_mode());
     assert_eq!(
         mode.follow(Some(SPOT_PICKER), Some(1), None),
         None,
@@ -321,11 +326,11 @@ fn the_mode_follows_the_picker_on() {
     mode.ending(9, Ended::Asked);
     let turned = mode.follow(None, Some(1), Some(9)).unwrap();
     assert_eq!(
-        turned.off.map(|(f, why)| (f.picker, why)),
+        turned.off.map(|(f, why)| (f.mode, why)),
         Some((SPOT_PICKER, Some(Ended::Asked)))
     );
     assert_eq!(mode.chosen(), Cursor::SELECT);
-    assert!(!mode.picking());
+    assert!(!mode.in_photo_mode());
     // Another picker's cursor, then one with none: Select.
     mode.follow(Some(SPOT_PICKER), Some(1), None);
     mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
@@ -353,7 +358,7 @@ fn the_mode_follows_the_picker_on() {
     mode.follow(Some(PhotoModeRef::ColourPicker), Some(1), None);
     mode.choose(Cursor::SELECT);
     assert!(!mode.ends(Some(PhotoModeRef::ColourPicker)));
-    assert!(!mode.picking());
+    assert!(!mode.in_photo_mode());
 }
 
 /// What screen readers hear as a picker turns on and off: its name and on; off with
@@ -395,7 +400,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         on: None,
         off: Some((
             Following {
-                picker: SPOT_PICKER,
+                mode: SPOT_PICKER,
                 cursor: Some(spot()),
                 open: Some(1),
             },
@@ -466,6 +471,56 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         turned_words(&words, tools, &both(Some(Ended::Asked)), Some(1), &values),
         "Exposure picker on"
     );
+}
+
+/// Straighten, an Adjust photo mode, said as it turns on, replacing a picker in one
+/// announcement, and as a script's `Off` ends it: never with a picker's reasons, another
+/// photo, the photo closed or its tool turned off, which leave it on (decision 124).
+#[test]
+fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let tools = apertrust_tools::TOOLS;
+    let mut values = crate::testing::mirror::mirror().values;
+    let on = Turned {
+        on: Some(STRAIGHTEN),
+        off: None,
+    };
+    let said = turned_words(&words, tools, &on, Some(1), &values);
+    assert_eq!(said, "Straighten on");
+    let picker = Following {
+        mode: SPOT_PICKER,
+        cursor: Some(spot()),
+        open: Some(1),
+    };
+    let replacing = Turned {
+        on: Some(STRAIGHTEN),
+        off: Some((picker, None)),
+    };
+    assert_eq!(
+        turned_words(&words, tools, &replacing, Some(1), &values),
+        "White balance picker off. Straighten on"
+    );
+    let off = Turned {
+        on: None,
+        off: Some((
+            Following {
+                mode: STRAIGHTEN,
+                cursor: Some(Cursor {
+                    owner: Owner::Tool("ashift"),
+                    id: "straighten",
+                }),
+                open: Some(1),
+            },
+            None,
+        )),
+    };
+    for state in &mut values.tools {
+        state.enabled &= state.tool != "ashift";
+    }
+    for open in [Some(1), Some(2), None] {
+        let said = turned_words(&words, tools, &off, open, &values);
+        assert_eq!(said, "Straighten off", "{open:?}");
+    }
 }
 
 /// A reason noted for a command that left the picker on, as a change to a keep-active
@@ -574,7 +629,7 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
         on: None,
         off: Some((
             Following {
-                picker: EXPOSURE_PICKER,
+                mode: EXPOSURE_PICKER,
                 cursor: cursor_of(EXPOSURE_PICKER),
                 open: Some(1),
             },

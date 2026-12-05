@@ -47,7 +47,11 @@ pub struct CursorDef {
 pub enum CursorGroup {
     Select,
     Pan,
+    /// The pickers' cursors.
     Pick,
+    /// The Adjust photo modes' cursors (decision 124), Rotate and perspective's Straighten
+    /// first.
+    Geometry,
     Mask,
     Retouch,
     Annotate,
@@ -93,14 +97,14 @@ pub struct ToolCursor {
     /// picker's kinds.
     pub cursor: CursorDef,
     /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker,
-    /// or an Adjust photo mode, whose group comes with Straighten's cursor (#524).
+    /// its cursor in Pick, or an Adjust photo mode, its cursor in Geometry.
     pub mode: &'static str,
 }
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
     /// id of its own, turns on one of the tool's photo modes, each with one cursor at most,
-    /// a picker's in Pick and an Adjust photo mode's elsewhere, declares no gestures, acts
+    /// a picker's in Pick and an Adjust photo mode's in Geometry, declares no gestures, acts
     /// on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
@@ -118,8 +122,11 @@ impl ProcessingDefinition {
             if !modes.insert(*mode) {
                 return Err(DefinitionError::CursorsOfPicker(mode));
             }
-            let picks = matches!(declared, PhotoModeDef::Pick(_));
-            if (cursor.group == CursorGroup::Pick) != picks {
+            let group = match declared {
+                PhotoModeDef::Pick(_) => CursorGroup::Pick,
+                PhotoModeDef::Adjust(_) => CursorGroup::Geometry,
+            };
+            if cursor.group != group {
                 return Err(DefinitionError::CursorGroup(cursor.id));
             }
             if !cursor.gestures.is_empty() {

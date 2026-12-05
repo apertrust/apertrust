@@ -2821,12 +2821,16 @@ fn rotate_and_perspective_in_the_pseudo_locale() {
 
 /// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
 /// Structure line, then Manual perspective, closed at first, its lens model's rows only
-/// for the specific model. Straighten and the Structure line's Vertical, Horizontal,
-/// Rectangle and Auto are drawn disabled, each saying why, and a press on one sends
-/// nothing.
+/// for the specific model. The Structure line's Vertical, Horizontal, Rectangle and Auto
+/// are drawn disabled, each saying why, and a press on one sends nothing; Straighten's
+/// button, at Rotation's end, is built (decision 124): it turns Straighten on, lit while
+/// that is on, pressed again turning it off, and disabled while the photo takes no
+/// gestures, saying why.
 #[test]
-fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
+fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled() {
+    use apertrust_engine::session::PickKeys;
     use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    use apertrust_ui::components::PickerAction;
     let mut harness = panel(&RotateAndPerspective, perspective(false));
     harness.set_size(egui::vec2(400.0, 420.0));
     harness.run();
@@ -2843,7 +2847,7 @@ fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
             .query_by_role_and_label(Role::Slider, "Lens shift (vertical)")
             .is_none()
     );
-    for name in ["Straighten", "Vertical", "Horizontal", "Rectangle", "Auto"] {
+    for name in ["Vertical", "Horizontal", "Rectangle", "Auto"] {
         let item = harness.get_by_role_and_label(Role::Button, name);
         assert!(item.accesskit_node().is_disabled(), "{name}");
         let says = item.accesskit_node().description().unwrap_or_default();
@@ -2859,6 +2863,47 @@ fn rotate_and_perspective_draws_its_cursors_and_auto_disabled() {
         "{:?}",
         harness.state().changes
     );
+    // Straighten: on, then, lit while on, off.
+    let straighten = PhotoModeRef::Tool {
+        tool: "ashift",
+        mode: "straighten",
+    };
+    let lit = |harness: &Harness<'_, _>| {
+        let button = harness.get_by_role_and_label(Role::Button, "Straighten");
+        let node = button.accesskit_node();
+        assert!(!node.is_disabled());
+        node.toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    let pressed = |harness: &mut Harness<'_, Panel>| {
+        harness.state_mut().changes.clear();
+        harness
+            .get_by_role_and_label(Role::Button, "Straighten")
+            .click();
+        harness.run();
+        harness.state().changes.clone()
+    };
+    let change = |action| Change::PhotoMode {
+        tool: "ashift",
+        picker: "straighten",
+        action,
+        keys: PickKeys::default(),
+    };
+    assert!(!lit(&harness));
+    let on = change(PickerAction::On { area: false });
+    assert_eq!(pressed(&mut harness), [on]);
+    harness.state_mut().on = Some(straighten);
+    harness.run();
+    assert!(lit(&harness));
+    assert_eq!(pressed(&mut harness), [change(PickerAction::Off)]);
+    harness.state_mut().on = None;
+    harness.state_mut().why = Some("Opening a…");
+    harness.run();
+    let button = harness.get_by_role_and_label(Role::Button, "Straighten");
+    assert!(button.accesskit_node().is_disabled());
+    let says = button.accesskit_node().description().unwrap_or_default();
+    assert_eq!(says, "Opening a…");
+    harness.state_mut().why = None;
+    harness.state_mut().changes.clear();
     // Opened on the specific model, the group shows every row in order.
     harness
         .get_by_role_and_label(Role::Button, "Manual perspective")

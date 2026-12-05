@@ -1685,6 +1685,7 @@ picker-turned-on = { $picker }: увімкнено
 picker-turned-off = { $picker }: вимкнено
 picker-turned-off-why = { $picker }: вимкнено, { $why }
 picker-turned-replaced = { $before }: вимкнено, увімкнено іншу піпетку. { $picker }: увімкнено
+photo-mode-turned-replaced = { $before }: вимкнено. { $picker }: увімкнено
 picker-off-photo = інше фото
 picker-off-closed = фото закрито
 picker-off-control = змінено { $control }
@@ -1714,6 +1715,7 @@ cursor-pan-how = Перетягніть, щоб зсунути збільшен�
 cursor-group-select = Вибір
 cursor-group-pan = Зсув
 cursor-group-pick = Піпетки
+cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор
 
 ## Плашки піпетки (docs/pickers.md, Declaring pickers).

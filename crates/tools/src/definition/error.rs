@@ -261,7 +261,9 @@ pub enum DefinitionError {
     CursorPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two cursors turn on the photo mode {0}; a photo mode has one cursor at most")]
     CursorsOfPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the cursor {0} is in another group than its photo mode's: Pick for a picker's alone")]
+    #[error(
+        "the cursor {0} is in another group than its photo mode's: Pick for a picker's, Geometry for an Adjust photo mode's"
+    )]
     CursorGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} declares gestures, which its photo mode decides")]
     CursorGestures(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
@@ -312,7 +314,7 @@ pub enum DefinitionError {
     )]
     Followed(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the end item {0} chooses a cursor or computes a result, which nothing runs yet: it must be unported"
+        "the end item {0} turns on no Adjust photo mode of the tool, or computes a result nothing runs yet: it must be unported"
     )]
     EndNotBuilt(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
 }

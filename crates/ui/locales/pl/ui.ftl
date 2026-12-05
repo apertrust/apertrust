@@ -1688,6 +1688,7 @@ picker-turned-on = { $picker }: włączony
 picker-turned-off = { $picker }: wyłączony
 picker-turned-off-why = { $picker }: wyłączony, { $why }
 picker-turned-replaced = { $before }: wyłączony, włączono inny próbnik. { $picker }: włączony
+photo-mode-turned-replaced = { $before }: wyłączony. { $picker }: włączony
 picker-off-photo = inne zdjęcie
 picker-off-closed = zdjęcie zamknięte
 picker-off-control = zmieniono { $control }
@@ -1717,6 +1718,7 @@ cursor-pan-how = Przeciągnij, aby przesunąć powiększone zdjęcie, także nad
 cursor-group-select = Zaznaczanie
 cursor-group-pan = Przesuwanie
 cursor-group-pick = Próbniki
+cursor-group-geometry = Geometria
 cursor-well-no-photo = Otwórz zdjęcie, aby wybrać kursor
 
 ## Próbki pipety (docs/pickers.md, Declaring pickers).

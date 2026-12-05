@@ -53,9 +53,11 @@ pub const PICKING: &[&str] = &[
 pub struct Pickers<'a> {
     /// The tools whose pickers are drawn ([`PICKING`]).
     pub drawn: &'a [&'a str],
-    /// The picker on, as the app shows it.
+    /// The photo mode on, of any kind, as the app shows it: a picker's button, and an
+    /// Adjust photo mode's (`End::Mode`), lit while theirs is.
     pub on: Option<PhotoModeRef>,
-    /// Whether they can be pressed: the photo live and not open for viewing only.
+    /// Whether they can be pressed, an Adjust photo mode's button too: the photo live and
+    /// not open for viewing only.
     pub enabled: bool,
     /// Why not, where there is a reason to tell: the photo opening, or open for viewing
     /// only.

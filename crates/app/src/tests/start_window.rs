@@ -242,13 +242,16 @@ fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
         mode: "spot",
     };
     mirror.pickers.asked(5, Some((picker, true)));
-    shell.follow_picker(&mirror, &words);
+    let kind = apertrust_engine::session::PhotoModeKind::Pick;
+    let on = crate::photo_modes::On { mode: picker, kind };
+    mirror.photo_modes.asked(5, Some(on));
+    shell.follow_photo_mode(&mirror, &words);
     assert_eq!(shell.cursors.mode.chosen(), SPOT);
     mirror.apply(Event::Failed(SessionError::Refused {
         command: 5,
         error: Box::new(SessionError::NotLive),
     }));
-    shell.follow_picker(&mirror, &words);
+    shell.follow_photo_mode(&mirror, &words);
     assert_eq!(shell.cursors.mode.chosen(), cursors::Cursor::SELECT);
     assert_eq!(shell.cursors.mode.turned(), "White balance picker off");
 }

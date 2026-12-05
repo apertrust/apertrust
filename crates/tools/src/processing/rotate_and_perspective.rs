@@ -37,10 +37,11 @@
 //!
 //! The lens shifts' labels swap while the photo is turned a quarter after the tool, as
 //! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
-//! tool's state (`ToolState::turned`). Straighten and the Structure line's Vertical,
-//! Horizontal, Rectangle and Auto are drawn disabled until their cursors and Auto are
-//! built; Straighten's gestures and marks, which the session applies and sends, are in
-//! `straighten.rs`.
+//! tool's state (`ToolState::turned`). Straighten, an Adjust photo mode (decision 124),
+//! is turned on and off by its button at Rotation's end and its cursor in the well's
+//! Geometry group; its gestures and marks, which the session applies and sends, are in
+//! `straighten.rs`. The Structure line's Vertical, Horizontal, Rectangle and Auto are
+//! drawn disabled until their photo modes and Auto are built.
 
 use apertrust_color::perspective::{
     DEFAULT_F_LENGTH, Fit, MODES, Margins, Params, crop, photo_lens,
@@ -49,9 +50,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Curve, End, Face,
-    Followed, Gesture, Group, GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider,
-    Tab, ToolDefinition, Unit,
+    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup,
+    Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
+    ProcessingDefinition, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
 use crate::on_photo::{Mark, OperationGesture, Stage};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
@@ -173,7 +174,7 @@ static MANUAL_PERSPECTIVE: [Row; 5] = [
     },
 ];
 
-/// A cursor's button, drawn disabled until its cursor is built.
+/// A photo mode's button, drawn disabled until its photo mode is built.
 const fn mode(id: &'static str, icon: ButtonIcon) -> End {
     End::Mode(ModeEnd {
         id,
@@ -183,10 +184,15 @@ const fn mode(id: &'static str, icon: ButtonIcon) -> End {
 }
 
 static ROWS: [Row; 4] = [
+    // Straighten's button, darktable's horizon quad, turning its photo mode on and off.
     Row::Slider(
         Slider::new("rotation")
             .soft(-10.0, 10.0)
-            .end(mode(STRAIGHTEN, ButtonIcon::Straighten)),
+            .end(End::Mode(ModeEnd {
+                id: STRAIGHTEN,
+                icon: ButtonIcon::Straighten,
+                unported: false,
+            })),
     ),
     Row::Choice {
         control: "cropmode",
@@ -214,14 +220,33 @@ static ROWS: [Row; 4] = [
     }),
 ];
 
+/// Straighten's cursor (decisions 104 and 124): its photo mode's second door, the first of
+/// the well's Geometry group, with no key, as darktable's horizon quad has none.
+const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: STRAIGHTEN,
+        group: CursorGroup::Geometry,
+        icon: "straighten",
+        key: None,
+        order: 100,
+        gestures: &[],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
+    mode: STRAIGHTEN,
+};
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition::processing(
-        ASHIFT,
-        &[Tab {
-            id: None,
-            rows: &ROWS,
-        }],
-    ),
+    tool: ToolDefinition {
+        cursors: &[STRAIGHTEN_CURSOR],
+        ..ToolDefinition::processing(
+            ASHIFT,
+            &[Tab {
+                id: None,
+                rows: &ROWS,
+            }],
+        )
+    },
     version: 1,
     layers: false,
     auto: false,

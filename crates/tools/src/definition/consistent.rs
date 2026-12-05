@@ -215,9 +215,10 @@ impl ProcessingDefinition {
                     return Err(DefinitionError::DuplicateWarning(id));
                 }
             }
-            // A mode chooses a cursor of the tool's, its id the tool's modes' and cursors'
-            // once, and a compute is an action, its id the actions' once; until their
-            // cursors and computes are built, each is drawn disabled (decision 107).
+            // A mode turns on one of the tool's Adjust photo modes (decision 124), its id the
+            // tool's modes' once and no cursor's but that photo mode's own, and a compute is
+            // an action, its id the actions' once; until their photo modes and computes are
+            // built, each is drawn disabled (decision 107).
             for end in row.end() {
                 let (id, unported, set) = match end {
                     End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes),
@@ -227,11 +228,13 @@ impl ProcessingDefinition {
                 if !is_id(id) {
                     return Err(DefinitionError::Id(id));
                 }
-                let cursor = self.tool.cursors.iter().any(|c| c.cursor.id == *id);
+                let cursor =
+                    (self.tool.cursors.iter()).any(|c| c.cursor.id == *id && c.mode != *id);
                 if !set.insert(*id) || cursor || self.control(id).is_some() {
                     return Err(DefinitionError::DuplicateAction(id));
                 }
-                if !unported {
+                let built = matches!(end, End::Mode(_)) && self.adjust_mode(id).is_some();
+                if !unported && !built {
                     return Err(DefinitionError::EndNotBuilt(id));
                 }
             }

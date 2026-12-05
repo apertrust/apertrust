@@ -32,7 +32,7 @@ use eframe::egui;
 use crate::mirror::PhotoState;
 use crate::mirror::pending::Pending;
 use crate::tool_panel::Change;
-use crate::{App, cursors, pickers, tool_panel};
+use crate::{App, cursors, photo_modes, pickers, tool_panel};
 
 impl App {
     /// Sends a tool control's new value and shows it at once, kept, until the engine
@@ -108,7 +108,7 @@ impl App {
                 .is_some_and(|declared| self.shell.section_open(declared))
         };
         if let Some(why) = cursors::ended_by(&change, self.mirror.pickers.active(), open) {
-            self.picker_off(why, ctx);
+            self.photo_mode_off(why, ctx);
         }
         match change {
             change @ (Change::Set { .. }
@@ -189,10 +189,18 @@ impl App {
                 action,
                 keys,
             } => {
-                let settings = self.shell.tool_settings.of(tool);
-                let picker = PhotoModeRef::Tool { tool, mode: picker };
-                let command = pickers::pressed(picker, action, keys, settings);
-                self.send_picker(command, ctx);
+                let mode = PhotoModeRef::Tool { tool, mode: picker };
+                // An Adjust photo mode's `On` carries nothing of a picker's (decision 124);
+                // its `Off` is any photo mode's.
+                if matches!(action, PickerAction::On { .. })
+                    && photo_modes::adjusts(self.mirror.tools(), mode)
+                {
+                    self.send_adjust(mode);
+                } else {
+                    let settings = self.shell.tool_settings.of(tool);
+                    let command = pickers::pressed(mode, action, keys, settings);
+                    self.send_picker(command, ctx);
+                }
             }
             // A utility's is routed to it as its section is drawn (`utility::route_settings`),
             // never to the tools' settings: one here is a bug, dropped.

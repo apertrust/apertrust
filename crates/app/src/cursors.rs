@@ -18,17 +18,18 @@
 //! press on the photo does, one chosen at a time.
 //!
 //! - **The registry** ([`registry`]), made once as the app starts: the app's own cursors,
-//!   Select and Pan ([`AppCursors`], a [`CursorOwner`]), and every tool's picker cursor
-//!   (`ToolDefinition::cursors`), in the well's groups and their order, with each group's
-//!   settings.
+//!   Select and Pan ([`AppCursors`], a [`CursorOwner`]), and every tool's photo mode's
+//!   cursor (`ToolDefinition::cursors`), a picker's or an Adjust photo mode's, in the
+//!   well's groups and their order, with each group's settings.
 //! - **The mode** ([`Mode`]): the cursor chosen, Select at every start and never saved;
 //!   each group's active cursor, the one its face shows, kept for the run; A held, which
-//!   borrows Pan while it is down. A picker cursor is its picker's second door: choosing
-//!   it asks for its picker on ([`Mode::asked_picker`]), which the app sends as the picker
-//!   button's `On` does. The mode follows the picker on ([`Mode::follow`]): a picker with a
-//!   cursor, whichever door turned it on, chooses that cursor, and its turning off chooses
-//!   Select, or keeps the cursor the person chose; screen readers hear it turn on and off,
-//!   with the reason where the person did not ask ([`turned_words`]).
+//!   borrows Pan while it is down. A photo mode's cursor is its photo mode's second door
+//!   (decision 124): choosing it asks for its photo mode on ([`Mode::asked_mode`]), which
+//!   the app sends as the photo mode's button's `On` does. The mode follows the photo mode
+//!   on, as the `PhotoMode` fact shows it ([`Mode::follow`]): one with a cursor, whichever
+//!   door turned it on, chooses that cursor, and its turning off chooses Select, or keeps
+//!   the cursor the person chose; screen readers hear it turn on and off, with the reason
+//!   where the person did not ask ([`turned_words`]).
 //! - **The well's words** ([`Well`]): each group's cursors with their names, keys, what
 //!   they do and why one cannot act now, which the Toolbar draws as `CursorWell`.
 //!
@@ -48,8 +49,8 @@ use apertrust_ui::{Icon, Translator};
 use eframe::egui::{self, Pos2};
 
 use crate::actions::Keymap;
-use crate::pickers;
 use crate::settings::ToolSettings;
+use crate::{photo_modes, pickers};
 
 /// Who a cursor belongs to: the app, or a tool, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -95,7 +96,7 @@ pub struct Context<'a> {
 }
 
 /// What every owner of cursors but a tool implements (`docs/cursors.md`, The API); a tool's
-/// picker cursors share one built-in owner ([`ready`], [`Mode::asked_picker`]).
+/// photo modes' cursors share one built-in owner ([`ready`], [`Mode::asked_mode`]).
 pub trait CursorOwner: Sync {
     fn cursors(&self) -> &'static [CursorDef];
     /// The settings of the groups it owns, declared once.
@@ -144,13 +145,13 @@ impl CursorOwner for AppCursors {
     }
 }
 
-/// One cursor of the registry: whose it is, its declaration, and for a tool's, the picker
-/// it turns on.
+/// One cursor of the registry: whose it is, its declaration, and for a tool's, the photo
+/// mode it turns on, a picker or an Adjust photo mode.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub cursor: Cursor,
     pub def: &'static CursorDef,
-    pub picker: Option<&'static str>,
+    pub mode: Option<&'static str>,
 }
 
 /// One group of the well and its cursors in their order. Its settings join it with the
@@ -180,7 +181,7 @@ pub enum RegistryError {
 }
 
 impl Registry {
-    /// The registry of `owners`' cursors and `tools`' picker cursors.
+    /// The registry of `owners`' cursors and `tools`' photo modes' cursors.
     pub fn new(
         owners: &[&dyn CursorOwner],
         tools: &[&dyn ProcessingTool],
@@ -196,7 +197,7 @@ impl Registry {
                 entries.push(Entry {
                     cursor,
                     def,
-                    picker: None,
+                    mode: None,
                 });
             }
             for declared in owner.groups() {
@@ -215,7 +216,7 @@ impl Registry {
                 entries.push(Entry {
                     cursor,
                     def: &found.cursor,
-                    picker: Some(found.mode),
+                    mode: Some(found.mode),
                 });
             }
         }
@@ -278,46 +279,46 @@ pub struct Mode {
     active: BTreeMap<CursorGroup, Cursor>,
     /// Whether A is held, which borrows Pan while it is down.
     pan_held: bool,
-    /// The picker cursor the person chose since [`Mode::asked_picker`] last looked, whose
-    /// picker the app turns on: the cursor itself is chosen once the picker is on.
+    /// The photo mode's cursor the person chose since [`Mode::asked_mode`] last looked,
+    /// whose photo mode the app turns on: the cursor itself is chosen once it is on.
     turn_on: Option<Cursor>,
-    /// The picker on as the well last followed it.
+    /// The photo mode on as the well last followed it.
     following: Option<Following>,
-    /// Why the picker on is to turn off, as the app knows from each command it sent that
-    /// may end it, by that command's number: each until the session's answer to it shows
-    /// the picker still on ([`Mode::answered`]). The turn says the reason of the command
-    /// whose answer shows it ([`Mode::follow`]).
+    /// Why the photo mode on is to turn off, as the app knows from each command it sent
+    /// that may end it, by that command's number: each until the session's answer to it
+    /// shows the photo mode still on ([`Mode::answered`]). The turn says the reason of the
+    /// command whose answer shows it ([`Mode::follow`]).
     ending: BTreeMap<u64, Ended>,
     /// Whether the person chose a cursor since [`Mode::ends`] last looked.
     chose: bool,
-    /// What screen readers last heard of a picker turning on or off.
+    /// What screen readers last heard of a photo mode turning on or off.
     turned: String,
 }
 
-/// A picker on as the well follows it: its cursor, if it has one, and the open of the
+/// A photo mode on as the well follows it: its cursor, if it has one, and the open of the
 /// photo it was turned on for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Following {
-    pub picker: PhotoModeRef,
+    pub mode: PhotoModeRef,
     pub cursor: Option<Cursor>,
     pub open: Option<u64>,
 }
 
-/// A picker turning on or off, as the well follows it ([`Mode::follow`]).
+/// A photo mode turning on or off, as the well follows it ([`Mode::follow`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Turned {
-    /// The picker on now.
+    /// The photo mode on now.
     pub on: Option<PhotoModeRef>,
-    /// The picker on before, and why it turned off, where the app knows.
+    /// The photo mode on before, and why it turned off, where the app knows.
     pub off: Option<(Following, Option<Ended>)>,
 }
 
-/// Why a picker turned off, as the app knows it from what it sent (`docs/cursors.md`,
-/// Keyboard and screen readers). Another photo, a photo closed and a tool turned off are
-/// read from the mirror as it turns off ([`turned_words`]).
+/// Why a photo mode turned off, as the app knows it from what it sent (`docs/cursors.md`,
+/// Keyboard and screen readers). Another photo, a photo closed and a tool turned off, which
+/// end a picker alone, are read from the mirror as it turns off ([`turned_words`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ended {
-    /// The person asked: Esc, another cursor, its picker button or its face pressed again.
+    /// The person asked: Esc, another cursor, its button or its face pressed again.
     Asked,
     /// One of its tool's controls changed.
     Control { tool: String, control: String },
@@ -436,13 +437,13 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
     }
 }
 
-/// The cursor of `picker`, a tool's picker with one in the registry.
+/// The cursor of `picker`, a tool's photo mode with one in the registry.
 pub fn cursor_of(picker: PhotoModeRef) -> Option<Cursor> {
     let PhotoModeRef::Tool { tool, mode: picker } = picker else {
         return None;
     };
     (registry().entries())
-        .find(|e| e.cursor.owner == Owner::Tool(tool) && e.picker == Some(picker))
+        .find(|e| e.cursor.owner == Owner::Tool(tool) && e.mode == Some(picker))
         .map(|e| e.cursor)
 }
 
@@ -485,12 +486,12 @@ impl Mode {
         self.active.get(&group).copied()
     }
 
-    /// Chooses `cursor`, which becomes its group's active one. A picker cursor is chosen
-    /// exactly while its picker is on, so choosing one asks for its picker instead
-    /// ([`Mode::asked_picker`]), and the mode chooses it as it follows the picker on
-    /// ([`Mode::follow`]).
+    /// Chooses `cursor`, which becomes its group's active one. A photo mode's cursor is
+    /// chosen exactly while its photo mode is on, so choosing one asks for its photo mode
+    /// instead ([`Mode::asked_mode`]), and the mode chooses it as it follows the photo mode
+    /// on ([`Mode::follow`]).
     pub fn choose(&mut self, cursor: Cursor) {
-        if registry().entry(cursor).is_some_and(|e| e.picker.is_some()) {
+        if registry().entry(cursor).is_some_and(|e| e.mode.is_some()) {
             self.turn_on = Some(cursor);
         } else if self.show(cursor) {
             self.turn_on = None;
@@ -498,21 +499,21 @@ impl Mode {
         }
     }
 
-    /// The picker the person's choice of its cursor, since this was last asked, turns on,
-    /// as its button's `On` does, unless it is on already, `active`: its cursor chosen again
-    /// leaves it on (`docs/cursors.md`, Keys).
-    pub fn asked_picker(&mut self, active: Option<PhotoModeRef>) -> Option<PhotoModeRef> {
+    /// The photo mode the person's choice of its cursor, since this was last asked, turns
+    /// on, as its button's `On` does, unless it is on already, `active`: its cursor chosen
+    /// again leaves it on (`docs/cursors.md`, Keys).
+    pub fn asked_mode(&mut self, active: Option<PhotoModeRef>) -> Option<PhotoModeRef> {
         let cursor = self.turn_on.take()?;
-        let picker = registry().entry(cursor)?.picker;
-        let (Owner::Tool(tool), Some(picker)) = (cursor.owner, picker) else {
+        let mode = registry().entry(cursor)?.mode;
+        let (Owner::Tool(tool), Some(mode)) = (cursor.owner, mode) else {
             return None;
         };
-        let picker = PhotoModeRef::Tool { tool, mode: picker };
-        (active != Some(picker)).then_some(picker)
+        let mode = PhotoModeRef::Tool { tool, mode };
+        (active != Some(mode)).then_some(mode)
     }
 
-    /// Shows `cursor` chosen, the person's choice or the picker's; whether the registry has
-    /// it.
+    /// Shows `cursor` chosen, the person's choice or the photo mode's; whether the registry
+    /// has it.
     fn show(&mut self, cursor: Cursor) -> bool {
         let Some(entry) = registry().entry(cursor) else {
             return false;
@@ -523,8 +524,9 @@ impl Mode {
     }
 
     /// Whether the person's choice of a cursor since this was last asked ends the tool's
-    /// picker on, `active`: one other than its own cursor, Select by Esc among them
-    /// (`docs/cursors.md`, A cursor). The Colour picker's stays on as built.
+    /// photo mode on, `active`, a picker or an Adjust photo mode: one other than its own
+    /// cursor, Select by Esc among them (`docs/cursors.md`, A cursor). The Colour picker's
+    /// stays on as built.
     pub fn ends(&mut self, active: Option<PhotoModeRef>) -> bool {
         let chose = std::mem::take(&mut self.chose);
         chose
@@ -532,43 +534,44 @@ impl Mode {
             && active.and_then(cursor_of) != Some(self.chosen)
     }
 
-    /// Whether `cursor`'s face pressed again ends the picker on, `active`: its own picker's
-    /// cursor, as a second press on its picker button does (`docs/cursors.md`, The well).
+    /// Whether `cursor`'s face pressed again ends the photo mode on, `active`: its own
+    /// cursor, as a second press on its button does (`docs/cursors.md`, The well).
     pub fn again(&self, cursor: Cursor, active: Option<PhotoModeRef>) -> bool {
         active.and_then(cursor_of) == Some(cursor)
     }
 
-    /// The picker on is to turn off for `why` by the command numbered `number`, which
+    /// The photo mode on is to turn off for `why` by the command numbered `number`, which
     /// screen readers hear as it does.
     pub fn ending(&mut self, number: u64, why: Ended) {
         self.ending.insert(number, why);
     }
 
     /// The session has answered the first `through` commands: the reasons noted for those
-    /// of them that left the picker on, as a change to a keep-active picker's tool does,
-    /// are dropped, so a later turn-off never says them.
+    /// of them that left the photo mode on, as a change to a keep-active picker's tool
+    /// does, are dropped, so a later turn-off never says them.
     pub fn answered(&mut self, through: u64) {
         self.ending.retain(|number, _| *number > through);
     }
 
-    /// Follows the picker on as the mirror shows it, `on`, on the photo opened by `open`
-    /// (`docs/cursors.md`, A cursor): a picker with a cursor, whichever door turned it on,
-    /// chooses that cursor; as it turns off its cursor still chosen goes back to Select,
-    /// while a cursor the person chose stays. What turned, if anything did, with why the
-    /// picker before turned off where the app knows: the reason noted for `through`, the
-    /// command whose answer the mirror shows, the app's own or the session's report's, else
-    /// the latest noted before it, as an `Off` the app sent before an `On`.
+    /// Follows the photo mode on as the mirror shows it, `on`, a picker or an Adjust photo
+    /// mode, on the photo opened by `open` (`docs/cursors.md`, A cursor): one with a cursor,
+    /// whichever door turned it on, chooses that cursor; as it turns off its cursor still
+    /// chosen goes back to Select, while a cursor the person chose stays. What turned, if
+    /// anything did, with why the one before turned off where the app knows: the reason
+    /// noted for `through`, the command whose answer the mirror shows, the app's own or the
+    /// session's fact's, else the latest noted before it, as an `Off` the app sent before
+    /// an `On`.
     pub fn follow(
         &mut self,
         on: Option<PhotoModeRef>,
         open: Option<u64>,
         through: Option<u64>,
     ) -> Option<Turned> {
-        if on == self.following.map(|f| f.picker) {
+        if on == self.following.map(|f| f.mode) {
             return None;
         }
         let before = self.following.take();
-        // What ends the picker before, never one turned on after it.
+        // What ends the photo mode before, never one turned on after it.
         let ending = std::mem::take(&mut self.ending);
         let ending = through.and_then(|through| ending.range(..=through).next_back());
         let ending = ending.map(|(_, why)| why.clone());
@@ -582,30 +585,26 @@ impl Mode {
             }
             None => {}
         }
-        self.following = on.map(|picker| Following {
-            picker,
-            cursor,
-            open,
-        });
+        self.following = on.map(|mode| Following { mode, cursor, open });
         Some(Turned {
             on,
             off: before.map(|before| (before, ending)),
         })
     }
 
-    /// Whether a tool's picker is on, as the well last followed it: Esc then ends it
-    /// wherever the focus is ([`crate::Shell::find_keys`]).
-    pub fn picking(&self) -> bool {
+    /// Whether a tool's photo mode is on, a picker or an Adjust photo mode, as the well last
+    /// followed it: Esc then ends it wherever the focus is ([`crate::Shell::find_keys`]).
+    pub fn in_photo_mode(&self) -> bool {
         self.following
-            .is_some_and(|f| matches!(f.picker, PhotoModeRef::Tool { .. }))
+            .is_some_and(|f| matches!(f.mode, PhotoModeRef::Tool { .. }))
     }
 
-    /// What screen readers hear of a picker turning on or off: `text`, said politely.
+    /// What screen readers hear of a photo mode turning on or off: `text`, said politely.
     pub fn say_turned(&mut self, text: String) {
         self.turned = text;
     }
 
-    /// What screen readers last heard of a picker turning on or off.
+    /// What screen readers last heard of a photo mode turning on or off.
     pub fn turned(&self) -> &str {
         &self.turned
     }
@@ -654,12 +653,13 @@ pub enum Press {
 }
 
 /// Whether `entry` can act now, or why not (`docs/cursors.md`, A cursor): the app's own
-/// always; a tool's picker cursor while the photo takes picks, its tool is not hidden from
-/// the view (`Command::Hide`), its picker is ready with the tool's settings, as Exposure's
+/// always; a tool's photo mode's cursor while the photo takes picks and gestures, its tool
+/// is not hidden from the view (`Command::Hide`), a picker ready with the tool's settings,
+/// as Exposure's
 /// waits for a reference, and a reference row's picker while `--conf` gives none of the
 /// reference, which keeps the row's button disabled for the run (decision 43).
 pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.picker) else {
+    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
         return AppCursors.ready(entry.cursor.id, cx);
     };
     if let Some(why) = cx.why {
@@ -703,11 +703,12 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
 }
 
 /// What screen readers hear of `turned` (`docs/cursors.md`, Keyboard and screen readers):
-/// "White balance picker on" as a picker turns on, from either door; as a tool's turns off
-/// with none on after it, where the person did not ask, why: another photo, or the photo
-/// closed, against `open`, the photo open now; its tool turned off, as `values` show; else
-/// what the app sent, "White balance picker off: Temperature changed", or no reason where
-/// it knows none. Nothing where the person asked, so the next turn is said again.
+/// "White balance picker on" as a photo mode turns on, from either door; as a tool's turns
+/// off with none on after it, where the person did not ask, why: for a picker, another
+/// photo, or the photo closed, against `open`, the photo open now, or its tool turned off,
+/// as `values` show, none of which ends an Adjust photo mode; else what the app sent,
+/// "White balance picker off: Temperature changed", or no reason where it knows none.
+/// Nothing where the person asked, so the next turn is said again.
 pub fn turned_words(
     words: &Translator,
     tools: &[&dyn ProcessingTool],
@@ -719,9 +720,9 @@ pub fn turned_words(
     // The one turning off, a tool's, where the person did not ask.
     let before = (turned.off.as_ref())
         .filter(|(_, why)| *why != Some(Ended::Asked))
-        .and_then(|(before, why)| match before.picker {
+        .and_then(|(before, why)| match before.mode {
             PhotoModeRef::Tool { tool, .. } => {
-                Some((before, why, tool, picker_name(words, tools, before.picker)?))
+                Some((before, why, tool, picker_name(words, tools, before.mode)?))
             }
             PhotoModeRef::ColourPicker => None,
         });
@@ -730,10 +731,15 @@ pub fn turned_words(
             return String::new();
         };
         args.set("picker", name);
-        // Another picker replacing it: both, in one announcement.
+        // Another photo mode replacing it: both, in one announcement.
         if let Some((_, _, _, before)) = before {
             args.set("before", before);
-            return words.text_with("picker-turned-replaced", Some(&args));
+            let replaced = if photo_modes::adjusts(tools, on) {
+                "photo-mode-turned-replaced"
+            } else {
+                "picker-turned-replaced"
+            };
+            return words.text_with(replaced, Some(&args));
         }
         return words.text_with("picker-turned-on", Some(&args));
     }
@@ -747,10 +753,13 @@ pub fn turned_words(
         args.set(name, value);
         words.text_with(id, Some(&args))
     };
-    let off = (values.tools.iter()).any(|state| state.tool == tool && !state.enabled);
+    // What ends a picker alone, never an Adjust photo mode, which stays on through them.
+    let picks = !photo_modes::adjusts(tools, before.mode);
+    let left = picks && open != before.open;
+    let off = picks && (values.tools.iter()).any(|state| state.tool == tool && !state.enabled);
     let why = match why {
-        _ if open != before.open && open.is_none() => Some(words.text("picker-off-closed")),
-        _ if open != before.open => Some(words.text("picker-off-photo")),
+        _ if left && open.is_none() => Some(words.text("picker-off-closed")),
+        _ if left => Some(words.text("picker-off-photo")),
         _ if off => Some(with("picker-off-tool-off", "tool", title(tool))),
         Some(Ended::Control { tool, control }) => {
             let label = words.text(&apertrust_tools::messages::label(tool, control));
@@ -772,9 +781,9 @@ pub fn turned_words(
     }
 }
 
-/// A tool's picker's name as screen readers hear it turn on and off: its cursor's,
-/// "White balance picker", else its tool's title and its own, as the viewer bar gives
-/// them; none for the Colour picker's, whose words come with its section.
+/// A tool's photo mode's name as screen readers hear it turn on and off: its cursor's,
+/// "White balance picker" or "Straighten", else a picker's tool's title and its own, as the
+/// viewer bar gives them; none for the Colour picker's, whose words come with its section.
 fn picker_name(
     words: &Translator,
     tools: &[&dyn ProcessingTool],
@@ -941,7 +950,7 @@ pub enum Answer {
 /// picker's words follow a setting, the picker's promise for it (decision 88).
 fn words_of(entry: &Entry, cx: &Context) -> (String, Option<String>) {
     let words = cx.words;
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.picker) else {
+    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
         let id = format!("cursor-{}", entry.cursor.id);
         return (words.text(&id), Some(words.text(&format!("{id}-how"))));
     };
@@ -981,6 +990,7 @@ fn group_name(group: CursorGroup) -> &'static str {
         CursorGroup::Select => "select",
         CursorGroup::Pan => "pan",
         CursorGroup::Pick => "pick",
+        CursorGroup::Geometry => "geometry",
         CursorGroup::Mask => "mask",
         CursorGroup::Retouch => "retouch",
         CursorGroup::Annotate => "annotate",

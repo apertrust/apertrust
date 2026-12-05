@@ -2001,6 +2001,66 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
     );
 }
 
+/// A mode that is built turns on one of the tool's Adjust photo modes (decision 124), as
+/// Straighten's does, its cursor sharing its id; one naming none is refused, and so is a
+/// cursor of its id that turns another photo mode on.
+#[test]
+fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
+    use crate::definition::{CursorDef, CursorGroup, Surface, ToolCursor};
+    const TILT: AdjustDef = AdjustDef {
+        id: "tilt",
+        operation: "exposure",
+        view: None,
+        gestures: &[],
+        secondary: &[],
+    };
+    let cursor = |id: &'static str, mode: &'static str| ToolCursor {
+        cursor: CursorDef {
+            id,
+            group: CursorGroup::Geometry,
+            icon: "straighten",
+            key: None,
+            order: 100,
+            gestures: &[],
+            surfaces: &[Surface::Viewer],
+            options: &[],
+        },
+        mode,
+    };
+    let built = |id: &'static str, adjust: &'static [AdjustDef], cursors: Vec<ToolCursor>| {
+        let rows = [
+            Row::Setting(CHART),
+            Row::Slider(Slider::new("contrast").end(End::Mode(ModeEnd {
+                id,
+                icon: ButtonIcon::Straighten,
+                unported: false,
+            }))),
+        ];
+        let page = page(with_mode(&rows));
+        ProcessingDefinition {
+            tool: ToolDefinition {
+                cursors: Box::leak(cursors.into()),
+                ..page.tool
+            },
+            pickers: &[],
+            adjust,
+            ..page
+        }
+        .check()
+    };
+    assert_eq!(built("tilt", &[TILT], vec![]), Ok(()));
+    assert_eq!(built("tilt", &[TILT], vec![cursor("tilt", "tilt")]), Ok(()));
+    assert_eq!(
+        built("tilt", &[], vec![]),
+        Err(DefinitionError::EndNotBuilt("tilt"))
+    );
+    const LEAN: AdjustDef = AdjustDef { id: "lean", ..TILT };
+    assert_eq!(
+        built("tilt", &[TILT, LEAN], vec![cursor("tilt", "lean")]),
+        Err(DefinitionError::DuplicateAction("tilt"))
+    );
+}
+
 /// A control in no row is accepted where the follow writes list it (decision 126); a
 /// followed control the tool lacks, one listed twice, or a fallback that is no option of a
 /// choice is refused.

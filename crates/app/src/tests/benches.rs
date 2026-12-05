@@ -1338,6 +1338,17 @@ pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     harness.run();
 }
 
+/// The photo mode commands sent since the last look.
+pub(super) fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PhotoModeCommand> {
+    let commands = harness.state_mut().take_commands();
+    (commands.into_iter())
+        .filter_map(|command| match command {
+            Command::PhotoMode(command) => Some(command),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The `Off`s sent since the last look.
 pub(super) fn offs(harness: &mut Harness<'_, Bench>) -> usize {
     let commands = harness.state_mut().take_commands();
