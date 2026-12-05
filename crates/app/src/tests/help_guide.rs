@@ -34,21 +34,6 @@ pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {
     helped_on(OperatingSystem::Nix, with_drawn_alerts(), help)
 }
 
-/// The app on `os` with the dialog host `host` and Help's settings `help`.
-pub(super) fn helped_on(
-    os: OperatingSystem,
-    host: FakeHost,
-    help: settings::Help,
-) -> Harness<'static, Bench> {
-    let settings = Settings {
-        help,
-        ..Settings::default()
-    };
-    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let size = egui::vec2(1200.0, 600.0);
-    bench_on(os, &settings, size, 1.0, host, restart)
-}
-
 /// Help › Apertrust Guide chosen from the menu button's Help menu.
 fn choose_guide(harness: &mut Harness<'_, Bench>) {
     alt(harness, Key::H, Some("h"));
