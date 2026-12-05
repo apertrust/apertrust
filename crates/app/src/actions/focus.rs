@@ -78,16 +78,29 @@ fn window_layer(layer: egui::LayerId) -> bool {
         || layer == crate::dialog_host::jobs_layer()
 }
 
+/// Keeps `viewer_bar`, the viewer bar's rectangle this frame, for [`focusable`]: a notice
+/// over the photo's slot that lies over no focusable widget goes after the bar's last
+/// control.
+pub fn set_viewer_bar(ctx: &egui::Context, viewer_bar: egui::Rect) {
+    ctx.data_mut(|d| d.insert_temp(viewer_bar_id(), viewer_bar));
+}
+
+fn viewer_bar_id() -> egui::Id {
+    egui::Id::unique("focus viewer bar")
+}
+
 /// The widgets drawn on the main window's own layers that can take focus
 /// ([`window_layer`]), in the order egui met them, each with the part of it in sight. A
-/// notice's, and the jobs card's, come as one after the last widget its first lies over:
-/// the batch's and the card's as this frame drew them, the start notice's as the last pass
-/// did, since it is drawn at the frame's end (`App::finish_frame`). One whose centre lies
-/// under the jobs card, as this frame drew it, is left out: the card hides it and takes
-/// its presses.
+/// notice's, and the jobs card's, come as one after the last widget its first lies over,
+/// else after the viewer bar's last control ([`set_viewer_bar`]), as at Fit, where nothing
+/// focusable lies under the photo: the batch's and the card's as this frame drew them,
+/// the start notice's as the last pass did, since it is drawn at the frame's end
+/// (`App::finish_frame`). One whose centre lies under the jobs card, as this frame drew
+/// it, is left out: the card hides it and takes its presses.
 pub fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
     let card_layer = crate::dialog_host::jobs_layer();
     let card = ctx.memory(|m| m.area_rect(card_layer.id));
+    let bar: Option<egui::Rect> = ctx.data(|d| d.get_temp(viewer_bar_id()));
     ctx.viewport(|viewport| {
         let (this, last) = (&viewport.this_pass.widgets, &viewport.prev_pass.widgets);
         let card = card.filter(|_| this.get_layer(card_layer).next().is_some());
@@ -111,7 +124,12 @@ pub fn focusable(ctx: &egui::Context) -> Vec<(egui::Id, egui::Rect)> {
             let Some((_, first)) = notice.first() else {
                 continue;
             };
-            let under = (widgets.iter()).rposition(|(_, rect)| rect.contains(first.center()));
+            let under = (widgets.iter())
+                .rposition(|(_, rect)| rect.contains(first.center()))
+                .or_else(|| {
+                    let bar = bar?;
+                    (widgets.iter()).rposition(|(_, rect)| bar.contains(rect.center()))
+                });
             let at = under.map_or(widgets.len(), |at| at + 1);
             widgets.splice(at..at, notice);
         }

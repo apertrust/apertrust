@@ -317,9 +317,10 @@ impl App {
         // A right-click round the photo chooses the background behind it; the photo itself
         // keeps its right-click for a menu of its own, and what is drawn over the slot later
         // keeps its own clicks. Over the photo's drag, which senses no click, so the slot
-        // still takes the clicks there.
+        // still takes the clicks there. Clicks alone, no focus: the slot is no stop of its
+        // own, only the photo while it overflows (`docs/gui.md`, Keyboard and actions).
         let id = ui.scope_id().with("background");
-        let background = ui.interact(slot, id, egui::Sense::click());
+        let background = ui.interact(slot, id, egui::Sense::CLICK);
         // Ctrl+scroll, a pinch, middle-click and Touch mode's double-tap zoom about the
         // pointer, and the keys zoom there while it is over the photo (`docs/gui.md`,
         // Zooming). A zoom shows on the frame of its input, in the photo area it gives.
@@ -1184,8 +1185,8 @@ pub fn photo_point(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
 /// `photo`'s photo area while one is shown, the point in the coordinates of the whole
 /// photo's rectangle beside it as pickers take them, unless `picking`, a picker on, takes
 /// the right-click there (decision 91); the surround's outside it. Asked for otherwise, by AccessKit's
-/// ShowContextMenu or the keys, the photo's opens at its centre with no point, or the
-/// surround's at the slot's with no photo.
+/// ShowContextMenu, the photo's opens at its centre with no point, or the surround's at the
+/// slot's with no photo.
 pub fn viewer_menu(
     ctx: &egui::Context,
     slot: &egui::Response,
