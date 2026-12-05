@@ -1130,6 +1130,41 @@ fn tab_goes_through_the_regions_as_f6_does() {
     }
 }
 
+/// The Viewer's background takes clicks but no focus (#1056): no stop Tab meets in the
+/// Viewer is unnamed, and from the viewer bar's last control, Zoom, Tab goes straight to
+/// the Tools panel's first tab at Fit, and to the photo, the Viewer's one stop past its
+/// bar, while zoomed.
+#[test]
+fn tab_meets_no_unnamed_stop_in_the_viewer() {
+    for zoomed in [false, true] {
+        let mut harness = bench(OperatingSystem::Windows);
+        harness.state().open_sized([6000, 4000]);
+        harness.run();
+        if zoomed {
+            let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+            harness.state_mut().shell.zoom.zoomed = hundred;
+            harness.run();
+        }
+        harness.key_press(Key::F6);
+        harness.run();
+        let round = tab_round(&mut harness, Modifiers::NONE);
+        let names: Vec<&str> = round.iter().map(|(.., name)| name.as_str()).collect();
+        let unnamed = (round.iter())
+            .any(|(_, rect, name)| name.is_empty() && region_in(&harness, *rect) == 1);
+        assert!(!unnamed, "{zoomed}: {names:?}");
+        let zoom_button = names.iter().position(|name| *name == "Zoom");
+        let photos = names.iter().position(|name| *name == "Photos");
+        let (Some(zoom_button), Some(photos)) = (zoom_button, photos) else {
+            panic!("{zoomed}: {names:?}");
+        };
+        let between: Vec<egui::Id> = (round[zoom_button + 1..photos].iter())
+            .map(|(id, ..)| *id)
+            .collect();
+        let photo = zoomed.then(zoom::photo_view_id);
+        assert_eq!(between, Vec::from_iter(photo), "{zoomed}: {names:?}");
+    }
+}
+
 /// A control scrolled out of the Tools panel's list above it, under the Toolbar, is still
 /// the Tools panel's: Tab from the Toolbar's last control goes to the viewer bar's first.
 #[test]
@@ -1163,10 +1198,9 @@ fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
 }
 
 /// A notice over the window is the Viewer's, which Tab reaches after the viewer bar's
-/// controls and the Viewer's own stop, before the Tools panel's first tab: the batch
-/// notice's Undo, and the start notice's Close, drawn at the frame's end. At Fit that
-/// stop is the Viewer's unnamed background, the first name, which is not checked; #1056
-/// takes it out of the Tab order, and with it that first name.
+/// controls, before the Tools panel's first tab, though at Fit nothing focusable lies
+/// under it: the batch notice's Undo, and the start notice's Close, drawn at the frame's
+/// end.
 #[test]
 fn tab_reaches_the_notices_over_the_window() {
     for button in ["Undo", "Close"] {
@@ -1184,13 +1218,40 @@ fn tab_reaches_the_notices_over_the_window() {
         harness.get_by_role_and_label(Role::Button, "Zoom").focus();
         harness.run();
         let mut names = Vec::new();
-        for _ in 0..3 {
+        for _ in 0..2 {
             harness.key_press(Key::Tab);
             harness.run();
             names.push(focused_name(&harness));
         }
-        assert_eq!(names[1..], [button, "Photos"], "{names:?}");
+        assert_eq!(names, [button, "Photos"]);
     }
+}
+
+/// Zoomed past Fit, a notice over the photo comes right after the photo's stop it lies
+/// over, before the Tools panel's first tab.
+#[test]
+fn tab_reaches_a_notice_after_the_zoomed_photo() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.state().open_sized([6000, 4000]);
+    harness.run();
+    let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+    harness.state_mut().shell.zoom.zoomed = hundred;
+    let time = harness.ctx.input(|i| i.time);
+    let batch = Some(apertrust_engine::session::BatchId(1));
+    harness.state_mut().batch_notice = Some(("Applied to 3 photos".to_owned(), batch, time));
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Zoom").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(focused(&harness), Some(zoom::photo_view_id()));
+    let mut names = Vec::new();
+    for _ in 0..2 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        names.push(focused_name(&harness));
+    }
+    assert_eq!(names, ["Undo", "Photos"]);
 }
 
 /// About keeps its own Tab, the window's regions resting under it: Tab and Shift+Tab stay

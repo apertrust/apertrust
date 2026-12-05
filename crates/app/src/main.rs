@@ -1875,6 +1875,7 @@ impl eframe::App for App {
         .into_iter()
         .flatten()
         .collect();
+        actions::set_viewer_bar(&ctx, viewer_bar);
         if let Some(forward) = tab {
             self.shell.tab(&ctx, &regions, forward);
         }
