@@ -23,7 +23,7 @@
 //!   whole start, naming in it the card and the API it tries ([`Tried`]): the settings'
 //!   before anything loads a driver, then what the engine's settings resolve them to. Once
 //!   a frame has been drawn into its window it empties and removes it ([`Pending`]). A run
-//!   that opens no window (`--version`, `--help`, `--list-adapters`, a command line
+//!   that opens no window (`--version`, `--help`, `--list-adapters`, `--list-help-topics`, a command line
 //!   refused) writes none, and a normal quit leaves none. Where the user data folder cannot be
 //!   written, there is no marker, logged under `settings`.
 //! - **The instance lock comes first** (decision 89, `instance`): a second start on the

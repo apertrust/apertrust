@@ -36,10 +36,10 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 
 The Viewer has no Help item of its own, and the Browser's is the browser bar's options' Help, which its own right-click menu repeats; the `help` action gives `viewer` or `browser` while one has the focus. The photo's and a thumbnail's right-click menus hold no Help: they act on photos, and decision 91 bounds them to 16 items. The Import sheet's Help is a button at its footer's start, as Settings' is, opening the topic `import` ([0086](0086-import-in-a-window-of-the-dialog-host.md)); its Import tool's ⋯ holds no Help.
 
-**In the code** (`Topic`, a tool's topic, `Guide`, `Intent::Help`, asking first, `Platform::open_url`, `guide` and `section-help` built; the rest planned), one way to name a page and one to open it, which every place, a later Learn and a later control's Help reuse:
+**In the code** (`Topic`, a tool's topic, `Place`, `Guide`, `Intent::Help`, asking first, `Platform::open_url`, `guide` and `section-help` built; the rest planned), one way to name a page and one to open it, which every place, a later Learn and a later control's Help reuse:
 
 - **`Topic`,** in `apertrust-tools` (`help.rs`), with no egui and no app types, so the CLI and the MCP server can name pages too: a page's path, lowercase ASCII, digits, `-`, `_` and `/`, no `#` and no slash at either end (built). `ProcessingDefinition::topic` and `UtilityDefinition::topic` give a tool's, from its kind and id, and `help::tool` a tool's by its id (built); `ToolDefinition::help` overriding it (planned).
-- **`Place`,** in the app's `help` module: one variant for each place offering Help that is not a tool (`Browser`, `Viewer`, `Toolbar`, `ToolsPanel`, `Import`, `Settings(page)`, `Dialog(id)`), its topic from an exhaustive match, so a new place has one before it builds; `every_topic` lists every tool's and every place's, for the test and `--list-help-topics`.
+- **`Place`,** in the app's `help` module: one variant for each place offering Help that is not a tool (`Browser`, `Viewer`, `Toolbar`, `ToolsPanel`, `Import`, `Settings(page)`), its topic from an exhaustive match, so a new place has one before it builds; `every_topic` lists every Tools panel tool's and every place's, for the test and `--list-help-topics` (built). `Dialog(id)` comes with the first dialog that has a Help button (planned).
 - **`Guide`,** the URL from `help.url`, the build's version and the interface's locale, a function of them alone, tested on its own. The version is `X.Y` only where the version is exactly a release's `X.Y.Z`, before the first release tag `development` too, and for `0.0.0`, the version of a build git could not tell.
 - **`Intent::Help(Option<Topic>)`,** `None` the start page, is what every place emits; the `help` module handles it, asking first, and opens the URL through `Platform::open_url`, egui's `open_url` on the desktop, recorded by the tests' platform so a frame test checks the URL a click opened ([0120](0120-tests-drive-the-apps-real-frame.md)).
 - **The pieces a place uses:** `HelpButton` in `apertrust-ui` for a footer, the Import sheet's first; one helper adding Help to a menu after a line; the registry's `section-help`, `guide` and `help`.
@@ -52,7 +52,7 @@ The Viewer has no Help item of its own, and the Browser's is the browser bar's o
 - **Its structure,** the pages by kind and path, the sidebar and each kind's template, is the repository's `docs/structure.md`.
 - **Translations** (planned) go through Weblate with po4a, as darktable's manual does, once the English pages settle: a changed English paragraph marks its translations for review instead of leaving them stale.
 
-**Checks in both directions** (planned):
+**Checks in both directions** (the app's built, the Guide's planned):
 
 - In the app, a test holds every tool and every place that offers Help to a topic; places may share one.
 - `apertrust --list-help-topics` prints every topic the app uses, one a line, and opens no window, as `--list-adapters` does.
@@ -90,6 +90,6 @@ The Viewer has no Help item of its own, and the Browser's is the browser bar's o
 
 - `apertrust-tools`: `Topic` and a tool's topic from its kind and id (built); `ToolDefinition::help` (planned).
 - `apertrust-ui`: `HelpButton` (planned).
-- The app: the `help` module, `Guide`, `Intent::Help` and asking first; `Platform::open_url`; the action `guide` in the Help menu; the hidden settings `help.url` and `help.allowed`; the action `section-help`, Help in a tool's ⋯; their messages in every language (built). `Place`; the action `help`; Help in the browser bar's options, the Tools panel's ⋮, the Toolbar's right-click menu, Settings, the Import sheet and the dialogs that need one; `--list-help-topics` (planned).
+- The app: the `help` module, `Guide`, `Intent::Help` and asking first; `Platform::open_url`; the action `guide` in the Help menu; the hidden settings `help.url` and `help.allowed`; the action `section-help`, Help in a tool's ⋯; their messages in every language (built). `Place`, `every_topic` and `--list-help-topics`, with the test holding every tool and place to a topic (built). The action `help`; Help in the browser bar's options, the Tools panel's ⋮, the Toolbar's right-click menu, Settings, the Import sheet and the dialogs that need one (planned).
 - The repository `apertrust/apertrust-guide`: Astro with Starlight, the topic redirects and the 404 page, the versioned build and its deployment to `guide.apertrust.org` on GitHub Pages (built); the CI against the app's topics, fixed heading ids, a stub page for every topic, then the content (planned).
 - gui.md's Help menu, ⋯, the browser bar's options, the Tools panel's ⋮ and the toolbar menu list the items; the roadmap lists the work.
