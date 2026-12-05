@@ -2390,7 +2390,9 @@ fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
 /// the switch no frame draws that phase, and the rest of the gesture would set its control
 /// on the next photo. Called between frames, from [`eframe::App::raw_input_hook`]: egui
 /// reports a drag stopped during a frame as `drag_stopped` in it, on which a slider sets
-/// the value under the pointer, as for a drag let go. While the Toolbar is customised,
+/// the value under the pointer, as for a drag let go. A press on the photo an Adjust photo
+/// mode keeps is let go too (`adjust::let_go`), as Straighten stays on across photos and
+/// its drag would edit the next. While the Toolbar is customised,
 /// whose drags edit no photo, a drag is left to end as it would (`customising`).
 fn let_go_on_switch(
     ctx: &egui::Context,
@@ -2400,6 +2402,7 @@ fn let_go_on_switch(
 ) {
     if std::mem::replace(seen, open) != open && !customising {
         ctx.stop_dragging();
+        photo_modes::adjust::let_go(ctx);
     }
 }
 

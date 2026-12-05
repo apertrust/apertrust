@@ -18,10 +18,10 @@
 //! mirror keeps of `Event::PhotoMode`, the session's fact of the one on, whatever its kind,
 //! and what the app asked since that no fact shows yet, so a press shows at once. The well
 //! and the photo modes' buttons follow it; a picker's readings, its area among them, are
-//! [`crate::pickers`]'s.
+//! [`crate::pickers`]'s, an Adjust photo mode's presses on the photo [`mod@adjust`]'s.
 
 use apertrust_engine::session::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
-use apertrust_tools::{PhotoModeDef, ProcessingTool};
+use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 
 /// A photo mode on as the app shows it: which, and of what kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,6 +140,14 @@ pub fn adjusts(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> bool {
     kind(tools, mode) == PhotoModeKind::Adjust
 }
 
+/// `mode`'s declaration, where it is an Adjust photo mode of its tool among `tools`.
+pub fn adjust(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<&'static AdjustDef> {
+    match declared(tools, mode)? {
+        PhotoModeDef::Adjust(adjust) => Some(adjust),
+        PhotoModeDef::Pick(_) => None,
+    }
+}
+
 /// `mode`'s declaration, a tool's photo mode among `tools`.
 fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoModeDef> {
     let PhotoModeRef::Tool { tool, mode } = mode else {
@@ -148,6 +156,8 @@ fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoMo
     let found = tools.iter().find(|t| t.definition().tool.id == tool)?;
     found.definition().photo_mode(mode)
 }
+
+pub mod adjust;
 
 #[cfg(test)]
 mod tests;

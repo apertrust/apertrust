@@ -44,17 +44,36 @@ pub enum PhotoGesture {
     },
 }
 
+/// For a client: a drag that draws a line ([`AdjustDef::draws_line`]), as Straighten's
+/// right-drag, is sent at its release as a drag of no length, its end at its press, where
+/// it is shorter than this on the screen, so it changes nothing; its steps before are sent
+/// as they are.
+pub use apertrust_color::perspective::LEAST_LINE;
+
 impl AdjustDef {
     /// Whether it takes `gesture`, as its declaration lists the gestures of each press: a
     /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`].
     pub fn takes(&self, gesture: &PhotoGesture) -> bool {
         let PhotoGesture::Drag { secondary, .. } = gesture;
-        let listed = if *secondary {
+        (self.listed(*secondary).iter())
+            .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+    }
+
+    /// Whether a drag of the press, the secondary one where `secondary` says, draws a
+    /// line, its list holding [`Gesture::Shape`] and no [`Gesture::Area`]: a line shorter
+    /// than [`LEAST_LINE`] changes nothing.
+    pub fn draws_line(&self, secondary: bool) -> bool {
+        let listed = self.listed(secondary);
+        listed.contains(&Gesture::Shape) && !listed.contains(&Gesture::Area)
+    }
+
+    /// The gestures of the press, the secondary one where `secondary` says.
+    fn listed(&self, secondary: bool) -> &'static [Gesture] {
+        if secondary {
             self.secondary
         } else {
             self.gestures
-        };
-        (listed.iter()).any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+        }
     }
 }
 

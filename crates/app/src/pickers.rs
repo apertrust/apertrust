@@ -1075,8 +1075,9 @@ const CORNER: f32 = 6.0;
 const CLICK: f32 = 6.0;
 
 /// Whether a press that went down at `origin` is a drag with the pointer at `pos`: past
-/// [`CLICK`] points from it, however long it has been held.
-fn dragging(origin: Pos2, pos: Pos2) -> bool {
+/// [`CLICK`] points from it, however long it has been held. An Adjust photo mode's press
+/// too ([`mod@crate::photo_modes::adjust`]).
+pub fn dragging(origin: Pos2, pos: Pos2) -> bool {
     origin.distance(pos) > CLICK
 }
 

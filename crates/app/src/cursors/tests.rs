@@ -171,33 +171,49 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
     assert!(mode.ends(Some(SPOT_PICKER)));
 }
 
-/// Who takes a press on the photo: A held pans, over a picker too; a picker on, from
-/// every cursor; Pan pans; Select never does.
+/// Who takes a press on the photo: A held pans, over a photo mode too; a picker on, or an
+/// Adjust photo mode that takes a gesture, from every cursor; Pan pans; Select never does.
 #[test]
-fn a_picker_on_takes_the_photo_then_the_cursor_acting_does() {
+fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
+    let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
+    let straighten = Cursor {
+        owner: Owner::Tool("ashift"),
+        id: "straighten",
+    };
     let cases = [
-        (Cursor::SELECT, false, false, "select"),
-        (Cursor::SELECT, true, false, "pan"),
-        (Cursor::PAN, false, false, "pan"),
-        (Cursor::SELECT, false, true, "picker"),
-        (spot(), false, true, "picker"),
-        (spot(), true, true, "pan"),
-        (Cursor::PAN, false, true, "picker"),
+        (Cursor::SELECT, false, None, "select"),
+        (Cursor::SELECT, true, None, "pan"),
+        (Cursor::PAN, false, None, "pan"),
+        (Cursor::SELECT, false, pick, "picker"),
+        (spot(), false, pick, "picker"),
+        (spot(), true, pick, "pan"),
+        (Cursor::PAN, false, pick, "picker"),
+        (straighten, false, adjust, "adjust"),
+        (straighten, true, adjust, "pan"),
+        (Cursor::SELECT, false, adjust, "adjust"),
     ];
-    for (chosen, held, picker, takes) in cases {
+    for (chosen, held, on, takes) in cases {
         let mut mode = Mode::new();
         mode.choose(chosen);
         if chosen == spot() {
             mode.follow(Some(SPOT_PICKER), Some(1), None);
         }
+        if chosen == straighten {
+            let on = PhotoModeRef::Tool {
+                tool: "ashift",
+                mode: "straighten",
+            };
+            mode.follow(Some(on), Some(1), None);
+        }
         assert_eq!(mode.chosen(), chosen);
         mode.hold_pan(held);
-        let found = match mode.press(picker) {
+        let found = match mode.press(on) {
             Press::Picker => "picker",
+            Press::Adjust => "adjust",
             Press::Select => "select",
             Press::Pan => "pan",
         };
-        assert_eq!(found, takes, "{chosen:?}, A held {held}, picker {picker}");
+        assert_eq!(found, takes, "{chosen:?}, A held {held}, {on:?} on");
     }
 }
 
